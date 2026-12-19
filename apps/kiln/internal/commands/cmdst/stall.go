@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // stallCommand generates procedural medieval/fantasy marketplace stalls, merchant carts,
@@ -24,23 +26,23 @@ var StallCommand = &clikit.Command{
 
 type stallResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Palette     string     `json:"palette"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Goods       float64    `json:"goods"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Palette     string          `json:"palette"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Goods       float64         `json:"goods"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineStall(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,16 +59,16 @@ func defineStall(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&marketType, "type", scene.DefaultMarketType,
-		fmt.Sprintf("marketplace `preset`: %s", strings.Join(scene.MarketTypes(), ", ")))
+	fs.StringVar(&marketType, "type", scenebiome.DefaultMarketType,
+		fmt.Sprintf("marketplace `preset`: %s", strings.Join(scenebiome.MarketTypes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override stall or bazaar width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override stall or bazaar depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override stall or bazaar height in `metres` (0 uses preset default)")
-	fs.StringVar(&palette, "palette", scene.DefaultMarketPalette,
-		fmt.Sprintf("color `palette`: %s", strings.Join(scene.MarketPalettes(), ", ")))
-	fs.Float64Var(&goods, "goods", scene.DefaultMarketGoods, "goods fullness `0..1` for crates, bottles, rugs, and props")
+	fs.StringVar(&palette, "palette", scenebiome.DefaultMarketPalette,
+		fmt.Sprintf("color `palette`: %s", strings.Join(scenebiome.MarketPalettes(), ", ")))
+	fs.Float64Var(&goods, "goods", scenebiome.DefaultMarketGoods, "goods fullness `0..1` for crates, bottles, rugs, and props")
 	fs.StringVar(&sceneOut, "scene", "", "optional ready-to-render `.scene.yaml` file with golden-hour market lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultMarketSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultMarketSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -82,7 +84,7 @@ func defineStall(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		goodsVal := goods
-		spec := scene.MarketSpec{
+		spec := scenebiome.MarketSpec{
 			Type:    marketType,
 			Width:   width,
 			Depth:   depth,
@@ -91,12 +93,12 @@ func defineStall(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Goods:   &goodsVal,
 			Seed:    seed,
 		}
-		builtScene, stats, err := scene.BuildMarket(spec)
+		builtScene, stats, err := scenebiome.BuildMarket(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -115,7 +117,7 @@ func defineStall(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildMarketSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenebiome.BuildMarketSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

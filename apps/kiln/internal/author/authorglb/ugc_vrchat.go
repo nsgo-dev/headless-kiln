@@ -7,7 +7,11 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 // VRChat's creator documentation, the only source of the limits below (read 2026-12-18).
@@ -368,18 +372,18 @@ func fixVRChat(glb []byte, o UGCOptions) ([]byte, UGCFixReport, error) {
 			return nil, fr, err
 		}
 		if turn {
-			pr, err := scene.PoseArmsT(b)
+			pr, err := scenemesh.PoseArmsT(b)
 			if err != nil {
 				return nil, fr, err
 			}
 			msg := fmt.Sprintf("turned the arms %s degrees into a T-pose", ugcFormat(pr.Turned))
 			if pr.Torn > 0 {
-				msg += fmt.Sprintf(", stretching %d triangles past %gx, most weighted to %s", pr.Torn, scene.TearStretch, pr.Worst)
+				msg += fmt.Sprintf(", stretching %d triangles past %gx, most weighted to %s", pr.Torn, scenelod.TearStretch, pr.Worst)
 			}
 			fr.Applied = append(fr.Applied, msg)
 		}
 		if dedupe {
-			mr, err := scene.MergeMaterials(b, scene.MaterialMergeOptions{Tolerance: scene.DefaultMaterialMergeTolerance})
+			mr, err := scenelod.MergeMaterials(b, scenelod.MaterialMergeOptions{Tolerance: scenelod.DefaultMaterialMergeTolerance})
 			if err != nil {
 				return nil, fr, err
 			}
@@ -430,7 +434,7 @@ func fixVRChat(glb []byte, o UGCOptions) ([]byte, UGCFixReport, error) {
 			size = max(16, ugcHalfPow2(size))
 		}
 		if size < cur.maxTextureDim() {
-			if out, _, _, _, err = scene.CompactGLBTextures(out, scene.TextureCompactOptions{MaxSize: size, Format: scene.TextureFormatKeep}); err != nil {
+			if out, _, _, _, err = scenecore7.CompactGLBTextures(out, scenecore4.TextureCompactOptions{MaxSize: size, Format: scenecore2.TextureFormatKeep}); err != nil {
 				return nil, fr, err
 			}
 			fr.Applied = append(fr.Applied, fmt.Sprintf("downscaled textures to at most %dpx", size))

@@ -3,12 +3,11 @@ package cmdp
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestPickupCLIDeterminismAndJSON(t *testing.T) {
@@ -66,9 +65,9 @@ func TestPickupCLIDeterminismAndJSON(t *testing.T) {
 
 func TestPickupCLIAllTypesAndRarities(t *testing.T) {
 	dir := t.TempDir()
-	rarities := scene.PickupRarities()
+	rarities := sceneprop.PickupRarities()
 
-	for i, pt := range scene.PickupTypes() {
+	for i, pt := range sceneprop.PickupTypes() {
 		rarity := rarities[i%len(rarities)]
 		outPath := filepath.Join(dir, pt+".glb")
 		var out, errBuf bytes.Buffer

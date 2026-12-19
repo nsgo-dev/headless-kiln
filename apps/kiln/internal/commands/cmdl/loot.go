@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // lootCommand generates procedural RPG dungeon interactive loot props and clutter
@@ -24,23 +26,23 @@ var LootCommand = &clikit.Command{
 
 type lootResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	State       string     `json:"state"`
-	Tier        string     `json:"tier"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	State       string          `json:"state"`
+	Tier        string          `json:"tier"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineLoot(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,17 +59,17 @@ func defineLoot(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultLootType,
-		fmt.Sprintf("dungeon loot `preset`: %s", strings.Join(scene.LootTypes(), ", ")))
-	fs.StringVar(&state, "state", scene.DefaultLootState,
-		fmt.Sprintf("interactive prop `state`: %s", strings.Join(scene.LootStates(), ", ")))
-	fs.StringVar(&tier, "tier", scene.DefaultLootTier,
-		fmt.Sprintf("rarity `tier` controlling metal trim and arcane glow: %s", strings.Join(scene.LootTiers(), ", ")))
+	fs.StringVar(&assetType, "type", scenebiome.DefaultLootType,
+		fmt.Sprintf("dungeon loot `preset`: %s", strings.Join(scenebiome.LootTypes(), ", ")))
+	fs.StringVar(&state, "state", scenebiome.DefaultLootState,
+		fmt.Sprintf("interactive prop `state`: %s", strings.Join(scenebiome.LootStates(), ", ")))
+	fs.StringVar(&tier, "tier", scenebiome.DefaultLootTier,
+		fmt.Sprintf("rarity `tier` controlling metal trim and arcane glow: %s", strings.Join(scenebiome.LootTiers(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with moody torchlit dungeon framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultLootSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultLootSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -95,7 +97,7 @@ func defineLoot(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.LootSpec{
+		spec := scenebiome.LootSpec{
 			Type:   assetType,
 			State:  state,
 			Tier:   tier,
@@ -104,11 +106,11 @@ func defineLoot(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildLoot(spec)
+		builtScene, stats, err := scenebiome.BuildLoot(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -126,7 +128,7 @@ func defineLoot(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildLootSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildLootSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

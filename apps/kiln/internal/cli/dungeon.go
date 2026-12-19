@@ -11,7 +11,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // dungeonCommand generates a procedural BSP or ASCII tilemap 3D game dungeon level.
@@ -48,28 +50,28 @@ func (s *dungeonGridSize) Set(v string) error {
 
 type dungeonResult struct {
 	result
-	File          string               `json:"file"`
-	SceneFile     string               `json:"sceneFile,omitempty"`
-	Bytes         int                  `json:"bytes"`
-	Meshes        int                  `json:"meshes"`
-	Source        string               `json:"source"`
-	Seed          int64                `json:"seed,omitempty"`
-	Cols          int                  `json:"cols"`
-	Rows          int                  `json:"rows"`
-	Grid          float64              `json:"grid"`
-	Height        float64              `json:"height"`
-	WallThickness float64              `json:"wallThickness"`
-	Ceiling       bool                 `json:"ceiling"`
-	Rooms         []scene.DungeonRoom  `json:"rooms"`
-	Doors         []scene.DungeonDoor  `json:"doors"`
-	Spawns        []scene.DungeonSpawn `json:"spawns"`
-	Lights        []scene.DungeonLight `json:"lights"`
-	Materials     []string             `json:"materials"`
-	Vertices      int                  `json:"vertices"`
-	Triangles     int                  `json:"triangles"`
-	Bounds        scene.Box            `json:"bounds"`
-	HasTangents   bool                 `json:"hasTangents"`
-	ASCII         string               `json:"ascii"`
+	File          string                     `json:"file"`
+	SceneFile     string                     `json:"sceneFile,omitempty"`
+	Bytes         int                        `json:"bytes"`
+	Meshes        int                        `json:"meshes"`
+	Source        string                     `json:"source"`
+	Seed          int64                      `json:"seed,omitempty"`
+	Cols          int                        `json:"cols"`
+	Rows          int                        `json:"rows"`
+	Grid          float64                    `json:"grid"`
+	Height        float64                    `json:"height"`
+	WallThickness float64                    `json:"wallThickness"`
+	Ceiling       bool                       `json:"ceiling"`
+	Rooms         []scenespline.DungeonRoom  `json:"rooms"`
+	Doors         []scenespline.DungeonDoor  `json:"doors"`
+	Spawns        []scenespline.DungeonSpawn `json:"spawns"`
+	Lights        []scenespline.DungeonLight `json:"lights"`
+	Materials     []string                   `json:"materials"`
+	Vertices      int                        `json:"vertices"`
+	Triangles     int                        `json:"triangles"`
+	Bounds        scenecore4.Box             `json:"bounds"`
+	HasTangents   bool                       `json:"hasTangents"`
+	ASCII         string                     `json:"ascii"`
 }
 
 func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
@@ -77,7 +79,7 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 		out           string
 		mapFile       string
 		rooms         int
-		gridSize      = dungeonGridSize{W: scene.DefaultDungeonWidth, D: scene.DefaultDungeonDepth}
+		gridSize      = dungeonGridSize{W: scenespline.DefaultDungeonWidth, D: scenespline.DefaultDungeonDepth}
 		grid          float64
 		height        float64
 		wallThickness float64
@@ -92,18 +94,18 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.StringVar(&mapFile, "map", "", "ASCII 2D tilemap `file` (# wall, . floor, D door, P pillar, S stairs, C chest, L light, @ player); omits procedural BSP generation")
-	fs.IntVar(&rooms, "rooms", scene.DefaultDungeonRooms, "target room count `N` for procedural BSP generation (1-64)")
+	fs.IntVar(&rooms, "rooms", scenespline.DefaultDungeonRooms, "target room count `N` for procedural BSP generation (1-64)")
 	fs.Var(&gridSize, "size", "procedural dungeon grid dimensions `WxD` in cells (9x9 to 128x128)")
-	fs.Float64Var(&grid, "grid", scene.DefaultDungeonGrid, "grid cell size in `metres`")
-	fs.Float64Var(&height, "height", scene.DefaultDungeonHeight, "wall height in `metres`")
-	fs.Float64Var(&wallThickness, "wall-thickness", scene.DefaultDungeonWallThickness, "wall slab and doorway thickness in `metres`")
-	fs.Int64Var(&seed, "seed", scene.DefaultDungeonSeed, "deterministic RNG `seed` for procedural generation")
+	fs.Float64Var(&grid, "grid", scenespline.DefaultDungeonGrid, "grid cell size in `metres`")
+	fs.Float64Var(&height, "height", scenespline.DefaultDungeonHeight, "wall height in `metres`")
+	fs.Float64Var(&wallThickness, "wall-thickness", scenespline.DefaultDungeonWallThickness, "wall slab and doorway thickness in `metres`")
+	fs.Int64Var(&seed, "seed", scenespline.DefaultDungeonSeed, "deterministic RNG `seed` for procedural generation")
 	fs.BoolVar(&ceiling, "ceiling", false, "generate ceiling slabs over walkable cells")
 	fs.StringVar(&sceneOut, "scene-out", "", "optional `.scene.yaml` file referencing the exported `.glb` with point lights at every L marker")
-	fs.StringVar(&floorColor, "floor-color", scene.DefaultDungeonFloorColor, "floor material base sRGB `#rrggbb` color")
-	fs.StringVar(&wallColor, "wall-color", scene.DefaultDungeonWallColor, "wall material base sRGB `#rrggbb` color")
-	fs.StringVar(&trimColor, "trim-color", scene.DefaultDungeonTrimColor, "trim material base sRGB `#rrggbb` color")
-	fs.StringVar(&ceilingColor, "ceiling-color", scene.DefaultDungeonCeilingColor, "ceiling material base sRGB `#rrggbb` color")
+	fs.StringVar(&floorColor, "floor-color", scenespline.DefaultDungeonFloorColor, "floor material base sRGB `#rrggbb` color")
+	fs.StringVar(&wallColor, "wall-color", scenespline.DefaultDungeonWallColor, "wall material base sRGB `#rrggbb` color")
+	fs.StringVar(&trimColor, "trim-color", scenespline.DefaultDungeonTrimColor, "trim material base sRGB `#rrggbb` color")
+	fs.StringVar(&ceilingColor, "ceiling-color", scenespline.DefaultDungeonCeilingColor, "ceiling material base sRGB `#rrggbb` color")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -126,7 +128,7 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 			mapText = string(raw)
 		}
 
-		spec := scene.DungeonSpec{
+		spec := scenespline.DungeonSpec{
 			MapText:       mapText,
 			Rooms:         rooms,
 			Width:         gridSize.W,
@@ -142,11 +144,11 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 			CeilingColor:  ceilingColor,
 		}
 
-		builtScene, meta, err := scene.BuildDungeon(spec)
+		builtScene, meta, err := scenespline.BuildDungeon(spec)
 		if err != nil {
 			return usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -165,7 +167,7 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			yamlStr := scene.BuildDungeonSceneYAML(filepath.ToSlash(relGLB), meta)
+			yamlStr := scenespline.BuildDungeonSceneYAML(filepath.ToSlash(relGLB), meta)
 			if err := mediaexr.WriteFile(sceneOut, []byte(yamlStr)); err != nil {
 				return err
 			}

@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
@@ -82,17 +83,17 @@ func DefaultText3DOptions() Text3DOptions {
 
 // Text3DReport describes built 3D text.
 type Text3DReport struct {
-	Font          string    `json:"font"`
-	Lines         int       `json:"lines"`
-	Glyphs        int       `json:"glyphs"`
-	MissingGlyphs []string  `json:"missingGlyphs"`
-	KernPairs     int       `json:"kernPairs"`
-	Vertices      int       `json:"vertices"`
-	Triangles     int       `json:"triangles"`
-	FaceTriangles int       `json:"faceTriangles"`
-	SideTriangles int       `json:"sideTriangles"`
-	Materials     []string  `json:"materials"`
-	Bounds        scene.Box `json:"bounds"`
+	Font          string         `json:"font"`
+	Lines         int            `json:"lines"`
+	Glyphs        int            `json:"glyphs"`
+	MissingGlyphs []string       `json:"missingGlyphs"`
+	KernPairs     int            `json:"kernPairs"`
+	Vertices      int            `json:"vertices"`
+	Triangles     int            `json:"triangles"`
+	FaceTriangles int            `json:"faceTriangles"`
+	SideTriangles int            `json:"sideTriangles"`
+	Materials     []string       `json:"materials"`
+	Bounds        scenecore4.Box `json:"bounds"`
 }
 
 // UnescapeText3D turns the two-character escapes \n and \\ of a command-line text into a line break and a backslash, leaving any other backslash as it is.
@@ -237,7 +238,7 @@ func BuildText3D(o Text3DOptions) (*scenemodel.Built, Text3DReport, error) {
 	if len(d.Parts) == 0 {
 		return nil, Text3DReport{}, errors.New("text3d builds no faces: -fill none needs -extrude or -bevel-depth")
 	}
-	rep.Bounds = scene.Box{Min: mn, Max: mx}
+	rep.Bounds = scenecore4.Box{Min: mn, Max: mx}
 	b := &scenemodel.Built{
 		Layers:    map[string]*scene3d.Node{"main": root},
 		Objects:   map[string]*scene3d.Node{"text": n},
@@ -245,7 +246,7 @@ func BuildText3D(o Text3DOptions) (*scenemodel.Built, Text3DReport, error) {
 		Meshes:    len(d.Parts),
 		Materials: len(d.Parts),
 	}
-	scene.NameMaterials(b, matNames)
+	scenelod.NameMaterials(b, matNames)
 	return b, rep, nil
 }
 

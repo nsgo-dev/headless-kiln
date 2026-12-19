@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // writeTestRigidGLBForVAT writes two rigid quads with a "spin" clip turning one of them and a "lift" clip raising the other and setting it back down.
@@ -57,7 +58,7 @@ func writeTestRigidGLBForVAT(t *testing.T, dir string) string {
 			Translations: []math3d.Vec3{{X: 2}, {X: 2, Y: 1}, {X: 2}},
 		}}},
 	}
-	glb, err := scene.EncodeGLBFull(built, anims)
+	glb, err := sceneexportglb.EncodeGLBFull(built, anims)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -92,7 +93,7 @@ func TestVATCommandRigidClipsEXR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read vat.json: %v", err)
 	}
-	var meta scene.VATMetadata
+	var meta sceneclothproxy.VATMetadata
 	if err := json.Unmarshal(metaRaw, &meta); err != nil {
 		t.Fatalf("unmarshal vat.json: %v", err)
 	}

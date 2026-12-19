@@ -16,8 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 func writeDecalTestCylinderGLB(t *testing.T, dir string) string {
@@ -84,7 +84,7 @@ func writeDecalTestCylinderGLB(t *testing.T, dir string) string {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export test cylinder GLB: %v", err)
 	}
@@ -142,16 +142,16 @@ func TestDecalCLIMergedAndDecalOnly(t *testing.T) {
 	}
 
 	var doc struct {
-		OK            bool              `json:"ok"`
-		Command       string            `json:"command"`
-		File          string            `json:"file"`
-		Bytes         int               `json:"bytes"`
-		DecalOnly     bool              `json:"decalOnly"`
-		HitVertices   int               `json:"hitVertices"`
-		TotalVertices int               `json:"totalVertices"`
-		Triangles     int               `json:"triangles"`
-		Coverage      float64           `json:"coverage"`
-		Bounds        scene.DecalBounds `json:"bounds"`
+		OK            bool                    `json:"ok"`
+		Command       string                  `json:"command"`
+		File          string                  `json:"file"`
+		Bytes         int                     `json:"bytes"`
+		DecalOnly     bool                    `json:"decalOnly"`
+		HitVertices   int                     `json:"hitVertices"`
+		TotalVertices int                     `json:"totalVertices"`
+		Triangles     int                     `json:"triangles"`
+		Coverage      float64                 `json:"coverage"`
+		Bounds        sceneobject.DecalBounds `json:"bounds"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("parse decal json: %v\nraw: %s", err, stdout.String())
@@ -194,16 +194,16 @@ func TestDecalCLIMergedAndDecalOnly(t *testing.T) {
 		t.Fatalf("decal-only failed (exit %d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	doc = struct {
-		OK            bool              `json:"ok"`
-		Command       string            `json:"command"`
-		File          string            `json:"file"`
-		Bytes         int               `json:"bytes"`
-		DecalOnly     bool              `json:"decalOnly"`
-		HitVertices   int               `json:"hitVertices"`
-		TotalVertices int               `json:"totalVertices"`
-		Triangles     int               `json:"triangles"`
-		Coverage      float64           `json:"coverage"`
-		Bounds        scene.DecalBounds `json:"bounds"`
+		OK            bool                    `json:"ok"`
+		Command       string                  `json:"command"`
+		File          string                  `json:"file"`
+		Bytes         int                     `json:"bytes"`
+		DecalOnly     bool                    `json:"decalOnly"`
+		HitVertices   int                     `json:"hitVertices"`
+		TotalVertices int                     `json:"totalVertices"`
+		Triangles     int                     `json:"triangles"`
+		Coverage      float64                 `json:"coverage"`
+		Bounds        sceneobject.DecalBounds `json:"bounds"`
 	}{}
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("parse decal-only json: %v", err)

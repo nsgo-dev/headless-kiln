@@ -23,7 +23,21 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/garment/scenegarmentref"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneskinweights"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneautorig"
 )
 
 var rigCommand = &command{
@@ -42,15 +56,15 @@ type rigResult struct {
 	Template string `json:"template,omitempty"`
 	// BoneMap is the -map-out file naming the fitted bones' roles.
 	BoneMap string `json:"boneMap,omitempty"`
-	scene.AutoRigReport
+	sceneautorig.AutoRigReport
 	// Weights summarizes skin weight transfer, smoothing, mirroring, cleaning, limiting and normalization when any weight tool ran.
-	Weights *scene.SkinWeightReport `json:"weights,omitempty"`
+	Weights *scenelod.SkinWeightReport `json:"weights,omitempty"`
 	// Body is the template body -body built in place of the model's own body.
-	Body *scene.TemplateBodyReport `json:"body,omitempty"`
+	Body *sceneobject.TemplateBodyReport `json:"body,omitempty"`
 	// SpringBones is the chains' springs as the VRMC_springBone extension written into the output, joints and colliders by node index.
 	SpringBones json.RawMessage `json:"springBones,omitempty"`
 	// FaceBones is what -face-bones added to the head and what it skipped.
-	FaceBones *scene.FaceBonesReport `json:"faceBones,omitempty"`
+	FaceBones *sceneface.FaceBonesReport `json:"faceBones,omitempty"`
 }
 
 // landmarkFlag is the repeatable -landmark name=x,y,z flag.
@@ -138,13 +152,13 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&compactFingers, "compact-fingers", false, "with -body, add only one joint per finger, keeping existing joints")
 	fs.BoolVar(&body, "body", false, "replace a humanoid's body with the parts design's template body once rigged: a quad ring loft with the full VRM humanoid skeleton below the face (UpperChest, fifteen finger bones a hand and the toes), its skin a flat colour; the model's skin it replaces goes, its clothing stays as shells weighted to the body near it, and the body's faces under the clothing go. The model needs the toon parts kiln mesh -toon names")
 	fs.BoolVar(&bodyKeep, "body-keep-surface", false, "with -body, keep the model's own textured skin and clothing: the fitted body lends them its skeleton (UpperChest, fingers, toes) and weights, the skin taking them where it lies on the body, and adds no surface of its own; not with -outfit or -cloth-from")
-	fs.StringVar(&bodyHands, "body-hands", scene.HandsModel, "with -body-keep-surface, `hands` "+scene.HandsModel+" keeps the model's own hands, and "+scene.HandsTemplate+" replaces its bare hands from the wrist on with the template body's, their fingers apart on their own bones, welded to the model's wrist and painted from its texture where its hand lay")
+	fs.StringVar(&bodyHands, "body-hands", sceneassembly.HandsModel, "with -body-keep-surface, `hands` "+sceneassembly.HandsModel+" keeps the model's own hands, and "+sceneassembly.HandsTemplate+" replaces its bare hands from the wrist on with the template body's, their fingers apart on their own bones, welded to the model's wrist and painted from its texture where its hand lay")
 	fs.StringVar(&bodyFront, "body-front", "", "with -body, fit the body's visible skin to the concept's front view, image `file`, as the model stands in it")
 	fs.StringVar(&bodyBack, "body-back", "", "with -body, fit the body's visible skin to the concept's back view, image `file`, too; -body-front and -body-back go together")
 	fs.StringVar(&bodyOverlay, "body-overlay", "", "with -body-front, also write the visible skin's comparison with the concept's to `prefix`-front.png and -back.png: grey where both show skin, red where only the model does, blue where only the concept does")
-	fs.StringVar(&outfit, "outfit", "", "experimental, opt-in: with -body, build the outfit from the garment library's `pieces`, comma-separated, fitted to the body and, with -body-front, the concept, in place of the model's clothing: "+strings.Join(garment.Pieces, ", ")+"; "+scene.PieceGenerated+" keeps the model's clothing that lies away from every piece built. The body's faces under the opaque pieces go; the skirt hangs from the Skirt chains, the boots, cuffs, buttons, brooch, bow and bracelet each wholly from one bone. With -body-overlay, the outfit's comparison with the concept's clothing goes to prefix-outfit-front.png and -back.png")
-	fs.StringVar(&clothFrom, "cloth-from", "", "with -body, `mode` "+scene.ClothFromMesh+" rebuilds the model's own clothing as clean cel clothing: shards dropped, its shading smoothed and the texture redrawn in flat colours with clean trim lines; not with -outfit")
-	fs.StringVar(&outfitFit, "outfit-fit", "", "with -outfit, `mode` "+scene.OutfitFitMesh+" fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours")
+	fs.StringVar(&outfit, "outfit", "", "experimental, opt-in: with -body, build the outfit from the garment library's `pieces`, comma-separated, fitted to the body and, with -body-front, the concept, in place of the model's clothing: "+strings.Join(garment.Pieces, ", ")+"; "+scenegarments.PieceGenerated+" keeps the model's clothing that lies away from every piece built. The body's faces under the opaque pieces go; the skirt hangs from the Skirt chains, the boots, cuffs, buttons, brooch, bow and bracelet each wholly from one bone. With -body-overlay, the outfit's comparison with the concept's clothing goes to prefix-outfit-front.png and -back.png")
+	fs.StringVar(&clothFrom, "cloth-from", "", "with -body, `mode` "+sceneobject.ClothFromMesh+" rebuilds the model's own clothing as clean cel clothing: shards dropped, its shading smoothed and the texture redrawn in flat colours with clean trim lines; not with -outfit")
+	fs.StringVar(&outfitFit, "outfit-fit", "", "with -outfit, `mode` "+scenegarmentref.OutfitFitMesh+" fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours")
 	fs.StringVar(&transferWeights, "transfer-weights", "", "transfer skeleton and vertex skin weights from a rigged `source.glb` (.glb, .gltf or .fbx) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging")
 	fs.IntVar(&limitWeights, "limit-weights", 0, "keep at most `N` bone influences per vertex (1-4; 4 for glTF/game engines) and renormalize the remaining weights to 1.0")
 	fs.Float64Var(&cleanWeights, "clean-weights", 0, "drop bone influences strictly below `threshold` (0-1) while preserving each vertex's strongest influence, then renormalize to 1.0")
@@ -156,7 +170,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&levelsBones, "levels-bones", "", "the `bones`, comma-separated, that -levels-weights changes, keeping their new weights while the other unlocked bones take up the rest (default every unlocked bone)")
 	fs.StringVar(&mirrorWeights, "mirror-weights", "", "symmetrize skin weights across `axis` (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, _L/_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror")
 	fs.StringVar(&mirrorDir, "mirror-dir", "+to-", "mirror `direction` for -mirror-weights: +to- copies from positive to negative side, -to+ from negative to positive")
-	fs.Float64Var(&mirrorTol, "mirror-tolerance", scene.DefaultMirrorTolerance, "with -mirror-weights, the `distance` in metres within which a mirrored position matches a source vertex, and the half-width of the centre line")
+	fs.Float64Var(&mirrorTol, "mirror-tolerance", scenelod.DefaultMirrorTolerance, "with -mirror-weights, the `distance` in metres within which a mirrored position matches a source vertex, and the half-width of the centre line")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -208,19 +222,19 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			for _, k := range strings.Split(faceBones, ",") {
 				k = strings.TrimSpace(k)
-				if !slices.Contains(scene.FaceBoneKinds, k) {
-					return usagef("-face-bones takes %s, got %q", strings.Join(scene.FaceBoneKinds, ", "), k)
+				if !slices.Contains(sceneface.FaceBoneKinds, k) {
+					return usagef("-face-bones takes %s, got %q", strings.Join(sceneface.FaceBoneKinds, ", "), k)
 				}
 				if !slices.Contains(faceKinds, k) {
 					faceKinds = append(faceKinds, k)
 				}
 			}
-			if slices.Contains(faceKinds, scene.FaceBoneLids) && !slices.Contains(faceKinds, scene.FaceBoneEyes) {
+			if slices.Contains(faceKinds, sceneface.FaceBoneLids) && !slices.Contains(faceKinds, sceneface.FaceBoneEyes) {
 				return usagef("-face-bones lids pivot at the eyes, so they need eyes too")
 			}
 		}
 		if mouthLine != "auto" {
-			if !slices.Contains(faceKinds, scene.FaceBoneJaw) {
+			if !slices.Contains(faceKinds, sceneface.FaceBoneJaw) {
 				return usagef("-mouth-line places the jaw, so it needs -face-bones jaw")
 			}
 			v, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimPrefix(mouthLine, "y=")), 64)
@@ -245,11 +259,11 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if bodyKeep && (!body || outfit != "" || clothFrom != "") {
 			return usagef("-body-keep-surface needs -body, and takes neither -outfit nor -cloth-from")
 		}
-		if bodyHands != scene.HandsModel && bodyHands != scene.HandsTemplate {
-			return usagef("-body-hands must be %s or %s, got %q", scene.HandsModel, scene.HandsTemplate, bodyHands)
+		if bodyHands != sceneassembly.HandsModel && bodyHands != sceneassembly.HandsTemplate {
+			return usagef("-body-hands must be %s or %s, got %q", sceneassembly.HandsModel, sceneassembly.HandsTemplate, bodyHands)
 		}
-		if bodyHands == scene.HandsTemplate && !bodyKeep {
-			return usagef("-body-hands %s needs -body-keep-surface", scene.HandsTemplate)
+		if bodyHands == sceneassembly.HandsTemplate && !bodyKeep {
+			return usagef("-body-hands %s needs -body-keep-surface", sceneassembly.HandsTemplate)
 		}
 		if compactFingers && !body {
 			return usagef("-compact-fingers needs -body")
@@ -268,19 +282,19 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			for _, p := range strings.Split(outfit, ",") {
 				p = strings.TrimSpace(p)
-				if !slices.Contains(garment.Pieces, p) && p != scene.PieceGenerated {
-					return usagef("-outfit takes %s or %s, got %q", strings.Join(garment.Pieces, ", "), scene.PieceGenerated, p)
+				if !slices.Contains(garment.Pieces, p) && p != scenegarments.PieceGenerated {
+					return usagef("-outfit takes %s or %s, got %q", strings.Join(garment.Pieces, ", "), scenegarments.PieceGenerated, p)
 				}
 				if !slices.Contains(pieces, p) {
 					pieces = append(pieces, p)
 				}
 			}
 		}
-		if outfitFit != "" && (outfit == "" || outfitFit != scene.OutfitFitMesh) {
-			return usagef("-outfit-fit takes %s, with -outfit; got %q", scene.OutfitFitMesh, outfitFit)
+		if outfitFit != "" && (outfit == "" || outfitFit != scenegarmentref.OutfitFitMesh) {
+			return usagef("-outfit-fit takes %s, with -outfit; got %q", scenegarmentref.OutfitFitMesh, outfitFit)
 		}
-		if clothFrom != "" && (!body || outfit != "" || clothFrom != scene.ClothFromMesh) {
-			return usagef("-cloth-from takes %s, with -body and without -outfit; got %q", scene.ClothFromMesh, clothFrom)
+		if clothFrom != "" && (!body || outfit != "" || clothFrom != sceneobject.ClothFromMesh) {
+			return usagef("-cloth-from takes %s, with -body and without -outfit; got %q", sceneobject.ClothFromMesh, clothFrom)
 		}
 		if body && template != autorig.TemplateHumanoid {
 			return usagef("-body builds a humanoid's body, so it needs -template humanoid")
@@ -364,7 +378,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if voxels < autorig.MinResolution || voxels > autorig.MaxResolution {
 			return usagef("-voxels must be %d to %d, got %d", autorig.MinResolution, autorig.MaxResolution, voxels)
 		}
-		if _, err := scene.RigTurn(up, front); err != nil {
+		if _, err := sceneautorig.RigTurn(up, front); err != nil {
 			return usagef("%v", err)
 		}
 		inPath := args[0]
@@ -392,8 +406,8 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		wrapper := filepath.Join(dir, "_kiln_rig_wrapper.scene.yaml")
-		sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(id, id, name), scene.LoadOptions{FS: fsys})
-		ds = scene.WrappedModelDiagnostics(wrapper, inPath, ds)
+		sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, name), scenecore2.LoadOptions{FS: fsys})
+		ds = scenecore4.WrappedModelDiagnostics(wrapper, inPath, ds)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -405,8 +419,8 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(locked) > 0 && !hasWeightOp {
 			return usagef("-lock-weights needs a weight tool: -levels-weights, -smooth-weights, -clean-weights, -limit-weights or -normalize-weights")
 		}
-		var weightRep scene.SkinWeightReport
-		var rep scene.AutoRigReport
+		var weightRep scenelod.SkinWeightReport
+		var rep sceneautorig.AutoRigReport
 		ranAutoRig := false
 		switch {
 		case transferWeights != "":
@@ -425,8 +439,8 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			srcWrapper := filepath.Join(srcDir, "_kiln_rig_src_wrapper.scene.yaml")
-			srcScene, srcDS, err := scene.LoadBytes(srcWrapper, scene.WrapModelYAML(srcID, srcID, srcName), scene.LoadOptions{FS: srcFS})
-			srcDS = scene.WrappedModelDiagnostics(srcWrapper, transferWeights, srcDS)
+			srcScene, srcDS, err := sceneclothedit1.LoadBytes(srcWrapper, scenecore8.WrapModelYAML(srcID, srcID, srcName), scenecore2.LoadOptions{FS: srcFS})
+			srcDS = scenecore4.WrappedModelDiagnostics(srcWrapper, transferWeights, srcDS)
 			if err != nil && srcScene == nil {
 				return err
 			}
@@ -434,7 +448,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(srcDS) || srcScene == nil || srcScene.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			transferred, wrep, err := scene.TransferSkinWeights(srcScene.Built, sc.Built, scene.TransferWeightsOptions{})
+			transferred, wrep, err := sceneface.TransferSkinWeights(srcScene.Built, sc.Built, scenelod.TransferWeightsOptions{})
 			if err != nil {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "pass a rigged .glb, .gltf or .fbx model to -transfer-weights"})
 				return a.finish(asJSON, &doc, &doc.result)
@@ -442,20 +456,20 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			sc.Built = transferred
 			weightRep.Merge(wrep)
 			doc.Template = ""
-		case scene.HasSkin(sc.Built) && (hasWeightOp || len(faceKinds) > 0):
+		case scenelod.HasSkin(sc.Built) && (hasWeightOp || len(faceKinds) > 0):
 			// Input is already skinned and weight tools or face bones were requested: edit it in place.
 			doc.Template = ""
 		default:
 			// A replacement skirt needs chains fitted to its own hem, not to the discarded source garment.
-			if skirtChains && slices.Contains(pieces, garment.PieceSkirt) && !slices.Contains(pieces, scene.PieceGenerated) {
+			if skirtChains && slices.Contains(pieces, garment.PieceSkirt) && !slices.Contains(pieces, scenegarments.PieceGenerated) {
 				chainKinds = slices.DeleteFunc(chainKinds, func(k string) bool { return k == autorig.ChainSkirt })
 			}
 			var err error
-			rep, err = scene.AutoRig(sc, id, scene.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair})
+			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair})
 			doc.AutoRigReport = rep
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"
-				if errors.Is(err, scene.ErrAlreadySkinned) {
+				if errors.Is(err, sceneautorig.ErrAlreadySkinned) {
 					fix = "kiln rig binds an unskinned mesh; retarget the model's own skeleton with kiln retarget, edit its weights with -levels-weights/-smooth-weights/-clean-weights/-limit-weights/-mirror-weights/-normalize-weights, or write its rest pose with kiln mesh -o <file>.obj and rig that"
 				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: fix})
@@ -478,7 +492,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 					Fix:     "rebuild the LOD chain from the rigged model with kiln mesh -lods"})
 			}
 			if body {
-				br, err := addRigBody(sc, rep, bodyFront, bodyBack, scene.TemplateBodyOptions{Outfit: pieces, OutfitFit: outfitFit, ClothFrom: clothFrom, SkirtChains: skirtChains, CompactSkirt: compactSkirt, CompactFingers: compactFingers, KeepSurface: bodyKeep, TemplateHands: bodyHands == scene.HandsTemplate})
+				br, err := addRigBody(sc, rep, bodyFront, bodyBack, sceneassembly.TemplateBodyOptions{Outfit: pieces, OutfitFit: outfitFit, ClothFrom: clothFrom, SkirtChains: skirtChains, CompactSkirt: compactSkirt, CompactFingers: compactFingers, KeepSurface: bodyKeep, TemplateHands: bodyHands == sceneassembly.HandsTemplate})
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "check the rig's landmarks in a -preview, and set any that are off with -landmark name=x,y,z"})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -501,7 +515,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if len(faceKinds) > 0 {
-			fr, err := scene.AddFaceBones(sc.Built, scene.FaceBonesOptions{Kinds: faceKinds, MouthLine: mouthY})
+			fr, err := sceneface.AddFaceBones(sc.Built, sceneface.FaceBonesOptions{Kinds: faceKinds, MouthLine: mouthY})
 			if err != nil {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "rig the model as a humanoid with kiln rig first, and rename any node a face joint takes"})
 				return a.finish(asJSON, &doc, &doc.result)
@@ -510,9 +524,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, sk := range fr.Skipped {
 				fix := "add the part the head lacks, or leave the kind out of -face-bones"
 				switch sk.Kind {
-				case scene.FaceBoneJaw:
+				case sceneface.FaceBoneJaw:
 					fix = "give the mouth line with -mouth-line y=<height>"
-				case scene.FaceBoneEyes:
+				case sceneface.FaceBoneEyes:
 					fix = "model the eyeballs as separate closed spheres, or aim the eyes by expression"
 				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRigFaceBoneSkipped, Stage: diag.StageMesh, File: inPath, Field: "face-bones." + sk.Kind, Message: fmt.Sprintf("%s skipped: %s", sk.Kind, sk.Reason), Fix: fix})
@@ -520,12 +534,12 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			if ranAutoRig {
 				doc.AutoRigReport.Bones = appendBodyBones(doc.AutoRigReport.Bones, sc)
 			} else {
-				doc.Bones = scene.SkinBonesSummary(sc.Built)
+				doc.Bones = sceneskinweights.SkinBonesSummary(sc.Built)
 			}
 		}
 		if hasWeightOp {
 			if levelsWeights != "" {
-				wr, err := scene.LevelSkinWeights(sc.Built, levelsOffset, levelsGain, lvBones, locked)
+				wr, err := scenelod.LevelSkinWeights(sc.Built, levelsOffset, levelsGain, lvBones, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "name bones the model's skeleton has; -json lists them"})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -533,7 +547,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if smoothWeights > 0 {
-				wr, err := scene.SmoothSkinWeightsLocked(sc.Built, smoothWeights, smoothFactor, locked)
+				wr, err := scenelod.SmoothSkinWeightsLocked(sc.Built, smoothWeights, smoothFactor, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -541,7 +555,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if mirrorWeights != "" {
-				wr, err := scene.MirrorSkinWeights(sc.Built, scene.MirrorWeightsOptions{
+				wr, err := sceneskinweights.MirrorSkinWeights(sc.Built, scenelod.MirrorWeightsOptions{
 					Axis:      mirrorWeights,
 					Dir:       mirrorDir,
 					Tolerance: mirrorTol,
@@ -557,7 +571,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if cleanWeights > 0 {
-				wr, err := scene.CleanSkinWeightsLocked(sc.Built, cleanWeights, locked)
+				wr, err := scenelod.CleanSkinWeightsLocked(sc.Built, cleanWeights, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -565,7 +579,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if limitWeights > 0 {
-				wr, err := scene.LimitSkinWeightsLocked(sc.Built, limitWeights, locked)
+				wr, err := scenelod.LimitSkinWeightsLocked(sc.Built, limitWeights, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -573,7 +587,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if normalizeWeights {
-				wr, err := scene.NormalizeSkinWeightsLocked(sc.Built, locked)
+				wr, err := scenelod.NormalizeSkinWeightsLocked(sc.Built, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -582,13 +596,13 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Weights = &weightRep
 			if !ranAutoRig {
-				doc.Bones = scene.SkinBonesSummary(sc.Built)
+				doc.Bones = sceneskinweights.SkinBonesSummary(sc.Built)
 			}
 			doc.Vertices = weightRep.Vertices
 			doc.MaxInfluences = weightRep.MaxInfluences
 		}
-		doc.Diagnostics = append(doc.Diagnostics, scene.SkinCheckDiagnostics(sc)...)
-		data, err := scene.EncodeGLBFull(sc.Built, nil)
+		doc.Diagnostics = append(doc.Diagnostics, scenesubway.SkinCheckDiagnostics(sc)...)
+		data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -598,7 +612,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			var gd *gltf.Document
 			if gd, err = gltf.Load(data, nil); err == nil {
 				if doc.SpringBones, err = animbvh.AutoSpringSetup(gd, nil); err == nil && doc.SpringBones != nil {
-					data, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, doc.SpringBones)
+					data, err = scenecore4.SetGLBExtension(data, gltf.ExtVRMCSpringBone, doc.SpringBones)
 				}
 			}
 			if err != nil {
@@ -627,14 +641,14 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.BoneMap = mapOut
 		}
 		if preview != "" {
-			wb, ok, err := scene.TargetBounds(sc.Built, "")
+			wb, ok, err := scenecore8.TargetBounds(sc.Built, "")
 			if err != nil || !ok {
 				return fmt.Errorf("preview: the rigged model has no bounds: %v", err)
 			}
 			aspect := float32(prevSz.W) / float32(prevSz.H)
-			cam := scene.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+			cam := scenecore7.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
 			if viewPreset != "" {
-				if cam, err = scene.ViewCamera(wb, viewPreset, aspect); err != nil {
+				if cam, err = scenecore7.ViewCamera(wb, viewPreset, aspect); err != nil {
 					return err
 				}
 			}
@@ -703,7 +717,7 @@ func serpentSegments(template string, segments int) int {
 }
 
 // rigBoneMap maps the roles of the template kiln rig fitted to bones: NSGo Game's humanoid or quadruped profile, guessed from the bone names, which are those roles; for the other templates a custom profile named for the template, its roles the template's bones and their parents, each mapped to itself.
-func rigBoneMap(template string, bones []scene.AutoRigBone) anim3d.BoneMap {
+func rigBoneMap(template string, bones []sceneautorig.AutoRigBone) anim3d.BoneMap {
 	names := make([]string, len(bones))
 	for i, b := range bones {
 		names[i] = b.Name

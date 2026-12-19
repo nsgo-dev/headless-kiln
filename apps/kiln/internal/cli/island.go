@@ -10,7 +10,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // islandCommand generates a procedural coastal island or archipelago (terrain,
@@ -23,20 +25,20 @@ var islandCommand = &command{
 
 type islandResult struct {
 	result
-	Type       string    `json:"type"`
-	Vertices   int       `json:"vertices"`
-	Triangles  int       `json:"triangles"`
-	Materials  int       `json:"materials"`
-	Radius     float64   `json:"radius"`
-	PeakHeight float64   `json:"peak_height"`
-	Islets     int       `json:"islets"`
-	PropCount  int       `json:"prop_count"`
-	Bounds     scene.Box `json:"bounds"`
-	Seed       int64     `json:"seed"`
-	Output     string    `json:"output"`
-	Bytes      int       `json:"bytes"`
-	Scene      string    `json:"scene,omitempty"`
-	PropAssets []string  `json:"prop_assets,omitempty"`
+	Type       string         `json:"type"`
+	Vertices   int            `json:"vertices"`
+	Triangles  int            `json:"triangles"`
+	Materials  int            `json:"materials"`
+	Radius     float64        `json:"radius"`
+	PeakHeight float64        `json:"peak_height"`
+	Islets     int            `json:"islets"`
+	PropCount  int            `json:"prop_count"`
+	Bounds     scenecore4.Box `json:"bounds"`
+	Seed       int64          `json:"seed"`
+	Output     string         `json:"output"`
+	Bytes      int            `json:"bytes"`
+	Scene      string         `json:"scene,omitempty"`
+	PropAssets []string       `json:"prop_assets,omitempty"`
 }
 
 func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
@@ -53,20 +55,20 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&islandType, "type", string(scene.DefaultIslandType),
-		fmt.Sprintf("island `preset`: %s", strings.Join(scene.IslandPresets(), ", ")))
-	fs.Float64Var(&radius, "radius", scene.DefaultIslandRadius,
-		fmt.Sprintf("main island radius in `metres` (%.0f-%.0f)", scene.MinIslandRadius, scene.MaxIslandRadius))
-	fs.Float64Var(&height, "height", scene.DefaultIslandHeight,
-		fmt.Sprintf("peak elevation in `metres` (%.0f-%.0f)", scene.MinIslandHeight, scene.MaxIslandHeight))
-	fs.IntVar(&resolution, "resolution", scene.DefaultIslandResolution,
-		fmt.Sprintf("grid cells per axis `N` (clamped %d-%d)", scene.MinIslandResolution, scene.MaxIslandResolution))
-	fs.IntVar(&islets, "islets", scene.DefaultIslandIslets,
-		fmt.Sprintf("satellite islet `count` around the main island (0-%d)", scene.MaxIslandIslets))
-	fs.Float64Var(&foliage, "foliage", scene.DefaultIslandFoliage,
+	fs.StringVar(&islandType, "type", string(scenebiome.DefaultIslandType),
+		fmt.Sprintf("island `preset`: %s", strings.Join(scenebiome.IslandPresets(), ", ")))
+	fs.Float64Var(&radius, "radius", scenebiome.DefaultIslandRadius,
+		fmt.Sprintf("main island radius in `metres` (%.0f-%.0f)", scenebiome.MinIslandRadius, scenebiome.MaxIslandRadius))
+	fs.Float64Var(&height, "height", scenebiome.DefaultIslandHeight,
+		fmt.Sprintf("peak elevation in `metres` (%.0f-%.0f)", scenebiome.MinIslandHeight, scenebiome.MaxIslandHeight))
+	fs.IntVar(&resolution, "resolution", scenebiome.DefaultIslandResolution,
+		fmt.Sprintf("grid cells per axis `N` (clamped %d-%d)", scenebiome.MinIslandResolution, scenebiome.MaxIslandResolution))
+	fs.IntVar(&islets, "islets", scenebiome.DefaultIslandIslets,
+		fmt.Sprintf("satellite islet `count` around the main island (0-%d)", scenebiome.MaxIslandIslets))
+	fs.Float64Var(&foliage, "foliage", scenebiome.DefaultIslandFoliage,
 		"dry-land foliage and rock scatter `density` in [0, 1]")
 	fs.StringVar(&sceneOut, "scene", "", "optional companion NSGo Game v4 `.scene.yaml` path with scattered foliage, rocks and coastal lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultIslandSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultIslandSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -86,21 +88,21 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-scene must end in .yaml, got %q", sceneOut)
 		}
 
-		preset, err := scene.ParseIslandPreset(islandType)
+		preset, err := scenebiome.ParseIslandPreset(islandType)
 		if err != nil {
 			return usagef("-type: %v", err)
 		}
-		if radius < scene.MinIslandRadius || radius > scene.MaxIslandRadius {
-			return usagef("-radius must be between %.0f and %.0f metres, got %v", scene.MinIslandRadius, scene.MaxIslandRadius, radius)
+		if radius < scenebiome.MinIslandRadius || radius > scenebiome.MaxIslandRadius {
+			return usagef("-radius must be between %.0f and %.0f metres, got %v", scenebiome.MinIslandRadius, scenebiome.MaxIslandRadius, radius)
 		}
-		if height < scene.MinIslandHeight || height > scene.MaxIslandHeight {
-			return usagef("-height must be between %.0f and %.0f metres, got %v", scene.MinIslandHeight, scene.MaxIslandHeight, height)
+		if height < scenebiome.MinIslandHeight || height > scenebiome.MaxIslandHeight {
+			return usagef("-height must be between %.0f and %.0f metres, got %v", scenebiome.MinIslandHeight, scenebiome.MaxIslandHeight, height)
 		}
 		if resolution < 1 {
 			return usagef("-resolution must be positive, got %d", resolution)
 		}
-		if islets < 0 || islets > scene.MaxIslandIslets {
-			return usagef("-islets must be between 0 and %d, got %d", scene.MaxIslandIslets, islets)
+		if islets < 0 || islets > scenebiome.MaxIslandIslets {
+			return usagef("-islets must be between 0 and %d, got %d", scenebiome.MaxIslandIslets, islets)
 		}
 		if foliage < 0 || foliage > 1 {
 			return usagef("-foliage must be between 0 and 1, got %v", foliage)
@@ -116,7 +118,7 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 
 		isletCount := islets
 		foliageVal := foliage
-		res, err := scene.BuildIsland(scene.IslandOptions{
+		res, err := scenebiome.BuildIsland(scenebiome.IslandOptions{
 			Name:           name,
 			Type:           preset,
 			Radius:         radius,
@@ -132,7 +134,7 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("%v", err)
 		}
 
-		glbBytes, _, err := scene.ExportGLB(res.Scene.Built, nil)
+		glbBytes, _, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -150,7 +152,7 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			for _, pa := range res.PropAssets {
-				pBytes, _, err := scene.ExportGLB(pa.Scene.Built, nil)
+				pBytes, _, err := sceneexportglb.ExportGLB(pa.Scene.Built, nil)
 				if err != nil {
 					return fmt.Errorf("export %s: %w", pa.Name, err)
 				}

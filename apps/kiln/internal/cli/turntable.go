@@ -23,7 +23,14 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // turntableCommand orbits a perspective camera 360 degrees around a scene or target object, writing numbered frames, a contact sheet, manifest.json and optional GIF/MP4 without requiring a cutscene.
@@ -94,7 +101,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&elevation, "elevation", 20, "camera elevation angle in `degrees` (-85 to 85)")
 	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120); the camera moves to keep the framing, so it changes only the perspective")
 	fs.StringVar(&fit, "fit", "sphere", "what the framing keeps in view at every angle: `sphere`, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model")
-	fs.Float64Var(&margin, "margin", scene.TurntableMargin, "camera distance as a multiple `M` of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops")
+	fs.Float64Var(&margin, "margin", scenecore4.TurntableMargin, "camera distance as a multiple `M` of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else")
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
 	fs.BoolVar(&gif, "gif", false, "also write a seamlessly looping anim.gif")
@@ -221,7 +228,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
 		}
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			use buildCacheUse
 		)
@@ -235,7 +242,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			sc, ds, err = loadProjectScene(scenePath, "", *assetRoot)
-			if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+			if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 				return err
 			}
 			if err != nil && !diag.HasErrors(ds) {
@@ -262,20 +269,20 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := checkDOFFocus(sc.Built, dof); err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
 		if studio {
-			defer scene.ApplyStudioLighting(sc.Built)()
+			defer scenecore8.ApplyStudioLighting(sc.Built)()
 		}
 		blank := blankRenders{lit: litShading(shading)}
 		doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(sc, shading, studio)...)
 		if transparent && (len(sc.Built.FogVolumes) > 0 || len(sc.Built.SmokeDomains) > 0) {
 			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
 		}
-		bounds, ok, err := scene.SubjectBounds(sc.Built, target)
+		bounds, ok, err := scenescatter.SubjectBounds(sc.Built, target)
 		if err != nil {
 			return usagef("-target: %v", err)
 		}
@@ -285,7 +292,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if lightsMode == "auto" {
 			lightsMode = "world"
-			if scene.HasCharacterParts(sc.Built, target) {
+			if scenecore5.HasCharacterParts(sc.Built, target) {
 				lightsMode = "camera"
 			}
 		}
@@ -293,15 +300,15 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		turnLights := func(float32) {}
 		if lightsMode == "camera" {
 			var restoreLights func()
-			turnLights, restoreLights = scene.OrbitLights(sc.Built, bounds.Center())
+			turnLights, restoreLights = scenecore2.OrbitLights(sc.Built, bounds.Center())
 			defer restoreLights()
 		}
 		if probes == "auto" {
-			var pOpts scene.ProbeBakeOptions
+			var pOpts scenelighting.ProbeBakeOptions
 			if a.probeBakeOpts != nil {
 				pOpts = *a.probeBakeOpts
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(sc, pOpts)...)
+			doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(sc, pOpts)...)
 			diag.Sort(doc.Diagnostics)
 		}
 		if err := os.MkdirAll(out, 0o755); err != nil {
@@ -345,7 +352,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		aspect := float32(sz.W) / float32(sz.H)
 		elevRad := math3d.DegToRad(float32(elevation))
-		dist := scene.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount)
+		dist := scenecore6.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount)
 		ext := renderpasses.FormatExt(format)
 		isLinear := rendercore.IsLinearFormat(format)
 		keep := gif || sheet
@@ -358,7 +365,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			n := i + 1
 			frameNums = append(frameNums, n)
 			angle := float32(2*math.Pi*float64(i)) / float32(frameCount)
-			cam := scene.TurntableCameraAt(bounds, angle, elevRad, float32(fov), aspect, dist)
+			cam := scenecore6.TurntableCameraAt(bounds, angle, elevRad, float32(fov), aspect, dist)
 			turnLights(angle)
 			sf := &sampledFrame{cam: cam}
 			var ferr error

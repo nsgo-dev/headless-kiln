@@ -10,7 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/sound"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // lipSynth builds deterministic test voice-overs from silence, vowel-like harmonic tones, noise and bursts.
@@ -184,9 +185,9 @@ func visemeHeadGLB(t *testing.T, arkit bool) []byte {
 	t.Helper()
 	b := makeSymmetricSphereBuilt(10, 12)
 	d := b.Drawables[0]
-	names := slices.Clone(scene.VisemeShapeNames)
+	names := slices.Clone(scenecore1.VisemeShapeNames)
 	if arkit {
-		names = append(names, scene.ARKitShapeNames...)
+		names = append(names, scenecore1.ARKitShapeNames...)
 	}
 	targets := make([]scenemodel.MorphTarget, len(names))
 	for i, name := range names {
@@ -197,7 +198,7 @@ func visemeHeadGLB(t *testing.T, arkit bool) []byte {
 	if err := d.SetMorphTargets(0, targets); err != nil {
 		t.Fatal(err)
 	}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

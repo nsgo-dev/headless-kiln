@@ -3,9 +3,9 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Every engine computes the same tint as scene.ApplyTintPalette, in linear light: the mask channels sum to at most 1, so the tint is white blended towards each channel's colour by its weight, multiplied into the tintable base.
@@ -24,7 +24,7 @@ func tintParameters() map[string]map[string]string {
 	out := map[string]map[string]string{}
 	for engine, p := range tintRoleParams {
 		m := map[string]string{"base": p[0], "mask": p[1]}
-		for k, role := range scene.TintChannelRoles {
+		for k, role := range scenelighting.TintChannelRoles {
 			m[role] = p[2+k]
 		}
 		out[engine] = m
@@ -54,7 +54,7 @@ func tintUnityHLSL() string {
 	b.WriteString("// Wire Base from a Sample Texture 2D of " + p[0] + " (sRGB), Mask from one of " + p[1] + " (import with sRGB off, Type Default), and the four Color properties " + strings.Join(p[2:], ", ") + "; Out is the Base Color.\n")
 	b.WriteString("//\n// Properties block for a hand-written shader:\n")
 	fmt.Fprintf(&b, "//   %s (\"Tint Base\", 2D) = \"white\" {}\n//   %s (\"Tint Mask\", 2D) = \"black\" {}\n", p[0], p[1])
-	for k, role := range scene.TintChannelRoles {
+	for k, role := range scenelighting.TintChannelRoles {
 		fmt.Fprintf(&b, "//   %s (\"Tint %s\", Color) = (1, 1, 1, 1)\n", p[2+k], strings.ToUpper(role[:1])+role[1:])
 	}
 	b.WriteString(`
@@ -98,8 +98,8 @@ func tintUnreal(stem, maskFile, baseFile string, palettes []tintPreset) (tintFil
 			return tintFile{}, err
 		}
 		var vecs []string
-		for k := range scene.TintChannelNames {
-			if _, ok := pal.Colors[scene.TintChannelNames[k]]; ok {
+		for k := range scenelighting.TintChannelNames {
+			if _, ok := pal.Colors[scenelighting.TintChannelNames[k]]; ok {
 				vecs = append(vecs, fmt.Sprintf("%s: (%.6g, %.6g, %.6g)", q(p[2+k]), lin[k][0], lin[k][1], lin[k][2]))
 			}
 		}
@@ -191,7 +191,7 @@ func tintGodot(stem, maskFile, baseFile string, palettes []tintPreset) ([]tintFi
 	sh.WriteString("// Kiln tint mask, written by kiln tintmask: " + p[0] + " multiplied by white blended towards each channel's colour by " + p[1] + ".\nshader_type spatial;\n\n")
 	fmt.Fprintf(&sh, "uniform sampler2D %s : source_color, filter_linear_mipmap, repeat_enable;\n", p[0])
 	fmt.Fprintf(&sh, "uniform sampler2D %s : hint_default_black, filter_linear_mipmap, repeat_enable;\n", p[1])
-	for k := range scene.TintChannelRoles {
+	for k := range scenelighting.TintChannelRoles {
 		fmt.Fprintf(&sh, "uniform vec3 %s : source_color = vec3(1.0);\n", p[2+k])
 	}
 	sh.WriteString("uniform float roughness : hint_range(0.0, 1.0) = 0.5;\nuniform float metallic : hint_range(0.0, 1.0) = 0.0;\n\n")
@@ -205,12 +205,12 @@ func tintGodot(stem, maskFile, baseFile string, palettes []tintPreset) ([]tintFi
 		fmt.Fprintf(&b, "[ext_resource type=\"Texture2D\" path=\"../%s\" id=\"2_base\"]\n[ext_resource type=\"Texture2D\" path=\"../%s\" id=\"3_mask\"]\n\n", baseFile, maskFile)
 		fmt.Fprintf(&b, "[resource]\nresource_name = %q\nshader = ExtResource(\"1_shader\")\n", stem+"_"+pal.Name)
 		fmt.Fprintf(&b, "shader_parameter/%s = ExtResource(\"2_base\")\nshader_parameter/%s = ExtResource(\"3_mask\")\n", p[0], p[1])
-		for k, ch := range scene.TintChannelNames {
+		for k, ch := range scenelighting.TintChannelNames {
 			c, ok := pal.Colors[ch]
 			if !ok {
 				continue
 			}
-			rgb, err := scene.ParseHexColorRGB(c)
+			rgb, err := sceneproctex.ParseHexColorRGB(c)
 			if err != nil {
 				return nil, err
 			}

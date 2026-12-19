@@ -12,7 +12,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // scatterCommand distributes instanced meshes across a surface using Blender-style Poisson-disk sampling.
@@ -25,18 +28,18 @@ var scatterCommand = &command{
 
 type scatterResult struct {
 	result
-	Surface        string                     `json:"surface"`
-	Instances      []string                   `json:"instances,omitempty"`
-	IncludeSurface bool                       `json:"includeSurface,omitempty"`
-	PointsOnly     bool                       `json:"pointsOnly,omitempty"`
-	File           string                     `json:"file,omitempty"`
-	Bytes          int                        `json:"bytes,omitempty"`
-	Meshes         int                        `json:"meshes,omitempty"`
-	Materials      int                        `json:"materials,omitempty"`
-	Rules          string                     `json:"rules,omitempty"`
-	Layers         []scene.ScatterLayerResult `json:"layers,omitempty"`
-	Stats          scene.ScatterStats         `json:"stats"`
-	Points         []scene.ScatterPoint       `json:"points"`
+	Surface        string                            `json:"surface"`
+	Instances      []string                          `json:"instances,omitempty"`
+	IncludeSurface bool                              `json:"includeSurface,omitempty"`
+	PointsOnly     bool                              `json:"pointsOnly,omitempty"`
+	File           string                            `json:"file,omitempty"`
+	Bytes          int                               `json:"bytes,omitempty"`
+	Meshes         int                               `json:"meshes,omitempty"`
+	Materials      int                               `json:"materials,omitempty"`
+	Rules          string                            `json:"rules,omitempty"`
+	Layers         []scenescatter.ScatterLayerResult `json:"layers,omitempty"`
+	Stats          scenescatter.ScatterStats         `json:"stats"`
+	Points         []scenescatter.ScatterPoint       `json:"points"`
 }
 
 // scatterListFlag collects repeatable and/or comma-separated file paths.
@@ -159,9 +162,9 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-sink must be finite, got %v", sink)
 		}
 
-		var dattr *scene.ScatterDensityAttr
+		var dattr *scenescatter.ScatterDensityAttr
 		if densityAttr != "" {
-			parsed, perr := scene.ParseScatterDensityAttr(densityAttr)
+			parsed, perr := scenescatter.ParseScatterDensityAttr(densityAttr)
 			if perr != nil {
 				return usagef("-density-attr: %v", perr)
 			}
@@ -171,7 +174,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-density-texture and -density-threshold need -density-attr")
 		}
 		if dattr != nil {
-			if (dattr.Kind == scene.ScatterDensityTexture) != (densityTexture != "") {
+			if (dattr.Kind == scenescatter.ScatterDensityTexture) != (densityTexture != "") {
 				return usagef("-density-texture goes with -density-attr texture:<channel> and only with it")
 			}
 			if math.IsNaN(densityThresh) || math.IsInf(densityThresh, 0) || densityThresh < 0 || densityThresh > 1 {
@@ -233,7 +236,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			Instances:      instances.items,
 			IncludeSurface: includeSurface,
 			PointsOnly:     pointsOnly,
-			Points:         []scene.ScatterPoint{},
+			Points:         []scenescatter.ScatterPoint{},
 		}
 		if diag.HasErrors(ds) {
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
@@ -251,7 +254,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 		if instCount == 0 {
 			instCount = max(1, len(weights))
 		}
-		opts := scene.ScatterOptions{
+		opts := scenescatter.ScatterOptions{
 			Count:         count,
 			Density:       density,
 			MinDist:       minDist,
@@ -273,7 +276,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			DensityAttr:   dattr,
 		}
 
-		pts, stats, err := scene.ScatterPointsFromScene(surfScene, opts)
+		pts, stats, err := sceneclothedit3.ScatterPointsFromScene(surfScene, opts)
 		if err != nil {
 			return err
 		}
@@ -289,7 +292,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		instScenes := make([]*scene.Scene, 0, len(instances.items))
+		instScenes := make([]*sceneclothedit1.Scene, 0, len(instances.items))
 		for _, ip := range instances.items {
 			isc, ids, _, ierr := loadBakeInput(ip)
 			doc.Diagnostics = append(doc.Diagnostics, ids...)
@@ -302,11 +305,11 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			instScenes = append(instScenes, isc)
 		}
 
-		built, err := scene.BuildScatteredScene(surfStem, surfScene, instScenes, pts, includeSurface)
+		built, err := sceneclothedit1.BuildScatteredScene(surfStem, surfScene, instScenes, pts, includeSurface)
 		if err != nil {
 			return err
 		}
-		glbBytes, report, err := scene.ExportGLB(built.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(built.Built, nil)
 		if err != nil {
 			return err
 		}

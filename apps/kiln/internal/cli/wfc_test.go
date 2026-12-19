@@ -3,6 +3,9 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"os"
 	"path"
@@ -11,8 +14,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func runWFC(t *testing.T, args ...string) wfcResult {
@@ -48,7 +49,7 @@ func TestWFCCLIExportLevel(t *testing.T) {
 		t.Fatal("the same seed wrote a different level")
 	}
 
-	sc, ds, err := scene.Load(level, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(level, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -56,11 +57,11 @@ func TestWFCCLIExportLevel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kit scene.ModularKitManifest
+	var kit scenevertex.ModularKitManifest
 	if err := json.Unmarshal(raw, &kit); err != nil {
 		t.Fatal(err)
 	}
-	pieces := map[string]scene.ModularKitPieceManifest{}
+	pieces := map[string]scenevertex.ModularKitPieceManifest{}
 	for _, p := range kit.Pieces {
 		pieces[p.File] = p
 	}
@@ -204,7 +205,7 @@ func TestWFCCLITiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kit scene.ModularKitManifest
+	var kit scenevertex.ModularKitManifest
 	if err := json.Unmarshal(raw, &kit); err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +231,7 @@ func TestWFCCLITiles(t *testing.T) {
 	if floors == 0 {
 		t.Fatalf("no floor: %+v", r.Pieces)
 	}
-	sc, ds, err := scene.Load(level, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(level, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -276,11 +277,11 @@ func TestWFCCLITiles(t *testing.T) {
 	if a.Rules != "connectors" || !slices.Equal(a.Pieces, b.Pieces) {
 		t.Fatalf("without tiles %s %+v, with -connectors %+v", a.Rules, a.Pieces, b.Pieces)
 	}
-	la, _, err := scene.Load(filepath.Join(dir, "a.scene.yaml"), scene.LoadOptions{})
+	la, _, err := sceneclothedit1.Load(filepath.Join(dir, "a.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lb, _, err := scene.Load(filepath.Join(dir, "b.scene.yaml"), scene.LoadOptions{})
+	lb, _, err := sceneclothedit1.Load(filepath.Join(dir, "b.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

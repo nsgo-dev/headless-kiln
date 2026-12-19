@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spawns"
 )
 
@@ -133,7 +134,7 @@ func defineSpawns(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)
@@ -164,7 +165,7 @@ func defineSpawns(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
 			glb, err = os.ReadFile(inPath)
 		} else {
-			glb, _, err = scene.ExportGLB(sc.Built, nil)
+			glb, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
 		}
 		if err != nil {
 			return err

@@ -10,8 +10,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // sunAtArgs are the angles -sun-at must resolve to, as explicit -sun-elevation and -sun-azimuth flags.
@@ -21,7 +20,7 @@ func sunAtArgs(t *testing.T, at string, lat, lon float64) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pos, err := scene.SunPosition(tm, lat, lon)
+	pos, err := scenelighting.SunPosition(tm, lat, lon)
 	if err != nil {
 		t.Fatal(err)
 	}

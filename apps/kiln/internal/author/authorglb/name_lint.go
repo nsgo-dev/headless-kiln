@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -375,7 +375,7 @@ func (d *nameDoc) entries() map[string][]nameEntry {
 	images := d.arrays["images"]
 	texNames := gtexCollectTextureNames(d.g.Doc, len(images))
 	usages := gtexCollectImageUsages(d.g.Doc, len(images))
-	srgb := scene.GLBImageSRGB(d.g.Doc, len(images))
+	srgb := scenecore6.GLBImageSRGB(d.g.Doc, len(images))
 	for i, img := range images {
 		e := nameEntry{kind: NameKindTexture, array: "images", index: i, name: RawString(img, "name"), srgb: srgb[i], role: textureRoleOf(usages[i])}
 		e.fallback = texNames[i]

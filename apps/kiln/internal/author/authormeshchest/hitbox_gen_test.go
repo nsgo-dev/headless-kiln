@@ -10,7 +10,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func makeBoxMesh(minX, minY, minZ, maxX, maxY, maxZ float32) ([]math3d.Vec3, []uint32) {
@@ -35,7 +39,7 @@ func makeBoxMesh(minX, minY, minZ, maxX, maxY, maxZ float32) ([]math3d.Vec3, []u
 	return verts, indices
 }
 
-func makeStaticScene(parts [][6]float32) *scene.Scene {
+func makeStaticScene(parts [][6]float32) *sceneclothedit1.Scene {
 	var positions []math3d.Vec3
 	var indices []uint32
 	for _, b := range parts {
@@ -73,10 +77,10 @@ func makeStaticScene(parts [][6]float32) *scene.Scene {
 		Meshes:    1,
 		Materials: 1,
 	}
-	return &scene.Scene{Path: "test.glb", Built: built}
+	return &sceneclothedit1.Scene{Path: "test.glb", Built: built}
 }
 
-func makeRiggedHumanoidScene() *scene.Scene {
+func makeRiggedHumanoidScene() *sceneclothedit1.Scene {
 	type boneDef struct {
 		name   string
 		parent int
@@ -176,7 +180,7 @@ func makeRiggedHumanoidScene() *scene.Scene {
 		Meshes:    1,
 		Materials: 1,
 	}
-	return &scene.Scene{Path: "rigged_humanoid.glb", Built: built}
+	return &sceneclothedit1.Scene{Path: "rigged_humanoid.glb", Built: built}
 }
 
 func TestGenerateHitboxesHumanoidRigged(t *testing.T) {

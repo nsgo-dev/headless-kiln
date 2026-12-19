@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestScaffoldCLIDeterminismAndJSON(t *testing.T) {
@@ -73,7 +76,7 @@ func TestScaffoldCLIDeterminismAndJSON(t *testing.T) {
 func TestScaffoldCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, preset := range scene.IndustrialTypes() {
+	for _, preset := range scenebiome.IndustrialTypes() {
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")
 		var out, errBuf bytes.Buffer

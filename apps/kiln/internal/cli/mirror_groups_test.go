@@ -10,8 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // writeSkinnedHalfBoxGLB writes the half box x in [0, 1] skinned to spine (x == 0) and hand.L (x == 1), with an unused hand.R at the mirrored rest position.
@@ -67,7 +66,7 @@ func writeSkinnedHalfBoxGLBWith(t *testing.T, path, left, right string, seamJoin
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}

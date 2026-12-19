@@ -31,7 +31,14 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 const (
@@ -119,7 +126,7 @@ type outputFlags struct {
 	sunAzimuth           float64
 	sunAzimuthSet        bool
 	sunAt                sunAtFlags
-	sunPos               *scene.SolarPosition
+	sunPos               *scenelighting.SolarPosition
 	skySun               bool
 	bloom                float64
 	bloomThreshold       float64
@@ -571,7 +578,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	}
 	o.view = strings.ToLower(strings.TrimSpace(o.view))
 	if o.view != "" {
-		if !scene.ValidView(o.view) {
+		if !scenecore6.ValidView(o.view) {
 			return usagef("-view must be front, back, right, left, top, bottom or iso, got %q", o.view)
 		}
 		if c.camera != "" {
@@ -648,7 +655,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		o.look = parsedLook
 	}
 	if strings.TrimSpace(o.studioPreset) != "" {
-		preset, err := scene.ParseStudioPreset(o.studioPreset)
+		preset, err := scenecore6.ParseStudioPreset(o.studioPreset)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -926,7 +933,7 @@ func (o *outputFlags) checkHoldout(b *scenemodel.Built) error {
 }
 
 // holdoutNodes resolves -holdout against sc, which may be a worker's own copy of the scene.
-func (o *outputFlags) holdoutNodes(sc *scene.Scene) []*scene3d.Node {
+func (o *outputFlags) holdoutNodes(sc *sceneclothedit1.Scene) []*scene3d.Node {
 	nodes := make([]*scene3d.Node, 0, len(o.holdoutIDs))
 	for _, id := range o.holdoutIDs {
 		if n := sc.Built.Objects[id]; n != nil {
@@ -1107,13 +1114,13 @@ func (o *outputFlags) applyLightingOverrides(b *scenemodel.Built) (func(), error
 		}
 	}
 	if o.studioActive() {
-		restores = append(restores, scene.ApplyStudioLightingWith(b, scene.StudioOptions{
+		restores = append(restores, scenecore7.ApplyStudioLightingWith(b, scenecore3.StudioOptions{
 			Preset:    o.studioPreset,
 			RotateDeg: o.studioRotate,
 		}))
 	}
 	if o.hdriPath != "" {
-		r, err := scene.ApplyHDRIOverride(b, scene.HDRIOptions{
+		r, err := scenecore5.ApplyHDRIOverride(b, scenecore3.HDRIOptions{
 			Path:        o.hdriPath,
 			RotateDeg:   o.hdriRotate,
 			Strength:    float32(o.hdriStrength),
@@ -1162,7 +1169,7 @@ func (o *outputFlags) applyNishitaSky(b *scenemodel.Built) (func(), error) {
 	if err := tmp.Close(); err != nil {
 		return nil, err
 	}
-	restoreHDRI, err := scene.ApplyHDRIOverride(b, scene.HDRIOptions{
+	restoreHDRI, err := scenecore5.ApplyHDRIOverride(b, scenecore3.HDRIOptions{
 		Path: tmpPath,
 	})
 	if err != nil {
@@ -1244,7 +1251,7 @@ func (o *outputFlags) compositorOptions() rendercore.CompositorOptions {
 }
 
 // applyPostOverlays applies compositor post-processing and all requested viewport overlays (grid, bounds, wireframe, skeleton, gizmos, colliders, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
-func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFlags, tracks map[string][][3]float32, fps int, loop bool, currentFrame int, scenePath string, tSec float64) {
+func applyPostOverlays(sf *sampledFrame, sc *sceneclothedit1.Scene, c *common, o *outputFlags, tracks map[string][][3]float32, fps int, loop bool, currentFrame int, scenePath string, tSec float64) {
 	if sf == nil || sf.img == nil {
 		return
 	}
@@ -1409,7 +1416,7 @@ func parseNamedHexColor(flagName, s string) (color.RGBA, error) {
 }
 
 // applyWireframeOverlay draws depth-tested wireframe edges onto img (and preview when distinct).
-func applyWireframeOverlay(img image.Image, preview *image.RGBA, sc *scene.Scene, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, col color.RGBA) (image.Image, *image.RGBA) {
+func applyWireframeOverlay(img image.Image, preview *image.RGBA, sc *sceneclothedit1.Scene, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, col color.RGBA) (image.Image, *image.RGBA) {
 	if sc == nil || sc.Built == nil || cam == nil || img == nil {
 		return img, preview
 	}
@@ -1509,7 +1516,7 @@ func (o *outputFlags) passOptions(c *common) renderpasses.PassOptions {
 }
 
 // captureFrameVelocity samples the scene and camera at an adjacent animation frame (t+dt, or t-dt at the end of a non-looping clip) and restores the pose at t.
-func captureFrameVelocity(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags, t time.Duration) *renderpasses.VelocitySnapshot {
+func captureFrameVelocity(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags, t time.Duration) *renderpasses.VelocitySnapshot {
 	if sc == nil || sc.Built == nil || clip == nil {
 		return nil
 	}
@@ -1543,7 +1550,7 @@ func captureFrameVelocity(sc *scene.Scene, clip *animimport.Clip, sess *renderan
 }
 
 // renderAuxPasses renders all auxiliary AOV passes in auxList, using sess.FramePass for GPU passes when sess is non-nil and deterministic software G-buffer passes for extended passes or whenever sess is nil (-fast / -renderer pathtrace).
-func renderAuxPasses(sc *scene.Scene, clip *animimport.Clip, t time.Duration, sess *renderanime.Session, sf *sampledFrame, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]renderpasses.PassChannel, error) {
+func renderAuxPasses(sc *sceneclothedit1.Scene, clip *animimport.Clip, t time.Duration, sess *renderanime.Session, sf *sampledFrame, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]renderpasses.PassChannel, error) {
 	if len(auxList) == 0 {
 		return nil, nil, nil
 	}
@@ -1592,7 +1599,7 @@ func renderAuxPasses(sc *scene.Scene, clip *animimport.Clip, t time.Duration, se
 }
 
 // applyOnionSkin renders N previous and N next animation frames and composites tinted ghosts behind sf.
-func applyOnionSkin(sf *sampledFrame, sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags, curFrame int, curT time.Duration, warnedFOV *bool) error {
+func applyOnionSkin(sf *sampledFrame, sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags, curFrame int, curT time.Duration, warnedFOV *bool) error {
 	if o.onionSkin <= 0 || clip == nil || sf == nil || sf.preview == nil || curFrame <= 0 {
 		return nil
 	}
@@ -1675,7 +1682,7 @@ func lightGroupOutputPath(basePath, name, format string) string {
 }
 
 // writeLightGroupPasses renders and writes per-light direct-lighting passes for -light-groups.
-func writeLightGroupPasses(outPath string, sc *scene.Scene, cam *scene3d.Camera, c *common, o *outputFlags) ([]lightGroupResult, error) {
+func writeLightGroupPasses(outPath string, sc *sceneclothedit1.Scene, cam *scene3d.Camera, c *common, o *outputFlags) ([]lightGroupResult, error) {
 	groups, err := renderpasses.RenderLightGroups(sc.Built, cam, o.passOptions(c))
 	if err != nil {
 		return nil, err
@@ -1780,7 +1787,7 @@ func (o *outputFlags) depthRangeSlice() []float32 {
 }
 
 // prepareMotionPaths validates ids against the scene and sweeps the animation once to collect world-space trajectories (restoring the rest pose).
-func prepareMotionPaths(sc *scene.Scene, clip *animimport.Clip, ids []string) (map[string][][3]float32, error) {
+func prepareMotionPaths(sc *sceneclothedit1.Scene, clip *animimport.Clip, ids []string) (map[string][][3]float32, error) {
 	if len(ids) == 0 || clip == nil {
 		return nil, nil
 	}
@@ -1900,7 +1907,7 @@ func (o *outputFlags) sessionOptions(c *common) rendercore.Options {
 }
 
 // panoramaCameraCheck validates the camera for -panorama equirect, returning an optional warning (explicit FOV ignored) or error (orthographic camera).
-func panoramaCameraCheck(sc *scene.Scene, cam *scene3d.Camera, track string, warnedFOV *bool) (diag.Diagnostic, bool, bool) {
+func panoramaCameraCheck(sc *sceneclothedit1.Scene, cam *scene3d.Camera, track string, warnedFOV *bool) (diag.Diagnostic, bool, bool) {
 	if cam.Projection.Kind == scene3d.ProjectionOrthographic {
 		d := diag.Diagnostic{
 			Severity: diag.Error,
@@ -2207,7 +2214,7 @@ type cameraFunc func(at time.Duration) (*scene3d.Camera, string, bool)
 
 // renderSampledFrame renders one output frame at time t, handling -renderer pathtrace, -format hdr|exr|png16|png, -panorama equirect, and -motion-blur N. pool, when non-nil, holds replicas of sc that -motion-blur may render sub-frames on in parallel (see parallelSubframes); nil keeps every sub-frame on sc.
 func renderSampledFrame(
-	sc *scene.Scene,
+	sc *sceneclothedit1.Scene,
 	clip *animimport.Clip,
 	sess *renderanime.Session,
 	pool *subframePool,
@@ -2309,7 +2316,7 @@ func renderSampledFrame(
 }
 
 // droppedDOF is the scene camera whose authored dof cam renders without, for a frame drawn by a renderer that draws dof and with no -dof flag to replace it.
-func droppedDOF(sc *scene.Scene, cam *scene3d.Camera, o *outputFlags) string {
+func droppedDOF(sc *sceneclothedit1.Scene, cam *scene3d.Camera, o *outputFlags) string {
 	if o.dof != nil || o.fast || (o.shading != rendercore.ShadingLit && o.shading != rendercore.ShadingClay) {
 		return ""
 	}
@@ -2317,7 +2324,7 @@ func droppedDOF(sc *scene.Scene, cam *scene3d.Camera, o *outputFlags) string {
 }
 
 // dofDroppedDiag warns that the frames listed (nil for a single render) lost camera's dof to a free camera.
-func dofDroppedDiag(sc *scene.Scene, camera string, frames []int) diag.Diagnostic {
+func dofDroppedDiag(sc *sceneclothedit1.Scene, camera string, frames []int) diag.Diagnostic {
 	d := diag.Diagnostic{
 		Severity: diag.Warning, Code: diag.CodeDOFDropped, Stage: diag.StageRender, File: sc.Path, Object: camera,
 		Frames:  diag.Ranges(frames),
@@ -2329,7 +2336,7 @@ func dofDroppedDiag(sc *scene.Scene, camera string, frames []int) diag.Diagnosti
 }
 
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
-func sampleRenderer(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
+func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
 	isLinear := rendercore.IsLinearFormat(o.format)
 	var terrainCache renderlookdev.TerrainTextureCache
 	// renderOne renders cam, with dof replacing o.dof for the path tracer; the session takes it from its own options.
@@ -2551,50 +2558,50 @@ func parseVec3Flag(flagName, s string) (math3d.Vec3, error) {
 }
 
 // resolveCamera chooses the effective camera for a frame according to -orbit, -cam-pos, -view, -frame-object, -look-at, and -focal-length.
-func resolveCamera(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *outputFlags) (*scene3d.Camera, string, bool) {
+func resolveCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *outputFlags) (*scene3d.Camera, string, bool) {
 	// -orbit and -cam-pos take the scene camera's field of view, so a free camera matches the shot it replaces; -focal-length overrides it, and 40 degrees stands in when the scene has no perspective camera.
 	fovDeg := float32(40)
 	if o.focalLength > 0 {
-		fovDeg = scene.FocalLengthToFOVDeg(o.focalLength)
+		fovDeg = scenecore4.FocalLengthToFOVDeg(o.focalLength)
 	} else if sc3, ok := sc.Built.ActiveCamera(aspect); ok && sc3.Projection.Kind == scene3d.ProjectionPerspective {
 		fovDeg = math3d.RadToDeg(sc3.Projection.FOVY)
 	}
 	if o.orbitSet {
-		bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject)
+		bounds, ok, err := scenecore8.TargetBounds(sc.Built, o.frameObject)
 		if err != nil || !ok {
 			return nil, "", false
 		}
 		if o.lookAtSet {
-			return scene.OrbitCameraAround(o.lookAt, bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect), "", true
+			return scenecore6.OrbitCameraAround(o.lookAt, bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect), "", true
 		}
-		return scene.OrbitCamera(bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect), "", true
+		return scenecore7.OrbitCamera(bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect), "", true
 	}
 	if o.camPosSet {
 		target := math3d.Vec3{}
 		if o.lookAtSet {
 			target = o.lookAt
-		} else if bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject); err == nil && ok {
+		} else if bounds, ok, err := scenecore8.TargetBounds(sc.Built, o.frameObject); err == nil && ok {
 			target = bounds.Center()
 		}
-		return scene.FreeCamera(o.camPos, target, fovDeg, aspect), "", true
+		return scenecore5.FreeCamera(o.camPos, target, fovDeg, aspect), "", true
 	}
 	if o.view != "" {
-		bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject)
+		bounds, ok, err := scenecore8.TargetBounds(sc.Built, o.frameObject)
 		if err != nil || !ok {
 			return nil, "", false
 		}
-		cam, err := scene.ViewCamera(bounds, o.view, aspect)
+		cam, err := scenecore7.ViewCamera(bounds, o.view, aspect)
 		if err != nil {
 			return nil, "", false
 		}
 		if o.focalLength > 0 {
-			cam = scene.ApplyFocalLength(cam, o.focalLength)
+			cam = scenecore5.ApplyFocalLength(cam, o.focalLength)
 			if cam.Projection.Kind == scene3d.ProjectionPerspective {
-				cam = scene.FrameCameraOn(cam, bounds, aspect)
+				cam = scenecore8.FrameCameraOn(cam, bounds, aspect)
 			}
 		}
 		if o.lookAtSet {
-			cam = scene.AimCameraAt(cam, o.lookAt)
+			cam = scenecore5.AimCameraAt(cam, o.lookAt)
 		}
 		return cam, "", true
 	}
@@ -2617,17 +2624,17 @@ func resolveCamera(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Ses
 		return nil, "", false
 	}
 	if o.focalLength > 0 {
-		cam = scene.ApplyFocalLength(cam, o.focalLength)
+		cam = scenecore5.ApplyFocalLength(cam, o.focalLength)
 	}
 	if o.frameObject != "" {
-		bounds, bok, err := scene.TargetBounds(sc.Built, o.frameObject)
+		bounds, bok, err := scenecore8.TargetBounds(sc.Built, o.frameObject)
 		if err != nil || !bok {
 			return nil, "", false
 		}
-		cam = scene.FrameCameraOn(cam, bounds, aspect)
+		cam = scenecore8.FrameCameraOn(cam, bounds, aspect)
 	}
 	if o.lookAtSet {
-		cam = scene.AimCameraAt(cam, o.lookAt)
+		cam = scenecore5.AimCameraAt(cam, o.lookAt)
 	}
 	return cam, trk, true
 }

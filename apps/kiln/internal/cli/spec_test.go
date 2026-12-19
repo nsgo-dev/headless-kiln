@@ -20,7 +20,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // specTokenBudget is the most tokens (characters / 4) kiln spec may print for one of kiln's own formats, so an agent can learn a format in one cheap call.
@@ -32,10 +33,10 @@ var kilnFormats = []struct {
 	parse        func(file string, data []byte) []diag.Diagnostic
 }{
 	{"cad", ".cad.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := cadcore.Parse(f, d); return ds }},
-	{"sculpt", ".sculpt.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseSculpt(f, d); return ds }},
-	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
-	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseReference(f, d); return ds }},
-	{"texture", ".texture.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseTexture(f, d); return ds }},
+	{"sculpt", ".sculpt.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := sceneparams.ParseSculpt(f, d); return ds }},
+	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := sceneassembly.ParseAssembly(f, d); return ds }},
+	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := sceneparams.ParseReference(f, d); return ds }},
+	{"texture", ".texture.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := sceneassembly.ParseTexture(f, d); return ds }},
 	{"character", ".character.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := gen.ParseCharacter(f, d); return ds }},
 	{"batch", ".batch.yaml", func(f string, d []byte) []diag.Diagnostic {
 		if _, _, err := parseBatchManifest(d); err != nil {

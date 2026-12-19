@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -1192,7 +1192,7 @@ func WriteMeshPotionGLB(outPath string, opts MeshPotionOptions) (MeshPotionRepor
 	if err != nil {
 		return MeshPotionReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshPotionReport{}, fmt.Errorf("meshpotion: export glb: %w", err)
 	}

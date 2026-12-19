@@ -17,7 +17,7 @@ import (
 
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mwldWriteSmoothBoxGLB(t *testing.T, path string) {
@@ -105,7 +105,7 @@ func mwldExportMeshGLB(t *testing.T, path string, m render3d.Mesh) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glbBytes, _, err := scene.ExportGLB(b, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

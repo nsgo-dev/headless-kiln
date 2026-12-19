@@ -16,7 +16,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 )
 
 var morphCommand = &command{
@@ -41,13 +43,13 @@ type morphResult struct {
 }
 
 type morphWrinkleResult struct {
-	File    string                `json:"file"`
-	Masks   []string              `json:"masks"`
-	Normal  string                `json:"normal,omitempty"`
-	Parts   int                   `json:"parts"`
-	Regions []scene.WrinkleRegion `json:"regions"`
-	Targets []scene.WrinkleTarget `json:"targets"`
-	Clips   int                   `json:"clips"`
+	File    string                       `json:"file"`
+	Masks   []string                     `json:"masks"`
+	Normal  string                       `json:"normal,omitempty"`
+	Parts   int                          `json:"parts"`
+	Regions []scenewrinkle.WrinkleRegion `json:"regions"`
+	Targets []scenewrinkle.WrinkleTarget `json:"targets"`
+	Clips   int                          `json:"clips"`
 }
 
 func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -62,7 +64,7 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 		wrinkle    string
-		wrinkleOpt scene.WrinkleOptions
+		wrinkleOpt scenewrinkle.WrinkleOptions
 		wrinkleTgt string
 	)
 	fs.StringVar(&pack, "pack", "", "preset morph target `pack`: facial (blink_l,blink_r,jaw_open,smile,frown,brow_up,brow_down,mouth_o) or damage (dent,bend,crushed,bulge,twist)")
@@ -176,11 +178,11 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 
 			// Preserve embedded animations when writing the output GLB.
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+			outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err
 			}
@@ -271,8 +273,8 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // bakeMorphWrinkles bakes the wrinkle maps of b's morph targets and writes the textures beside the driver table at file.
-func bakeMorphWrinkles(b *scenemodel.Built, file string, opts scene.WrinkleOptions) (*morphWrinkleResult, error) {
-	wm, err := scene.BakeWrinkleMaps(b, opts)
+func bakeMorphWrinkles(b *scenemodel.Built, file string, opts scenewrinkle.WrinkleOptions) (*morphWrinkleResult, error) {
+	wm, err := scenewrinkle.BakeWrinkleMaps(b, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +297,7 @@ func bakeMorphWrinkles(b *scenemodel.Built, file string, opts scene.WrinkleOptio
 		}
 	}
 	var anims []scenemodel.GLBAnimation
-	mcs, _ := scene.ModelClips(b, 30)
+	mcs, _ := scenefbx.ModelClips(b, 30)
 	for _, mc := range mcs {
 		anims = append(anims, mc.Animation)
 	}

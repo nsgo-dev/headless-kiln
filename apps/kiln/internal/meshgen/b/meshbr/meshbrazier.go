@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -1508,7 +1508,7 @@ func mbrzWriteGLB(outPath string, opts mbrzOptions) (mbrzReport, error) {
 	if err != nil {
 		return mbrzReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mbrzReport{}, fmt.Errorf("meshbrazier: export glb: %w", err)
 	}

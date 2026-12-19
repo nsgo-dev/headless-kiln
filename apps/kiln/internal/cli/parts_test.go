@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writePartsFixtureGLB(t *testing.T, dir, filename string) string {
@@ -83,7 +82,7 @@ func writePartsFixtureGLB(t *testing.T, dir, filename string) string {
 		Materials: 2,
 	}
 
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}

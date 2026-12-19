@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // TestRenderModelFiles checks that render, views and turntable take a *.cad.yaml, a *.sculpt.yaml and an imported .glb directly, staged under studio lights through a 3/4 camera, and that the CAD render matches testdata/golden/model-cad.png.
@@ -91,7 +91,7 @@ func TestCheckModelBudget(t *testing.T) {
 
 // TestInspectModelAsset checks that inspect reports what check -budget measures on a model: an imported .glb as loaded, and a sculpt as the .glb kiln sculpt writes, decimated to its triangles key; check's -max-verts and -max-draw-calls hold the same numbers.
 func TestInspectModelAsset(t *testing.T) {
-	inspect := func(path string) *scene.AssetStats {
+	inspect := func(path string) *scenecore4.AssetStats {
 		t.Helper()
 		code, stdout, stderr := runCapture(t, "inspect", path, "-json")
 		var doc inspectResult

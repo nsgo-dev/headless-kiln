@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // MeshPyramidStyle identifies one of the procedural pyramid monument presets.
@@ -95,7 +96,7 @@ type MeshPyramidReport struct {
 	Materials   []string         `json:"materials"`
 	Vertices    int              `json:"vertices"`
 	Triangles   int              `json:"triangles"`
-	Bounds      scene.Box        `json:"bounds"`
+	Bounds      scenecore4.Box   `json:"bounds"`
 	HasUVs      bool             `json:"hasUVs"`
 	HasTangents bool             `json:"hasTangents"`
 	HasEmissive bool             `json:"hasEmissive"`
@@ -1336,7 +1337,7 @@ func BuildMeshPyramid(opts MeshPyramidOptions) (*scenemodel.Built, MeshPyramidRe
 		hasUVs      = true
 		hasTangents = true
 		hasEmissive = false
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1443,7 +1444,7 @@ func WriteMeshPyramidGLB(outPath string, opts MeshPyramidOptions) (MeshPyramidRe
 	if err != nil {
 		return MeshPyramidReport{}, 0, err
 	}
-	glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshPyramidReport{}, 0, fmt.Errorf("author: export pyramid GLB: %w", err)
 	}

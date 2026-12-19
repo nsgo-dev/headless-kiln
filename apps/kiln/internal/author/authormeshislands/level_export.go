@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -85,7 +86,7 @@ type levelNode struct {
 
 type level struct {
 	name   string
-	protos []scene.Prototype
+	protos []scenespline.Prototype
 	files  []string
 	nodes  []levelNode
 	roots  []int
@@ -93,7 +94,7 @@ type level struct {
 }
 
 // ExportLevel writes sc as an engine level for each of opts.Engines: every prototype once as a .glb and, per engine, a scene or a placement file and editor script placing them with their groups, lights and colliders, or for USD a stage referencing a layer of each prototype. It returns the files, named relative to the level's directory, in the order they are written.
-func ExportLevel(sc *scene.Scene, opts LevelOptions) ([]DestructExportFile, LevelReport, error) {
+func ExportLevel(sc *sceneclothedit1.Scene, opts LevelOptions) ([]DestructExportFile, LevelReport, error) {
 	var rep LevelReport
 	lv, err := buildLevel(sc, opts.Name)
 	if err != nil {
@@ -141,8 +142,8 @@ func ExportLevel(sc *scene.Scene, opts LevelOptions) ([]DestructExportFile, Leve
 }
 
 // buildLevel splits sc into prototypes and the tree of nodes placing them: the scene's objects, array copies and the nodes of other geometry, in document order, each in the frame of the nearest one above it. The nodes of a model inside an object, and hidden subtrees, are left out.
-func buildLevel(sc *scene.Scene, name string) (*level, error) {
-	protos, err := scene.ScenePrototypes(sc)
+func buildLevel(sc *sceneclothedit1.Scene, name string) (*level, error) {
+	protos, err := scenespline.ScenePrototypes(sc)
 	if err != nil {
 		return nil, fmt.Errorf("level export: %w", err)
 	}

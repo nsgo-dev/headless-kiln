@@ -20,7 +20,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // Engines TexSettings writes import settings for.
@@ -296,7 +298,7 @@ func texSettingsCollect(model string, targets []TexTarget, engine string, specAA
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("texsettings: %s: images: %w", model, err)
 	}
-	uses := scene.GLBImageUses(c.Doc, len(images))
+	uses := scenecore4.GLBImageUses(c.Doc, len(images))
 	files := make([]string, len(images))
 	var skips []TexSettingsSkip
 	embedded := false
@@ -355,7 +357,7 @@ func texSettingsCollect(model string, targets []TexTarget, engine string, specAA
 	if !specAA {
 		return out, skips, nil, nil
 	}
-	pairs, mats := scene.GLBSpecularAAPairs(c.Doc, len(images))
+	pairs, mats := scenecore6.GLBSpecularAAPairs(c.Doc, len(images))
 	byImage := map[int]int{}
 	for i, t := range out {
 		byImage[t.Image] = i
@@ -392,7 +394,7 @@ func texSettingsCollect(model string, targets []TexTarget, engine string, specAA
 // texSlotRole is the role of one material slot named as in scene.GLBImageUse.Slots.
 func texSlotRole(slot string) string {
 	switch {
-	case scene.GLBColorSlot(slot):
+	case scenecore2.GLBColorSlot(slot):
 		return TexRoleColor
 	case slot == "normalTexture" || strings.HasSuffix(slot, "NormalTexture"):
 		return TexRoleNormal

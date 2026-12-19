@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -204,7 +205,7 @@ func sanitizeProxyBaseName(s string) string {
 }
 
 // BakePhysicsProxy decomposes the visible geometry of sc into compound physics colliders.
-func BakePhysicsProxy(sc *scene.Scene, opts ProxyOptions) (*PhysicsProxyManifest, error) {
+func BakePhysicsProxy(sc *sceneclothedit1.Scene, opts ProxyOptions) (*PhysicsProxyManifest, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("physics proxy: scene has no built geometry")
 	}
@@ -392,7 +393,7 @@ func EncodePhysicsProxyGLB(manifest *PhysicsProxyManifest) ([]byte, error) {
 		Meshes:    len(drawables),
 		Materials: len(drawables),
 	}
-	return scene.EncodeGLBFull(built, nil)
+	return sceneexportglb.EncodeGLBFull(built, nil)
 }
 
 func proxyHullColor(index int) math3d.Vec4 {

@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // makeRootMotionTestDoc creates a simple humanoid-like rig with optional Root parent above Hips,
@@ -58,7 +59,7 @@ func makeRootMotionTestDoc(t *testing.T, withRoot bool) *gltf.Document {
 	}
 
 	evExtras, err := json.Marshal(map[string]any{
-		"nsgo_events": []scene.GLBClipEvent{
+		"nsgo_events": []scenecore2.GLBClipEvent{
 			{Time: 0.25, Name: "step_l", Payload: "left"},
 			{Time: 0.75, Name: "step_r", Payload: "right"},
 		},
@@ -330,10 +331,10 @@ func TestFixFlips(t *testing.T) {
 	q3 := animcore.RotY(0.4).Norm()
 	q3Neg := math3d.Quat{X: -q3.X, Y: -q3.Y, Z: -q3.Z, W: -q3.W}
 
-	an := scene.GLBNodeAnimation{
+	an := scenecore4.GLBNodeAnimation{
 		Name:  "flipped",
 		Times: []float32{0, 0.25, 0.5, 0.75},
-		Channels: []scene.GLBNodeChannel{
+		Channels: []scenecore2.GLBNodeChannel{
 			{
 				Node: 0,
 				Path: "rotation",

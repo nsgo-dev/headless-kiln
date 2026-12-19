@@ -10,15 +10,14 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 func TestHarborCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.HarborStyles()
+	styles := sceneprop.HarborStyles()
 
-	for i, preset := range scene.HarborTypes() {
+	for i, preset := range sceneprop.HarborTypes() {
 		style := styles[i%len(styles)]
 		t.Run(preset, func(t *testing.T) {
 			outGLB := filepath.Join(dir, preset+".glb")

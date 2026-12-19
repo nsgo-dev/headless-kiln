@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -277,7 +279,7 @@ func BuildMeshShadowGLB(inPath, outPath string, opts MeshShadowOptions) (MeshSha
 	}
 	inputBytes := int(st.Size())
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshShadowReport{}, fmt.Errorf("meshshadow: load %s: %w", inPath, err)
 	}
@@ -295,7 +297,7 @@ func BuildMeshShadowGLB(inPath, outPath string, opts MeshShadowOptions) (MeshSha
 		return MeshShadowReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 	if err != nil {
 		return MeshShadowReport{}, fmt.Errorf("meshshadow: export glb: %w", err)
 	}

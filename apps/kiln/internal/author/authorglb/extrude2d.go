@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -259,7 +259,7 @@ func GenerateExtrude2D(opts Extrude2DOptions) (*scenemodel.Built, Extrude2DRepor
 		Meshes:    1,
 		Materials: 1,
 	}
-	scene.NameMaterials(b, matNames)
+	scenelod.NameMaterials(b, matNames)
 	return b, rep, nil
 }
 

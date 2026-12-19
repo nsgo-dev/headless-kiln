@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
 )
 
 func TestClinicCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestClinicCLIDeterminismAndJSON(t *testing.T) {
 
 func TestClinicCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ClinicStyles()
+	styles := sceneclinic.ClinicStyles()
 
-	for i, preset := range scene.ClinicTypes() {
+	for i, preset := range sceneclinic.ClinicTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

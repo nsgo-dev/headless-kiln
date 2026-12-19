@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // shrineCommand generates procedural fantasy RPG wayshrines, magic portals, crystal pylons,
@@ -25,22 +26,22 @@ var ShrineCommand = &clikit.Command{
 
 type shrineResult struct {
 	clikit.Result
-	Type        string                   `json:"type"`
-	Alignment   string                   `json:"alignment"`
-	Emissive    float64                  `json:"emissive"`
-	Scale       float64                  `json:"scale"`
-	Seed        int64                    `json:"seed"`
-	File        string                   `json:"file"`
-	Bytes       int                      `json:"bytes"`
-	NodeCount   int                      `json:"nodeCount"`
-	Meshes      int                      `json:"meshes"`
-	Materials   []string                 `json:"materials"`
-	Vertices    int                      `json:"vertices"`
-	Triangles   int                      `json:"triangles"`
-	Bounds      scene.Box                `json:"bounds"`
-	HasUVs      bool                     `json:"hasUVs"`
-	HasTangents bool                     `json:"hasTangents"`
-	Sockets     []scene.ShrineSocketInfo `json:"sockets"`
+	Type        string                            `json:"type"`
+	Alignment   string                            `json:"alignment"`
+	Emissive    float64                           `json:"emissive"`
+	Scale       float64                           `json:"scale"`
+	Seed        int64                             `json:"seed"`
+	File        string                            `json:"file"`
+	Bytes       int                               `json:"bytes"`
+	NodeCount   int                               `json:"nodeCount"`
+	Meshes      int                               `json:"meshes"`
+	Materials   []string                          `json:"materials"`
+	Vertices    int                               `json:"vertices"`
+	Triangles   int                               `json:"triangles"`
+	Bounds      scenecore4.Box                    `json:"bounds"`
+	HasUVs      bool                              `json:"hasUVs"`
+	HasTangents bool                              `json:"hasTangents"`
+	Sockets     []scenewaterbody.ShrineSocketInfo `json:"sockets"`
 }
 
 func defineShrine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,15 +55,15 @@ func defineShrine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&shrineType, "type", scene.DefaultShrineType,
-		fmt.Sprintf("shrine `type`: %s", strings.Join(scene.ShrineTypes(), ", ")))
-	fs.StringVar(&alignment, "alignment", scene.DefaultShrineAlignment,
-		fmt.Sprintf("magical alignment `palette`: %s", strings.Join(scene.ShrineAlignments(), ", ")))
-	fs.Float64Var(&emissive, "emissive", scene.DefaultShrineEmissive,
+	fs.StringVar(&shrineType, "type", scenewaterbody.DefaultShrineType,
+		fmt.Sprintf("shrine `type`: %s", strings.Join(scenewaterbody.ShrineTypes(), ", ")))
+	fs.StringVar(&alignment, "alignment", scenewaterbody.DefaultShrineAlignment,
+		fmt.Sprintf("magical alignment `palette`: %s", strings.Join(scenewaterbody.ShrineAlignments(), ", ")))
+	fs.Float64Var(&emissive, "emissive", scenewaterbody.DefaultShrineEmissive,
 		"emissive glow intensity `multiplier` (>= 0; 0 disables rune and crystal glow)")
-	fs.Float64Var(&scale, "scale", scene.DefaultShrineScale,
+	fs.Float64Var(&scale, "scale", scenewaterbody.DefaultShrineScale,
 		"uniform scale `factor` (> 0)")
-	fs.Int64Var(&seed, "seed", scene.DefaultShrineSeed,
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultShrineSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -85,7 +86,7 @@ func defineShrine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 
-		spec := scene.ShrineSpec{
+		spec := scenewaterbody.ShrineSpec{
 			Type:             shrineType,
 			Alignment:        alignment,
 			Emissive:         emissive,
@@ -94,11 +95,11 @@ func defineShrine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:             seed,
 		}
 
-		builtScene, stats, err := scene.BuildShrine(spec)
+		builtScene, stats, err := scenewaterbody.BuildShrine(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportShrineGLB(builtScene, stats)
+		glbBytes, report, err := scenewaterbody.ExportShrineGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}

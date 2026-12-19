@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // pathplaceCommand places level assets evenly along a 3D Catmull-Rom spline with tangent alignment and side offsets.
@@ -28,16 +28,16 @@ var pathplaceCommand = &command{
 
 type pathplaceResult struct {
 	result
-	Asset          string                    `json:"asset"`
-	Output         string                    `json:"output"`
-	SceneIn        string                    `json:"sceneIn,omitempty"`
-	Manifest       string                    `json:"manifest,omitempty"`
-	Closed         bool                      `json:"closed"`
-	ArcLength      float64                   `json:"arcLength"`
-	Side           string                    `json:"side"`
-	SideOffset     float64                   `json:"sideOffset"`
-	TotalInstances int                       `json:"totalInstances"`
-	Instances      []scene.PathPlaceInstance `json:"instances"`
+	Asset          string                          `json:"asset"`
+	Output         string                          `json:"output"`
+	SceneIn        string                          `json:"sceneIn,omitempty"`
+	Manifest       string                          `json:"manifest,omitempty"`
+	Closed         bool                            `json:"closed"`
+	ArcLength      float64                         `json:"arcLength"`
+	Side           string                          `json:"side"`
+	SideOffset     float64                         `json:"sideOffset"`
+	TotalInstances int                             `json:"totalInstances"`
+	Instances      []scenespline.PathPlaceInstance `json:"instances"`
 }
 
 func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
@@ -63,17 +63,17 @@ func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D `x,y,z` Catmull-Rom spline control points (required)")
 	fs.BoolVar(&closed, "closed", false, "close the spline into a seamless loop")
-	fs.Float64Var(&spacing, "spacing", scene.DefaultPathPlaceSpacing, "exact arc-length distance in `metres` between placement stations (excludes -count)")
+	fs.Float64Var(&spacing, "spacing", scenespline.DefaultPathPlaceSpacing, "exact arc-length distance in `metres` between placement stations (excludes -count)")
 	fs.IntVar(&count, "count", 0, "exact number `N` of evenly spaced placement stations along the spline (excludes -spacing)")
-	fs.StringVar(&side, "side", scene.DefaultPathPlaceSide, fmt.Sprintf("lateral placement `mode`: %s", strings.Join(scene.PathPlaceSides(), ", ")))
-	fs.Float64Var(&sideOffset, "side-offset", scene.DefaultPathPlaceSideOffset, "perpendicular distance in `metres` from the spline centerline when -side is not center")
+	fs.StringVar(&side, "side", scenespline.DefaultPathPlaceSide, fmt.Sprintf("lateral placement `mode`: %s", strings.Join(scenespline.PathPlaceSides(), ", ")))
+	fs.Float64Var(&sideOffset, "side-offset", scenespline.DefaultPathPlaceSideOffset, "perpendicular distance in `metres` from the spline centerline when -side is not center")
 	fs.BoolVar(&alignTangent, "align-tangent", true, "orient asset yaw along the horizontal curve tangent")
 	fs.BoolVar(&faceInward, "face-inward", false, "rotate left/right side assets to face toward the spline centerline")
 	fs.Float64Var(&yawOffsetDeg, "yaw-offset", 0, "constant additional yaw in `degrees` applied to every instance")
 	fs.Float64Var(&yawJitterDeg, "yaw-jitter", 0, "uniform random yaw jitter range `+/-deg`")
 	fs.StringVar(&scaleRangeStr, "scale-range", "1,1", "uniform random scale `min,max` (e.g. 0.9,1.15)")
 	fs.Float64Var(&posJitter, "pos-jitter", 0, "uniform random XZ position jitter range `+/-metres`")
-	fs.Int64Var(&seed, "seed", scene.DefaultPathPlaceSeed, "deterministic PRNG `seed`")
+	fs.Int64Var(&seed, "seed", scenespline.DefaultPathPlaceSeed, "deterministic PRNG `seed`")
 	fs.StringVar(&sceneIn, "scene-in", "", "existing `.scene.yaml` file to append placed instances into without losing existing objects")
 	fs.StringVar(&manifestOut, "manifest", "", "optional `.json` file to export engine-ready instance TRS list")
 	fs.StringVar(&out, "o", "", "output `.scene.yaml` file (required)")
@@ -117,11 +117,11 @@ func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-count must be >= 1, got %d", count)
 		}
 
-		pts, err := scene.ParseSplinePointsFlag(pointsStr)
+		pts, err := scenespline.ParseSplinePointsFlag(pointsStr)
 		if err != nil {
 			return usagef("-points: %v", err)
 		}
-		resolvedSide, err := scene.ParsePathPlaceSide(side)
+		resolvedSide, err := scenespline.ParsePathPlaceSide(side)
 		if err != nil {
 			return usagef("-side: %v", err)
 		}
@@ -157,7 +157,7 @@ func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
 
 		assetRef := resolvePathPlaceAssetRef(assetArg, out)
 		alignVal := alignTangent
-		spec := scene.PathPlaceSpec{
+		spec := scenespline.PathPlaceSpec{
 			Asset:         assetRef,
 			Points:        pts,
 			Closed:        closed,
@@ -179,7 +179,7 @@ func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
 			spec.Spacing = spacing
 		}
 
-		res, err := scene.BuildPathPlacement(spec, baseDoc)
+		res, err := scenespline.BuildPathPlacement(spec, baseDoc)
 		if err != nil {
 			return usagef("%v", err)
 		}

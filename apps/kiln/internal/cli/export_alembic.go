@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // exportAlembicFlags are the export flags an .abc output takes besides -o and -json.
@@ -54,8 +56,8 @@ func runExportAlembic(a *app, o exportAlembicOptions) error {
 		return usagef("-fps must be between %d and %d, got %d", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS, o.fps)
 	}
 
-	sc, ds, err := scene.Load(o.scenePath, scene.LoadOptions{})
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+	sc, ds, err := sceneclothedit1.Load(o.scenePath, scenecore2.LoadOptions{})
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return err
 	}
 	if err != nil && !diag.HasErrors(ds) {
@@ -68,7 +70,7 @@ func runExportAlembic(a *app, o exportAlembicOptions) error {
 	if diag.HasErrors(ds) || sc.Built == nil {
 		return a.finish(o.asJSON, &doc, &doc.result)
 	}
-	restoreVis, err := scene.ApplyVisibility(sc.Built, o.only, nil)
+	restoreVis, err := scenecore6.ApplyVisibility(sc.Built, o.only, nil)
 	if err != nil {
 		return usagef("-only: %v", strings.TrimPrefix(err.Error(), "-isolate: "))
 	}

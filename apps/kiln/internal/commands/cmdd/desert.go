@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // desertCommand generates procedural desert oasis, nomad tent, sandstone arch, and caravan prop assets.
@@ -23,22 +25,22 @@ var DesertCommand = &clikit.Command{
 
 type desertResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Biome       string     `json:"biome"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Biome       string          `json:"biome"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineDesert(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,15 +56,15 @@ func defineDesert(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultDesertType,
-		fmt.Sprintf("desert environment `preset`: %s", strings.Join(scene.DesertTypes(), ", ")))
-	fs.StringVar(&biome, "biome", scene.DefaultDesertBiome,
-		fmt.Sprintf("desert material `biome`: %s", strings.Join(scene.DesertBiomes(), ", ")))
+	fs.StringVar(&assetType, "type", scenebiome.DefaultDesertType,
+		fmt.Sprintf("desert environment `preset`: %s", strings.Join(scenebiome.DesertTypes(), ", ")))
+	fs.StringVar(&biome, "biome", scenebiome.DefaultDesertBiome,
+		fmt.Sprintf("desert material `biome`: %s", strings.Join(scenebiome.DesertBiomes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with sun-baked desert lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultDesertSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultDesertSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -90,7 +92,7 @@ func defineDesert(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.DesertSpec{
+		spec := scenebiome.DesertSpec{
 			Type:   assetType,
 			Biome:  biome,
 			Width:  width,
@@ -98,11 +100,11 @@ func defineDesert(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildDesert(spec)
+		builtScene, stats, err := scenebiome.BuildDesert(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -120,7 +122,7 @@ func defineDesert(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildDesertSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildDesertSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

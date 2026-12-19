@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshtorpedorackCommand = &clikit.Command{
@@ -669,7 +669,7 @@ func mtrprWriteGLB(outPath string, opts mtrprOptions) (mtrprReport, error) {
 		return mtrprReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mtrprReport{}, fmt.Errorf("meshtorpedorack: export glb: %w", err)
 	}

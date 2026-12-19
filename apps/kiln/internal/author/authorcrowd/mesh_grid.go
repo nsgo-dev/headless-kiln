@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -503,7 +504,7 @@ func BuildMeshGrid(opts MeshGridOptions) (*scenemodel.Built, MeshGridReport, err
 		Meshes:    1,
 		Materials: 1,
 	}
-	scene.NameMaterials(built, map[uint32]string{matID: cfg.materialName})
+	scenelod.NameMaterials(built, map[uint32]string{matID: cfg.materialName})
 
 	report := MeshGridReport{
 		Width:          cfg.width,
@@ -530,7 +531,7 @@ func WriteMeshGridGLB(outPath string, opts MeshGridOptions) (MeshGridReport, err
 	if err != nil {
 		return MeshGridReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshGridReport{}, fmt.Errorf("meshgrid: export GLB: %w", err)
 	}

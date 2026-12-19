@@ -16,8 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var handRigFingers = []string{"index_01_l", "index_02_l", "thumb_01_l", "thumb_02_l"}
@@ -103,7 +103,7 @@ func writeHandRigGLB(t *testing.T, path string, clip bool) {
 		}
 		anims = []scenemodel.GLBAnimation{{Name: "wave", Times: []float32{0, 1}, Channels: []scenemodel.GLBChannel{turn(hand, 0.4), turn(i1, 0.8), turn(t1, -0.8)}}}
 	}
-	data, _, err := scene.ExportGLB(b, anims)
+	data, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +418,7 @@ func TestLODGenBoneLODOutDirKeepsSkeleton(t *testing.T) {
 				t.Fatalf("%s joint %q inverse bind %v, want LOD0's %v", file, n.Name, d.Skin.InverseBind[k], baseBind[n.Name])
 			}
 		}
-		clipsLoaded, drops := scene.ModelClips(sc.Built, 30)
+		clipsLoaded, drops := scenefbx.ModelClips(sc.Built, 30)
 		if len(drops) != 0 || len(clipsLoaded) != 1 || len(clipsLoaded[0].Animation.Channels) != 3 {
 			t.Fatalf("NSGo Game read clips %+v (drops %v) from %s, want one clip of three channels", clipsLoaded, drops, file)
 		}

@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -213,7 +213,7 @@ func BuildMeshGraveGLB(outPath string, opts MeshGraveOptions) (MeshGraveReport, 
 	if err != nil {
 		return MeshGraveReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshGraveReport{}, fmt.Errorf("meshgrave: export glb: %w", err)
 	}

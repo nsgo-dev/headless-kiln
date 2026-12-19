@@ -4,14 +4,13 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // navAreaTestGLB writes a 12 x 8 m level of 1 m cells in one node, one primitive per material: Stone pads at both ends of the bottom row, a Grass strip between them, and a Road loop round a Water pool that joins the pads the long way.
@@ -112,7 +111,7 @@ func runNavmeshAreas(t *testing.T, args ...string) navmeshResult {
 	return res
 }
 
-func navPathAreaTypes(nm *scene.NavMeshData, p scene.NavPath) []string {
+func navPathAreaTypes(nm *scenescatter.NavMeshData, p scenescatter.NavPath) []string {
 	var out []string
 	for _, id := range p.PolyIDs {
 		if a := nm.Polys[id].AreaType; !slices.Contains(out, a) {

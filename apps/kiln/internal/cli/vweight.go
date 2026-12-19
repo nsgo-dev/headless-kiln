@@ -10,7 +10,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var vweightCommand = &command{
@@ -25,7 +29,7 @@ type vweightResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	scene.VWeightReport
+	scenevertex.VWeightReport
 }
 
 func defineVWeight(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -78,20 +82,20 @@ func defineVWeight(a *app, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		spec := scene.VWeightSpec{
-			Op:             scene.VWeightOp(args[0]),
+		spec := scenevertex.VWeightSpec{
+			Op:             scenevertex.VWeightOp(args[0]),
 			Group:          group,
 			GroupB:         groupB,
 			DefaultWeight:  defA,
 			DefaultWeightB: defB,
-			Falloff:        scene.VWeightFalloff(falloff),
+			Falloff:        scenevertex.VWeightFalloff(falloff),
 			Curve:          curve,
 			Invert:         invert,
 			Normalize:      normalize,
-			MixMode:        scene.VWeightMixMode(mixMode),
-			MixSet:         scene.VWeightSet(mixSet),
+			MixMode:        scenevertex.VWeightMixMode(mixMode),
+			MixSet:         scenevertex.VWeightSet(mixSet),
 			Target:         target,
-			Mode:           scene.VWeightProximityMode(mode),
+			Mode:           scenevertex.VWeightProximityMode(mode),
 			Nearest:        near,
 			MinDist:        minDist,
 			Mask:           mask,
@@ -110,16 +114,16 @@ func defineVWeight(a *app, fs *flag.FlagSet) func(args []string) error {
 		if set["mask-factor"] {
 			spec.MaskFactor = &maskFactor
 		}
-		if set["seed"] && spec.Falloff != scene.VWeightRandom {
+		if set["seed"] && spec.Falloff != scenevertex.VWeightRandom {
 			return usagef("-seed applies only to -falloff random")
 		}
-		if err := scene.ValidateVWeightSpec(spec); err != nil {
+		if err := scenevertex.ValidateVWeightSpec(spec); err != nil {
 			return usagef("vweight %s: %v", args[0], vweightFlagNames(err))
 		}
 
-		var groups map[string]scene.MaskSpec
+		var groups map[string]scenecore5.MaskSpec
 		if groupsPath != "" {
-			st, err := scene.LoadModifierStackFile(groupsPath)
+			st, err := sceneclothproxy.LoadModifierStackFile(groupsPath)
 			if err != nil {
 				return fmt.Errorf("-groups %s: %w", groupsPath, err)
 			}
@@ -159,7 +163,7 @@ func defineVWeight(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.ApplyVertexWeights(inScene.Built, spec, groups)
+		rep, err := sceneclothproxy.ApplyVertexWeights(inScene.Built, spec, groups)
 		doc.VWeightReport = rep
 		if err != nil {
 			doc.Error = err.Error()
@@ -167,11 +171,11 @@ func defineVWeight(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(inScene.Built, 30)
+		clips, _ := scenefbx.ModelClips(inScene.Built, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
-		data, _, err := scene.ExportGLB(inScene.Built, anims)
+		data, _, err := sceneexportglb.ExportGLB(inScene.Built, anims)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)

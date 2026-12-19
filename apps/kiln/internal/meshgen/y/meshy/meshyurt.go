@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -1478,7 +1478,7 @@ func myrtWriteGLB(outPath string, opts myrtOptions) (myrtReport, error) {
 		return myrtReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return myrtReport{}, fmt.Errorf("meshyurt: export glb: %w", err)
 	}

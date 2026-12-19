@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/interiormap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // interiormapCommand bakes fake-interior room atlases and tags facade windows for them.
@@ -63,7 +64,7 @@ func defineInteriormap(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&variantsRaw, "variants", interiormap.DefaultVariants, "comma-separated atlas rows, each '+'-joined `modifiers`: lit or unlit, curtains or blinds, occupied or empty, warm or cool (with lit)")
 	fs.IntVar(&cell, "cell", interiormap.DefaultCell, fmt.Sprintf("room image width and height in `pixels` (%d-%d)", interiormap.MinCell, interiormap.MaxCell))
 	fs.Float64Var(&depth, "depth", interiormap.DefaultDepth, fmt.Sprintf("room depth over its width (%g-%g), which the shader's room depth must match; the back wall fills 1/(1+2*depth) of a cell", interiormap.MinDepth, interiormap.MaxDepth))
-	fs.StringVar(&style, "style", interiormap.DefaultStyle, "furniture `style`: "+strings.Join(scene.FurnitureStyles(), ", "))
+	fs.StringVar(&style, "style", interiormap.DefaultStyle, "furniture `style`: "+strings.Join(sceneobject.FurnitureStyles(), ", "))
 	fs.Int64Var(&seed, "seed", 1, "`seed` for the rooms and for which window shows which room")
 	addAssetDeviceFlag(fs, &device)
 	fs.StringVar(&facadeIn, "facade", "", "building `model` or scene (such as kiln building output) whose glass faces become interior windows")
@@ -181,7 +182,7 @@ func defineInteriormap(a *app, fs *flag.FlagSet) func([]string) error {
 			if len(fr.Windows) == 0 {
 				return fmt.Errorf("%s: no window faces in materials %s at least %g m across", facadeIn, strings.Join(glass, ", "), minWindow)
 			}
-			glb, _, err := scene.ExportGLB(sc.Built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 			if err != nil {
 				return err
 			}

@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // templeCommand generates procedural ancient temple, pyramid, colonnade, sanctum altar,
@@ -24,24 +26,24 @@ var TempleCommand = &clikit.Command{
 
 type templeResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Tiers       int       `json:"tiers"`
-	Weathered   float64   `json:"weathered"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Tiers       int            `json:"tiers"`
+	Weathered   float64        `json:"weathered"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func defineTemple(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -59,20 +61,20 @@ func defineTemple(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&templeType, "type", scene.DefaultTempleType,
-		fmt.Sprintf("temple architecture `preset`: %s", strings.Join(scene.TempleTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultTempleStyle,
-		fmt.Sprintf("stone/timber/trim material `style`: %s", strings.Join(scene.TempleStyles(), ", ")))
-	fs.IntVar(&tiers, "tiers", scene.DefaultTempleTiers,
-		fmt.Sprintf("number of terraces on step-pyramid or stories on pagoda `count` (%d..%d)", scene.MinTempleTiers, scene.MaxTempleTiers))
-	fs.Float64Var(&weathered, "weathered", scene.DefaultTempleWeathered,
+	fs.StringVar(&templeType, "type", scenetemple.DefaultTempleType,
+		fmt.Sprintf("temple architecture `preset`: %s", strings.Join(scenetemple.TempleTypes(), ", ")))
+	fs.StringVar(&style, "style", scenetemple.DefaultTempleStyle,
+		fmt.Sprintf("stone/timber/trim material `style`: %s", strings.Join(scenetemple.TempleStyles(), ", ")))
+	fs.IntVar(&tiers, "tiers", scenetemple.DefaultTempleTiers,
+		fmt.Sprintf("number of terraces on step-pyramid or stories on pagoda `count` (%d..%d)", scenetemple.MinTempleTiers, scenetemple.MaxTempleTiers))
+	fs.Float64Var(&weathered, "weathered", scenetemple.DefaultTempleWeathered,
 		"moss tint, age darkening and stone roughness variation `amount` (0..1)")
 	fs.Float64Var(&width, "width", 0, "override temple width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override temple depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override temple height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with golden-hour sunlit monumental lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultTempleSeed,
+	fs.Int64Var(&seed, "seed", scenetemple.DefaultTempleSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -119,7 +121,7 @@ func defineTemple(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.TempleSpec{
+		spec := scenetemple.TempleSpec{
 			Type:              templeType,
 			Style:             style,
 			Tiers:             tiers,
@@ -132,11 +134,11 @@ func defineTemple(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:              seed,
 		}
 
-		builtScene, stats, err := scene.BuildTemple(spec)
+		builtScene, stats, err := scenetemple.BuildTemple(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -155,7 +157,7 @@ func defineTemple(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildTempleSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenetemple.BuildTempleSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

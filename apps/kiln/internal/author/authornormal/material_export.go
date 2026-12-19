@@ -18,7 +18,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
 )
 
 // Engines ExportMaterials writes native material assets for.
@@ -172,7 +174,7 @@ func (m *matxMaterial) emits() bool {
 type matxExport struct {
 	outDir, texDir string
 	materials      []*matxMaterial
-	uses           []scene.GLBImageUse
+	uses           []scenecore2.GLBImageUse
 	targets        []authorglb.TexTarget
 	// settings are the texture settings of every file an asset references, by absolute path.
 	settings map[string]authorglb.TexSettingsTexture
@@ -205,8 +207,8 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	if opts.OutDir == "" {
 		return MaterialExportReport{}, fmt.Errorf("material export: no output directory")
 	}
-	if scene.MtlxShaderDef(opts.MtlxShader) == "" {
-		return MaterialExportReport{}, fmt.Errorf("material export: MaterialX shader %q must be one of %s", opts.MtlxShader, strings.Join(scene.MtlxShaders, ", "))
+	if sceneexportmtlx.MtlxShaderDef(opts.MtlxShader) == "" {
+		return MaterialExportReport{}, fmt.Errorf("material export: MaterialX shader %q must be one of %s", opts.MtlxShader, strings.Join(sceneexportmtlx.MtlxShaders, ", "))
 	}
 	texTargets, err := authorglb.ParseTexTargets(authorglb.DefaultTexTargets)
 	if err != nil {
@@ -296,7 +298,7 @@ func (x *matxExport) load(model string) error {
 	if err != nil {
 		return fmt.Errorf("material export: %s: images: %w", model, err)
 	}
-	x.uses = scene.GLBImageUses(c.Doc, len(images))
+	x.uses = scenecore4.GLBImageUses(c.Doc, len(images))
 	files := make([]string, len(images))
 	embedded := false
 	for i, im := range images {

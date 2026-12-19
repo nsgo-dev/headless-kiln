@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // pointerTestGLB writes matanimTestGLB keyed by matanim into clip Idle: emissive strength 0 to 4, the Torch light's intensity 5 to 1 and the Cam camera's yfov 0.8 to 0.4 over the second.
@@ -101,7 +102,7 @@ func TestPointerChannelsPose(t *testing.T) {
 	pointerTestGLB(t, dir)
 	scenePath := filepath.Join(dir, "two.scene.yaml")
 	writeFile(t, scenePath, "version: 4\nname: two\nlayers:\n  - name: main\n    objects:\n      - id: a\n        model: lit.glb\n        modelLights: true\n      - id: b\n        x: 2\n        model: lit.glb\n")
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %+v", err, ds)
 	}

@@ -14,8 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeSwatchTestGLB(t *testing.T, dir string) string {
@@ -93,7 +92,7 @@ func writeSwatchTestGLB(t *testing.T, dir string) string {
 		Materials: len(mats),
 	}
 
-	data, _, err := scene.ExportGLB(built, nil)
+	data, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

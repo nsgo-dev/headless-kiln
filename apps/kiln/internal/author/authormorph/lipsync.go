@@ -12,7 +12,11 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // Viseme identifies one of the 15 standard Oculus/VRM lip-sync mouth shapes.
@@ -1136,7 +1140,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 	}
 
 	var (
-		channels      []scene.GLBNodeChannel
+		channels      []scenecore2.GLBNodeChannel
 		animatedNodes []int
 		primaryTimes  []float64
 		primaryCurves map[string][]float64
@@ -1184,7 +1188,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 			values = append(values, frameWeights...)
 		}
 
-		channels = append(channels, scene.GLBNodeChannel{
+		channels = append(channels, scenecore2.GLBNodeChannel{
 			Node:          nodeIdx,
 			Path:          "weights",
 			Values:        values,
@@ -1239,7 +1243,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 		}
 		var rot []float32
 		rot, jawDeg = lipJawChannel(jaw, cues, primaryTimes, jawMax)
-		channels = append(channels, scene.GLBNodeChannel{Node: jaw.node, Path: "rotation", Values: rot, Interpolation: "LINEAR"})
+		channels = append(channels, scenecore2.GLBNodeChannel{Node: jaw.node, Path: "rotation", Values: rot, Interpolation: "LINEAR"})
 		animatedNodes = append(animatedNodes, jaw.node)
 	}
 
@@ -1248,7 +1252,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 		times32[i] = float32(t)
 	}
 
-	outGLB, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{{
+	outGLB, replaced, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{{
 		Name:     clipName,
 		Times:    times32,
 		Channels: channels,
@@ -1313,11 +1317,11 @@ func EnsureFacialMorphTargetsGLB(b *scenemodel.Built) ([]byte, bool, error) {
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(b, DefaultLipSyncFPS)
+	clips, _ := scenefbx.ModelClips(b, DefaultLipSyncFPS)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
-	glb, _, err := scene.ExportGLB(b, modelAnims)
+	glb, _, err := sceneexportglb.ExportGLB(b, modelAnims)
 	if err != nil {
 		return nil, autoMorphed, err
 	}

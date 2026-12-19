@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 // What moves an object, as AnimatedBy reports it: the kind of the cutscene track.
@@ -97,7 +97,7 @@ type Clip struct {
 	Loop   bool
 	Frames int // round(length × FPS); frame n (1..Frames) is posed at Time(n)
 
-	sc     *scene.Scene
+	sc     *sceneclothedit1.Scene
 	aspect float32 // Options.Aspect
 	player *cutscene.TimelinePlayer
 	anims  map[string]*animcore.AnimFile // by the clean path the cutscene names
@@ -106,7 +106,7 @@ type Clip struct {
 	modelNodes []string
 
 	// pointer plays the KHR_animation_pointer channels of the models' glTF clips, which NSGo Game loads but does not play on a built scene (https://github.com/nsgo-dev/nsgo-game/issues/4033), on the tracks in pointerTracks; nil when no clip the cutscene plays has any.
-	pointer       *scene.PointerPlayer
+	pointer       *sceneclothedit1.PointerPlayer
 	pointerTracks []pointerTrack
 
 	// played is the cutscene the player plays, with the generated tracks, and newPlayer binds another player to the scene the way Load bound it, for SampleCameras to play one camera track alone.
@@ -121,7 +121,7 @@ type pointerTrack struct {
 }
 
 // Load reads the timeline cutscene at file and binds it to the built scene sc. It reports every problem as a diagnostic located in the cutscene or in the animation file at fault: anim-parse and keys-invalid for files NSGo Game does not accept, anim-scene-mismatch when the cutscene's scene is not sc, missing-asset, anim-node-missing, anim-bad-prop, ik-chain-broken, ik-target-in-chain, scaled-joint and anim-rejected for what does not fit the scene. The Clip is nil when any of them is an error or nothing was built. The error is non-nil only when file cannot be read.
-func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+func Load(file string, sc *sceneclothedit1.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
 	if o.FS != nil {
 		return LoadFS(o.FS, file, sc, o)
 	}
@@ -133,7 +133,7 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 }
 
 // LoadFS reads the timeline cutscene at file from fsys and binds it to the built scene sc. Animation paths inside the cutscene resolve relative to the cutscene's directory (or an ancestor directory in fsys that matches sc.Path).
-func LoadFS(fsys fs.FS, file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+func LoadFS(fsys fs.FS, file string, sc *sceneclothedit1.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
 	if fsys == nil {
 		return nil, nil, errors.New("anim: nil filesystem")
 	}
@@ -148,7 +148,7 @@ func LoadFS(fsys fs.FS, file string, sc *scene.Scene, o Options) (*Clip, []diag.
 	return loadBytes(clean, data, fsys, sc, o)
 }
 
-func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+func loadBytes(file string, data []byte, fsys fs.FS, sc *sceneclothedit1.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
 	if o.FPS == 0 {
 		o.FPS = animcore.DefaultFPS
 	}
@@ -367,7 +367,7 @@ type loader struct {
 	data    []byte
 	fsys    fs.FS
 	c       *cutscene.Cutscene
-	sc      *scene.Scene
+	sc      *sceneclothedit1.Scene
 	physics *scenemodel.Physics
 	root    string
 	anims   map[string]*animcore.AnimFile // nil for a file that failed

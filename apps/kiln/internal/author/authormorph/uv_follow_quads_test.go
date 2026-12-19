@@ -7,7 +7,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvabf"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvfollow"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvproject"
 )
 
 // uvfqPipeBend is a quarter bend of a pipe split into triangles, segs around and bends along, without vertex normals so every triangle carries its own corners.
@@ -32,11 +35,11 @@ func TestUVQuadPairsFollowQuadsPipe(t *testing.T) {
 	const segs, bends = 8, 6
 	b := bshapeTestWrapMesh("pipe", uvfqPipeBend(segs, bends))
 	b.Objects = nil
-	rep, err := scene.ProjectBuiltUVs(b, "", scene.UVProjectOptions{
-		Mode:       scene.UVProjectFollowQuads,
-		EdgeLength: scene.UVEdgeLengthAverage,
+	rep, err := sceneuvabf.ProjectBuiltUVs(b, "", sceneuvproject.UVProjectOptions{
+		Mode:       sceneuvproject.UVProjectFollowQuads,
+		EdgeLength: sceneuvfollow.UVEdgeLengthAverage,
 		PairQuads:  authormeshdecimate.UVQuadPairs,
-		PackOpts:   scene.UVPackOptions{Size: 512, Margin: 2},
+		PackOpts:   sceneuvpack.UVPackOptions{Size: 512, Margin: 2},
 	})
 	if err != nil {
 		t.Fatal(err)

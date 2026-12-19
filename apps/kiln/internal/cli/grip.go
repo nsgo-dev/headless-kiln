@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var gripCommand = &command{
@@ -162,7 +164,7 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 			return fail(err)
 		}
 		doc.GripReport = &rep
-		encoded, err := scene.MarshalPoseYAML(asset)
+		encoded, err := scenelod.MarshalPoseYAML(asset)
 		if err != nil {
 			return fail(err)
 		}
@@ -171,7 +173,7 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return fail(err)
 			}
-			data, _, err := scene.AppendGLBAnimations(raw, []scene.GLBNodeAnimation{an})
+			data, _, err := scenecore6.AppendGLBAnimations(raw, []scenecore4.GLBNodeAnimation{an})
 			if err != nil {
 				return fail(err)
 			}

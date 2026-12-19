@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mexpModMakeBoxMesh builds a 24-vertex, 12-triangle box centered at (cx, cy, cz)
@@ -367,7 +367,7 @@ func TestMeshExplodeGLBRoundTripAndDeterminism(t *testing.T) {
 		Mesh:     mexpModCombineMeshes(left, right),
 		Material: scenemodel.Material{Name: "body"},
 	})
-	raw, _, err := scene.ExportGLB(b, nil)
+	raw, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

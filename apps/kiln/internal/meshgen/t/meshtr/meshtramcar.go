@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // meshtramcarCommand generates procedural electric street tramcar GLBs with roof
@@ -587,7 +587,7 @@ func mtrmcWriteGLB(outPath string, opts mtrmcOptions) (mtrmcReport, error) {
 	if err != nil {
 		return mtrmcReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mtrmcReport{}, fmt.Errorf("meshtramcar: export glb: %w", err)
 	}

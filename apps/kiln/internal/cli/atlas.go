@@ -11,7 +11,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 var atlasCommand = &command{
@@ -37,7 +44,7 @@ type atlasResult struct {
 	AtlasFiles *atlasOutputFiles `json:"atlasFiles,omitempty"`
 	// ImportSidecar is the import sidecar written beside File with the thresholds of the LOD chain the input holds.
 	ImportSidecar string `json:"importSidecar,omitempty"`
-	scene.MaterialAtlasReport
+	scenelod.MaterialAtlasReport
 }
 
 func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,8 +60,8 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (defaults to out/<model>-atlas.glb)")
-	fs.IntVar(&sizePx, "size", scene.DefaultMaterialAtlasSize, fmt.Sprintf("square atlas resolution in `pixels` (16-%d)", scene.MaxMaterialAtlasSize))
-	fs.IntVar(&marginPx, "margin", scene.DefaultMaterialAtlasMargin, "edge-padding dilation gutter in `pixels` around each packed tile (>= 0)")
+	fs.IntVar(&sizePx, "size", scenelod.DefaultMaterialAtlasSize, fmt.Sprintf("square atlas resolution in `pixels` (16-%d)", scenelod.MaxMaterialAtlasSize))
+	fs.IntVar(&marginPx, "margin", scenelod.DefaultMaterialAtlasMargin, "edge-padding dilation gutter in `pixels` around each packed tile (>= 0)")
 	fs.StringVar(&atlasDir, "atlas-dir", "", "optional `directory` to also write standalone basecolor.png, normal.png and orm.png atlas images (and emissive.png, opacity.png with -maps)")
 	fs.BoolVar(&joinParts, "join-parts", true, "merge compatible static un-animated rigid parts into a single draw call")
 	fs.BoolVar(&keepSkins, "keep-skins", false, "with -join-parts, also merge skinned parts that share a skeleton, keeping their joints, weights and skin")
@@ -66,8 +73,8 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("atlas takes one model file, got %d arguments", len(args))
 		}
-		if sizePx < 16 || sizePx > scene.MaxMaterialAtlasSize {
-			return usagef("-size must be between 16 and %d, got %d", scene.MaxMaterialAtlasSize, sizePx)
+		if sizePx < 16 || sizePx > scenelod.MaxMaterialAtlasSize {
+			return usagef("-size must be between 16 and %d, got %d", scenelod.MaxMaterialAtlasSize, sizePx)
 		}
 		if marginPx < 0 {
 			return usagef("-margin must be >= 0, got %d", marginPx)
@@ -76,14 +83,14 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-margin %d is too large for %dpx atlas", marginPx, sizePx)
 		}
 
-		mode, err := scene.ParseMaterialAtlasMode(modeFlag)
+		mode, err := scenelod.ParseMaterialAtlasMode(modeFlag)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		if mode == scene.MaterialAtlasRebake && !scene.IsValidBakeSize(sizePx) {
-			return usagef("-mode rebake needs a power-of-two -size between 64 and %d, got %d", scene.MaxTextureSize, sizePx)
+		if mode == scenelod.MaterialAtlasRebake && !scenecore5.IsValidBakeSize(sizePx) {
+			return usagef("-mode rebake needs a power-of-two -size between 64 and %d, got %d", scenecore3.MaxTextureSize, sizePx)
 		}
-		if mode == scene.MaterialAtlasRebake && marginPx > 64 {
+		if mode == scenelod.MaterialAtlasRebake && marginPx > 64 {
 			return usagef("-mode rebake needs -margin of at most 64, got %d", marginPx)
 		}
 		withEmissive, withOpacity, err := parseAtlasMaps(mapsFlag)
@@ -111,7 +118,7 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		atlasRes, err := scene.BuildMaterialAtlas(sc.Built, scene.MaterialAtlasOptions{
+		atlasRes, err := sceneperf.BuildMaterialAtlas(sc.Built, scenelod.MaterialAtlasOptions{
 			Size:      sizePx,
 			Margin:    marginPx,
 			JoinParts: joinParts,
@@ -161,22 +168,22 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		// Coarser detail levels, which carry the atlas UVs too, are written as kiln glbopt writes a chain: each level a <node>_LOD<n> sibling, or an MSFT_lod alternate with its screen coverage when the input's were, with its thresholds in the import sidecar.
-		lods := scene.UnpackPartLODs(sc.Built)
+		lods := scenelod.UnpackPartLODs(sc.Built)
 		if msft.MSFT && lods.Levels >= 2 {
 			lods.MSFT, lods.Levels, lods.Coverage = true, msft.Levels, msft.Coverage
 		}
 
 		var modelAnims []scenemodel.GLBAnimation
-		modelClips, _ := scene.ModelClips(sc.Built, 30)
+		modelClips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range modelClips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
-		glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return fmt.Errorf("atlas export: %w", err)
 		}
 		if len(lods.Bases) > 0 {
-			if glbBytes, _, err = scene.RepackGLBLODs(glbBytes, lods); err != nil {
+			if glbBytes, _, err = sceneface.RepackGLBLODs(glbBytes, lods); err != nil {
 				return fmt.Errorf("atlas export: %w", err)
 			}
 		}
@@ -203,8 +210,8 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // loadAtlasInput is loadMeshInput for kiln atlas. NSGo Game loads <node>_LOD<n> chains and, since https://github.com/nsgo-dev/nsgo-game/issues/3918, MSFT_lod alternates into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, pairing a level's parts with its finest node's by position whatever their materials: a .glb with MSFT_lod alternates loads as kiln glbopt loads it instead, each level a drawable of its own, and its levels become Part.LODs again (scene.PackLODDrawables) only where their parts use the same materials and skin. It returns the chains the file held, whose MSFT_lod layout and screen coverage the written file keeps, with a warning for each chain whose levels could not follow their part.
-func loadAtlasInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLODChains, error) {
-	var none scene.GLBLODChains
+func loadAtlasInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
+	var none scenelod.GLBLODChains
 	if !strings.EqualFold(filepath.Ext(path), ".glb") {
 		sc, ds, err := loadMeshInput(path)
 		return sc, ds, none, err
@@ -214,7 +221,7 @@ func loadAtlasInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLODC
 		sc, ds, err := loadMeshInput(path)
 		return sc, ds, none, err
 	}
-	unpacked, chains, err := scene.UnpackGLBLODs(data)
+	unpacked, chains, err := scenelod.UnpackGLBLODs(data)
 	if err != nil || !chains.MSFT || len(chains.Bases) == 0 {
 		sc, ds, err := loadMeshInput(path)
 		return sc, ds, none, err
@@ -223,7 +230,7 @@ func loadAtlasInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLODC
 	if sc == nil || sc.Built == nil {
 		return sc, ds, chains, err
 	}
-	if dropped := scene.PackLODDrawables(sc.Built); len(dropped) > 0 {
+	if dropped := scenelod.PackLODDrawables(sc.Built); len(dropped) > 0 {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeLODSkipped,

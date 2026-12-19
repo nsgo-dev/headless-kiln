@@ -10,7 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // depenetrateSlack is how far past the margin a correction pushes, so float rounding leaves the corrected frames clear of a check at the margin.
@@ -20,7 +21,7 @@ const depenetrateSlack = 1e-4
 const depenetrateIterations = 64
 
 // Depenetrate sweeps o.Clips of doc as ClipPenetration does and moves each limb that comes within o.Margin of the body out of it: at each such frame it pushes the hand, or for a shin crossing the other thigh the knee, out along the direction that separates them until they clear the margin, and solves the limb with the two-bone IK of clip constrain, the elbow or knee kept in the plane it bends in. The correction eases in and out over o.Blend frames either side. Only the upper, lower and (for a leg) end bones' rotation curves of a corrected clip change, and only over the frames corrected and blended; every other curve, key and event is copied as it is. It returns the corrected clips, leaving out the ones with nothing to correct.
-func Depenetrate(doc *gltf.Document, o PenetrationOptions) ([]scene.GLBNodeAnimation, PenetrationReport, error) {
+func Depenetrate(doc *gltf.Document, o PenetrationOptions) ([]scenecore4.GLBNodeAnimation, PenetrationReport, error) {
 	if err := o.Validate(); err != nil {
 		return nil, PenetrationReport{}, fmt.Errorf("clip depenetrate: %w", err)
 	}
@@ -38,7 +39,7 @@ func Depenetrate(doc *gltf.Document, o PenetrationOptions) ([]scene.GLBNodeAnima
 	}
 	rep := r.Report(o)
 	rep.Blend = o.Blend
-	var out []scene.GLBNodeAnimation
+	var out []scenecore4.GLBNodeAnimation
 	for _, ai := range clips {
 		name := doc.Animations[ai].Name
 		times, frames, err := r.sampleClip(player, ai, o.FPS)
@@ -214,9 +215,9 @@ func (r *penRig) applyLimb(local []math3d.Transform, li int, delta math3d.Vec3) 
 }
 
 // spliceRotations returns the clip ai of doc with the rotation curves of the joints in touched rewritten from fixed over the frames touched marks, keyed at times, and every other curve and event copied. A linear curve keeps its keys outside each changed run and the frames either side of it, which are keyed at the source's value there, so it plays as before up to the run; a stepped, cubic or missing curve is keyed at every frame.
-func spliceRotations(doc *gltf.Document, ai int, times []float64, src, fixed [][]math3d.Transform, touched map[int][]bool) (scene.GLBNodeAnimation, error) {
+func spliceRotations(doc *gltf.Document, ai int, times []float64, src, fixed [][]math3d.Transform, touched map[int][]bool) (scenecore4.GLBNodeAnimation, error) {
 	a := &doc.Animations[ai]
-	an := scene.GLBNodeAnimation{Name: a.Name}
+	an := scenecore4.GLBNodeAnimation{Name: a.Name}
 	for _, t := range times {
 		an.Times = append(an.Times, float32(t))
 	}
@@ -224,7 +225,7 @@ func spliceRotations(doc *gltf.Document, ai int, times []float64, src, fixed [][
 		if ch.Path == gltf.PathRotation && touched[ch.TargetNode] != nil {
 			continue
 		}
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: ch.TargetNode, Path: string(ch.Path), Values: slices.Clone(ch.Values), Times: slices.Clone(ch.Times), Interpolation: string(ch.Interpolation)})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: ch.TargetNode, Path: string(ch.Path), Values: slices.Clone(ch.Values), Times: slices.Clone(ch.Times), Interpolation: string(ch.Interpolation)})
 	}
 	joints := make([]int, 0, len(touched))
 	for j := range touched {
@@ -246,12 +247,12 @@ func spliceRotations(doc *gltf.Document, ai int, times []float64, src, fixed [][
 		return an, err
 	}
 	for _, ev := range clip.Events {
-		an.Events = append(an.Events, scene.GLBClipEvent{Time: ev.Time, Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: ev.Time, Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
 	}
 	return an, nil
 }
 
-func spliceRotation(j int, ch *gltf.AnimationChannel, grid []float32, src, fixed [][]math3d.Transform, touched []bool) scene.GLBNodeChannel {
+func spliceRotation(j int, ch *gltf.AnimationChannel, grid []float32, src, fixed [][]math3d.Transform, touched []bool) scenecore2.GLBNodeChannel {
 	n := len(grid)
 	type key struct {
 		t     float32
@@ -330,7 +331,7 @@ func spliceRotation(j int, ch *gltf.AnimationChannel, grid []float32, src, fixed
 			return 0
 		})
 	}
-	out := scene.GLBNodeChannel{Node: j, Path: string(gltf.PathRotation), Interpolation: string(gltf.InterpolationLinear)}
+	out := scenecore2.GLBNodeChannel{Node: j, Path: string(gltf.PathRotation), Interpolation: string(gltf.InterpolationLinear)}
 	for i, k := range keys {
 		q := k.q
 		// A key made here takes the hemisphere of the key before it, so the curve turns the short way into it.

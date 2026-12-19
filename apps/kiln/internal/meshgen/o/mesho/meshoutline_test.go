@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func moutWriteTestCubeGLB(t *testing.T, path string) {
@@ -78,7 +78,7 @@ func moutWriteTestCubeGLB(t *testing.T, path string) {
 		Materials: 1,
 	}
 
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export test glb: %v", err)
 	}

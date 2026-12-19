@@ -4,11 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"math"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Engines are the engines EngineFiles writes for, in order.
@@ -29,7 +28,7 @@ type Agent struct {
 }
 
 // EngineFiles returns the files that carry nm into engine, named after stem: Godot <stem>.navmesh.tres, a NavigationMesh of every polygon, and with areas <stem>.navmesh.tscn, one NavigationRegion3D per area with its travel cost; Unity <stem>.navmesh.unity.json and the editor script <stem>.navmesh.unity.cs that bakes it; Unreal <stem>.navmesh.unreal.json and the editor script <stem>.navmesh.unreal.py that places its NavModifierVolumes. Engine costs are scaled so the cheapest area costs 1, as Unity requires.
-func EngineFiles(nm *scene.NavMeshData, agent Agent, stem, engine string) ([]File, error) {
+func EngineFiles(nm *scenescatter.NavMeshData, agent Agent, stem, engine string) ([]File, error) {
 	switch engine {
 	case "godot":
 		files := []File{{Name: stem + ".navmesh.tres", Data: godotResource(nm, agent, nil)}}
@@ -80,7 +79,7 @@ func encodeJSON(v any) ([]byte, error) {
 }
 
 // engineCosts scales the area costs so the cheapest is 1.
-func engineCosts(nm *scene.NavMeshData) map[string]float64 {
+func engineCosts(nm *scenescatter.NavMeshData) map[string]float64 {
 	out := map[string]float64{}
 	lo := math.Inf(1)
 	for _, a := range nm.Areas {
@@ -93,14 +92,14 @@ func engineCosts(nm *scene.NavMeshData) map[string]float64 {
 }
 
 // godotResource is a Godot 4 NavigationMesh of the polygons keep accepts, or all of them when keep is nil, with the vertices they use. Godot shares glTF's axes, so positions and polygon order go in unchanged.
-func godotResource(nm *scene.NavMeshData, agent Agent, keep func(*scene.NavPoly) bool) []byte {
+func godotResource(nm *scenescatter.NavMeshData, agent Agent, keep func(*scenescatter.NavPoly) bool) []byte {
 	var b strings.Builder
 	b.WriteString("[gd_resource type=\"NavigationMesh\" format=3]\n\n[resource]\n")
 	writeGodotMesh(&b, nm, agent, keep)
 	return []byte(b.String())
 }
 
-func writeGodotMesh(b *strings.Builder, nm *scene.NavMeshData, agent Agent, keep func(*scene.NavPoly) bool) {
+func writeGodotMesh(b *strings.Builder, nm *scenescatter.NavMeshData, agent Agent, keep func(*scenescatter.NavPoly) bool) {
 	remap := map[int]int{}
 	var verts []string
 	var polys []string
@@ -128,18 +127,18 @@ func writeGodotMesh(b *strings.Builder, nm *scene.NavMeshData, agent Agent, keep
 }
 
 // godotScene puts each area's polygons in its own NavigationRegion3D whose travel_cost is the area's; Godot joins regions along the edges they share.
-func godotScene(nm *scene.NavMeshData, agent Agent, stem string) []byte {
+func godotScene(nm *scenescatter.NavMeshData, agent Agent, stem string) []byte {
 	costs := engineCosts(nm)
 	var b strings.Builder
 	b.WriteString("[gd_scene format=3]\n")
-	var used []scene.NavArea
+	var used []scenescatter.NavArea
 	for _, a := range nm.Areas {
 		if a.Polys == 0 {
 			continue
 		}
 		used = append(used, a)
 		fmt.Fprintf(&b, "\n[sub_resource type=\"NavigationMesh\" id=\"NavigationMesh_%s\"]\n", safeName(a.Name))
-		writeGodotMesh(&b, nm, agent, func(p *scene.NavPoly) bool { return p.AreaType == a.Name })
+		writeGodotMesh(&b, nm, agent, func(p *scenescatter.NavPoly) bool { return p.AreaType == a.Name })
 	}
 	fmt.Fprintf(&b, "\n[node name=%q type=\"Node3D\"]\n", safeName(stem)+"_navmesh")
 	for _, a := range used {
@@ -174,7 +173,7 @@ type unityDoc struct {
 	Polys       []unityPoly  `json:"polys"`
 }
 
-func engineAreas(nm *scene.NavMeshData) []engineArea {
+func engineAreas(nm *scenescatter.NavMeshData) []engineArea {
 	if len(nm.Areas) == 0 {
 		return []engineArea{{Name: Walk, Cost: 1, KilnCost: 1}}
 	}
@@ -186,7 +185,7 @@ func engineAreas(nm *scene.NavMeshData) []engineArea {
 	return out
 }
 
-func polyArea(p *scene.NavPoly) string {
+func polyArea(p *scenescatter.NavPoly) string {
 	if p.AreaType == "" {
 		return Walk
 	}
@@ -194,7 +193,7 @@ func polyArea(p *scene.NavPoly) string {
 }
 
 // unityFiles mirror X as Unity's glTF importers (glTFast, UnityGLTF) do, which keeps each polygon facing up in Unity's left-handed space without reordering it.
-func unityFiles(nm *scene.NavMeshData, agent Agent, stem string) ([]File, error) {
+func unityFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, error) {
 	doc := unityDoc{
 		Level: stem, Axes: "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)",
 		AgentRadius: round6(agent.Radius), AgentHeight: round6(agent.Height), AgentClimb: round6(agent.MaxClimb), AgentSlope: round6(agent.MaxSlope),
@@ -237,7 +236,7 @@ type unrealDoc struct {
 }
 
 // unrealFiles swap Y and Z and scale to centimetres as Unreal's glTF importer does. Unreal bakes its own mesh, so every polygon outside walk, and every outline left out as unwalkable, becomes a NavModifierVolume box fitted to its smallest enclosing rectangle, reaching from just under the floor to an agent height over it; the box is exact for rectangular patches and spills past the corners of others.
-func unrealFiles(nm *scene.NavMeshData, agent Agent, stem string) ([]File, error) {
+func unrealFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, error) {
 	doc := unrealDoc{
 		Level: stem, Axes: "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)",
 		Folder: "Kiln/" + safeName(stem) + "_navareas", Assets: "/Game/Kiln/NavAreas",

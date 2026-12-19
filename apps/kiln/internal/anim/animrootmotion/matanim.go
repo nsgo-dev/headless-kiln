@@ -11,7 +11,10 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -145,8 +148,8 @@ func ParseMatAnimKey(rule string) (MatAnimCurve, error) {
 }
 
 // check validates the curve on its own, without a file, and returns its parsed target.
-func (c MatAnimCurve) Check() (scene.PointerTarget, error) {
-	t, err := scene.ParsePointerTarget(c.Target)
+func (c MatAnimCurve) Check() (scenecore2.PointerTarget, error) {
+	t, err := scenecore7.ParsePointerTarget(c.Target)
 	if err != nil {
 		return t, err
 	}
@@ -202,7 +205,7 @@ type MatAnimOptions struct {
 
 // MatAnimReport describes what ApplyMatAnim wrote.
 type MatAnimReport struct {
-	scene.PointerAnimationReport
+	scenecore4.PointerAnimationReport
 	FPS float64 `json:"fps"`
 	// Baked lists the targets sampled at FPS rather than written key for key.
 	Baked []string `json:"baked,omitempty"`
@@ -240,7 +243,7 @@ func ApplyMatAnim(glb []byte, o MatAnimOptions) ([]byte, MatAnimReport, error) {
 	if len(o.Curves) == 0 {
 		return nil, rep, errors.New("no curves to write")
 	}
-	tracks := make([]scene.PointerTrack, 0, len(o.Curves))
+	tracks := make([]scenecore4.PointerTrack, 0, len(o.Curves))
 	for _, c := range o.Curves {
 		target, err := c.Check()
 		if err != nil {
@@ -255,7 +258,7 @@ func ApplyMatAnim(glb []byte, o MatAnimOptions) ([]byte, MatAnimReport, error) {
 		}
 		tracks = append(tracks, tr)
 	}
-	out, prep, err := scene.WritePointerAnimationGLB(glb, clip, tracks)
+	out, prep, err := scenecore8.WritePointerAnimationGLB(glb, clip, tracks)
 	rep.PointerAnimationReport = prep
 	if err != nil {
 		return nil, rep, err
@@ -264,8 +267,8 @@ func ApplyMatAnim(glb []byte, o MatAnimOptions) ([]byte, MatAnimReport, error) {
 }
 
 // matanimTrack turns a checked curve into keyed values, baking it when glTF's LINEAR or STEP cannot carry its interpolation or modifiers exactly.
-func matanimTrack(c MatAnimCurve, target scene.PointerTarget, fps, end float64, seed int64) (scene.PointerTrack, bool, error) {
-	tr := scene.PointerTrack{Target: target, Interpolation: "LINEAR"}
+func matanimTrack(c MatAnimCurve, target scenecore2.PointerTarget, fps, end float64, seed int64) (scenecore4.PointerTrack, bool, error) {
+	tr := scenecore4.PointerTrack{Target: target, Interpolation: "LINEAR"}
 	mods := make([]FCurveModifier, len(c.Modifiers))
 	for i, s := range c.Modifiers {
 		mods[i], _ = ParseFCurveModifier(s)

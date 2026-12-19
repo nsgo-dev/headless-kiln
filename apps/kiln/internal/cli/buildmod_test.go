@@ -3,11 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestBuildModCLI(t *testing.T) {
@@ -39,7 +40,7 @@ func TestBuildModCLI(t *testing.T) {
 		t.Fatal("buildmod output is not deterministic")
 	}
 
-	sc, _, err := scene.LoadModelFS(os.DirFS(dir), "built.glb", scene.ImportOptions{})
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "built.glb", scenecore2.ImportOptions{})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("reload: %v", err)
 	}
@@ -56,7 +57,7 @@ func TestBuildModCLI(t *testing.T) {
 	if targets != 2 || verts != 72 {
 		t.Fatalf("reloaded %d targets, %d vertices; want 2, 72", targets, verts)
 	}
-	if clips, _ := scene.ModelClips(sc.Built, 30); len(clips) != 1 {
+	if clips, _ := scenefbx.ModelClips(sc.Built, 30); len(clips) != 1 {
 		t.Fatalf("reloaded %d clips, want the build clip", len(clips))
 	}
 }

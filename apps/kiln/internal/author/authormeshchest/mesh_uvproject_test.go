@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func muvpBuildCubeNoUVs(size float32) *scenemodel.Built {
@@ -263,7 +263,7 @@ func TestMeshUVProjectGLBRoundTripAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "out_b.glb")
 
 	b := muvpBuildCubeNoUVs(2.0)
-	rawGLB, _, err := scene.ExportGLB(b, nil)
+	rawGLB, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

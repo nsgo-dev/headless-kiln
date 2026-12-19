@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 var splineikCommand = &command{
@@ -114,7 +114,7 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-hooks place the points; use them alone or with -curve, not with -points")
 		}
 
-		var spec scene.CurveMeshSpec
+		var spec scenescatter.CurveMeshSpec
 		var err error
 		switch {
 		case curveFile != "":
@@ -122,11 +122,11 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return usagef("-curve: %v", err)
 			}
-			if spec, err = scene.ParseCurveSpec(data); err != nil {
+			if spec, err = scenescatter.ParseCurveSpec(data); err != nil {
 				return usagef("%s: %v", curveFile, err)
 			}
 		case points != "":
-			if spec.Points, err = scene.ParseCurvePointsFlag(points); err != nil {
+			if spec.Points, err = scenescatter.ParseCurvePointsFlag(points); err != nil {
 				return usagef("-points: %v", err)
 			}
 		}
@@ -136,7 +136,7 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				hookNodes = append(hookNodes, strings.TrimSpace(h))
 			}
 			if len(spec.Points) == 0 {
-				spec.Points = make([]scene.CurveControlPoint, len(hookNodes))
+				spec.Points = make([]scenescatter.CurveControlPoint, len(hookNodes))
 			}
 		}
 		if spline != "" {

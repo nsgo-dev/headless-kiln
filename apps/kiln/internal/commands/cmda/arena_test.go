@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestArenaCLIAllLayoutsAndSceneYAML(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, layout := range scene.ArenaTypes() {
+	for _, layout := range scenebiome.ArenaTypes() {
 		t.Run(layout, func(t *testing.T) {
 			glbPath := filepath.Join(dir, layout+".glb")
 			scenePath := filepath.Join(dir, layout+".scene.yaml")

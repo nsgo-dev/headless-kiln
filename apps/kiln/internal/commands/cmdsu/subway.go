@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
 )
 
 // subwayCommand generates procedural metro / subway station and underground transit prop assets.
@@ -23,22 +25,22 @@ var SubwayCommand = &clikit.Command{
 
 type subwResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Style       string     `json:"style"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Style       string          `json:"style"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func subwDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,15 +56,15 @@ func subwDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultSubwayType,
-		fmt.Sprintf("metro / subway prop `preset`: %s", strings.Join(scene.SubwayTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultSubwayStyle,
-		fmt.Sprintf("station architectural `style`: %s", strings.Join(scene.SubwayStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenesubway.DefaultSubwayType,
+		fmt.Sprintf("metro / subway prop `preset`: %s", strings.Join(scenesubway.SubwayTypes(), ", ")))
+	fs.StringVar(&style, "style", scenesubway.DefaultSubwayStyle,
+		fmt.Sprintf("station architectural `style`: %s", strings.Join(scenesubway.SubwayStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with underground transit lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultSubwaySeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenesubway.DefaultSubwaySeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -90,7 +92,7 @@ func subwDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.SubwayOptions{
+		opts := scenesubway.SubwayOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -98,11 +100,11 @@ func subwDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, rep, err := scene.BuildSubway(opts)
+		built, rep, err := scenesubway.BuildSubway(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expReport, err := scene.ExportGLB(built, nil)
+		glbBytes, expReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -120,7 +122,7 @@ func subwDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			sceneYAML, err := scene.BuildSubwaySceneYAML(rep, relModel)
+			sceneYAML, err := scenesubway.BuildSubwaySceneYAML(rep, relModel)
 			if err != nil {
 				return err
 			}

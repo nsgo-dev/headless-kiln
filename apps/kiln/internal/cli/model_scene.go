@@ -18,7 +18,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // modelCameraID is the object id of the camera a model file renders through when it brings none of its own.
@@ -34,7 +40,7 @@ const (
 )
 
 // loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache.
-func loadModelGLB(path string, vars modelVars) (sc *scene.Scene, ds []diag.Diagnostic, use buildCacheUse, err error) {
+func loadModelGLB(path string, vars modelVars) (sc *sceneclothedit1.Scene, ds []diag.Diagnostic, use buildCacheUse, err error) {
 	if vars.variant != "" {
 		sc, ds, err := loadModelVariant(path, vars.variant)
 		return sc, ds, "", err
@@ -90,7 +96,7 @@ func loadModelGLB(path string, vars modelVars) (sc *scene.Scene, ds []diag.Diagn
 }
 
 // loadBuiltGLB loads modelPath, the .glb built from the model file at path (or path itself), into a one-object scene, after the build's own diagnostics buildDiags.
-func loadBuiltGLB(path, modelPath string, buildDiags []diag.Diagnostic) (*scene.Scene, []diag.Diagnostic, error) {
+func loadBuiltGLB(path, modelPath string, buildDiags []diag.Diagnostic) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	sc, ds, _, err := loadBakeInput(modelPath)
 	if modelPath != path {
 		// The findings of loading the built .glb name the temporary file; the model file is the one to change.
@@ -124,7 +130,7 @@ func checkVariantInput(variant, path string) error {
 }
 
 // loadModelVariant loads the .glb or .gltf at path into a one-object scene, as loadBakeInput does, with every primitive drawing the material the named KHR_materials_variants variant gives it. The scene is nil when a diagnostic is an error.
-func loadModelVariant(path, variant string) (*scene.Scene, []diag.Diagnostic, error) {
+func loadModelVariant(path, variant string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, nil, err
@@ -143,8 +149,8 @@ func loadModelVariant(path, variant string) (*scene.Scene, []diag.Diagnostic, er
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
 	stem := sanitizeFilePart(strings.TrimSuffix(name, filepath.Ext(name)))
 	wrapper := filepath.Join(dir, "_kiln_bakemaps_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(stem, stem, name), scene.LoadOptions{FS: scene.ReplaceFS(os.DirFS(dir), map[string][]byte{name: sel})})
-	ds = scene.WrappedModelDiagnostics(wrapper, path, ds)
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(dir), map[string][]byte{name: sel})})
+	ds = scenecore4.WrappedModelDiagnostics(wrapper, path, ds)
 	if err != nil || diag.HasErrors(ds) {
 		return nil, ds, err
 	}
@@ -169,26 +175,26 @@ func modelBuilder(path string) (string, func(*app, *flag.FlagSet) func([]string)
 }
 
 // loadModelScene is loadModelGLB staged for rendering: the calibrated studio lights unless the model brings lights of its own, and a current camera at the 3/4 view kiln cad -preview and kiln sculpt -preview use, framing the model for images of the given aspect (width / height). With camera set it selects that camera of the model instead.
-func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene.Scene, []diag.Diagnostic, buildCacheUse, error) {
+func loadModelScene(path, camera string, aspect float32, vars modelVars) (*sceneclothedit1.Scene, []diag.Diagnostic, buildCacheUse, error) {
 	sc, ds, use, err := loadModelGLB(path, vars)
 	if sc == nil {
 		return nil, ds, use, err
 	}
 	b := sc.Built
 	if len(b.Lights) == 0 {
-		scene.ApplyStudioLighting(b)
+		scenecore8.ApplyStudioLighting(b)
 	}
 	if camera != "" {
-		if _, ok := scene.SetActiveCamera(b, camera); !ok {
-			return nil, ds, use, usagef("-camera: %s has no camera %q; its cameras: %v", path, camera, scene.CameraIDs(b))
+		if _, ok := scenecore5.SetActiveCamera(b, camera); !ok {
+			return nil, ds, use, usagef("-camera: %s has no camera %q; its cameras: %v", path, camera, scenecore4.CameraIDs(b))
 		}
 		return sc, ds, use, nil
 	}
-	bounds, ok, _ := scene.TargetBounds(b, "")
+	bounds, ok, _ := scenecore8.TargetBounds(b, "")
 	if !ok {
 		return sc, ds, use, nil
 	}
-	cam := scene.OrbitCamera(bounds, 32, 22, 0, 38, aspect)
+	cam := scenecore7.OrbitCamera(bounds, 32, 22, 0, 38, aspect)
 	n := scene3d.NewNode(modelCameraID)
 	n.SetPosition(cam.Pos)
 	n.SetRotation(cam.Rot)
@@ -197,6 +203,6 @@ func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene
 	mc := &scenemodel.Camera{Node: n, Object: modelCameraID}
 	mc.Doc.FOV, mc.Doc.Near, mc.Doc.Far = &fov, &near, &far
 	b.Cameras = append(b.Cameras, mc)
-	scene.SetActiveCameraPtr(b, mc)
+	scenecore4.SetActiveCameraPtr(b, mc)
 	return sc, ds, use, nil
 }

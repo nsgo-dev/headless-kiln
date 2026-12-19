@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -157,7 +161,7 @@ func AuditManifoldGLB(inPath, outPath string, opts ManifoldOptions) (ManifoldRep
 	if err != nil {
 		return ManifoldReport{}, fmt.Errorf("manifold: resolve %s: %w", inPath, err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return ManifoldReport{}, fmt.Errorf("manifold: load %s: %w", inPath, err)
 	}
@@ -184,12 +188,12 @@ func AuditManifoldGLB(inPath, outPath string, opts ManifoldOptions) (ManifoldRep
 
 	if writeOut {
 		var modelAnims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 
-		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return ManifoldReport{}, fmt.Errorf("manifold: export %s: %w", outPath, err)
 		}
@@ -440,7 +444,7 @@ func mnfdRepairBuilt(b *scenemodel.Built, opts ManifoldOptions) int {
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			morphs := d.MorphTargets(pi)
-			att := &scene.VertexFetchAttachments{
+			att := &scenemesh.VertexFetchAttachments{
 				VertexColors: p.VertexColors,
 				Skin:         p.Skin,
 				MorphTargets: morphs,
@@ -460,7 +464,7 @@ func mnfdRepairBuilt(b *scenemodel.Built, opts ManifoldOptions) int {
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				lodAtt := &scene.VertexFetchAttachments{
+				lodAtt := &scenemesh.VertexFetchAttachments{
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
@@ -483,7 +487,7 @@ func mnfdRepairBuilt(b *scenemodel.Built, opts ManifoldOptions) int {
 
 func mnfdRepairPart(
 	m *render3d.Mesh,
-	att *scene.VertexFetchAttachments,
+	att *scenemesh.VertexFetchAttachments,
 	wm math3d.Mat4,
 	hasWM bool,
 	sm *mnfdSpatialMap,
@@ -578,7 +582,7 @@ func mnfdRepairPart(
 	return removed
 }
 
-func mnfdRemapVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, keepOrder []uint32) {
+func mnfdRemapVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, keepOrder []uint32) {
 	origN := len(m.Positions)
 	newN := len(keepOrder)
 

@@ -8,8 +8,9 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 func TestAnimBakeCLIOnHumanoidClips(t *testing.T) {
@@ -112,11 +113,11 @@ func TestAnimBakeCLIOnHumanoidClips(t *testing.T) {
 		scales = append(scales, 1, 1, 1)
 		trans = append(trans, u, 0, 0)
 	}
-	withStatic, _, err := scene.AppendGLBAnimations(inBytes, []scene.GLBNodeAnimation{
+	withStatic, _, err := scenecore6.AppendGLBAnimations(inBytes, []scenecore4.GLBNodeAnimation{
 		{
 			Name:  "static_test",
 			Times: times,
-			Channels: []scene.GLBNodeChannel{
+			Channels: []scenecore2.GLBNodeChannel{
 				{Node: 0, Path: "scale", Values: scales},
 				{Node: 0, Path: "translation", Values: trans},
 			},

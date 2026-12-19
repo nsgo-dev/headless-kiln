@@ -24,7 +24,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
 )
 
 func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
@@ -222,7 +226,7 @@ func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 	}
 	var orig, reimp struct {
 		Scene struct {
-			Counts scene.Counts `json:"counts"`
+			Counts scenescatter.Counts `json:"counts"`
 		} `json:"scene"`
 	}
 	for _, c := range []struct {
@@ -668,7 +672,7 @@ func writeColoredSphereGLB(t *testing.T, path string) {
 		Layers:    map[string]*scene3d.Node{"main": layer},
 		Objects:   map[string]*scene3d.Node{"ball": node},
 	}
-	data, err := scene.EncodeGLBFull(built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -863,7 +867,7 @@ func TestSculptShapesCLI(t *testing.T) {
 		decodeOne(t, st, &sr)
 		return sr
 	}
-	closed := func(label string, sr sculptResult) scene.TopologyInfo {
+	closed := func(label string, sr sculptResult) scenetopology.TopologyInfo {
 		t.Helper()
 		for _, tp := range sr.Topology {
 			if !tp.Watertight || tp.NonManifoldEdges != 0 || tp.BoundaryEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
@@ -872,7 +876,7 @@ func TestSculptShapesCLI(t *testing.T) {
 			return tp
 		}
 		t.Fatalf("%s has no topology", label)
-		return scene.TopologyInfo{}
+		return scenetopology.TopologyInfo{}
 	}
 
 	// A rounded box with a torus unioned on top, intersected with a big sphere that trims the box corners.
@@ -1429,13 +1433,13 @@ func TestSculptBonesPoseCLI(t *testing.T) {
 	if len(pts) != 12 {
 		t.Fatalf("track hero/ankle has %d frames: %+v", len(pts), ir.Tracks)
 	}
-	dist := func(a, b scene.Vec) float64 {
+	dist := func(a, b scenecore2.Vec) float64 {
 		return math.Sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]))
 	}
-	if d := dist(pts[0], scene.Vec{0, 0.1, 0}); d > 1e-3 {
+	if d := dist(pts[0], scenecore2.Vec{0, 0.1, 0}); d > 1e-3 {
 		t.Errorf("frame 1 ankle at %v, want its rest head [0 0.1 0]", pts[0])
 	}
-	if d := dist(pts[11], scene.Vec{0, 0.35, 0.45}); d > 1e-3 {
+	if d := dist(pts[11], scenecore2.Vec{0, 0.35, 0.45}); d > 1e-3 {
 		t.Errorf("frame 12 ankle at %v, %.4g m from the goal", pts[11], d)
 	}
 
@@ -1445,7 +1449,7 @@ func TestSculptBonesPoseCLI(t *testing.T) {
 	}
 	var sk inspectResult
 	decodeOne(t, stdout, &sk)
-	if len(sk.Skins) != 1 || len(sk.Skins[0].Joints) != 3 || sk.Skins[0].Weights != (scene.SkinWeightLog{}) {
+	if len(sk.Skins) != 1 || len(sk.Skins[0].Joints) != 3 || sk.Skins[0].Weights != (scenecore3.SkinWeightLog{}) {
 		t.Fatalf("skins = %+v, want hero's one with 3 joints and clean weights", sk.Skins)
 	}
 	for i, want := range []string{"hero/hip", "hero/knee", "hero/ankle"} {

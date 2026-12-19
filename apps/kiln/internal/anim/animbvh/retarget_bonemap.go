@@ -3,11 +3,11 @@ package animbvh
 import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // unscaleRootTravel undoes the rest-height scale anim3d puts on the root joint's travel: each translation key is turned back into model space, its offset from the root's rest position divided by scale, and turned back into the root's parent's space.
-func unscaleRootTravel(an *scene.GLBNodeAnimation, rig *anim3d.Rig, root int, scale float32) error {
+func unscaleRootTravel(an *scenecore4.GLBNodeAnimation, rig *anim3d.Rig, root int, scale float32) error {
 	if root < 0 || scale == 1 || scale == 0 {
 		return nil
 	}

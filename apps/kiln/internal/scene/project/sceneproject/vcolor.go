@@ -1,0 +1,370 @@
+package sceneproject
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
+)
+
+// BakeVertexColors bakes geometric fields and/or packs RGBA channels into COLOR_0
+// on every visible mesh part of built, then applies optional smoothing, levels and inversion.
+func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions) (scenevetclinic.VColorReport, error) {
+	if built == nil {
+		return scenevetclinic.VColorReport{}, errors.New("vcolor: nil built scene")
+	}
+	if opts.Bake != scenevetclinic.VColorNone && opts.Channels.Any() {
+		return scenevetclinic.VColorReport{}, errors.New("vcolor: cannot combine bake mode with per-channel RGBA packing")
+	}
+	for _, f := range []scenevetclinic.VColorField{opts.Bake, opts.Channels.R, opts.Channels.G, opts.Channels.B, opts.Channels.A} {
+		if !scenevetclinic.IsValidVColorField(f) {
+			return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: unknown field %q", f)
+		}
+	}
+	hasPostOp := opts.Smooth > 0 || opts.Invert || opts.HasLevels
+	if opts.Bake == scenevetclinic.VColorNone && !opts.Channels.Any() && !hasPostOp {
+		return scenevetclinic.VColorReport{}, errors.New("vcolor: specify a bake field, channel flags (-r/-g/-b/-a), or a post-op (-smooth, -levels, -invert)")
+	}
+	if opts.Smooth < 0 {
+		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: smooth iterations must be non-negative, got %d", opts.Smooth)
+	}
+	if math.IsNaN(opts.AODistance) || math.IsInf(opts.AODistance, 0) || opts.AODistance < 0 {
+		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: ao-distance must be non-negative, got %v", opts.AODistance)
+	}
+	if opts.HasLevels {
+		if math.IsNaN(opts.LevelsMin) || math.IsNaN(opts.LevelsMax) ||
+			math.IsInf(opts.LevelsMin, 0) || math.IsInf(opts.LevelsMax, 0) ||
+			opts.LevelsMin >= opts.LevelsMax {
+			return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: levels min (%v) must be less than max (%v)", opts.LevelsMin, opts.LevelsMax)
+		}
+	}
+
+	samples := opts.Samples
+	if samples == 0 {
+		samples = scenevetclinic.DefaultVColorAOSamples
+	}
+
+	bakeField := scenevetclinic.NormalizeVColorField(opts.Bake)
+	chFields := [4]scenevetclinic.VColorField{
+		scenevetclinic.NormalizeVColorField(opts.Channels.R),
+		scenevetclinic.NormalizeVColorField(opts.Channels.G),
+		scenevetclinic.NormalizeVColorField(opts.Channels.B),
+		scenevetclinic.NormalizeVColorField(opts.Channels.A),
+	}
+
+	needField := func(target scenevetclinic.VColorField) bool {
+		if bakeField == target {
+			return true
+		}
+		for _, cf := range chFields {
+			if cf == target {
+				return true
+			}
+		}
+		return false
+	}
+	needAO := needField(scenevetclinic.VColorAO)
+	needCurv := needField(scenevetclinic.VColorCurvature)
+	needBase := needField(scenevetclinic.VColorBaseColor)
+	needRandom := needField(scenevetclinic.VColorRandom)
+	needTopo := needAO || needCurv || needRandom || opts.Smooth > 0
+
+	if needAO || opts.Samples != 0 {
+		if samples < scenevetclinic.MinVColorAOSamples || samples > scenevetclinic.MaxVColorAOSamples {
+			return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: samples must be between %d and %d, got %d", scenevetclinic.MinVColorAOSamples, scenevetclinic.MaxVColorAOSamples, samples)
+		}
+	}
+
+	defaultSolid := scenevetclinic.VColorSolidValue{Color: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, HasAlpha: true}
+	if opts.SolidColor != nil {
+		defaultSolid = *opts.SolidColor
+	}
+
+	var parts []scenevetclinic.VcolorPartData
+	var allTris [][3][3]float64
+	globalMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	globalMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+
+	for _, d := range built.Drawables {
+		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			continue
+		}
+		wm := d.Node.WorldMatrix()
+		m3 := wm.Mat3()
+		normalMat := m3
+		if inv, ok := m3.Inverse(); ok {
+			normalMat = inv.Transpose()
+		}
+		flip := scenecore1.Mat3Det(wm) < 0
+
+		// Compute drawable-level object-space bounds for normalized position baking.
+		objMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+		objMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+		for pi := range d.Parts {
+			for _, pos := range d.Parts[pi].Mesh.Positions {
+				objMin[0], objMax[0] = min(objMin[0], float64(pos.X)), max(objMax[0], float64(pos.X))
+				objMin[1], objMax[1] = min(objMin[1], float64(pos.Y)), max(objMax[1], float64(pos.Y))
+				objMin[2], objMax[2] = min(objMin[2], float64(pos.Z)), max(objMax[2], float64(pos.Z))
+			}
+		}
+
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			m := &p.Mesh
+			n := len(m.Positions)
+			if n == 0 {
+				continue
+			}
+
+			wPos := make([][3]float64, n)
+			for i, pos := range m.Positions {
+				w := wm.TransformPoint(pos)
+				wp := [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+				wPos[i] = wp
+				for a := range 3 {
+					globalMin[a] = min(globalMin[a], wp[a])
+					globalMax[a] = max(globalMax[a], wp[a])
+				}
+			}
+
+			wNorm := scenevetclinic.ComputeWorldNormals(m, wPos, normalMat, flip)
+
+			var base []math3d.Vec4
+			if needBase {
+				var err error
+				if base, err = vcolorBaseColors(p); err != nil {
+					return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: basecolor: node %q part %d: %w", d.Node.Name, pi, err)
+				}
+			}
+
+			if needAO {
+				scenecore2.ForEachTriangle(*m, func(i0, i1, i2 int) {
+					if flip {
+						i1, i2 = i2, i1
+					}
+					allTris = append(allTris, [3][3]float64{wPos[i0], wPos[i1], wPos[i2]})
+				})
+			}
+
+			parts = append(parts, scenevetclinic.VcolorPartData{
+				Part:      p,
+				WPos:      wPos,
+				WNorm:     wNorm,
+				ObjMin:    objMin,
+				ObjMax:    objMax,
+				Flip:      flip,
+				PartIndex: len(parts),
+				Base:      base,
+			})
+		}
+	}
+
+	report := scenevetclinic.VColorReport{
+		Smooth: opts.Smooth,
+		Invert: opts.Invert,
+	}
+	if opts.Bake != scenevetclinic.VColorNone {
+		report.Mode = string(opts.Bake)
+	} else if opts.Channels.Any() {
+		report.Mode = "pack"
+		report.Channels = make(map[string]string, 4)
+		names := [4]string{"r", "g", "b", "a"}
+		rawFields := [4]scenevetclinic.VColorField{opts.Channels.R, opts.Channels.G, opts.Channels.B, opts.Channels.A}
+		for i, rf := range rawFields {
+			if rf != scenevetclinic.VColorNone {
+				report.Channels[names[i]] = string(rf)
+			}
+		}
+	} else {
+		report.Mode = "post"
+	}
+	if needAO {
+		report.Samples = samples
+	}
+	if opts.HasLevels {
+		lv := [2]float64{opts.LevelsMin, opts.LevelsMax}
+		report.Levels = &lv
+	}
+
+	if len(parts) == 0 {
+		return report, nil
+	}
+
+	var bvh *scenecore7.SurfaceBVH
+	var aoEps, aoMaxDist float64
+	if needAO {
+		bvh = scenecore8.NewSurfaceBVH(allTris)
+		diag := scenevetclinic.VcolorVec3Len(scenecore3.Sub3(globalMax, globalMin))
+		aoEps = max(1e-4, diag*1e-4)
+		aoMaxDist = opts.AODistance
+		if aoMaxDist <= 0 {
+			aoMaxDist = math.Inf(1)
+		}
+	}
+
+	globalSpanY := globalMax[1] - globalMin[1]
+
+	minCol := [4]float64{math.Inf(1), math.Inf(1), math.Inf(1), math.Inf(1)}
+	maxCol := [4]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+
+	for i := range parts {
+		pd := &parts[i]
+		p := pd.Part
+		m := &p.Mesh
+		n := len(m.Positions)
+		report.PartsProcessed++
+		report.TotalVertices += n
+
+		hadLinearColors := len(m.LinearColors) == n
+		hadPackedColors := len(m.Colors) == n
+		existing, hadExisting := scenemesh.ReadPartLinearColors(p, m)
+
+		var topo *scenevetclinic.WeldedTopo
+		if needTopo {
+			topo = scenevetclinic.BuildWeldedTopology(pd.WPos, *m, pd.Flip)
+		}
+
+		var aoVals []float64
+		if needAO {
+			aoVals = scenevetclinic.ComputeVertexAO(bvh, pd.WPos, pd.WNorm, topo, samples, aoEps, aoMaxDist, pd.PartIndex)
+		}
+
+		var curvVals []float64
+		if needCurv {
+			curvVals = scenevetclinic.ComputeVertexCurvature(topo, n)
+		}
+
+		if needRandom {
+			var islands int
+			pd.Random, islands = scenevetclinic.VcolorIslandRandom(topo, opts.Seed, pd.PartIndex)
+			report.Islands += islands
+		}
+
+		dst := make([]math3d.Vec4, n)
+		if opts.Bake != scenevetclinic.VColorNone {
+			for vi := range n {
+				dst[vi] = scenevetclinic.EvalBakeRGB(bakeField, vi, pd, globalMin[1], globalSpanY, aoVals, curvVals, defaultSolid)
+			}
+		} else if opts.Channels.Any() {
+			for vi := range n {
+				var base math3d.Vec4
+				if hadExisting {
+					base = existing[vi]
+				} else {
+					base = math3d.Vec4{X: 0, Y: 0, Z: 0, W: 1}
+				}
+				vals := [4]float32{base.X, base.Y, base.Z, base.W}
+				for ch := range 4 {
+					if chFields[ch] == scenevetclinic.VColorNone {
+						continue
+					}
+					solid := defaultSolid
+					if opts.ChannelSolid[ch] != nil {
+						solid = *opts.ChannelSolid[ch]
+					}
+					vals[ch] = float32(scenevetclinic.EvalChannelScalar(chFields[ch], ch, vi, pd, globalMin[1], globalSpanY, aoVals, curvVals, solid))
+				}
+				dst[vi] = math3d.Vec4{X: vals[0], Y: vals[1], Z: vals[2], W: vals[3]}
+			}
+		} else {
+			if hadExisting {
+				copy(dst, existing)
+			} else {
+				for vi := range n {
+					dst[vi] = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+				}
+			}
+		}
+
+		if opts.Smooth > 0 {
+			scenevetclinic.SmoothVertexColors(dst, topo, opts.Smooth)
+		}
+
+		if opts.HasLevels {
+			invSpan := 1.0 / (opts.LevelsMax - opts.LevelsMin)
+			applyAlpha := chFields[3] != scenevetclinic.VColorNone
+			for vi := range n {
+				c := dst[vi]
+				c.X = float32(scenevetclinic.VcolorClamp01((float64(c.X) - opts.LevelsMin) * invSpan))
+				c.Y = float32(scenevetclinic.VcolorClamp01((float64(c.Y) - opts.LevelsMin) * invSpan))
+				c.Z = float32(scenevetclinic.VcolorClamp01((float64(c.Z) - opts.LevelsMin) * invSpan))
+				if applyAlpha {
+					c.W = float32(scenevetclinic.VcolorClamp01((float64(c.W) - opts.LevelsMin) * invSpan))
+				}
+				dst[vi] = c
+			}
+		}
+
+		if opts.Invert {
+			for vi := range n {
+				c := dst[vi]
+				c.X = float32(scenevetclinic.VcolorClamp01(1.0 - float64(c.X)))
+				c.Y = float32(scenevetclinic.VcolorClamp01(1.0 - float64(c.Y)))
+				c.Z = float32(scenevetclinic.VcolorClamp01(1.0 - float64(c.Z)))
+				dst[vi] = c
+			}
+		}
+
+		for vi := range n {
+			c := math3d.Vec4{
+				X: float32(scenevetclinic.VcolorClamp01(float64(dst[vi].X))),
+				Y: float32(scenevetclinic.VcolorClamp01(float64(dst[vi].Y))),
+				Z: float32(scenevetclinic.VcolorClamp01(float64(dst[vi].Z))),
+				W: float32(scenevetclinic.VcolorClamp01(float64(dst[vi].W))),
+			}
+			dst[vi] = c
+			ch := [4]float64{float64(c.X), float64(c.Y), float64(c.Z), float64(c.W)}
+			for k := range 4 {
+				minCol[k] = min(minCol[k], ch[k])
+				maxCol[k] = max(maxCol[k], ch[k])
+			}
+		}
+
+		p.VertexColors = dst
+		if bakeField == scenevetclinic.VColorBaseColor {
+			// COLOR_0 now carries the material's colour, so the factor and texture are cleared to keep the drawn colour from being applied twice.
+			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			p.Material.BaseColorTexture = nil
+			report.MaterialsBaked++
+		}
+		if hadLinearColors {
+			m.LinearColors = append(m.LinearColors[:0], dst...)
+		}
+		if hadPackedColors {
+			for vi, c := range dst {
+				m.Colors[vi] = scenemesh.PackLinearColor(c)
+			}
+		}
+	}
+
+	report.MinColor = minCol
+	report.MaxColor = maxCol
+	return report, nil
+}
+
+// vcolorBaseColors returns the basecolor field of p. It refuses a base colour texture it cannot read per vertex (triplanar, or a mesh without one UV per vertex), since baking only the factor would silently drop the texture's colour.
+func vcolorBaseColors(p *scenemodel.Part) ([]math3d.Vec4, error) {
+	if tex := p.Material.BaseColorTexture; tex != nil {
+		if p.Material.Triplanar {
+			return nil, errors.New("the base colour texture is triplanar, not read through UVs")
+		}
+		if len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+			return nil, errors.New("the base colour texture needs one UV per vertex")
+		}
+		if _, err := scenecore5.NewBakeTex(tex); err != nil {
+			return nil, fmt.Errorf("base colour texture: %w", err)
+		}
+	}
+	return OriginalVertexColors(p), nil
+}

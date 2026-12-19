@@ -9,14 +9,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestStarshipCLIAllPresetsJSONAndScene(t *testing.T) {
 	dir := t.TempDir()
-	factions := scene.StarshipFactions()
+	factions := scenewaterbody.StarshipFactions()
 
-	for i, preset := range scene.StarshipTypes() {
+	for i, preset := range scenewaterbody.StarshipTypes() {
 		fac := factions[i%len(factions)]
 		outPath := filepath.Join(dir, preset+".glb")
 		scenePath := filepath.Join(dir, preset+".scene.yaml")

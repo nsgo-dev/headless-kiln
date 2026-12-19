@@ -16,7 +16,14 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var update = flag.Bool("update", false, "rewrite the engine goldens in testdata")
@@ -33,7 +40,7 @@ func quad(a, b, c, d [3]float64) [][3][3]float64 {
 }
 
 // levelScene builds a scene with one object per surface, each part named after its material.
-func levelScene(surfaces []surface) *scene.Scene {
+func levelScene(surfaces []surface) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{}}
 	for i, s := range surfaces {
@@ -55,7 +62,7 @@ func levelScene(surfaces []surface) *scene.Scene {
 		b.Meshes++
 		b.Materials++
 	}
-	return &scene.Scene{Path: "level.glb", Built: b}
+	return &sceneclothedit1.Scene{Path: "level.glb", Built: b}
 }
 
 // boxFaces are the six faces of the box lo..hi, wound to face inward.
@@ -194,7 +201,7 @@ func TestMaterialBands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mats := Resolve([]scene.NavMaterial{
+	mats := Resolve([]scenescatter.NavMaterial{
 		{Name: "Concrete_Wall"},
 		{Name: "Living_Rug"},
 		{Name: "Mystery"},
@@ -213,7 +220,7 @@ func TestMaterialBands(t *testing.T) {
 			t.Errorf("%s: %s from %s, want %s from %s", mats[i].Name, mats[i].Preset, mats[i].From, w.preset, w.from)
 		}
 	}
-	if m := Resolve([]scene.NavMaterial{{Name: "red_brick"}}, nil)[0]; m.Preset != "brick" || m.From != "name" {
+	if m := Resolve([]scenescatter.NavMaterial{{Name: "red_brick"}}, nil)[0]; m.Preset != "brick" || m.From != "name" {
 		t.Errorf("red_brick: %s from %s, want brick from name", m.Preset, m.From)
 	}
 	carpet := Presets()[presetIndex("carpet")]
@@ -314,7 +321,7 @@ func goldenLevel() *Level {
 	room := func(id int, x0, x1 float64, rt Bands) Room {
 		return Room{
 			ID: id, Name: []string{"room_0", "room_1"}[id],
-			Bounds: scene.Box{Min: scene.Vec{x0, 0, 0}, Max: scene.Vec{x1, 3, 4}}, Center: [3]float64{(x0 + x1) / 2, 1.5, 2},
+			Bounds: scenecore4.Box{Min: scenecore2.Vec{x0, 0, 0}, Max: scenecore2.Vec{x1, 3, 4}}, Center: [3]float64{(x0 + x1) / 2, 1.5, 2},
 			Volume: 48, SurfaceArea: 76, OpenArea: 3.2, Absorption: Bands{0.12, 0.3, 0.33}, Transmission: Bands{0.02, 0.004, 0.002},
 			RT60: rt, Formula: "eyring", Portals: []int{0}, Neighbors: []int{1 - id},
 		}

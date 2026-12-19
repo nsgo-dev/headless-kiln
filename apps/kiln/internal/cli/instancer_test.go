@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 func writeTestInstancerPropGLB(t *testing.T, path string) {
@@ -50,7 +50,7 @@ func writeTestInstancerPropGLB(t *testing.T, path string) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(%s): %v", path, err)
 	}
@@ -135,7 +135,7 @@ layers:
 	if err != nil {
 		t.Fatalf("read instances.json: %v", err)
 	}
-	var manifest scene.InstancerManifest
+	var manifest scenespline.InstancerManifest
 	if err := json.Unmarshal(rawManifest, &manifest); err != nil {
 		t.Fatalf("decode instances.json: %v", err)
 	}

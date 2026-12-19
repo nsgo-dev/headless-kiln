@@ -10,13 +10,16 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestShipCLIAllTypes(t *testing.T) {
 	dir := t.TempDir()
-	for _, sType := range scene.ShipTypes() {
+	for _, sType := range scenebiome.ShipTypes() {
 		t.Run(sType, func(t *testing.T) {
 			outPath := filepath.Join(dir, sType+".glb")
 			var stdout, stderr bytes.Buffer

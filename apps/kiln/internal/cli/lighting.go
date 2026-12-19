@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneinspect"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // litShading reports whether shading reads the scene's lights: lit draws with them and clay keeps them under its grey material.
@@ -24,11 +26,11 @@ func litShading(shading string) bool {
 }
 
 // noLightsDiags is kiln check's no-lights warning for a render whose shading reads the scene's lights and that -studio does not light.
-func noLightsDiags(sc *scene.Scene, shading string, studio bool) []diag.Diagnostic {
+func noLightsDiags(sc *sceneclothedit1.Scene, shading string, studio bool) []diag.Diagnostic {
 	if studio || !litShading(shading) {
 		return nil
 	}
-	if d, ok := scene.NoLightsDiagnostic(sc); ok {
+	if d, ok := sceneinspect.NoLightsDiagnostic(sc); ok {
 		return []diag.Diagnostic{d}
 	}
 	return nil
@@ -145,23 +147,23 @@ var lightingCommand = &command{
 
 type lightingListResult struct {
 	result
-	Styles []scene.LightingRigStyle `json:"styles"`
+	Styles []scenelighting.LightingRigStyle `json:"styles"`
 }
 
 type lightingApplyResult struct {
 	result
-	Input     string                  `json:"input"`
-	InputKind string                  `json:"inputKind"`
-	Output    string                  `json:"output"`
-	Report    scene.LightingRigReport `json:"report"`
+	Input     string                          `json:"input"`
+	InputKind string                          `json:"inputKind"`
+	Output    string                          `json:"output"`
+	Report    scenelighting.LightingRigReport `json:"report"`
 }
 
 func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		style      = scene.LightingStyleThreePoint
-		keyKelvin  = scene.DefaultKeyKelvin
-		fillKelvin = scene.DefaultFillKelvin
-		rimKelvin  = scene.DefaultRimKelvin
+		style      = scenelighting.LightingStyleThreePoint
+		keyKelvin  = scenelighting.DefaultKeyKelvin
+		fillKelvin = scenelighting.DefaultFillKelvin
+		rimKelvin  = scenelighting.DefaultRimKelvin
 		contrast   = 0.0
 		azimuth    = 0.0
 		elevation  = 0.0
@@ -170,11 +172,11 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 		list       bool
 		asJSON     bool
 	)
-	styleNames := strings.Join(scene.LightingRigStyleNames(), ", ")
-	fs.StringVar(&style, "style", scene.LightingStyleThreePoint, "studio light-rig `style`: "+styleNames)
-	fs.Float64Var(&keyKelvin, "key-kelvin", scene.DefaultKeyKelvin, "key light color temperature in `Kelvin` (1000-40000)")
-	fs.Float64Var(&fillKelvin, "fill-kelvin", scene.DefaultFillKelvin, "fill light color temperature in `Kelvin` (1000-40000)")
-	fs.Float64Var(&rimKelvin, "rim-kelvin", scene.DefaultRimKelvin, "rim light color temperature in `Kelvin` (1000-40000)")
+	styleNames := strings.Join(scenelighting.LightingRigStyleNames(), ", ")
+	fs.StringVar(&style, "style", scenelighting.LightingStyleThreePoint, "studio light-rig `style`: "+styleNames)
+	fs.Float64Var(&keyKelvin, "key-kelvin", scenelighting.DefaultKeyKelvin, "key light color temperature in `Kelvin` (1000-40000)")
+	fs.Float64Var(&fillKelvin, "fill-kelvin", scenelighting.DefaultFillKelvin, "fill light color temperature in `Kelvin` (1000-40000)")
+	fs.Float64Var(&rimKelvin, "rim-kelvin", scenelighting.DefaultRimKelvin, "rim light color temperature in `Kelvin` (1000-40000)")
 	fs.Float64Var(&contrast, "contrast", 0, "key:fill contrast `ratio` (e.g. 2.0, 4.0, 8.0; 0 uses the style default)")
 	fs.Float64Var(&azimuth, "azimuth", 0, "rotate the entire light rig around the subject in `degrees`")
 	fs.Float64Var(&elevation, "elevation", 0, "offset light elevation angles in `degrees`")
@@ -188,7 +190,7 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(args) > 0 {
 				return usagef("lighting -list takes no positional arguments, got %d", len(args))
 			}
-			styles := scene.LightingRigStyles()
+			styles := scenelighting.LightingRigStyles()
 			doc := lightingListResult{
 				result: result{Version: jsonVersion, Command: "lighting"},
 				Styles: styles,
@@ -207,7 +209,7 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("expected one .glb asset or scene YAML path, got %d (or pass -list)", len(args))
 		}
 
-		resolvedStyle, err := scene.LookupLightingRigStyle(style)
+		resolvedStyle, err := scenelighting.LookupLightingRigStyle(style)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -244,8 +246,8 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 			{"-fill-kelvin", fillKelvin},
 			{"-rim-kelvin", rimKelvin},
 		} {
-			if math.IsNaN(kv.val) || math.IsInf(kv.val, 0) || kv.val < scene.MinKelvin || kv.val > scene.MaxKelvin {
-				return usagef("%s must be between %.0f and %.0f K, got %v", kv.name, scene.MinKelvin, scene.MaxKelvin, kv.val)
+			if math.IsNaN(kv.val) || math.IsInf(kv.val, 0) || kv.val < scenelighting.MinKelvin || kv.val > scenelighting.MaxKelvin {
+				return usagef("%s must be between %.0f and %.0f K, got %v", kv.name, scenelighting.MinKelvin, scenelighting.MaxKelvin, kv.val)
 			}
 		}
 
@@ -270,7 +272,7 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o - cannot be combined with -json")
 		}
 
-		opts := scene.LightingRigOptions{
+		opts := scenelighting.LightingRigOptions{
 			Style:        resolvedStyle.Name,
 			Contrast:     contrast,
 			AzimuthDeg:   azimuth,
@@ -289,7 +291,7 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var (
 			doc       *sceneformat.SceneDoc
-			report    scene.LightingRigReport
+			report    scenelighting.LightingRigReport
 			ds        []diag.Diagnostic
 			inputKind string
 		)
@@ -313,7 +315,7 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				}
 			}
-			doc, report, ds, err = scene.BuildLookdevStage(os.DirFS(modelDir), modelBase, modelRef, opts)
+			doc, report, ds, err = scenelighting.BuildLookdevStage(os.DirFS(modelDir), modelBase, modelRef, opts)
 			if err != nil {
 				return err
 			}
@@ -327,7 +329,7 @@ func defineLighting(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("parse scene %s: %w", inPath, err)
 			}
-			report, err = scene.ApplyLightingRig(doc, opts)
+			report, err = scenelighting.ApplyLightingRig(doc, opts)
 			if err != nil {
 				return err
 			}

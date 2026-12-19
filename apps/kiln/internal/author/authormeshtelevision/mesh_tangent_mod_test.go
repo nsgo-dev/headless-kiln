@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mtanModTestBuilt(parts []scenemodel.Part) *scenemodel.Built {
@@ -287,7 +287,7 @@ func TestMeshTangentGLBRoundTripAndDeterminism(t *testing.T) {
 		MaterialID: 0,
 		Material:   scenemodel.Material{Name: "pbr", Roughness: 0.5},
 	}})
-	inBytes, _, err := scene.ExportGLB(inBuilt, nil)
+	inBytes, _, err := sceneexportglb.ExportGLB(inBuilt, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

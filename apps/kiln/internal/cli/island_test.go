@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestIslandCLIJSONAndDeterminism(t *testing.T) {
@@ -141,7 +140,7 @@ func TestIslandCLISceneBundleAndRender(t *testing.T) {
 
 func TestIslandCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, preset := range scene.IslandPresets() {
+	for _, preset := range scenebiome.IslandPresets() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var out, errBuf bytes.Buffer

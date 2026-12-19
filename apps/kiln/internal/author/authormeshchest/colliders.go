@@ -10,7 +10,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const (
@@ -52,9 +58,9 @@ type NamedShape struct {
 }
 
 // VisualTriangles returns the triangles every visible drawable of sc draws, in world space.
-func VisualTriangles(sc *scene.Scene) [][3]cadcore.Vec3 {
+func VisualTriangles(sc *sceneclothedit1.Scene) [][3]cadcore.Vec3 {
 	var out [][3]cadcore.Vec3
-	for _, m := range scene.WorldMeshes(sc) {
+	for _, m := range sceneclothedit3.WorldMeshes(sc) {
 		for _, t := range m.Tris {
 			var tri [3]cadcore.Vec3
 			for e, i := range t {
@@ -99,7 +105,7 @@ func MeasureColliders(tris [][3]cadcore.Vec3, shapes []NamedShape) CollisionRepo
 }
 
 // ModelColliderShapes returns the colliders NSGo Game builds from the collision nodes of sc's models.
-func ModelColliderShapes(sc *scene.Scene) []NamedShape {
+func ModelColliderShapes(sc *sceneclothedit1.Scene) []NamedShape {
 	var out []NamedShape
 	for _, c := range sc.Colliders() {
 		ns := NamedShape{Object: c.Object, Name: c.Node, Trigger: c.Trigger}
@@ -165,7 +171,7 @@ func boundsCollider(kind gltf.ColliderKind, w math3d.Mat4, lb math3d.AABB) colli
 }
 
 // ColliderFindings checks the collision nodes of sc's models against what sc draws.
-func ColliderFindings(file string, sc *scene.Scene, tol float64) ([]diag.Diagnostic, *CollisionReport) {
+func ColliderFindings(file string, sc *sceneclothedit1.Scene, tol float64) ([]diag.Diagnostic, *CollisionReport) {
 	shapes := ModelColliderShapes(sc)
 	if len(shapes) == 0 {
 		return nil, nil
@@ -232,4 +238,4 @@ func Sig6(v float64) float64 {
 	return r
 }
 
-func v6(v cadcore.Vec3) scene.Vec { return scene.Vec{R6(v.X), R6(v.Y), R6(v.Z)} }
+func v6(v cadcore.Vec3) scenecore2.Vec { return scenecore2.Vec{R6(v.X), R6(v.Y), R6(v.Z)} }

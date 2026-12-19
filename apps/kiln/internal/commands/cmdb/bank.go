@@ -11,7 +11,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebankgen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 )
 
 // bankCommand generates procedural grand bank vault, steel vault door, teller
@@ -25,22 +28,22 @@ var BankCommand = &clikit.Command{
 
 type bnkvResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func bnkvDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +59,16 @@ func bnkvDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultBankType,
-		fmt.Sprintf("bank prop `preset`: %s", strings.Join(scene.BankTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultBankStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.BankStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenemarina.DefaultBankType,
+		fmt.Sprintf("bank prop `preset`: %s", strings.Join(scenemarina.BankTypes(), ", ")))
+	fs.StringVar(&style, "style", scenemarina.DefaultBankStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenemarina.BankStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched bank vault lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultBankSeed,
+	fs.Int64Var(&seed, "seed", scenemarina.DefaultBankSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,7 +109,7 @@ func bnkvDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.BankOptions{
+		opts := scenemarina.BankOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -115,11 +118,11 @@ func bnkvDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildBank(opts)
+		built, report, err := scenebankgen.BuildBank(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+		glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +141,7 @@ func bnkvDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildBankSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenemarina.BuildBankSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

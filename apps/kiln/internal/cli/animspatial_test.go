@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
 )
 
 const animContactsScene = `version: 4
@@ -198,11 +198,11 @@ func TestCheckAnimContactsOptIn(t *testing.T) {
 
 func TestAnimGroundSlopeAndGaps(t *testing.T) {
 	// A steep ramp over a second, lower face. The deepest vertex isn't the one lowest in world space.
-	ramp := newAnimFrameMesh(scene.WorldMesh{
+	ramp := newAnimFrameMesh(sceneworldmesh.WorldMesh{
 		Verts: [][3]float64{{0, 0, 0}, {2, 2, 0}, {0, 0, 2}, {0, -1, 0}, {2, -1, 0}, {0, -1, 2}},
 		Tris:  [][3]int32{{0, 2, 1}, {3, 5, 4}},
 	}).mesh()
-	foot := newAnimFrameMesh(scene.WorldMesh{Verts: [][3]float64{{.1, .1, .25}, {1, .89, .25}, {1.5, -2, 1.5}}})
+	foot := newAnimFrameMesh(sceneworldmesh.WorldMesh{Verts: [][3]float64{{.1, .1, .25}, {1, .89, .25}, {1.5, -2, 1.5}}})
 	i, d := foot.groundContact(ramp)
 	if i != 1 || math.Abs(d+.11) > 1e-8 {
 		t.Fatalf("deepest vertex %d, clearance %g", i, d)
@@ -300,7 +300,7 @@ tracks:
 }
 
 func TestClothCrossings(t *testing.T) {
-	sheet := scene.WorldMesh{Object: "flag", Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {.25, .25, -1}, {.25, .25, 1}, {.5, .25, 0}}, Tris: [][3]int32{{0, 1, 2}, {2, 1, 3}, {4, 5, 6}}}
+	sheet := sceneworldmesh.WorldMesh{Object: "flag", Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {.25, .25, -1}, {.25, .25, 1}, {.5, .25, 0}}, Tris: [][3]int32{{0, 1, 2}, {2, 1, 3}, {4, 5, 6}}}
 	var hit animClothIntersect
 	hit.measure(sheet, 2, time.Second)
 	hit.measure(sheet, 2, time.Second+1)
@@ -315,15 +315,15 @@ func TestClothCrossings(t *testing.T) {
 }
 
 func TestSeparateClothTriangles(t *testing.T) {
-	a := scene.WorldMesh{Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, Tris: [][3]int32{{0, 0, 1}, {0, 1, 2}}}
-	b := scene.WorldMesh{Verts: [][3]float64{{.25, .25, -1}, {.25, .25, 1}, {.5, .25, 0}}, Tris: [][3]int32{{0, 1, 2}}}
+	a := sceneworldmesh.WorldMesh{Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, Tris: [][3]int32{{0, 0, 1}, {0, 1, 2}}}
+	b := sceneworldmesh.WorldMesh{Verts: [][3]float64{{.25, .25, -1}, {.25, .25, 1}, {.5, .25, 0}}, Tris: [][3]int32{{0, 1, 2}}}
 	mesh := toPolyMesh(a)
 	count, hits := mesh.CrossingsWith(toPolyMesh(b))
 	if count != 1 || len(hits) != 1 || hits[0].Faces != [2]int{1, 0} || hits[0].Point.Z != 0 {
 		t.Fatalf("lost face indices: %+v", hits)
 	}
 	b.Verts[0][2] = 0
-	for _, other := range []scene.WorldMesh{a, b} {
+	for _, other := range []sceneworldmesh.WorldMesh{a, b} {
 		if n, _ := mesh.CrossingsWith(toPolyMesh(other)); n != 0 {
 			t.Fatal("mere contact counted as crossing")
 		}
@@ -332,7 +332,7 @@ func TestSeparateClothTriangles(t *testing.T) {
 
 func TestClothCrossingIndices(t *testing.T) {
 	// Face zero is collapsed. Twenty parallel vertical triangles pierce face one in reverse spatial order.
-	sheet := scene.WorldMesh{Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, Tris: [][3]int32{{0, 0, 1}, {0, 1, 2}}}
+	sheet := sceneworldmesh.WorldMesh{Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, Tris: [][3]int32{{0, 0, 1}, {0, 1, 2}}}
 	for i := range 20 {
 		x := float64(20-i) * .03
 		n := int32(len(sheet.Verts))

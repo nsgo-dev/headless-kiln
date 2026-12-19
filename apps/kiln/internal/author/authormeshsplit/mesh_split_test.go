@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // msplitTestHardCube builds a 24-vertex hard-edged cube (4 separate vertices per face, 12 triangles)
@@ -112,7 +115,7 @@ func msplitTestBuilt(parts ...scenemodel.Part) *scenemodel.Built {
 
 func msplitTestRoundTripBuilt(t *testing.T, b *scenemodel.Built) *scenemodel.Built {
 	t.Helper()
-	glbBytes, _, err := scene.ExportGLB(b, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -122,7 +125,7 @@ func msplitTestRoundTripBuilt(t *testing.T, b *scenemodel.Built) *scenemodel.Bui
 		t.Fatalf("write input.glb: %v", err)
 	}
 	wrapper := filepath.Join(dir, "_wrap.scene.yaml")
-	sc, _, err := scene.LoadBytes(wrapper, scene.WrapModelYAML("input", "input", "input.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML("input", "input", "input.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("reload input.glb: %v", err)
 	}

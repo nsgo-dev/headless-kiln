@@ -3,12 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestPortalCLISceneYAMLAndOutputs(t *testing.T) {
@@ -140,7 +140,7 @@ func TestPortalCLISceneYAMLAndOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read portals.json: %v", err)
 	}
-	var pg scene.PortalGraph
+	var pg scenelighting.PortalGraph
 	if err := json.Unmarshal(raw, &pg); err != nil {
 		t.Fatalf("unmarshal portals.json: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestPortalCLISceneYAMLAndOutputs(t *testing.T) {
 			t.Fatalf("%s missing or empty: err=%v", p, err)
 		}
 		sc, ds, _, err := loadModelFile(p, modelVars{})
-		if err != nil || len(scene.WorldMeshes(sc)) == 0 {
+		if err != nil || len(sceneclothedit3.WorldMeshes(sc)) == 0 {
 			t.Fatalf("loadModelFile(%s) failed: err=%v diags=%v", p, err, ds)
 		}
 	}

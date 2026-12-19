@@ -15,7 +15,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 )
 
 // referenceCommand turns a concept image or turnaround sheet into reference masks and the *.reference.yaml that kiln compare and kiln fit read.
@@ -273,12 +274,12 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintf(&y, "  - view: %s\n    image: %s\n    color: %s\n    metresPerPixel: %s\n    anchor: {pixel: [%s, %s]}\n", v.view, name, colorName, strconv.FormatFloat(mpp, 'g', 10, 64), strconv.FormatFloat(anchor[0], 'f', -1, 64), strconv.FormatFloat(anchor[1], 'f', -1, 64))
 		}
 		// What kiln compare will read back must parse, and every mask must fit its size limit.
-		if _, ds := scene.ParseReference(out, []byte(y.String())); diag.HasErrors(ds) {
+		if _, ds := sceneparams.ParseReference(out, []byte(y.String())); diag.HasErrors(ds) {
 			return fmt.Errorf("the reference written would not parse: %v", ds)
 		}
 		for _, v := range doc.Views {
-			if v.Width > scene.ReferenceMaxSide || v.Height > scene.ReferenceMaxSide {
-				return fmt.Errorf("the %s view is %dx%d, more than %d px a side; downscale the image and run kiln reference again", v.View, v.Width, v.Height, scene.ReferenceMaxSide)
+			if v.Width > scenecore3.ReferenceMaxSide || v.Height > scenecore3.ReferenceMaxSide {
+				return fmt.Errorf("the %s view is %dx%d, more than %d px a side; downscale the image and run kiln reference again", v.View, v.Width, v.Height, scenecore3.ReferenceMaxSide)
 			}
 		}
 		if err := os.WriteFile(out, []byte(y.String()), 0o644); err != nil {

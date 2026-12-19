@@ -3,12 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestHairCardCLICards(t *testing.T) {
@@ -37,17 +38,17 @@ func TestHairCardCLICards(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("parse json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "haircard" || doc.Mode != scene.HairCardModeCards {
+	if !doc.OK || doc.Command != "haircard" || doc.Mode != scenescatter.HairCardModeCards {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.CardStats == nil {
 		t.Fatal("expected cardStats in JSON output")
 	}
-	if doc.CardStats.Style != scene.HairStylePonytail || doc.CardStats.Strands != 24 || doc.CardStats.Segments != 6 {
+	if doc.CardStats.Style != scenescatter.HairStylePonytail || doc.CardStats.Strands != 24 || doc.CardStats.Segments != 6 {
 		t.Fatalf("unexpected cardStats: %+v", doc.CardStats)
 	}
-	if !doc.CardStats.HasTangents || doc.CardStats.HasVertexColors || !doc.CardStats.DoubleSided || doc.MaskAttribute != scene.HairMaskAttribute {
-		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scene.HairMaskAttribute, doc.CardStats, doc.MaskAttribute)
+	if !doc.CardStats.HasTangents || doc.CardStats.HasVertexColors || !doc.CardStats.DoubleSided || doc.MaskAttribute != scenescatter.HairMaskAttribute {
+		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scenescatter.HairMaskAttribute, doc.CardStats, doc.MaskAttribute)
 	}
 	if doc.Bytes <= 0 {
 		t.Fatalf("expected positive GLB bytes, got %d", doc.Bytes)
@@ -102,14 +103,14 @@ func TestHairCardCLICustomHeadAndFurShells(t *testing.T) {
 	if err := json.Unmarshal(out3.Bytes(), &furDoc); err != nil {
 		t.Fatalf("parse fur json: %v", err)
 	}
-	if !furDoc.OK || furDoc.Mode != scene.HairCardModeFurShells || furDoc.FurShellStat == nil {
+	if !furDoc.OK || furDoc.Mode != scenescatter.HairCardModeFurShells || furDoc.FurShellStat == nil {
 		t.Fatalf("unexpected fur doc: %+v", furDoc)
 	}
 	if furDoc.FurShellStat.Layers != 6 || furDoc.FurShellStat.Vertices != furDoc.FurShellStat.SourceVertices*6 {
 		t.Fatalf("unexpected furShellStats: %+v", furDoc.FurShellStat)
 	}
-	if !furDoc.FurShellStat.HasTangents || furDoc.FurShellStat.HasVertexColors || !furDoc.FurShellStat.DoubleSided || furDoc.MaskAttribute != scene.HairMaskAttribute {
-		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scene.HairMaskAttribute, furDoc.FurShellStat, furDoc.MaskAttribute)
+	if !furDoc.FurShellStat.HasTangents || furDoc.FurShellStat.HasVertexColors || !furDoc.FurShellStat.DoubleSided || furDoc.MaskAttribute != scenescatter.HairMaskAttribute {
+		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scenescatter.HairMaskAttribute, furDoc.FurShellStat, furDoc.MaskAttribute)
 	}
 }
 
@@ -148,11 +149,11 @@ func TestHairCardCLIRenderNotTinted(t *testing.T) {
 	if code := Run([]string{"haircard", "-o", fixed}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("haircard: exit=%d stderr=%s", code, stderr.String())
 	}
-	sc, _, err := scene.BuildHairCards(scene.HairCardSpec{Strands: scene.DefaultHairCardStrands, Segments: scene.DefaultHairCardSegments, Seed: scene.DefaultHairCardSeed})
+	sc, _, err := scenespline.BuildHairCards(scenescatter.HairCardSpec{Strands: scenescatter.DefaultHairCardStrands, Segments: scenescatter.DefaultHairCardSegments, Seed: scenescatter.DefaultHairCardSeed})
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldGLB, _, err := scene.ExportGLB(sc.Built, nil)
+	oldGLB, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,18 +234,18 @@ func TestHairCardCLIGuides(t *testing.T) {
 	}
 
 	doc, glb := run()
-	if !bytes.Contains(glb, []byte(`"`+scene.HairMaskAttribute+`"`)) || bytes.Contains(glb, []byte(`"COLOR_0"`)) {
-		t.Fatalf("guide cards GLB must carry %s and no COLOR_0", scene.HairMaskAttribute)
+	if !bytes.Contains(glb, []byte(`"`+scenescatter.HairMaskAttribute+`"`)) || bytes.Contains(glb, []byte(`"COLOR_0"`)) {
+		t.Fatalf("guide cards GLB must carry %s and no COLOR_0", scenescatter.HairMaskAttribute)
 	}
 	if doc.GuideStats == nil || doc.GuideStats.Guides != 3 || doc.CardStats.Strands != 3 {
 		t.Fatalf("guide cards: %+v %+v", doc.CardStats, doc.GuideStats)
 	}
-	if doc.CardStats.HasVertexColors || doc.MaskAttribute != scene.HairMaskAttribute {
-		t.Fatalf("guide cards: want no vertex colors and %s masks: %+v %q", scene.HairMaskAttribute, doc.CardStats, doc.MaskAttribute)
+	if doc.CardStats.HasVertexColors || doc.MaskAttribute != scenescatter.HairMaskAttribute {
+		t.Fatalf("guide cards: want no vertex colors and %s masks: %+v %q", scenescatter.HairMaskAttribute, doc.CardStats, doc.MaskAttribute)
 	}
 	childArgs := []string{"-children", "60", "-clump", "0.5", "-roughness", "0.01", "-kink", "0.005", "-length-random", "0.3", "-seed", "4"}
 	doc, a := run(childArgs...)
-	if doc.CardStats.Strands != 60 || doc.GuideStats.ChildMode != scene.HairChildModeInterpolated || doc.GuideStats.Clump != 0.5 {
+	if doc.CardStats.Strands != 60 || doc.GuideStats.ChildMode != scenescatter.HairChildModeInterpolated || doc.GuideStats.Clump != 0.5 {
 		t.Fatalf("children: %+v %+v", doc.CardStats, doc.GuideStats)
 	}
 	if _, b := run(childArgs...); !bytes.Equal(a, b) {

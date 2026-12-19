@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 // powerplantCommand generates procedural industrial power plant, electrical substation,
@@ -25,24 +27,24 @@ var PowerplantCommand = &clikit.Command{
 
 type pwplResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	Output      string    `json:"output"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Output      string         `json:"output"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func pwplDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,16 +60,16 @@ func pwplDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultPowerplantType,
-		fmt.Sprintf("powerplant `preset`: %s", strings.Join(scene.PowerplantTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultPowerplantStyle,
-		fmt.Sprintf("material and atmosphere `style`: %s", strings.Join(scene.PowerplantStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenepreflight.DefaultPowerplantType,
+		fmt.Sprintf("powerplant `preset`: %s", strings.Join(scenepreflight.PowerplantTypes(), ", ")))
+	fs.StringVar(&style, "style", scenepreflight.DefaultPowerplantStyle,
+		fmt.Sprintf("material and atmosphere `style`: %s", strings.Join(scenepreflight.PowerplantStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` path with industrial lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultPowerplantSeed,
+	fs.Int64Var(&seed, "seed", scenepreflight.DefaultPowerplantSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -95,7 +97,7 @@ func pwplDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.PowerplantOptions{
+		opts := scenepreflight.PowerplantOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -103,11 +105,11 @@ func pwplDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, pwplRep, err := scene.BuildPowerplant(opts)
+		built, pwplRep, err := scenepreflight.BuildPowerplant(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expRep, err := scene.ExportGLB(built, nil)
+		glbBytes, expRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -127,7 +129,7 @@ func pwplDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildPowerplantSceneYAML(filepath.ToSlash(relGLB), pwplRep)
+			sceneYAML, err := scenepreflight.BuildPowerplantSceneYAML(filepath.ToSlash(relGLB), pwplRep)
 			if err != nil {
 				return err
 			}

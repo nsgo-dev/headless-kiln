@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 )
 
 func TestWindmillCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestWindmillCLIDeterminismAndJSON(t *testing.T) {
 
 func TestWindmillCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.WindmillStyles()
+	styles := scenewrinkle.WindmillStyles()
 
-	for i, preset := range scene.WindmillTypes() {
+	for i, preset := range scenewrinkle.WindmillTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

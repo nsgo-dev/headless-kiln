@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
@@ -131,13 +132,13 @@ func kilnFormat(name string) (*formspec.Format, error) {
 	case "cad":
 		return cadcore.Format(), nil
 	case "sculpt":
-		return scene.SculptFormat()
+		return sceneassembly.SculptFormat()
 	case "assembly":
-		return scene.AssemblyFormat()
+		return sceneassembly.AssemblyFormat()
 	case "reference":
-		return scene.ReferenceFormat()
+		return scenecore8.ReferenceFormat()
 	case "texture":
-		return scene.TextureFormat()
+		return sceneassembly.TextureFormat()
 	case "character":
 		return gen.CharacterFormat()
 	case "batch":

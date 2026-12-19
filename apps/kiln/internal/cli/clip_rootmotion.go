@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 func init() {
@@ -69,7 +69,7 @@ func (f *rootMotionFlags) validate(op, mode string, modeSet bool) error {
 	return nil
 }
 
-func (f *rootMotionFlags) runRootMotion(glb []byte, model *gltf.Document, src, mode string, modeSet bool, bm *anim3d.BoneMap, fps int, doc *clipResult) ([]byte, *gltf.Document, scene.GLBNodeAnimation, string, error) {
+func (f *rootMotionFlags) runRootMotion(glb []byte, model *gltf.Document, src, mode string, modeSet bool, bm *anim3d.BoneMap, fps int, doc *clipResult) ([]byte, *gltf.Document, scenecore4.GLBNodeAnimation, string, error) {
 	if !modeSet {
 		mode = animrootmotion.RootMotionInPlace
 	}
@@ -77,17 +77,17 @@ func (f *rootMotionFlags) runRootMotion(glb []byte, model *gltf.Document, src, m
 	if mode == animrootmotion.RootMotionExtract {
 		hipsNode, _, err := animrootmotion.FindHipsNode(model, bm)
 		if err != nil {
-			return glb, model, scene.GLBNodeAnimation{}, "", err
+			return glb, model, scenecore4.GLBNodeAnimation{}, "", err
 		}
 		var newGLB []byte
 		newGLB, _, rootCreated, err = animrootmotion.EnsureGLBRootBone(glb, f.rootBone, hipsNode)
 		if err != nil {
-			return glb, model, scene.GLBNodeAnimation{}, "", err
+			return glb, model, scenecore4.GLBNodeAnimation{}, "", err
 		}
 		if rootCreated {
 			reloaded, err := gltf.Load(newGLB, nil)
 			if err != nil {
-				return glb, model, scene.GLBNodeAnimation{}, "", fmt.Errorf("reload glb with root bone: %w", err)
+				return glb, model, scenecore4.GLBNodeAnimation{}, "", fmt.Errorf("reload glb with root bone: %w", err)
 			}
 			glb, model = newGLB, reloaded
 		}
@@ -102,7 +102,7 @@ func (f *rootMotionFlags) runRootMotion(glb []byte, model *gltf.Document, src, m
 		FPS:      fps,
 	})
 	if err != nil {
-		return glb, model, scene.GLBNodeAnimation{}, "", err
+		return glb, model, scenecore4.GLBNodeAnimation{}, "", err
 	}
 	rep.RootCreated = rootCreated
 	doc.RootMotion = &rep
@@ -114,7 +114,7 @@ func (f *rootMotionFlags) runRootMotion(glb []byte, model *gltf.Document, src, m
 	return glb, model, an, summary, nil
 }
 
-func (f *rootMotionFlags) runSpeedCurve(model *gltf.Document, src string, dur float64, durSet bool, fps int, doc *clipResult) (scene.GLBNodeAnimation, string, error) {
+func (f *rootMotionFlags) runSpeedCurve(model *gltf.Document, src string, dur float64, durSet bool, fps int, doc *clipResult) (scenecore4.GLBNodeAnimation, string, error) {
 	if !durSet {
 		dur = 0
 	}
@@ -128,7 +128,7 @@ func (f *rootMotionFlags) runSpeedCurve(model *gltf.Document, src string, dur fl
 		FPS:         fps,
 	})
 	if err != nil {
-		return scene.GLBNodeAnimation{}, "", err
+		return scenecore4.GLBNodeAnimation{}, "", err
 	}
 	doc.SpeedCurve = &rep
 	summary := fmt.Sprintf("speedcurve %s of %s, %.4g s -> %.4g s, %d frames", rep.Curve, rep.Source, rep.SourceDuration, rep.Duration, rep.Frames)

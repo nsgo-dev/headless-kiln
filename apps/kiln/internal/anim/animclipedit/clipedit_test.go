@@ -7,7 +7,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestLoopVelocity(t *testing.T) {
@@ -43,7 +47,7 @@ func TestLoopVelocity(t *testing.T) {
 func TestLoopMorphVelocity(t *testing.T) {
 	ch := gltf.AnimationChannel{TargetNode: 0, Path: gltf.PathWeights, Stride: 2, Interpolation: gltf.InterpolationLinear, Times: []float32{0, 1}, Values: []float32{.4, 0, .9, 1}}
 	doc := gltf.Document{Nodes: []gltf.Node{{Mesh: 0}}, Meshes: []gltf.Mesh{{Primitives: []gltf.Primitive{{Targets: make([]gltf.MorphTarget, 2)}}}}, Animations: []gltf.Animation{{Channels: []gltf.AnimationChannel{ch}}}}
-	var out scene.GLBNodeAnimation
+	var out scenecore4.GLBNodeAnimation
 	editMorphs(&out, &doc, 0, EditOptions{Op: EditLoop, Blend: .4}, EditReport{}, animcore.FrameTimes(1, 10), func(t float64) float64 { return t })
 	v := out.Channels[0].Values
 	if math.Abs(float64((v[20]-v[18])-(v[2]-v[0]))) > 1e-5 {

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func uvxfTestBoxMesh(withUV2 bool) render3d.Mesh {
@@ -292,7 +292,7 @@ func TestUVXformGLBRoundTripAndDeterminism(t *testing.T) {
 		Material:     scenemodel.Material{Name: "box_mat", BaseColor: math3d.Vec4{X: 0.9, Y: 0.8, Z: 0.7, W: 1}},
 		MaterialID:   0,
 	})
-	inBytes, _, err := scene.ExportGLB(b, nil)
+	inBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB fixture: %v", err)
 	}

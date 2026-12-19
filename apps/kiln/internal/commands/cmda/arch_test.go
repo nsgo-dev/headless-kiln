@@ -3,12 +3,11 @@ package cmda
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestArchCLISinglePieceDeterminismAndJSON(t *testing.T) {
@@ -92,7 +91,7 @@ func TestArchCLIKitBatchExport(t *testing.T) {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
-	wantPieces := scene.ArchKitPieces()
+	wantPieces := sceneprop.ArchKitPieces()
 	if len(doc.Pieces) != len(wantPieces) {
 		t.Fatalf("expected %d kit pieces, got %d", len(wantPieces), len(doc.Pieces))
 	}

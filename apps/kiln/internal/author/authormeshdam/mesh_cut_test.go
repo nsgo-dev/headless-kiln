@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -318,7 +322,7 @@ func TestMeshCutGLBRoundTripDeterministic(t *testing.T) {
 	out1 := filepath.Join(dir, "cut1.glb")
 	out2 := filepath.Join(dir, "cut2.glb")
 
-	glb, _, err := scene.ExportGLB(mcutTestBoxBuilt(math3d.Vec3{}, 0.5, true), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mcutTestBoxBuilt(math3d.Vec3{}, 0.5, true), nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

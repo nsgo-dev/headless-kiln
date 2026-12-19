@@ -20,7 +20,23 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportstep"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
 )
 
 var cadCommand = &command{
@@ -31,40 +47,40 @@ var cadCommand = &command{
 }
 
 type cadPartSummary struct {
-	Name        string    `json:"name"`
-	Material    string    `json:"material"`
-	Triangles   int       `json:"triangles"`
-	Vertices    int       `json:"vertices"`
-	Volume      float64   `json:"volume"`
-	SurfaceArea float64   `json:"surfaceArea"`
-	Genus       int       `json:"genus"`
-	Watertight  bool      `json:"watertight"`
-	Bounds      scene.Box `json:"bounds"`
+	Name        string         `json:"name"`
+	Material    string         `json:"material"`
+	Triangles   int            `json:"triangles"`
+	Vertices    int            `json:"vertices"`
+	Volume      float64        `json:"volume"`
+	SurfaceArea float64        `json:"surfaceArea"`
+	Genus       int            `json:"genus"`
+	Watertight  bool           `json:"watertight"`
+	Bounds      scenecore4.Box `json:"bounds"`
 }
 
 type cadResult struct {
 	result
-	Input         string                        `json:"input"`
-	File          string                        `json:"file,omitempty"`
-	Sidecars      []string                      `json:"sidecars,omitempty"`
-	Format        string                        `json:"format,omitempty"`
-	Preview       string                        `json:"preview,omitempty"`
-	Fast          bool                          `json:"fast,omitempty"`
-	Bytes         int                           `json:"bytes,omitempty"`
-	Units         string                        `json:"units,omitempty"`
-	Triangles     int                           `json:"triangles"`
-	Vertices      int                           `json:"vertices"`
-	UVCharts      int                           `json:"uvCharts,omitempty"`
-	UVCoverage    float64                       `json:"uvCoverage,omitempty"`
-	Volume        float64                       `json:"volume"`
-	SurfaceArea   float64                       `json:"surfaceArea"`
-	Watertight    bool                          `json:"watertight"`
-	Bounds        *scene.Box                    `json:"bounds,omitempty"`
-	Parts         []cadPartSummary              `json:"parts,omitempty"`
-	Topology      map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	Contacts      []cadcore.PartContact         `json:"contacts,omitempty"`
-	Craftsmanship *cadcore.CraftsmanshipReport  `json:"craftsmanship,omitempty"`
-	Collision     *collisionReport              `json:"collision,omitempty"`
+	Input         string                                `json:"input"`
+	File          string                                `json:"file,omitempty"`
+	Sidecars      []string                              `json:"sidecars,omitempty"`
+	Format        string                                `json:"format,omitempty"`
+	Preview       string                                `json:"preview,omitempty"`
+	Fast          bool                                  `json:"fast,omitempty"`
+	Bytes         int                                   `json:"bytes,omitempty"`
+	Units         string                                `json:"units,omitempty"`
+	Triangles     int                                   `json:"triangles"`
+	Vertices      int                                   `json:"vertices"`
+	UVCharts      int                                   `json:"uvCharts,omitempty"`
+	UVCoverage    float64                               `json:"uvCoverage,omitempty"`
+	Volume        float64                               `json:"volume"`
+	SurfaceArea   float64                               `json:"surfaceArea"`
+	Watertight    bool                                  `json:"watertight"`
+	Bounds        *scenecore4.Box                       `json:"bounds,omitempty"`
+	Parts         []cadPartSummary                      `json:"parts,omitempty"`
+	Topology      map[string]scenetopology.TopologyInfo `json:"topology,omitempty"`
+	Contacts      []cadcore.PartContact                 `json:"contacts,omitempty"`
+	Craftsmanship *cadcore.CraftsmanshipReport          `json:"craftsmanship,omitempty"`
+	Collision     *collisionReport                      `json:"collision,omitempty"`
 }
 
 func isCADFile(path string) bool {
@@ -175,7 +191,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
 		// Formats that carry UVs always get them, so a CAD model takes a texture or a material remap without another step.
-		unwrapUV = unwrapUV || scene.FormatKeepsUVs(format)
+		unwrapUV = unwrapUV || sceneexportmesh.FormatKeepsUVs(format)
 		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
 			return err
 		}
@@ -190,7 +206,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		sc, matNames, surfaces := buildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
-			rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+			rep, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{
 				UnwrapUV:        unwrapUV,
 				UnwrapAtlasSize: uvSize,
 				UnwrapAtlasMax:  uvAtlasMax(fs, uvSize),
@@ -207,17 +223,17 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.UVCharts = rep.UVCharts
 			doc.UVCoverage = rep.UVCoverage
-			scene.TransformSurfaces(surfaces, rep.Transform)
+			sceneexportstep.TransformSurfaces(surfaces, rep.Transform)
 		}
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			scene.NameMaterials(sc.Built, sc.MaterialNames)
+			scenelod.NameMaterials(sc.Built, sc.MaterialNames)
 			built := sc.Built
 			if paletteAtlas {
-				built, err = scene.PackCADPalette(context.Background(), sc.Built, parsed.Name, scene.CADVertexAO{Strength: float32(vertexAO), Distance: aoDistance, Triangles: aoTriangles})
+				built, err = sceneproject.PackCADPalette(context.Background(), sc.Built, parsed.Name, sceneproject.CADVertexAO{Strength: float32(vertexAO), Distance: aoDistance, Triangles: aoTriangles})
 				if err != nil {
 					return usagef("-palette-atlas: %v", err)
 				}
@@ -226,7 +242,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				mesh := built.Drawables[0].Parts[0].Mesh
 				doc.Triangles, doc.Vertices = len(mesh.Indices)/3, len(mesh.Positions)
 			}
-			if outBytes, err = scene.EncodeGLBFull(built, nil); err != nil {
+			if outBytes, err = sceneexportglb.EncodeGLBFull(built, nil); err != nil {
 				return err
 			}
 			if colMode != nil {
@@ -243,7 +259,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		default:
-			if len(asm.Materials) > 1 && !scene.FormatKeepsMaterials(format) {
+			if len(asm.Materials) > 1 && !sceneexportmesh.FormatKeepsMaterials(format) {
 				what := "PBR materials"
 				if format == "3mf" || format == "step" {
 					what = "the roughness and metallic of its materials, keeping their base colours"
@@ -263,7 +279,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			if format == "stl" || format == "obj" {
 				unit = ""
 			}
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Unit: unit, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Unit: unit, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}
@@ -295,7 +311,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Volume = sig6(asm.Volume)
 		doc.SurfaceArea = sig6(asm.SurfaceArea)
 		// The exported mesh, welded by position, is the one source of truth for watertightness: the top-level flag, each part's flag and topology always agree, and a part that only breaks once exported fails here.
-		doc.Topology = scene.AnalyzeTopology(sc)
+		doc.Topology = sceneclothedit2.AnalyzeTopology(sc)
 		doc.Watertight = asm.Watertight
 		exportedWatertight := make(map[string]bool, len(asm.Parts))
 		for _, p := range asm.Parts {
@@ -341,20 +357,20 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				SurfaceArea: sig6(p.Topology.SurfaceArea),
 				Genus:       p.Topology.Genus,
 				Watertight:  exportedWatertight[p.Name],
-				Bounds: scene.Box{
+				Bounds: scenecore4.Box{
 					Min: v6(p.Bounds.Min),
 					Max: v6(p.Bounds.Max),
 				},
 			}
 		}
 
-		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
-			doc.Bounds = &scene.Box{
-				Min: scene.Vec{r6(float64(wb.Min.X)), r6(float64(wb.Min.Y)), r6(float64(wb.Min.Z))},
-				Max: scene.Vec{r6(float64(wb.Max.X)), r6(float64(wb.Max.Y)), r6(float64(wb.Max.Z))},
+		if wb, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
+			doc.Bounds = &scenecore4.Box{
+				Min: scenecore2.Vec{r6(float64(wb.Min.X)), r6(float64(wb.Min.Y)), r6(float64(wb.Min.Z))},
+				Max: scenecore2.Vec{r6(float64(wb.Max.X)), r6(float64(wb.Max.Y)), r6(float64(wb.Max.Z))},
 			}
 			if preview != "" {
-				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
+				cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
 				var img *image.RGBA
 				if fast {
 					img, _, _ = renderanime.FastPreview(sc.Built, cam, renderlookdev.FastPreviewOptions{
@@ -391,24 +407,24 @@ func uvAtlasMax(fs *flag.FlagSet, size int) int {
 	if set {
 		return size
 	}
-	return max(size, scene.MaxCADUVSize)
+	return max(size, scenemesh.MaxCADUVSize)
 }
 
 // unwrapCADUVs gives every part of a CAD scene the UVs kiln cad gives its .glb output (scene.UnwrapCADUVs).
-func unwrapCADUVs(sc *scene.Scene) error {
-	_, err := scene.UnwrapCADUVs(sc.Built)
+func unwrapCADUVs(sc *sceneclothedit1.Scene) error {
+	_, err := scenemeshops.UnwrapCADUVs(sc.Built)
 	return err
 }
 
 // buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene
 // with one Drawable per part and deterministic MeshID/MaterialID numbering.
-func buildCADScene(asm *cadcompile.CompiledAssembly) *scene.Scene {
+func buildCADScene(asm *cadcompile.CompiledAssembly) *sceneclothedit1.Scene {
 	sc, _, _ := buildCADSceneNamed(asm)
 	return sc
 }
 
 // buildCADSceneNamed is buildCADScene that also returns the CAD material names by MaterialID and the curved surfaces under each part's triangles.
-func buildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*scene.Scene, map[uint32]string, map[*scenemodel.Drawable]scene.DrawableSurfaces) {
+func buildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*sceneclothedit1.Scene, map[uint32]string, map[*scenemodel.Drawable]scenecore.DrawableSurfaces) {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -419,7 +435,7 @@ func buildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*scene.Scene, map[uin
 	matByName := make(map[string]scenemodel.Material, len(asm.Materials))
 	var matNames []string
 	var nextMeshID uint32 = 1
-	surfaces := map[*scenemodel.Drawable]scene.DrawableSurfaces{}
+	surfaces := map[*scenemodel.Drawable]scenecore.DrawableSurfaces{}
 
 	for _, cp := range asm.Parts {
 		tris := cp.Mesh.Triangulate(cp.Material)
@@ -468,12 +484,12 @@ func buildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*scene.Scene, map[uin
 	for i, n := range matNames {
 		names[uint32(i+1)] = n
 	}
-	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b, MaterialNames: names}, names, surfaces
+	return &sceneclothedit1.Scene{Path: asm.Name + ".cad.yaml", Built: b, MaterialNames: names}, names, surfaces
 }
 
 // cadDrawableSurfaces lists the distinct curved surfaces of one part's triangulated material groups and which one each triangle lies on. Every CAD part gets an entry, so that STEP export takes its provenance, even of no curved surface, over recognising features on its facets.
-func cadDrawableSurfaces(tris []cadcore.TriangulatedPart) scene.DrawableSurfaces {
-	var ds scene.DrawableSurfaces
+func cadDrawableSurfaces(tris []cadcore.TriangulatedPart) scenecore.DrawableSurfaces {
+	var ds scenecore.DrawableSurfaces
 	index := map[*cadcore.Surface]int32{}
 	for _, tp := range tris {
 		var ids []int32
@@ -499,19 +515,19 @@ func cadDrawableSurfaces(tris []cadcore.TriangulatedPart) scene.DrawableSurfaces
 }
 
 // sceneSurface converts a CAD surface to the scene's.
-func sceneSurface(s *cadcore.Surface) scene.Surface {
-	kind := map[cadcore.SurfaceKind]scene.SurfaceKind{
-		cadcore.SurfaceCylinder: scene.SurfaceCylinder,
-		cadcore.SurfaceCone:     scene.SurfaceCone,
-		cadcore.SurfaceSphere:   scene.SurfaceSphere,
-		cadcore.SurfaceTorus:    scene.SurfaceTorus,
+func sceneSurface(s *cadcore.Surface) scenecore.Surface {
+	kind := map[cadcore.SurfaceKind]scenecore.SurfaceKind{
+		cadcore.SurfaceCylinder: sceneexportstep.SurfaceCylinder,
+		cadcore.SurfaceCone:     sceneexportstep.SurfaceCone,
+		cadcore.SurfaceSphere:   sceneexportstep.SurfaceSphere,
+		cadcore.SurfaceTorus:    sceneexportstep.SurfaceTorus,
 	}[s.Kind]
 	v := func(p cadcore.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
-	return scene.Surface{Kind: kind, Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope}
+	return scenecore.Surface{Kind: kind, Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope}
 }
 
 // cadExportLeakDiagnostic reports a part that compiled watertight but is not once exported, with topo the exported mesh's topology.
-func cadExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
+func cadExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[string]scenetopology.TopologyInfo) (diag.Diagnostic, bool) {
 	t, ok := topo[p.Name]
 	if !ok || t.Watertight || !p.Topology.Watertight {
 		return diag.Diagnostic{}, false
@@ -532,5 +548,5 @@ func cadExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[
 
 // compileCAD compiles doc, reading the files of its mesh parts with scene's model loader.
 func compileCAD(doc *cadcore.Doc) (*cadcompile.CompiledAssembly, []diag.Diagnostic) {
-	return cadcompile.CompileWith(doc, cadcompile.CompileOptions{LoadMesh: scene.LoadMeshTriangles})
+	return cadcompile.CompileWith(doc, cadcompile.CompileOptions{LoadMesh: sceneclothedit3.LoadMeshTriangles})
 }

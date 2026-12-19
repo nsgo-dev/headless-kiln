@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestCaveCLIAllStylesAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, style := range scene.CaveStyles() {
+	for _, style := range scenevertex.CaveStyles() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var out, errBuf bytes.Buffer

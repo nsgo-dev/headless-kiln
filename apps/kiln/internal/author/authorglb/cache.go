@@ -20,7 +20,12 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 const (
@@ -61,7 +66,7 @@ func BuildVersion() string {
 			}
 		}
 	}
-	parts = append(parts, "game="+scene.GameModuleVersion())
+	parts = append(parts, "game="+scenelighting.GameModuleVersion())
 	return strings.Join(parts, "|")
 }
 
@@ -179,7 +184,7 @@ func isCacheableKind(kind authorbuild.Kind) bool {
 
 // lookupCache checks cacheDir for an entry matching baseKey whose recorded
 // dependencies all still match current contents in env.
-func lookupCache(env *authorbuild.SourceEnv, cacheDir, baseKey, entryPath string, kind authorbuild.Kind) (*scene.Scene, []diag.Diagnostic, []string, string, bool) {
+func lookupCache(env *authorbuild.SourceEnv, cacheDir, baseKey, entryPath string, kind authorbuild.Kind) (*sceneclothedit1.Scene, []diag.Diagnostic, []string, string, bool) {
 	if cacheDir == "" || !isCacheableKind(kind) {
 		return nil, nil, nil, "", false
 	}
@@ -247,7 +252,7 @@ func lookupCache(env *authorbuild.SourceEnv, cacheDir, baseKey, entryPath string
 
 // storeCache writes rawScene (unstaged) as a GLB blob + metadata and updates the
 // baseKey index, then enforces maxBytes via LRU eviction.
-func storeCache(cacheDir string, maxBytes int64, baseKey, fullKey string, kind authorbuild.Kind, quality authorbuild.Quality, rawScene *scene.Scene, ds []diag.Diagnostic, deps []authorbuild.DepRecord) {
+func storeCache(cacheDir string, maxBytes int64, baseKey, fullKey string, kind authorbuild.Kind, quality authorbuild.Quality, rawScene *sceneclothedit1.Scene, ds []diag.Diagnostic, deps []authorbuild.DepRecord) {
 	if cacheDir == "" || !isCacheableKind(kind) || rawScene == nil || rawScene.Built == nil {
 		return
 	}
@@ -255,9 +260,9 @@ func storeCache(cacheDir string, maxBytes int64, baseKey, fullKey string, kind a
 		maxBytes = DefaultCacheMaxBytes
 	}
 	if len(rawScene.MaterialNames) > 0 {
-		scene.NameMaterials(rawScene.Built, rawScene.MaterialNames)
+		scenelod.NameMaterials(rawScene.Built, rawScene.MaterialNames)
 	}
-	glb, err := scene.EncodeGLBFull(rawScene.Built, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(rawScene.Built, nil)
 	if err != nil || len(glb) == 0 {
 		return
 	}
@@ -320,7 +325,7 @@ func storeCache(cacheDir string, maxBytes int64, baseKey, fullKey string, kind a
 	pruneCache(cacheDir, maxBytes, fullKey)
 }
 
-func loadCachedGLB(glbBytes []byte, entryPath string) (*scene.Scene, error) {
+func loadCachedGLB(glbBytes []byte, entryPath string) (*sceneclothedit1.Scene, error) {
 	memFS := fstest.MapFS{
 		"cached.glb": &fstest.MapFile{Data: glbBytes},
 	}
@@ -330,7 +335,7 @@ func loadCachedGLB(glbBytes []byte, entryPath string) (*scene.Scene, error) {
 	}
 	id := authorbuild.SanitizeAssetID(stem)
 	wrapper := "_kiln_cache_load.scene.yaml"
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(id, id, "cached.glb"), scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, "cached.glb"), scenecore2.LoadOptions{
 		FS:                memFS,
 		SkipAutoLightmaps: true,
 	})

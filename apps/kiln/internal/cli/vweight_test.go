@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 type vweightDoc struct {
@@ -172,7 +171,7 @@ func TestVWeightCLI(t *testing.T) {
 }
 
 func TestVWeightSpecFlagNames(t *testing.T) {
-	err := scene.ValidateVWeightSpec(scene.VWeightSpec{Op: scene.VWeightEdit, Group: "joint:A", GroupB: "joint:B"})
+	err := scenevertex.ValidateVWeightSpec(scenevertex.VWeightSpec{Op: scenevertex.VWeightEdit, Group: "joint:A", GroupB: "joint:B"})
 	if err == nil || !strings.Contains(vweightFlagNames(err), "-group-b") {
 		t.Fatalf("got %v", err)
 	}

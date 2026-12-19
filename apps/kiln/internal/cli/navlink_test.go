@@ -3,12 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestNavLinkCLISceneYAMLAndOutputs(t *testing.T) {
@@ -94,7 +94,7 @@ func TestNavLinkCLISceneYAMLAndOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read offmesh_links.json: %v", err)
 	}
-	var set scene.NavLinkSet
+	var set scenelighting.NavLinkSet
 	if err := json.Unmarshal(raw, &set); err != nil {
 		t.Fatalf("unmarshal offmesh_links.json: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestNavLinkCLISceneYAMLAndOutputs(t *testing.T) {
 		t.Fatalf("navlinks_debug.glb missing or empty: err=%v", err)
 	}
 	sc, ds, _, err := loadModelFile(debugGLB, modelVars{})
-	if err != nil || len(scene.WorldMeshes(sc)) == 0 {
+	if err != nil || len(sceneclothedit3.WorldMeshes(sc)) == 0 {
 		t.Fatalf("loadModelFile navlinks_debug.glb failed: err=%v diags=%v", err, ds)
 	}
 }

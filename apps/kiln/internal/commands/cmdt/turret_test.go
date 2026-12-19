@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestTurretCLIAllTypesAndThemesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for i, tType := range scene.TurretTypes() {
-		theme := scene.TurretThemes()[i%len(scene.TurretThemes())]
+	for i, tType := range scenewaterbody.TurretTypes() {
+		theme := scenewaterbody.TurretThemes()[i%len(scenewaterbody.TurretThemes())]
 		outPath := filepath.Join(dir, tType+"_"+theme+".glb")
 		var out, errBuf bytes.Buffer
 		code := Run([]string{

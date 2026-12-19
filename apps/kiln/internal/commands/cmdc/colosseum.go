@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // colosseumCommand generates procedural Classical Roman Forum, Aqueduct & Colosseum prop assets.
@@ -23,24 +25,24 @@ var ColosseumCommand = &clikit.Command{
 
 type clsmResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	Output      string    `json:"output"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Output      string         `json:"output"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultColosseumType,
-		fmt.Sprintf("Roman architecture/prop `preset`: %s", strings.Join(scene.ColosseumTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultColosseumStyle,
-		fmt.Sprintf("atmospheric material `style`: %s", strings.Join(scene.ColosseumStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenebiome.DefaultColosseumType,
+		fmt.Sprintf("Roman architecture/prop `preset`: %s", strings.Join(scenebiome.ColosseumTypes(), ", ")))
+	fs.StringVar(&style, "style", scenebiome.DefaultColosseumStyle,
+		fmt.Sprintf("atmospheric material `style`: %s", strings.Join(scenebiome.ColosseumStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` path with Mediterranean sky and Roman brazier lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultColosseumSeed,
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultColosseumSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -93,7 +95,7 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.ColosseumOptions{
+		opts := scenebiome.ColosseumOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -101,11 +103,11 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, clsmRep, err := scene.BuildColosseum(opts)
+		built, clsmRep, err := scenebiome.BuildColosseum(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expRep, err := scene.ExportGLB(built, nil)
+		glbBytes, expRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -125,7 +127,7 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildColosseumSceneYAML(filepath.ToSlash(relGLB), clsmRep)
+			sceneYAML, err := scenebiome.BuildColosseumSceneYAML(filepath.ToSlash(relGLB), clsmRep)
 			if err != nil {
 				return err
 			}

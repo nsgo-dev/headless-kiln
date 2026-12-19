@@ -9,7 +9,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // SoftBodyGroundMode selects the ground plane particles collide with.
@@ -89,7 +90,7 @@ type SoftBodyOptions struct {
 	// Impulse is an initial velocity in m/s given to every free point.
 	Impulse [3]float64
 	// Fields are force fields acting on every free point, divided by Mass.
-	Fields []scene.ForceField
+	Fields []scenesculpt.ForceField
 
 	VATMaxWidth int
 }
@@ -162,7 +163,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 	if err := validateSoftBodyOptions(opts); err != nil {
 		return nil, err
 	}
-	poser, err := scene.NewClipPoser(built, strings.TrimSpace(opts.Clip))
+	poser, err := sceneclothproxy.NewClipPoser(built, strings.TrimSpace(opts.Clip))
 	if err != nil {
 		return nil, fmt.Errorf("softbody: %w", err)
 	}
@@ -277,7 +278,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 			}
 			vel[i][1] += opts.Gravity * h
 			if len(opts.Fields) > 0 {
-				f := scene.ForceFieldsAt(opts.Fields, pos[i], vel[i], t)
+				f := scenesculpt.ForceFieldsAt(opts.Fields, pos[i], vel[i], t)
 				for c := range 3 {
 					vel[i][c] += f[c] / opts.Mass * h
 				}
@@ -548,7 +549,7 @@ func validateSoftBodyOptions(o SoftBodyOptions) error {
 	default:
 		return fmt.Errorf("softbody: unknown ground mode %q", o.GroundMode)
 	}
-	if err := scene.ValidateForceFields(o.Fields); err != nil {
+	if err := scenesculpt.ValidateForceFields(o.Fields); err != nil {
 		return fmt.Errorf("softbody: %w", err)
 	}
 	if o.VATMaxWidth < 1 || o.VATMaxWidth > 16384 {
@@ -653,7 +654,7 @@ func clothBakeParticleChannel(m *clothBakeMesh, ch int) ([]float64, bool) {
 }
 
 // softBodyGoalSampler returns the goal particle positions at a frame: the rest pose, or the clip posed at that frame's time, lifted by the falling drop offset.
-func softBodyGoalSampler(m *clothBakeMesh, poser *scene.ClipPoser, fps int, drop, gravity float64) func(int) [][3]float64 {
+func softBodyGoalSampler(m *clothBakeMesh, poser *sceneclothproxy.ClipPoser, fps int, drop, gravity float64) func(int) [][3]float64 {
 	nP := len(m.particleRest)
 	return func(fi int) [][3]float64 {
 		t := float64(fi) / float64(fps)

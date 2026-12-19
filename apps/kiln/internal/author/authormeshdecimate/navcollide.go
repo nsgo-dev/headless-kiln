@@ -12,7 +12,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // A level's collision mesh: the static geometry merged in world space, small pieces dropped, narrow gaps in the walkable floor bridged, and the rest simplified by the QEM decimator with the walkable surface held to the tighter tolerance and its outline locked, so stairs, ledges and doorways keep their shape while walls and props lose detail.
@@ -112,7 +115,7 @@ type NavCollideReport struct {
 	GapCellSize float64 `json:"gapCellSize,omitempty"`
 	// GapArea is the walkable area laid across gaps.
 	GapArea float64         `json:"gapArea,omitempty"`
-	Bounds  scene.Box       `json:"bounds"`
+	Bounds  scenecore4.Box  `json:"bounds"`
 	Mesh    *NavCollideMesh `json:"-"`
 }
 
@@ -235,7 +238,7 @@ func ncolNumber(v any) float64 {
 }
 
 // BuildNavCollide merges the visible static geometry of sc into one simplified collision mesh; skips names the objects to leave out (see NavCollideSkips).
-func BuildNavCollide(sc *scene.Scene, skips map[string]string, opts NavCollideOptions) (NavCollideReport, error) {
+func BuildNavCollide(sc *sceneclothedit1.Scene, skips map[string]string, opts NavCollideOptions) (NavCollideReport, error) {
 	if sc == nil || sc.Built == nil {
 		return NavCollideReport{}, errors.New("navcollide: nil scene")
 	}
@@ -253,7 +256,7 @@ func BuildNavCollide(sc *scene.Scene, skips map[string]string, opts NavCollideOp
 	cosSlope := math.Cos(opts.MaxSlopeDeg * math.Pi / 180)
 
 	var tris []ncolTri
-	for oi, m := range scene.WorldMeshes(sc) {
+	for oi, m := range sceneclothedit3.WorldMeshes(sc) {
 		if _, skip := skips[m.Object]; skip {
 			if !reported[m.Object] {
 				rep.Skipped = append(rep.Skipped, NavCollideSkip{Object: m.Object, Reason: skips[m.Object]})
@@ -307,7 +310,7 @@ func BuildNavCollide(sc *scene.Scene, skips map[string]string, opts NavCollideOp
 	for _, p := range mesh.Positions {
 		mdcmIncludeBounds(p, &lo, &hi, &has)
 	}
-	rep.Bounds = scene.Box{Min: lo, Max: hi}
+	rep.Bounds = scenecore4.Box{Min: lo, Max: hi}
 	rep.WalkableAreaBefore = mdcmCleanZero64(rep.WalkableAreaBefore)
 	rep.WalkableAreaAfter = mdcmCleanZero64(rep.WalkableAreaAfter)
 	return rep, nil
@@ -689,7 +692,7 @@ func EncodeNavCollideGLB(m *NavCollideMesh) ([]byte, error) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	return scene.EncodeGLBFull(b, nil)
+	return sceneexportglb.EncodeGLBFull(b, nil)
 }
 
 // ApplyNavCollide declares the collision mesh model in doc as one invisible object with a static body3d and a trimesh collider3d, tagged NavCollideGroup. An object a previous run tagged is replaced where it stands, keeping its id; otherwise the object joins the first world-space layer as NavCollideObject. It returns the object's id.

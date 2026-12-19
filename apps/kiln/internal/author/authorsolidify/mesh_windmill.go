@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshWindmillStyle selects the architectural silhouette and rotor design for BuildMeshWindmill.
@@ -1247,7 +1248,7 @@ func BuildMeshWindmill(opts MeshWindmillOptions) (*scenemodel.Built, MeshWindmil
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshWindmillReport{
 		Style:       string(cfg.style),
@@ -1278,7 +1279,7 @@ func WriteMeshWindmillGLB(outPath string, opts MeshWindmillOptions) (MeshWindmil
 	if err != nil {
 		return MeshWindmillReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshWindmillReport{}, fmt.Errorf("meshwindmill: export GLB: %w", err)
 	}

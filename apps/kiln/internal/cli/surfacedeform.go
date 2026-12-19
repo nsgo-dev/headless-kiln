@@ -12,7 +12,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/surface/scenesurfacedeform"
 )
 
 var surfacedeformCommand = &command{
@@ -34,7 +37,7 @@ type surfaceDeformResult struct {
 	BindMaxDist    float64 `json:"bindMaxDist"`
 	File           string  `json:"file,omitempty"`
 	Bytes          int     `json:"bytes,omitempty"`
-	scene.SurfaceDeformReport
+	scenesurfacedeform.SurfaceDeformReport
 }
 
 func defineSurfaceDeform(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -55,7 +58,7 @@ func defineSurfaceDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&morphs, "morphs", false, "write a same-named morph target onto the mesh for every morph target of the target")
 	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` of the target to bake into one morph target per frame and a same-named clip playing them")
 	fs.IntVar(&fps, "fps", 30, "sampling `rate` in frames per second for -clip")
-	fs.Float64Var(&falloff, "falloff", scene.DefaultSurfaceDeformFalloff, "interpolation falloff `power`: higher binds each vertex more tightly to its nearest faces (> 0)")
+	fs.Float64Var(&falloff, "falloff", scenesurfacedeform.DefaultSurfaceDeformFalloff, "interpolation falloff `power`: higher binds each vertex more tightly to its nearest faces (> 0)")
 	fs.Float64Var(&strength, "strength", 1, "displacement `factor`: 0 keeps the mesh, 1 follows the target")
 	fs.Float64Var(&bindMaxDist, "bind-max-dist", 0, "leave vertices farther than this many `metres` from the target unbound and unmoved (0 binds all)")
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-surfacedeform.glb)")
@@ -155,7 +158,7 @@ func defineSurfaceDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		rep, err := scene.SurfaceDeform(bound, target, scene.SurfaceDeformOptions{
+		rep, err := scenesurfacedeform.SurfaceDeform(bound, target, scenesurfacedeform.SurfaceDeformOptions{
 			Falloff:     falloff,
 			Strength:    strength,
 			BindMaxDist: bindMaxDist,
@@ -170,15 +173,15 @@ func defineSurfaceDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.SurfaceDeformReport = rep
 
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(bound, 30)
+		clips, _ := scenefbx.ModelClips(bound, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
 		if rep.Animation != nil {
 			anims = append(anims, *rep.Animation)
 		}
-		scene.PadMorphWeightChannels(bound, anims)
-		outBytes, _, err := scene.ExportGLB(bound, anims)
+		sceneface.PadMorphWeightChannels(bound, anims)
+		outBytes, _, err := sceneexportglb.ExportGLB(bound, anims)
 		if err != nil {
 			return err
 		}

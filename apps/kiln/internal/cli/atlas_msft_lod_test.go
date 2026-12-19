@@ -11,8 +11,10 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // TestAtlasCLIKeepsMSFTLODs runs kiln atlas on a board whose coarser level is an MSFT_lod alternate, which NSGo Game does not load, and checks that both modes keep the level as an alternate with its screen coverage, that every level samples the atlas where the finest one does, that the same input writes the same bytes, and that kiln glbopt keeps the chain of the atlased file.
@@ -26,7 +28,7 @@ func TestAtlasCLIKeepsMSFTLODs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		msft, _, err := scene.WriteGLBMSFTLOD(siblings, []string{"Board"}, 2, []float32{0.4, 0})
+		msft, _, err := sceneface.WriteGLBMSFTLOD(siblings, []string{"Board"}, 2, []float32{0.4, 0})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,14 +148,14 @@ layers:
 			if err != nil {
 				t.Fatal(err)
 			}
-			m, err := scene.ParseMaterialAtlasMode(mode)
+			m, err := scenelod.ParseMaterialAtlasMode(mode)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := scene.BuildMaterialAtlas(sc.Built, scene.MaterialAtlasOptions{Size: 128, Margin: scene.DefaultMaterialAtlasMargin, JoinParts: true, Mode: m}); err != nil {
+			if _, err := sceneperf.BuildMaterialAtlas(sc.Built, scenelod.MaterialAtlasOptions{Size: 128, Margin: scenelod.DefaultMaterialAtlasMargin, JoinParts: true, Mode: m}); err != nil {
 				t.Fatal(err)
 			}
-			want, _, err := scene.ExportGLB(sc.Built, nil)
+			want, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

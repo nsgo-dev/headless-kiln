@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MirrorBones selects whether a mirror binds the mirrored copy of a skinned part to the opposite-side bones, as Blender's Mirror modifier Vertex Groups option; a mirrored left arm bound to the left bones would follow them instead of the right arm's.
@@ -72,7 +72,7 @@ func (b *mirrorBoneMaps) Part(d *scenemodel.Drawable, p *scenemodel.Part, axes .
 	jm, ok := b.maps[d.Skin]
 	if !ok {
 		var pairs int
-		jm, pairs = scene.MirrorJointMap(d.Skin, mirrorJointPartners)
+		jm, pairs = scenelod.MirrorJointMap(d.Skin, mirrorJointPartners)
 		b.rep.BonePairs += pairs
 		if pairs == 0 {
 			jm = nil

@@ -19,7 +19,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 )
 
 // printFlags pick the printing process kiln inspect -print and kiln check -print measure against, and override its limits. -min-wall and -min-clearance, shared with the spatial queries, override the process's wall and clearance.
@@ -137,8 +140,8 @@ type printInfo struct {
 	Up     string       `json:"up"`
 	Rotate *printRotate `json:"rotate,omitempty"`
 	// Size is the model's extent along the build x, y (up) and z.
-	Size scene.Vec `json:"size"`
-	Fits bool      `json:"fits"`
+	Size scenecore2.Vec `json:"size"`
+	Fits bool           `json:"fits"`
 	// Scale is the largest uniform scale at which the model fits the build volume, present when it does not fit.
 	Scale       float64 `json:"scale,omitempty"`
 	SupportArea float64 `json:"supportArea"`
@@ -151,27 +154,27 @@ type printInfo struct {
 }
 
 type printProcessInfo struct {
-	Name         string    `json:"name"`
-	LayerHeight  float64   `json:"layerHeight"`
-	MinWall      float64   `json:"minWall"`
-	MinPin       float64   `json:"minPin"`
-	MinHole      float64   `json:"minHole"`
-	MaxOverhang  float64   `json:"maxOverhang"`
-	MaxBridge    float64   `json:"maxBridge"`
-	MinClearance float64   `json:"minClearance"`
-	BuildVolume  scene.Vec `json:"buildVolume"`
+	Name         string         `json:"name"`
+	LayerHeight  float64        `json:"layerHeight"`
+	MinWall      float64        `json:"minWall"`
+	MinPin       float64        `json:"minPin"`
+	MinHole      float64        `json:"minHole"`
+	MaxOverhang  float64        `json:"maxOverhang"`
+	MaxBridge    float64        `json:"maxBridge"`
+	MinClearance float64        `json:"minClearance"`
+	BuildVolume  scenecore2.Vec `json:"buildVolume"`
 }
 
 type printRotate struct {
-	Axis    scene.Vec `json:"axis"`
-	Degrees float64   `json:"degrees"`
+	Axis    scenecore2.Vec `json:"axis"`
+	Degrees float64        `json:"degrees"`
 }
 
 type printOrientationInfo struct {
-	Up          string    `json:"up"`
-	SupportArea float64   `json:"supportArea"`
-	Size        scene.Vec `json:"size"`
-	Fits        bool      `json:"fits"`
+	Up          string         `json:"up"`
+	SupportArea float64        `json:"supportArea"`
+	Size        scenecore2.Vec `json:"size"`
+	Fits        bool           `json:"fits"`
 }
 
 type printPartInfo struct {
@@ -192,15 +195,15 @@ type printPartInfo struct {
 }
 
 type printRegionInfo struct {
-	Area   float64   `json:"area"`
-	Span   float64   `json:"span,omitempty"`
-	Center scene.Vec `json:"center"`
+	Area   float64        `json:"area"`
+	Span   float64        `json:"span,omitempty"`
+	Center scenecore2.Vec `json:"center"`
 }
 
 type printFeatureInfo struct {
-	Size    float64   `json:"size"`
-	At      scene.Vec `json:"at"`
-	Samples int       `json:"samples"`
+	Size    float64        `json:"size"`
+	At      scenecore2.Vec `json:"at"`
+	Samples int            `json:"samples"`
 }
 
 // printRun is one -print analysis of a built model.
@@ -212,7 +215,7 @@ type printRun struct {
 }
 
 // runPrint measures the visible objects of sc, each printed as a separate part, against the process.
-func runPrint(sc *scene.Scene, ps *printSetup) (*printRun, error) {
+func runPrint(sc *sceneclothedit1.Scene, ps *printSetup) (*printRun, error) {
 	parts := spatialParts(sc)
 	pp := make([]cadcore.PrintPart, len(parts))
 	for i, p := range parts {
@@ -446,14 +449,14 @@ func writePrintHeatmap(path string, rep cadcore.PrintReport) error {
 		}}})
 	}
 	b.Meshes, b.Materials = len(b.Drawables), 1
-	wb, ok, _ := scene.TargetBounds(b, "")
+	wb, ok, _ := scenecore8.TargetBounds(b, "")
 	if !ok {
 		return fmt.Errorf("-print-heatmap: the model draws nothing")
 	}
 	const w, h = 480, 480
 	out := image.NewRGBA(image.Rect(0, 0, 2*w, h))
 	for i, view := range [][2]float32{{32, 24}, {212, -32}} {
-		cam := scene.OrbitCamera(wb, view[0], view[1], 0, 38, 1)
+		cam := scenecore7.OrbitCamera(wb, view[0], view[1], 0, 38, 1)
 		img, _, err := renderanime.FastPreview(b, cam, renderlookdev.FastPreviewOptions{W: w, H: h, Shading: rendercore.ShadingLit, Workers: 1})
 		if err != nil {
 			return err

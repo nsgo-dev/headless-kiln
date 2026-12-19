@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var meshdiffCommand = &command{
@@ -98,11 +99,11 @@ func defineMeshDiff(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if heatmapOut != "" {
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(candScene.Built, 30)
+			clips, _ := scenefbx.ModelClips(candScene.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err := scene.ExportGLB(candScene.Built, modelAnims)
+			outBytes, _, err := sceneexportglb.ExportGLB(candScene.Built, modelAnims)
 			if err != nil {
 				return fmt.Errorf("export heatmap: %w", err)
 			}

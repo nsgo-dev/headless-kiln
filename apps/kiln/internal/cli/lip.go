@@ -18,7 +18,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var lipCommand = &command{
@@ -276,11 +277,11 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			} else {
 				var modelAnims []scenemodel.GLBAnimation
-				clips, _ := scene.ModelClips(sc.Built, fps)
+				clips, _ := scenefbx.ModelClips(sc.Built, fps)
 				for _, mc := range clips {
 					modelAnims = append(modelAnims, mc.Animation)
 				}
-				glbBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+				glbBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 				if err != nil {
 					return err
 				}

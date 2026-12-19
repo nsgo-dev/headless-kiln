@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 const testBakeCADYAML = `version: 1
@@ -463,8 +463,8 @@ func TestBakemapsTransfersSkinToAutoLowPoly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hb, ok1 := scene.RestWorldBounds(highSc.Built)
-	lb, ok2 := scene.RestWorldBounds(lowSc.Built)
+	hb, ok1 := scenemesh.RestWorldBounds(highSc.Built)
+	lb, ok2 := scenemesh.RestWorldBounds(lowSc.Built)
 	if !ok1 || !ok2 {
 		t.Fatal("no rest bounds")
 	}

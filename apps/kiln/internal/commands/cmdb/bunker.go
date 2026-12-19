@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebunkergen"
 )
 
 // bunkerCommand generates procedural underground fallout bunker and military command vault prop assets.
@@ -23,24 +25,24 @@ var BunkerCommand = &clikit.Command{
 
 type bnkrResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	Output      string    `json:"output"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Output      string         `json:"output"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func bnkrDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func bnkrDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultBunkerType,
-		fmt.Sprintf("underground bunker `preset`: %s", strings.Join(scene.BunkerTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultBunkerStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.BunkerStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenebunkergen.DefaultBunkerType,
+		fmt.Sprintf("underground bunker `preset`: %s", strings.Join(scenebunkergen.BunkerTypes(), ", ")))
+	fs.StringVar(&style, "style", scenebunkergen.DefaultBunkerStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenebunkergen.BunkerStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` path with underground vault and warning beacon lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultBunkerSeed,
+	fs.Int64Var(&seed, "seed", scenebunkergen.DefaultBunkerSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -93,7 +95,7 @@ func bnkrDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.BunkerOptions{
+		opts := scenebunkergen.BunkerOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -101,11 +103,11 @@ func bnkrDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, bnkrRep, err := scene.BuildBunker(opts)
+		built, bnkrRep, err := scenebunkergen.BuildBunker(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expRep, err := scene.ExportGLB(built, nil)
+		glbBytes, expRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -125,7 +127,7 @@ func bnkrDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildBunkerSceneYAML(filepath.ToSlash(relGLB), bnkrRep)
+			sceneYAML, err := scenebunkergen.BuildBunkerSceneYAML(filepath.ToSlash(relGLB), bnkrRep)
 			if err != nil {
 				return err
 			}

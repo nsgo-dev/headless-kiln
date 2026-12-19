@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 func TestCanyonCLISingleAndJSON(t *testing.T) {
@@ -87,8 +87,8 @@ func TestCanyonCLIWithScene(t *testing.T) {
 
 func TestCanyonCLIAllTypesAndStyles(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.CanyonStyles()
-	for i, ct := range scene.CanyonTypes() {
+	styles := sceneclothproxy.CanyonStyles()
+	for i, ct := range sceneclothproxy.CanyonTypes() {
 		st := styles[i%len(styles)]
 		out := filepath.Join(dir, ct+".glb")
 		var stdout, stderr bytes.Buffer

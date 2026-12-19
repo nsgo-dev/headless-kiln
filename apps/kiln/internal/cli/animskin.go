@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // Thresholds of the skin checks of check -anim-contacts.
@@ -37,15 +39,15 @@ type animSkinCollapse struct {
 
 // animSkinIntersect is a pair of triangle groups of one skinned object, each the triangles one joint weighs most, that do not intersect at rest but do in some frames: the frames, the most triangle pairs crossing in one frame, that frame and a point where two cross.
 type animSkinIntersect struct {
-	Object   string    `json:"object"`
-	SurfaceA string    `json:"surfaceA"`
-	JointA   string    `json:"jointA"`
-	SurfaceB string    `json:"surfaceB"`
-	JointB   string    `json:"jointB"`
-	Frames   [][2]int  `json:"frames"`
-	MaxPairs int       `json:"maxPairs"`
-	MaxFrame int       `json:"maxFrame"`
-	Point    scene.Vec `json:"point"`
+	Object   string         `json:"object"`
+	SurfaceA string         `json:"surfaceA"`
+	JointA   string         `json:"jointA"`
+	SurfaceB string         `json:"surfaceB"`
+	JointB   string         `json:"jointB"`
+	Frames   [][2]int       `json:"frames"`
+	MaxPairs int            `json:"maxPairs"`
+	MaxFrame int            `json:"maxFrame"`
+	Point    scenecore2.Vec `json:"point"`
 }
 
 // skinRing is the vertices of one surface weighted between joint and its parent.
@@ -67,7 +69,7 @@ type skinGroup struct {
 
 // skinCheck is the state of the skin checks of one skin over the frames of a clip.
 type skinCheck struct {
-	pose      *scene.SkinPose
+	pose      *scenetemple.SkinPose
 	restPos   []math3d.Vec3
 	restRot   []math3d.Quat
 	restDirP  []math3d.Vec3 // per joint, from its parent to it at rest
@@ -95,9 +97,9 @@ type skinHit struct {
 }
 
 // newSkinChecks prepares the skin checks of every skin of sc at its current pose, which they take as rest.
-func newSkinChecks(sc *scene.Scene) []*skinCheck {
+func newSkinChecks(sc *sceneclothedit1.Scene) []*skinCheck {
 	var out []*skinCheck
-	for _, p := range scene.SkinPoses(sc) {
+	for _, p := range scenetemple.SkinPoses(sc) {
 		k := &skinCheck{pose: p, restPos: slices.Clone(p.JointPos), restRot: slices.Clone(p.JointRot), restHit: map[[2]int]bool{}, collapsed: map[int]*skinCollapseHit{}, hits: map[[2]int]*skinHit{}}
 		nj := len(p.Joints)
 		k.restDirP = make([]math3d.Vec3, nj)

@@ -13,8 +13,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // levelSceneYAML repeats a crate model eleven times, two of them in a turned and scaled group, tints one, gives a twelfth another material, and adds spheres, an arrayed box, lights and colliders.
@@ -138,7 +138,7 @@ layers:
         light: {kind: area, intensity: 3, range: 6, size: [2, 1]}
 `
 
-func writeLevelScene(t *testing.T) (string, *scene.Scene) {
+func writeLevelScene(t *testing.T) (string, *sceneclothedit1.Scene) {
 	t.Helper()
 	dir := t.TempDir()
 	writeTestInstancerPropGLB(t, filepath.Join(dir, "models", "crate.glb"))
@@ -152,7 +152,7 @@ func writeLevelScene(t *testing.T) (string, *scene.Scene) {
 	if err := os.WriteFile(path, []byte(levelSceneYAML), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -223,7 +223,7 @@ func assertWorld(t *testing.T, what string, got, want [16]float64, tol float64) 
 	}
 }
 
-func levelPlacements(sc *scene.Scene) map[string]*scene3d.Node {
+func levelPlacements(sc *sceneclothedit1.Scene) map[string]*scene3d.Node {
 	out := map[string]*scene3d.Node{}
 	for id, n := range sc.Built.Objects {
 		out[id] = n
@@ -454,7 +454,7 @@ func TestExportLevel(t *testing.T) {
 	})
 
 	t.Run("nsgo", func(t *testing.T) {
-		lvl, ds, err := scene.Load(filepath.Join(out, "yard.scene.yaml"), scene.LoadOptions{})
+		lvl, ds, err := sceneclothedit1.Load(filepath.Join(out, "yard.scene.yaml"), scenecore2.LoadOptions{})
 		if err != nil {
 			t.Fatalf("load level: %v %v", err, ds)
 		}

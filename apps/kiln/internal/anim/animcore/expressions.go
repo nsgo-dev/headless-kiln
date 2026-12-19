@@ -9,11 +9,12 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/resource"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // BakeExpressions layers numeric morph tracks onto the output time grid, retaining every unkeyed shape. Without a body clip the resource supplies the duration.
-func BakeExpressions(doc *gltf.Document, out *scene.GLBNodeAnimation, data []byte, fps int) (int, error) {
+func BakeExpressions(doc *gltf.Document, out *scenecore4.GLBNodeAnimation, data []byte, fps int) (int, error) {
 	a, err := resource.ParseAs[*resource.Animation](data)
 	if err != nil {
 		return 0, err
@@ -48,7 +49,7 @@ func BakeExpressions(doc *gltf.Document, out *scene.GLBNodeAnimation, data []byt
 			if col >= width {
 				return 0, fmt.Errorf("node %d has no weights for %q", node, name)
 			}
-			ci := slices.IndexFunc(out.Channels, func(c scene.GLBNodeChannel) bool { return c.Path == "weights" && c.Node == node })
+			ci := slices.IndexFunc(out.Channels, func(c scenecore2.GLBNodeChannel) bool { return c.Path == "weights" && c.Node == node })
 			if ci < 0 {
 				if width > math.MaxUint32/4/len(out.Times) {
 					return 0, errors.New("expression track exceeds the GLB buffer limit")
@@ -58,7 +59,7 @@ func BakeExpressions(doc *gltf.Document, out *scene.GLBNodeAnimation, data []byt
 					values = append(values, rest...)
 				}
 				ci = len(out.Channels)
-				out.Channels = append(out.Channels, scene.GLBNodeChannel{Node: node, Path: "weights", Values: values})
+				out.Channels = append(out.Channels, scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: values})
 			}
 			values := out.Channels[ci].Values
 			for k, t := range out.Times {

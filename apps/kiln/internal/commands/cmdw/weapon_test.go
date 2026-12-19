@@ -3,13 +3,12 @@ package cmdw
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestWeaponCLISingleAndDeterminismJSON(t *testing.T) {
@@ -97,7 +96,7 @@ func TestWeaponCLIKitBatchExport(t *testing.T) {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
-	wantTypes := scene.WeaponKitTypes()
+	wantTypes := sceneprop.WeaponKitTypes()
 	if len(doc.Weapons) != len(wantTypes) {
 		t.Fatalf("expected %d kit weapons, got %d", len(wantTypes), len(doc.Weapons))
 	}

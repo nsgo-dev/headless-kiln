@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshAxeStyle selects the procedural axe weapon archetype.
@@ -1347,7 +1348,7 @@ func BuildMeshAxe(opts MeshAxeOptions) (*scenemodel.Built, MeshAxeReport, error)
 		Meshes:    len(sceneParts),
 		Materials: len(sceneParts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshAxeReport{
 		Style:         cfg.style,
@@ -1377,7 +1378,7 @@ func WriteMeshAxeGLB(outPath string, opts MeshAxeOptions) (MeshAxeReport, error)
 	if err != nil {
 		return MeshAxeReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshAxeReport{}, fmt.Errorf("meshaxe: export GLB: %w", err)
 	}

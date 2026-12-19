@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
 )
 
 // bakeryCommand generates procedural bakery and kitchen interior prop assets
@@ -24,24 +30,24 @@ var BakeryCommand = &clikit.Command{
 
 type bkyResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	Output      string    `json:"output"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Output      string         `json:"output"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func bkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,16 +63,16 @@ func bkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultBakeryType,
-		fmt.Sprintf("bakery interior `preset`: %s", strings.Join(scene.BakeryTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultBakeryStyle,
-		fmt.Sprintf("material and finish `style`: %s", strings.Join(scene.BakeryStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenefloristry.DefaultBakeryType,
+		fmt.Sprintf("bakery interior `preset`: %s", strings.Join(scenefloristry.BakeryTypes(), ", ")))
+	fs.StringVar(&style, "style", scenefloristry.DefaultBakeryStyle,
+		fmt.Sprintf("material and finish `style`: %s", strings.Join(scenefloristry.BakeryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` path with warm hearth lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultBakerySeed,
+	fs.Int64Var(&seed, "seed", scenefloristry.DefaultBakerySeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -94,7 +100,7 @@ func bkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.BakeryOptions{
+		opts := scenefloristry.BakeryOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -102,11 +108,11 @@ func bkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, bkyRep, err := scene.BuildBakery(opts)
+		built, bkyRep, err := scenefloristry.BuildBakery(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expRep, err := scene.ExportGLB(built, nil)
+		glbBytes, expRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -126,7 +132,7 @@ func bkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildBakerySceneYAML(filepath.ToSlash(relGLB), bkyRep)
+			sceneYAML, err := scenefloristry.BuildBakerySceneYAML(filepath.ToSlash(relGLB), bkyRep)
 			if err != nil {
 				return err
 			}

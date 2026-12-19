@@ -14,21 +14,24 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // usdCompositionInput is what export -usd-variants reads beside the scene: its .glb and .gltf models, by path from the scene's directory in document order, the .glb models whose MSFT_lod alternates it loads laid out beside their finest nodes, with their import sidecars, and what it reports.
 type usdCompositionInput struct {
 	path        string
-	sc          *scene.Scene
+	sc          *sceneclothedit1.Scene
 	models      []string
 	unpacked    map[string][]byte
 	diagnostics []diag.Diagnostic
 }
 
 // loadExportScene loads the scene export writes. With comp, a .glb model whose LOD chain is MSFT_lod alternates, which NSGo Game does not load (https://github.com/nsgo-dev/nsgo-game/issues/3918), loads with its coarser levels as Part.LODs, as the lod variant set writes them.
-func loadExportScene(path string, comp *usdCompositionInput) (*scene.Scene, []diag.Diagnostic, error) {
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+func loadExportScene(path string, comp *usdCompositionInput) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if comp == nil || err != nil || diag.HasErrors(ds) || sc.Doc == nil {
 		return sc, ds, err
 	}
@@ -55,7 +58,7 @@ func loadExportScene(path string, comp *usdCompositionInput) (*scene.Scene, []di
 		if err != nil {
 			return nil, nil, err
 		}
-		unpacked, chains, err := scene.UnpackGLBLODs(data)
+		unpacked, chains, err := scenelod.UnpackGLBLODs(data)
 		if err != nil || !chains.MSFT || len(chains.Bases) == 0 {
 			continue
 		}
@@ -76,7 +79,7 @@ func loadExportScene(path string, comp *usdCompositionInput) (*scene.Scene, []di
 		return sc, ds, err
 	}
 	comp.sc = sc
-	for _, obj := range scene.PackLODDrawables(sc.Built) {
+	for _, obj := range scenelod.PackLODDrawables(sc.Built) {
 		comp.diagnostics = append(comp.diagnostics, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeExportAttributeDropped,
@@ -91,12 +94,12 @@ func loadExportScene(path string, comp *usdCompositionInput) (*scene.Scene, []di
 }
 
 // loadWith loads the scene again with files in place of the files of the same paths.
-func (c *usdCompositionInput) loadWith(files map[string][]byte) (*scene.Scene, []diag.Diagnostic, error) {
-	return scene.Load(c.path, scene.LoadOptions{FS: scene.ReplaceFS(os.DirFS(c.sc.Dir), files)})
+func (c *usdCompositionInput) loadWith(files map[string][]byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	return sceneclothedit1.Load(c.path, scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(c.sc.Dir), files)})
 }
 
 // variants loads the scene once per KHR_materials_variants variant of its models, every model with the variant drawing it (author.SelectGLBVariant), for scene.SolidOptions.USDVariants. Variants of the same name in different models are one variant.
-func (c *usdCompositionInput) variants() ([]scene.USDVariant, error) {
+func (c *usdCompositionInput) variants() ([]scenecore.USDVariant, error) {
 	if c == nil || c.sc == nil {
 		return nil, nil
 	}
@@ -131,7 +134,7 @@ func (c *usdCompositionInput) variants() ([]scene.USDVariant, error) {
 		}
 		models = append(models, md)
 	}
-	var out []scene.USDVariant
+	var out []scenecore.USDVariant
 	for _, name := range names {
 		files := maps.Clone(c.unpacked)
 		for _, m := range models {
@@ -152,9 +155,9 @@ func (c *usdCompositionInput) variants() ([]scene.USDVariant, error) {
 			return nil, fmt.Errorf("variant %q: %w", name, err)
 		}
 		if len(c.unpacked) > 0 {
-			scene.PackLODDrawables(vsc.Built)
+			scenelod.PackLODDrawables(vsc.Built)
 		}
-		out = append(out, scene.USDVariant{Name: name, Built: vsc.Built})
+		out = append(out, scenecore.USDVariant{Name: name, Built: vsc.Built})
 	}
 	return out, nil
 }

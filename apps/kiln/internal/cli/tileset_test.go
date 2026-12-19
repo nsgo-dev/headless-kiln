@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
 )
 
@@ -74,7 +74,7 @@ func writeTilesetKit(t *testing.T, dir string) {
 		}}}}, Meshes: 1, Materials: 1}
 		b.Layers = map[string]*scene3d.Node{"main": root}
 		b.Objects = map[string]*scene3d.Node{name: n}
-		data, _, err := scene.ExportGLB(b, nil)
+		data, _, err := sceneexportglb.ExportGLB(b, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

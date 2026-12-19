@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestLumberyardCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestLumberyardCLIDeterminismAndJSON(t *testing.T) {
 
 func TestLumberyardCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.LumberyardStyles()
+	styles := scenetemple.LumberyardStyles()
 
-	for i, preset := range scene.LumberyardTypes() {
+	for i, preset := range scenetemple.LumberyardTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

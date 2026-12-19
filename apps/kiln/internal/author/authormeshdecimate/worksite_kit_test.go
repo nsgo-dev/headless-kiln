@@ -2,12 +2,11 @@ package authormeshdecimate
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestWorksiteAllKindsBuildAndGround(t *testing.T) {
@@ -72,11 +71,11 @@ func TestWorksiteDeterminism(t *testing.T) {
 	if r1.Vertices != r2.Vertices || r1.Triangles != r2.Triangles {
 		t.Fatalf("non-deterministic counts: %+v vs %+v", r1, r2)
 	}
-	g1, _, err := scene.ExportGLB(b1, nil)
+	g1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("export first GLB: %v", err)
 	}
-	g2, _, err := scene.ExportGLB(b2, nil)
+	g2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("export second GLB: %v", err)
 	}

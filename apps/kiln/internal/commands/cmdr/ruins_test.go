@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 func TestRuinsCLISingleAndJSON(t *testing.T) {
@@ -51,8 +51,8 @@ func TestRuinsCLISingleAndJSON(t *testing.T) {
 
 func TestRuinsCLIAllTypesAndEras(t *testing.T) {
 	dir := t.TempDir()
-	eras := scene.RuinEras()
-	for i, rt := range scene.RuinTypes() {
+	eras := sceneperf.RuinEras()
+	for i, rt := range sceneperf.RuinTypes() {
 		era := eras[i%len(eras)]
 		out := filepath.Join(dir, rt+".glb")
 		var stdout, stderr bytes.Buffer

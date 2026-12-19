@@ -12,7 +12,12 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
 )
 
 var vcolorCommand = &command{
@@ -29,7 +34,7 @@ type vcolorResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	scene.VColorReport
+	scenevetclinic.VColorReport
 }
 
 func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -55,7 +60,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&bStr, "b", "", "`field` to pack into the blue channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&aStr, "a", "", "`field` to pack into the alpha channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&colorStr, "color", "", "uniform `#rrggbb` or `#rrggbbaa` hex colour for solid mode (default #ffffff)")
-	fs.IntVar(&samples, "samples", scene.DefaultVColorAOSamples, fmt.Sprintf("hemisphere ray count `N` per vertex for ao baking (%d-%d)", scene.MinVColorAOSamples, scene.MaxVColorAOSamples))
+	fs.IntVar(&samples, "samples", scenevetclinic.DefaultVColorAOSamples, fmt.Sprintf("hemisphere ray count `N` per vertex for ao baking (%d-%d)", scenevetclinic.MinVColorAOSamples, scenevetclinic.MaxVColorAOSamples))
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum world-space ray distance for ao in `metres` (0 unlimited)")
 	fs.IntVar(&smooth, "smooth", 0, "Laplacian vertex colour smoothing `iterations` across mesh neighbours")
 	fs.Int64Var(&seed, "seed", 0, "`seed` of the random field's per-island values")
@@ -71,7 +76,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		inPath := args[0]
 
-		opts := scene.VColorOptions{
+		opts := scenevetclinic.VColorOptions{
 			Samples:    samples,
 			AODistance: aoDistance,
 			Smooth:     smooth,
@@ -80,7 +85,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if strings.TrimSpace(colorStr) != "" {
-			c, err := scene.ParseHexColor(colorStr)
+			c, err := scenevetclinic.ParseHexColor(colorStr)
 			if err != nil {
 				return usagef("-color: %v", err)
 			}
@@ -88,7 +93,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if strings.TrimSpace(bakeStr) != "" {
-			f, inlineCol, err := scene.ParseVColorField(bakeStr)
+			f, inlineCol, err := scenevetclinic.ParseVColorField(bakeStr)
 			if err != nil {
 				return usagef("-bake: %v", err)
 			}
@@ -101,7 +106,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 		chSpecs := [4]struct {
 			flag string
 			raw  string
-			dst  *scene.VColorField
+			dst  *scenevetclinic.VColorField
 		}{
 			{"-r", rStr, &opts.Channels.R},
 			{"-g", gStr, &opts.Channels.G},
@@ -112,7 +117,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.TrimSpace(cs.raw) == "" {
 				continue
 			}
-			f, inlineCol, err := scene.ParseVColorField(cs.raw)
+			f, inlineCol, err := scenevetclinic.ParseVColorField(cs.raw)
 			if err != nil {
 				return usagef("%s: %v", cs.flag, err)
 			}
@@ -122,11 +127,11 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		if opts.Bake != scene.VColorNone && opts.Channels.Any() {
+		if opts.Bake != scenevetclinic.VColorNone && opts.Channels.Any() {
 			return usagef("-bake cannot be combined with -r, -g, -b or -a")
 		}
 		if strings.TrimSpace(levelsStr) != "" {
-			lo, hi, err := scene.ParseVColorLevels(levelsStr)
+			lo, hi, err := scenevetclinic.ParseVColorLevels(levelsStr)
 			if err != nil {
 				return usagef("-levels: %v", err)
 			}
@@ -134,11 +139,11 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.LevelsMin = lo
 			opts.LevelsMax = hi
 		}
-		if opts.Bake == scene.VColorNone && !opts.Channels.Any() && opts.Smooth == 0 && !opts.Invert && !opts.HasLevels {
+		if opts.Bake == scenevetclinic.VColorNone && !opts.Channels.Any() && opts.Smooth == 0 && !opts.Invert && !opts.HasLevels {
 			return usagef("vcolor needs -bake <field>, at least one of -r/-g/-b/-a, or a post-op (-smooth, -levels, -invert)")
 		}
-		if samples < scene.MinVColorAOSamples || samples > scene.MaxVColorAOSamples {
-			return usagef("-samples must be between %d and %d, got %d", scene.MinVColorAOSamples, scene.MaxVColorAOSamples, samples)
+		if samples < scenevetclinic.MinVColorAOSamples || samples > scenevetclinic.MaxVColorAOSamples {
+			return usagef("-samples must be between %d and %d, got %d", scenevetclinic.MinVColorAOSamples, scenevetclinic.MaxVColorAOSamples, samples)
 		}
 		if math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoDistance < 0 {
 			return usagef("-ao-distance must be non-negative, got %v", aoDistance)
@@ -174,7 +179,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.BakeVertexColors(inScene.Built, opts)
+		rep, err := sceneproject.BakeVertexColors(inScene.Built, opts)
 		if err != nil {
 			return err
 		}
@@ -185,21 +190,21 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.VColorReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(inScene.Built, 30)
+			clips, _ := scenefbx.ModelClips(inScene.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err = scene.ExportGLB(inScene.Built, modelAnims)
+			outBytes, _, err = sceneexportglb.ExportGLB(inScene.Built, modelAnims)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

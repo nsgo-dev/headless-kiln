@@ -8,7 +8,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // Viewmodel node names, which engines look up.
@@ -474,10 +476,10 @@ func BuildViewmodel(glb []byte, o ViewmodelOptions) ([]byte, ViewmodelReport, er
 		return er, el
 	}
 	clips := vmClips(sHip, sADS, o.Reload)
-	var anims []scene.GLBNodeAnimation
+	var anims []scenecore4.GLBNodeAnimation
 	for _, c := range clips {
 		frames := int(math.Round(c.duration*float64(o.FPS))) + 1
-		an := scene.GLBNodeAnimation{Name: c.name, Events: c.events}
+		an := scenecore4.GLBNodeAnimation{Name: c.name, Events: c.events}
 		joints := []int{arms[0].upper, arms[0].lower, arms[0].hand, arms[1].upper, arms[1].lower, arms[1].hand}
 		vals := make([][]float32, len(joints))
 		cr := ViewmodelClip{Name: c.name, Duration: c.duration, Frames: frames, Loop: c.loop}
@@ -505,7 +507,7 @@ func BuildViewmodel(glb []byte, o ViewmodelOptions) ([]byte, ViewmodelReport, er
 		}
 		cr.RightError, cr.LeftError = cleanZero(cr.RightError), cleanZero(cr.LeftError)
 		for i, j := range joints {
-			an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: j, Path: "rotation", Values: vals[i]})
+			an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: j, Path: "rotation", Values: vals[i]})
 		}
 		anims = append(anims, an)
 		rep.Clips = append(rep.Clips, cr)
@@ -520,7 +522,7 @@ func BuildViewmodel(glb []byte, o ViewmodelOptions) ([]byte, ViewmodelReport, er
 		return nil, rep, err
 	}
 	// The animations target joints by node index, which vmEncode keeps equal to the joint index.
-	data, _, err = scene.AppendGLBAnimations(data, anims)
+	data, _, err = scenecore6.AppendGLBAnimations(data, anims)
 	if err != nil {
 		return nil, rep, err
 	}
@@ -532,7 +534,7 @@ type vmClip struct {
 	name     string
 	duration float64
 	loop     bool
-	events   []scene.GLBClipEvent
+	events   []scenecore2.GLBClipEvent
 	at       func(t float64) (vmXf, float64)
 }
 
@@ -548,7 +550,7 @@ func vmClips(hip, ads vmXf, reload bool) []vmClip {
 			off := vmV{0.0015 * math.Sin(2*math.Pi*t/2), 0.004 * b, 0.002 * math.Sin(2*math.Pi*t/4+1)}
 			return sway(hip, off, 0.6*deg*math.Sin(2*math.Pi*t/4+0.5), 0.4*deg*math.Sin(2*math.Pi*t/2), 0.3*deg*b), 0
 		}},
-		{name: "walk", duration: 1, loop: true, events: []scene.GLBClipEvent{{Time: 0, Name: "footstep_l"}, {Time: 0.5, Name: "footstep_r"}},
+		{name: "walk", duration: 1, loop: true, events: []scenecore2.GLBClipEvent{{Time: 0, Name: "footstep_l"}, {Time: 0.5, Name: "footstep_r"}},
 			at: func(t float64) (vmXf, float64) {
 				ph := 2 * math.Pi * t
 				off := vmV{0.008 * math.Sin(ph), -0.006 * math.Cos(2*ph), 0.003 * math.Cos(2*ph)}
@@ -564,7 +566,7 @@ func vmClips(hip, ads vmXf, reload bool) []vmClip {
 	}
 	if reload {
 		clips = append(clips, vmClip{name: "reload", duration: 2,
-			events: []scene.GLBClipEvent{{Time: 0.5, Name: "mag_out"}, {Time: 1.35, Name: "mag_in"}},
+			events: []scenecore2.GLBClipEvent{{Time: 0.5, Name: "mag_out"}, {Time: 1.35, Name: "mag_in"}},
 			at: func(t float64) (vmXf, float64) {
 				e := math.Pow(math.Sin(math.Pi*t/2), 2)
 				mag := vmSmoothstep((t-0.3)/0.3) * (1 - vmSmoothstep((t-1.3)/0.35))

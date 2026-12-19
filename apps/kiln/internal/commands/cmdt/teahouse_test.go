@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestTeahouseCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestTeahouseCLISingleJSONAndScene(t *testing.T) {
 
 func TestTeahouseCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.TeahouseStyles()
-	for i, preset := range scene.TeahouseTypes() {
+	styles := scenetemple.TeahouseStyles()
+	for i, preset := range scenetemple.TeahouseTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

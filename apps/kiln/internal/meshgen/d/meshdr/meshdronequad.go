@@ -14,7 +14,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var MeshdronequadCommand = &clikit.Command{
@@ -51,22 +54,22 @@ type mdrnqOptions struct {
 }
 
 type mdrnqReport struct {
-	Output      string    `json:"output,omitempty"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Spin        float64   `json:"spin"`
-	Lit         bool      `json:"lit"`
-	Rotors      int       `json:"rotors"`
-	Seed        int64     `json:"seed"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Output      string         `json:"output,omitempty"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Spin        float64        `json:"spin"`
+	Lit         bool           `json:"lit"`
+	Rotors      int            `json:"rotors"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mdrnqResult struct {
@@ -1093,8 +1096,8 @@ func mdrnqBuildCargo(cfg mdrnqOptions, rng *mdrnqRNG) *mdrnqPalette {
 // Grounding, Scaling, Tangents & GLB Export
 // -----------------------------------------------------------------------------
 
-func mdrnqComputeBounds(specs []mdrnqMatSpec) scene.Box {
-	var box scene.Box
+func mdrnqComputeBounds(specs []mdrnqMatSpec) scenecore4.Box {
+	var box scenecore4.Box
 	first := true
 	for _, sp := range specs {
 		for _, v := range sp.mesh.pos {
@@ -1128,7 +1131,7 @@ func mdrnqComputeBounds(specs []mdrnqMatSpec) scene.Box {
 	return box
 }
 
-func mdrnqTransformAndGround(specs []mdrnqMatSpec, cfg mdrnqOptions) scene.Box {
+func mdrnqTransformAndGround(specs []mdrnqMatSpec, cfg mdrnqOptions) scenecore4.Box {
 	raw := mdrnqComputeBounds(specs)
 	rawW := raw.Max[0] - raw.Min[0]
 	rawH := raw.Max[1] - raw.Min[1]
@@ -1166,7 +1169,7 @@ func mdrnqTransformAndGround(specs []mdrnqMatSpec, cfg mdrnqOptions) scene.Box {
 }
 
 func mdrnqComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	nVerts := len(mesh.Positions)
@@ -1330,7 +1333,7 @@ func mdrnqBuildScene(opts mdrnqOptions) (*scenemodel.Built, mdrnqReport, error) 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mdrnqReport{
 		Style:       cfg.Style,
@@ -1361,7 +1364,7 @@ func mdrnqWriteGLB(outPath string, opts mdrnqOptions) (mdrnqReport, error) {
 	if err != nil {
 		return mdrnqReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mdrnqReport{}, fmt.Errorf("meshdronequad: export GLB: %w", err)
 	}

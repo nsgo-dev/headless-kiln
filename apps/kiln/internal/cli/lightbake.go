@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 )
 
 var lightbakeCommand = &command{
@@ -86,7 +86,7 @@ func defineLightbake(a *app, fs *flag.FlagSet) func(args []string) error {
 		if sunDir[0]*sunDir[0]+sunDir[1]*sunDir[1]+sunDir[2]*sunDir[2] <= 1e-12 {
 			return usagef("-sun-dir must be a non-zero vector")
 		}
-		sunColorSRGB, err := scene.ParseHexColorRGB(sunColorStr)
+		sunColorSRGB, err := sceneproctex.ParseHexColorRGB(sunColorStr)
 		if err != nil {
 			return usagef("-sun-color: %v", err)
 		}
@@ -99,11 +99,11 @@ func defineLightbake(a *app, fs *flag.FlagSet) func(args []string) error {
 		if samples < 1 || samples > 256 {
 			return usagef("-samples must be between 1 and 256, got %d", samples)
 		}
-		skyColorSRGB, err := scene.ParseHexColorRGB(skyColorStr)
+		skyColorSRGB, err := sceneproctex.ParseHexColorRGB(skyColorStr)
 		if err != nil {
 			return usagef("-sky-color: %v", err)
 		}
-		groundColorSRGB, err := scene.ParseHexColorRGB(groundStr)
+		groundColorSRGB, err := sceneproctex.ParseHexColorRGB(groundStr)
 		if err != nil {
 			return usagef("-ground-color: %v", err)
 		}

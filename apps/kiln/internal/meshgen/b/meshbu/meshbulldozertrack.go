@@ -14,7 +14,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var MeshbulldozertrackCommand = &clikit.Command{
@@ -50,21 +56,21 @@ type mbldzOptions struct {
 }
 
 type mbldzReport struct {
-	Output      string    `json:"output,omitempty"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Lift        float64   `json:"lift"`
-	Lit         bool      `json:"lit"`
-	Seed        int64     `json:"seed"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Output      string         `json:"output,omitempty"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Lift        float64        `json:"lift"`
+	Lit         bool           `json:"lit"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mbldzResult struct {
@@ -1476,7 +1482,7 @@ func mbldzBuildStyle(cfg mbldzOptions, rng *mbldzRNG) []mbldzMatSpec {
 	return ms.specs
 }
 
-func mbldzComputeBounds(specs []mbldzMatSpec) scene.Box {
+func mbldzComputeBounds(specs []mbldzMatSpec) scenecore4.Box {
 	minX, minY, minZ := math.Inf(1), math.Inf(1), math.Inf(1)
 	maxX, maxY, maxZ := math.Inf(-1), math.Inf(-1), math.Inf(-1)
 	found := false
@@ -1505,15 +1511,15 @@ func mbldzComputeBounds(specs []mbldzMatSpec) scene.Box {
 		}
 	}
 	if !found {
-		return scene.Box{}
+		return scenecore4.Box{}
 	}
-	return scene.Box{
+	return scenecore4.Box{
 		Min: [3]float64{minX, minY, minZ},
 		Max: [3]float64{maxX, maxY, maxZ},
 	}
 }
 
-func mbldzTransformAndGround(specs []mbldzMatSpec, cfg mbldzOptions) scene.Box {
+func mbldzTransformAndGround(specs []mbldzMatSpec, cfg mbldzOptions) scenecore4.Box {
 	raw := mbldzComputeBounds(specs)
 	rawW := raw.Max[0] - raw.Min[0]
 	rawH := raw.Max[1] - raw.Min[1]
@@ -1556,7 +1562,7 @@ func mbldzTransformAndGround(specs []mbldzMatSpec, cfg mbldzOptions) scene.Box {
 }
 
 func mbldzComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	nVerts := len(mesh.Positions)
@@ -1703,7 +1709,7 @@ func mbldzBuildScene(opts mbldzOptions) (*scenemodel.Built, mbldzReport, error) 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mbldzReport{
 		Style:       cfg.Style,
@@ -1733,7 +1739,7 @@ func mbldzWriteGLB(outPath string, opts mbldzOptions) (mbldzReport, error) {
 	if err != nil {
 		return mbldzReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mbldzReport{}, fmt.Errorf("meshbulldozertrack: export GLB: %w", err)
 	}

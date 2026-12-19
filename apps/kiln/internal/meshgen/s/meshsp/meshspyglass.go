@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshspyglassCommand = &clikit.Command{
@@ -442,7 +442,7 @@ func mspgWriteGLB(outPath string, opts mspgOptions) (mspgReport, error) {
 		return mspgReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mspgReport{}, fmt.Errorf("meshspyglass: export glb: %w", err)
 	}

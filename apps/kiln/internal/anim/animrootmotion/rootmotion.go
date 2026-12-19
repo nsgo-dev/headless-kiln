@@ -18,7 +18,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Clip operations and modes for root-motion extraction and speed-curve remapping.
@@ -311,7 +312,7 @@ func packGLBBytes(jsonBytes, binBytes []byte) []byte {
 }
 
 // ExtractRootMotion strips horizontal hips motion (in-place) or extracts it onto a dedicated root bone (extract), preserving vertical motion, morph weights and clip events.
-func ExtractRootMotion(doc *gltf.Document, o RootMotionOptions) (scene.GLBNodeAnimation, RootMotionReport, error) {
+func ExtractRootMotion(doc *gltf.Document, o RootMotionOptions) (scenecore4.GLBNodeAnimation, RootMotionReport, error) {
 	mode := o.Mode
 	if mode == "" {
 		mode = RootMotionInPlace
@@ -326,7 +327,7 @@ func ExtractRootMotion(doc *gltf.Document, o RootMotionOptions) (scene.GLBNodeAn
 		BakeYaw:  o.BakeYaw,
 		FixFlips: o.FixFlips,
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip rootmotion: fps must be positive")
 	}
@@ -469,7 +470,7 @@ func ExtractRootMotion(doc *gltf.Document, o RootMotionOptions) (scene.GLBNodeAn
 	for _, ev := range srcClip.Events {
 		t := float64(ev.Time)
 		if t >= -1e-6 && t <= dur+1e-6 {
-			an.Events = append(an.Events, scene.GLBClipEvent{
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(min(dur, max(0, t)))),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -477,7 +478,7 @@ func ExtractRootMotion(doc *gltf.Document, o RootMotionOptions) (scene.GLBNodeAn
 			})
 		}
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}
@@ -542,12 +543,12 @@ func ParseSpeedCurvePoints(s string) ([]SpeedCurvePoint, error) {
 }
 
 // ApplySpeedCurve remaps a clip's pose sampling, morph weights and event timestamps using a non-uniform speed curve.
-func ApplySpeedCurve(doc *gltf.Document, o SpeedCurveOptions) (scene.GLBNodeAnimation, SpeedCurveReport, error) {
+func ApplySpeedCurve(doc *gltf.Document, o SpeedCurveOptions) (scenecore4.GLBNodeAnimation, SpeedCurveReport, error) {
 	rep := SpeedCurveReport{
 		Source: o.Clip,
 		Curve:  o.Curve,
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip speedcurve: fps must be positive")
 	}
@@ -738,14 +739,14 @@ func ApplySpeedCurve(doc *gltf.Document, o SpeedCurveOptions) (scene.GLBNodeAnim
 		}
 		sEv := max(0, min(1, tSrc/srcDur))
 		tOut := inv(sEv) * outDur
-		an.Events = append(an.Events, scene.GLBClipEvent{
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{
 			Time:    float32(animcore.R6(min(outDur, max(0, tOut)))),
 			Name:    ev.Name,
 			Payload: ev.Payload,
 			Data:    ev.Data,
 		})
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}
@@ -754,7 +755,7 @@ func ApplySpeedCurve(doc *gltf.Document, o SpeedCurveOptions) (scene.GLBNodeAnim
 }
 
 // sampleMorphsAt samples all morph weight channels from doc.Animations[ai] at source times at(t).
-func sampleMorphsAt(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, at func(float64) float64) {
+func sampleMorphsAt(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, at func(float64) float64) {
 	src := &doc.Animations[ai]
 	var nodes []int
 	for _, ch := range src.Channels {
@@ -768,7 +769,7 @@ func sampleMorphsAt(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, tim
 		if width == 0 {
 			continue
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
 		var buf []float32
 		for _, t := range times {
 			var ok bool
@@ -783,7 +784,7 @@ func sampleMorphsAt(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, tim
 }
 
 // FixQuatFlips unwraps any 180/360-degree quaternion hemisphere flips across consecutive keyframes on all rotation channels of an, returning the number of flipped keyframes fixed.
-func FixQuatFlips(an *scene.GLBNodeAnimation) int {
+func FixQuatFlips(an *scenecore4.GLBNodeAnimation) int {
 	flips := 0
 	for i := range an.Channels {
 		ch := &an.Channels[i]

@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 )
 
 // loadFaceTargets returns the morph targets of the single drawable of the model at path, by name.
@@ -118,7 +120,7 @@ func writeNamedShapesGLB(t *testing.T, path string, names []string) {
 		t.Fatal(err)
 	}
 	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"head": n}, Drawables: []*scenemodel.Drawable{d}, Meshes: 1, Materials: 1}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +133,7 @@ func writeNamedShapesGLB(t *testing.T, path string, names []string) {
 func TestShapeCheckARKit(t *testing.T) {
 	dir := t.TempDir()
 	var names []string
-	for _, n := range scene.ARKitShapeNames {
+	for _, n := range scenecore1.ARKitShapeNames {
 		switch n {
 		case "tongueOut":
 			continue // missing
@@ -162,7 +164,7 @@ func TestShapeCheckARKit(t *testing.T) {
 	if c == nil || c.Set != "arkit" || c.Expected != 52 || len(c.Present) != 47 {
 		t.Fatalf("check report %+v", c)
 	}
-	wantMis := []scene.ShapeRename{
+	wantMis := []sceneface.ShapeRename{
 		{Old: "blendShape1.eyeBlink_L", New: "eyeBlinkLeft"},
 		{Old: "EyeBlink.R", New: "eyeBlinkRight"},
 		{Old: "JawOpen", New: "jawOpen"},
@@ -191,7 +193,7 @@ func TestShapeCheckARKit(t *testing.T) {
 	}
 
 	full := filepath.Join(dir, "full.glb")
-	writeNamedShapesGLB(t, full, scene.ARKitShapeNames)
+	writeNamedShapesGLB(t, full, scenecore1.ARKitShapeNames)
 	if code, stdout, stderr := runCapture(t, "shape", "check", full); code != ExitOK || !strings.Contains(stdout, "52/52 present") {
 		t.Fatalf("complete face: exit %d stdout %s stderr %s", code, stdout, stderr)
 	}
@@ -201,13 +203,13 @@ func TestShapeCheckARKit(t *testing.T) {
 func TestShapeCheckVisemes(t *testing.T) {
 	dir := t.TempDir()
 	face := filepath.Join(dir, "v.glb")
-	writeNamedShapesGLB(t, face, append(slices.Clone(scene.VisemeShapeNames[1:]), "sil"))
+	writeNamedShapesGLB(t, face, append(slices.Clone(scenecore1.VisemeShapeNames[1:]), "sil"))
 	code, stdout, _ := runCapture(t, "shape", "check", "-set", "visemes", "-json", face)
 	var res shapeResult
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
 		t.Fatal(err)
 	}
-	if code == ExitOK || !slices.Equal(res.Check.Misnamed, []scene.ShapeRename{{Old: "sil", New: "viseme_sil"}}) || len(res.Check.Missing) != 0 {
+	if code == ExitOK || !slices.Equal(res.Check.Misnamed, []sceneface.ShapeRename{{Old: "sil", New: "viseme_sil"}}) || len(res.Check.Missing) != 0 {
 		t.Fatalf("exit %d, %+v", code, res.Check)
 	}
 	for _, args := range [][]string{
@@ -248,7 +250,7 @@ func writeTwoMeshShapesGLB(t *testing.T, path string, aShapes, bShapes []string)
 		b.Objects[name] = n
 		b.Drawables = append(b.Drawables, d)
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

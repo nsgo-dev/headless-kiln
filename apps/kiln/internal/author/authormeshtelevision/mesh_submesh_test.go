@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func msbmTestCube(center math3d.Vec3, half float32) render3d.Mesh {
@@ -94,7 +94,7 @@ func msbmTestBuildScene(parts []scenemodel.Part) *scenemodel.Built {
 func msbmTestWriteGLB(t *testing.T, dir, name string, parts []scenemodel.Part) string {
 	t.Helper()
 	built := msbmTestBuildScene(parts)
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(%s): %v", name, err)
 	}

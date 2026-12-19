@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // TestMotionPathCLI covers #26: flag validation, pedal example determinism & golden, loop vs non-loop closing segment, moving camera projection parity with WorldToScreen, behind-camera safety, -ss line-width parity, and JSON/manifest fields.
@@ -141,7 +142,7 @@ tracks:
 	imgClosed := decodePNGFile(t, outClosed)
 	col0 := mediacore.MotionPathColor(0)
 	// Load scene camera to find exact midpoint of closing segment between frame 1 and last frame.
-	scSlide, _, err := scene.Load(slideScene, scene.LoadOptions{})
+	scSlide, _, err := sceneclothedit1.Load(slideScene, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +229,7 @@ tracks:
 		t.Errorf("manifest motionPath = %v, want [mover]", man.MotionPath)
 	}
 	// Verify frame 3's projected point for frame 2 matches WorldToScreen on frame 3's cutscene camera.
-	scCam, _, _ := scene.Load(slideScene, scene.LoadOptions{})
+	scCam, _, _ := sceneclothedit1.Load(slideScene, scenecore2.LoadOptions{})
 	clipCam, _, _ := animimport.Load(camCut, scCam, animimport.Options{FPS: 6, Aspect: 80.0 / 60.0})
 	anCam, _ := animimport.Sweep(clipCam, []string{"mover"})
 	t3 := clipCam.Time(3)

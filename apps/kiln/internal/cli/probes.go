@@ -16,7 +16,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepyramid"
 )
 
 var probesCommand = &command{
@@ -28,17 +31,17 @@ var probesCommand = &command{
 
 type probesResult struct {
 	result
-	Input     string               `json:"input"`
-	Output    string               `json:"output,omitempty"`
-	DebugGLB  string               `json:"debugGlb,omitempty"`
-	SkyPreset string               `json:"skyPreset,omitempty"`
-	Probes    int                  `json:"probes"`
-	Grid      [3]int               `json:"grid"`
-	Spacing   float64              `json:"spacing"`
-	Samples   int                  `json:"samples"`
-	Bounces   int                  `json:"bounces"`
-	Stats     scene.ProbeGridStats `json:"stats"`
-	ProbeGrid *scene.ProbeGridData `json:"probeGrid,omitempty"`
+	Input     string                      `json:"input"`
+	Output    string                      `json:"output,omitempty"`
+	DebugGLB  string                      `json:"debugGlb,omitempty"`
+	SkyPreset string                      `json:"skyPreset,omitempty"`
+	Probes    int                         `json:"probes"`
+	Grid      [3]int                      `json:"grid"`
+	Spacing   float64                     `json:"spacing"`
+	Samples   int                         `json:"samples"`
+	Bounces   int                         `json:"bounces"`
+	Stats     scenepyramid.ProbeGridStats `json:"stats"`
+	ProbeGrid *scenepyramid.ProbeGridData `json:"probeGrid,omitempty"`
 	// Reflection is the -reflection placement that ran: rooms or cells.
 	Reflection       string                 `json:"reflection,omitempty"`
 	ReflectionProbes []bakedReflectionProbe `json:"reflectionProbes,omitempty"`
@@ -49,7 +52,7 @@ type probesResult struct {
 }
 
 type bakedReflectionProbe struct {
-	scene.ReflectionProbePlacement
+	scenelighting.ReflectionProbePlacement
 	// File is the baked cubemap written for the probe.
 	File string `json:"file"`
 	Size int    `json:"size"`
@@ -81,21 +84,21 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&outPath, "o", "", "output engine-ready probe grid JSON `file`; with -reflection, the directory of the baked cubemaps and light probe data")
 	fs.StringVar(&debugGLB, "debug-glb", "", "export a visual debug `.glb` placing SH9-tinted spheres at every probe location")
-	fs.Float64Var(&spacing, "spacing", scene.DefaultProbeSpacing, "3D probe grid spacing in `metres`")
+	fs.Float64Var(&spacing, "spacing", scenepyramid.DefaultProbeSpacing, "3D probe grid spacing in `metres`")
 	fs.StringVar(&gridRaw, "grid", "", "explicit probe grid counts `nx,ny,nz` (overrides -spacing)")
 	fs.StringVar(&minRaw, "min", "", "explicit minimum world-space volume corner `x,y,z` (defaults to scene bounds)")
 	fs.StringVar(&maxRaw, "max", "", "explicit maximum world-space volume corner `x,y,z` (defaults to scene bounds)")
 	fs.BoolVar(&pruneInside, "prune-inside", true, "prune probes buried inside solid walls or beneath terrain")
 	fs.Float64Var(&floorOffset, "floor-offset", 0, "snap probes to this height in `metres` above walkable floors (0 disables floor snapping)")
-	fs.IntVar(&samples, "samples", scene.DefaultProbeSamples, "deterministic Fibonacci-sphere rays traced per probe")
-	fs.IntVar(&bounces, "bounces", scene.DefaultProbeBounces, "indirect diffuse GI bounce count (0=sky+emissive, 1=direct lit albedo bounce, >=2=multi-bounce radiosity)")
+	fs.IntVar(&samples, "samples", scenepyramid.DefaultProbeSamples, "deterministic Fibonacci-sphere rays traced per probe")
+	fs.IntVar(&bounces, "bounces", scenepyramid.DefaultProbeBounces, "indirect diffuse GI bounce count (0=sky+emissive, 1=direct lit albedo bounce, >=2=multi-bounce radiosity)")
 	fs.StringVar(&skyPreset, "sky-preset", "", "Nishita physical sky `preset` (noon, golden-hour, sunset, overcast or twilight) for sky rays and sun bounce")
 	fs.Float64Var(&probeRadius, "probe-radius", 0, "debug sphere radius in `metres` for -debug-glb (0 auto-scales from spacing)")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&reflection, "reflection", "", "also place and bake reflection probes: `placement` rooms (one per kiln portal room), cells (a -cell grid over the level, skipping cells without geometry) or auto (rooms with -rooms-from, else cells)")
 	fs.StringVar(&roomsFrom, "rooms-from", "", "kiln portal -o graph `file` whose rooms place the reflection probes (rooms without it builds the graph with kiln portal's defaults)")
-	fs.Float64Var(&cell, "cell", scene.DefaultReflectionCell, "reflection probe cell edge in `metres` for cells placement")
+	fs.Float64Var(&cell, "cell", scenelighting.DefaultReflectionCell, "reflection probe cell edge in `metres` for cells placement")
 	fs.BoolVar(&boxProj, "box-projection", false, "parallax-correct cells placement reflections against their cell box (rooms placement always does)")
 	fs.IntVar(&cubeSize, "size", 128, "reflection cubemap face edge in `texels`, 1 to 1024")
 	fs.StringVar(&cubeFormat, "format", "hdr", "reflection cubemap `format`: hdr (Radiance 6x1 strip the scene's reflectionProbe names; NSGo Game prefilters it on load) or ktx2 (RGBA16F cube of the prefiltered mips)")
@@ -153,11 +156,11 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(floorOffset) || math.IsInf(floorOffset, 0) || floorOffset < 0 {
 			return usagef("-floor-offset must be >= 0, got %v", floorOffset)
 		}
-		if samples < 1 || samples > scene.MaxProbeSamples {
-			return usagef("-samples must be between 1 and %d, got %d", scene.MaxProbeSamples, samples)
+		if samples < 1 || samples > scenepyramid.MaxProbeSamples {
+			return usagef("-samples must be between 1 and %d, got %d", scenepyramid.MaxProbeSamples, samples)
 		}
-		if bounces < 0 || bounces > scene.MaxProbeBounces {
-			return usagef("-bounces must be between 0 and %d, got %d", scene.MaxProbeBounces, bounces)
+		if bounces < 0 || bounces > scenepyramid.MaxProbeBounces {
+			return usagef("-bounces must be between 0 and %d, got %d", scenepyramid.MaxProbeBounces, bounces)
 		}
 		if math.IsNaN(probeRadius) || math.IsInf(probeRadius, 0) || probeRadius < 0 {
 			return usagef("-probe-radius must be >= 0, got %v", probeRadius)
@@ -166,7 +169,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-debug-glb expects a .glb output path, got %q", debugGLB)
 		}
 
-		opts := scene.ProbeGridOptions{
+		opts := scenepyramid.ProbeGridOptions{
 			Spacing:     spacing,
 			PruneInside: pruneInside,
 			FloorOffset: floorOffset,
@@ -214,7 +217,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.SkySampler = makeEquirectSkySampler(skyRes.Image)
 			if skyRes.SunIntensity > 0 {
-				opts.ExtraDirectionalLights = append(opts.ExtraDirectionalLights, scene.ProbeDirectionalLight{
+				opts.ExtraDirectionalLights = append(opts.ExtraDirectionalLights, scenepyramid.ProbeDirectionalLight{
 					Direction: [3]float64{
 						float64(skyRes.LightDirection[0]),
 						float64(skyRes.LightDirection[1]),
@@ -232,7 +235,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)
@@ -258,7 +261,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		pg, err := scene.BuildProbeGrid(sc, opts)
+		pg, err := sceneprop.BuildProbeGrid(sc, opts)
 		if err != nil {
 			return err
 		}
@@ -277,7 +280,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if debugGLB != "" {
-			glbBytes, err := scene.EncodeProbeGridGLB(pg, probeRadius)
+			glbBytes, err := sceneprop.EncodeProbeGridGLB(pg, probeRadius)
 			if err != nil {
 				return err
 			}

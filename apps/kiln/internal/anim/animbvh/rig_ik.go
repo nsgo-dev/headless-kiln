@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Anatomical head/torso look-at aim-IK limits in degrees.
@@ -71,12 +72,12 @@ type RigIKAimBone struct {
 }
 
 // ApplyRigIK runs composable foot-locking, floor-height clamping and head/torso look-at aim-IK on an animated humanoid glTF document.
-func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scene.GLBNodeAnimation, RigIKReport, error) {
+func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation, RigIKReport, error) {
 	rep := RigIKReport{
 		LeftLockWindows:  []animcore.FootLockWindow{},
 		RightLockWindows: []animcore.FootLockWindow{},
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if doc == nil {
 		return none, rep, errors.New("rigik: nil glTF document")
 	}
@@ -270,7 +271,7 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scene.GLBNodeAnimation, Rig
 	for _, ev := range srcClip.Events {
 		t := float64(ev.Time)
 		if t >= -1e-6 && t <= dur+1e-6 {
-			an.Events = append(an.Events, scene.GLBClipEvent{
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(min(dur, max(0, t)))),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -278,7 +279,7 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scene.GLBNodeAnimation, Rig
 			})
 		}
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 
 	return an, rep, nil
 }

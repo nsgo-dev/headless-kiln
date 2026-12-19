@@ -7,7 +7,14 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const (
@@ -27,7 +34,7 @@ var sabineK = 24 * math.Ln10 / SpeedOfSound
 
 // Options configures Analyze.
 type Options struct {
-	Portal scene.PortalOptions
+	Portal scenelighting.PortalOptions
 	Mesh   authormeshdecimate.AcousticMeshOptions
 	Map    []MapRule
 }
@@ -35,7 +42,7 @@ type Options struct {
 // DefaultOptions returns the defaults of `kiln acoustics`.
 func DefaultOptions() Options {
 	return Options{
-		Portal: scene.DefaultPortalOptions(),
+		Portal: scenelighting.DefaultPortalOptions(),
 		Mesh:   authormeshdecimate.AcousticMeshOptions{DropSmallerThan: DefaultDropSmallerThan, MaxError: DefaultMaxError},
 	}
 }
@@ -51,7 +58,7 @@ type Room struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
 	// Bounds is the box around the surfaces facing the room, the reverb zone engines are given.
-	Bounds scene.Box `json:"bounds"`
+	Bounds scenecore4.Box `json:"bounds"`
 	// Center is the centre of the room's air.
 	Center [3]float64 `json:"center"`
 	// Volume is the volume the room's surfaces and doorways enclose, or, where they leave gaps, at least the volume of its air voxels.
@@ -114,8 +121,8 @@ type Level struct {
 }
 
 // Analyze reads the static geometry of sc, leaving out the objects skips names (see author.NavCollideSkips), and returns its acoustic data.
-func Analyze(sc *scene.Scene, skips map[string]string, opts Options) (*Level, error) {
-	in, err := scene.NavMeshInputOf(sc)
+func Analyze(sc *sceneclothedit1.Scene, skips map[string]string, opts Options) (*Level, error) {
+	in, err := sceneobject.NavMeshInputOf(sc)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +187,7 @@ func Analyze(sc *scene.Scene, skips map[string]string, opts Options) (*Level, er
 	lv.MeshTriangles = len(mesh.TriMaterial)
 	lv.PiecesDropped = mesh.PiecesDropped
 
-	pg, err := scene.BuildPortalGraphTriangles(tris, opts.Portal)
+	pg, err := scenelighting.BuildPortalGraphTriangles(tris, opts.Portal)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +222,7 @@ func (a *roomAcc) include(p [3]float64) {
 }
 
 // measureRooms splits every triangle into pieces about half a cell across and gives each piece to the room on either side it faces, adding its area, absorption and its share of the room's volume by the divergence theorem, ∮ x·n dA / 3 about the room's centre; each doorway closes the surfaces of both its rooms as an opening that absorbs everything.
-func measureRooms(lv *Level, pg *scene.PortalGraph, tris [][3][3]float64, triPreset []int, table []Preset) {
+func measureRooms(lv *Level, pg *scenelighting.PortalGraph, tris [][3][3]float64, triPreset []int, table []Preset) {
 	acc := make([]roomAcc, len(pg.Rooms))
 	for i := range acc {
 		acc[i].byPreset = map[int]float64{}
@@ -305,7 +312,7 @@ func measureRooms(lv *Level, pg *scene.PortalGraph, tris [][3][3]float64, triPre
 			Materials: []RoomMaterial{}, Formula: "none",
 		}
 		if a.has {
-			r.Bounds = scene.Box{Min: a.lo, Max: a.hi}
+			r.Bounds = scenecore4.Box{Min: a.lo, Max: a.hi}
 		}
 		total := a.area + a.open
 		if total > 0 {
@@ -363,7 +370,7 @@ func round6(v float64) float64 {
 func round3v(v [3]float64) [3]float64 { return [3]float64{round6(v[0]), round6(v[1]), round6(v[2])} }
 
 func roundRoom(r Room) Room {
-	r.Bounds = scene.Box{Min: round3v(r.Bounds.Min), Max: round3v(r.Bounds.Max)}
+	r.Bounds = scenecore4.Box{Min: round3v(r.Bounds.Min), Max: round3v(r.Bounds.Max)}
 	r.Center = round3v(r.Center)
 	r.Volume, r.SurfaceArea, r.OpenArea = round6(r.Volume), round6(r.SurfaceArea), round6(r.OpenArea)
 	r.Absorption, r.Transmission = round3v(r.Absorption), round3v(r.Transmission)

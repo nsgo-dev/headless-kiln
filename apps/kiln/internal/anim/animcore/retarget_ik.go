@@ -4,7 +4,8 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // retargetIKBlendFrames eases each foot lock in and out over this many frames, as rigik does by default.
@@ -39,7 +40,7 @@ type RetargetHandsIK struct {
 }
 
 // writeRotationChannels rewrites, from frames, the rotation channel of every joint in joints, adding one where an has none, with each key in the hemisphere of the one before.
-func WriteRotationChannels(an *scene.GLBNodeAnimation, frames [][]math3d.Transform, joints []int) {
+func WriteRotationChannels(an *scenecore4.GLBNodeAnimation, frames [][]math3d.Transform, joints []int) {
 	for _, j := range joints {
 		values := make([]float32, 0, 4*len(frames))
 		var prev math3d.Quat
@@ -51,11 +52,11 @@ func WriteRotationChannels(an *scene.GLBNodeAnimation, frames [][]math3d.Transfo
 			prev = q
 			values = append(values, q.X, q.Y, q.Z, q.W)
 		}
-		i := slices.IndexFunc(an.Channels, func(c scene.GLBNodeChannel) bool {
+		i := slices.IndexFunc(an.Channels, func(c scenecore2.GLBNodeChannel) bool {
 			return c.Node == j && c.Path == "rotation" && c.Times == nil
 		})
 		if i < 0 {
-			an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: j, Path: "rotation"})
+			an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: j, Path: "rotation"})
 			i = len(an.Channels) - 1
 		}
 		an.Channels[i].Values = values

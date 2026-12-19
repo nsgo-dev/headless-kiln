@@ -10,21 +10,23 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // modularKit writes the default kiln modular kit's manifest to a directory, without its .glb files, which the rules never read.
 func modularKit(t *testing.T) *Kit {
 	t.Helper()
-	res, err := scene.BuildModularKit(scene.ModularKitSpec{})
+	res, err := scenevertex.BuildModularKit(scenevertex.ModularKitSpec{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return writeKit(t, res.Manifest)
 }
 
-func writeKit(t *testing.T, m scene.ModularKitManifest) *Kit {
+func writeKit(t *testing.T, m scenevertex.ModularKitManifest) *Kit {
 	t.Helper()
 	dir := t.TempDir()
 	data, err := json.Marshal(m)
@@ -53,7 +55,7 @@ func solve(t *testing.T, r *Rules, o Options) *Result {
 // worldConnectors are the connectors of piece at its cell and turn, in level coordinates, keyed by type and position at centimetres, worked out with the rotation matrix rather than the rules' face keys.
 func worldConnectors(k *Kit, p Placement) map[string]bool {
 	m := k.Manifest
-	var pm scene.ModularKitPieceManifest
+	var pm scenevertex.ModularKitPieceManifest
 	for _, q := range m.Pieces {
 		if q.Piece == p.Piece {
 			pm = q
@@ -191,9 +193,9 @@ func TestSolveHonoursPins(t *testing.T) {
 
 func TestSolveReportsContradiction(t *testing.T) {
 	// One piece whose +X face carries a connector no piece offers on its -X face, and no empty cell: nothing but the last column can hold it.
-	m := scene.ModularKitManifest{Version: 1, Grid: 2, WallHeight: 3, Pieces: []scene.ModularKitPieceManifest{{
+	m := scenevertex.ModularKitManifest{Version: 1, Grid: 2, WallHeight: 3, Pieces: []scenevertex.ModularKitPieceManifest{{
 		Piece: "spur", File: "spur.glb",
-		Connectors: []scene.ModularSnapConnector{{Name: "east", Position: [3]float64{1, 0, 0}, Normal: [3]float64{1, 0, 0}, ConnectorType: scene.ModularConnectorWallEdge}},
+		Connectors: []scenevertex.ModularSnapConnector{{Name: "east", Position: [3]float64{1, 0, 0}, Normal: [3]float64{1, 0, 0}, ConnectorType: scenevertex.ModularConnectorWallEdge}},
 	}}}
 	k := writeKit(t, m)
 	r, err := KitRules(k, RuleOptions{Weights: map[string]float64{EmptyPiece: 0}, Rotations: map[string][]int{"spur": {0}}})
@@ -377,7 +379,7 @@ func TestKitRulesRejects(t *testing.T) {
 // themeKit writes a kiln modular kit of the theme's manifest.
 func themeKit(t *testing.T, theme string) *Kit {
 	t.Helper()
-	res, err := scene.BuildModularKit(scene.ModularKitSpec{Theme: theme})
+	res, err := scenevertex.BuildModularKit(scenevertex.ModularKitSpec{Theme: theme})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,11 +441,11 @@ func checkRooms(t *testing.T, k *Kit, res *Result, pls []Placement) (floors int)
 			th := float64(p.Rot) * math.Pi / 180
 			in := [3]int{int(math.Round(math.Sin(th))), 0, int(math.Round(math.Cos(th)))}
 			inner, ok := at[[3]int{p.Cell[0] + in[0], p.Cell[1], p.Cell[2] + in[2]}]
-			if !ok || !slices.ContainsFunc(k.Manifest.Tiles[k.tileIndex(inner.Piece)].Parts, func(pt scene.ModularTilePart) bool { return pt.Piece == "floor" }) {
+			if !ok || !slices.ContainsFunc(k.Manifest.Tiles[k.tileIndex(inner.Piece)].Parts, func(pt scenevertex.ModularTilePart) bool { return pt.Piece == "floor" }) {
 				t.Fatalf("%s@%d at %v has %+v on its inner side", p.Piece, p.Rot, p.Cell, inner)
 			}
 			outer := [3]int{p.Cell[0] - in[0], p.Cell[1], p.Cell[2] - in[2]}
-			if q, ok := at[outer]; ok && hasSocket(worldSockets(k, q)[in], scene.ModularSocketRoom) {
+			if q, ok := at[outer]; ok && hasSocket(worldSockets(k, q)[in], scenevertex.ModularSocketRoom) {
 				t.Fatalf("%s@%d at %v backs onto the floor of %s@%d", p.Piece, p.Rot, p.Cell, q.Piece, q.Rot)
 			}
 			if p.Piece == "wall_door" && p.Cell[1] != 0 {
@@ -455,7 +457,7 @@ func checkRooms(t *testing.T, k *Kit, res *Result, pls []Placement) (floors int)
 }
 
 func TestTileRulesMakeRooms(t *testing.T) {
-	for _, theme := range scene.ModularThemes() {
+	for _, theme := range scenevertex.ModularThemes() {
 		k := themeKit(t, theme)
 		r, err := TileRules(k, RuleOptions{})
 		if err != nil {
@@ -488,7 +490,7 @@ func TestTileRulesMakeRooms(t *testing.T) {
 }
 
 func TestTileRulesStoreys(t *testing.T) {
-	k := themeKit(t, scene.ModularThemeCastle)
+	k := themeKit(t, scenevertex.ModularThemeCastle)
 	r, err := TileRules(k, RuleOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -508,7 +510,7 @@ func TestTileRulesStoreys(t *testing.T) {
 }
 
 func TestTileRulesDeterministicPerSeed(t *testing.T) {
-	k := themeKit(t, scene.ModularThemeCastle)
+	k := themeKit(t, scenevertex.ModularThemeCastle)
 	r, err := TileRules(k, RuleOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -526,7 +528,7 @@ func TestTileRulesDeterministicPerSeed(t *testing.T) {
 
 // TestTilesLeaveConnectorsAlone checks that a kit.json without tiles, as kiln modular wrote it before, loads and solves by its connectors exactly as the same kit with tiles does under KitRules.
 func TestTilesLeaveConnectorsAlone(t *testing.T) {
-	res, err := scene.BuildModularKit(scene.ModularKitSpec{})
+	res, err := scenevertex.BuildModularKit(scenevertex.ModularKitSpec{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,7 +561,7 @@ func TestTilesLeaveConnectorsAlone(t *testing.T) {
 }
 
 func TestTileLevelScene(t *testing.T) {
-	k := themeKit(t, scene.ModularThemeCastle)
+	k := themeKit(t, scenevertex.ModularThemeCastle)
 	m := k.Manifest
 	path := filepath.Join(k.Dir, "room.scene.yaml")
 	pls := []Placement{{Cell: [3]int{1, 0, 2}, Piece: "wall", Rot: 90, Tile: true}, {Cell: [3]int{2, 0, 2}, Piece: "floor", Rot: 0, Tile: true}}
@@ -594,27 +596,27 @@ func TestTileLevelScene(t *testing.T) {
 }
 
 func TestLoadKitRejectsTiles(t *testing.T) {
-	res, err := scene.BuildModularKit(scene.ModularKitSpec{})
+	res, err := scenevertex.BuildModularKit(scenevertex.ModularKitSpec{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []func(m *scene.ModularKitManifest){
-		func(m *scene.ModularKitManifest) { m.Tiles[0].Tile = "" },
-		func(m *scene.ModularKitManifest) { m.Tiles[0].Tile = EmptyPiece },
-		func(m *scene.ModularKitManifest) { m.Tiles[1].Tile = m.Tiles[0].Tile },
-		func(m *scene.ModularKitManifest) { m.Tiles[0].Weight = -1 },
-		func(m *scene.ModularKitManifest) { m.Tiles[0].Parts = nil },
-		func(m *scene.ModularKitManifest) { m.Tiles[0].Parts[0].Piece = "nope" },
-		func(m *scene.ModularKitManifest) { m.Tiles[1].Parts[1].Piece = m.Tiles[1].Parts[0].Piece },
-		func(m *scene.ModularKitManifest) { m.Tiles[1].Parts[1].Rot = 45 },
-		func(m *scene.ModularKitManifest) { m.Tiles[0].Sockets[0].ConnectorType = "" },
+	for _, bad := range []func(m *scenevertex.ModularKitManifest){
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[0].Tile = "" },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[0].Tile = EmptyPiece },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[1].Tile = m.Tiles[0].Tile },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[0].Weight = -1 },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[0].Parts = nil },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[0].Parts[0].Piece = "nope" },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[1].Parts[1].Piece = m.Tiles[1].Parts[0].Piece },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[1].Parts[1].Rot = 45 },
+		func(m *scenevertex.ModularKitManifest) { m.Tiles[0].Sockets[0].ConnectorType = "" },
 	} {
 		m := res.Manifest
 		data, err := json.Marshal(m)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var cp scene.ModularKitManifest
+		var cp scenevertex.ModularKitManifest
 		if err := json.Unmarshal(data, &cp); err != nil {
 			t.Fatal(err)
 		}

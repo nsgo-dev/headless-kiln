@@ -10,8 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 func loadGLTFFile(t *testing.T, path string) (*gltf.Document, []byte) {
@@ -137,12 +136,12 @@ func TestGLBOptMeshopt(t *testing.T) {
 		t.Fatal("plain glbopt reports meshopt")
 	}
 	plain, plainBytes := loadGLTFFile(t, plainPath)
-	if slices.Contains(plain.ExtensionsUsed, scene.ExtMeshoptEXT) {
+	if slices.Contains(plain.ExtensionsUsed, scenecore2.ExtMeshoptEXT) {
 		t.Fatal("plain glbopt output uses meshopt")
 	}
 	for _, c := range []struct {
 		flag, ext string
-	}{{"-meshopt", scene.ExtMeshoptEXT}, {"-meshopt-khr", scene.ExtMeshoptKHR}} {
+	}{{"-meshopt", scenecore2.ExtMeshoptEXT}, {"-meshopt-khr", scenecore2.ExtMeshoptKHR}} {
 		path, doc := glbopt(c.flag[1:], c.flag)
 		got, data := loadGLTFFile(t, path)
 		if !slices.Contains(got.ExtensionsUsed, c.ext) || !slices.Contains(got.ExtensionsRequired, c.ext) {

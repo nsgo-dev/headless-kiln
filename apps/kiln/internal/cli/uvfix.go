@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var uvfixCommand = &command{
@@ -138,13 +139,13 @@ func defineUVFix(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var modelAnims []scenemodel.GLBAnimation
-		if modelClips, err := scene.ModelClips(sc.Built, 30); err == nil {
+		if modelClips, err := scenefbx.ModelClips(sc.Built, 30); err == nil {
 			for _, mc := range modelClips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
 		}
 
-		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return fmt.Errorf("uvfix export: %w", err)
 		}

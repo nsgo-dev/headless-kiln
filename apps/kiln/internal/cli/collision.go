@@ -23,7 +23,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
 )
 
 var collisionCommand = &command{
@@ -58,7 +61,7 @@ type colliderInfo = authormeshchest.ColliderInfo
 type collisionReport = authormeshchest.CollisionReport
 type namedShape = authormeshchest.NamedShape
 
-func visualTriangles(sc *scene.Scene) [][3]cadcore.Vec3 {
+func visualTriangles(sc *sceneclothedit1.Scene) [][3]cadcore.Vec3 {
 	return authormeshchest.VisualTriangles(sc)
 }
 
@@ -71,7 +74,7 @@ type collisionOutput struct {
 }
 
 // fitCollision fits mode's colliders to what sc draws, naming them after base.
-func fitCollision(sc *scene.Scene, mode collision.Mode, base string) (*collisionOutput, error) {
+func fitCollision(sc *sceneclothedit1.Scene, mode collision.Mode, base string) (*collisionOutput, error) {
 	tris := visualTriangles(sc)
 	if mode.Kind == "bones" {
 		return fitBoneColliders(sc, mode, tris)
@@ -99,8 +102,8 @@ func fitCollision(sc *scene.Scene, mode collision.Mode, base string) (*collision
 }
 
 // fitBoneColliders fits a capsule or box to the rest vertices each joint of sc's skins dominates, named after the joint and placed under it, so a hit names the bone it struck and the collider follows the joint where the skeleton moves its nodes. A joint dominating too few vertices to span a volume gets none and is reported.
-func fitBoneColliders(sc *scene.Scene, mode collision.Mode, tris [][3]cadcore.Vec3) (*collisionOutput, error) {
-	groups := scene.BoneVertexGroups(sc.Built)
+func fitBoneColliders(sc *sceneclothedit1.Scene, mode collision.Mode, tris [][3]cadcore.Vec3) (*collisionOutput, error) {
+	groups := sceneoffice.BoneVertexGroups(sc.Built)
 	if len(groups) == 0 {
 		return nil, fmt.Errorf("-collision %s needs a skinned model; rig it with kiln rig or give the sculpt bones", mode)
 	}
@@ -143,11 +146,11 @@ func fitBoneColliders(sc *scene.Scene, mode collision.Mode, tris [][3]cadcore.Ve
 
 // apply adds the colliders to glb as collision-only root nodes.
 func (c *collisionOutput) apply(glb []byte) ([]byte, error) {
-	nodes := make([]scene.GLBColliderNode, 0, len(c.shapes))
+	nodes := make([]scenecore2.GLBColliderNode, 0, len(c.shapes))
 	for i, ns := range c.shapes {
 		s := ns.Shape
 		verts, tris := s.LocalMesh()
-		n := scene.GLBColliderNode{Name: ns.Name, Parent: c.parents[i], Rotation: s.Rotation()}
+		n := scenecore2.GLBColliderNode{Name: ns.Name, Parent: c.parents[i], Rotation: s.Rotation()}
 		if s.Kind != collision.Convex {
 			n.Translation = [3]float64{s.Center.X, s.Center.Y, s.Center.Z}
 		}
@@ -159,7 +162,7 @@ func (c *collisionOutput) apply(glb []byte) ([]byte, error) {
 		}
 		nodes = append(nodes, n)
 	}
-	return scene.AppendGLBColliders(glb, nodes)
+	return scenecore4.AppendGLBColliders(glb, nodes)
 }
 
 // summary is the text line kiln mesh and kiln cad print for the colliders.
@@ -175,7 +178,7 @@ func measureColliders(tris [][3]cadcore.Vec3, shapes []namedShape) collisionRepo
 	return authormeshchest.MeasureColliders(tris, shapes)
 }
 
-func modelColliderShapes(sc *scene.Scene) []namedShape {
+func modelColliderShapes(sc *sceneclothedit1.Scene) []namedShape {
 	return authormeshchest.ModelColliderShapes(sc)
 }
 
@@ -188,7 +191,7 @@ var (
 )
 
 // colliderSegments returns the wireframes of the colliders of sc's models for render -colliders.
-func colliderSegments(sc *scene.Scene) []renderlookdev.Segment {
+func colliderSegments(sc *sceneclothedit1.Scene) []renderlookdev.Segment {
 	var out []renderlookdev.Segment
 	for _, ns := range modelColliderShapes(sc) {
 		col, hid := colliderColor, colliderHiddenColor
@@ -206,7 +209,7 @@ func colliderSegments(sc *scene.Scene) []renderlookdev.Segment {
 	return out
 }
 
-func colliderFindings(file string, sc *scene.Scene, tol float64) ([]diag.Diagnostic, *collisionReport) {
+func colliderFindings(file string, sc *sceneclothedit1.Scene, tol float64) ([]diag.Diagnostic, *collisionReport) {
 	return authormeshchest.ColliderFindings(file, sc, tol)
 }
 
@@ -370,8 +373,8 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 }
 
 // fitRagdoll fits a ragdoll of mass kg to the bones of sc's skins: a collider per bone around the rest vertices it dominates, joints at the child bones.
-func fitRagdoll(sc *scene.Scene, mass float64) (*collision.Ragdoll, error) {
-	groups := scene.BoneVertexGroups(sc.Built)
+func fitRagdoll(sc *sceneclothedit1.Scene, mass float64) (*collision.Ragdoll, error) {
+	groups := sceneoffice.BoneVertexGroups(sc.Built)
 	if len(groups) == 0 {
 		return nil, fmt.Errorf("a ragdoll needs a skinned model; rig it with kiln rig or give the sculpt bones")
 	}
@@ -408,7 +411,7 @@ func fitRagdoll(sc *scene.Scene, mass float64) (*collision.Ragdoll, error) {
 }
 
 // ragdollBoneNames names the joints of groups as the ragdoll does: by node name, else bone<i>.
-func ragdollBoneNames(groups []scene.BoneVertices) map[*scene3d.Node]string {
+func ragdollBoneNames(groups []sceneoffice.BoneVertices) map[*scene3d.Node]string {
 	nameByNode := make(map[*scene3d.Node]string, len(groups))
 	for i, g := range groups {
 		name := g.Joint.Name
@@ -421,8 +424,8 @@ func ragdollBoneNames(groups []scene.BoneVertices) map[*scene3d.Node]string {
 }
 
 // ragdollBoneRest returns the rest transform in model space of every bone of sc's skins, by ragdoll bone name.
-func ragdollBoneRest(sc *scene.Scene) map[string]authormeshislands.RagdollBoneRest {
-	groups := scene.BoneVertexGroups(sc.Built)
+func ragdollBoneRest(sc *sceneclothedit1.Scene) map[string]authormeshislands.RagdollBoneRest {
+	groups := sceneoffice.BoneVertexGroups(sc.Built)
 	out := make(map[string]authormeshislands.RagdollBoneRest, len(groups))
 	for node, name := range ragdollBoneNames(groups) {
 		wt := node.WorldTransform()

@@ -10,8 +10,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 func writeSlidingWalkGLB(t *testing.T, path string) {
@@ -81,10 +82,10 @@ func writeSlidingWalkGLB(t *testing.T, path string) {
 		rLoRot = append(rLoRot, qrl.X, qrl.Y, qrl.Z, qrl.W)
 	}
 
-	an := scene.GLBNodeAnimation{
+	an := scenecore4.GLBNodeAnimation{
 		Name:  "walk_slide",
 		Times: times,
-		Channels: []scene.GLBNodeChannel{
+		Channels: []scenecore2.GLBNodeChannel{
 			{Node: hips, Path: "translation", Values: hipsTrans},
 			{Node: lUp, Path: "rotation", Values: lUpRot},
 			{Node: lLo, Path: "rotation", Values: lLoRot},
@@ -92,7 +93,7 @@ func writeSlidingWalkGLB(t *testing.T, path string) {
 			{Node: rLo, Path: "rotation", Values: rLoRot},
 		},
 	}
-	outBytes, _, err := scene.AppendGLBAnimations(baseBytes, []scene.GLBNodeAnimation{an})
+	outBytes, _, err := scenecore6.AppendGLBAnimations(baseBytes, []scenecore4.GLBNodeAnimation{an})
 	if err != nil {
 		t.Fatal(err)
 	}

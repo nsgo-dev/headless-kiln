@@ -9,7 +9,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var warpCommand = &command{
@@ -25,7 +27,7 @@ type warpResult struct {
 	Clip  string `json:"clip,omitempty"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	scene.WarpReport
+	sceneclothproxy.WarpReport
 }
 
 func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,10 +51,10 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&to, "to", "", "to frame: a world point `x,y,z` or a node name whose world transform is used")
 	fs.StringVar(&rotate, "rotate", "", "turn the to frame by `x,y,z` XYZ Euler degrees")
 	fs.StringVar(&scale, "scale", "", "scale the to frame by `x,y,z`")
-	fs.StringVar(&falloff, "falloff", string(scene.HookFalloffNone), "falloff `shape` from the from origin to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant")
+	fs.StringVar(&falloff, "falloff", string(sceneclothproxy.HookFalloffNone), "falloff `shape` from the from origin to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant")
 	fs.Float64Var(&radius, "radius", 0, "falloff `distance` in world metres beyond which vertices stay put")
 	fs.Float64Var(&strength, "strength", 1, "warp `factor`; negative warps by the inverse rotation and scale")
-	fs.StringVar(&mode, "mode", string(scene.WarpOffset), "`blend` of partly weighted vertices: offset moves them straight toward the warped position, transform interpolates the transform (Blender's Preserve Volume)")
+	fs.StringVar(&mode, "mode", string(sceneclothproxy.WarpOffset), "`blend` of partly weighted vertices: offset moves them straight toward the warped position, transform interpolates the transform (Blender's Preserve Volume)")
 	fs.StringVar(&group, "group", "", "vertex `group` weighting the warp: joint:<name>, color:r|g|b|a or group:<name> (default every vertex)")
 	fs.StringVar(&groupsPath, "groups", "", "modifier stack `file` (*.modifiers.yaml) whose vertexGroups group:<name> reads")
 	fs.StringVar(&object, "object", "", "warp only the meshes under this `node`")
@@ -65,7 +67,7 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("warp takes one model or scene file, got %d arguments", len(args))
 		}
-		spec := scene.WarpSpec{Falloff: scene.HookFalloff(falloff), Radius: radius, Strength: &strength, Mode: scene.WarpMode(mode)}
+		spec := sceneclothproxy.WarpSpec{Falloff: sceneclothproxy.HookFalloff(falloff), Radius: radius, Strength: &strength, Mode: sceneclothproxy.WarpMode(mode)}
 		for _, v := range []struct {
 			name, raw string
 			point     **[3]float64
@@ -98,7 +100,7 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			*v.dst = &p
 		}
-		if err := scene.ValidateWarpSpec(spec); err != nil {
+		if err := sceneclothproxy.ValidateWarpSpec(spec); err != nil {
 			return usagef("%v", err)
 		}
 		fpsSet := false
@@ -113,9 +115,9 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else if fpsSet {
 			return usagef("-fps applies only to -clip")
 		}
-		var groups map[string]scene.MaskSpec
+		var groups map[string]scenecore5.MaskSpec
 		if groupsPath != "" {
-			st, err := scene.LoadModifierStackFile(groupsPath)
+			st, err := sceneclothproxy.LoadModifierStackFile(groupsPath)
 			if err != nil {
 				return fmt.Errorf("-groups %s: %w", groupsPath, err)
 			}
@@ -157,13 +159,13 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.Warp(sc.Built, scene.WarpOptions{Warp: spec, Group: group, Groups: groups, Object: object, Clip: clip, FPS: fps})
+		rep, err := sceneclothproxy.Warp(sc.Built, sceneclothproxy.WarpOptions{Warp: spec, Group: group, Groups: groups, Object: object, Clip: clip, FPS: fps})
 		doc.WarpReport = rep
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		data, _, err := scene.ExportGLB(sc.Built, rep.Animations)
+		data, _, err := sceneexportglb.ExportGLB(sc.Built, rep.Animations)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)

@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -109,7 +113,7 @@ func RepairMeshBuilt(b *scenemodel.Built, opts MeshRepairOptions) (MeshRepairRep
 			rep.InputTriangles += mrprTriCount(&p.Mesh)
 
 			morphs := d.MorphTargets(pi)
-			att := &scene.VertexFetchAttachments{
+			att := &scenemesh.VertexFetchAttachments{
 				VertexColors: p.VertexColors,
 				Skin:         p.Skin,
 				MorphTargets: morphs,
@@ -129,7 +133,7 @@ func RepairMeshBuilt(b *scenemodel.Built, opts MeshRepairOptions) (MeshRepairRep
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				lodAtt := &scene.VertexFetchAttachments{
+				lodAtt := &scenemesh.VertexFetchAttachments{
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
@@ -173,7 +177,7 @@ func RepairMeshGLB(inPath, outPath string, opts MeshRepairOptions) (MeshRepairRe
 		return MeshRepairReport{}, fmt.Errorf("meshrepair: %w", err)
 	}
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshRepairReport{}, fmt.Errorf("meshrepair: load %s: %w", inPath, err)
 	}
@@ -187,7 +191,7 @@ func RepairMeshGLB(inPath, outPath string, opts MeshRepairOptions) (MeshRepairRe
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -197,7 +201,7 @@ func RepairMeshGLB(inPath, outPath string, opts MeshRepairOptions) (MeshRepairRe
 		return MeshRepairReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshRepairReport{}, fmt.Errorf("meshrepair: export glb: %w", err)
 	}
@@ -213,7 +217,7 @@ func RepairMeshGLB(inPath, outPath string, opts MeshRepairOptions) (MeshRepairRe
 	return rep, nil
 }
 
-func mrprRepairPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts MeshRepairOptions, rep *MeshRepairReport) {
+func mrprRepairPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshRepairOptions, rep *MeshRepairReport) {
 	if len(m.Positions) == 0 {
 		m.Indices = nil
 		return
@@ -260,7 +264,7 @@ func mrprRepairPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts Me
 
 // mrprWeldVertices spatially hashes vertices within weldEps and merges coincident vertices,
 // optionally preserving UV seams (UV distance > 1e-4).
-func mrprWeldVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, weldEps float64, preserveUVSeams bool) int {
+func mrprWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, weldEps float64, preserveUVSeams bool) int {
 	n := len(m.Positions)
 	if n == 0 {
 		return 0
@@ -391,7 +395,7 @@ func mrprDropDuplicateTris(m *render3d.Mesh) int {
 }
 
 // mrprCompactUnusedVerts removes unreferenced vertices and remaps indices densely.
-func mrprCompactUnusedVerts(m *render3d.Mesh, att *scene.VertexFetchAttachments) int {
+func mrprCompactUnusedVerts(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) int {
 	n := len(m.Positions)
 	if n == 0 {
 		return 0
@@ -709,7 +713,7 @@ func mrprFixNormals(m *render3d.Mesh) int {
 	return fixed
 }
 
-func mrprRemapVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, keepOrder []uint32) {
+func mrprRemapVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, keepOrder []uint32) {
 	origN := len(m.Positions)
 	newN := len(keepOrder)
 

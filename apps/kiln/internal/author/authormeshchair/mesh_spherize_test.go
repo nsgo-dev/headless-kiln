@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // msphMakeCubeBuilt creates a centered unit cube [-1, 1]^3 with 8 vertices and 12 triangles.
@@ -257,7 +257,7 @@ func TestMeshSpherizeAutoRadiusAndDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "out1.glb")
 	out2 := filepath.Join(dir, "out2.glb")
 
-	glb, _, err := scene.ExportGLB(msphMakeCubeBuilt(math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}), nil)
+	glb, _, err := sceneexportglb.ExportGLB(msphMakeCubeBuilt(math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}), nil)
 	if err != nil {
 		t.Fatalf("export glb: %v", err)
 	}

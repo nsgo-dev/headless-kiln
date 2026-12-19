@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -457,7 +459,7 @@ func ScatterMeshGLB(surfacePath, propPath, outPath string, opts MeshScatterOptio
 		return MeshScatterReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(outBuilt, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(outBuilt, nil)
 	if err != nil {
 		return MeshScatterReport{}, fmt.Errorf("meshscatter: export glb: %w", err)
 	}
@@ -919,7 +921,7 @@ func msctNodeVisible(n *scene3d.Node) bool {
 	return n.EffectiveVisible() && n.EffectiveEnabled()
 }
 
-func msctLoadGLB(path string) (*scene.Scene, error) {
+func msctLoadGLB(path string) (*sceneclothedit1.Scene, error) {
 	absIn, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("meshscatter: resolve %s: %w", path, err)
@@ -927,7 +929,7 @@ func msctLoadGLB(path string) (*scene.Scene, error) {
 	if _, err := os.Stat(absIn); err != nil {
 		return nil, fmt.Errorf("meshscatter: %w", err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("meshscatter: load %s: %w", path, err)
 	}

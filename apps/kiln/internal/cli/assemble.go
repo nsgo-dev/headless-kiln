@@ -21,7 +21,22 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 var assembleCommand = &command{
@@ -44,20 +59,20 @@ type assemblePartSummary struct {
 
 type assembleResult struct {
 	result
-	Input       string                     `json:"input"`
-	File        string                     `json:"file,omitempty"`
-	Sidecars    []string                   `json:"sidecars,omitempty"`
-	SceneFile   string                     `json:"sceneFile,omitempty"`
-	Bytes       int                        `json:"bytes,omitempty"`
-	Triangles   int                        `json:"triangles"`
-	Vertices    int                        `json:"vertices"`
-	Skins       int                        `json:"skins,omitempty"`
-	Joints      int                        `json:"joints,omitempty"`
-	Parts       []assemblePartSummary      `json:"parts,omitempty"`
-	Attachments []scene.AssemblyAttachment `json:"attachments,omitempty"`
-	Bounds      *scene.Box                 `json:"bounds,omitempty"`
-	Preview     string                     `json:"preview,omitempty"`
-	Fast        bool                       `json:"fast,omitempty"`
+	Input       string                             `json:"input"`
+	File        string                             `json:"file,omitempty"`
+	Sidecars    []string                           `json:"sidecars,omitempty"`
+	SceneFile   string                             `json:"sceneFile,omitempty"`
+	Bytes       int                                `json:"bytes,omitempty"`
+	Triangles   int                                `json:"triangles"`
+	Vertices    int                                `json:"vertices"`
+	Skins       int                                `json:"skins,omitempty"`
+	Joints      int                                `json:"joints,omitempty"`
+	Parts       []assemblePartSummary              `json:"parts,omitempty"`
+	Attachments []sceneassembly.AssemblyAttachment `json:"attachments,omitempty"`
+	Bounds      *scenecore4.Box                    `json:"bounds,omitempty"`
+	Preview     string                             `json:"preview,omitempty"`
+	Fast        bool                               `json:"fast,omitempty"`
 	// Params and Seed are the assembly's params and seed it was built with, after -param and -seed.
 	Params map[string]float64 `json:"params,omitempty"`
 	Seed   *int64             `json:"seed,omitempty"`
@@ -106,7 +121,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inPath,
 		}
 
-		asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars.sceneVars())
+		asmDoc, ds := sceneassembly.ParseAssemblyVars(inPath, raw, vars.sceneVars())
 		if len(ds) == 0 {
 			if ds, err = paletteLock(inPath); err != nil {
 				return err
@@ -150,12 +165,12 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Cache synthesized procedural PBR materials and their tile sizes by declared name (or preset shorthand).
 		type procMat struct {
-			res  *scene.ProcTexResult
-			tile scene.TileOptions
+			res  *sceneproctex.ProcTexResult
+			tile scenelod.TileOptions
 		}
-		procCache := make(map[string]*scene.ProcTexResult)
+		procCache := make(map[string]*sceneproctex.ProcTexResult)
 		getProcMat := func(matName string) (procMat, error) {
-			opts, tile, oerr := scene.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
+			opts, tile, oerr := sceneassembly.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
 				p := resolvePartPath(rel)
 				raw, err := os.ReadFile(p)
 				return p, raw, err
@@ -163,11 +178,11 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			if oerr != nil {
 				return procMat{}, fmt.Errorf("material %q: %w", matName, oerr)
 			}
-			key := scene.AssemblyMaterialKey(asmDoc, matName)
+			key := sceneassembly.AssemblyMaterialKey(asmDoc, matName)
 			if res, ok := procCache[key]; ok {
 				return procMat{res, tile}, nil
 			}
-			res, serr := scene.SynthesizeProcTex(opts)
+			res, serr := sceneterraingen.SynthesizeProcTex(opts)
 			if serr != nil {
 				return procMat{}, fmt.Errorf("material %q: %w", matName, serr)
 			}
@@ -182,8 +197,8 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
-		surfaces := map[*scenemodel.Drawable]scene.DrawableSurfaces{}
+		loadedParts := make([]sceneassembly.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+		surfaces := map[*scenemodel.Drawable]scenecore.DrawableSurfaces{}
 		partSummaries := make([]assemblePartSummary, 0, len(asmDoc.Parts))
 
 		for i, part := range asmDoc.Parts {
@@ -191,7 +206,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				part.ReferenceOnly = true
 			}
 			var (
-				sc      *scene.Scene
+				sc      *sceneclothedit1.Scene
 				pdiags  []diag.Diagnostic
 				kind    string
 				srcRel  string
@@ -209,7 +224,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				locateFields(inPath, raw, pdiags)
 				if b != nil {
 					sc, skinned = b.Scene, b.Field.HasBones()
-					if b.Morphs != nil && !scene.FormatKeepsMorphs(format) {
+					if b.Morphs != nil && !sceneexportmesh.FormatKeepsMorphs(format) {
 						pdiags = append(pdiags, diag.Diagnostic{
 							Severity: diag.Warning,
 							Code:     diag.CodeSculptShapeDropped,
@@ -225,7 +240,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				kind = "cad"
 				srcRel = part.CAD
 				srcPath := resolvePartPath(part.CAD)
-				var hints map[*scenemodel.Drawable]scene.DrawableSurfaces
+				var hints map[*scenemodel.Drawable]scenecore.DrawableSurfaces
 				sc, hints, pdiags, err = loadAssemblyCAD(srcPath, partOverrides(inPath, raw, i, part))
 				maps.Copy(surfaces, hints)
 				// A part with a material unwraps for its texture size below.
@@ -240,7 +255,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				srcPath := resolvePartPath(part.Model)
 				sc, pdiags, _, err = loadBakeInput(srcPath)
 				if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
-					if _, herr := scene.FilterModelMaterials(sc, srcPath, part.HideMaterials); herr != nil {
+					if _, herr := sceneprop.FilterModelMaterials(sc, srcPath, part.HideMaterials); herr != nil {
 						return fmt.Errorf("part %q (%s): %w", part.ID, srcRel, herr)
 					}
 				}
@@ -261,7 +276,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 					return fmt.Errorf("part %q: %w", part.ID, merr)
 				}
 				pm.tile.AtlasSize, pm.tile.Repeat = part.TexSize, true
-				if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, pm.res, sanitizeFilePart(part.ID+"_"+part.Material), pm.tile); err != nil {
+				if err := scenemeshops.ApplyTiledProcTex(context.Background(), sc.Built, pm.res, sanitizeFilePart(part.ID+"_"+part.Material), pm.tile); err != nil {
 					return fmt.Errorf("part %q apply material: %w", part.ID, err)
 				}
 				authorglb.SetPartMaterialName(sc, part.Material)
@@ -274,28 +289,28 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 					Source:    srcRel,
 					AttachTo:  part.AttachTo,
 					Material:  part.Material,
-					Triangles: scene.CountVisibleTriangles(sc.Built),
+					Triangles: sceneassembly.CountVisibleTriangles(sc.Built),
 					Vertices:  countVisibleVertices(sc.Built),
 					Skinned:   skinned || len(sc.Built.Skins) > 0 || part.TransferSkinFrom != "" || part.AutoRig != nil,
 				})
 			}
-			loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
+			loadedParts = append(loadedParts, sceneassembly.LoadedAssemblyPart{Spec: part, Scene: sc})
 		}
 
-		mergedSc, attachments, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+		mergedSc, attachments, rds, err := sceneface.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
 		locateFields(inPath, raw, rds)
 		doc.Diagnostics = append(doc.Diagnostics, rds...)
 		if err != nil {
 			return err
 		}
-		specs := make([]scene.AssemblyPart, len(loadedParts))
+		specs := make([]sceneassembly.AssemblyPart, len(loadedParts))
 		for i, lp := range loadedParts {
 			specs[i] = lp.Spec
 		}
-		scene.MergeAssemblyByMaterial(mergedSc, specs)
+		sceneassembly.MergeAssemblyByMaterial(mergedSc, specs)
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		if format == "glb" {
 			if outBytes, err = authorglb.EncodeAssemblyGLB(mergedSc); err != nil {
 				return err
@@ -303,7 +318,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else {
 			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(mergedSc.Built, format, inPath)...)
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: asmDoc.Name, Surfaces: surfaces})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: asmDoc.Name, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}
@@ -327,7 +342,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Bytes = len(outBytes)
 		doc.Parts = partSummaries
 		doc.Attachments = attachments
-		doc.Triangles = scene.CountVisibleTriangles(mergedSc.Built)
+		doc.Triangles = sceneassembly.CountVisibleTriangles(mergedSc.Built)
 		doc.Vertices = countVisibleVertices(mergedSc.Built)
 		seenSkin := map[*scenemodel.Skin]bool{}
 		for _, sk := range mergedSc.Built.Skins {
@@ -346,11 +361,11 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var bounds math3d.AABB
-		if wb, ok, _ := scene.TargetBounds(mergedSc.Built, ""); ok {
+		if wb, ok, _ := scenecore8.TargetBounds(mergedSc.Built, ""); ok {
 			bounds = wb
-			doc.Bounds = &scene.Box{
-				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
-				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
+			doc.Bounds = &scenecore4.Box{
+				Min: scenecore2.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
+				Max: scenecore2.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
 			}
 		}
 
@@ -368,7 +383,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			relGLB = filepath.ToSlash(relGLB)
-			sceneYAML := scene.FormatAssemblySceneYAML(asmDoc.Name, relGLB, bounds)
+			sceneYAML := sceneassembly.FormatAssemblySceneYAML(asmDoc.Name, relGLB, bounds)
 			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
 				return err
 			}
@@ -379,7 +394,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if preview != "" && doc.Bounds != nil {
-			cam := scene.OrbitCamera(bounds, 32, 22, 0, 38, 1.0)
+			cam := scenecore7.OrbitCamera(bounds, 32, 22, 0, 38, 1.0)
 			var img *image.RGBA
 			if fast {
 				var rerr error
@@ -395,7 +410,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			} else {
 				syncBuiltMeshIDs(mergedSc.Built)
 				syncBuiltMaterialIDs(mergedSc.Built)
-				restoreLight := scene.ApplyStudioLighting(mergedSc.Built)
+				restoreLight := scenecore8.ApplyStudioLighting(mergedSc.Built)
 				defer restoreLight()
 				sess, serr := renderanime.NewSession(mergedSc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
 				if serr != nil {
@@ -429,8 +444,8 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // sculptPartVars are the params and seed the i-th part of the assembly at asmPath, a sculpt part, builds its file with: the part's params, and the assembly's seed when it sets one.
-func sculptPartVars(asmPath string, i int, part scene.AssemblyPart, seed *int64) scene.Vars {
-	return scene.Vars{Params: part.Params, Seed: seed, File: asmPath, Field: fmt.Sprintf("parts[%d].params", i)}
+func sculptPartVars(asmPath string, i int, part sceneassembly.AssemblyPart, seed *int64) scenecore3.Vars {
+	return scenecore3.Vars{Params: part.Params, Seed: seed, File: asmPath, Field: fmt.Sprintf("parts[%d].params", i)}
 }
 
 // locateFields places the diagnostics of ds about file that name a field but no line on that field's line in raw, file's content.
@@ -453,7 +468,7 @@ func loadAssemblySculpt(srcPath string, o sculptOptions) (*sculptBuild, []diag.D
 	return b, doc.Diagnostics, err
 }
 
-func loadAssemblyCAD(srcPath string, ov cadOverrides) (*scene.Scene, map[*scenemodel.Drawable]scene.DrawableSurfaces, []diag.Diagnostic, error) {
+func loadAssemblyCAD(srcPath string, ov cadOverrides) (*sceneclothedit1.Scene, map[*scenemodel.Drawable]scenecore.DrawableSurfaces, []diag.Diagnostic, error) {
 	sc, asm, ds, err := compileCADFile(srcPath, ov)
 	if sc == nil || err != nil {
 		return sc, nil, ds, err

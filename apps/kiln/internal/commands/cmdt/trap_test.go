@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 func TestTrapCLIDeterminismAndJSON(t *testing.T) {
@@ -73,9 +73,9 @@ func TestTrapCLIDeterminismAndJSON(t *testing.T) {
 
 func TestTrapCLIAllTypesAndThemes(t *testing.T) {
 	dir := t.TempDir()
-	themes := scene.TrapThemes()
+	themes := sceneprop.TrapThemes()
 
-	for i, tt := range scene.TrapTypes() {
+	for i, tt := range sceneprop.TrapTypes() {
 		theme := themes[i%len(themes)]
 		outPath := filepath.Join(dir, tt+".glb")
 		var out, errBuf bytes.Buffer

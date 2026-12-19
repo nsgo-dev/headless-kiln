@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // writeCylinderGLB writes a capped cylinder of radius r and length l with n sides, its axis along +Y through the origin, as a .glb with a socket_grip node at the origin.
@@ -115,7 +116,7 @@ func TestGripAutorigCylinder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pose, err := scene.UnmarshalPoseYAML(raw)
+	pose, err := scenelod.UnmarshalPoseYAML(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +139,7 @@ func TestGripAutorigCylinder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	posed, _, err := scene.ApplyPose(rigRaw, pose, scene.PoseApplyOptions{Blend: 1})
+	posed, _, err := scenevertex.ApplyPose(rigRaw, pose, scenelod.PoseApplyOptions{Blend: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

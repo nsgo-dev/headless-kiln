@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 )
 
 // oilrigCommand generates procedural offshore oil rig and industrial drilling platform props:
@@ -25,24 +27,24 @@ var OilrigCommand = &clikit.Command{
 
 type olrgResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Style       string     `json:"style"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
-	HasEmissive bool       `json:"hasEmissive"`
+	Type        string          `json:"type"`
+	Style       string          `json:"style"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
+	HasEmissive bool            `json:"hasEmissive"`
 }
 
 func olrgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,15 +60,15 @@ func olrgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultOilrigType,
-		fmt.Sprintf("offshore oil rig `preset`: %s", strings.Join(scene.OilrigTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultOilrigStyle,
-		fmt.Sprintf("offshore industrial material `style`: %s", strings.Join(scene.OilrigStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenepagoda.DefaultOilrigType,
+		fmt.Sprintf("offshore oil rig `preset`: %s", strings.Join(scenepagoda.OilrigTypes(), ", ")))
+	fs.StringVar(&style, "style", scenepagoda.DefaultOilrigStyle,
+		fmt.Sprintf("offshore industrial material `style`: %s", strings.Join(scenepagoda.OilrigStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with marine atmospheric lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultOilrigSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenepagoda.DefaultOilrigSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +96,7 @@ func olrgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.OilrigOptions{
+		opts := scenepagoda.OilrigOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -102,11 +104,11 @@ func olrgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, report, err := scene.BuildOilrig(opts)
+		built, report, err := scenepagoda.BuildOilrig(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expReport, err := scene.ExportGLB(built, nil)
+		glbBytes, expReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -124,7 +126,7 @@ func olrgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			sceneYAML, err := scene.BuildOilrigSceneYAML(relModel, report)
+			sceneYAML, err := scenepagoda.BuildOilrigSceneYAML(relModel, report)
 			if err != nil {
 				return err
 			}

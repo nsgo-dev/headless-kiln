@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
 )
 
 func TestSubwayCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestSubwayCLIDeterminismAndJSON(t *testing.T) {
 
 func TestSubwayCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.SubwayStyles()
+	styles := scenesubway.SubwayStyles()
 
-	for i, preset := range scene.SubwayTypes() {
+	for i, preset := range scenesubway.SubwayTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

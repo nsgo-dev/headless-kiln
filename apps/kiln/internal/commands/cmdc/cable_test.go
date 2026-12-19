@@ -3,17 +3,20 @@ package cmdc
 import (
 	"bytes"
 	"encoding/json"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestCableCLIAllStylesAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, style := range scene.CableStyles() {
+	for _, style := range sceneprop.CableStyles() {
 		outA := filepath.Join(dir, style+"_a.glb")
 		outB := filepath.Join(dir, style+"_b.glb")
 

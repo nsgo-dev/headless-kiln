@@ -17,7 +17,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -230,7 +233,7 @@ func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks 
 	uvScale := 1.0 / propDiag
 
 	intactScene := buildIntactDestructScene(looks.name, m, looks.outerMat, uvOrigin, uvScale)
-	intactGLB, err := scene.EncodeGLBFull(intactScene.Built, nil)
+	intactGLB, err := sceneexportglb.EncodeGLBFull(intactScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode intact.glb: %w", err)
 	}
@@ -312,7 +315,7 @@ func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks 
 	}
 
 	fracturedScene := buildHierarchyDestructScene(looks, ps, false, uvOrigin, uvScale)
-	fracturedGLB, err := scene.EncodeGLBFull(fracturedScene.Built, nil)
+	fracturedGLB, err := sceneexportglb.EncodeGLBFull(fracturedScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode fractured.glb: %w", err)
 	}
@@ -566,7 +569,7 @@ func polyArea2(p [][2]float64) float64 {
 }
 
 // buildHierarchyDestructScene lays the chunks out as nodes under one root named after the prop: each chunk under its parent, and only the deepest level drawing, so a parent draws as its children. rest places every chunk at its center of mass; otherwise the exploded node positions are used.
-func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest bool, uvOrigin cadcore.Vec3, uvScale float64) *scene.Scene {
+func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest bool, uvOrigin cadcore.Vec3, uvScale float64) *sceneclothedit1.Scene {
 	const (
 		outerMatID uint32 = 1
 		innerMatID uint32 = 2
@@ -622,8 +625,8 @@ func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest b
 		Meshes:    int(meshID),
 		Materials: len(matNames),
 	}
-	scene.NameMaterials(b, matNames)
-	return &scene.Scene{Path: looks.name + "-fractured.glb", Built: b, MaterialNames: matNames}
+	scenelod.NameMaterials(b, matNames)
+	return &sceneclothedit1.Scene{Path: looks.name + "-fractured.glb", Built: b, MaterialNames: matNames}
 }
 
 // destructNodeBounds returns the world bounds of the triangles drawn by every node named name, and their descendants, in the model at path.
@@ -632,7 +635,7 @@ func destructNodeBounds(path, name string) (cadcore.BBox, error) {
 	if err != nil {
 		return cadcore.BBox{}, err
 	}
-	sc, _, err := scene.LoadModelFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), scene.ImportOptions{})
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), scenecore2.ImportOptions{})
 	if err != nil {
 		return cadcore.BBox{}, err
 	}

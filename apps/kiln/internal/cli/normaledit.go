@@ -12,7 +12,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var normaleditCommand = &command{
@@ -160,12 +165,12 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if target != "" {
-			if opts.TargetNode = scene.FindNode(sc.Built, target); opts.TargetNode == nil {
+			if opts.TargetNode = scenevertex.FindNode(sc.Built, target); opts.TargetNode == nil {
 				return fail(fmt.Errorf("-target: no node named %q", target))
 			}
 		}
 		if vgroup != "" {
-			if opts.Weights, err = scene.VertexChannelWeights(sc.Built, vgroup); err != nil {
+			if opts.Weights, err = sceneclothproxy.VertexChannelWeights(sc.Built, vgroup); err != nil {
 				return fail(fmt.Errorf("-vgroup: %w", err))
 			}
 		}
@@ -177,20 +182,20 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.NormalEditReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			if outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
+			if outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
 				return fail(err)
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return fail(err)
 			}

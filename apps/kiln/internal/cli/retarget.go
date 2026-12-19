@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 var retargetCommand = &command{
@@ -156,7 +157,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			*m.dst = bm
 		}
-		var anims []scene.GLBNodeAnimation
+		var anims []scenecore4.GLBNodeAnimation
 		var rep animcore.RetargetReport
 		if ext == ".bvh" {
 			data, rerr := os.ReadFile(from)
@@ -191,7 +192,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(rep.Dropped) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, droppedDiagnostic(from, rep.Dropped, opts.BoneMap != nil))
 		}
-		outBytes, replaced, err := scene.AppendGLBAnimations(glb, anims)
+		outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, anims)
 		if err != nil {
 			return fail(err)
 		}

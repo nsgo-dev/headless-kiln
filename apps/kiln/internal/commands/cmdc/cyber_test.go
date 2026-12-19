@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func TestCyberCLISingleJSONAndScene(t *testing.T) {
@@ -65,8 +65,8 @@ func TestCyberCLISingleJSONAndScene(t *testing.T) {
 
 func TestCyberCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	neons := scene.CyberNeons()
-	for i, preset := range scene.CyberTypes() {
+	neons := scenelighting.CyberNeons()
+	for i, preset := range scenelighting.CyberTypes() {
 		neon := neons[i%len(neons)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

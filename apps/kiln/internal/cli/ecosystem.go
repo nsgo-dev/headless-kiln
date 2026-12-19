@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // ecosystemCommand scatters a multi-layer procedural ecosystem (canopy trees, understory shrubs,
@@ -33,13 +34,13 @@ type ecosystemAssetEntry struct {
 
 type ecosystemResult struct {
 	result
-	Terrain      string                  `json:"terrain"`
-	OutDir       string                  `json:"outDir"`
-	SceneFile    string                  `json:"sceneFile"`
-	ManifestFile string                  `json:"manifestFile"`
-	TotalBytes   int                     `json:"totalBytes"`
-	Manifest     scene.EcosystemManifest `json:"manifest"`
-	Files        []ecosystemAssetEntry   `json:"files"`
+	Terrain      string                        `json:"terrain"`
+	OutDir       string                        `json:"outDir"`
+	SceneFile    string                        `json:"sceneFile"`
+	ManifestFile string                        `json:"manifestFile"`
+	TotalBytes   int                           `json:"totalBytes"`
+	Manifest     scenespline.EcosystemManifest `json:"manifest"`
+	Files        []ecosystemAssetEntry         `json:"files"`
 }
 
 func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
@@ -53,14 +54,14 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&preset, "preset", string(scene.DefaultEcosystemPreset),
-		fmt.Sprintf("ecological `preset`: %s", strings.Join(scene.EcosystemPresets(), ", ")))
-	fs.Float64Var(&density, "density", scene.DefaultEcosystemDensity,
-		fmt.Sprintf("placement density `multiplier` (%.1f-%.1f)", scene.MinEcosystemDensity, scene.MaxEcosystemDensity))
+	fs.StringVar(&preset, "preset", string(scenespline.DefaultEcosystemPreset),
+		fmt.Sprintf("ecological `preset`: %s", strings.Join(scenespline.EcosystemPresets(), ", ")))
+	fs.Float64Var(&density, "density", scenespline.DefaultEcosystemDensity,
+		fmt.Sprintf("placement density `multiplier` (%.1f-%.1f)", scenespline.MinEcosystemDensity, scenespline.MaxEcosystemDensity))
 	fs.Float64Var(&waterLevel, "water-level", 0, "waterline Y elevation in `metres`; excludes submerged terrain below this height")
-	fs.IntVar(&maxInstances, "max-instances", scene.DefaultEcosystemMaxInstances,
-		fmt.Sprintf("maximum total scattered `instances` across all layers (%d-%d)", scene.MinEcosystemMaxInstances, scene.MaxEcosystemMaxInstances))
-	fs.Int64Var(&seed, "seed", scene.DefaultEcosystemSeed, "deterministic RNG `seed`")
+	fs.IntVar(&maxInstances, "max-instances", scenespline.DefaultEcosystemMaxInstances,
+		fmt.Sprintf("maximum total scattered `instances` across all layers (%d-%d)", scenespline.MinEcosystemMaxInstances, scenespline.MaxEcosystemMaxInstances))
+	fs.Int64Var(&seed, "seed", scenespline.DefaultEcosystemSeed, "deterministic RNG `seed`")
 	fs.StringVar(&outDir, "out-dir", "./ecosystem", "output `directory` for ecosystem.scene.yaml, ecosystem.json and prototype GLBs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -75,18 +76,18 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 		if outDir == "" {
 			return usagef("-out-dir cannot be empty")
 		}
-		parsedPreset, err := scene.ParseEcosystemPreset(preset)
+		parsedPreset, err := scenespline.ParseEcosystemPreset(preset)
 		if err != nil {
 			return usagef("-preset: %v", err)
 		}
-		if math.IsNaN(density) || math.IsInf(density, 0) || density < scene.MinEcosystemDensity || density > scene.MaxEcosystemDensity {
-			return usagef("-density must be between %.1f and %.1f, got %v", scene.MinEcosystemDensity, scene.MaxEcosystemDensity, density)
+		if math.IsNaN(density) || math.IsInf(density, 0) || density < scenespline.MinEcosystemDensity || density > scenespline.MaxEcosystemDensity {
+			return usagef("-density must be between %.1f and %.1f, got %v", scenespline.MinEcosystemDensity, scenespline.MaxEcosystemDensity, density)
 		}
 		if set["water-level"] && (math.IsNaN(waterLevel) || math.IsInf(waterLevel, 0)) {
 			return usagef("-water-level must be finite, got %v", waterLevel)
 		}
-		if maxInstances < scene.MinEcosystemMaxInstances || maxInstances > scene.MaxEcosystemMaxInstances {
-			return usagef("-max-instances must be between %d and %d, got %d", scene.MinEcosystemMaxInstances, scene.MaxEcosystemMaxInstances, maxInstances)
+		if maxInstances < scenespline.MinEcosystemMaxInstances || maxInstances > scenespline.MaxEcosystemMaxInstances {
+			return usagef("-max-instances must be between %d and %d, got %d", scenespline.MinEcosystemMaxInstances, scenespline.MaxEcosystemMaxInstances, maxInstances)
 		}
 
 		terrainPath := args[0]
@@ -108,7 +109,7 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
 		}
 
-		built, err := scene.BuildEcosystem(terrainScene, scene.EcosystemOptions{
+		built, err := scenespline.BuildEcosystem(terrainScene, scenespline.EcosystemOptions{
 			Preset:        parsedPreset,
 			Density:       density,
 			HasWaterLevel: set["water-level"],
@@ -136,7 +137,7 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 				return fmt.Errorf("read terrain %s: %w", terrainPath, err)
 			}
 		} else {
-			terrainBytes, _, err = scene.ExportGLB(terrainScene.Built, nil)
+			terrainBytes, _, err = sceneexportglb.ExportGLB(terrainScene.Built, nil)
 			if err != nil {
 				return fmt.Errorf("export terrain.glb: %w", err)
 			}
@@ -154,7 +155,7 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 
 		// Export the four prototype GLBs (canopy.glb, shrub.glb, rock.glb, grass.glb).
 		for _, asset := range built.Assets {
-			glbBytes, _, err := scene.ExportGLB(asset.Scene.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(asset.Scene.Built, nil)
 			if err != nil {
 				return fmt.Errorf("export %s: %w", asset.Name, err)
 			}

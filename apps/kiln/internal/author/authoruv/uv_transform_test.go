@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -247,7 +247,7 @@ func TestUVTransformCopyToUV2SwapChannelsAndGLBRoundTrip(t *testing.T) {
 	if _, err := TransformBuiltUV(b, opts); err != nil {
 		t.Fatalf("CopyToUV2: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -294,7 +294,7 @@ func TestUVTransformCopyToUV2SwapChannelsAndGLBRoundTrip(t *testing.T) {
 	if _, err := TransformBuiltUV(b, swapOpts); err != nil {
 		t.Fatalf("SwapChannels: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestUVTransformByteDeterminism(t *testing.T) {
 		if _, err := TransformBuiltUV(b, opts); err != nil {
 			t.Fatalf("TransformBuiltUV: %v", err)
 		}
-		raw, _, err := scene.ExportGLB(b, nil)
+		raw, _, err := sceneexportglb.ExportGLB(b, nil)
 		if err != nil {
 			t.Fatalf("ExportGLB: %v", err)
 		}

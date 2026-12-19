@@ -11,7 +11,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 )
 
 func proxyBoxTris(minX, minY, minZ, maxX, maxY, maxZ float64) [][3]cadcore.Vec3 {
@@ -78,12 +80,12 @@ func proxyUVSphereTris(radius float64, rings, segs int) [][3]cadcore.Vec3 {
 	return tris
 }
 
-func loadTestGLBScene(t *testing.T, path string) *scene.Scene {
+func loadTestGLBScene(t *testing.T, path string) *sceneclothedit1.Scene {
 	t.Helper()
 	dir := filepath.Dir(path)
 	base := filepath.Base(path)
 	wrapper := filepath.Join(dir, "wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML("proxy", "proxy", base), scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML("proxy", "proxy", base), scenecore2.LoadOptions{
 		AssetRoot: dir,
 	})
 	if err != nil || sc == nil || sc.Built == nil {

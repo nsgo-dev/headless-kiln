@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var vcolCommand = &command{
@@ -149,11 +150,11 @@ func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.VertexColorReport = rep
 
 		var modelAnims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(inScene.Built, 30)
+		clips, _ := scenefbx.ModelClips(inScene.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
-		outBytes, _, err := scene.ExportGLB(inScene.Built, modelAnims)
+		outBytes, _, err := sceneexportglb.ExportGLB(inScene.Built, modelAnims)
 		if err != nil {
 			return err
 		}

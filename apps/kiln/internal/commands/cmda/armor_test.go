@@ -3,11 +3,10 @@ package cmda
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestArmorCLIDeterminismAndJSON(t *testing.T) {
@@ -65,9 +64,9 @@ func TestArmorCLIDeterminismAndJSON(t *testing.T) {
 
 func TestArmorCLIAllPiecesAndMaterials(t *testing.T) {
 	dir := t.TempDir()
-	mats := scene.ArmorMaterials()
+	mats := sceneprop.ArmorMaterials()
 
-	for i, piece := range scene.ArmorPieces() {
+	for i, piece := range sceneprop.ArmorPieces() {
 		mat := mats[i%len(mats)]
 		outPath := filepath.Join(dir, piece+".glb")
 		var out, errBuf bytes.Buffer
@@ -90,7 +89,7 @@ func TestArmorCLIAllPiecesAndMaterials(t *testing.T) {
 		if !doc.OK || doc.Piece != piece || doc.Material != mat || doc.Socket == "" || doc.Triangles <= 0 || !doc.HasTangents {
 			t.Errorf("unexpected result for %s: %+v", piece, doc)
 		}
-		if piece == scene.ArmorPieceCape && (!doc.HasVertexColors || doc.Socket != "socket_back") {
+		if piece == sceneprop.ArmorPieceCape && (!doc.HasVertexColors || doc.Socket != "socket_back") {
 			t.Errorf("cape expected socket_back and hasVertexColors=true: %+v", doc)
 		}
 		info, err := os.Stat(outPath)

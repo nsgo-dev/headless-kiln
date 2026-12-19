@@ -15,7 +15,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // cameraCommand builds calibrated game-genre camera rigs, frustums and controller manifests for a 3D asset or scene YAML.
@@ -28,39 +31,39 @@ var cameraCommand = &command{
 
 type cameraListResult struct {
 	result
-	Presets []scene.CameraPreset `json:"presets"`
+	Presets []scenelighting.CameraPreset `json:"presets"`
 }
 
 type cameraApplyResult struct {
 	result
-	Input     string                `json:"input"`
-	InputKind string                `json:"inputKind"`
-	Output    string                `json:"output"`
-	SpecFile  string                `json:"specFile,omitempty"`
-	Report    scene.CameraRigReport `json:"report"`
+	Input     string                        `json:"input"`
+	InputKind string                        `json:"inputKind"`
+	Output    string                        `json:"output"`
+	SpecFile  string                        `json:"specFile,omitempty"`
+	Report    scenelighting.CameraRigReport `json:"report"`
 }
 
 func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		preset   = scene.CameraPresetThirdPerson
+		preset   = scenelighting.CameraPresetThirdPerson
 		out      string
 		specPath string
 		distance = 0.0
 		fov      = 0.0
-		aspect   = scene.DefaultCameraAspect
+		aspect   = scenelighting.DefaultCameraAspect
 		yaw      = 0.0
 		pitch    = 0.0
 		shoulder = 0.0
 		list     bool
 		asJSON   bool
 	)
-	presetNames := strings.Join(scene.CameraPresetNames(), ", ")
-	fs.StringVar(&preset, "preset", scene.CameraPresetThirdPerson, "game-genre camera `preset`: "+presetNames)
+	presetNames := strings.Join(scenelighting.CameraPresetNames(), ", ")
+	fs.StringVar(&preset, "preset", scenelighting.CameraPresetThirdPerson, "game-genre camera `preset`: "+presetNames)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<preset>.scene.yaml for assets, out/<stem>-<preset>.scene.yaml for scenes; '-' writes YAML to stdout)")
 	fs.StringVar(&specPath, "spec", "", "optional engine-ready camera controller manifest JSON `file` (position, target, FOV, clamps, damping, frustum corners, screen-fill)")
 	fs.Float64Var(&distance, "distance", 0, "override camera boom/framing distance in `metres` (0 auto-frames from target bounds)")
 	fs.Float64Var(&fov, "fov", 0, "override vertical field of view in `degrees` (0 uses preset default)")
-	fs.Float64Var(&aspect, "aspect", scene.DefaultCameraAspect, "viewport `ratio` width/height (default 16/9)")
+	fs.Float64Var(&aspect, "aspect", scenelighting.DefaultCameraAspect, "viewport `ratio` width/height (default 16/9)")
 	fs.Float64Var(&yaw, "yaw", 0, "override camera azimuth angle around +Y in `degrees`")
 	fs.Float64Var(&pitch, "pitch", 0, "override camera elevation angle in `degrees` (positive looks down, negative looks up)")
 	fs.Float64Var(&shoulder, "shoulder", 0, "override horizontal right-shoulder offset in `metres`")
@@ -72,7 +75,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(args) > 0 {
 				return usagef("camera -list takes no positional arguments, got %d", len(args))
 			}
-			presets := scene.CameraPresets()
+			presets := scenelighting.CameraPresets()
 			doc := cameraListResult{
 				result:  result{Version: jsonVersion, Command: "camera"},
 				Presets: presets,
@@ -91,7 +94,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("expected one .glb asset or scene YAML path, got %d (or pass -list)", len(args))
 		}
 
-		resolvedPreset, err := scene.LookupCameraPreset(preset)
+		resolvedPreset, err := scenelighting.LookupCameraPreset(preset)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -152,7 +155,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o - cannot be combined with -json")
 		}
 
-		opts := scene.CameraRigOptions{
+		opts := scenelighting.CameraRigOptions{
 			Preset:      resolvedPreset.Name,
 			Distance:    distance,
 			HasDistance: distSet,
@@ -169,7 +172,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var (
 			doc       *sceneformat.SceneDoc
-			report    scene.CameraRigReport
+			report    scenelighting.CameraRigReport
 			ds        []diag.Diagnostic
 			inputKind string
 		)
@@ -193,7 +196,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				}
 			}
-			doc, report, ds, err = scene.BuildCameraScene(os.DirFS(modelDir), modelBase, modelRef, opts)
+			doc, report, ds, err = scenelighting.BuildCameraScene(os.DirFS(modelDir), modelBase, modelRef, opts)
 			if err != nil {
 				return err
 			}
@@ -208,13 +211,13 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("parse scene %s: %w", inPath, err)
 			}
 			// Measure world bounds when the scene can be built so auto-framing matches its geometry.
-			if sc, _, loadErr := scene.Load(inPath, scene.LoadOptions{SkipAutoLightmaps: true}); loadErr == nil && sc != nil && sc.Built != nil {
-				if bounds, ok, _ := scene.SubjectBounds(sc.Built, ""); ok {
+			if sc, _, loadErr := sceneclothedit1.Load(inPath, scenecore2.LoadOptions{SkipAutoLightmaps: true}); loadErr == nil && sc != nil && sc.Built != nil {
+				if bounds, ok, _ := scenescatter.SubjectBounds(sc.Built, ""); ok {
 					b := bounds
 					opts.Bounds = &b
 				}
 			}
-			report, err = scene.ApplyCameraRig(doc, opts)
+			report, err = scenelighting.ApplyCameraRig(doc, opts)
 			if err != nil {
 				return err
 			}

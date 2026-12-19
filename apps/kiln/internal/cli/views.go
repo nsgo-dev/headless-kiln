@@ -16,7 +16,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // viewsCommand renders a Blender-style multi-angle orthographic + isometric turnaround sheet of a scene or target object.
@@ -77,7 +81,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output labelled sheet PNG `file` (default out/<scene name>-views.png)")
 	fs.StringVar(&dir, "dir", "", "optional `directory` to also save each individual <view>.png tile")
-	fs.StringVar(&viewsStr, "views", strings.Join(scene.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
+	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
 	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
@@ -139,7 +143,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		var viewList []string
 		for _, raw := range strings.Split(viewsStr, ",") {
 			v := strings.ToLower(strings.TrimSpace(raw))
-			if !scene.ValidView(v) {
+			if !scenecore6.ValidView(v) {
 				return usagef("-views: unknown view %q (want front, back, right, left, top, bottom or iso)", v)
 			}
 			viewList = append(viewList, v)
@@ -184,13 +188,13 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
 		if studio {
-			defer scene.ApplyStudioLighting(in.sc.Built)()
+			defer scenecore8.ApplyStudioLighting(in.sc.Built)()
 		}
 		blank := blankRenders{lit: litShading(shading)}
 		doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, shading, studio)...)
@@ -201,7 +205,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			in.clip.Pose(t)
 		}
-		bounds, ok, err := scene.TargetBounds(in.sc.Built, target)
+		bounds, ok, err := scenecore8.TargetBounds(in.sc.Built, target)
 		if err != nil {
 			return usagef("-target: %v", err)
 		}
@@ -212,11 +216,11 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sess *renderanime.Session
 		if !fast {
 			if probes == "auto" {
-				var pOpts scene.ProbeBakeOptions
+				var pOpts scenelighting.ProbeBakeOptions
 				if a.probeBakeOpts != nil {
 					pOpts = *a.probeBakeOpts
 				}
-				doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+				doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(in.sc, pOpts)...)
 				diag.Sort(doc.Diagnostics)
 			}
 			opts := c.renderOptions()
@@ -239,7 +243,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		labels := make([]string, 0, len(viewList))
 		var terrainCache renderlookdev.TerrainTextureCache
 		for _, v := range viewList {
-			cam, err := scene.ViewCamera(bounds, v, aspect)
+			cam, err := scenecore7.ViewCamera(bounds, v, aspect)
 			if err != nil {
 				return err
 			}

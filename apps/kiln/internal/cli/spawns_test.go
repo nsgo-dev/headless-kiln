@@ -10,17 +10,17 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spawns"
 )
 
 func TestSpawnsCLIArenaGLB(t *testing.T) {
 	dir := t.TempDir()
-	sc, stats, err := scene.BuildArena(scene.ArenaSpec{Type: "courtyard", Radius: 20, Seed: 2})
+	sc, stats, err := scenebiome.BuildArena(scenebiome.ArenaSpec{Type: "courtyard", Radius: 20, Seed: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	arena, _, err := scene.ExportArenaGLB(sc, stats)
+	arena, _, err := scenebiome.ExportArenaGLB(sc, stats)
 	if err != nil {
 		t.Fatal(err)
 	}

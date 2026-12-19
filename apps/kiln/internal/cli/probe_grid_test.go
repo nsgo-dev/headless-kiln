@@ -3,11 +3,10 @@ package cli
 import (
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepyramid"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestProbesGridCLIExportAndDebugGLB(t *testing.T) {
@@ -45,7 +44,7 @@ func TestProbesGridCLIExportAndDebugGLB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", outJSON, err)
 	}
-	var exported scene.ProbeGridData
+	var exported scenepyramid.ProbeGridData
 	if err := json.Unmarshal(raw, &exported); err != nil {
 		t.Fatalf("unmarshal probes.json: %v", err)
 	}

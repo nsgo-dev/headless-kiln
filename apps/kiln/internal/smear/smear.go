@@ -12,8 +12,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Style is how a fast frame is drawn.
@@ -145,12 +149,12 @@ func Apply(b *scenemodel.Built, o Options) (Report, []scenemodel.GLBAnimation, e
 	if err := o.Validate(); err != nil {
 		return rep, nil, err
 	}
-	clips, _ := scene.ModelClips(b, o.FPS)
+	clips, _ := scenefbx.ModelClips(b, o.FPS)
 	clip, err := pickClip(clips, o.Clip)
 	if err != nil {
 		return rep, nil, err
 	}
-	dur, _ := scene.GLTFClipDuration(b, clip)
+	dur, _ := scenecore5.GLTFClipDuration(b, clip)
 	if dur <= 0 {
 		return rep, nil, fmt.Errorf("smear: clip %q has no duration", clip)
 	}
@@ -196,7 +200,7 @@ func Apply(b *scenemodel.Built, o Options) (Report, []scenemodel.GLBAnimation, e
 	return rep, playSmears(clips, clip, times, smeared, added), nil
 }
 
-func animations(clips []scene.ModelClip) []scenemodel.GLBAnimation {
+func animations(clips []scenefbx.ModelClip) []scenemodel.GLBAnimation {
 	out := make([]scenemodel.GLBAnimation, len(clips))
 	for i, mc := range clips {
 		out[i] = mc.Animation
@@ -205,7 +209,7 @@ func animations(clips []scene.ModelClip) []scenemodel.GLBAnimation {
 }
 
 // pickClip resolves name among the model's clips, or the only clip when name is empty.
-func pickClip(clips []scene.ModelClip, name string) (string, error) {
+func pickClip(clips []scenefbx.ModelClip, name string) (string, error) {
 	var names []string
 	for _, mc := range clips {
 		if !slices.Contains(names, mc.Animation.Name) {
@@ -401,7 +405,7 @@ func vertexMatrices(p *part, jms map[*scenemodel.Skin][]math3d.Mat4) func(v int)
 
 // sample poses b at every time and records each part's world positions, normals and inverse matrices.
 func sample(b *scenemodel.Built, clip string, times []float64, parts []*part) error {
-	restore := scene.SnapshotNodeLocals(b)
+	restore := scenecore5.SnapshotNodeLocals(b)
 	defer restore()
 	record := func(p *part, jms map[*scenemodel.Skin][]math3d.Mat4) ([]math3d.Vec3, []math3d.Vec3, []math3d.Mat3, error) {
 		mesh := p.d.Parts[p.pi].Mesh
@@ -431,7 +435,7 @@ func sample(b *scenemodel.Built, clip string, times []float64, parts []*part) er
 		}
 	}
 	for _, t := range times {
-		if _, err := scene.PoseGLTFClip(b, clip, t); err != nil {
+		if _, err := scenecore5.PoseGLTFClip(b, clip, t); err != nil {
 			return fmt.Errorf("smear: %w", err)
 		}
 		jms := map[*scenemodel.Skin][]math3d.Mat4{}
@@ -804,7 +808,7 @@ func appendTargets(d *scenemodel.Drawable, news [][]scenemodel.MorphTarget) erro
 }
 
 // playSmears returns the clips with clip resampled on its keys and the frame times, its weights on each of drawables turning the smear target of a frame fully on at that frame, and the other clips' weights of those drawables padded with zeros.
-func playSmears(clips []scene.ModelClip, clip string, times []float64, smeared []int, drawables []*scenemodel.Drawable) []scenemodel.GLBAnimation {
+func playSmears(clips []scenefbx.ModelClip, clip string, times []float64, smeared []int, drawables []*scenemodel.Drawable) []scenemodel.GLBAnimation {
 	slot := make([]int, len(times))
 	for i := range slot {
 		slot[i] = -1

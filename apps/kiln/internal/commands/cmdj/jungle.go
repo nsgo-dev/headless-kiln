@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // jungleCommand generates procedural Mesoamerican jungle temple, overgrown ziggurat, and ancient relic prop assets.
@@ -23,24 +25,24 @@ var JungleCommand = &clikit.Command{
 
 type jnglResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	Output      string    `json:"output"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Output      string         `json:"output"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func jnglDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func jnglDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultJungleType,
-		fmt.Sprintf("jungle temple `preset`: %s", strings.Join(scene.JungleTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultJungleStyle,
-		fmt.Sprintf("atmospheric material `style`: %s", strings.Join(scene.JungleStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenevertex.DefaultJungleType,
+		fmt.Sprintf("jungle temple `preset`: %s", strings.Join(scenevertex.JungleTypes(), ", ")))
+	fs.StringVar(&style, "style", scenevertex.DefaultJungleStyle,
+		fmt.Sprintf("atmospheric material `style`: %s", strings.Join(scenevertex.JungleStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` path with jungle canopy sky and temple brazier lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultJungleSeed,
+	fs.Int64Var(&seed, "seed", scenevertex.DefaultJungleSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -93,7 +95,7 @@ func jnglDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.JungleOptions{
+		opts := scenevertex.JungleOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -101,11 +103,11 @@ func jnglDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, jnglRep, err := scene.BuildJungle(opts)
+		built, jnglRep, err := scenevertex.BuildJungle(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expRep, err := scene.ExportGLB(built, nil)
+		glbBytes, expRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -125,7 +127,7 @@ func jnglDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildJungleSceneYAML(filepath.ToSlash(relGLB), jnglRep)
+			sceneYAML, err := scenevertex.BuildJungleSceneYAML(filepath.ToSlash(relGLB), jnglRep)
 			if err != nil {
 				return err
 			}

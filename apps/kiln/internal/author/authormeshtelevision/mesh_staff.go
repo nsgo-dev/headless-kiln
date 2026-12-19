@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshStaffStyle selects one of the procedural fantasy caster staff or scepter archetypes.
@@ -95,7 +97,7 @@ type MeshStaffReport struct {
 	Vertices  int            `json:"vertices"`
 	Triangles int            `json:"triangles"`
 	Materials []string       `json:"materials"`
-	Bounds    scene.Box      `json:"bounds"`
+	Bounds    scenecore4.Box `json:"bounds"`
 	MinY      float64        `json:"minY"`
 	MaxY      float64        `json:"maxY"`
 }
@@ -1226,7 +1228,7 @@ func BuildMeshStaff(opts MeshStaffOptions) (*scenemodel.Built, MeshStaffReport, 
 		},
 	}
 
-	bounds := scene.Box{
+	bounds := scenecore4.Box{
 		Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 		Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 	}
@@ -1300,7 +1302,7 @@ func BuildMeshStaff(opts MeshStaffOptions) (*scenemodel.Built, MeshStaffReport, 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshStaffReport{
 		Style:     cfg.style,
@@ -1328,7 +1330,7 @@ func WriteMeshStaffGLB(outPath string, opts MeshStaffOptions) (MeshStaffReport, 
 	if err != nil {
 		return MeshStaffReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshStaffReport{}, fmt.Errorf("meshstaff: export GLB: %w", err)
 	}

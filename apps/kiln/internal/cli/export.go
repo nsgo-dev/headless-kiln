@@ -18,7 +18,22 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportfbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 )
 
 // exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or an Alembic .abc geometry cache.
@@ -47,11 +62,11 @@ type exportResult struct {
 	// DeformOnly reports the bones -deform-only stripped.
 	DeformOnly *animconstraints.DeformOnlyReport `json:"deformOnly,omitempty"`
 	// Quantize reports the accessors -quantize rewrote.
-	Quantize *scene.QuantizeReport `json:"quantize,omitempty"`
+	Quantize *scenecore2.QuantizeReport `json:"quantize,omitempty"`
 	// QuantizeAnim reports the animation outputs -quantize-anim rewrote.
-	QuantizeAnim *scene.AnimQuantizeReport `json:"quantizeAnim,omitempty"`
+	QuantizeAnim *scenecore2.AnimQuantizeReport `json:"quantizeAnim,omitempty"`
 	// Meshopt reports the buffer views -meshopt or -meshopt-khr compressed.
-	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
+	Meshopt *scenecore2.MeshoptReport `json:"meshopt,omitempty"`
 	// Cameras names the cutscene cameras -cameras wrote.
 	Cameras []string `json:"cameras,omitempty"`
 	// Sequence is what -sequence wrote.
@@ -61,7 +76,7 @@ type exportResult struct {
 	// Alembic is what an .abc output sampled.
 	Alembic *authorbuild.AlembicExportReport `json:"alembic,omitempty"`
 	// Map is what a .map output wrote.
-	Map *scene.MapExportReport `json:"map,omitempty"`
+	Map *scenepagoda.MapExportReport `json:"map,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -180,8 +195,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
 	fs.StringVar(&focusOn, "focus-target", "", "-cameras or -sequence: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
 	fs.StringVar(&seqFor, "sequence", "", "also write the -anim cutscene beside a .glb or .fbx as an engine cinematic of its cameras (transform, lens and focus keyed at -fps), camera cuts, the objects its tracks drive and its signal markers: `godot` (<stem>.sequence.tscn, a scene with an AnimationPlayer), unity (<stem>.sequence.anim, an AnimationClip, with .unity.json and an editor script building it) or unreal (<stem>.sequence.unreal.json and the .py that builds a Level Sequence)")
-	fs.StringVar(&usdMat, "usd-material", scene.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
-	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(scene.MtlxShaders, " or "))
+	fs.StringVar(&usdMat, "usd-material", sceneexportmtlx.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
+	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
 	fs.BoolVar(&usdVars, "usd-variants", false, "write the KHR_materials_variants of the scene's .glb and .gltf models into a .usda or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, <node>_LOD<n> nodes or MSFT_lod alternates, as the lod variant set")
 	fs.StringVar(&usdLayers, "usd-layers", "", "comma-separated `parts` of a .usda or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way")
 	level.usdLayers = &usdLayers
@@ -292,7 +307,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := axes.check(format); err != nil {
 			return err
 		}
-		if deformOnly && !scene.FormatKeepsSkins(format) {
+		if deformOnly && !sceneexportmesh.FormatKeepsSkins(format) {
 			return usagef("-deform-only needs a .glb, .fbx, .usda or .usdz output, which keep skins, not .%s", format)
 		}
 		if quantize && format != "glb" {
@@ -307,7 +322,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if (meshoptEXT || meshoptKHR) && format != "glb" {
 			return usagef("-meshopt and -meshopt-khr need .glb output, not .%s", format)
 		}
-		if !scene.FormatKeepsSkins(format) && len(animList.items) > 1 {
+		if !sceneexportmesh.FormatKeepsSkins(format) && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
 		}
 		if cameras && format != "fbx" && !isUSD(format) {
@@ -330,17 +345,17 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		for _, p := range layers {
-			if !slices.Contains(scene.USDLayerParts, p) {
-				return usagef("-usd-layers %q: want %s, or placements with -level usd", p, strings.Join(scene.USDLayerParts, ", "))
+			if !slices.Contains(sceneexportusd.USDLayerParts, p) {
+				return usagef("-usd-layers %q: want %s, or placements with -level usd", p, strings.Join(sceneexportusd.USDLayerParts, ", "))
 			}
 		}
-		if !slices.Contains(scene.USDMaterialModes, usdMat) {
-			return usagef("-usd-material must be %s, got %q", strings.Join(scene.USDMaterialModes, ", "), usdMat)
+		if !slices.Contains(sceneexportmtlx.USDMaterialModes, usdMat) {
+			return usagef("-usd-material must be %s, got %q", strings.Join(sceneexportmtlx.USDMaterialModes, ", "), usdMat)
 		}
-		if !slices.Contains(scene.MtlxShaders, mtlxShader) {
-			return usagef("-mtlx-shader must be %s, got %q", strings.Join(scene.MtlxShaders, " or "), mtlxShader)
+		if !slices.Contains(sceneexportmtlx.MtlxShaders, mtlxShader) {
+			return usagef("-mtlx-shader must be %s, got %q", strings.Join(sceneexportmtlx.MtlxShaders, " or "), mtlxShader)
 		}
-		if set["mtlx-shader"] && usdMat == scene.USDMaterialPreview {
+		if set["mtlx-shader"] && usdMat == sceneexportmtlx.USDMaterialPreview {
 			return usagef("-mtlx-shader needs -usd-material materialx or both")
 		}
 		if set["clip"] && (set["t"] || set["frame"]) {
@@ -385,7 +400,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			comp = &usdCompositionInput{}
 		}
 		sc, ds, err := loadExportScene(scenePath, comp)
-		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+		if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 			return err
 		}
 		if err != nil && !diag.HasErrors(ds) {
@@ -407,12 +422,12 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(ds) || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		restoreVis, err := scene.ApplyVisibility(sc.Built, onlyIDs, nil)
+		restoreVis, err := scenecore6.ApplyVisibility(sc.Built, onlyIDs, nil)
 		if err != nil {
 			return usagef("-only: %v", strings.TrimPrefix(err.Error(), "-isolate: "))
 		}
 		defer restoreVis()
-		defer scene.IsolateCameras(sc.Built, onlyIDs)()
+		defer scenecore5.IsolateCameras(sc.Built, onlyIDs)()
 
 		type loadedClip struct {
 			name string
@@ -442,7 +457,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			clips = append(clips, loadedClip{name: clipName, file: spec.file, clip: clip})
 		}
 		// exportCams are the cutscene cameras -cameras writes, each keyed in its clip.
-		var exportCams []scene.ExportCamera
+		var exportCams []scenecore.ExportCamera
 		if cameras {
 			for _, lc := range clips {
 				lens, err := animimport.ReadLens(lc.file)
@@ -509,7 +524,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		posed := set["t"] || set["frame"]
 		// sampleClips samples the -anim cutscenes and, with -model-clips keep, the models' own clips into glTF clips, reporting what they drop.
 		sampleClips := func() ([]scenemodel.GLBAnimation, error) {
@@ -540,7 +555,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.FPS = fps
 			}
 			if !posed && clipMode == "keep" {
-				modelClips, drops := scene.ModelClips(sc.Built, fps)
+				modelClips, drops := scenefbx.ModelClips(sc.Built, fps)
 				for _, dr := range drops {
 					doc.Diagnostics = append(doc.Diagnostics, animDropped(scenePath, dr.Object, dr.Clip, dr.What))
 				}
@@ -561,7 +576,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// stripped applies -deform-only to an .fbx or USD output by way of the .glb it strips: the export of the scene with anims, read back as a model with the clips that are left.
 		stripped := func(anims []scenemodel.GLBAnimation) (*scenemodel.Built, []scenemodel.GLBAnimation, error) {
-			glb, _, err := scene.ExportGLB(sc.Built, anims)
+			glb, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 			if err != nil {
 				return nil, nil, fmt.Errorf("export: %w", err)
 			}
@@ -578,14 +593,14 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return nil, nil, fmt.Errorf("export -deform-only: %w", err)
 			}
 			var left []scenemodel.GLBAnimation
-			modelClips, _ := scene.ModelClips(rsc.Built, fps)
+			modelClips, _ := scenefbx.ModelClips(rsc.Built, fps)
 			for _, mc := range modelClips {
 				left = append(left, mc.Animation)
 			}
 			return rsc.Built, left, nil
 		}
 		// built is the scene the .fbx and USD encoders write, and materials names its materials: -deform-only's read-back .glb keeps the names only in the file.
-		built, materials := sc.Built, scene.MaterialNames(sc)
+		built, materials := sc.Built, sceneobject.MaterialNames(sc)
 		// written are the clips the .glb or .fbx holds, whose events -events-sidecar writes.
 		var written []scenemodel.GLBAnimation
 		// analysed is the .glb -import-sidecar reads the clips' loops and root motion from: the output before its storage passes, or for a .fbx the same scene and clips as a .glb.
@@ -624,12 +639,12 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				doc.Animations = len(anims)
 				written = anims
-				opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Cameras: exportCams})
-				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(built, anims, opts); err != nil {
+				opts := axes.set(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Cameras: exportCams})
+				if outBytes, sidecars, doc.Triangles, err = sceneexportcamera.EncodeFBX(built, anims, opts); err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
 				if len(importEngines) > 0 {
-					if analysed, _, err = scene.ExportGLB(built, anims); err != nil {
+					if analysed, _, err = sceneexportglb.ExportGLB(built, anims); err != nil {
 						return fmt.Errorf("export -import-sidecar: %w", err)
 					}
 				}
@@ -637,7 +652,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				break
 			}
 			var report scenemodel.ExportReport
-			outBytes, report, err = scene.ExportGLB(sc.Built, anims)
+			outBytes, report, err = sceneexportglb.ExportGLB(sc.Built, anims)
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
@@ -658,22 +673,22 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("export: %w", err)
 			}
 			if quantize {
-				var qrep scene.QuantizeReport
-				if outBytes, qrep, err = scene.QuantizeGLB(outBytes); err != nil {
+				var qrep scenecore2.QuantizeReport
+				if outBytes, qrep, err = scenecore8.QuantizeGLB(outBytes); err != nil {
 					return fmt.Errorf("export -quantize: %w", err)
 				}
 				doc.Quantize = &qrep
 			}
 			if quantAnim {
-				var qrep scene.AnimQuantizeReport
-				if outBytes, qrep, err = scene.QuantizeAnimationGLB(outBytes); err != nil {
+				var qrep scenecore2.AnimQuantizeReport
+				if outBytes, qrep, err = scenecore8.QuantizeAnimationGLB(outBytes); err != nil {
 					return fmt.Errorf("export -quantize-anim: %w", err)
 				}
 				doc.QuantizeAnim = &qrep
 			}
 			if meshoptEXT || meshoptKHR {
-				var mrep scene.MeshoptReport
-				if outBytes, mrep, err = scene.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
+				var mrep scenecore2.MeshoptReport
+				if outBytes, mrep, err = scenecore6.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
 				doc.Meshopt = &mrep
@@ -683,10 +698,10 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			written = anims
 			doc.Animations = report.Animations
-			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
+			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scenecore5.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
 		default:
-			opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), Cameras: exportCams})
+			opts := axes.set(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), Cameras: exportCams})
 			if isUSD(format) {
 				opts.USDMaterial, opts.MtlxShader = usdMat, mtlxShader
 				opts.USDLayers = layers
@@ -783,7 +798,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if eventsFor != "" {
-			rate := scene.FBXFrameRate(written)
+			rate := sceneexportfbx.FBXFrameRate(written)
 			if rate == 0 {
 				rate = float64(fps)
 			}
@@ -802,7 +817,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Sequence = rep
 		}
 		if len(importEngines) > 0 {
-			rate := scene.FBXFrameRate(written)
+			rate := sceneexportfbx.FBXFrameRate(written)
 			if rate == 0 {
 				rate = float64(fps)
 			}
@@ -834,7 +849,7 @@ const exportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz, .ab
 func meshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {
 	fix := meshDropFix(format)
 	var ds []diag.Diagnostic
-	for _, dr := range scene.MeshFormatDrops(b, format) {
+	for _, dr := range sceneexportmesh.MeshFormatDrops(b, format) {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeExportAttributeDropped,
@@ -869,10 +884,10 @@ func animDropped(file, object, clip, what string) diag.Diagnostic {
 }
 
 // pointerDropped is the export-anim-dropped warning for each model clip whose KHR_animation_pointer channels the .glb leaves out. NSGo Game's exporter writes the pointers it is given as they are, against the exported file's indices, with LINEAR interpolation only and never for lights (https://github.com/nsgo-dev/nsgo-game/issues/4033), while the export renumbers and renames the materials, nodes and lights the model's channels point at, so Kiln does not pass them on.
-func pointerDropped(sc *scene.Scene, file string, onlyIDs []string) []diag.Diagnostic {
+func pointerDropped(sc *sceneclothedit1.Scene, file string, onlyIDs []string) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, id := range sc.PointerObjects() {
-		if !scene.WithinObjects(sc.Built, id, onlyIDs) {
+		if !scenecore5.WithinObjects(sc.Built, id, onlyIDs) {
 			continue
 		}
 		counts := map[string]int{}

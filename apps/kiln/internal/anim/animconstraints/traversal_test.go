@@ -14,12 +14,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // traversalRun is a traversal generated on the test rig with its plan and every key's local transforms.
 type traversalRun struct {
-	an     scene.GLBNodeAnimation
+	an     scenecore4.GLBNodeAnimation
 	rep    animcore.GaitReport
 	tv     *animbvh.Traversal
 	rp     *animclipedit.RigPose

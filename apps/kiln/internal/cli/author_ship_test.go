@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // TestLibraryBuildsWhatShips checks that the library builds a sculpt as kiln sculpt writes it, with the shipped .glb's triangles (the file's triangles budget), materials and baked textures, and that a library budget check of the sculpt and of an assembly holding it finds what kiln check -budget finds on the shipped files.
@@ -31,7 +31,7 @@ func TestLibraryBuildsWhatShips(t *testing.T) {
 		t.Fatal(err)
 	}
 	assembly := write("blob.assembly.yaml", "version: 1\nparts:\n  - {id: body, sculpt: blob.sculpt.yaml}\n  - {id: ring, cad: '"+filepath.ToSlash(buckle)+"', pos: [0.35, 0, 0]}\n")
-	budget, err := scene.BudgetPreset("mobile")
+	budget, err := sceneprop.BudgetPreset("mobile")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestLibraryBuildsWhatShips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("library build: %v", err)
 	}
-	want, got := scene.MeasureAsset(shipped), scene.MeasureAsset(built.Scene)
+	want, got := sceneprop.MeasureAsset(shipped), sceneprop.MeasureAsset(built.Scene)
 	if got.Triangles != want.Triangles || got.Materials != want.Materials || len(got.Textures) != len(want.Textures) || len(want.Textures) == 0 {
 		t.Errorf("library build has %d triangles, %d materials and %d textures, the shipped .glb %d, %d and %d", got.Triangles, got.Materials, len(got.Textures), want.Triangles, want.Materials, len(want.Textures))
 	}

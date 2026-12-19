@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var vehiclerigCommand = &command{
@@ -110,7 +110,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return errors.New(strings.TrimPrefix(err.Error(), "vehiclerig: "))
 		}
 		rep.VehicleRigReport = rig.VehicleRigReport
-		data, _, err := scene.ExportGLB(rig.Built, nil)
+		data, _, err := sceneexportglb.ExportGLB(rig.Built, nil)
 		if err != nil {
 			return err
 		}

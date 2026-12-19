@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // BudgetOptions configures optional game-asset budget checks in Check and CheckFS.
@@ -84,7 +84,7 @@ type CheckResult struct {
 
 func toAuthorCheckOptions(opts CheckOptions) (authorglb.CheckOptions, error) {
 	b := opts.Budget
-	limits := scene.BudgetOptions{
+	limits := sceneprop.BudgetOptions{
 		MaxTriangles: b.MaxTriangles, MaxMaterials: b.MaxMaterials, MaxBones: b.MaxBones, MaxVertices: b.MaxVertices, MaxDrawCalls: b.MaxDrawCalls,
 		MaxTextureSize: b.MaxTextureSize, MaxTextureMB: b.MaxTextureMB, MaxTexelSpread: b.MaxTexelSpread,
 		RequireUV: b.RequireUV, RequireWatertight: b.RequireWatertight, RequireGrounded: b.RequireGrounded, PBRRanges: b.PBRRanges,
@@ -92,10 +92,10 @@ func toAuthorCheckOptions(opts CheckOptions) (authorglb.CheckOptions, error) {
 	if limits.Invalid() {
 		return authorglb.CheckOptions{}, fmt.Errorf("kiln: budget limits must be non-negative")
 	}
-	var bOpts scene.BudgetOptions
+	var bOpts sceneprop.BudgetOptions
 	if p := strings.ToLower(strings.TrimSpace(b.Preset)); p != "" {
 		var err error
-		bOpts, err = scene.BudgetPreset(p)
+		bOpts, err = sceneprop.BudgetPreset(p)
 		if err != nil {
 			return authorglb.CheckOptions{}, fmt.Errorf("kiln: budget preset: %w", err)
 		}

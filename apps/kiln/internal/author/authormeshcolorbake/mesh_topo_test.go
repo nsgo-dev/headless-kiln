@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mtopoTestWeldedCube() render3d.Mesh {
@@ -309,7 +309,7 @@ func TestMeshTopoBuiltAttributesAndGLBRoundTrip(t *testing.T) {
 			}
 
 			// GLB round-trip & byte determinism.
-			glb1, _, err := scene.ExportGLB(b1, nil)
+			glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 			if err != nil {
 				t.Fatalf("ExportGLB 1: %v", err)
 			}
@@ -329,7 +329,7 @@ func TestMeshTopoBuiltAttributesAndGLBRoundTrip(t *testing.T) {
 			if rep1 != rep2 {
 				t.Fatalf("non-deterministic report: %+v != %+v", rep1, rep2)
 			}
-			glb2, _, err := scene.ExportGLB(b2, nil)
+			glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 			if err != nil {
 				t.Fatalf("ExportGLB 2: %v", err)
 			}

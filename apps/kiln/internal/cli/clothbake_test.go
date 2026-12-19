@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeClothBakeTestGLB(t *testing.T, path string, withVColorPins bool) {
@@ -89,7 +89,7 @@ func writeClothBakeTestGLB(t *testing.T, path string, withVColorPins bool) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeRemeshTestGLB(t *testing.T, path string, withColors bool) {
@@ -55,8 +55,8 @@ func writeRemeshTestGLB(t *testing.T, path string, withColors bool) {
 		}
 		part.VertexColors = cols
 	}
-	sc := scene.WrapSculptAsScene("cube", []scenemodel.Part{part})
-	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	sc := sceneclothedit2.WrapSculptAsScene("cube", []scenemodel.Part{part})
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}

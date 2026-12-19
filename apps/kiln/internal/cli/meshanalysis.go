@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var meshanalysisCommand = &command{
@@ -97,11 +98,11 @@ func manDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc := manResult{result: result{Version: jsonVersion, Command: "meshanalysis"}, MeshAnalysisReport: rep}
 		if out != "" {
-			bounds, ok := scene.RestWorldBounds(built)
+			bounds, ok := scenemesh.RestWorldBounds(built)
 			if !ok {
 				return fmt.Errorf("meshanalysis: %s has no visible geometry to preview", args[0])
 			}
-			cam := scene.OrbitCamera(bounds, float32(az), float32(el), 0, 40, float32(sz.W)/float32(sz.H))
+			cam := scenecore7.OrbitCamera(bounds, float32(az), float32(el), 0, 40, float32(sz.W)/float32(sz.H))
 			img, _ := renderlookdev.RenderTriangleHeat(built, cam, sz.W, sz.H, image.Rectangle{}, heat.Heat(show))
 			if err := mediaexr.WritePNG(out, img); err != nil {
 				return fmt.Errorf("meshanalysis: %w", err)

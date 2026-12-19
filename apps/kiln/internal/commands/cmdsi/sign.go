@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // signCommand generates procedural game signage, banners, billboards and wayfinding props.
@@ -24,26 +26,26 @@ var SignCommand = &clikit.Command{
 
 type signResult struct {
 	clikit.Result
-	Type               string     `json:"type"`
-	Text               string     `json:"text,omitempty"`
-	Icon               string     `json:"icon"`
-	Width              float64    `json:"width"`
-	Height             float64    `json:"height"`
-	Emissive           float64    `json:"emissive"`
-	Seed               int64      `json:"seed"`
-	File               string     `json:"file"`
-	Bytes              int        `json:"bytes"`
-	Meshes             int        `json:"meshes"`
-	Materials          []string   `json:"materials"`
-	Vertices           int        `json:"vertices"`
-	Triangles          int        `json:"triangles"`
-	Bounds             *scene.Box `json:"bounds"`
-	HasTangents        bool       `json:"hasTangents"`
-	HasDisplayTexture  bool       `json:"hasDisplayTexture"`
-	HasEmissiveTexture bool       `json:"hasEmissiveTexture"`
-	HasWindColors      bool       `json:"hasWindColors"`
-	TextureWidth       int        `json:"textureWidth"`
-	TextureHeight      int        `json:"textureHeight"`
+	Type               string          `json:"type"`
+	Text               string          `json:"text,omitempty"`
+	Icon               string          `json:"icon"`
+	Width              float64         `json:"width"`
+	Height             float64         `json:"height"`
+	Emissive           float64         `json:"emissive"`
+	Seed               int64           `json:"seed"`
+	File               string          `json:"file"`
+	Bytes              int             `json:"bytes"`
+	Meshes             int             `json:"meshes"`
+	Materials          []string        `json:"materials"`
+	Vertices           int             `json:"vertices"`
+	Triangles          int             `json:"triangles"`
+	Bounds             *scenecore4.Box `json:"bounds"`
+	HasTangents        bool            `json:"hasTangents"`
+	HasDisplayTexture  bool            `json:"hasDisplayTexture"`
+	HasEmissiveTexture bool            `json:"hasEmissiveTexture"`
+	HasWindColors      bool            `json:"hasWindColors"`
+	TextureWidth       int             `json:"textureWidth"`
+	TextureHeight      int             `json:"textureHeight"`
 }
 
 func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -60,7 +62,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&signType, "type", scene.SignTypeRoadSign, "sign `type`: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone")
+	fs.StringVar(&signType, "type", sceneprop.SignTypeRoadSign, "sign `type`: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone")
 	fs.StringVar(&text, "text", "", "display `text` rendered onto the sign face")
 	fs.StringVar(&icon, "icon", mediatrimsheet.SignIconNone, "emblem `icon`: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard")
 	fs.StringVar(&bgColor, "bg-color", "", "display background sRGB `#rrggbb` color (default per sign type)")
@@ -68,7 +70,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&emissive, "emissive", 0, "emissive `strength` for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset)")
 	fs.Float64Var(&width, "width", 0, "sign display `width` in meters (0 uses sign-type default)")
 	fs.Float64Var(&height, "height", 0, "sign display `height` in meters (0 uses sign-type default)")
-	fs.Int64Var(&seed, "seed", scene.DefaultSignSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultSignSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -90,7 +92,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 
-		spec := scene.SignSpec{
+		spec := sceneprop.SignSpec{
 			Type:             signType,
 			Text:             text,
 			Icon:             icon,
@@ -103,11 +105,11 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:             seed,
 		}
 
-		builtScene, stats, err := scene.BuildSign(spec)
+		builtScene, stats, err := sceneprop.BuildSign(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

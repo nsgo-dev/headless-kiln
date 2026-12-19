@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestShrineCLISingleAndJSON(t *testing.T) {
@@ -54,8 +54,8 @@ func TestShrineCLISingleAndJSON(t *testing.T) {
 
 func TestShrineCLIAllTypesAndAlignments(t *testing.T) {
 	dir := t.TempDir()
-	alignments := scene.ShrineAlignments()
-	for i, st := range scene.ShrineTypes() {
+	alignments := scenewaterbody.ShrineAlignments()
+	for i, st := range scenewaterbody.ShrineTypes() {
 		al := alignments[i%len(alignments)]
 		out := filepath.Join(dir, st+".glb")
 		var stdout, stderr bytes.Buffer

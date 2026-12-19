@@ -4,14 +4,13 @@ package wfc
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"math/bits"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // EmptyPiece names the cell holding no piece. A kit may not name a piece or tile so.
@@ -36,11 +35,11 @@ var dirStep = [6][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1},
 var Rotations = []int{0, 90, 180, 270}
 
 // connectorTolerance is how far, in metres, a connector may sit from its cell's face and still count as on it, and the step its position along the face is compared at.
-const connectorTolerance = scene.DefaultModularTolerance
+const connectorTolerance = scenevertex.DefaultModularTolerance
 
 // Kit is a modular kit: kit.json and the directory its piece files are named from.
 type Kit struct {
-	Manifest scene.ModularKitManifest
+	Manifest scenevertex.ModularKitManifest
 	// Dir is the directory holding kit.json.
 	Dir string
 }
@@ -59,7 +58,7 @@ func LoadKit(path string) (*Kit, error) {
 	if err != nil {
 		return nil, fmt.Errorf("wfc: kit: %w", err)
 	}
-	var m scene.ModularKitManifest
+	var m scenevertex.ModularKitManifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, fmt.Errorf("wfc: kit %s: %w", file, err)
 	}
@@ -139,7 +138,7 @@ func (k *Kit) validate() error {
 func (k *Kit) HasTiles() bool { return len(k.Manifest.Tiles) > 0 }
 
 func (k *Kit) tileIndex(name string) int {
-	return slices.IndexFunc(k.Manifest.Tiles, func(t scene.ModularKitTile) bool { return t.Tile == name })
+	return slices.IndexFunc(k.Manifest.Tiles, func(t scenevertex.ModularKitTile) bool { return t.Tile == name })
 }
 
 // PieceFile is the path of piece i's model.
@@ -148,7 +147,7 @@ func (k *Kit) PieceFile(i int) string {
 }
 
 func (k *Kit) pieceIndex(name string) int {
-	return slices.IndexFunc(k.Manifest.Pieces, func(p scene.ModularKitPieceManifest) bool { return p.Piece == name })
+	return slices.IndexFunc(k.Manifest.Pieces, func(p scenevertex.ModularKitPieceManifest) bool { return p.Piece == name })
 }
 
 // Variant is one thing a cell can hold: a kit tile or piece at a turn, or nothing.
@@ -286,7 +285,7 @@ func TileRules(k *Kit, o RuleOptions) (*Rules, error) {
 type socketed struct {
 	name    string
 	weight  float64
-	sockets []scene.ModularSnapConnector
+	sockets []scenevertex.ModularSnapConnector
 }
 
 func socketRules(k *Kit, source string, units []socketed, o RuleOptions) *Rules {
@@ -327,7 +326,7 @@ func socketRules(k *Kit, source string, units []socketed, o RuleOptions) *Rules 
 }
 
 // faceSockets lists, for each face of a cell whose connectors or sockets are conns, turned quarter quarter turns, the ones on it by type and position along the face, as one comparable string.
-func faceSockets(conns []scene.ModularSnapConnector, quarter int, grid, height float64) [6]string {
+func faceSockets(conns []scenevertex.ModularSnapConnector, quarter int, grid, height float64) [6]string {
 	var faces [6][]string
 	half := grid / 2
 	for _, c := range conns {

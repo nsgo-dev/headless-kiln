@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 func dynpaintRun(t *testing.T, args ...string) (int, string, string) {
@@ -141,7 +141,7 @@ func TestDynpaintCLIBrushNodeFromCanvasFile(t *testing.T) {
 			Translations: []math3d.Vec3{{X: -0.4}, {X: 0.4}},
 		}},
 	}}
-	data, err := scene.EncodeGLBFull(b, anims)
+	data, err := sceneexportglb.EncodeGLBFull(b, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestDynpaintCLIWavesMapsSheetAndMorphClip(t *testing.T) {
 	if names := sc.Built.Drawables[0].MorphTargetNames(); len(names) != 5 || names[0] != "waves-0001" {
 		t.Fatalf("morph targets %v", names)
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	found := false
 	for _, mc := range clips {
 		found = found || mc.Animation.Name == "dynpaint-waves"

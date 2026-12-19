@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // testGLB is a GLB of doc with an empty binary chunk.
@@ -89,19 +89,19 @@ func TestScoreFinestLevel(t *testing.T) {
 
 func TestScorePresetsBound(t *testing.T) {
 	targets := map[string]bool{}
-	for _, n := range scene.VRMPresetExpressions {
+	for _, n := range scenelod.VRMPresetExpressions {
 		targets[n] = true
 	}
-	if ps := presetsBound(targets, nil); !ps.Pass || ps.Bound != len(scene.VRMPresetExpressions) {
+	if ps := presetsBound(targets, nil); !ps.Pass || ps.Bound != len(scenelod.VRMPresetExpressions) {
 		t.Errorf("all shapes: %+v", ps)
 	}
 	preset := map[string]any{}
-	for _, n := range scene.VRMPresetExpressions[1:] {
+	for _, n := range scenelod.VRMPresetExpressions[1:] {
 		preset[n] = map[string]any{"morphTargetBinds": []any{map[string]any{"node": 0, "index": 0, "weight": 1}}}
 	}
 	vrm := testGLB(t, map[string]any{"extensions": map[string]any{"VRMC_vrm": map[string]any{"expressions": map[string]any{"preset": preset}}}})
 	ps := presetsBound(nil, vrm)
-	if ps.Pass || ps.Bound != len(scene.VRMPresetExpressions)-1 || len(ps.Missing) != 1 || ps.Missing[0] != scene.VRMPresetExpressions[0] {
+	if ps.Pass || ps.Bound != len(scenelod.VRMPresetExpressions)-1 || len(ps.Missing) != 1 || ps.Missing[0] != scenelod.VRMPresetExpressions[0] {
 		t.Errorf("one preset unbound: %+v", ps)
 	}
 }

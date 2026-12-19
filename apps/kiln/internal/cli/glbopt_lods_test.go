@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // glbLODLevels reads the LOD chains of the .glb at path: for every finest-level node, the triangles each of its levels draws, finest first, and under MSFT_lod its MSFT_screencoverage.
@@ -221,11 +222,11 @@ layers:
 		t.Fatal(err)
 	}
 	var anims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		anims = append(anims, mc.Animation)
 	}
-	want, _, err := scene.ExportGLB(sc.Built, anims)
+	want, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 	if err != nil {
 		t.Fatal(err)
 	}

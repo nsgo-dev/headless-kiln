@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestSewerCLIJSONAndScene(t *testing.T) {
@@ -83,9 +82,9 @@ func TestSewerCLIJSONAndScene(t *testing.T) {
 
 func TestSewerCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.SewerStyles()
-	waters := scene.SewerWaterModes()
-	for i, preset := range scene.SewerTypes() {
+	styles := scenetemple.SewerStyles()
+	waters := scenetemple.SewerWaterModes()
+	for i, preset := range scenetemple.SewerTypes() {
 		style := styles[i%len(styles)]
 		water := waters[i%len(waters)]
 		out := filepath.Join(dir, preset+".glb")

@@ -6,7 +6,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // sculptOptions are kiln sculpt's build settings, shared with the library (author.BuildSculpt) so both build a sculpt the same way.
@@ -19,7 +19,7 @@ type sculptBuild = authorbuild.SculptBuild
 func defaultSculptOptions() sculptOptions { return authorbuild.DefaultSculptOptions() }
 
 // assemblySculptOptions are the kiln sculpt settings a sculpt part builds with.
-func assemblySculptOptions(part scene.AssemblyPart) sculptOptions {
+func assemblySculptOptions(part sceneassembly.AssemblyPart) sculptOptions {
 	return authorbuild.AssemblySculptOptions(part)
 }
 

@@ -10,7 +10,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestMeshTrafficLightPresetsAndValidity(t *testing.T) {
@@ -78,7 +82,7 @@ func TestMeshTrafficLightPresetsAndValidity(t *testing.T) {
 			}
 
 			// Verify GLB round-trip.
-			glb, _, err := scene.ExportGLB(built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				t.Fatalf("preset %s ExportGLB: %v", preset, err)
 			}
@@ -201,11 +205,11 @@ func TestMeshTrafficLightDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run 2: %v", err)
 	}
-	g1, _, err := scene.ExportGLB(b1, nil)
+	g1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("export 1: %v", err)
 	}
-	g2, _, err := scene.ExportGLB(b2, nil)
+	g2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("export 2: %v", err)
 	}

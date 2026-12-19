@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 func TestPlanetariumCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestPlanetariumCLISingleJSONAndScene(t *testing.T) {
 
 func TestPlanetariumCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.PlanetariumStyles()
-	for i, preset := range scene.PlanetariumTypes() {
+	styles := scenepreflight.PlanetariumStyles()
+	for i, preset := range scenepreflight.PlanetariumTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

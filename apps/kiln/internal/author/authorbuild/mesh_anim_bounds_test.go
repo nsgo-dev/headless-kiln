@@ -10,7 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // abndPeak is the attack clip's peak key, between two 30 fps frames.
@@ -74,7 +75,7 @@ func abndArmGLB(t *testing.T) []byte {
 			{Node: body, Path: scenemodel.GLBPathWeights, Weights: [][]float32{{0}, {1}, {0}}},
 		}},
 	}
-	glb, err := scene.EncodeGLBFull(b, anims)
+	glb, err := sceneexportglb.EncodeGLBFull(b, anims)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -84,7 +85,7 @@ func abndArmGLB(t *testing.T) []byte {
 // abndPosedBox is the box around every vertex of b posed by clip at each of times, in model space.
 func abndPosedBox(t *testing.T, b *scenemodel.Built, clip string, times []float64) animBoxAcc {
 	t.Helper()
-	p, err := scene.NewClipPoser(b, clip)
+	p, err := sceneclothproxy.NewClipPoser(b, clip)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestComputeAnimBoundsHoldsEveryPose(t *testing.T) {
 	mcacheNear(t, "bind max", rep.Bind.Max, [3]float64{0.1, 2, 0}, 1e-6)
 
 	for _, c := range rep.Clips {
-		p, err := scene.NewClipPoser(b, c.Name)
+		p, err := sceneclothproxy.NewClipPoser(b, c.Name)
 		if err != nil {
 			t.Fatal(err)
 		}

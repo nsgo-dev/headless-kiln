@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebarbershopgen"
 )
 
 func TestBarbershopCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestBarbershopCLISingleJSONAndScene(t *testing.T) {
 
 func TestBarbershopCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BarbershopStyles()
-	for i, preset := range scene.BarbershopTypes() {
+	styles := scenebarbershopgen.BarbershopStyles()
+	for i, preset := range scenebarbershopgen.BarbershopTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

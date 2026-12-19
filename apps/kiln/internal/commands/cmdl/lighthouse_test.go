@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 )
 
 func TestLighthouseCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestLighthouseCLISingleJSONAndScene(t *testing.T) {
 
 func TestLighthouseCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.LighthouseStyles()
-	for i, preset := range scene.LighthouseTypes() {
+	styles := scenemarina.LighthouseStyles()
+	for i, preset := range scenemarina.LighthouseTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

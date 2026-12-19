@@ -12,7 +12,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenemask"
 )
 
 var maskCommand = &command{
@@ -27,12 +29,12 @@ type maskResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	scene.MaskModifierReport
+	scenemask.MaskModifierReport
 }
 
 func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		spec   scene.MaskModifierSpec
+		spec   scenemask.MaskModifierSpec
 		bones  string
 		bits   string
 		out    string
@@ -72,7 +74,7 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 				spec.Bits = append(spec.Bits, n)
 			}
 		}
-		if err := scene.ValidateMaskModifierSpec(spec); err != nil {
+		if err := scenemask.ValidateMaskModifierSpec(spec); err != nil {
 			return usagef("mask: %s", strings.NewReplacer("attribute", "attribute", "Attribute", "Attribute", "group", "-group", "bones", "-bones", "children", "-children", "threshold", "-threshold", "attr", "-attr", "bit", "-bit").Replace(err.Error()))
 		}
 
@@ -113,12 +115,12 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// The clips are read before the mask, while every part still has its vertices; they animate nodes and joints, which the mask leaves alone.
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(inScene.Built, 30)
+		clips, _ := scenefbx.ModelClips(inScene.Built, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
 
-		rep, err := scene.ApplyMaskModifier(inScene.Built, spec)
+		rep, err := scenemask.ApplyMaskModifier(inScene.Built, spec)
 		doc.MaskModifierReport = rep
 		if err != nil {
 			doc.Error = err.Error()
@@ -129,7 +131,7 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		data, _, err := scene.ExportGLB(inScene.Built, anims)
+		data, _, err := sceneexportglb.ExportGLB(inScene.Built, anims)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)

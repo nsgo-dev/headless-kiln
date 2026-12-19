@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MaterialCategory groups calibrated PBR presets by physical class.
@@ -495,7 +495,7 @@ func ResolveMaterialPreset(preset MaterialPreset, adj MaterialAdjustOptions) (sc
 
 	r, g, b, a := preset.BaseColor[0], preset.BaseColor[1], preset.BaseColor[2], preset.BaseColor[3]
 	if strings.TrimSpace(adj.Tint) != "" {
-		tr, tg, tb, ta, hasA, err := scene.ParseHexColorRGBA(adj.Tint)
+		tr, tg, tb, ta, hasA, err := scenelod.ParseHexColorRGBA(adj.Tint)
 		if err != nil {
 			return scenemodel.Material{}, fmt.Errorf("tint: %w", err)
 		}
@@ -507,7 +507,7 @@ func ResolveMaterialPreset(preset MaterialPreset, adj MaterialAdjustOptions) (sc
 		}
 	}
 
-	alphaMode, err := scene.ParseAlphaMode(preset.AlphaMode)
+	alphaMode, err := scenelod.ParseAlphaMode(preset.AlphaMode)
 	if err != nil {
 		return scenemodel.Material{}, err
 	}

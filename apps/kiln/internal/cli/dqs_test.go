@@ -4,13 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func dqsRun(t *testing.T, args ...string) (int, string, string) {
@@ -106,7 +105,7 @@ func TestDQSCLIClipBake(t *testing.T) {
 			t.Fatalf("exit=%d stderr=%s stdout=%s", code, e, o)
 		}
 		_, want := correctivePositions(t, static)
-		if _, err := scene.PoseGLTFClip(sc.Built, "twist", tm); err != nil {
+		if _, err := scenecore5.PoseGLTFClip(sc.Built, "twist", tm); err != nil {
 			t.Fatal(err)
 		}
 		w := make([]float32, 5)

@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
 )
 
 func TestBakeryCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +74,9 @@ func TestBakeryCLIDeterminismAndJSON(t *testing.T) {
 
 func TestBakeryCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BakeryStyles()
+	styles := scenefloristry.BakeryStyles()
 
-	for i, preset := range scene.BakeryTypes() {
+	for i, preset := range scenefloristry.BakeryTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

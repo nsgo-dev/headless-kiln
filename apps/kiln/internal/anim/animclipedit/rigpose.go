@@ -4,7 +4,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // rigPose holds what the clip generator and the clip edits need of a rig: its parents, an order that visits every parent before its children, and its rest local and model-space transforms.
@@ -65,13 +66,13 @@ func (p *RigPose) ParentG(g []math3d.Transform, j int) math3d.Transform {
 }
 
 // animation writes c as a LINEAR glTF animation named name: a rotation, translation or scale channel for each joint whose local value leaves its rest value in some key, with each rotation kept in the hemisphere of the key before it so interpolation takes the short way.
-func (p *RigPose) Animation(name string, c animcore.SampledClip) scene.GLBNodeAnimation {
-	an := scene.GLBNodeAnimation{Name: name}
+func (p *RigPose) Animation(name string, c animcore.SampledClip) scenecore4.GLBNodeAnimation {
+	an := scenecore4.GLBNodeAnimation{Name: name}
 	for _, t := range c.Times {
 		an.Times = append(an.Times, float32(t))
 	}
 	const eps = 1e-6
-	var trans, scales []scene.GLBNodeChannel
+	var trans, scales []scenecore2.GLBNodeChannel
 	for j := range p.RestLocal {
 		rest := p.RestLocal[j]
 		var rot, pos, scl bool
@@ -81,7 +82,7 @@ func (p *RigPose) Animation(name string, c animcore.SampledClip) scene.GLBNodeAn
 			scl = scl || !f[j].Scale.ApproxEqual(rest.Scale, eps)
 		}
 		if rot {
-			ch := scene.GLBNodeChannel{Node: j, Path: "rotation"}
+			ch := scenecore2.GLBNodeChannel{Node: j, Path: "rotation"}
 			var prev math3d.Quat
 			for k, f := range c.Frames {
 				q := f[j].Rot.Norm()
@@ -94,14 +95,14 @@ func (p *RigPose) Animation(name string, c animcore.SampledClip) scene.GLBNodeAn
 			an.Channels = append(an.Channels, ch)
 		}
 		if pos {
-			ch := scene.GLBNodeChannel{Node: j, Path: "translation"}
+			ch := scenecore2.GLBNodeChannel{Node: j, Path: "translation"}
 			for _, f := range c.Frames {
 				ch.Values = append(ch.Values, f[j].Pos.X, f[j].Pos.Y, f[j].Pos.Z)
 			}
 			trans = append(trans, ch)
 		}
 		if scl {
-			ch := scene.GLBNodeChannel{Node: j, Path: "scale"}
+			ch := scenecore2.GLBNodeChannel{Node: j, Path: "scale"}
 			for _, f := range c.Frames {
 				ch.Values = append(ch.Values, f[j].Scale.X, f[j].Scale.Y, f[j].Scale.Z)
 			}

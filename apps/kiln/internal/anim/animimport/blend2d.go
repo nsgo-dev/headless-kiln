@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Clip event editor and 2D locomotion blend-space CLI operation names.
@@ -180,7 +181,7 @@ func ParseBlend2DInputs(s string) ([]Blend2DInput, error) {
 }
 
 // EditClipEvents inspects or edits gameplay events on a named glTF animation clip, optionally detecting left/right footstep plant onsets automatically.
-func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnimation, ClipEventsReport, error) {
+func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scenecore4.GLBNodeAnimation, ClipEventsReport, error) {
 	fps := o.FPS
 	if fps == 0 {
 		fps = 30
@@ -190,7 +191,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 		AutoFootsteps: o.AutoFootsteps,
 		Events:        []animcore.GaitEvent{},
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if fps < 1 || fps > 240 {
 		return none, rep, fmt.Errorf("clip events: fps must be between 1 and 240, got %d", fps)
 	}
@@ -219,9 +220,9 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 	rep.BeforeCount = len(srcClip.Events)
 
 	if o.ReadOnly {
-		events := make([]scene.GLBClipEvent, 0, len(srcClip.Events))
+		events := make([]scenecore2.GLBClipEvent, 0, len(srcClip.Events))
 		for _, ev := range srcClip.Events {
-			events = append(events, scene.GLBClipEvent{
+			events = append(events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(float64(ev.Time))),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -245,7 +246,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 		}
 	}
 
-	var events []scene.GLBClipEvent
+	var events []scenecore2.GLBClipEvent
 	var removed, added int
 	if o.Clear {
 		removed = len(srcClip.Events)
@@ -257,7 +258,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 			}
 			t := float64(ev.Time) + o.Shift
 			t = min(dur, max(0, t))
-			events = append(events, scene.GLBClipEvent{
+			events = append(events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(t)),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -290,7 +291,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 			return none, rep, errors.New("clip events: added event name must not be empty")
 		}
 		t := min(dur, max(0, spec.Time))
-		events = append(events, scene.GLBClipEvent{
+		events = append(events, scenecore2.GLBClipEvent{
 			Time:    float32(animcore.R6(t)),
 			Name:    strings.TrimSpace(spec.Name),
 			Payload: spec.Payload,
@@ -306,7 +307,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 	rep.Shifted = animcore.R6(o.Shift)
 	rep.Events = toGaitEvents(events)
 	if o.KeepKeys {
-		return scene.GLBNodeAnimation{Name: o.Clip, Events: events}, rep, nil
+		return scenecore4.GLBNodeAnimation{Name: o.Clip, Events: events}, rep, nil
 	}
 
 	rig, err := anim3d.NewRigAllSkins(doc)
@@ -327,7 +328,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 }
 
 // clipEventFootsteps detects footstep events with the contact detector on the named feet, or with DetectFootsteps on the rig's feet when none are named.
-func clipEventFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap, feet []string) ([]scene.GLBClipEvent, string, string, error) {
+func clipEventFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap, feet []string) ([]scenecore2.GLBClipEvent, string, string, error) {
 	if len(feet) == 0 {
 		return DetectFootsteps(doc, ai, fps, bm)
 	}
@@ -335,7 +336,7 @@ func clipEventFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap, fee
 	if err != nil {
 		return nil, "", "", err
 	}
-	var events []scene.GLBClipEvent
+	var events []scenecore2.GLBClipEvent
 	var left, right string
 	for _, c := range contacts {
 		switch c.Marker {
@@ -345,7 +346,7 @@ func clipEventFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap, fee
 			right = c.Foot
 		}
 		if c.Onset {
-			events = append(events, scene.GLBClipEvent{Time: float32(c.Start), Name: c.Marker})
+			events = append(events, scenecore2.GLBClipEvent{Time: float32(c.Start), Name: c.Marker})
 		}
 	}
 	animcore.SortGLBClipEvents(events)
@@ -353,7 +354,7 @@ func clipEventFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap, fee
 }
 
 // DetectFootsteps samples animation ai and detects left/right foot plant onset moments from world foot height and speed minima.
-func DetectFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap) ([]scene.GLBClipEvent, string, string, error) {
+func DetectFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap) ([]scenecore2.GLBClipEvent, string, string, error) {
 	if ai < 0 || ai >= len(doc.Animations) {
 		return nil, "", "", fmt.Errorf("animation index %d out of range", ai)
 	}
@@ -397,12 +398,12 @@ func DetectFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap) ([]sce
 	leftTimes := detectSingleFootPlants(leftPos, leftVel, times, legScale)
 	rightTimes := detectSingleFootPlants(rightPos, rightVel, times, legScale)
 
-	events := make([]scene.GLBClipEvent, 0, len(leftTimes)+len(rightTimes))
+	events := make([]scenecore2.GLBClipEvent, 0, len(leftTimes)+len(rightTimes))
 	for _, t := range leftTimes {
-		events = append(events, scene.GLBClipEvent{Time: float32(animcore.R6(t)), Name: "footstep_l"})
+		events = append(events, scenecore2.GLBClipEvent{Time: float32(animcore.R6(t)), Name: "footstep_l"})
 	}
 	for _, t := range rightTimes {
-		events = append(events, scene.GLBClipEvent{Time: float32(animcore.R6(t)), Name: "footstep_r"})
+		events = append(events, scenecore2.GLBClipEvent{Time: float32(animcore.R6(t)), Name: "footstep_r"})
 	}
 	animcore.SortGLBClipEvents(events)
 	return events, mj.Rig.BoneName(mj.LeftFoot), mj.Rig.BoneName(mj.RightFoot), nil
@@ -491,13 +492,13 @@ func detectSingleFootPlants(pos, vel []math3d.Vec3, times []float64, legScale fl
 }
 
 // BlendClips2D synthesizes a new glTF animation clip by multi-clip weighted blending of 2-4 input clips on normalized phase u in [0, 1].
-func BlendClips2D(doc *gltf.Document, o Blend2DOptions) (scene.GLBNodeAnimation, Blend2DReport, error) {
+func BlendClips2D(doc *gltf.Document, o Blend2DOptions) (scenecore4.GLBNodeAnimation, Blend2DReport, error) {
 	fps := o.FPS
 	if fps == 0 {
 		fps = 30
 	}
 	var rep Blend2DReport
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if fps < 1 || fps > 240 {
 		return none, rep, fmt.Errorf("clip blend2d: fps must be between 1 and 240, got %d", fps)
 	}
@@ -733,7 +734,7 @@ func weightedAvgQuatMarkley(qs []math3d.Quat, weights []float64) math3d.Quat {
 	return res
 }
 
-func blend2DMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, indices []int, weights, durs, times []float64, dur float64) {
+func blend2DMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, indices []int, weights, durs, times []float64, dur float64) {
 	var nodes []int
 	for _, ai := range indices {
 		for _, ch := range doc.Animations[ai].Channels {
@@ -748,7 +749,7 @@ func blend2DMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, indices []in
 		if width == 0 {
 			continue
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
 		acc := make([]float64, width)
 		var sample []float32
 		for _, t := range times {
@@ -776,7 +777,7 @@ func blend2DMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, indices []in
 	}
 }
 
-func copyClipMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, dur float64) {
+func copyClipMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, dur float64) {
 	anim := &doc.Animations[ai]
 	var nodes []int
 	for _, ch := range anim.Channels {
@@ -790,7 +791,7 @@ func copyClipMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, tim
 		if width == 0 {
 			continue
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
 		var sample []float32
 		for _, t := range times {
 			var ok bool
@@ -804,7 +805,7 @@ func copyClipMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, tim
 	}
 }
 
-func mergeScaledBlendEvents(clips []*anim3d.Clip, weights, durs []float64, dur float64) []scene.GLBClipEvent {
+func mergeScaledBlendEvents(clips []*anim3d.Clip, weights, durs []float64, dur float64) []scenecore2.GLBClipEvent {
 	type weightedEvent struct {
 		time    float64
 		weight  float64
@@ -840,7 +841,7 @@ func mergeScaledBlendEvents(clips []*anim3d.Clip, weights, durs []float64, dur f
 
 	// Merge same-name events that fall within 8% of blended duration (at most 0.08s) via weighted average.
 	mergeWin := min(0.08, 0.08*dur)
-	var out []scene.GLBClipEvent
+	var out []scenecore2.GLBClipEvent
 	for i := 0; i < len(raw); {
 		j := i + 1
 		tSum := raw[i].time * raw[i].weight
@@ -859,7 +860,7 @@ func mergeScaledBlendEvents(clips []*anim3d.Clip, weights, durs []float64, dur f
 			j++
 		}
 		avgT := min(dur, max(0, tSum/wSum))
-		out = append(out, scene.GLBClipEvent{
+		out = append(out, scenecore2.GLBClipEvent{
 			Time:    float32(animcore.R6(avgT)),
 			Name:    raw[i].name,
 			Payload: payload,
@@ -871,7 +872,7 @@ func mergeScaledBlendEvents(clips []*anim3d.Clip, weights, durs []float64, dur f
 	return out
 }
 
-func toGaitEvents(events []scene.GLBClipEvent) []animcore.GaitEvent {
+func toGaitEvents(events []scenecore2.GLBClipEvent) []animcore.GaitEvent {
 	out := make([]animcore.GaitEvent, 0, len(events))
 	for _, e := range events {
 		out = append(out, animcore.GaitEvent{Time: animcore.R6(float64(e.Time)), Name: e.Name, Payload: e.Payload})

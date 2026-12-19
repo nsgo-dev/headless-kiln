@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/usdatest"
 )
 
@@ -133,7 +133,7 @@ func TestExportUSDLODVariants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msft, _, err := scene.WriteGLBMSFTLOD(siblings, []string{"Board"}, 2, []float32{0.4, 0})
+	msft, _, err := sceneface.WriteGLBMSFTLOD(siblings, []string{"Board"}, 2, []float32{0.4, 0})
 	if err != nil {
 		t.Fatal(err)
 	}

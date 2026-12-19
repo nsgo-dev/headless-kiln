@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var MeshmannequinCommand = &clikit.Command{
@@ -557,7 +558,7 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mmnqReport{
 		Preset:    cfg.preset,
@@ -586,7 +587,7 @@ func mmnqWriteGLB(outPath string, opts mmnqOptions) (mmnqReport, error) {
 		return mmnqReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mmnqReport{}, fmt.Errorf("meshmannequin: export glb: %w", err)
 	}

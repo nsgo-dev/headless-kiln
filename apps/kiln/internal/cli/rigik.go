@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 var rigikCommand = &command{
@@ -141,7 +142,7 @@ func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
 			an.Name = outName
 		}
 
-		outBytes, replaced, err := scene.AppendGLBAnimations(glbBytes, []scene.GLBNodeAnimation{an})
+		outBytes, replaced, err := scenecore6.AppendGLBAnimations(glbBytes, []scenecore4.GLBNodeAnimation{an})
 		if err != nil {
 			return fail(err)
 		}

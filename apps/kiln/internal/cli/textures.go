@@ -3,10 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"io"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // textureFlags are the -max-texture, -texture-format, -ktx2-mips and -specular-aa flags kiln mesh, kiln export and kiln glbopt share to shrink the images a .glb embeds.
@@ -19,48 +20,48 @@ type textureFlags struct {
 
 // textureReport is the JSON record of what the texture flags did to a .glb.
 type textureReport struct {
-	Changed []scene.TextureChange `json:"changed,omitempty"`
-	Kept    []scene.TextureSkip   `json:"kept,omitempty"`
+	Changed []scenecore2.TextureChange `json:"changed,omitempty"`
+	Kept    []scenecore2.TextureSkip   `json:"kept,omitempty"`
 	// SpecularAA lists each material with a metallic-roughness or normal texture under -specular-aa, with the reason when its roughness mips were not raised.
-	SpecularAA []scene.SpecularAAMaterial `json:"specularAA,omitempty"`
+	SpecularAA []scenecore2.SpecularAAMaterial `json:"specularAA,omitempty"`
 }
 
 func (t *textureFlags) define(fs *flag.FlagSet) {
 	fs.IntVar(&t.maxSize, "max-texture", 0, "downscale every texture the .glb embeds so its longer side is at most `pixels` (16-16384), renormalising normal maps (0 keeps sizes)")
-	fs.StringVar(&t.format, "texture-format", scene.TextureFormatKeep, "`format` of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR_texture_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC)")
+	fs.StringVar(&t.format, "texture-format", scenecore2.TextureFormatKeep, "`format` of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR_texture_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC)")
 	fs.BoolVar(&t.mips, "ktx2-mips", true, "with -texture-format ktx2, write a full mip chain into each image")
 	fs.BoolVar(&t.specAA, "specular-aa", false, "with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone")
 }
 
 // options validates the flags for an output of format and returns what they ask for.
-func (t *textureFlags) options(format string) (scene.TextureCompactOptions, error) {
+func (t *textureFlags) options(format string) (scenecore4.TextureCompactOptions, error) {
 	f := strings.ToLower(strings.TrimSpace(t.format))
 	switch f {
-	case scene.TextureFormatKeep, scene.TextureFormatPNG, scene.TextureFormatJPEG, scene.TextureFormatKTX2:
+	case scenecore2.TextureFormatKeep, scenecore2.TextureFormatPNG, scenecore2.TextureFormatJPEG, scenecore2.TextureFormatKTX2:
 	case "jpg":
-		f = scene.TextureFormatJPEG
+		f = scenecore2.TextureFormatJPEG
 	default:
-		return scene.TextureCompactOptions{}, usagef("-texture-format must be keep, png, jpeg or ktx2, got %q", t.format)
+		return scenecore4.TextureCompactOptions{}, usagef("-texture-format must be keep, png, jpeg or ktx2, got %q", t.format)
 	}
 	if t.maxSize != 0 && (t.maxSize < 16 || t.maxSize > 16384) {
-		return scene.TextureCompactOptions{}, usagef("-max-texture must be between 16 and 16384 pixels, got %d", t.maxSize)
+		return scenecore4.TextureCompactOptions{}, usagef("-max-texture must be between 16 and 16384 pixels, got %d", t.maxSize)
 	}
-	opts := scene.TextureCompactOptions{MaxSize: t.maxSize, Format: f, KTX2Mipmaps: t.mips, SpecularAA: t.specAA}
-	if t.specAA && (f != scene.TextureFormatKTX2 || !t.mips) {
-		return scene.TextureCompactOptions{}, usagef("-specular-aa needs -texture-format ktx2 with -ktx2-mips, since it rewrites the mip levels")
+	opts := scenecore4.TextureCompactOptions{MaxSize: t.maxSize, Format: f, KTX2Mipmaps: t.mips, SpecularAA: t.specAA}
+	if t.specAA && (f != scenecore2.TextureFormatKTX2 || !t.mips) {
+		return scenecore4.TextureCompactOptions{}, usagef("-specular-aa needs -texture-format ktx2 with -ktx2-mips, since it rewrites the mip levels")
 	}
 	if opts.Active() && format != "glb" {
-		return scene.TextureCompactOptions{}, usagef("-max-texture and -texture-format need a .glb output, which embeds its textures")
+		return scenecore4.TextureCompactOptions{}, usagef("-max-texture and -texture-format need a .glb output, which embeds its textures")
 	}
 	return opts, nil
 }
 
 // apply rewrites the textures of glb as opts asks, recording what changed in *rep.
-func applyTextureOptions(glb []byte, opts scene.TextureCompactOptions, rep **textureReport) ([]byte, error) {
+func applyTextureOptions(glb []byte, opts scenecore4.TextureCompactOptions, rep **textureReport) ([]byte, error) {
 	if !opts.Active() {
 		return glb, nil
 	}
-	out, changed, kept, specAA, err := scene.CompactGLBTextures(glb, opts)
+	out, changed, kept, specAA, err := scenecore7.CompactGLBTextures(glb, opts)
 	if err != nil {
 		return nil, err
 	}

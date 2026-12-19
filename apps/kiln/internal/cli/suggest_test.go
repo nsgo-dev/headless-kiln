@@ -1,14 +1,13 @@
 package cli
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"math"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // TestCompareSuggest checks that kiln compare -suggest derives, from the ball's regions, its position along x (where the reference sits) and its radius, with a DELTA of at least 2 pixels and enough to close the gap, and prints the kiln fit command; and that it is refused for a scene.
@@ -159,7 +158,7 @@ func TestCompareMirrorPairs(t *testing.T) {
 
 // TestSuggestNestedPaths checks the numbers -suggest offers for primitives placed by more than pos: a tube's locks by their scalp, lift and lengths rather than its points, and a panel by its pos and the last point of its wrap.
 func TestSuggestNestedPaths(t *testing.T) {
-	doc, ds := scene.ParseSculpt("t.sculpt.yaml", []byte(`version: 1
+	doc, ds := sceneparams.ParseSculpt("t.sculpt.yaml", []byte(`version: 1
 primitives:
   - {shape: tube, radius: 0.002, locks: {pos: [0, 0, 0], radii: [0.08, 0.09, 0.085], count: 4, length: [0.1, 0.2]}}
   - {shape: panel, pos: [0, 1, 0], wrap: [[0.1, 0], [0.12, -0.2]], outline: [[-0.1, 0], [0.1, 0], [0, 0.1]]}

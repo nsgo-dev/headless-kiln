@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 var update = flag.Bool("update", false, "rewrite the pose goldens in testdata/golden")
@@ -26,7 +26,7 @@ var update = flag.Bool("update", false, "rewrite the pose goldens in testdata/go
 var looping = animimport.Options{Loop: true}
 
 // sweep loads the cutscene text with files against the sweep scene and sweeps it.
-func sweep(t *testing.T, text string, files map[string]string, o animimport.Options, track ...string) (*scene.Scene, *animimport.Clip, *animimport.Analysis, []diag.Diagnostic) {
+func sweep(t *testing.T, text string, files map[string]string, o animimport.Options, track ...string) (*sceneclothedit1.Scene, *animimport.Clip, *animimport.Analysis, []diag.Diagnostic) {
 	t.Helper()
 	sc, c := mustLoad(t, text, files, o)
 	a, ds := animimport.Sweep(c, track)
@@ -124,7 +124,7 @@ func TestSweepUnknownTrack(t *testing.T) {
 var legReach = 2 * math.Hypot(0.1, 0.38)
 
 // reachFrames computes, independently of the player's solver, the frames where the hip-to-foot distance of the sweep scene's leg is beyond its reach and within NearLimitFrac of it.
-func reachFrames(sc *scene.Scene, c *animimport.Clip) (clamped, near []int) {
+func reachFrames(sc *sceneclothedit1.Scene, c *animimport.Clip) (clamped, near []int) {
 	for n := 1; n <= c.Frames; n++ {
 		c.Pose(c.Time(n))
 		d := animbvh.Pos(sc.Built.Objects["pedal_r_foot"]).Sub(animbvh.Pos(sc.Built.Objects["hip"])).Len()
@@ -582,7 +582,7 @@ type nodePose struct {
 // goldenTol is the per-component tolerance of the pose goldens. It carries the cross-architecture guarantee: arm64 fuses multiply-adds that amd64 rounds separately, so poses differ in the last float32 bits, far below it.
 const goldenTol = 1e-4
 
-func capturePoses(sc *scene.Scene, c *animimport.Clip, scenePath, cutscenePath string) poseGolden {
+func capturePoses(sc *sceneclothedit1.Scene, c *animimport.Clip, scenePath, cutscenePath string) poseGolden {
 	g := poseGolden{Scene: filepath.Base(scenePath), Cutscene: filepath.Base(cutscenePath)}
 	for _, tt := range []float64{0, 0.25, 0.5, 1} {
 		c.Pose(secs(tt))

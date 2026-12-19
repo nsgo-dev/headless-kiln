@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // trainCommand generates procedural game rail rolling stock and mining carts
@@ -24,25 +25,25 @@ var TrainCommand = &clikit.Command{
 
 type trainResult struct {
 	clikit.Result
-	Type        string                  `json:"type"`
-	Theme       string                  `json:"theme"`
-	Cargo       string                  `json:"cargo"`
-	Gauge       float64                 `json:"gauge"`
-	WheelRadius float64                 `json:"wheelRadius"`
-	AxleCount   int                     `json:"axleCount"`
-	Scale       float64                 `json:"scale"`
-	Seed        int64                   `json:"seed"`
-	File        string                  `json:"file"`
-	Bytes       int                     `json:"bytes"`
-	NodesCount  int                     `json:"nodeCount"`
-	Meshes      int                     `json:"meshes"`
-	Materials   []string                `json:"materials"`
-	Vertices    int                     `json:"vertices"`
-	Triangles   int                     `json:"triangles"`
-	Bounds      scene.Box               `json:"bounds"`
-	HasTangents bool                    `json:"hasTangents"`
-	Nodes       []scene.TrainNodeInfo   `json:"nodes"`
-	Sockets     []scene.TrainSocketInfo `json:"sockets"`
+	Type        string                           `json:"type"`
+	Theme       string                           `json:"theme"`
+	Cargo       string                           `json:"cargo"`
+	Gauge       float64                          `json:"gauge"`
+	WheelRadius float64                          `json:"wheelRadius"`
+	AxleCount   int                              `json:"axleCount"`
+	Scale       float64                          `json:"scale"`
+	Seed        int64                            `json:"seed"`
+	File        string                           `json:"file"`
+	Bytes       int                              `json:"bytes"`
+	NodesCount  int                              `json:"nodeCount"`
+	Meshes      int                              `json:"meshes"`
+	Materials   []string                         `json:"materials"`
+	Vertices    int                              `json:"vertices"`
+	Triangles   int                              `json:"triangles"`
+	Bounds      scenecore4.Box                   `json:"bounds"`
+	HasTangents bool                             `json:"hasTangents"`
+	Nodes       []scenewaterbody.TrainNodeInfo   `json:"nodes"`
+	Sockets     []scenewaterbody.TrainSocketInfo `json:"sockets"`
 }
 
 func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,12 +57,12 @@ func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&trainType, "type", scene.DefaultTrainType, "rail vehicle `type`: "+strings.Join(scene.TrainTypes(), ", "))
-	fs.StringVar(&theme, "theme", scene.DefaultTrainTheme, "material `theme`: "+strings.Join(scene.TrainThemes(), ", "))
-	fs.StringVar(&cargo, "cargo", scene.DefaultTrainCargo, "cargo load `mode` for minecart and flatcar: "+strings.Join(scene.TrainCargoModes(), ", "))
+	fs.StringVar(&trainType, "type", scenewaterbody.DefaultTrainType, "rail vehicle `type`: "+strings.Join(scenewaterbody.TrainTypes(), ", "))
+	fs.StringVar(&theme, "theme", scenewaterbody.DefaultTrainTheme, "material `theme`: "+strings.Join(scenewaterbody.TrainThemes(), ", "))
+	fs.StringVar(&cargo, "cargo", scenewaterbody.DefaultTrainCargo, "cargo load `mode` for minecart and flatcar: "+strings.Join(scenewaterbody.TrainCargoModes(), ", "))
 	fs.Float64Var(&gauge, "gauge", 0, "track gauge in `meters` (0 = auto: 0.6m narrow mining gauge for minecart, 1.435m standard gauge for others)")
-	fs.Float64Var(&scale, "scale", scene.DefaultTrainScale, "uniform scale `factor` applied to the rail vehicle")
-	fs.Int64Var(&seed, "seed", scene.DefaultTrainSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Float64Var(&scale, "scale", scenewaterbody.DefaultTrainScale, "uniform scale `factor` applied to the rail vehicle")
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultTrainSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -76,7 +77,7 @@ func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.TrainSpec{
+		spec := scenewaterbody.TrainSpec{
 			Type:  trainType,
 			Theme: theme,
 			Cargo: cargo,
@@ -84,11 +85,11 @@ func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Scale: scale,
 			Seed:  seed,
 		}
-		builtScene, stats, err := scene.BuildTrain(spec)
+		builtScene, stats, err := scenewaterbody.BuildTrain(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportTrainGLB(builtScene, stats)
+		glbBytes, report, err := scenewaterbody.ExportTrainGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}

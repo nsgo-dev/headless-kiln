@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mextTestQuadBuilt() *scenemodel.Built {
@@ -382,7 +382,7 @@ func TestMeshExtrudeGLBRoundTrip(t *testing.T) {
 	inPath := filepath.Join(dir, "cube.glb")
 	outPath := filepath.Join(dir, "cube-extruded.glb")
 
-	glb, _, err := scene.ExportGLB(mextTestCubeBuilt(), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mextTestCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export test cube: %v", err)
 	}

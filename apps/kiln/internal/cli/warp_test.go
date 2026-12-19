@@ -12,8 +12,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 func runWarp(t *testing.T, args ...string) warpResult {
@@ -61,7 +62,7 @@ func TestWarpCLI(t *testing.T) {
 	got := sdefLoadParts(t, a)[0].Parts[0].Mesh
 	for v, p := range got.Positions {
 		d := sdefDist(rest.Positions[v], math3d.Vec3{X: 1})
-		want := 0.5 * scene.HookFalloffWeight(scene.HookFalloffSmooth, d, 1)
+		want := 0.5 * sceneclothproxy.HookFalloffWeight(sceneclothproxy.HookFalloffSmooth, d, 1)
 		if lift := float64(p.Y - rest.Positions[v].Y); math.Abs(lift-want) > 1e-5 {
 			t.Fatalf("vertex %d at %.3f m lifted %v, want %v", v, d, lift, want)
 		}
@@ -109,7 +110,7 @@ func warpClipFrames(t *testing.T, path, name string) ([]float32, [][]math3d.Vec3
 	}
 	d := sc.Built.Drawables[0]
 	base, targets := d.Parts[0].Mesh.Positions, d.MorphTargets(0)
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		if mc.Animation.Name != name {
 			continue
@@ -139,13 +140,13 @@ func TestWarpCLIClipBake(t *testing.T) {
 	in := hookFixture(t, dir)
 	for _, tc := range []struct {
 		name string
-		spec scene.WarpSpec
+		spec sceneclothproxy.WarpSpec
 		args []string
 	}{
 		// The clip lifts the to node 1 m.
-		{"to", scene.WarpSpec{From: &[3]float64{1, 0, 0}, ToNode: "Empty", Falloff: scene.HookFalloffSmooth, Radius: 1.5}, []string{"-from", "1,0,0", "-to", "Empty", "-falloff", "smooth", "-radius", "1.5"}},
+		{"to", sceneclothproxy.WarpSpec{From: &[3]float64{1, 0, 0}, ToNode: "Empty", Falloff: sceneclothproxy.HookFalloffSmooth, Radius: 1.5}, []string{"-from", "1,0,0", "-to", "Empty", "-falloff", "smooth", "-radius", "1.5"}},
 		// The clip lifts the from node, and the falloff origin with it, past the to point.
-		{"from", scene.WarpSpec{FromNode: "Empty", To: &[3]float64{1, 0.5, 0}, Falloff: scene.HookFalloffLinear, Radius: 1, Mode: scene.WarpTransform}, []string{"-from", "Empty", "-to", "1,0.5,0", "-falloff", "linear", "-radius", "1", "-mode", "transform"}},
+		{"from", sceneclothproxy.WarpSpec{FromNode: "Empty", To: &[3]float64{1, 0.5, 0}, Falloff: sceneclothproxy.HookFalloffLinear, Radius: 1, Mode: sceneclothproxy.WarpTransform}, []string{"-from", "Empty", "-to", "1,0.5,0", "-falloff", "linear", "-radius", "1", "-mode", "transform"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
@@ -162,10 +163,10 @@ func TestWarpCLIClipBake(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := scene.PoseGLTFClip(sc.Built, "lift", float64(tm)); err != nil {
+				if _, err := scenecore5.PoseGLTFClip(sc.Built, "lift", float64(tm)); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := scene.Warp(sc.Built, scene.WarpOptions{Warp: tc.spec}); err != nil {
+				if _, err := sceneclothproxy.Warp(sc.Built, sceneclothproxy.WarpOptions{Warp: tc.spec}); err != nil {
 					t.Fatal(err)
 				}
 				want := sc.Built.Drawables[0].Parts[0].Mesh.Positions

@@ -8,13 +8,17 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 func TestEmitterCLIAllPresetsJSONAndPreviewDeterminism(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, preset := range scene.EmitterPresets() {
+	for _, preset := range scenevfx.EmitterPresets() {
 		t.Run(preset, func(t *testing.T) {
 			jsonA := filepath.Join(dir, preset+"_a.json")
 			jsonB := filepath.Join(dir, preset+"_b.json")
@@ -85,17 +89,17 @@ func TestEmitterCLIAllPresetsJSONAndPreviewDeterminism(t *testing.T) {
 			}
 
 			// Verify engine-neutral emitter JSON spec completeness.
-			var def scene.EmitterDefinition
+			var def scenevfx.EmitterDefinition
 			if err := json.Unmarshal(rawJSONA, &def); err != nil {
 				t.Fatalf("unmarshal emitter definition: %v", err)
 			}
-			if def.Version != scene.EmitterSpecVersion || def.Preset != preset || def.Shape.Type == "" {
+			if def.Version != scenevfx.EmitterSpecVersion || def.Preset != preset || def.Shape.Type == "" {
 				t.Fatalf("incomplete emitter definition: %+v", def)
 			}
 			if len(def.ColorOverLife) < 2 || len(def.SizeOverLife) < 2 {
 				t.Fatalf("expected color and size curves in emitter json: %+v", def)
 			}
-			if def.BlendMode != scene.EmitterBlendAdditive && def.BlendMode != scene.EmitterBlendAlpha {
+			if def.BlendMode != scenevfx.EmitterBlendAdditive && def.BlendMode != scenevfx.EmitterBlendAlpha {
 				t.Fatalf("invalid blendMode %q", def.BlendMode)
 			}
 		})
@@ -132,7 +136,7 @@ func TestEmitterCLIJSONOnlyAndOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read custom.json: %v", err)
 	}
-	var def scene.EmitterDefinition
+	var def scenevfx.EmitterDefinition
 	if err := json.Unmarshal(raw, &def); err != nil {
 		t.Fatalf("decode custom.json: %v", err)
 	}

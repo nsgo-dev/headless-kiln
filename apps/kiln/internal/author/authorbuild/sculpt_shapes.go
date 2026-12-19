@@ -3,11 +3,12 @@ package authorbuild
 import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenestable"
 )
 
 // shapeCrossings counts, for every shape of m, the triangle pairs of sc's mesh that cross with the shape at full weight but not at rest, and records a point where two do. Only triangles the shape moves are tested, against every other; triangles sharing a vertex, welded by position across the parts' seams, are not compared.
-func shapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
+func shapeCrossings(sc *sceneclothedit1.Scene, m *scenestable.SculptMorphs) {
 	parts := sc.Built.Drawables[0].Parts
 	type tri struct {
 		part int

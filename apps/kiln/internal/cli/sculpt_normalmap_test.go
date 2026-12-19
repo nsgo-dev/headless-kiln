@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // ribbedBallYAML is a ball whose horizontal ribs exist only as a normal layer, sampled coarsely and decimated, so only a baked normal map carries them.
@@ -146,7 +148,7 @@ func TestSculptNormalMapUsage(t *testing.T) {
 }
 
 // litFrame renders the scene a .glb sculpt is placed in through NSGo Game's lit renderer in the given render shading ("" for lit), after edit changes the loaded scene.
-func litFrame(t *testing.T, dir, glb, shading string, w, h int, edit func(*scene.Scene)) *image.RGBA {
+func litFrame(t *testing.T, dir, glb, shading string, w, h int, edit func(*sceneclothedit1.Scene)) *image.RGBA {
 	t.Helper()
 	path := filepath.Join(dir, strings.TrimSuffix(glb, ".glb")+".scene.yaml")
 	writeFile(t, path, `version: 4
@@ -168,7 +170,7 @@ layers:
           kind: directional
       - id: hero
         model: `+glb+"\n")
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if err != nil || sc == nil || diag.HasErrors(ds) {
 		t.Fatalf("load %s: %v %v", path, err, ds)
 	}
@@ -211,7 +213,7 @@ func TestSculptNormalMapHandedness(t *testing.T) {
 	const w, h = 160, 90
 	want := litFrame(t, dir, "meshed.glb", "", w, h, nil)
 	baked := litFrame(t, dir, "baked.glb", "", w, h, nil)
-	flipped := litFrame(t, dir, "baked.glb", "", w, h, func(sc *scene.Scene) {
+	flipped := litFrame(t, dir, "baked.glb", "", w, h, func(sc *sceneclothedit1.Scene) {
 		for _, d := range sc.Built.Drawables {
 			for i := range d.Parts {
 				tex := d.Parts[i].Material.NormalTexture
@@ -249,7 +251,7 @@ func TestSculptNormalMapClay(t *testing.T) {
 	const w, h = 160, 90
 	want := litFrame(t, dir, "meshed.glb", rendercore.ShadingClay, w, h, nil)
 	baked := litFrame(t, dir, "baked.glb", rendercore.ShadingClay, w, h, nil)
-	bare := litFrame(t, dir, "baked.glb", rendercore.ShadingClay, w, h, func(sc *scene.Scene) {
+	bare := litFrame(t, dir, "baked.glb", rendercore.ShadingClay, w, h, func(sc *sceneclothedit1.Scene) {
 		for _, d := range sc.Built.Drawables {
 			for i := range d.Parts {
 				if d.Parts[i].Material.NormalTexture == nil {
@@ -295,8 +297,8 @@ func TestSculptNormalMapDensity(t *testing.T) {
 	if auto.NormalMap == nil || auto.NormalMap.Size != 2048 || len(auto.NormalMap.Layers) != 1 {
 		t.Fatalf("auto: normalMap %+v, want a 2048 bake measuring one layer", auto.NormalMap)
 	}
-	if l := auto.NormalMap.Layers[0]; l.Path != "primitives[1].detail[0]" || l.Texels < scene.SculptNormalMinTexels {
-		t.Errorf("auto: layer %+v, want primitives[1].detail[0] with at least %d texels", l, scene.SculptNormalMinTexels)
+	if l := auto.NormalMap.Layers[0]; l.Path != "primitives[1].detail[0]" || l.Texels < scenesculpt.SculptNormalMinTexels {
+		t.Errorf("auto: layer %+v, want primitives[1].detail[0] with at least %d texels", l, scenesculpt.SculptNormalMinTexels)
 	}
 	coarse := func(sr sculptResult) *diag.Diagnostic {
 		for i, d := range sr.Diagnostics {

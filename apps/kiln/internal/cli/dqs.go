@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var dqsCommand = &command{
@@ -28,7 +30,7 @@ type dqsResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	scene.DQSReport
+	sceneclothproxy.DQSReport
 }
 
 func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,7 +49,7 @@ func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", animcore.MaxFPS))
 	fs.StringVar(&poseFile, "pose", "", "*.pose.yaml `file` (from kiln pose save) to pose the rig with instead of -clip")
 	fs.BoolVar(&all, "all", false, "bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose")
-	fs.StringVar(&prefix, "name", scene.DefaultDQSPrefix, "-all: morph target name `prefix`; targets are <prefix>.<clip>.<frame>")
+	fs.StringVar(&prefix, "name", sceneclothproxy.DefaultDQSPrefix, "-all: morph target name `prefix`; targets are <prefix>.<clip>.<frame>")
 	fs.Float64Var(&mix, "mix", 1, "`amount` in [0, 1] from linear blend (0) to dual quaternion skinning (1); Blender has no such control")
 	fs.StringVar(&vgroup, "vgroup", "", "limit the effect per vertex by a `channel`: joint:<name> (its skin weight) or color:r|g|b|a")
 	fs.BoolVar(&invertVG, "invert-vgroup", false, "invert the -vgroup weights")
@@ -90,8 +92,8 @@ func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
 		if invertVG && vgroup == "" {
 			return usagef("-invert-vgroup needs -vgroup")
 		}
-		opts := scene.DQSOptions{Mix: mix, VGroup: vgroup, InvertVGroup: invertVG}
-		if err := scene.ValidateDQSOptions(opts); err != nil {
+		opts := sceneclothproxy.DQSOptions{Mix: mix, VGroup: vgroup, InvertVGroup: invertVG}
+		if err := sceneclothproxy.ValidateDQSOptions(opts); err != nil {
 			return usagef("%v", err)
 		}
 		if out == "" {
@@ -106,13 +108,13 @@ func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		var pose scene.CorrectivePose
+		var pose sceneclothproxy.CorrectivePose
 		if poseFile != "" {
 			raw, err := os.ReadFile(poseFile)
 			if err != nil {
 				return fail(err)
 			}
-			if pose.Pose, err = scene.UnmarshalPoseYAML(raw); err != nil {
+			if pose.Pose, err = scenelod.UnmarshalPoseYAML(raw); err != nil {
 				return fail(fmt.Errorf("-pose %s: %w", poseFile, err))
 			}
 		}
@@ -127,18 +129,18 @@ func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var anims []scenemodel.GLBAnimation
 		if all {
-			anims, doc.DQSReport, err = scene.DQSClip(sc.Built, clip, fps, prefix, opts)
+			anims, doc.DQSReport, err = sceneclothproxy.DQSClip(sc.Built, clip, fps, prefix, opts)
 		} else {
 			pose.Clip, pose.Time = clip, timeSec
 			if set["frame"] {
 				pose.Time = float64(frame) / float64(fps)
 			}
-			doc.DQSReport, err = scene.DQSPose(sc.Built, pose, opts)
+			doc.DQSReport, err = sceneclothproxy.DQSPose(sc.Built, pose, opts)
 		}
 		if err != nil {
 			return fail(err)
 		}
-		outBytes, _, err := scene.ExportGLB(sc.Built, anims)
+		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 		if err != nil {
 			return fail(err)
 		}

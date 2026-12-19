@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
 )
 
 var minimapCommand = &command{
@@ -92,7 +93,7 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			sc *scene.Scene
+			sc *sceneclothedit1.Scene
 			ds []diag.Diagnostic
 		)
 		if isModelFile(inPath) {
@@ -125,7 +126,7 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		meshes := scene.WorldMeshes(sc)
+		meshes := sceneclothedit3.WorldMeshes(sc)
 		totalTris := 0
 		for _, m := range meshes {
 			totalTris += len(m.Tris)

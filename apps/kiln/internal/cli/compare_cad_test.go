@@ -10,14 +10,15 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // writeCADReferencePNG rasterizes a compiled CAD assembly into a black-on-white orthographic PNG
 // at the exact view, size, scale and anchor so self-comparison achieves IoU == 1.0.
 func writeCADReferencePNG(t *testing.T, path string, asm *cadcompile.CompiledAssembly, view string, w, h int, mpp float64, anchorPx [2]float64, anchorPt math3d.Vec3) {
 	t.Helper()
-	cam, err := scene.ReferenceCamera(view, w, h, mpp, anchorPx, anchorPt, asm.AABB())
+	cam, err := scenecore6.ReferenceCamera(view, w, h, mpp, anchorPx, anchorPt, asm.AABB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +83,8 @@ parts:
 
 	frontPNG := filepath.Join(dir, "front.png")
 	rightPNG := filepath.Join(dir, "right.png")
-	writeCADReferencePNG(t, frontPNG, asm, scene.ViewFront, w, h, mpp, anchorPx, anchorPt)
-	writeCADReferencePNG(t, rightPNG, asm, scene.ViewRight, w, h, mpp, anchorPx, anchorPt)
+	writeCADReferencePNG(t, frontPNG, asm, scenecore4.ViewFront, w, h, mpp, anchorPx, anchorPt)
+	writeCADReferencePNG(t, rightPNG, asm, scenecore4.ViewRight, w, h, mpp, anchorPx, anchorPt)
 
 	refPath := writeTestFile(t, filepath.Join(dir, "pedestal.reference.yaml"), `version: 1
 views:
@@ -220,8 +221,8 @@ parts:
 	const mpp = 0.01
 	frontPNG := filepath.Join(dir, "front.png")
 	rightPNG := filepath.Join(dir, "right.png")
-	writeCADReferencePNG(t, frontPNG, asm, scene.ViewFront, w, h, mpp, [2]float64{64, 110}, math3d.Vec3{})
-	writeCADReferencePNG(t, rightPNG, asm, scene.ViewRight, w, h, mpp, [2]float64{64, 110}, math3d.Vec3{})
+	writeCADReferencePNG(t, frontPNG, asm, scenecore4.ViewFront, w, h, mpp, [2]float64{64, 110}, math3d.Vec3{})
+	writeCADReferencePNG(t, rightPNG, asm, scenecore4.ViewRight, w, h, mpp, [2]float64{64, 110}, math3d.Vec3{})
 
 	// 1. Standalone .glb with direct -ref-front / -ref-side flags.
 	code, docGLB, stderr := runCompare(t, glbPath, "-ref-front", frontPNG, "-ref-side", rightPNG, "-o", filepath.Join(dir, "glb-cmp.png"))

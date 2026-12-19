@@ -20,7 +20,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // IsGraphFile reports whether path names an NSGo Game animation graph, *.animgraph.yaml or *.animgraph.yml.
@@ -140,17 +141,17 @@ type GraphReport struct {
 	Duration float64 `json:"duration"`
 	Frames   int     `json:"frames"`
 	// States lists, for each machine layer, the states it played in order.
-	States map[string][]string  `json:"states,omitempty"`
-	Events []scene.GLBClipEvent `json:"events,omitempty"`
+	States map[string][]string       `json:"states,omitempty"`
+	Events []scenecore2.GLBClipEvent `json:"events,omitempty"`
 }
 
 // GraphClip plays g, bound to doc, from its first pose for o.Duration seconds, updating it every 1/o.FPS seconds with the o.Set values (a ramp at its value for each frame time, a trigger fired on the first frame at or after its time), and returns the poses as a LINEAR glTF animation on doc's nodes: what the game would see with those inputs, so a cutscene's gltfClip previews a state, a blend-space sample or a sweep across one. Modifiers, which need the game's targets and rays, are not applied.
-func GraphClip(doc *gltf.Document, g *anim3d.Graph, o GraphOptions) (scene.GLBNodeAnimation, GraphReport, error) {
+func GraphClip(doc *gltf.Document, g *anim3d.Graph, o GraphOptions) (scenecore4.GLBNodeAnimation, GraphReport, error) {
 	return SampleGraph(doc, g, o, nil)
 }
 
-func SampleGraph(doc *gltf.Document, g *anim3d.Graph, o GraphOptions, commands []cutscene.Clip) (scene.GLBNodeAnimation, GraphReport, error) {
-	var none scene.GLBNodeAnimation
+func SampleGraph(doc *gltf.Document, g *anim3d.Graph, o GraphOptions, commands []cutscene.Clip) (scenecore4.GLBNodeAnimation, GraphReport, error) {
+	var none scenecore4.GLBNodeAnimation
 	rep := GraphReport{}
 	if o.FPS <= 0 || o.Duration <= 0 {
 		return none, rep, errors.New("clip graph: fps and duration must be positive")
@@ -268,7 +269,7 @@ func SampleGraph(doc *gltf.Document, g *anim3d.Graph, o GraphOptions, commands [
 		// A source timestamp repeats on each loop and has no unique mapping through a blend. Record the frame that received the event.
 		for _, fired := range g.DrainEvents() {
 			e := fired.Event
-			rep.Events = append(rep.Events, scene.GLBClipEvent{Time: float32(t), Name: e.Name, Payload: e.Payload, Data: e.Data})
+			rep.Events = append(rep.Events, scenecore2.GLBClipEvent{Time: float32(t), Name: e.Name, Payload: e.Payload, Data: e.Data})
 		}
 		for node, sample := range pose.Morphs {
 			width := len(sample.Weights)
@@ -302,7 +303,7 @@ func SampleGraph(doc *gltf.Document, g *anim3d.Graph, o GraphOptions, commands [
 	rep.Duration, rep.Frames = animcore.R6(times[len(times)-1]), len(times)
 	an := rp.Animation("", c)
 	for _, node := range slices.Sorted(maps.Keys(morphs)) {
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: node, Path: "weights", Values: morphs[node]})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: morphs[node]})
 	}
 	an.Events = rep.Events
 	rep.curvePlayback = directGraphClip(g)

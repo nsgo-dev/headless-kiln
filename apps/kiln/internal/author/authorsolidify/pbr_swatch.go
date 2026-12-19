@@ -16,7 +16,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -84,7 +87,7 @@ func BakePBRSwatchGLBFile(path string, opts PBRSwatchOptions) ([]byte, []byte, P
 	if err != nil {
 		return nil, nil, PBRSwatchReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(baked, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(baked, nil)
 	if err != nil {
 		return nil, nil, PBRSwatchReport{}, fmt.Errorf("swatch: export GLB: %w", err)
 	}
@@ -339,7 +342,7 @@ func swatLoadGLB(path string) (*scenemodel.Built, error) {
 	dir := filepath.Dir(absPath)
 	base := filepath.Base(absPath)
 	wrapper := filepath.Join(dir, "_kiln_swatch_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML("asset", "asset", base), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML("asset", "asset", base), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil {
 		return nil, err
 	}

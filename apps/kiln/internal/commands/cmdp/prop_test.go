@@ -3,12 +3,11 @@ package cmdp
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestPropCLISingleAndDeterminismJSON(t *testing.T) {
@@ -93,7 +92,7 @@ func TestPropCLIKitBatchExport(t *testing.T) {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
-	wantTypes := scene.PropKitTypes()
+	wantTypes := sceneprop.PropKitTypes()
 	if len(doc.Props) != len(wantTypes) {
 		t.Fatalf("expected %d kit props, got %d", len(wantTypes), len(doc.Props))
 	}

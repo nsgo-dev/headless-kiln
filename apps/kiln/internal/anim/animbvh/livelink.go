@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // DefaultLiveLinkFPS is the frame rate Live Link Face records at, which the frame field of its timecodes counts.
@@ -174,8 +175,8 @@ type LiveLinkReport struct {
 }
 
 // LiveLinkClip turns a face capture into a clip of doc: each blend shape column keys the weight of the morph target of that name (exactly, then with ARKit's lower-case initial, then ignoring case, or as ShapeMap names it) on every mesh that has one, and the head and eye yaw, pitch and roll columns turn the Head, LeftEye and RightEye joints, resampled at FPS. Yaw, pitch and roll are radians about the model's up (+Y), side (+X, the character's left) and forward (+Z) axes, right-handed and applied in that order, so positive yaw looks to the character's left, positive pitch looks down and positive roll tilts toward the right shoulder; each turns its joint about its own pivot whatever the joint's rest orientation.
-func LiveLinkClip(doc *gltf.Document, take *LiveLinkTake, o LiveLinkOptions) (scene.GLBNodeAnimation, LiveLinkReport, error) {
-	var an scene.GLBNodeAnimation
+func LiveLinkClip(doc *gltf.Document, take *LiveLinkTake, o LiveLinkOptions) (scenecore4.GLBNodeAnimation, LiveLinkReport, error) {
+	var an scenecore4.GLBNodeAnimation
 	rep := LiveLinkReport{Rows: len(take.Times)}
 	if o.FPS < 1 {
 		return an, rep, fmt.Errorf("live link: fps must be positive, got %d", o.FPS)
@@ -246,14 +247,14 @@ func LiveLinkClip(doc *gltf.Document, take *LiveLinkTake, o LiveLinkOptions) (sc
 			if ti >= len(rest) {
 				continue
 			}
-			chi := slices.IndexFunc(an.Channels, func(c scene.GLBNodeChannel) bool { return c.Path == "weights" && c.Node == node })
+			chi := slices.IndexFunc(an.Channels, func(c scenecore2.GLBNodeChannel) bool { return c.Path == "weights" && c.Node == node })
 			if chi < 0 {
 				values := make([]float32, 0, len(rest)*len(times))
 				for range times {
 					values = append(values, rest...)
 				}
 				chi = len(an.Channels)
-				an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: node, Path: "weights", Values: values})
+				an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: values})
 			}
 			if vals == nil {
 				vals = series(ci)
@@ -323,7 +324,7 @@ func LiveLinkClip(doc *gltf.Document, take *LiveLinkTake, o LiveLinkOptions) (sc
 			prevQ = q
 			values = append(values, q.X, q.Y, q.Z, q.W)
 		}
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: j, Path: "rotation", Values: values})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: j, Path: "rotation", Values: values})
 	}
 	if len(an.Channels) == 0 {
 		return an, rep, errors.New("live link: no column of the take matches a morph target or a head or eye joint of the model")

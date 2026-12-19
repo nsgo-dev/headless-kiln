@@ -17,7 +17,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // prop is a test prop of separate boxes with outward winding, each its own island.
@@ -258,7 +262,7 @@ func writeGLB(t *testing.T, path string, p *prop) {
 		}}}},
 		Meshes: 1, Materials: 1,
 	}
-	glb, err := scene.EncodeGLBFull(built, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

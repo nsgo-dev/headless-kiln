@@ -16,8 +16,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // paintedHead is a head as a generator paints one: a sphere of radius 0.1 m about (0, 1.5, 0) whose base colour texture, projected from the front, is skin with two eyes, dark lashes over a blue iris, and a thin mouth line; a skin's Neck and Head joints stand under it.
@@ -110,7 +111,7 @@ func posedArea(t *testing.T, d *scenemodel.Drawable, names ...string) float64 {
 // TestLODFaceDecalsWhole keeps a painted face's decals whole on every level of a LOD chain while the head decimates: each coarser level draws the finest decals' mesh, with every target, even with the body's shapes kept on the finest level alone, so blink unfolds its lids and aa opens its mouth as far as on the finest level, and the .glb writes the decals' mesh once for every level.
 func TestLODFaceDecalsWhole(t *testing.T) {
 	b := paintedHead(t)
-	if _, _, err := scene.AddFaceShapes(b, []string{"vrm"}); err != nil {
+	if _, _, err := sceneface.AddFaceShapes(b, []string{"vrm"}); err != nil {
 		t.Fatal(err)
 	}
 	decals := b.Drawables[1]
@@ -118,7 +119,7 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 		t.Fatalf("drawable %q, want the FaceDecals", decals.Node.Name)
 	}
 	finest := decals.Parts[0]
-	baseTris, baseVerts := countLODParts(scene.CaptureLODParts(b))
+	baseTris, baseVerts := countLODParts(scenelod.CaptureLODParts(b))
 	coarse, stats, restore, err := decimateLODLevels(b, []float64{1, 0.3, 0.15}, 1, 0, false, true, nil, false, baseTris, baseVerts, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -139,12 +140,12 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 	}
 
 	n := len(b.Drawables)
-	rep, remove := scene.AddLODSiblings(b, coarse, false)
+	rep, remove := scenelod.AddLODSiblings(b, coarse, false)
 	defer remove()
 	if !slices.Contains(rep.Nodes, "FaceDecals") {
 		t.Fatalf("LOD chains %v, want the FaceDecals'", rep.Nodes)
 	}
-	if err := scene.DropLODMorphs(b.Drawables[n:], 1); err != nil {
+	if err := sceneface.DropLODMorphs(b.Drawables[n:], 1); err != nil {
 		t.Fatal(err)
 	}
 	restA, blinkA, aaA := posedArea(t, decals), posedArea(t, decals, "blink"), posedArea(t, decals, "aa")
@@ -175,7 +176,7 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 		}
 	}
 
-	glb, err := scene.EncodeGLBFull(b, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

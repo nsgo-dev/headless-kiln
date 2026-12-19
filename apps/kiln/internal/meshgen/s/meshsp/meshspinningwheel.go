@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshspinningwheelCommand = &clikit.Command{
@@ -539,7 +539,7 @@ func mspwWriteGLB(outPath string, opts mspwOptions) (mspwReport, error) {
 		return mspwReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mspwReport{}, fmt.Errorf("meshspinningwheel: export glb: %w", err)
 	}

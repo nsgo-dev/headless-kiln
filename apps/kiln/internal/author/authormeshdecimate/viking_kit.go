@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // VikingKind identifies one of the 8 procedural Norse Viking longhouse, mead hall,
@@ -71,20 +72,20 @@ type VikingOptions struct {
 
 // VikingReport summarizes a generated Viking prop asset.
 type VikingReport struct {
-	Kind        VikingKind `json:"kind"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file,omitempty"`
-	Bytes       int        `json:"bytes,omitempty"`
-	Meshes      int        `json:"meshes"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Materials   []string   `json:"materials"`
-	Bounds      scene.Box  `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Kind        VikingKind     `json:"kind"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file,omitempty"`
+	Bytes       int            `json:"bytes,omitempty"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type vkngDims struct {
@@ -947,7 +948,7 @@ func BuildVikingKit(opts VikingOptions) (*scenemodel.Built, VikingReport, error)
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1049,7 +1050,7 @@ func WriteVikingGLB(path string, opts VikingOptions) (VikingReport, error) {
 	if err != nil {
 		return VikingReport{}, err
 	}
-	glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return VikingReport{}, fmt.Errorf("author: export viking GLB: %w", err)
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // Bands are values for the low (below 800 Hz), mid (800 Hz to 8 kHz) and high (above 8 kHz) bands Steam Audio splits sound into.
@@ -126,7 +126,7 @@ type Material struct {
 }
 
 // Resolve gives each material its preset: a rule's glob on the name first, then a name word for a preset no surface covers, then its surface, tagged or read from its name as `kiln surfacetype -auto` reads it.
-func Resolve(mats []scene.NavMaterial, rules []MapRule) []Material {
+func Resolve(mats []scenescatter.NavMaterial, rules []MapRule) []Material {
 	out := make([]Material, len(mats))
 	for i, m := range mats {
 		r := Material{Name: m.Name, Surface: m.Surface, From: "tag"}

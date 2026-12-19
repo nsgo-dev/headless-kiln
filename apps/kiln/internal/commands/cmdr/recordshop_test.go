@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculptgrid"
 )
 
 func TestRecordshopCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestRecordshopCLISingleJSONAndScene(t *testing.T) {
 
 func TestRecordshopCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.RecordshopStyles()
-	for i, preset := range scene.RecordshopTypes() {
+	styles := scenesculptgrid.RecordshopStyles()
+	for i, preset := range scenesculptgrid.RecordshopTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

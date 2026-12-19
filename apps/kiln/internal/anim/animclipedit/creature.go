@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Creature body plans Creature animates, named as kiln rig -template names the skeletons it fits for them.
@@ -166,8 +167,8 @@ func put(set map[int]quadDelta, j int, q math3d.Quat, abs bool) {
 }
 
 // Creature generates a bird's, serpent's, hexapod's or spider's locomotion or idle clip on a rig fitted by kiln rig -template bird, serpent, hexapod or spider, its bones named as that template names them or mapped by its custom bone map profile. A serpent undulates: a wave travels down its spine as fast as it moves forward, so each point of the body follows the path the head traces, the swing growing toward the tail. A hexapod walks in alternating tripods (left front, right middle and left hind legs against the other three), a spider in alternating tetrapods, either in a metachronal wave from the hind legs forward instead; each foot is held by two-bone IK where it lands, the body bobbing over the stances. A bird flaps, its wings sweeping down spread and up folded with the primaries spread on the downstroke, glides with its wings held out and correcting, or hops on both feet. Speeds and strides default from the creature's size. A travelling clip's first key is its first footfall, wave crest or the top of the stroke, and its last key equals the first but for the root's travel of Cycles strides. Each landing marks a footstep event payloaded with its foot, each downstroke a wingbeat event. The rig faces +Z or the way its head is from its tail, and stands up along +Y.
-func Creature(doc *gltf.Document, o CreatureOptions) (scene.GLBNodeAnimation, CreatureReport, error) {
-	var none scene.GLBNodeAnimation
+func Creature(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnimation, CreatureReport, error) {
+	var none scenecore4.GLBNodeAnimation
 	rep := CreatureReport{Gait: o.Gait}
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip creature: fps must be positive")
@@ -267,7 +268,7 @@ func Creature(doc *gltf.Document, o CreatureOptions) (scene.GLBNodeAnimation, Cr
 	}
 	an := c.rp.Animation("", clip)
 	for _, e := range rep.Events {
-		an.Events = append(an.Events, scene.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}
 	return an, rep, nil
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // clipDepenetrate is the clip operation that moves limbs out of the body.
@@ -82,7 +82,7 @@ func runDepenetrate(a *app, fs *flag.FlagSet, in, out, mapFile, clips string, ma
 	}
 	if len(fixed) > 0 {
 		var replaced []string
-		if glb, replaced, err = scene.AppendGLBAnimations(glb, fixed); err != nil {
+		if glb, replaced, err = scenecore6.AppendGLBAnimations(glb, fixed); err != nil {
 			return fail(err)
 		}
 		doc.Replaced = replaced

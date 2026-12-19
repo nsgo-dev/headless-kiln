@@ -14,7 +14,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const (
@@ -570,7 +577,7 @@ func ProjectMeshDecalGLB(surfacePath, outPath string, opts MeshDecalOptions) (Me
 		return MeshDecalReport{}, fmt.Errorf("meshdecal: %w", err)
 	}
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshDecalReport{}, fmt.Errorf("meshdecal: load %s: %w", surfacePath, err)
 	}
@@ -585,7 +592,7 @@ func ProjectMeshDecalGLB(surfacePath, outPath string, opts MeshDecalOptions) (Me
 
 	var modelAnims []scenemodel.GLBAnimation
 	if opts.IncludeSurface {
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
@@ -596,7 +603,7 @@ func ProjectMeshDecalGLB(surfacePath, outPath string, opts MeshDecalOptions) (Me
 		return MeshDecalReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshDecalReport{}, fmt.Errorf("meshdecal: export glb: %w", err)
 	}

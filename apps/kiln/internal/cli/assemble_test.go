@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
@@ -152,7 +153,7 @@ parts:
 	if km, kds, kerr := kiln.LoadModel(outGLB, kiln.ModelOptions{}); kerr != nil || kiln.HasErrors(kds) || km == nil {
 		t.Fatalf("pkg/kiln.LoadModel: err=%v diags=%v", kerr, kds)
 	}
-	sc, ds, err := scene.Load(outScene, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(outScene, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load: %v (diags=%v)", err, ds)
 	}

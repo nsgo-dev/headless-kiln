@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func TestSimpleDeformTwist(t *testing.T) {
@@ -337,7 +337,7 @@ func TestSimpleDeformGLBRoundTripAndDeterminism(t *testing.T) {
 		}
 	}
 
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestSimpleDeformGLBRoundTripAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BendBuilt 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}
@@ -690,7 +690,7 @@ func TestMeshBendDeterminismAndGLB(t *testing.T) {
 	out2 := filepath.Join(dir, "road-bent-2.glb")
 
 	built := mbndMakeStripBuilt(0, 6.0, 0.3, 32)
-	inBytes, _, err := scene.ExportGLB(built, nil)
+	inBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

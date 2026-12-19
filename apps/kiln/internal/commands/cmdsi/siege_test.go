@@ -10,15 +10,19 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestSiegeCLIAllPresetsJSON(t *testing.T) {
 	dir := t.TempDir()
-	states := scene.SiegeStates()
-	palettes := scene.SiegePalettes()
+	states := scenebiome.SiegeStates()
+	palettes := scenebiome.SiegePalettes()
 
-	for i, sType := range scene.SiegeTypes() {
+	for i, sType := range scenebiome.SiegeTypes() {
 		state := states[i%len(states)]
 		pal := palettes[i%len(palettes)]
 		outPath := filepath.Join(dir, sType+".glb")

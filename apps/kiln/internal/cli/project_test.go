@@ -14,7 +14,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneprojectbake"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 )
 
 func runProject(t *testing.T, args ...string) (int, projectResult, string) {
@@ -37,7 +41,7 @@ func TestProjectFromReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rd, ds := scene.ParseReference(ref, data); len(ds) > 0 || rd.Views[1].Color != "ball-right-color.png" {
+	if rd, ds := sceneparams.ParseReference(ref, data); len(ds) > 0 || rd.Views[1].Color != "ball-right-color.png" {
 		t.Fatalf("reference %s: %v", data, ds)
 	}
 	ball := writeTestFile(t, filepath.Join(dir, "ball.sculpt.yaml"), "version: 1\nresolution: 48\ntriangles: 3000\nprimitives:\n  - {shape: sphere, pos: [0, 0.3, 0], radius: 0.3}\n")
@@ -121,16 +125,16 @@ func TestProjectMirroredViews(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 4, 2))
 	img.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
 	mask := []bool{true, false, false, false, false, false, false, false}
-	right := scene.ProjectView{View: scene.ViewRight, Image: img, Mask: mask, MetresPerPixel: 0.01, AnchorPixel: [2]float64{1, 2}, AnchorPoint: math3d.Vec3{X: 0.1, Z: 0.2}}
-	out := mirroredViews([]scene.ProjectView{right})
+	right := sceneproject.ProjectView{View: scenecore4.ViewRight, Image: img, Mask: mask, MetresPerPixel: 0.01, AnchorPixel: [2]float64{1, 2}, AnchorPoint: math3d.Vec3{X: 0.1, Z: 0.2}}
+	out := mirroredViews([]sceneproject.ProjectView{right})
 	if len(out) != 1 {
 		t.Fatalf("%d views", len(out))
 	}
 	m := out[0]
-	if m.View != scene.ViewLeft || m.AnchorPixel != [2]float64{3, 2} || m.AnchorPoint != right.AnchorPoint || !m.Mask[3] || m.Mask[0] || m.Image.NRGBAAt(3, 0).R != 255 {
+	if m.View != scenecore4.ViewLeft || m.AnchorPixel != [2]float64{3, 2} || m.AnchorPoint != right.AnchorPoint || !m.Mask[3] || m.Mask[0] || m.Image.NRGBAAt(3, 0).R != 255 {
 		t.Errorf("mirrored %+v", m)
 	}
-	if out := mirroredViews([]scene.ProjectView{right, {View: scene.ViewLeft, Image: img, Mask: mask}}); len(out) != 0 {
+	if out := mirroredViews([]sceneproject.ProjectView{right, {View: scenecore4.ViewLeft, Image: img, Mask: mask}}); len(out) != 0 {
 		t.Errorf("-mirror replaced a left view of its own: %+v", out)
 	}
 }
@@ -217,7 +221,7 @@ func TestProjectMirrorPaintsTheOtherSide(t *testing.T) {
 		}
 		mesh.Indices = append(mesh.Indices, base, base+1, base+2, base, base+2, base+3)
 	}
-	built := scene.WrapSculptAsScene("cube", []scenemodel.Part{{Mesh: mesh, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}}}).Built
+	built := sceneclothedit2.WrapSculptAsScene("cube", []scenemodel.Part{{Mesh: mesh, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}}}).Built
 
 	red, blue := color.NRGBA{220, 30, 30, 255}, color.NRGBA{30, 40, 220, 255}
 	img := image.NewNRGBA(image.Rect(0, 0, 200, 200))
@@ -233,9 +237,9 @@ func TestProjectMirrorPaintsTheOtherSide(t *testing.T) {
 			mask[y*200+x] = true
 		}
 	}
-	right := scene.ProjectView{View: scene.ViewRight, Image: img, Mask: mask}
-	views := append([]scene.ProjectView{right}, mirroredViews([]scene.ProjectView{right})...)
-	res, err := scene.ProjectBake(context.Background(), built, views, scene.ProjectOptions{Size: 256, UV: scene.ProjectUVKeep, Register: scene.ProjectRegisterNone})
+	right := sceneproject.ProjectView{View: scenecore4.ViewRight, Image: img, Mask: mask}
+	views := append([]sceneproject.ProjectView{right}, mirroredViews([]sceneproject.ProjectView{right})...)
+	res, err := sceneprojectbake.ProjectBake(context.Background(), built, views, sceneproject.ProjectOptions{Size: 256, UV: sceneproject.ProjectUVKeep, Register: sceneproject.ProjectRegisterNone})
 	if err != nil {
 		t.Fatal(err)
 	}

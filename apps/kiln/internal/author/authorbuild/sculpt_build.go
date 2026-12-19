@@ -11,7 +11,27 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenefactory"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenestable"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetoyshop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // SculptOptions are the build settings of kiln sculpt's flags, which an assembly's sculpt part sets with build:, so the CLI and the library build a sculpt the same way.
@@ -39,7 +59,7 @@ type SculptOptions struct {
 	// UVAtlas is the texture size the UV charts are packed for when UnwrapUV is set and no map bakes; 0 leaves it to the unwrapper.
 	UVAtlas int
 	// Vars replace the file's params and seed: kiln sculpt's -param and -seed, or an assembly part's params and the assembly's seed.
-	Vars scene.Vars
+	Vars scenecore3.Vars
 	// Name names the mesh of a file that sets no name.
 	Name string
 }
@@ -50,7 +70,7 @@ func DefaultSculptOptions() SculptOptions {
 }
 
 // AssemblySculptOptions are the kiln sculpt settings a sculpt part builds with: kiln sculpt's defaults, then the part's material, bakePBR and texSize, then its build.
-func AssemblySculptOptions(part scene.AssemblyPart) SculptOptions {
+func AssemblySculptOptions(part sceneassembly.AssemblyPart) SculptOptions {
 	o := DefaultSculptOptions()
 	texSize := part.TexSize
 	if texSize == 0 {
@@ -88,12 +108,12 @@ func AssemblySculptOptions(part scene.AssemblyPart) SculptOptions {
 // SculptBuild is a sculpt file built as kiln sculpt writes it: extracted, decimated, unwrapped, painted, baked, skinned and morphed.
 type SculptBuild struct {
 	Name    string
-	Scene   *scene.Scene
-	Field   *scene.SculptField
-	Process scene.MeshProcessReport
-	Paint   scene.SculptPaint
-	Morphs  *scene.SculptMorphs
-	Own     *scene.SculptOwnership
+	Scene   *sceneclothedit1.Scene
+	Field   *sceneclothedit2.SculptField
+	Process scenemesh.MeshProcessReport
+	Paint   scenesculpt.SculptPaint
+	Morphs  *scenestable.SculptMorphs
+	Own     *scenewrinkle.SculptOwnership
 	// Sampled is the triangles every surface extracted, or -1 when Process.BeforeTriangles counts them.
 	Sampled int
 	// ShapeIdx is the index of PreviewShape among the file's shapes, or -1.
@@ -106,24 +126,24 @@ type SculptReport struct {
 	Params           map[string]float64
 	Seed             int64
 	Pose             string
-	Snaps            []scene.SculptSnapUse
-	Frames           []scene.SculptFrameInfo
-	Shells           []scene.SculptShellInfo
-	MainSurface      *scene.SculptSurfaceInfo
+	Snaps            []scenesculpt.SculptSnapUse
+	Frames           []scenesculpt.SculptFrameInfo
+	Shells           []scenesculpt.SculptShellInfo
+	MainSurface      *scenesculpt.SculptSurfaceInfo
 	FeatureVertices  int
 	Resolution       int
 	Voxel            float64
-	Materials        []scene.SculptMaterialUse
-	Paints           []scene.SculptPaintUse
+	Materials        []scenesculpt.SculptMaterialUse
+	Paints           []scenesculpt.SculptPaintUse
 	VertexColors     bool
-	ColorTexture     *scene.SculptColorTexture
-	NormalMap        *scene.SculptNormalMap
-	AOMap            *scene.SculptAOMap
-	ORMMap           *scene.SculptORMMap
-	Bones            []scene.SculptBoneInfo
+	ColorTexture     *scenesculpt.SculptColorTexture
+	NormalMap        *scenesculpt.SculptNormalMap
+	AOMap            *scenesculpt.SculptAOMap
+	ORMMap           *scenesculpt.SculptORMMap
+	Bones            []scenesculpt.SculptBoneInfo
 	MaxInfluences    int
-	Shapes           []scene.SculptShapeInfo
-	Owners           []scene.SculptOwnerUse
+	Shapes           []scenesculpt.SculptShapeInfo
+	Owners           []scenesculpt.SculptOwnerUse
 	SampledTriangles int
 	Triangles        int
 	Vertices         int
@@ -153,7 +173,7 @@ func (o SculptOptions) textureSizes() (sizes [4]int, explicit int, err error) {
 		if i < 2 && !sculptKeepsNormalMaps(o.Format) {
 			return sizes, 0, authorcore.UsageErrf("%s %s needs a .glb, .fbx or USD output; an .%s keeps no baked maps", spec.name, spec.v, o.Format)
 		}
-		if i >= 2 && !scene.FormatKeepsORMMaps(o.Format) {
+		if i >= 2 && !sceneexportmesh.FormatKeepsORMMaps(o.Format) {
 			return sizes, 0, authorcore.UsageErrf("%s %s needs a .glb or USD output; an .%s keeps no occlusion or metallic-roughness map", spec.name, spec.v, o.Format)
 		}
 	}
@@ -162,13 +182,13 @@ func (o SculptOptions) textureSizes() (sizes [4]int, explicit int, err error) {
 
 // sculptKeepsNormalMaps reports whether a sculpt written as format keeps baked base colour and normal maps: one that keeps them and splits the sculpt into one part per material, which an .obj, kept welded by index, does not.
 func sculptKeepsNormalMaps(format string) bool {
-	return scene.FormatKeepsNormalMaps(format) && format != "obj"
+	return sceneexportmesh.FormatKeepsNormalMaps(format) && format != "obj"
 }
 
 // Validate checks the settings as kiln sculpt checks its flags.
 func (o SculptOptions) Validate() error {
-	if o.Resolution != 0 && (o.Resolution < scene.SculptMinResolution || o.Resolution > scene.SculptMaxResolution) {
-		return authorcore.UsageErrf("-resolution must be between %d and %d, got %d", scene.SculptMinResolution, scene.SculptMaxResolution, o.Resolution)
+	if o.Resolution != 0 && (o.Resolution < scenesculpt.SculptMinResolution || o.Resolution > scenesculpt.SculptMaxResolution) {
+		return authorcore.UsageErrf("-resolution must be between %d and %d, got %d", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution, o.Resolution)
 	}
 	if o.Smooth < 0 || o.Smooth > 50 {
 		return authorcore.UsageErrf("-smooth must be between 0 and 50, got %d", o.Smooth)
@@ -209,7 +229,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	colorTexSize, normalMapSize, aoMapSize, ormMapSize := texSizes[0], texSizes[1], texSizes[2], texSizes[3]
 	format := o.Format
 
-	parsed, diags := scene.ParseSculptVars(inPath, raw, o.Vars)
+	parsed, diags := sceneparams.ParseSculptVars(inPath, raw, o.Vars)
 	if len(diags) > 0 {
 		doc.Diagnostics = diags
 		return nil, nil
@@ -223,21 +243,21 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 
 	sdoc.Pose = o.Pose
 	doc.Pose = o.Pose
-	field, err := scene.CompileSculptCtx(ctx, &sdoc, o.Resolution)
+	field, err := sceneclothedit2.CompileSculptCtx(ctx, &sdoc, o.Resolution)
 	if err != nil {
 		if isCanceled(err) {
 			return nil, err
 		}
-		doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+		doc.Diagnostics = []diag.Diagnostic{scenesculpt.SculptDiagnostic(inPath, raw, err)}
 		return nil, nil
 	}
 	b.Field = field
-	shapes, err := scene.CompileSculptShapes(&sdoc, o.Resolution, field)
+	shapes, err := scenestable.CompileSculptShapes(&sdoc, o.Resolution, field)
 	if err != nil {
 		if isCanceled(err) {
 			return nil, err
 		}
-		doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+		doc.Diagnostics = []diag.Diagnostic{scenesculpt.SculptDiagnostic(inPath, raw, err)}
 		return nil, nil
 	}
 	if o.PreviewShape != "" {
@@ -257,36 +277,36 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	doc.Snaps = field.Snaps()
 	doc.Frames = field.Frames()
-	thin, err := scene.SculptThinDiagnosticsCtx(ctx, inPath, raw, field)
+	thin, err := sceneclothedit2.SculptThinDiagnosticsCtx(ctx, inPath, raw, field)
 	if err != nil {
 		return nil, err
 	}
 	doc.Diagnostics = append(doc.Diagnostics, thin...)
-	doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
-	doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)
-	doc.Diagnostics = append(doc.Diagnostics, scene.SculptDetailDiagnostics(inPath, raw, field)...)
+	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptColorBlendDiagnostics(inPath, raw, field)...)
+	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptGroupDiagnostics(inPath, raw, field)...)
+	doc.Diagnostics = append(doc.Diagnostics, scenevetclinic.SculptDetailDiagnostics(inPath, raw, field)...)
 	// The file's triangles budget applies unless a setting sets the decimation.
 	decimate, targetTris := o.Decimate, o.TargetTris
 	if targetTris == 0 && decimate == 0 {
 		targetTris = sdoc.Triangles
 	}
-	var extraction scene.SculptExtraction
+	var extraction scenesculpt.SculptExtraction
 	// The modifiers below smooth and decimate only a sculpt without separate shells, whose shells BuildSculptShellScene has smoothed and decimated one by one.
 	smoothAll, decimateAll, targetAll := o.Smooth, decimate, targetTris
 	if field.HasShells() {
-		var surf scene.SculptSurfaces
-		b.Scene, surf, err = scene.BuildSculptShellSceneCtx(ctx, sdoc.Name, field, scene.SculptSurfaceOptions{Smooth: o.Smooth, DecimateRatio: float32(decimate), TargetTriangles: targetTris})
+		var surf scenesculpt.SculptSurfaces
+		b.Scene, surf, err = scenefloristry.BuildSculptShellSceneCtx(ctx, sdoc.Name, field, scenesculpt.SculptSurfaceOptions{Smooth: o.Smooth, DecimateRatio: float32(decimate), TargetTriangles: targetTris})
 		if err != nil {
 			if isCanceled(err) {
 				return nil, err
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
+			doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, raw, err))
 			return nil, nil
 		}
 		doc.Shells = surf.Shells
 		doc.MainSurface = surf.Main
 		extraction = surf.Extraction
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
+		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
 		b.Sampled = surf.SampledTriangles
 		smoothAll, decimateAll, targetAll = 0, 0, 0
 	} else {
@@ -295,21 +315,21 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			if isCanceled(err) {
 				return nil, err
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
+			doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, raw, err))
 			return nil, nil
 		}
 		extraction = ext
-		b.Scene = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+		b.Scene = sceneclothedit2.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 	}
 	sc := b.Scene
 	doc.FeatureVertices = extraction.FeatureVertices
-	doc.Diagnostics = append(doc.Diagnostics, scene.SculptSharpDiagnostics(inPath, raw, field, extraction)...)
+	doc.Diagnostics = append(doc.Diagnostics, scenefactory.SculptSharpDiagnostics(inPath, raw, field, extraction)...)
 	doc.Resolution = field.Resolution()
 	// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
 	doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
 
 	// Decide which PBR maps bake onto the shared UV atlas.
-	keepsORM := scene.FormatKeepsORMMaps(format)
+	keepsORM := sceneexportmesh.FormatKeepsORMMaps(format)
 	bakeORM := keepsORM && (ormMapSize > 0 || (o.ORMMap == "auto" && field.HasORMSettings()))
 	bakeAO := keepsORM && (aoMapSize > 0 || (o.AOMap == "auto" && (field.HasAOSettings() || bakeORM)))
 	aoDarkenColors := (bakeAO || bakeORM) && field.HasAODarken() && o.ColorTexture != "off"
@@ -352,10 +372,10 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		bakeSize, bakeMax = 512, 2048
 	}
 
-	rep, err := scene.ApplyMeshModifiersCtx(ctx, sc.Built, scene.MeshProcessOptions{
+	rep, err := scenemeshops.ApplyMeshModifiersCtx(ctx, sc.Built, scenemesh.MeshProcessOptions{
 		DecimateRatio:   float32(decimateAll),
 		TargetTriangles: targetAll,
-		Organic: scene.OrganicDeformOptions{
+		Organic: scenemesh.OrganicDeformOptions{
 			SmoothIterations: smoothAll,
 			// A sharp primitive's creases come out as split normals, which smoothing keeps; a sculpt with shells has smoothed each surface already, keeping its creases the same way.
 			KeepCreases: field.HasSharp(),
@@ -369,7 +389,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		Ground:                 o.Ground,
 		NormalizeSize:          float32(o.NormalizeSize),
 	})
-	if ae, ok := errors.AsType[*scene.AtlasTooSmallError](err); ok {
+	if ae, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 			Severity: diag.Error,
 			Code:     diag.CodeSculptColorTextureSize,
@@ -386,18 +406,18 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	b.Process = rep
 	// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Formats that keep several materials split the mesh into one part per material, as .glb does; .obj, kept for printing and other tools that need a mesh watertight by index, stays one welded mesh like the formats that keep no materials.
-	paint, err := scene.PaintSculptCtx(ctx, sc, field, rep.Transform, scene.FormatKeepsMaterials(format) && format != "obj")
+	paint, err := sceneclinic.PaintSculptCtx(ctx, sc, field, rep.Transform, sceneexportmesh.FormatKeepsMaterials(format) && format != "obj")
 	if err != nil {
 		return nil, err
 	}
 	b.Paint = paint
 	doc.Materials = paint.Materials
 	doc.Paints = paint.Paints
-	doc.Diagnostics = append(doc.Diagnostics, scene.SculptPaintDiagnostics(inPath, raw, paint)...)
+	doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptPaintDiagnostics(inPath, raw, paint)...)
 	doc.VertexColors = paint.VertexColors
 	modulateBase := bakeColors && aoDarkenColors
 	if bakeColors && !modulateBase {
-		ct, err := scene.BakeSculptColorsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
+		ct, err := scenetoyshop.BakeSculptColorsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
 		if err != nil {
 			return nil, err
 		}
@@ -405,7 +425,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		doc.VertexColors = false
 	}
 	if bakeAO || bakeORM || modulateBase {
-		pbrRes, err := scene.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scene.SculptPBRBakeOptions{
+		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
 			BakeAO:            bakeAO,
 			BakeORM:           bakeORM,
@@ -426,7 +446,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	switch {
 	case bakeNormals:
-		nm, err := scene.BakeSculptNormalsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
+		nm, err := scenepagoda.BakeSculptNormalsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
 		if err != nil {
 			return nil, err
 		}
@@ -443,14 +463,14 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			})
 		}
 		for _, l := range nm.Layers {
-			if l.Texels >= scene.SculptNormalMinTexels {
+			if l.Texels >= scenesculpt.SculptNormalMinTexels {
 				continue
 			}
-			line, col := scene.SculptFieldLine(raw, l.Path)
+			line, col := scenesculpt.SculptFieldLine(raw, l.Path)
 			// The texels across a layer grow with the map's size, so the fix names the smallest size up to the largest map that carries it.
-			fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a %d-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scene.MaxTextureSize, scene.SculptNormalMinTexels)
-			for size := nm.Size * 2; size <= scene.MaxTextureSize; size *= 2 {
-				if l.Texels*float64(size)/float64(nm.Size) >= scene.SculptNormalMinTexels {
+			fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a %d-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scenecore3.MaxTextureSize, scenesculpt.SculptNormalMinTexels)
+			for size := nm.Size * 2; size <= scenecore3.MaxTextureSize; size *= 2 {
+				if l.Texels*float64(size)/float64(nm.Size) >= scenesculpt.SculptNormalMinTexels {
 					fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale or lower its octaves", size)
 					break
 				}
@@ -464,7 +484,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 				Column:   col,
 				Field:    l.Path,
 				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %d it needs, so the map aliases the layer into noise", l.Path, nm.Size, l.Finest, l.Texels, scene.SculptNormalMinTexels),
+				Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %d it needs, so the map aliases the layer into noise", l.Path, nm.Size, l.Finest, l.Texels, scenesculpt.SculptNormalMinTexels),
 				Fix:      fix,
 			})
 		}
@@ -485,30 +505,30 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	// Once the maps are baked, the parts split by material may draw alike; merging them leaves one primitive per distinct material for the weights, shapes and owners below to read.
 	if format == "glb" {
-		scene.MergeSculptMaterials(sc, &b.Paint)
+		scenepreflight.MergeSculptMaterials(sc, &b.Paint)
 	}
 	// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
 	if field.HasBones() {
-		skin, err := scene.SkinSculptCtx(ctx, sc, field, rep.Transform)
+		skin, err := scenesubway.SkinSculptCtx(ctx, sc, field, rep.Transform)
 		if err != nil {
 			return nil, err
 		}
 		doc.Bones = skin.Bones
 		doc.MaxInfluences = skin.MaxInfluences
-		for _, d := range scene.SkinCheckDiagnostics(sc) {
+		for _, d := range scenesubway.SkinCheckDiagnostics(sc) {
 			d.File = inPath
 			doc.Diagnostics = append(doc.Diagnostics, d)
 		}
 	}
 	// The shapes' morph targets follow the final vertices, as the colours and weights do.
 	if len(shapes) > 0 {
-		if b.Morphs, err = scene.MorphSculptCtx(ctx, sc, field, shapes, rep.Transform, raw); err != nil {
+		if b.Morphs, err = scenestable.MorphSculptCtx(ctx, sc, field, shapes, rep.Transform, raw); err != nil {
 			return nil, err
 		}
 		shapeCrossings(sc, b.Morphs)
 		doc.Shapes = b.Morphs.Shapes
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptShapeDiagnostics(inPath, raw, b.Morphs.Shapes)...)
-		if !scene.FormatKeepsMorphs(format) {
+		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptShapeDiagnostics(inPath, raw, b.Morphs.Shapes)...)
+		if !sceneexportmesh.FormatKeepsMorphs(format) {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 				Severity: diag.Warning,
 				Code:     diag.CodeSculptShapeDropped,
@@ -521,7 +541,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	}
 	// Ownership is read on the final mesh, so a fragment or a buried primitive is what the file holds.
-	if b.Own, err = scene.AnalyzeSculptOwnersCtx(ctx, sc, field, rep.Transform, raw); err != nil {
+	if b.Own, err = scenewrinkle.AnalyzeSculptOwnersCtx(ctx, sc, field, rep.Transform, raw); err != nil {
 		return nil, err
 	}
 	doc.Owners = b.Own.Owners
@@ -548,8 +568,8 @@ func ParseTextureSize(name, v string) (int, error) {
 		return 0, nil
 	}
 	n, err := strconv.Atoi(v)
-	if err != nil || !scene.IsValidBakeSize(n) {
-		return 0, authorcore.UsageErrf("%s must be auto, off or a power of two from 64 to %d, got %q", name, scene.MaxTextureSize, v)
+	if err != nil || !scenecore5.IsValidBakeSize(n) {
+		return 0, authorcore.UsageErrf("%s must be auto, off or a power of two from 64 to %d, got %q", name, scenecore3.MaxTextureSize, v)
 	}
 	return n, nil
 }

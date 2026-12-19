@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // arcadeCommand generates procedural 80s/90s retro arcade & diner interior props:
@@ -25,23 +27,23 @@ var ArcadeCommand = &clikit.Command{
 
 type arcadeResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Theme       string    `json:"theme"`
-	Glow        float64   `json:"glow"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Theme       string         `json:"theme"`
+	Glow        float64        `json:"glow"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func defineArcade(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,18 +60,18 @@ func defineArcade(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&arcadeType, "type", scene.DefaultArcadeType,
-		fmt.Sprintf("retro arcade prop `preset`: %s", strings.Join(scene.ArcadeTypes(), ", ")))
-	fs.StringVar(&theme, "theme", scene.DefaultArcadeTheme,
-		fmt.Sprintf("cabinet and neon color `theme`: %s", strings.Join(scene.ArcadeThemes(), ", ")))
-	fs.Float64Var(&glow, "glow", scene.DefaultArcadeGlow,
+	fs.StringVar(&arcadeType, "type", scenebiome.DefaultArcadeType,
+		fmt.Sprintf("retro arcade prop `preset`: %s", strings.Join(scenebiome.ArcadeTypes(), ", ")))
+	fs.StringVar(&theme, "theme", scenebiome.DefaultArcadeTheme,
+		fmt.Sprintf("cabinet and neon color `theme`: %s", strings.Join(scenebiome.ArcadeThemes(), ", ")))
+	fs.Float64Var(&glow, "glow", scenebiome.DefaultArcadeGlow,
 		"emissive strength `multiplier` for marquees, CRT screens and neon tubes (0..3)")
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with moody neon arcade lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultArcadeSeed,
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultArcadeSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -113,7 +115,7 @@ func defineArcade(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.ArcadeSpec{
+		spec := scenebiome.ArcadeSpec{
 			Type:         arcadeType,
 			Theme:        theme,
 			Glow:         glow,
@@ -124,11 +126,11 @@ func defineArcade(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:         seed,
 		}
 
-		builtScene, stats, err := scene.BuildArcade(spec)
+		builtScene, stats, err := scenebiome.BuildArcade(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -147,7 +149,7 @@ func defineArcade(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildArcadeSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenebiome.BuildArcadeSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

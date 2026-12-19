@@ -10,7 +10,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // roadCommand builds a terrain-conforming spline road, path, or river mesh and optionally
@@ -23,14 +27,14 @@ var roadCommand = &command{
 
 type roadResult struct {
 	result
-	File       string          `json:"file"`
-	Bytes      int             `json:"bytes"`
-	Meshes     int             `json:"meshes"`
-	Materials  int             `json:"materials"`
-	Terrain    string          `json:"terrain,omitempty"`
-	CarveOut   string          `json:"carveOut,omitempty"`
-	CarveBytes int             `json:"carveBytes,omitempty"`
-	Stats      scene.RoadStats `json:"stats"`
+	File       string                   `json:"file"`
+	Bytes      int                      `json:"bytes"`
+	Meshes     int                      `json:"meshes"`
+	Materials  int                      `json:"materials"`
+	Terrain    string                   `json:"terrain,omitempty"`
+	CarveOut   string                   `json:"carveOut,omitempty"`
+	CarveBytes int                      `json:"carveBytes,omitempty"`
+	Stats      scenewaterbody.RoadStats `json:"stats"`
 }
 
 func defineRoad(a *app, fs *flag.FlagSet) func([]string) error {
@@ -58,19 +62,19 @@ func defineRoad(a *app, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D `x,z` or 3D `x,y,z` Catmull-Rom control points (required)")
 	fs.StringVar(&terrainPath, "terrain", "", "optional input terrain `.glb`/`.gltf`/`.obj`/`.stl` mesh for vertical projection and carving")
-	fs.StringVar(&mode, "mode", string(scene.DefaultRoadMode), fmt.Sprintf("cross-section `mode`: %s", strings.Join(scene.RoadModes(), ", ")))
-	fs.Float64Var(&width, "width", scene.DefaultRoadWidth, "main road, path or river surface width in `metres` (> 0)")
-	fs.Float64Var(&shoulder, "shoulder", scene.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0; defaults per mode)")
-	fs.Float64Var(&curbHeight, "curb-height", scene.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0; defaults to 0.12 for road, 0 for path/river)")
-	fs.Float64Var(&lift, "lift", scene.DefaultRoadLift, "vertical lift above terrain in `metres` to prevent Z-fighting")
+	fs.StringVar(&mode, "mode", string(scenewaterbody.DefaultRoadMode), fmt.Sprintf("cross-section `mode`: %s", strings.Join(scenewaterbody.RoadModes(), ", ")))
+	fs.Float64Var(&width, "width", scenewaterbody.DefaultRoadWidth, "main road, path or river surface width in `metres` (> 0)")
+	fs.Float64Var(&shoulder, "shoulder", scenewaterbody.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0; defaults per mode)")
+	fs.Float64Var(&curbHeight, "curb-height", scenewaterbody.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0; defaults to 0.12 for road, 0 for path/river)")
+	fs.Float64Var(&lift, "lift", scenewaterbody.DefaultRoadLift, "vertical lift above terrain in `metres` to prevent Z-fighting")
 	fs.IntVar(&segments, "segments", 0, "uniform arc-length segments `N` (0 auto-spaces every 0.5 m)")
-	fs.IntVar(&smoothGrade, "smooth-grade", scene.DefaultRoadSmoothGrade, "longitudinal elevation smoothing `iterations` for driveable grades (>= 0)")
+	fs.IntVar(&smoothGrade, "smooth-grade", scenewaterbody.DefaultRoadSmoothGrade, "longitudinal elevation smoothing `iterations` for driveable grades (>= 0)")
 	fs.BoolVar(&closed, "closed", false, "close the spline into a seamless loop")
-	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultRoadUVScale, "V texture tiling `scale` multiplier along arcLength/width (> 0)")
+	fs.Float64Var(&uvScale, "uv-scale", scenewaterbody.DefaultRoadUVScale, "V texture tiling `scale` multiplier along arcLength/width (> 0)")
 	fs.StringVar(&color, "color", "", "optional base sRGB `#rrggbb` color override (defaults per mode)")
 	fs.Float64Var(&roughness, "roughness", 0, "optional material `roughness` override in [0,1] (defaults per mode)")
 	fs.StringVar(&carveOut, "carve-out", "", "optional output `.glb` for the carved/flattened terrain mesh (requires -terrain)")
-	fs.Float64Var(&blendWidth, "blend-width", scene.DefaultRoadBlendWidth, "smoothstep shoulder blend width in `metres` for terrain carving (>= 0)")
+	fs.Float64Var(&blendWidth, "blend-width", scenewaterbody.DefaultRoadBlendWidth, "smoothstep shoulder blend width in `metres` for terrain carving (>= 0)")
 	fs.Float64Var(&carveDepth, "carve-depth", 0, "vertical carve depth in `metres` below road centerline (defaults to 0 for road/path, 0.8 for river)")
 	fs.BoolVar(&includeTerrain, "include-terrain", false, "output both carved terrain and road together in `-o` (requires -terrain)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
@@ -100,22 +104,22 @@ func defineRoad(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-carve-out and -include-terrain require -terrain <terrain.glb>")
 		}
 
-		pts, err := scene.ParseRoadPointsFlag(pointsStr)
+		pts, err := scenewaterbody.ParseRoadPointsFlag(pointsStr)
 		if err != nil {
 			return usagef("-points: %v", err)
 		}
 
-		var terrainScene *scene.Scene
+		var terrainScene *sceneclothedit1.Scene
 		if terrainPath != "" {
-			terrainScene, err = scene.LoadDeformMesh(terrainPath)
+			terrainScene, err = scenespline.LoadDeformMesh(terrainPath)
 			if err != nil {
 				return err
 			}
 		}
 
-		opts := scene.RoadOptions{
+		opts := scenevertex.RoadOptions{
 			Name:           strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
-			Mode:           scene.RoadMode(mode),
+			Mode:           scenewaterbody.RoadMode(mode),
 			Points:         pts,
 			Closed:         closed,
 			Terrain:        terrainScene,
@@ -155,12 +159,12 @@ func defineRoad(a *app, fs *flag.FlagSet) func([]string) error {
 			opts.CarveDepth = &v
 		}
 
-		res, err := scene.BuildTerrainRoad(opts)
+		res, err := scenevertex.BuildTerrainRoad(opts)
 		if err != nil {
 			return err
 		}
 
-		glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -173,7 +177,7 @@ func defineRoad(a *app, fs *flag.FlagSet) func([]string) error {
 
 		carveBytes := 0
 		if carveOut != "" && res.CarvedTerrain != nil {
-			cBytes, _, err := scene.ExportGLB(res.CarvedTerrain.Built, nil)
+			cBytes, _, err := sceneexportglb.ExportGLB(res.CarvedTerrain.Built, nil)
 			if err != nil {
 				return err
 			}

@@ -2,12 +2,11 @@ package authorcore
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestSkateparkAllKinds(t *testing.T) {
@@ -80,7 +79,7 @@ func TestSkateparkAllKinds(t *testing.T) {
 				}
 			}
 
-			glb, glbRep, err := scene.ExportGLB(built, nil)
+			glb, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				t.Fatalf("ExportGLB(%s): %v", kindName, err)
 			}
@@ -107,11 +106,11 @@ func TestSkateparkDeterminismAndSeedVariation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildSkateparkKit 2: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}
@@ -126,7 +125,7 @@ func TestSkateparkDeterminismAndSeedVariation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildSkateparkKit diff seed: %v", err)
 	}
-	glbDiff, _, err := scene.ExportGLB(bDiff, nil)
+	glbDiff, _, err := sceneexportglb.ExportGLB(bDiff, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB diff seed: %v", err)
 	}

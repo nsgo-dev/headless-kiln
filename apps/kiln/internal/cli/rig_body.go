@@ -2,16 +2,19 @@ package cli
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneautorig"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // bodyFitEvals bounds the template body's search: each evaluation rasterizes the body in two views.
 const bodyFitEvals = 400
 
 // addRigBody builds the template body on the rig rep describes, fitted to the concept's front and back views when they are given, and dressed in the outfit's pieces.
-func addRigBody(sc *scene.Scene, rep scene.AutoRigReport, front, back string, o scene.TemplateBodyOptions) (*scene.TemplateBodyReport, error) {
+func addRigBody(sc *sceneclothedit1.Scene, rep sceneautorig.AutoRigReport, front, back string, o sceneassembly.TemplateBodyOptions) (*sceneobject.TemplateBodyReport, error) {
 	o.Landmarks = map[string][3]float64{}
 	for _, l := range rep.Landmarks {
 		o.Landmarks[l.Name] = l.Pos
@@ -26,7 +29,7 @@ func addRigBody(sc *scene.Scene, rep scene.AutoRigReport, front, back string, o 
 		}
 		o.Fit = searchBodyFit
 	}
-	br, err := scene.AddTemplateBody(sc, o)
+	br, err := sceneobject.AddTemplateBody(sc, o)
 	if err != nil {
 		return nil, err
 	}
@@ -61,17 +64,17 @@ func (e *bodyFitEval) formatNum(v float64) string           { return fmt.Sprint(
 func (e *bodyFitEval) label() string                        { return "template body" }
 
 // appendBodyBones adds to bones the joints the template body added, each from its rest place to its first child's, or a little past its own when it has none, and moves those it moved, such as the hands template hands put at the model's wrists, along with the tails that ended at them.
-func appendBodyBones(bones []scene.AutoRigBone, sc *scene.Scene) []scene.AutoRigBone {
+func appendBodyBones(bones []sceneautorig.AutoRigBone, sc *sceneclothedit1.Scene) []sceneautorig.AutoRigBone {
 	have := map[string]int{}
 	for i, b := range bones {
 		have[b.Name] = i
 	}
-	type move struct{ from, to scene.Vec }
+	type move struct{ from, to scenecore2.Vec }
 	var moved []move
-	far := func(a, b scene.Vec) bool {
+	far := func(a, b scenecore2.Vec) bool {
 		return math.Abs(a[0]-b[0]) > 1e-4 || math.Abs(a[1]-b[1]) > 1e-4 || math.Abs(a[2]-b[2]) > 1e-4
 	}
-	for _, j := range scene.SkinJointRests(sc.Built) {
+	for _, j := range sceneassembly.SkinJointRests(sc.Built) {
 		i, ok := have[j.Name]
 		if !ok {
 			bones = append(bones, j)

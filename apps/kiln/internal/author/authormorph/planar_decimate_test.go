@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // makePlanarTestGrid builds an n x n subdivided flat grid on the XZ plane over [x0,x0+w] x [z0,z0+d] at y=0 with +Y normals and linear UVs.
@@ -422,7 +422,7 @@ func TestPlanarDecimateGLBRoundTripAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanarDecimateBuilt 1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -432,7 +432,7 @@ func TestPlanarDecimateGLBRoundTripAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanarDecimateBuilt 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

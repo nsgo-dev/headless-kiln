@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneboxinggen"
 )
 
 func TestBoxingCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestBoxingCLISingleJSONAndScene(t *testing.T) {
 
 func TestBoxingCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BoxingStyles()
-	for i, preset := range scene.BoxingTypes() {
+	styles := sceneboxinggen.BoxingStyles()
+	for i, preset := range sceneboxinggen.BoxingTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

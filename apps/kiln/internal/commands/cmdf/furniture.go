@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // furnitureCommand generates ground-aligned procedural game interior furniture pieces.
@@ -23,18 +25,18 @@ var FurnitureCommand = &clikit.Command{
 
 type furnitureResult struct {
 	clikit.Result
-	Piece       string     `json:"piece"`
-	Style       string     `json:"style"`
-	Scale       float64    `json:"scale"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Piece       string          `json:"piece"`
+	Style       string          `json:"style"`
+	Scale       float64         `json:"scale"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineFurniture(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -46,10 +48,10 @@ func defineFurniture(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&piece, "piece", scene.DefaultFurniturePiece, "furniture `piece`: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug")
-	fs.StringVar(&style, "style", scene.DefaultFurnitureStyle, "visual `style`: medieval, modern, scifi, or tavern")
-	fs.Float64Var(&scale, "scale", scene.DefaultFurnitureScale, "uniform scale `factor` applied to the furniture piece")
-	fs.Int64Var(&seed, "seed", scene.DefaultFurnitureSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&piece, "piece", sceneobject.DefaultFurniturePiece, "furniture `piece`: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug")
+	fs.StringVar(&style, "style", sceneobject.DefaultFurnitureStyle, "visual `style`: medieval, modern, scifi, or tavern")
+	fs.Float64Var(&scale, "scale", sceneobject.DefaultFurnitureScale, "uniform scale `factor` applied to the furniture piece")
+	fs.Int64Var(&seed, "seed", sceneobject.DefaultFurnitureSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,17 +66,17 @@ func defineFurniture(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.FurnitureSpec{
+		spec := sceneobject.FurnitureSpec{
 			Piece: piece,
 			Style: style,
 			Scale: scale,
 			Seed:  seed,
 		}
-		builtScene, stats, err := scene.BuildFurniture(spec)
+		builtScene, stats, err := sceneobject.BuildFurniture(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

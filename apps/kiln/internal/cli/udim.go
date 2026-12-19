@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var udimCommand = &command{
@@ -161,12 +162,12 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 		if modifying {
 			var modelAnims []scenemodel.GLBAnimation
 			if !splitMeshes && !collapseSet {
-				modelClips, _ := scene.ModelClips(built, 30)
+				modelClips, _ := scenefbx.ModelClips(built, 30)
 				for _, mc := range modelClips {
 					modelAnims = append(modelAnims, mc.Animation)
 				}
 			}
-			glbBytes, _, err := scene.ExportGLB(built, modelAnims)
+			glbBytes, _, err := sceneexportglb.ExportGLB(built, modelAnims)
 			if err != nil {
 				return fmt.Errorf("udim export: %w", err)
 			}

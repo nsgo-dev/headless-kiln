@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // graveyardCommand generates procedural gothic graveyard props and dioramas:
@@ -25,22 +27,22 @@ var GraveyardCommand = &clikit.Command{
 
 type graveyardResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Weathered   float64   `json:"weathered"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Weathered   float64        `json:"weathered"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func defineGraveyard(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func defineGraveyard(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&graveType, "type", scene.DefaultGraveyardType,
-		fmt.Sprintf("graveyard `preset`: %s", strings.Join(scene.GraveyardTypes(), ", ")))
+	fs.StringVar(&graveType, "type", scenebiome.DefaultGraveyardType,
+		fmt.Sprintf("graveyard `preset`: %s", strings.Join(scenebiome.GraveyardTypes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
-	fs.Float64Var(&weathered, "weathered", scene.DefaultGraveyardWeathered,
+	fs.Float64Var(&weathered, "weathered", scenebiome.DefaultGraveyardWeathered,
 		"weathering, moss tint, tilt and stone roughness `amount` (0..1)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with moonlit foggy gothic lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultGraveyardSeed,
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultGraveyardSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -109,7 +111,7 @@ func defineGraveyard(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.GraveyardSpec{
+		spec := scenebiome.GraveyardSpec{
 			Type:              graveType,
 			Width:             width,
 			Depth:             depth,
@@ -119,11 +121,11 @@ func defineGraveyard(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:              seed,
 		}
 
-		builtScene, stats, err := scene.BuildGraveyard(spec)
+		builtScene, stats, err := scenebiome.BuildGraveyard(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -142,7 +144,7 @@ func defineGraveyard(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildGraveyardSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenebiome.BuildGraveyardSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

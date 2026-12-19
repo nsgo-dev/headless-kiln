@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func TestMuseumCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestMuseumCLIDeterminismAndJSON(t *testing.T) {
 
 func TestMuseumCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.MuseumStyles()
+	styles := scenelighting.MuseumStyles()
 
-	for i, preset := range scene.MuseumTypes() {
+	for i, preset := range scenelighting.MuseumTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

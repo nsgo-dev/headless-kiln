@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 func TestDojoCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, preset := range scene.DojoTypes() {
+	for _, preset := range sceneobject.DojoTypes() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer

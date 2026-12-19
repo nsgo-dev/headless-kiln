@@ -17,7 +17,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // writeHLODLevel writes a level of 40 crates and rocks in three materials over a 2x2 grid of 16 m cells, ten in each cell and every material in every cell, beside a dynamic crate and a hidden rock that must stay out of the proxies.
@@ -120,14 +122,14 @@ func TestHLODMerge(t *testing.T) {
 	}
 
 	// The proxies load from the scene, each with its own model drawn with one material.
-	sc, ds, err := scene.Load(level, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(level, scenecore2.LoadOptions{})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load rewritten scene: %v %v", err, ds)
 	}
 	var proxies []string
 	for _, l := range sc.Doc.Layers {
 		for _, o := range l.Objects {
-			if slices.Contains(o.Groups, scene.HLODGroup) {
+			if slices.Contains(o.Groups, sceneperf.HLODGroup) {
 				proxies = append(proxies, o.ID)
 				if o.VisibilityRange == nil || o.VisibilityRange.Fade != sceneformat.VisibilityFadeDependencies || o.VisibilityRange.Begin <= 0 {
 					t.Errorf("%s: visibility range %+v", o.ID, o.VisibilityRange)
@@ -226,7 +228,7 @@ func TestHLODNoBudget(t *testing.T) {
 			t.Errorf("%s: %d -> %d triangles in %d materials and %d textures, want every triangle kept in one material and texture", c.ID, c.SourceTriangles, c.Triangles, c.Materials, c.Textures)
 		}
 	}
-	if raw, err := os.ReadFile(level); err != nil || bytes.Contains(raw, []byte(scene.HLODGroup)) {
+	if raw, err := os.ReadFile(level); err != nil || bytes.Contains(raw, []byte(sceneperf.HLODGroup)) {
 		t.Errorf("without -write-scene the scene changed: %v", err)
 	}
 }
@@ -247,7 +249,7 @@ func TestHLODLevel2(t *testing.T) {
 			t.Errorf("%s draws from %v to %v, level 2 from %v", c.ID, c.Begin, c.End, top.Begin)
 		}
 	}
-	sc, ds, err := scene.Load(level, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(level, scenecore2.LoadOptions{})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load rewritten scene: %v %v", err, ds)
 	}

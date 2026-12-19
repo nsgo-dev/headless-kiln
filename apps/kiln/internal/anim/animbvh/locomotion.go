@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // transition poses a locomotion transition as segments played one after another, each in its own heading frame.
@@ -219,9 +219,9 @@ func (tr *transition) stop(fps, froude float64) (seg animcore.TransSeg, end anim
 }
 
 // transitionClip generates the turn, start, stop or pivot o asks for, built from the standing clip's first pose and the gait as Gait generates them with the same options, so a start ends on the gait's first frame and a stop leaves from it.
-func transitionClip(doc *gltf.Document, o animcore.GaitOptions) (scene.GLBNodeAnimation, animcore.GaitReport, error) {
+func transitionClip(doc *gltf.Document, o animcore.GaitOptions) (scenecore4.GLBNodeAnimation, animcore.GaitReport, error) {
 	rep := animcore.GaitReport{Kind: o.Kind}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.Ground != nil || o.Platform != nil || o.Stairs || o.InPlace {
 		return none, rep, fmt.Errorf("clip %s: transitions travel on level ground", o.Kind)
 	}

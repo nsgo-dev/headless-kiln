@@ -11,7 +11,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // spaceCommand generates procedural sci-fi space stations, orbital props, jump-gates,
@@ -24,21 +29,21 @@ var SpaceCommand = &clikit.Command{
 
 type spaceResult struct {
 	clikit.Result
-	Type        string                  `json:"type"`
-	Faction     string                  `json:"faction"`
-	Emissive    float64                 `json:"emissive"`
-	Scale       float64                 `json:"scale"`
-	Seed        int64                   `json:"seed"`
-	File        string                  `json:"file"`
-	Bytes       int                     `json:"bytes"`
-	NodeCount   int                     `json:"nodeCount"`
-	Meshes      int                     `json:"meshes"`
-	Materials   []string                `json:"materials"`
-	Vertices    int                     `json:"vertices"`
-	Triangles   int                     `json:"triangles"`
-	Bounds      scene.Box               `json:"bounds"`
-	HasTangents bool                    `json:"hasTangents"`
-	Sockets     []scene.SpaceSocketInfo `json:"sockets"`
+	Type        string                           `json:"type"`
+	Faction     string                           `json:"faction"`
+	Emissive    float64                          `json:"emissive"`
+	Scale       float64                          `json:"scale"`
+	Seed        int64                            `json:"seed"`
+	File        string                           `json:"file"`
+	Bytes       int                              `json:"bytes"`
+	NodeCount   int                              `json:"nodeCount"`
+	Meshes      int                              `json:"meshes"`
+	Materials   []string                         `json:"materials"`
+	Vertices    int                              `json:"vertices"`
+	Triangles   int                              `json:"triangles"`
+	Bounds      scenecore4.Box                   `json:"bounds"`
+	HasTangents bool                             `json:"hasTangents"`
+	Sockets     []scenewaterbody.SpaceSocketInfo `json:"sockets"`
 }
 
 func defineSpace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -51,11 +56,11 @@ func defineSpace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&spaceType, "type", scene.DefaultSpaceType, "space asset `type`: "+strings.Join(scene.SpaceTypes(), ", "))
-	fs.StringVar(&faction, "faction", scene.DefaultSpaceFaction, "faction hull `theme`: "+strings.Join(scene.SpaceFactions(), ", "))
-	fs.Float64Var(&emissive, "emissive", scene.DefaultSpaceEmissive, "emissive intensity `multiplier` (0 disables glow and asteroid ore veins)")
-	fs.Float64Var(&scale, "scale", scene.DefaultSpaceScale, "uniform scale `factor` applied to the asset")
-	fs.Int64Var(&seed, "seed", scene.DefaultSpaceSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&spaceType, "type", scenewaterbody.DefaultSpaceType, "space asset `type`: "+strings.Join(scenewaterbody.SpaceTypes(), ", "))
+	fs.StringVar(&faction, "faction", scenewaterbody.DefaultSpaceFaction, "faction hull `theme`: "+strings.Join(scenewaterbody.SpaceFactions(), ", "))
+	fs.Float64Var(&emissive, "emissive", scenewaterbody.DefaultSpaceEmissive, "emissive intensity `multiplier` (0 disables glow and asteroid ore veins)")
+	fs.Float64Var(&scale, "scale", scenewaterbody.DefaultSpaceScale, "uniform scale `factor` applied to the asset")
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultSpaceSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -74,18 +79,18 @@ func defineSpace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		emVal := emissive
-		spec := scene.SpaceSpec{
+		spec := scenewaterbody.SpaceSpec{
 			Type:     spaceType,
 			Faction:  faction,
 			Emissive: &emVal,
 			Scale:    scale,
 			Seed:     seed,
 		}
-		builtScene, stats, err := scene.BuildSpace(spec)
+		builtScene, stats, err := scenewaterbody.BuildSpace(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportSpaceGLB(builtScene, stats)
+		glbBytes, report, err := scenewaterbody.ExportSpaceGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}

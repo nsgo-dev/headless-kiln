@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // stairsCommand generates procedural game stairs, spiral staircases, ramps, ladders and landings.
@@ -23,37 +25,37 @@ var StairsCommand = &clikit.Command{
 
 type stairsResult struct {
 	clikit.Result
-	Type               string     `json:"type"`
-	Style              string     `json:"style"`
-	Height             float64    `json:"height"`
-	Width              float64    `json:"width"`
-	StepCount          int        `json:"stepCount"`
-	RiserHeight        float64    `json:"riserHeight"`
-	TreadDepth         float64    `json:"treadDepth"`
-	SlopeAngleDeg      float64    `json:"slopeAngleDeg"`
-	Railings           string     `json:"railings"`
-	RailingHeight      float64    `json:"railingHeight"`
-	Turn               string     `json:"turn,omitempty"`
-	Turns              float64    `json:"turns,omitempty"`
-	Radius             float64    `json:"radius,omitempty"`
-	Length             float64    `json:"length,omitempty"`
-	TiltDeg            float64    `json:"tiltDeg,omitempty"`
-	BottomLanding      float64    `json:"bottomLanding,omitempty"`
-	TopLanding         float64    `json:"topLanding,omitempty"`
-	EntryAnchor        [3]float64 `json:"entryAnchor"`
-	ExitAnchor         [3]float64 `json:"exitAnchor"`
-	File               string     `json:"file"`
-	Bytes              int        `json:"bytes"`
-	Meshes             int        `json:"meshes"`
-	Materials          []string   `json:"materials"`
-	Vertices           int        `json:"vertices"`
-	Triangles          int        `json:"triangles"`
-	Bounds             *scene.Box `json:"bounds"`
-	HasTangents        bool       `json:"hasTangents"`
-	CollisionFile      string     `json:"collisionFile,omitempty"`
-	CollisionBytes     int        `json:"collisionBytes,omitempty"`
-	CollisionVertices  int        `json:"collisionVertices,omitempty"`
-	CollisionTriangles int        `json:"collisionTriangles,omitempty"`
+	Type               string          `json:"type"`
+	Style              string          `json:"style"`
+	Height             float64         `json:"height"`
+	Width              float64         `json:"width"`
+	StepCount          int             `json:"stepCount"`
+	RiserHeight        float64         `json:"riserHeight"`
+	TreadDepth         float64         `json:"treadDepth"`
+	SlopeAngleDeg      float64         `json:"slopeAngleDeg"`
+	Railings           string          `json:"railings"`
+	RailingHeight      float64         `json:"railingHeight"`
+	Turn               string          `json:"turn,omitempty"`
+	Turns              float64         `json:"turns,omitempty"`
+	Radius             float64         `json:"radius,omitempty"`
+	Length             float64         `json:"length,omitempty"`
+	TiltDeg            float64         `json:"tiltDeg,omitempty"`
+	BottomLanding      float64         `json:"bottomLanding,omitempty"`
+	TopLanding         float64         `json:"topLanding,omitempty"`
+	EntryAnchor        [3]float64      `json:"entryAnchor"`
+	ExitAnchor         [3]float64      `json:"exitAnchor"`
+	File               string          `json:"file"`
+	Bytes              int             `json:"bytes"`
+	Meshes             int             `json:"meshes"`
+	Materials          []string        `json:"materials"`
+	Vertices           int             `json:"vertices"`
+	Triangles          int             `json:"triangles"`
+	Bounds             *scenecore4.Box `json:"bounds"`
+	HasTangents        bool            `json:"hasTangents"`
+	CollisionFile      string          `json:"collisionFile,omitempty"`
+	CollisionBytes     int             `json:"collisionBytes,omitempty"`
+	CollisionVertices  int             `json:"collisionVertices,omitempty"`
+	CollisionTriangles int             `json:"collisionTriangles,omitempty"`
 }
 
 func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -77,17 +79,17 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&stairsType, "type", scene.DefaultStairsType, "traversal `type`: straight, l-shaped, u-shaped, spiral, ramp, or ladder")
-	fs.StringVar(&style, "style", scene.DefaultStairsStyle, "material `style`: stone, wood, metal, scifi, or concrete")
-	fs.Float64Var(&height, "height", scene.DefaultStairsHeight, "total floor-to-floor rise in `metres`")
-	fs.Float64Var(&width, "width", scene.DefaultStairsWidth, "flight, ramp, or ladder width in `metres` (0.55m default for ladders unless set)")
-	fs.Float64Var(&stepHeight, "step-height", scene.DefaultStairsStepHeight, "maximum riser height in `metres` for character-controller step-up compliance")
-	fs.Float64Var(&stepDepth, "step-depth", scene.DefaultStairsStepDepth, "tread run depth in `metres`")
-	fs.StringVar(&railings, "railings", scene.DefaultStairsRailings, "railing placement `mode`: both, left, right, or none")
-	fs.Float64Var(&railingHeight, "railing-height", scene.DefaultStairsRailingHeight, "handrail height above tread or landing surface in `metres`")
-	fs.StringVar(&turn, "turn", scene.DefaultStairsTurn, "turn `direction` for l-shaped, u-shaped, and spiral stairs: left or right")
-	fs.Float64Var(&turns, "turns", scene.DefaultStairsSpiralTurns, "number of full 360-degree `revolutions` for spiral stairs")
-	fs.Float64Var(&radius, "radius", scene.DefaultStairsSpiralRadius, "outer `radius` in metres for spiral stairs")
+	fs.StringVar(&stairsType, "type", sceneobject.DefaultStairsType, "traversal `type`: straight, l-shaped, u-shaped, spiral, ramp, or ladder")
+	fs.StringVar(&style, "style", sceneobject.DefaultStairsStyle, "material `style`: stone, wood, metal, scifi, or concrete")
+	fs.Float64Var(&height, "height", sceneobject.DefaultStairsHeight, "total floor-to-floor rise in `metres`")
+	fs.Float64Var(&width, "width", sceneobject.DefaultStairsWidth, "flight, ramp, or ladder width in `metres` (0.55m default for ladders unless set)")
+	fs.Float64Var(&stepHeight, "step-height", sceneobject.DefaultStairsStepHeight, "maximum riser height in `metres` for character-controller step-up compliance")
+	fs.Float64Var(&stepDepth, "step-depth", sceneobject.DefaultStairsStepDepth, "tread run depth in `metres`")
+	fs.StringVar(&railings, "railings", sceneobject.DefaultStairsRailings, "railing placement `mode`: both, left, right, or none")
+	fs.Float64Var(&railingHeight, "railing-height", sceneobject.DefaultStairsRailingHeight, "handrail height above tread or landing surface in `metres`")
+	fs.StringVar(&turn, "turn", sceneobject.DefaultStairsTurn, "turn `direction` for l-shaped, u-shaped, and spiral stairs: left or right")
+	fs.Float64Var(&turns, "turns", sceneobject.DefaultStairsSpiralTurns, "number of full 360-degree `revolutions` for spiral stairs")
+	fs.Float64Var(&radius, "radius", sceneobject.DefaultStairsSpiralRadius, "outer `radius` in metres for spiral stairs")
 	fs.Float64Var(&length, "length", 0, "horizontal run `length` in metres for ramps (0 uses ~12 degree accessible slope)")
 	fs.Float64Var(&tiltDeg, "tilt", 0, "tilt angle from vertical in `degrees` for ladders (0-25)")
 	fs.Float64Var(&bottomLanding, "bottom-landing", 0, "optional bottom landing depth in `metres`")
@@ -117,7 +119,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		specWidth := width
 		specStepHeight := stepHeight
-		if strings.EqualFold(strings.TrimSpace(stairsType), scene.StairsTypeLadder) {
+		if strings.EqualFold(strings.TrimSpace(stairsType), sceneobject.StairsTypeLadder) {
 			if !setFlags["width"] {
 				specWidth = 0 // let scene default to DefaultLadderWidth
 			}
@@ -126,7 +128,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		spec := scene.StairsSpec{
+		spec := sceneobject.StairsSpec{
 			Type:          stairsType,
 			Style:         style,
 			Height:        height,
@@ -144,12 +146,12 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			TopLanding:    topLanding,
 		}
 
-		visualScene, colScene, stats, err := scene.BuildStairs(spec)
+		visualScene, colScene, stats, err := sceneobject.BuildStairs(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(visualScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(visualScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -162,7 +164,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		var colBytes int
 		if collisionOut != "" {
-			colGLB, _, err := scene.ExportGLB(colScene.Built, nil)
+			colGLB, _, err := sceneexportglb.ExportGLB(colScene.Built, nil)
 			if err != nil {
 				return err
 			}

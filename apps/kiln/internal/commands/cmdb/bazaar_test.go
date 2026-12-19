@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebazaargen"
 )
 
 func TestBazaarCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestBazaarCLIDeterminismAndJSON(t *testing.T) {
 
 func TestBazaarCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BazaarStyles()
+	styles := scenebazaargen.BazaarStyles()
 
-	for i, preset := range scene.BazaarTypes() {
+	for i, preset := range scenebazaargen.BazaarTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestPostofficeCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestPostofficeCLISingleJSONAndScene(t *testing.T) {
 
 func TestPostofficeCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.PostofficeStyles()
-	for i, preset := range scene.PostofficeTypes() {
+	styles := scenetemple.PostofficeStyles()
+	for i, preset := range scenetemple.PostofficeTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

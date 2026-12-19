@@ -23,7 +23,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 var clipCommand = &command{
@@ -580,7 +584,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))
 		}
-		var an scene.GLBNodeAnimation
+		var an scenecore4.GLBNodeAnimation
 		var summary string
 		switch {
 		case op == clipFace:
@@ -673,7 +677,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		case gen:
 			g.Kind, g.Map, g.FPS, g.Cycles = op, bm, fps, cycles
 			if ground != "" {
-				sc, ds, err := scene.Load(groundScene, scene.LoadOptions{})
+				sc, ds, err := sceneclothedit1.Load(groundScene, scenecore2.LoadOptions{})
 				doc.Diagnostics = append(doc.Diagnostics, ds...)
 				if err != nil {
 					return fail(err)
@@ -681,7 +685,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				if diag.HasErrors(ds) {
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				mesh := scene.ObjectWorldMesh(sc, ground)
+				mesh := sceneclothedit3.ObjectWorldMesh(sc, ground)
 				surface := newAnimFrameMesh(mesh).mesh()
 				if surface.Empty() {
 					return fail(fmt.Errorf("-ground %q must name a visible object with triangles", ground))
@@ -851,7 +855,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else if op == animclipedit.EditRetime {
 			doc.Edit.RestoreCurves(&an, model, doc.Springs != nil, expressions != "")
 		}
-		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+		outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
 		if err != nil {
 			return fail(err)
 		}
@@ -867,7 +871,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // bakeClipSprings simulates the rig's springs into an, or keys them live, as -springs asks, returning warnings for a rig whose spring setup is missing or from an older kiln rig; required makes a missing setup an error.
-func bakeClipSprings(model *gltf.Document, an scene.GLBNodeAnimation, loop bool, bm *anim3d.BoneMap, springs, in string, required bool) (scene.GLBNodeAnimation, *animbvh.SpringReport, []diag.Diagnostic, error) {
+func bakeClipSprings(model *gltf.Document, an scenecore4.GLBNodeAnimation, loop bool, bm *anim3d.BoneMap, springs, in string, required bool) (scenecore4.GLBNodeAnimation, *animbvh.SpringReport, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	an, rep, err := animbvh.BakeSprings(model, an, animbvh.SpringOptions{Loop: loop, Map: bm, Live: springs == animbvh.SpringsLive})
 	if errors.Is(err, animbvh.ErrNoSpringSetup) && !required {

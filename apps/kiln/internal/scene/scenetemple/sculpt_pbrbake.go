@@ -1,0 +1,391 @@
+package scenetemple
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"sync"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+// BakeSculptPBR bakes deterministic SDF Ambient Occlusion (AO), Curvature-modulated Roughness/Metallic (ORM), and optionally AO-darkened BaseColor over the shared UV atlas of sc's parts.
+// When both BakeAO and BakeORM are true, AO is packed into the R channel of the shared ORM texture (R=AO, G=Roughness, B=Metallic) and both OcclusionTexture and MetallicRoughnessTexture reference that single *scenemodel.Texture so glTF export embeds one PNG.
+func BakeSculptPBR(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, opts scenesculpt.SculptPBRBakeOptions) (scenesculpt.SculptPBRBakeResult, error) {
+	return BakeSculptPBRCtx(context.Background(), sc, f, toWorld, opts)
+}
+
+// BakeSculptPBRCtx is BakeSculptPBR that stops promptly when ctx is cancelled.
+func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, opts scenesculpt.SculptPBRBakeOptions) (scenesculpt.SculptPBRBakeResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return scenesculpt.SculptPBRBakeResult{}, err
+	}
+	var res scenesculpt.SculptPBRBakeResult
+	if !opts.BakeAO && !opts.BakeORM && !opts.ModulateBaseColor {
+		return res, nil
+	}
+	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) == 0 {
+		return res, errors.New("sculpt PBR bake: expected one drawable with parts")
+	}
+	size := opts.Size
+	if size < 1 {
+		return res, fmt.Errorf("sculpt PBR bake: size %d is not positive", size)
+	}
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return res, errors.New("sculpt PBR bake: the mesh transform is not invertible")
+	}
+	d := sc.Built.Drawables[0]
+	meshes := make([]render3d.Mesh, len(d.Parts))
+	for i := range d.Parts {
+		p := &d.Parts[i]
+		n := len(p.Mesh.Positions)
+		if len(p.Mesh.UVs) != n || len(p.Mesh.Normals) != n || n == 0 {
+			return res, fmt.Errorf("sculpt PBR bake: part %d has %d UVs and %d normals for %d vertices", i, len(p.Mesh.UVs), len(p.Mesh.Normals), n)
+		}
+		meshes[i] = p.Mesh
+	}
+	if f.HasShells() && sc.SculptShellTags == nil {
+		return res, errors.New("sculpt PBR bake: a sculpt with separate shells must be painted by PaintSculpt first")
+	}
+
+	aoRadius := f.AORadius()
+	if opts.AORadius > 0 {
+		aoRadius = opts.AORadius
+	}
+	aoStrength := f.AOStrength()
+	if opts.SetAOStrength {
+		aoStrength = scenesculpt.ClampF64(opts.AOStrength, 0, 1)
+	}
+
+	needAO := opts.BakeAO || opts.ModulateBaseColor
+	needBlend := opts.BakeORM || opts.ModulateBaseColor
+
+	owner, tris := scenesculpt.RasterizeAtlas(size, meshes)
+	b := scenepagoda.NewNormalBaker(f.WithNormalLayers(), toWorld, inv)
+	cage, err := b.CageCtx(ctx, meshes, sc.SculptShellTags)
+	if err != nil {
+		return res, err
+	}
+	finest := f.WithNormalLayers().FinestDetail()
+	tags := sc.SculptShellTags
+
+	var colorKeeps sync.Map
+	colorKeepAt := func(key [4]int64) *scenesculpt.SculptKeep {
+		if k, ok := colorKeeps.Load(key); ok {
+			return k.(*scenesculpt.SculptKeep)
+		}
+		sf := f.SurfaceField(int32(key[3]))
+		brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
+		reach := (scenesculpt.SculptBrickReach*math.Sqrt(3) + 0.01) * sf.InternalVoxel
+		var c [3]float64
+		for a := range 3 {
+			c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
+		}
+		k := &scenesculpt.SculptKeep{}
+		sf.ColorBound(c[0], c[1], c[2], reach, k)
+		actual, _ := colorKeeps.LoadOrStore(key, k)
+		return actual.(*scenesculpt.SculptKeep)
+	}
+
+	var aoBuf, ormBuf, baseBuf []float32
+	if opts.BakeORM {
+		ormBuf = make([]float32, size*size*3)
+	} else if opts.BakeAO {
+		aoBuf = make([]float32, size*size*3)
+	}
+	if opts.ModulateBaseColor {
+		baseBuf = make([]float32, size*size*3)
+	}
+	var curvBuf []float32
+	if opts.BakeORM {
+		curvBuf = make([]float32, size*size)
+	}
+
+	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
+		var s scenepagoda.Sampler
+		var w []float64
+		if needBlend {
+			w = make([]float64, len(f.Prims))
+		}
+		var lastColorKey [4]int64
+		var cKeep *scenesculpt.SculptKeep
+
+		for x := range size {
+			if (x&63) == 0 && ctx.Err() != nil {
+				return
+			}
+			o := y*size + x
+			bw, t, ok := scenesculpt.AtlasTexelBary(size, meshes, tris, owner[o], x, y)
+			if !ok {
+				continue
+			}
+			tag := int32(0)
+			if tags != nil {
+				tag = tags[t.Mesh][t.Idx[0]]
+			}
+			s.On(b, tag)
+			m := &meshes[t.Mesh]
+			var pos, nrm [3]float64
+			for k := range 3 {
+				vi := t.Idx[k]
+				p, n := m.Positions[vi], m.Normals[vi]
+				pos[0] += bw[k] * float64(p.X)
+				pos[1] += bw[k] * float64(p.Y)
+				pos[2] += bw[k] * float64(p.Z)
+				nrm[0] += bw[k] * float64(n.X)
+				nrm[1] += bw[k] * float64(n.Y)
+				nrm[2] += bw[k] * float64(n.Z)
+			}
+			sp := b.Point(pos)
+			hit, _ := b.Search(&s, sp, scenesculpt.Unit3(b.NormalToSculpt(nrm)), cage)
+
+			ao := 1.0
+			if needAO {
+				sn := scenesculpt.Unit3(s.Grad(hit))
+				ao = evalSculptAO(&s, hit, sn, aoRadius)
+			}
+
+			var rough, metal, aoDark, curvRough float64
+			if needBlend {
+				sf := f.SurfaceField(tag)
+				brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
+				cKey := [4]int64{
+					int64(math.Floor((sp[0] - sf.MinB[0]) / brickSide)),
+					int64(math.Floor((sp[1] - sf.MinB[1]) / brickSide)),
+					int64(math.Floor((sp[2] - sf.MinB[2]) / brickSide)),
+					int64(tag),
+				}
+				if cKeep == nil || cKey != lastColorKey {
+					cKeep, lastColorKey = colorKeepAt(cKey), cKey
+				}
+				sf.BlendOf(cKeep, sp[0], sp[1], sp[2], 0, w, nil, scenesculpt.BlendColour)
+				rough, metal, aoDark, curvRough = f.BlendPBR(w)
+			}
+
+			if opts.BakeORM {
+				curv := evalSculptCurvature(&s, hit, finest)
+				curvBuf[o] = float32(curv)
+				rOut := scenesculpt.ClampF64(rough-curvRough*curv, 0, 1)
+				mOut := scenesculpt.ClampF64(metal, 0, 1)
+				aoChan := 1.0
+				if opts.BakeAO {
+					aoChan = ao
+				}
+				ormBuf[3*o], ormBuf[3*o+1], ormBuf[3*o+2] = float32(aoChan), float32(rOut), float32(mOut)
+			} else if opts.BakeAO {
+				ao32 := float32(ao)
+				aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = ao32, ao32, ao32
+			}
+
+			if opts.ModulateBaseColor {
+				c := f.BlendColorAt(w, sp[0], sp[1], sp[2])
+				factor := scenesculpt.ClampF64(1.0-aoDark*(1.0-ao), 0, 1)
+				baseBuf[3*o] = float32(c[0] * factor)
+				baseBuf[3*o+1] = float32(c[1] * factor)
+				baseBuf[3*o+2] = float32(c[2] * factor)
+			}
+		}
+	}); err != nil {
+		return res, err
+	}
+
+	// Compute deterministic statistics over covered texels before dilation alters buffer contents.
+	covered := 0
+	var sumAO, minAO, sumRough, sumMetal, sumCurv float64
+	minAO = 1.0
+	for o, own := range owner {
+		if own == scenesculpt.AtlasUncovered {
+			continue
+		}
+		covered++
+		if opts.BakeORM {
+			if opts.BakeAO {
+				v := float64(ormBuf[3*o])
+				sumAO += v
+				if v < minAO {
+					minAO = v
+				}
+			}
+			sumRough += float64(ormBuf[3*o+1])
+			sumMetal += float64(ormBuf[3*o+2])
+			sumCurv += float64(curvBuf[o])
+		} else if opts.BakeAO {
+			v := float64(aoBuf[3*o])
+			sumAO += v
+			if v < minAO {
+				minAO = v
+			}
+		}
+	}
+	coverage := math.Round(float64(covered)/float64(size*size)*1e4) / 1e4
+	if covered == 0 {
+		minAO = 1.0
+	}
+
+	if opts.BakeORM {
+		ormImg := scenesculpt.FinishLinearAtlas(size, ormBuf, owner, [3]float64{1, 0.55, 0})
+		ormTex := &scenemodel.Texture{
+			Name:    d.Object + "_orm",
+			Image:   ormImg,
+			Sampler: render3d.SamplerLinearClamp(),
+			Mipmaps: true,
+		}
+		for i := range d.Parts {
+			p := &d.Parts[i]
+			p.Material.MetallicRoughnessTexture = ormTex
+			p.Material.Roughness = 1
+			p.Material.Metallic = 1
+			if opts.BakeAO {
+				p.Material.OcclusionTexture = ormTex
+				p.Material.OcclusionStrength = float32(aoStrength)
+			}
+		}
+		meanRough, meanMetal, meanCurv := 0.0, 0.0, 0.0
+		if covered > 0 {
+			meanRough = sumRough / float64(covered)
+			meanMetal = sumMetal / float64(covered)
+			meanCurv = sumCurv / float64(covered)
+		}
+		res.ORM = &scenesculpt.SculptORMMap{
+			Size:          size,
+			Coverage:      coverage,
+			MeanRoughness: math.Round(meanRough*1e4) / 1e4,
+			MeanMetallic:  math.Round(meanMetal*1e4) / 1e4,
+			MeanCurvature: math.Round(meanCurv*1e4) / 1e4,
+			HasAO:         opts.BakeAO,
+		}
+		if opts.BakeAO {
+			meanAO := 1.0
+			if covered > 0 {
+				meanAO = sumAO / float64(covered)
+			}
+			res.AO = &scenesculpt.SculptAOMap{
+				Size:        size,
+				Coverage:    coverage,
+				Radius:      math.Round(aoRadius*1e6) / 1e6,
+				Strength:    math.Round(aoStrength*1e4) / 1e4,
+				MeanAO:      math.Round(meanAO*1e4) / 1e4,
+				MinAO:       math.Round(minAO*1e4) / 1e4,
+				PackedInORM: true,
+			}
+		}
+	} else if opts.BakeAO {
+		aoImg := scenesculpt.FinishLinearAtlas(size, aoBuf, owner, [3]float64{1, 1, 1})
+		aoTex := &scenemodel.Texture{
+			Name:    d.Object + "_ao",
+			Image:   aoImg,
+			Sampler: render3d.SamplerLinearClamp(),
+			Mipmaps: true,
+		}
+		for i := range d.Parts {
+			d.Parts[i].Material.OcclusionTexture = aoTex
+			d.Parts[i].Material.OcclusionStrength = float32(aoStrength)
+		}
+		meanAO := 1.0
+		if covered > 0 {
+			meanAO = sumAO / float64(covered)
+		}
+		res.AO = &scenesculpt.SculptAOMap{
+			Size:     size,
+			Coverage: coverage,
+			Radius:   math.Round(aoRadius*1e6) / 1e6,
+			Strength: math.Round(aoStrength*1e4) / 1e4,
+			MeanAO:   math.Round(meanAO*1e4) / 1e4,
+			MinAO:    math.Round(minAO*1e4) / 1e4,
+		}
+	}
+
+	if opts.ModulateBaseColor {
+		baseImg, baseCov := scenesculpt.FinishAtlas(size, baseBuf, owner)
+		baseTex := &scenemodel.Texture{
+			Name:    d.Object + "_baseColor",
+			Image:   baseImg,
+			Sampler: render3d.SamplerLinearClamp(),
+			Mipmaps: true,
+		}
+		for i := range d.Parts {
+			p := &d.Parts[i]
+			p.Material.BaseColorTexture = baseTex
+			p.Material.BaseColor = scenesculpt.WithAlpha(math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, p.Material.BaseColor)
+			p.VertexColors = nil
+			p.Mesh.Colors = nil
+		}
+		res.ColorTexture = &scenesculpt.SculptColorTexture{
+			Size:     size,
+			Coverage: math.Round(float64(baseCov)/float64(size*size)*1e4) / 1e4,
+			Sampling: "field",
+		}
+	}
+
+	return res, nil
+}
+
+// evalSculptAO evaluates deterministic multi-ray, multi-step SDF ambient occlusion at surface point hit with unit outward normal n over radius metres.
+// Comparing the sampled SDF against h*cos(theta) gives exact 0 occlusion on flat planes and convex surfaces, and darkens concave crevices and detail folds.
+func evalSculptAO(s *scenepagoda.Sampler, hit, n [3]float64, radius float64) float64 {
+	u, v := scenesculpt.OrthoBasis(n)
+	dirs := [5][3]float64{
+		n,
+		{scenesculpt.SculptAOTilt*u[0] + scenesculpt.SculptAOTilt*n[0], scenesculpt.SculptAOTilt*u[1] + scenesculpt.SculptAOTilt*n[1], scenesculpt.SculptAOTilt*u[2] + scenesculpt.SculptAOTilt*n[2]},
+		{-scenesculpt.SculptAOTilt*u[0] + scenesculpt.SculptAOTilt*n[0], -scenesculpt.SculptAOTilt*u[1] + scenesculpt.SculptAOTilt*n[1], -scenesculpt.SculptAOTilt*u[2] + scenesculpt.SculptAOTilt*n[2]},
+		{scenesculpt.SculptAOTilt*v[0] + scenesculpt.SculptAOTilt*n[0], scenesculpt.SculptAOTilt*v[1] + scenesculpt.SculptAOTilt*n[1], scenesculpt.SculptAOTilt*v[2] + scenesculpt.SculptAOTilt*n[2]},
+		{-scenesculpt.SculptAOTilt*v[0] + scenesculpt.SculptAOTilt*n[0], -scenesculpt.SculptAOTilt*v[1] + scenesculpt.SculptAOTilt*n[1], -scenesculpt.SculptAOTilt*v[2] + scenesculpt.SculptAOTilt*n[2]},
+	}
+	cosWeights := [5]float64{1.0, scenesculpt.SculptAOTilt, scenesculpt.SculptAOTilt, scenesculpt.SculptAOTilt, scenesculpt.SculptAOTilt}
+	minH := 2 * s.S.Eps
+	occTotal := 0.0
+	for r := range dirs {
+		dir := dirs[r]
+		cw := cosWeights[r]
+		rayOcc := 0.0
+		stepW := 1.0
+		for _, t := range scenesculpt.SculptAOSteps {
+			h := max(radius*t, minH)
+			expected := h * cw
+			q := [3]float64{hit[0] + h*dir[0], hit[1] + h*dir[1], hit[2] + h*dir[2]}
+			d := s.Sdf(q)
+			if d < expected {
+				delta := (expected - d) / expected
+				if delta > 1 {
+					delta = 1
+				}
+				rayOcc += stepW * delta
+			}
+			stepW *= 0.5
+		}
+		occTotal += cw * (rayOcc / scenesculpt.SculptAOWeightSum)
+	}
+	return scenesculpt.ClampF64(1.0-occTotal/scenesculpt.SculptAOCosSum, 0, 1)
+}
+
+// evalSculptCurvature evaluates dimensionless signed mean curvature of the SDF at hit in [-1, 1] via the 6-point Laplacian (positive on convex ridges, 0 on flat planes, negative in concave crevices). When fine detail layers exist, it averages macro voxel-scale and fine detail-scale curvature.
+func evalSculptCurvature(s *scenepagoda.Sampler, hit [3]float64, finestDetail float64) float64 {
+	f0 := s.Sdf(hit)
+	lapAt := func(h float64) float64 {
+		sum := s.Sdf([3]float64{hit[0] + h, hit[1], hit[2]}) +
+			s.Sdf([3]float64{hit[0] - h, hit[1], hit[2]}) +
+			s.Sdf([3]float64{hit[0], hit[1] + h, hit[2]}) +
+			s.Sdf([3]float64{hit[0], hit[1] - h, hit[2]}) +
+			s.Sdf([3]float64{hit[0], hit[1], hit[2] + h}) +
+			s.Sdf([3]float64{hit[0], hit[1], hit[2] - h}) - 6*f0
+		return scenesculpt.ClampF64(0.5*sum/h, -1, 1)
+	}
+	hMed := max(2*s.S.Eps, s.S.F.InternalVoxel)
+	c := lapAt(hMed)
+	if finestDetail > 0 && finestDetail < hMed*0.75 {
+		hFine := max(2*s.S.Eps, finestDetail*0.5)
+		c = 0.5 * (c + lapAt(hFine))
+	}
+	return scenesculpt.ClampF64(c, -1, 1)
+}

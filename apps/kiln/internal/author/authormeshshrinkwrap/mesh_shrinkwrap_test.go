@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mshwBuildQuadScene(minX, maxX, minZ, maxZ, y float32) *scenemodel.Built {
@@ -123,7 +123,7 @@ func mshwWrapMeshInScene(name string, m render3d.Mesh) *scenemodel.Built {
 
 func mshwWriteBuiltGLB(t *testing.T, path string, b *scenemodel.Built) {
 	t.Helper()
-	raw, _, err := scene.ExportGLB(b, nil)
+	raw, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export glb %s: %v", path, err)
 	}

@@ -11,7 +11,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const (
@@ -148,7 +153,7 @@ func (o LowPolyOptions) Normalize() (normalizedLowPolyOpts, error) {
 	}
 
 	if s := strings.TrimSpace(o.PaletteTint); s != "" {
-		c, err := scene.ParseHexColorRGB(s)
+		c, err := sceneproctex.ParseHexColorRGB(s)
 		if err != nil {
 			return out, fmt.Errorf("lowpoly: palette-tint: %w", err)
 		}
@@ -156,7 +161,7 @@ func (o LowPolyOptions) Normalize() (normalizedLowPolyOpts, error) {
 		out.tintLin = lowpolySRGB3ToLinear(c)
 	}
 	if s := strings.TrimSpace(o.GradientTop); s != "" {
-		c, err := scene.ParseHexColorRGB(s)
+		c, err := sceneproctex.ParseHexColorRGB(s)
 		if err != nil {
 			return out, fmt.Errorf("lowpoly: gradient-top: %w", err)
 		}
@@ -164,7 +169,7 @@ func (o LowPolyOptions) Normalize() (normalizedLowPolyOpts, error) {
 		out.gradTop = c
 	}
 	if s := strings.TrimSpace(o.GradientBottom); s != "" {
-		c, err := scene.ParseHexColorRGB(s)
+		c, err := sceneproctex.ParseHexColorRGB(s)
 		if err != nil {
 			return out, fmt.Errorf("lowpoly: gradient-bottom: %w", err)
 		}
@@ -235,7 +240,7 @@ func StylizedLowPolyBuilt(ctx context.Context, b *scenemodel.Built, opts LowPoly
 
 	// Stage 1: Target-budget or ratio QEM decimation.
 	if cfg.targetTriangles > 0 && cfg.targetTriangles < beforeTris {
-		_, err := scene.ApplyMeshModifiersCtx(ctx, b, scene.MeshProcessOptions{
+		_, err := scenemeshops.ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{
 			TargetTriangles: cfg.targetTriangles,
 			FreeSeams:       true,
 			JoinParts:       true,
@@ -244,7 +249,7 @@ func StylizedLowPolyBuilt(ctx context.Context, b *scenemodel.Built, opts LowPoly
 			return LowPolyReport{}, fmt.Errorf("lowpoly decimate: %w", err)
 		}
 	} else if cfg.targetTriangles == 0 && cfg.ratio < 1.0 {
-		_, err := scene.ApplyMeshModifiersCtx(ctx, b, scene.MeshProcessOptions{
+		_, err := scenemeshops.ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{
 			DecimateRatio: float32(cfg.ratio),
 			FreeSeams:     true,
 		})

@@ -8,7 +8,20 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // Build builds any Kiln-supported asset from disk with cancellation, dependency
@@ -73,7 +86,7 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 	}
 
 	var (
-		rawSc *scene.Scene
+		rawSc *sceneclothedit1.Scene
 		ds    []diag.Diagnostic
 	)
 	// A file that writes colours its palette lacks is not built, as kiln check fails it and kiln cad, sculpt and assemble refuse it.
@@ -87,7 +100,7 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 			diag.Sort(pds)
 			res.Diagnostics = pds
 			res.Dependencies = env.Tracker.List()
-			return res, scene.ErrNotBuilt
+			return res, scenecore2.ErrNotBuilt
 		}
 	}
 	switch kind {
@@ -112,14 +125,14 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 	case authorbuild.KindModel:
 		rawSc, ds, err = authorbuild.LoadRawModelWithEnv(env, entryPath)
 	case authorbuild.KindSculpt:
-		rawSc, ds, err = authorbuild.LoadSculptWithEnv(env, entryPath, entryBytes, scene.AssemblyPart{}, scene.Vars{Params: opts.Params, Seed: opts.Seed}, quality)
+		rawSc, ds, err = authorbuild.LoadSculptWithEnv(env, entryPath, entryBytes, sceneassembly.AssemblyPart{}, scenecore3.Vars{Params: opts.Params, Seed: opts.Seed}, quality)
 	case authorbuild.KindCAD:
 		rawSc, ds, err = authorbuild.LoadCADWithEnv(env, entryPath, entryBytes, opts.Params, "", "", nil)
 		if err == nil && quality != authorbuild.QualityDraft && rawSc != nil && !diag.HasErrors(ds) {
 			err = authorbuild.UnwrapCAD(rawSc)
 		}
 	case authorbuild.KindAssembly:
-		rawSc, ds, err = loadAssemblyWithEnv(env, entryPath, entryBytes, scene.Vars{Params: opts.Params, Seed: opts.Seed}, quality)
+		rawSc, ds, err = loadAssemblyWithEnv(env, entryPath, entryBytes, scenecore3.Vars{Params: opts.Params, Seed: opts.Seed}, quality)
 	}
 
 	res.Dependencies = env.Tracker.List()
@@ -139,7 +152,7 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 	if diag.HasErrors(ds) || rawSc == nil || rawSc.Built == nil {
 		diag.Sort(ds)
 		res.Diagnostics = ds
-		return res, scene.ErrNotBuilt
+		return res, scenecore2.ErrNotBuilt
 	}
 
 	// Store unstaged compiled model in cache before prepareAssetScene mutates it with staging nodes/lights/camera.
@@ -160,11 +173,11 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 	return res, ferr
 }
 
-func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, vars scene.Vars, quality authorbuild.Quality) (*scene.Scene, []diag.Diagnostic, error) {
+func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, vars scenecore3.Vars, quality authorbuild.Quality) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars)
+	asmDoc, ds := sceneassembly.ParseAssemblyVars(inPath, raw, vars)
 	if len(ds) > 0 && diag.HasErrors(ds) {
 		return nil, ds, nil
 	}
@@ -175,12 +188,12 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 	}
 
 	type procMat struct {
-		res  *scene.ProcTexResult
-		tile scene.TileOptions
+		res  *sceneproctex.ProcTexResult
+		tile scenelod.TileOptions
 	}
-	procCache := make(map[string]*scene.ProcTexResult)
+	procCache := make(map[string]*sceneproctex.ProcTexResult)
 	getProcMat := func(matName string) (procMat, error) {
-		opts, tile, oerr := scene.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
+		opts, tile, oerr := sceneassembly.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
 			p, err := env.ResolveRel(inPath, rel)
 			if err != nil {
 				return "", nil, err
@@ -191,7 +204,7 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 		if oerr != nil {
 			return procMat{}, fmt.Errorf("material %q: %w", matName, oerr)
 		}
-		key := scene.AssemblyMaterialKey(asmDoc, matName)
+		key := sceneassembly.AssemblyMaterialKey(asmDoc, matName)
 		if res, ok := procCache[key]; ok {
 			return procMat{res, tile}, nil
 		}
@@ -212,7 +225,7 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 			}
 			opts.Size, opts.Height = w, h
 		}
-		res, serr := scene.SynthesizeProcTexCtx(env.Ctx, opts)
+		res, serr := sceneterraingen.SynthesizeProcTexCtx(env.Ctx, opts)
 		if serr != nil {
 			return procMat{}, fmt.Errorf("material %q: %w", matName, serr)
 		}
@@ -220,13 +233,13 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 		return procMat{res, tile}, nil
 	}
 
-	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+	loadedParts := make([]sceneassembly.LoadedAssemblyPart, 0, len(asmDoc.Parts))
 	for i, part := range asmDoc.Parts {
 		if err := env.Ctx.Err(); err != nil {
 			return nil, ds, err
 		}
 		var (
-			sc     *scene.Scene
+			sc     *sceneclothedit1.Scene
 			pdiags []diag.Diagnostic
 			srcRel string
 			err    error
@@ -242,7 +255,7 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 			if rerr != nil {
 				return nil, ds, fmt.Errorf("part %q (%s): %w", part.ID, srcRel, rerr)
 			}
-			sc, pdiags, err = authorbuild.LoadSculptWithEnv(env, partPath, partRaw, part, scene.Vars{Params: part.Params, Seed: asmDoc.Seed, File: inPath, Field: fmt.Sprintf("parts[%d].params", i)}, quality)
+			sc, pdiags, err = authorbuild.LoadSculptWithEnv(env, partPath, partRaw, part, scenecore3.Vars{Params: part.Params, Seed: asmDoc.Seed, File: inPath, Field: fmt.Sprintf("parts[%d].params", i)}, quality)
 		case part.CAD != "":
 			srcRel = part.CAD
 			partPath, rerr := env.ResolveRel(inPath, part.CAD)
@@ -270,7 +283,7 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 				if rerr != nil {
 					return nil, ds, fmt.Errorf("part %q (%s): %w", part.ID, srcRel, rerr)
 				}
-				if _, herr := scene.FilterModelMaterialsBytes(sc, partPath, mRaw, part.HideMaterials); herr != nil {
+				if _, herr := sceneprop.FilterModelMaterialsBytes(sc, partPath, mRaw, part.HideMaterials); herr != nil {
 					return nil, ds, fmt.Errorf("part %q (%s): %w", part.ID, srcRel, herr)
 				}
 			}
@@ -295,25 +308,25 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 				atlasSize = authorbuild.DraftMaxProcTexSize
 			}
 			pm.tile.AtlasSize, pm.tile.Repeat = atlasSize, true
-			if err := scene.ApplyTiledProcTex(env.Ctx, sc.Built, pm.res, authorbuild.SanitizeAssetID(part.ID+"_"+part.Material), pm.tile); err != nil {
+			if err := scenemeshops.ApplyTiledProcTex(env.Ctx, sc.Built, pm.res, authorbuild.SanitizeAssetID(part.ID+"_"+part.Material), pm.tile); err != nil {
 				return nil, ds, fmt.Errorf("part %q apply material: %w", part.ID, err)
 			}
 			SetPartMaterialName(sc, part.Material)
 		}
 
-		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
+		loadedParts = append(loadedParts, sceneassembly.LoadedAssemblyPart{Spec: part, Scene: sc})
 	}
 
-	mergedSc, _, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+	mergedSc, _, rds, err := sceneface.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
 	ds = append(ds, rds...)
 	if err != nil {
 		return nil, ds, err
 	}
 	// The parts' surfaces that draw alike merge into one material, as kiln assemble writes them.
-	specs := make([]scene.AssemblyPart, len(loadedParts))
+	specs := make([]sceneassembly.AssemblyPart, len(loadedParts))
 	for i, lp := range loadedParts {
 		specs[i] = lp.Spec
 	}
-	scene.MergeAssemblyByMaterial(mergedSc, specs)
+	sceneassembly.MergeAssemblyByMaterial(mergedSc, specs)
 	return mergedSc, ds, nil
 }

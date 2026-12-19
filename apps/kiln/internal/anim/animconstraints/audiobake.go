@@ -10,7 +10,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Defaults of kiln audiobake.
@@ -108,7 +115,7 @@ func AnalyzeAudio(mono []float64, rate int, o AudioAnalysisOptions) (AudioAnalys
 	a.Hop = a.Window / 4
 	n, hop := a.Window, a.Hop
 	frames := len(mono)/hop + 1
-	fft, err := scene.NewFFT(n)
+	fft, err := scenevertex.NewFFT(n)
 	if err != nil {
 		return a, err
 	}
@@ -340,7 +347,7 @@ func IsPointerTarget(target string) bool {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case scene.PointerMaterial, scene.PointerLight, scene.PointerCamera:
+	case scenecore2.PointerMaterial, scenecore2.PointerLight, scenecore2.PointerCamera:
 		return true
 	}
 	return false
@@ -349,7 +356,7 @@ func IsPointerTarget(target string) bool {
 // CheckAudioTarget validates a target on its own, without a model.
 func CheckAudioTarget(target string) error {
 	if IsPointerTarget(target) {
-		t, err := scene.ParsePointerTarget(target)
+		t, err := scenecore7.ParsePointerTarget(target)
 		if err == nil && t.Width != 1 {
 			err = fmt.Errorf("%s takes %d values; audiobake keys single-value properties such as emissiveStrength", t, t.Width)
 		}
@@ -396,14 +403,14 @@ func BakeAudio(glb []byte, a AudioAnalysis, o AudioBakeOptions) ([]byte, AudioBa
 		return nil, rep, fmt.Errorf("load glb: %w", err)
 	}
 	var binds []sndBinding
-	var tracks []scene.PointerTrack
+	var tracks []scenecore4.PointerTrack
 	for _, target := range o.Targets {
 		if err := CheckAudioTarget(target); err != nil {
 			return nil, rep, fmt.Errorf("%w %q: %w", ErrSoundTarget, target, err)
 		}
 		if IsPointerTarget(target) {
-			pt, _ := scene.ParsePointerTarget(target)
-			tr := scene.PointerTrack{Target: pt, Interpolation: "LINEAR"}
+			pt, _ := scenecore7.ParsePointerTarget(target)
+			tr := scenecore4.PointerTrack{Target: pt, Interpolation: "LINEAR"}
 			for k, t := range times {
 				tr.Times = append(tr.Times, float32(t))
 				tr.Values = append(tr.Values, float32(mapped[k]))
@@ -448,8 +455,8 @@ func BakeAudio(glb []byte, a AudioAnalysis, o AudioBakeOptions) ([]byte, AudioBa
 		rep.Targets = append(nodeReports, rep.Targets...)
 	}
 	if len(tracks) > 0 {
-		var prep scene.PointerAnimationReport
-		out, prep, err = scene.WritePointerAnimationGLB(out, rep.Clip, tracks)
+		var prep scenecore4.PointerAnimationReport
+		out, prep, err = scenecore8.WritePointerAnimationGLB(out, rep.Clip, tracks)
 		if err != nil {
 			return nil, rep, fmt.Errorf("%w: %w", ErrSoundTarget, err)
 		}

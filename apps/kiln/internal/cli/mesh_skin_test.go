@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // skinnedRestBounds loads the model at path into a one-object scene and returns the world bounds of its skinned parts at rest, each vertex skinned by its joints' world matrices times their inverse bind matrices (Skin.JointMatrices), together with the number of skinned parts.
@@ -23,7 +25,7 @@ func skinnedRestBounds(t *testing.T, path string) (math3d.AABB, int) {
 	t.Helper()
 	dir := filepath.Dir(path)
 	yaml := fmt.Sprintf("version: 4\nname: check\nlayers:\n  - name: main\n    objects:\n      - id: m\n        model: %q\n", filepath.Base(path))
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_check.scene.yaml"), []byte(yaml), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "_check.scene.yaml"), []byte(yaml), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		t.Fatalf("load %s: %v %+v", path, err, ds)
 	}
@@ -121,7 +123,7 @@ func assertBoundsNear(t *testing.T, label string, got, want math3d.AABB, tol flo
 	}
 }
 
-func boxAABB(b *scene.Box) math3d.AABB {
+func boxAABB(b *scenecore4.Box) math3d.AABB {
 	return math3d.AABB{
 		Min: math3d.Vec3{X: float32(b.Min[0]), Y: float32(b.Min[1]), Z: float32(b.Min[2])},
 		Max: math3d.Vec3{X: float32(b.Max[0]), Y: float32(b.Max[1]), Z: float32(b.Max[2])},

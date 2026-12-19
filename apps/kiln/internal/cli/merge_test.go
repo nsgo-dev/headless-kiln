@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeMergeTestCubeGLB(t *testing.T, path, name string, color math3d.Vec4) {
@@ -77,7 +76,7 @@ func writeMergeTestCubeGLB(t *testing.T, path, name string, color math3d.Vec4) {
 		Materials: 1,
 	}
 
-	raw, _, err := scene.ExportGLB(b, nil)
+	raw, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(%s): %v", name, err)
 	}

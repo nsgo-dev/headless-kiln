@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // shapesSculpt is a mirrored head with lids and a jaw on a frame, and four shapes: a blink that grows the lids down over the eyes, a jaw that opens by turning its frame, one that changes the k of the first primitive, which blends into nothing, and a squint that turns the lids into the eyes.
@@ -138,7 +139,7 @@ func TestSculptShapes(t *testing.T) {
 		return "version: 4\nname: Face\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.13\n        posZ: 0.42\n        camera: {fov: 30, current: true}\n      - id: key\n        \"y\": 2\n        posZ: 2\n        rotX: -0.7\n        light: {kind: directional}\n      - id: face\n        model: face.glb\n" + weights
 	}
 	writeFile(t, filepath.Join(dir, "face.scene.yaml"), sceneYAML(""))
-	sc, ds, err := scene.Load(filepath.Join(dir, "face.scene.yaml"), scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, "face.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}

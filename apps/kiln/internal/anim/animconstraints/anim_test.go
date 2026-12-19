@@ -14,7 +14,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const (
@@ -72,9 +78,9 @@ func project(t *testing.T, files map[string]string) string {
 }
 
 // loadScene loads a scene file, failing on any error.
-func loadScene(t *testing.T, path string) *scene.Scene {
+func loadScene(t *testing.T, path string) *sceneclothedit1.Scene {
 	t.Helper()
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load: %v %v", err, ds)
 	}
@@ -82,7 +88,7 @@ func loadScene(t *testing.T, path string) *scene.Scene {
 }
 
 // loadCutscene writes the cutscene text and files into a project and loads it against the sweep scene there.
-func loadCutscene(t *testing.T, text string, files map[string]string, o animimport.Options) (*scene.Scene, *animimport.Clip, []diag.Diagnostic) {
+func loadCutscene(t *testing.T, text string, files map[string]string, o animimport.Options) (*sceneclothedit1.Scene, *animimport.Clip, []diag.Diagnostic) {
 	t.Helper()
 	if files == nil {
 		files = map[string]string{}
@@ -98,7 +104,7 @@ func loadCutscene(t *testing.T, text string, files map[string]string, o animimpo
 }
 
 // mustLoad is loadCutscene failing on any diagnostic.
-func mustLoad(t *testing.T, text string, files map[string]string, o animimport.Options) (*scene.Scene, *animimport.Clip) {
+func mustLoad(t *testing.T, text string, files map[string]string, o animimport.Options) (*sceneclothedit1.Scene, *animimport.Clip) {
 	t.Helper()
 	sc, c, ds := loadCutscene(t, text, files, o)
 	if len(ds) != 0 || c == nil {
@@ -191,7 +197,7 @@ func TestTime(t *testing.T) {
 }
 
 // worldTransforms returns every built object's world transform, in document order.
-func worldTransforms(sc *scene.Scene) []math3d.Transform {
+func worldTransforms(sc *sceneclothedit1.Scene) []math3d.Transform {
 	var out []math3d.Transform
 	for _, id := range sc.Order {
 		if n := sc.Built.Objects[id]; n != nil {
@@ -489,7 +495,7 @@ func TestTimelineCloth(t *testing.T) {
 	if cloth == nil {
 		t.Fatal("curtain missing")
 	}
-	vertices := func() [][3]float64 { return scene.ObjectWorldMesh(sc, "curtain").Verts }
+	vertices := func() [][3]float64 { return sceneclothedit3.ObjectWorldMesh(sc, "curtain").Verts }
 	rest := vertices()
 	if len(rest) == 0 {
 		t.Fatal("curtain mesh missing")

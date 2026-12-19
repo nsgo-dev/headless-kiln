@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshpilloryCommand = &clikit.Command{
@@ -494,7 +494,7 @@ func mplrWriteGLB(outPath string, opts mplrOptions) (mplrReport, error) {
 		return mplrReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mplrReport{}, fmt.Errorf("meshpillory: export glb: %w", err)
 	}

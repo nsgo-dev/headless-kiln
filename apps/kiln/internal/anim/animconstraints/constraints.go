@@ -18,7 +18,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -681,12 +682,12 @@ type resolvedConstraint struct {
 }
 
 // ApplyConstraints evaluates o.Constraints in stack order on every sampled frame of o.Clip and bakes the resulting glTF animation.
-func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scene.GLBNodeAnimation, ConstrainReport, error) {
+func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scenecore4.GLBNodeAnimation, ConstrainReport, error) {
 	rep := ConstrainReport{
 		Source:      o.Clip,
 		Constraints: len(o.Constraints),
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip constrain: fps must be positive")
 	}
@@ -782,7 +783,7 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scene.GLBNodeAnim
 	for _, ev := range srcClip.Events {
 		t := float64(ev.Time)
 		if t >= -1e-6 && t <= dur+1e-6 {
-			an.Events = append(an.Events, scene.GLBClipEvent{
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(min(dur, max(0, t)))),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -790,7 +791,7 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scene.GLBNodeAnim
 			})
 		}
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}

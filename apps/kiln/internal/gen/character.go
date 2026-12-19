@@ -22,7 +22,15 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/garment/scenegarmentref"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // CharacterVersion is the *.character.yaml version kiln reads.
@@ -81,24 +89,24 @@ const (
 var Surfaces = []string{SurfaceParts, SurfaceModel}
 
 // Hands are the values parts.hands takes, the default first.
-var Hands = []string{scene.HandsTemplate, scene.HandsModel}
+var Hands = []string{sceneassembly.HandsTemplate, sceneassembly.HandsModel}
 
 // TemplateHands reports whether the template body's hands stand in for the generated model's bare hands on a model whose surface the parts keep.
 func (c *Character) TemplateHands() bool {
-	return c.KeepsSurface() && c.Parts.Hands == scene.HandsTemplate
+	return c.KeepsSurface() && c.Parts.Hands == sceneassembly.HandsTemplate
 }
 
 // KeepsSurface reports whether the parts only rig the generated model's own textured skin, face, hair and clothing rather than replace them.
 func (c *Character) KeepsSurface() bool { return c.Parts.Surface == SurfaceModel }
 
 // OutfitPieces are the pieces parts.outfit names: the garment library's, and generated, which keeps the generated model's clothing where no library piece stands in for it.
-var OutfitPieces = append(slices.Clone(garment.Pieces), scene.PieceGenerated)
+var OutfitPieces = append(slices.Clone(garment.Pieces), scenegarments.PieceGenerated)
 
 // OutfitFits are the values parts.outfitFit takes.
-var OutfitFits = []string{scene.OutfitFitMesh}
+var OutfitFits = []string{scenegarmentref.OutfitFitMesh}
 
 // ClothFroms are the values parts.clothFrom takes.
-var ClothFroms = []string{scene.ClothFromMesh}
+var ClothFroms = []string{sceneobject.ClothFromMesh}
 
 // CharacterBody builds the body from a template fitted to the concept's front and back views, with a full VRM skeleton, in place of the generated model's skin; the generated clothing stays on it as shells.
 type CharacterBody struct {
@@ -391,7 +399,7 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 		g.Expressions = slices.Clone(DefaultGameExpressions)
 		g.ExpressionsDefaulted = true
 	}
-	checkWords(bad, "game.expressions", g.Expressions, scene.FaceShapeSets)
+	checkWords(bad, "game.expressions", g.Expressions, scenecore1.FaceShapeSets)
 	if g.Look == "" {
 		g.Look = DefaultGameLook
 	}
@@ -466,7 +474,7 @@ func parseSurface(c *Character, bad func(field, fix, format string, args ...any)
 		return
 	}
 	if pt.Hands == "" {
-		pt.Hands = scene.HandsTemplate
+		pt.Hands = sceneassembly.HandsTemplate
 	}
 	if !slices.Contains(Hands, pt.Hands) {
 		bad("parts.hands", "use "+strings.Join(Hands, " or "), "parts.hands is %q", pt.Hands)
@@ -736,7 +744,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterParts.clothFrom":  {Enum: ClothFroms, Doc: "experimental: mesh rebuilds the generated model's own clothing as clean cel clothing, its shards dropped, its shading smoothed and its texture redrawn in flat colours with clean trim; needs parts.body, not parts.outfit"},
 			"CharacterParts.outfitFit":  {Enum: OutfitFits, Doc: "experimental: mesh shapes the outfit's pieces after the generated model's clothing, its volume, hems, folds and sizes, keeping their clean meshes and colours; needs parts.outfit and source.mesh or a generated model"},
 			"CharacterParts.surface":    {Default: SurfaceParts, Enum: Surfaces, Doc: "experimental: model keeps the generated model's own textured skin, face, hair and clothing, which the parts only rig: parts.body gives them its skeleton and weights, and parts.hair from: mesh hangs its chains along the model's own locks; needs parts.body, not parts.outfit or parts.clothFrom"},
-			"CharacterParts.hands":      {Default: scene.HandsTemplate, Enum: Hands, Doc: "with parts.surface: model, template replaces the model's bare hands, from the wrist on, with the template body's, their fingers apart on their own bones, welded to the model's wrist and painted from its texture; model keeps the model's own"},
+			"CharacterParts.hands":      {Default: sceneassembly.HandsTemplate, Enum: Hands, Doc: "with parts.surface: model, template replaces the model's bare hands, from the wrist on, with the template body's, their fingers apart on their own bones, welded to the model's wrist and painted from its texture; model keeps the model's own"},
 			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
 			"CharacterParts.hair":       {Doc: "build the hair from the front and back views as anime clumps on the face parts' head, one per tip the views show, with a cel hair material and a spring chain down each clump, in place of the model's hair; needs parts.face and source.views.back"},
 			"CharacterHair.kind":        {Enum: HairKinds, Doc: "the ahoge, the fringe, the side locks or the back layers; with from: mesh, leave it out to keep every kind"},

@@ -2,26 +2,34 @@ package spawns
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-func dungeonLevel(t *testing.T) *scene.Scene {
+func dungeonLevel(t *testing.T) *sceneclothedit1.Scene {
 	t.Helper()
-	sc, _, err := scene.BuildDungeon(scene.DungeonSpec{Rooms: 8, Width: 40, Depth: 40, Seed: 7})
+	sc, _, err := scenespline.BuildDungeon(scenespline.DungeonSpec{Rooms: 8, Width: 40, Depth: 40, Seed: 7})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return sc
 }
 
-func arenaLevel(t *testing.T) *scene.Scene {
+func arenaLevel(t *testing.T) *sceneclothedit1.Scene {
 	t.Helper()
 	cover := 0.8
-	sc, _, err := scene.BuildArena(scene.ArenaSpec{Type: "courtyard", Radius: 22, Cover: &cover, Seed: 3})
+	sc, _, err := scenebiome.BuildArena(scenebiome.ArenaSpec{Type: "courtyard", Radius: 22, Cover: &cover, Seed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,13 +47,13 @@ func countKind(res *Result, k Kind, team int) int {
 }
 
 // checkRules re-measures every rule on the markers themselves rather than trusting Checks.
-func checkRules(t *testing.T, sc *scene.Scene, res *Result, o Options) {
+func checkRules(t *testing.T, sc *sceneclothedit1.Scene, res *Result, o Options) {
 	t.Helper()
-	los := scene.NewSightlines(sc)
+	los := scenetemple.NewSightlines(sc)
 	eye := func(p [3]float64) [3]float64 { return [3]float64{p[0], p[1] + o.EyeHeight, p[2]} }
-	nmo := scene.DefaultNavMeshOptions()
+	nmo := scenescatter.DefaultNavMeshOptions()
 	nmo.AgentHeight = 0 // as Place builds it; the tactical sampling holds headroom
-	nm, err := scene.BuildNavMesh(sc, nmo)
+	nm, err := sceneobject.BuildNavMesh(sc, nmo)
 	if err != nil {
 		t.Fatal(err)
 	}

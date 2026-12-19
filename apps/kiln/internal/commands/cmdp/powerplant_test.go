@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 func TestPowerplantCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestPowerplantCLIDeterminismAndJSON(t *testing.T) {
 
 func TestPowerplantCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.PowerplantStyles()
+	styles := scenepreflight.PowerplantStyles()
 
-	for i, preset := range scene.PowerplantTypes() {
+	for i, preset := range scenepreflight.PowerplantTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

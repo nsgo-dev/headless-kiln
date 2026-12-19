@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var mergeCommand = &command{
@@ -109,7 +109,7 @@ func defineMerge(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		outBytes, _, err := scene.ExportGLB(merged, nil)
+		outBytes, _, err := sceneexportglb.ExportGLB(merged, nil)
 		if err != nil {
 			return err
 		}

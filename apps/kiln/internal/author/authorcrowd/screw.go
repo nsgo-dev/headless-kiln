@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -268,7 +268,7 @@ func GenerateScrew(opts ScrewOptions) (*scenemodel.Built, ScrewReport, error) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	scene.NameMaterials(b, matNames)
+	scenelod.NameMaterials(b, matNames)
 	return b, rep, nil
 }
 

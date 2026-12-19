@@ -14,7 +14,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 )
 
 var lowpolyCommand = &command{
@@ -83,17 +87,17 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-roughness must be in [0, 1], got %v", roughness)
 		}
 		if strings.TrimSpace(paletteTint) != "" {
-			if _, err := scene.ParseHexColorRGB(paletteTint); err != nil {
+			if _, err := sceneproctex.ParseHexColorRGB(paletteTint); err != nil {
 				return usagef("-palette-tint: %v", err)
 			}
 		}
 		if strings.TrimSpace(gradientTop) != "" {
-			if _, err := scene.ParseHexColorRGB(gradientTop); err != nil {
+			if _, err := sceneproctex.ParseHexColorRGB(gradientTop); err != nil {
 				return usagef("-gradient-top: %v", err)
 			}
 		}
 		if strings.TrimSpace(gradientBottom) != "" {
-			if _, err := scene.ParseHexColorRGB(gradientBottom); err != nil {
+			if _, err := sceneproctex.ParseHexColorRGB(gradientBottom); err != nil {
 				return usagef("-gradient-bottom: %v", err)
 			}
 		}
@@ -156,21 +160,21 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.LowPolyReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

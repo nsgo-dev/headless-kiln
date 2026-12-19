@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
 )
 
 func TestShogunCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestShogunCLISingleJSONAndScene(t *testing.T) {
 
 func TestShogunCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ShogunStyles()
-	for i, preset := range scene.ShogunTypes() {
+	styles := scenesubway.ShogunStyles()
+	for i, preset := range scenesubway.ShogunTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

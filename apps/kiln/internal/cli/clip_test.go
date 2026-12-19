@@ -21,7 +21,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // clipJoints are the joints of kiln init -template skinned's rig.
@@ -54,12 +58,12 @@ func clipRun(t *testing.T, dir string, args ...string) clipResult {
 }
 
 // playClip writes a cutscene playing the rig's clip on the template scene's hero for length and loads both, returning the cutscene path, the scene and the bound cutscene.
-func playClip(t *testing.T, dir, clip string, length time.Duration) (string, *scene.Scene, *animimport.Clip) {
+func playClip(t *testing.T, dir, clip string, length time.Duration) (string, *sceneclothedit1.Scene, *animimport.Clip) {
 	t.Helper()
 	cut := filepath.Join(dir, clip+".cutscene.yaml")
 	body := fmt.Sprintf("version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: %s\ntracks:\n  - id: play\n    kind: animation\n    target: hero\n    clips:\n      - {start: 0s, duration: %s, gltfClip: %s}\n", length, length, clip)
 	writeTestFile(t, cut, body)
-	sc, ds, err := scene.Load(filepath.Join(dir, "skinned.scene.yaml"), scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, "skinned.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}
@@ -71,7 +75,7 @@ func playClip(t *testing.T, dir, clip string, length time.Duration) (string, *sc
 }
 
 // heroJoints returns the world position of each of the hero model's joints in its current pose.
-func heroJoints(sc *scene.Scene) map[string]math3d.Vec3 {
+func heroJoints(sc *sceneclothedit1.Scene) map[string]math3d.Vec3 {
 	mdl := sc.Built.Models["hero"]
 	out := map[string]math3d.Vec3{}
 	for i, n := range mdl.Doc.Nodes {
@@ -83,7 +87,7 @@ func heroJoints(sc *scene.Scene) map[string]math3d.Vec3 {
 }
 
 // groundContact poses every frame of c and returns how far a vertex of the hero's skin within 5 mm of the ground drifts horizontally while it stays there, and the lowest any vertex goes.
-func groundContact(t *testing.T, sc *scene.Scene, c *animimport.Clip) (slip, low float64) {
+func groundContact(t *testing.T, sc *sceneclothedit1.Scene, c *animimport.Clip) (slip, low float64) {
 	t.Helper()
 	type plant struct{ x, z float64 }
 	planted := map[int]plant{}
@@ -92,7 +96,7 @@ func groundContact(t *testing.T, sc *scene.Scene, c *animimport.Clip) (slip, low
 	for n := 1; n <= c.Frames; n++ {
 		c.Pose(c.Time(n))
 		var verts [][3]float64
-		for _, m := range scene.WorldMeshes(sc) {
+		for _, m := range sceneclothedit3.WorldMeshes(sc) {
 			if m.Object == "hero" {
 				verts = m.Verts
 			}
@@ -710,7 +714,7 @@ func TestClipTerrain(t *testing.T) {
 		for n := 1; n <= c.Frames; n++ {
 			c.Pose(c.Time(n))
 			low := math.Inf(1)
-			for _, m := range scene.WorldMeshes(sc) {
+			for _, m := range sceneclothedit3.WorldMeshes(sc) {
 				if m.Object == "hero" {
 					for _, v := range m.Verts {
 						// Undo the scene's Z then X rotation to measure distance to the top face.
@@ -795,7 +799,7 @@ func TestClipStairs(t *testing.T) {
 			}
 			lastY = y
 			low := math.Inf(1)
-			for _, m := range scene.WorldMeshes(sc) {
+			for _, m := range sceneclothedit3.WorldMeshes(sc) {
 				if m.Object != "hero" {
 					continue
 				}
@@ -875,7 +879,7 @@ tracks:
     clips:
       - {start: 0s, duration: 1s, gltfClip: walk}
 `)
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -960,8 +964,8 @@ shapes:
 	if err != nil {
 		t.Fatal(err)
 	}
-	face := scene.GLBNodeAnimation{Name: "face", Times: []float32{0, .5, 1}, Channels: []scene.GLBNodeChannel{{Node: node, Path: "weights", Values: []float32{0, 0, 0, 1, 0, .2, 0, .5, 1}}}}
-	data, _, err = scene.AppendGLBAnimations(data, []scene.GLBNodeAnimation{face})
+	face := scenecore4.GLBNodeAnimation{Name: "face", Times: []float32{0, .5, 1}, Channels: []scenecore2.GLBNodeChannel{{Node: node, Path: "weights", Values: []float32{0, 0, 0, 1, 0, .2, 0, .5, 1}}}}
+	data, _, err = scenecore6.AppendGLBAnimations(data, []scenecore4.GLBNodeAnimation{face})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1093,7 +1097,7 @@ tracks:
     clips:
       - {start: 0s, duration: 1s, action: %s, state: walk}
 `, action))
-		sc, ds, err := scene.Load(filepath.Join(dir, "skinned.scene.yaml"), scene.LoadOptions{})
+		sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, "skinned.scene.yaml"), scenecore2.LoadOptions{})
 		if err != nil || diag.HasErrors(ds) {
 			t.Fatalf("scene: %v %v", err, ds)
 		}
@@ -1159,7 +1163,7 @@ tracks:
       - {start: 0s, duration: 0.5s, action: state, state: locomotion}
       - {start: 0.5s, duration: 0.5s, action: state, state: resting, crossfade: 200ms}
 `)
-	sc, ds, err := scene.Load(filepath.Join(dir, "skinned.scene.yaml"), scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, "skinned.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("scene %v %v", err, ds)
 	}
@@ -1209,7 +1213,7 @@ func TestClipLoopFootClearance(t *testing.T) {
 		for k := 72; k <= 96; k++ {
 			c.Pose(time.Duration(k) * time.Second / 120)
 			low, swing := math.Inf(1), math.Inf(1)
-			for _, mesh := range scene.WorldMeshes(sc) {
+			for _, mesh := range sceneclothedit3.WorldMeshes(sc) {
 				if mesh.Object != "hero" {
 					continue
 				}
@@ -1298,7 +1302,7 @@ func TestClipLoopSupportTransfer(t *testing.T) {
 	for k := 48; k <= 72; k++ {
 		c.Pose(time.Duration(k) * time.Second / 120)
 		low := math.Inf(1)
-		for _, mesh := range scene.WorldMeshes(sc) {
+		for _, mesh := range sceneclothedit3.WorldMeshes(sc) {
 			if mesh.Object == "hero" {
 				for _, v := range mesh.Verts {
 					low = min(low, v[1])
@@ -1370,7 +1374,7 @@ func TestClipJoinPlantedBraking(t *testing.T) {
 		for k := 72; k <= 120; k++ {
 			clip.Pose(time.Duration(k) * time.Second / 120)
 			low := math.Inf(1)
-			for _, mesh := range scene.WorldMeshes(sc) {
+			for _, mesh := range sceneclothedit3.WorldMeshes(sc) {
 				if mesh.Object == "hero" {
 					for _, v := range mesh.Verts {
 						low = min(low, v[1])

@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func gfillAudit(t *testing.T, b *scenemodel.Built) ManifoldReport {
@@ -203,7 +203,7 @@ func TestGridFillLoopSelectionAndErrors(t *testing.T) {
 func TestGridFillGLBDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "cup.glb")
-	glb, _, err := scene.ExportGLB(mbrgWrapMeshBuilt(mbrgMakeHalfCylinder(0, 0, 1, -1, 0, 12)), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mbrgWrapMeshBuilt(mbrgMakeHalfCylinder(0, 0, 1, -1, 0, 12)), nil)
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}

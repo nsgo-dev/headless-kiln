@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // sunAtFlags places a Nishita sky's sun from a clock time and a location, as Blender's Sun Position add-on does, for kiln sky, render and frames.
@@ -29,20 +29,20 @@ func (s *sunAtFlags) active() bool { return s.at != "" || s.geo != "" }
 var sunAtLayouts = []string{time.RFC3339Nano, "2006-01-02T15:04Z07:00"}
 
 // position checks the flags against the explicitly set ones in set and returns the sun's position, or false when -sun-at is not used.
-func (s *sunAtFlags) position(set map[string]bool) (scene.SolarPosition, bool, error) {
+func (s *sunAtFlags) position(set map[string]bool) (scenelighting.SolarPosition, bool, error) {
 	s.at, s.geo = strings.TrimSpace(s.at), strings.TrimSpace(s.geo)
 	if !s.active() {
-		return scene.SolarPosition{}, false, nil
+		return scenelighting.SolarPosition{}, false, nil
 	}
 	switch {
 	case s.at == "":
-		return scene.SolarPosition{}, false, usagef("-geo needs -sun-at")
+		return scenelighting.SolarPosition{}, false, usagef("-geo needs -sun-at")
 	case s.geo == "":
-		return scene.SolarPosition{}, false, usagef("-sun-at needs -geo lat,lon")
+		return scenelighting.SolarPosition{}, false, usagef("-sun-at needs -geo lat,lon")
 	case set["sun-elevation"]:
-		return scene.SolarPosition{}, false, usagef("-sun-at and -sun-elevation cannot be used together")
+		return scenelighting.SolarPosition{}, false, usagef("-sun-at and -sun-elevation cannot be used together")
 	case set["sun-azimuth"]:
-		return scene.SolarPosition{}, false, usagef("-sun-at and -sun-azimuth cannot be used together")
+		return scenelighting.SolarPosition{}, false, usagef("-sun-at and -sun-azimuth cannot be used together")
 	}
 	var (
 		t   time.Time
@@ -54,27 +54,27 @@ func (s *sunAtFlags) position(set map[string]bool) (scene.SolarPosition, bool, e
 		}
 	}
 	if err != nil {
-		return scene.SolarPosition{}, false, usagef("-sun-at %q must be a date and time with a UTC offset, such as 2026-06-21T14:30+09:00 or 2026-06-21T05:30Z", s.at)
+		return scenelighting.SolarPosition{}, false, usagef("-sun-at %q must be a date and time with a UTC offset, such as 2026-06-21T14:30+09:00 or 2026-06-21T05:30Z", s.at)
 	}
 	parts := strings.Split(s.geo, ",")
 	if len(parts) != 2 {
-		return scene.SolarPosition{}, false, usagef("-geo must be lat,lon in degrees, got %q", s.geo)
+		return scenelighting.SolarPosition{}, false, usagef("-geo must be lat,lon in degrees, got %q", s.geo)
 	}
 	var ll [2]float64
 	for i, p := range parts {
 		if ll[i], err = strconv.ParseFloat(strings.TrimSpace(p), 64); err != nil {
-			return scene.SolarPosition{}, false, usagef("-geo must be lat,lon in degrees, got %q", s.geo)
+			return scenelighting.SolarPosition{}, false, usagef("-geo must be lat,lon in degrees, got %q", s.geo)
 		}
 	}
-	pos, err := scene.SunPosition(t, ll[0], ll[1])
+	pos, err := scenelighting.SunPosition(t, ll[0], ll[1])
 	if err != nil {
-		return scene.SolarPosition{}, false, usagef("-geo: %v", err)
+		return scenelighting.SolarPosition{}, false, usagef("-geo: %v", err)
 	}
 	return pos, true, nil
 }
 
 // applySunAt sets opts' sun from pos, refusing a sun too far below the horizon for the Nishita sky.
-func applySunAt(opts *renderpasses.NishitaOptions, pos scene.SolarPosition) error {
+func applySunAt(opts *renderpasses.NishitaOptions, pos scenelighting.SolarPosition) error {
 	if pos.ElevationDeg < minNishitaSunElevation {
 		return fmt.Errorf("the sun is %.1f degrees below the horizon at -sun-at; the Nishita sky needs it at %v degrees or higher", -pos.ElevationDeg, minNishitaSunElevation)
 	}

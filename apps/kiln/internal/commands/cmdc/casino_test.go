@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestCasinoCLISingleJSONAndScene(t *testing.T) {
@@ -65,8 +65,8 @@ func TestCasinoCLISingleJSONAndScene(t *testing.T) {
 
 func TestCasinoCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.CasinoStyles()
-	for i, preset := range scene.CasinoTypes() {
+	styles := scenebiome.CasinoStyles()
+	for i, preset := range scenebiome.CasinoTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

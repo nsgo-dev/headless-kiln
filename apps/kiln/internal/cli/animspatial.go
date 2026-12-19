@@ -14,7 +14,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
 )
 
 // Thresholds of check -anim-contacts. The default ground is y = 0.
@@ -51,8 +54,8 @@ type animContactsInfo struct {
 }
 
 type clothCrossing struct {
-	Triangles [2]int    `json:"triangles"`
-	Point     scene.Vec `json:"point"`
+	Triangles [2]int         `json:"triangles"`
+	Point     scenecore2.Vec `json:"point"`
 }
 
 // animClothIntersect counts strict crossings within a cloth grid or between two grids when Other is set. Point is a world-space witness at the first peak time. Frames include the time up to the next output sample.
@@ -63,12 +66,12 @@ type animClothIntersect struct {
 	MaxPairs      int             `json:"maxPairs"`
 	MaxFrame      int             `json:"maxFrame"`
 	MaxTime       float64         `json:"maxTimeSeconds"`
-	Point         scene.Vec       `json:"point"`
+	Point         scenecore2.Vec  `json:"point"`
 	PeakCrossings []clothCrossing `json:"peakCrossings"`
 	frames        []int
 }
 
-func (h *animClothIntersect) measure(m scene.WorldMesh, frame int, at time.Duration) {
+func (h *animClothIntersect) measure(m sceneworldmesh.WorldMesh, frame int, at time.Duration) {
 	pairs, hits := toPolyMesh(m).IndexedCrossings()
 	h.record(pairs, hits, frame, at)
 }
@@ -91,21 +94,21 @@ func (h *animClothIntersect) record(pairs int, hits []cadcore.FaceCrossing, fram
 
 // animIntersect is a pair of objects whose meshes overlap in some frames though they do not at rest: the frames, and the deepest vertex of either inside the other, with its frame and where it is.
 type animIntersect struct {
-	PartA        string    `json:"partA"`
-	PartB        string    `json:"partB"`
-	Frames       [][2]int  `json:"frames"`
-	Depth        float64   `json:"depth"`
-	DeepestFrame int       `json:"deepestFrame"`
-	Point        scene.Vec `json:"point"`
+	PartA        string         `json:"partA"`
+	PartB        string         `json:"partB"`
+	Frames       [][2]int       `json:"frames"`
+	Depth        float64        `json:"depth"`
+	DeepestFrame int            `json:"deepestFrame"`
+	Point        scenecore2.Vec `json:"point"`
 }
 
 // animDepth is an object above the ground at rest that dips under it: the frames, its lowest point and that point's frame.
 type animDepth struct {
-	Object       string    `json:"object"`
-	Frames       [][2]int  `json:"frames"`
-	Depth        float64   `json:"depth"`
-	DeepestFrame int       `json:"deepestFrame"`
-	Point        scene.Vec `json:"point"`
+	Object       string         `json:"object"`
+	Frames       [][2]int       `json:"frames"`
+	Depth        float64        `json:"depth"`
+	DeepestFrame int            `json:"deepestFrame"`
+	Point        scenecore2.Vec `json:"point"`
 }
 
 // animSlide is an object whose planted vertices drift along the ground: the frames they drift in and the largest drift of one of them in metres.
@@ -126,7 +129,7 @@ type animPop struct {
 // animFrameMesh is one object's world mesh at one frame, with its bounds and lowest vertex.
 type animFrameMesh struct {
 	id       string
-	m        scene.WorldMesh
+	m        sceneworldmesh.WorldMesh
 	lo, hi   cadcore.Vec3
 	low      int // index of the lowest vertex
 	moved    bool
@@ -134,7 +137,7 @@ type animFrameMesh struct {
 	restSize float64
 }
 
-func newAnimFrameMesh(m scene.WorldMesh) *animFrameMesh {
+func newAnimFrameMesh(m sceneworldmesh.WorldMesh) *animFrameMesh {
 	f := &animFrameMesh{id: m.Object, m: m}
 	inf := math.Inf(1)
 	f.lo, f.hi = cadcore.Vec3{X: inf, Y: inf, Z: inf}, cadcore.Vec3{X: -inf, Y: -inf, Z: -inf}
@@ -226,7 +229,7 @@ func nearestVert(verts [][3]float64, at [3]float64) (int, float64) {
 //   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
-func animContactFindings(c *animimport.Clip, sc *scene.Scene, ground, platform string) (*animContactsInfo, []diag.Diagnostic, error) {
+func animContactFindings(c *animimport.Clip, sc *sceneclothedit1.Scene, ground, platform string) (*animContactsInfo, []diag.Diagnostic, error) {
 	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}, ChainHits: []animChainHits{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
 		return info, nil, nil
@@ -237,7 +240,7 @@ func animContactFindings(c *animimport.Clip, sc *scene.Scene, ground, platform s
 	type pairKey struct{ a, b string }
 	rest := map[string]*animFrameMesh{}
 	var order []string
-	for _, m := range scene.WorldMeshes(sc) {
+	for _, m := range sceneclothedit3.WorldMeshes(sc) {
 		f := newAnimFrameMesh(m)
 		rest[f.id] = f
 		order = append(order, f.id)
@@ -359,7 +362,7 @@ func animContactFindings(c *animimport.Clip, sc *scene.Scene, ground, platform s
 		}
 		frame := map[string]*animFrameMesh{}
 		var ids []string
-		for _, m := range scene.WorldMeshes(sc) {
+		for _, m := range sceneclothedit3.WorldMeshes(sc) {
 			f := newAnimFrameMesh(m)
 			if r := rest[f.id]; r == nil || !slices.Equal(r.m.Verts, f.m.Verts) {
 				f.moved = true
@@ -646,7 +649,7 @@ func popsOf(poses []math3d.Transform, rest *animFrameMesh) (*animPop, []int) {
 }
 
 // Seek in chronological order across different cloth rates. Only cloth diagnostics consume these poses. Other tests compare the original output frames.
-func measureClothInterval(c *animimport.Clip, sc *scene.Scene, hits map[string]*animClothIntersect, pairs map[[2]string]*animClothIntersect, frame int) {
+func measureClothInterval(c *animimport.Clip, sc *sceneclothedit1.Scene, hits map[string]*animClothIntersect, pairs map[[2]string]*animClothIntersect, frame int) {
 	at, end := c.Time(frame), c.Length()
 	if frame < c.Frames {
 		end = min(end, c.Time(frame+1))
@@ -655,7 +658,7 @@ func measureClothInterval(c *animimport.Clip, sc *scene.Scene, hits map[string]*
 	sample := func(t time.Duration) {
 		meshes := make([]*cadcore.PolyMesh, len(sc.Built.ClothList))
 		for i, sheet := range sc.Built.ClothList {
-			m := scene.ClothWorldMesh(sheet)
+			m := sceneworldmesh.ClothWorldMesh(sheet)
 			if len(m.Tris) == 0 {
 				continue
 			}

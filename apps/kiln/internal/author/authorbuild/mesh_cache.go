@@ -13,7 +13,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // Mesh cache defaults follow Blender's Mesh Cache modifier, except the axes, which default to Kiln's own (-Z forward, Y up) so a cache Kiln wrote reads back unchanged; a cache in Blender's object space takes -forward-axis y -up-axis z.
@@ -313,7 +318,7 @@ func ApplyMeshCacheGLB(b *scenemodel.Built, c *MeshCache, o MeshCacheApplyOption
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(b, o.FPS)
+	clips, _ := scenefbx.ModelClips(b, o.FPS)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -423,7 +428,7 @@ func ApplyMeshCacheGLB(b *scenemodel.Built, c *MeshCache, o MeshCacheApplyOption
 			}
 			p.Mesh.Positions = newPos
 		}
-		glb, _, err := scene.ExportGLB(b, modelAnims)
+		glb, _, err := sceneexportglb.ExportGLB(b, modelAnims)
 		if err != nil {
 			return nil, MeshCacheApplyReport{}, fmt.Errorf("meshcache: export glb: %w", err)
 		}
@@ -489,7 +494,7 @@ func ApplyMeshCacheGLB(b *scenemodel.Built, c *MeshCache, o MeshCacheApplyOption
 		w[slot[k.i1]] += float32(o.Factor * k.a)
 		weights[f] = w
 	}
-	glb, _, err := scene.ExportGLB(b, modelAnims)
+	glb, _, err := sceneexportglb.ExportGLB(b, modelAnims)
 	if err != nil {
 		return nil, MeshCacheApplyReport{}, fmt.Errorf("meshcache: export glb: %w", err)
 	}
@@ -501,7 +506,7 @@ func ApplyMeshCacheGLB(b *scenemodel.Built, c *MeshCache, o MeshCacheApplyOption
 	for f := range times {
 		times[f] = float32(float64(f) / float64(o.FPS))
 	}
-	if glb, _, err = scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{{Name: o.Clip, Times: times, Channels: channels}}); err != nil {
+	if glb, _, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{{Name: o.Clip, Times: times, Channels: channels}}); err != nil {
 		return nil, MeshCacheApplyReport{}, fmt.Errorf("meshcache: append clip: %w", err)
 	}
 	rep.FrameStart, rep.FrameScale = o.FrameStart, o.FrameScale
@@ -511,7 +516,7 @@ func ApplyMeshCacheGLB(b *scenemodel.Built, c *MeshCache, o MeshCacheApplyOption
 }
 
 // meshCacheWeightChannels keys the weights of every exported mesh node carrying cache targets, read back from mesh.extras.targetNames so the channels follow the exporter's node layout.
-func meshCacheWeightChannels(glb []byte, names []string, weights [][]float32, linear bool) ([]scene.GLBNodeChannel, error) {
+func meshCacheWeightChannels(glb []byte, names []string, weights [][]float32, linear bool) ([]scenecore2.GLBNodeChannel, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		return nil, errors.New("exported GLB has no JSON chunk")
 	}
@@ -536,7 +541,7 @@ func meshCacheWeightChannels(glb []byte, names []string, weights [][]float32, li
 	if linear {
 		interp = "LINEAR"
 	}
-	var channels []scene.GLBNodeChannel
+	var channels []scenecore2.GLBNodeChannel
 	for ni, nd := range doc.Nodes {
 		if nd.Mesh == nil || *nd.Mesh < 0 || *nd.Mesh >= len(doc.Meshes) {
 			continue
@@ -559,7 +564,7 @@ func meshCacheWeightChannels(glb []byte, names []string, weights [][]float32, li
 				}
 			}
 		}
-		channels = append(channels, scene.GLBNodeChannel{Node: ni, Path: "weights", Values: values, Interpolation: interp})
+		channels = append(channels, scenecore2.GLBNodeChannel{Node: ni, Path: "weights", Values: values, Interpolation: interp})
 	}
 	if len(channels) == 0 {
 		return nil, errors.New("exported GLB has no mesh node with cache targets")
@@ -614,7 +619,7 @@ func ExportMeshCache(b *scenemodel.Built, o MeshCacheExportOptions) (*MeshCache,
 	if total == 0 {
 		return nil, MeshCacheExportReport{}, errors.New("meshcache: model has no mesh vertices")
 	}
-	poser, err := scene.NewClipPoser(b, strings.TrimSpace(o.Clip))
+	poser, err := sceneclothproxy.NewClipPoser(b, strings.TrimSpace(o.Clip))
 	if err != nil {
 		return nil, MeshCacheExportReport{}, fmt.Errorf("meshcache: %w", err)
 	}

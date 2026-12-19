@@ -1,15 +1,14 @@
 package animrootmotion
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"math"
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-func matanimTrackOf(t *testing.T, c MatAnimCurve, fps, end float64, seed int64) (scene.PointerTrack, bool) {
+func matanimTrackOf(t *testing.T, c MatAnimCurve, fps, end float64, seed int64) (scenecore4.PointerTrack, bool) {
 	t.Helper()
 	target, err := c.Check()
 	if err != nil {

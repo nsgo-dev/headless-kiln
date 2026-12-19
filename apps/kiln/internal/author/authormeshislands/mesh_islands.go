@@ -16,7 +16,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -182,7 +186,7 @@ func SplitIslandsGLB(inPath, outPath, outDir string, opts IslandsOptions) (Islan
 	mDir := filepath.Dir(absIn)
 	mStem := mislSanitizeStem(strings.TrimSuffix(filepath.Base(absIn), filepath.Ext(absIn)))
 	wrapper := filepath.Join(mDir, "_kiln_islands_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absIn)), scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absIn)), scenecore2.LoadOptions{
 		FS:                os.DirFS(mDir),
 		SkipAutoLightmaps: true,
 	})
@@ -199,7 +203,7 @@ func SplitIslandsGLB(inPath, outPath, outDir string, opts IslandsOptions) (Islan
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -286,7 +290,7 @@ func SplitIslandsGLB(inPath, outPath, outDir string, opts IslandsOptions) (Islan
 				islandBuilt = mislBuildStaticIsland(islandName, partsData, c, shift)
 			}
 
-			glbBytes, _, err := scene.ExportGLB(islandBuilt, islandAnims)
+			glbBytes, _, err := sceneexportglb.ExportGLB(islandBuilt, islandAnims)
 			if err != nil {
 				return IslandsReport{}, fmt.Errorf("islands: export %s: %w", report.Islands[i].File, err)
 			}
@@ -315,7 +319,7 @@ func SplitIslandsGLB(inPath, outPath, outDir string, opts IslandsOptions) (Islan
 			return IslandsReport{}, fmt.Errorf("islands: no islands passed filter (min-tris=%d, min-size=%g)", opts.MinTris, opts.MinSize)
 		}
 		mislApplyFilterInPlace(sc.Built, partsData, comps)
-		glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return IslandsReport{}, fmt.Errorf("islands: export %s: %w", outPath, err)
 		}

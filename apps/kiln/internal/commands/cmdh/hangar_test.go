@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestHangarCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +67,8 @@ func TestHangarCLISingleJSONAndScene(t *testing.T) {
 
 func TestHangarCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.HangarStyles()
-	for i, preset := range scene.HangarTypes() {
+	styles := sceneprop.HangarStyles()
+	for i, preset := range sceneprop.HangarTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

@@ -6,11 +6,19 @@ import (
 	"container/heap"
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"math/rand/v2"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Version is the version of the report layout.
@@ -59,12 +67,12 @@ type Options struct {
 	// Tolerance is the largest accepted spread of the teams' mean spawn path distance to the objectives, as a fraction of the largest mean.
 	Tolerance float64
 	Seed      int64
-	Tactical  scene.TacticalAIOptions
+	Tactical  scenelighting.TacticalAIOptions
 }
 
 // DefaultOptions returns the defaults of `kiln spawns`.
 func DefaultOptions() Options {
-	t := scene.DefaultTacticalAIOptions()
+	t := scenelighting.DefaultTacticalAIOptions()
 	t.WaypointSpacing = DefaultWaypointSpacing
 	return Options{
 		Teams:           DefaultTeams,
@@ -147,48 +155,48 @@ type Checks struct {
 
 // Result is the placement and the report written beside the model.
 type Result struct {
-	Version    int                   `json:"version"`
-	Source     string                `json:"source,omitempty"`
-	Coordinate string                `json:"coordinate"`
-	Seed       int64                 `json:"seed"`
-	Teams      int                   `json:"teams"`
-	MinSpacing float64               `json:"minSpacing"`
-	EyeHeight  float64               `json:"eyeHeight"`
-	Tolerance  float64               `json:"tolerance"`
-	Centre     [3]float64            `json:"centre"`
-	Candidates int                   `json:"candidates"`
-	NavPolys   int                   `json:"navPolys"`
-	Markers    []Marker              `json:"markers"`
-	Balance    []TeamBalance         `json:"balance"`
-	Checks     Checks                `json:"checks"`
-	Tactical   scene.TacticalAIStats `json:"tactical"`
-	Notes      []string              `json:"notes,omitempty"`
+	Version    int                           `json:"version"`
+	Source     string                        `json:"source,omitempty"`
+	Coordinate string                        `json:"coordinate"`
+	Seed       int64                         `json:"seed"`
+	Teams      int                           `json:"teams"`
+	MinSpacing float64                       `json:"minSpacing"`
+	EyeHeight  float64                       `json:"eyeHeight"`
+	Tolerance  float64                       `json:"tolerance"`
+	Centre     [3]float64                    `json:"centre"`
+	Candidates int                           `json:"candidates"`
+	NavPolys   int                           `json:"navPolys"`
+	Markers    []Marker                      `json:"markers"`
+	Balance    []TeamBalance                 `json:"balance"`
+	Checks     Checks                        `json:"checks"`
+	Tactical   scenelighting.TacticalAIStats `json:"tactical"`
+	Notes      []string                      `json:"notes,omitempty"`
 }
 
 // Place analyses sc and places its markers; the same scene, options and seed always give the same result.
-func Place(sc *scene.Scene, o Options) (*Result, error) {
+func Place(sc *sceneclothedit1.Scene, o Options) (*Result, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("spawns: nil built scene")
 	}
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
-	tact, err := scene.AnalyzeTacticalAI(sc, o.Tactical)
+	tact, err := scenelighting.AnalyzeTacticalAI(sc, o.Tactical)
 	if err != nil {
 		return nil, err
 	}
-	nmo := scene.DefaultNavMeshOptions()
+	nmo := scenescatter.DefaultNavMeshOptions()
 	nmo.MaxSlopeDeg = tact.MaxSlopeDeg
 	// Headroom is held by the tactical floor sampling every candidate comes from, so the mesh checks connectivity only. Turning the mesh's own headroom test on would change which floor waypoints locate onto its main region, and so where markers go.
 	nmo.AgentHeight = 0
 	if o.Tactical.MaxStep > 0 {
 		nmo.MaxStep = o.Tactical.MaxStep
 	}
-	nm, err := scene.BuildNavMesh(sc, nmo)
+	nm, err := sceneobject.BuildNavMesh(sc, nmo)
 	if err != nil {
 		return nil, err
 	}
-	p := newPlacer(o, tact, nm, scene.NewSightlines(sc))
+	p := newPlacer(o, tact, nm, scenetemple.NewSightlines(sc))
 	if p.g.n() == 0 {
 		return nil, errors.New("spawns: the level has no walkable floor to place markers on")
 	}
@@ -215,7 +223,7 @@ type graph struct {
 func (g *graph) n() int { return len(g.pos) }
 
 // components returns the connected components of the waypoints keep accepts, each sorted, in order of their first waypoint.
-func components(wps []scene.PatrolWaypoint, keep func(int) bool) [][]int {
+func components(wps []scenelighting.PatrolWaypoint, keep func(int) bool) [][]int {
 	comp := make([]int, len(wps))
 	for i := range comp {
 		comp[i] = -1
@@ -254,7 +262,7 @@ func largest(comps [][]int) []int {
 	return best
 }
 
-func buildGraph(wps []scene.PatrolWaypoint, members []int) *graph {
+func buildGraph(wps []scenelighting.PatrolWaypoint, members []int) *graph {
 	idx := make(map[int]int, len(members))
 	g := &graph{pos: make([][3]float64, len(members)), adj: make([][]edge, len(members))}
 	for i, w := range members {
@@ -272,7 +280,7 @@ func buildGraph(wps []scene.PatrolWaypoint, members []int) *graph {
 }
 
 // floorGraph picks the level's floor: the lowest connected walkable surface holding at least a quarter of the waypoints of the largest one, since wall tops and roofs are walkable too and in a dungeon of solid walls outsize the rooms. Of its waypoints it keeps those on the navigation mesh region most of them stand on, so every marker has a navmesh path to every other.
-func floorGraph(wps []scene.PatrolWaypoint, nm *scene.NavMeshData, tol float64) *graph {
+func floorGraph(wps []scenelighting.PatrolWaypoint, nm *scenescatter.NavMeshData, tol float64) *graph {
 	comps := components(wps, func(int) bool { return true })
 	most := len(largest(comps))
 	var floor []int
@@ -372,8 +380,8 @@ func (g *graph) dijkstra(srcs ...int) ([]float64, []int) {
 type placer struct {
 	o      Options
 	g      *graph
-	nm     *scene.NavMeshData
-	los    *scene.Sightlines
+	nm     *scenescatter.NavMeshData
+	los    *scenetemple.Sightlines
 	cover  [][3]float64
 	chokes [][3]float64
 	vant   [][3]float64
@@ -399,7 +407,7 @@ type placer struct {
 	notes   []string
 }
 
-func newPlacer(o Options, tact *scene.TacticalAIData, nm *scene.NavMeshData, los *scene.Sightlines) *placer {
+func newPlacer(o Options, tact *scenelighting.TacticalAIData, nm *scenescatter.NavMeshData, los *scenetemple.Sightlines) *placer {
 	p := &placer{o: o, nm: nm, los: los, reach: map[int]bool{}, tol: 0.5 + tact.CellSize}
 	p.g = floorGraph(tact.Waypoints, nm, p.tol)
 	for _, c := range tact.CoverPoints {
@@ -518,7 +526,7 @@ func (p *placer) add(v int, kind Kind, team, index int) {
 	case KindSpawn, KindRespawn:
 		m.Name = fmt.Sprintf("socket_%s_t%d_%02d", kind, team, index)
 		m.Yaw = round6(p.facing(v))
-		m.Rotation = scene.ArenaYawQuat(m.Yaw)
+		m.Rotation = scenebiome.ArenaYawQuat(m.Yaw)
 		m.CoverNearby = countWithin(p.cover, p.g.pos[v], 4)
 	default:
 		m.Name = fmt.Sprintf("socket_%s_%02d", kind, index)
@@ -827,7 +835,7 @@ func (p *placer) placePickups() {
 		}
 		p.add(v, KindPickup, -1, k)
 		m := &p.markers[len(p.markers)-1]
-		m.PickupKind = scene.ArenaPickupKinds[k%len(scene.ArenaPickupKinds)]
+		m.PickupKind = scenebiome.ArenaPickupKinds[k%len(scenebiome.ArenaPickupKinds)]
 		m.RouteTraffic = traffic[v]
 		d, _ := p.g.dijkstra(v)
 		for c := range spread {

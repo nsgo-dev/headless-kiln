@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func bshapeTestMakeCube(half float32) render3d.Mesh {
@@ -132,11 +136,11 @@ func TestBlendShapePackListBakeAndDeterminism(t *testing.T) {
 	}
 
 	// Export GLB twice and verify byte determinism.
-	glb1, _, err := scene.ExportGLB(base, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(base, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(base, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(base, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}
@@ -229,7 +233,7 @@ func TestBlendShapePackListBakeAndDeterminism(t *testing.T) {
 	}
 
 	// Verify baked GLB round-trips with 0 morph targets.
-	bakedGLB, _, err := scene.ExportGLB(base, nil)
+	bakedGLB, _, err := sceneexportglb.ExportGLB(base, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB baked: %v", err)
 	}

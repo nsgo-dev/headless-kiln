@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeTestRiggedGLBForVAT(t *testing.T, dir string) string {
@@ -100,7 +100,7 @@ func writeTestRiggedGLBForVAT(t *testing.T, dir string) string {
 		}},
 	}}
 
-	glbBytes, err := scene.EncodeGLBFull(built, anims)
+	glbBytes, err := sceneexportglb.EncodeGLBFull(built, anims)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestVATCommandJSONAndArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read vat.json: %v", err)
 	}
-	var meta scene.VATMetadata
+	var meta sceneclothproxy.VATMetadata
 	if err := json.Unmarshal(metaRaw, &meta); err != nil {
 		t.Fatalf("unmarshal vat.json: %v", err)
 	}

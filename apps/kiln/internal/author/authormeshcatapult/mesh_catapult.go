@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -1200,7 +1201,7 @@ func BuildMeshCatapult(opts MeshCatapultOptions) (*scenemodel.Built, MeshCatapul
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshCatapultReport{
 		Style:     cfg.style,
@@ -1229,7 +1230,7 @@ func WriteMeshCatapultGLB(outPath string, opts MeshCatapultOptions) (MeshCatapul
 	if err != nil {
 		return MeshCatapultReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshCatapultReport{}, fmt.Errorf("meshcatapult: export GLB: %w", err)
 	}

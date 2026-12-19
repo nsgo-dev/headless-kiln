@@ -12,7 +12,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // moutBuildHardEdgedUnitCube builds a unit cube [-0.5, 0.5]^3 with 24 split
@@ -305,7 +311,7 @@ func TestMeshOutlineGLBRoundTripAndDeterminism(t *testing.T) {
 	outPathA := filepath.Join(dir, "cube-outline-a.glb")
 	outPathB := filepath.Join(dir, "cube-outline-b.glb")
 
-	glbIn, _, err := scene.ExportGLB(moutBuildHardEdgedUnitCube(), nil)
+	glbIn, _, err := sceneexportglb.ExportGLB(moutBuildHardEdgedUnitCube(), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}
@@ -359,7 +365,7 @@ func TestMeshOutlineGLBRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("outline material %q not found in exported GLB", "anime_ink")
 	}
 
-	reloaded, ds, err := scene.LoadModelFS(os.DirFS(dir), filepath.Base(outPathA), scene.ImportOptions{})
+	reloaded, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), filepath.Base(outPathA), scenecore2.ImportOptions{})
 	if err != nil || len(ds) > 0 || reloaded == nil || reloaded.Built == nil {
 		t.Fatalf("reload exported GLB failed: err=%v ds=%v", err, ds)
 	}

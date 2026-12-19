@@ -18,7 +18,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // fitCommand moves chosen numbers of a sculpt or CAD file, within bounds, until its silhouettes match reference images.
@@ -109,7 +112,7 @@ func (v *varyList) Set(s string) error {
 // fitSpec is one parsed -vary for a sculpt: the parameters its path expands to and the largest change it allows each, in the file's units.
 type fitSpec struct {
 	raw    string
-	params []scene.SculptParam
+	params []scenesculpt.SculptParam
 	delta  float64
 }
 
@@ -243,10 +246,10 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			deltas    []float64
 			unitScale = 1.0
 			initBox   math3d.AABB
-			minSize   = scene.SculptFitMinSize
+			minSize   = scenesculpt.SculptFitMinSize
 			// backend constructors delayed until targets are ready
-			sculptDoc    *scene.SculptDoc
-			sculptParams []scene.SculptParam
+			sculptDoc    *scenesculpt.SculptDoc
+			sculptParams []scenesculpt.SculptParam
 			cadDoc       *cadcore.Doc
 			cadParams    []cadcompile.CADParam
 			views        []referenceView
@@ -265,7 +268,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return false, err
 			}
-			refDoc, ds := scene.ParseReference(refPath, refData)
+			refDoc, ds := sceneparams.ParseReference(refPath, refData)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if refDoc == nil {
 				return true, nil
@@ -277,7 +280,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if isSculpt {
 			var ds []diag.Diagnostic
-			sculptDoc, ds = scene.ParseSculpt(inPath, data)
+			sculptDoc, ds = sceneparams.ParseSculpt(inPath, data)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if sculptDoc == nil || diag.HasErrors(ds) {
 				return a.finish(asJSON, &doc, &doc.result)
@@ -286,9 +289,9 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			field, err := scene.CompileSculpt(sculptDoc, 0)
+			field, err := sceneclothedit2.CompileSculpt(sculptDoc, 0)
 			if err != nil {
-				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, data, err))
+				doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, data, err))
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			initBox = field.Bounds()
@@ -575,7 +578,7 @@ func isSculptPath(p string) bool {
 }
 
 // parseFitSpecs parses each -vary PATH:DELTA and resolves its path in the sculpt; any problem is a usage error naming the flag. A rot DELTA is in degrees and comes back in radians, the file's unit.
-func parseFitSpecs(doc *scene.SculptDoc, data []byte, vary []string) ([]fitSpec, error) {
+func parseFitSpecs(doc *scenesculpt.SculptDoc, data []byte, vary []string) ([]fitSpec, error) {
 	specs := make([]fitSpec, 0, len(vary))
 	for _, raw := range vary {
 		k := strings.LastIndex(raw, ":")
@@ -587,7 +590,7 @@ func parseFitSpecs(doc *scene.SculptDoc, data []byte, vary []string) ([]fitSpec,
 		if err != nil || math.IsNaN(delta) || math.IsInf(delta, 0) || delta <= 0 {
 			return nil, usagef("-vary %s: DELTA %q must be a positive number, in metres or degrees for rot", raw, ds)
 		}
-		params, err := scene.ResolveSculptParams(doc, data, path)
+		params, err := scenesculpt.ResolveSculptParams(doc, data, path)
 		if err != nil {
 			return nil, usagef("-vary %s: %v", raw, err)
 		}
@@ -640,14 +643,14 @@ func newFitTarget(rv referenceView, size int) fitTarget {
 type fitEval struct {
 	file    string
 	data    []byte
-	doc     *scene.SculptDoc
-	params  []scene.SculptParam
+	doc     *scenesculpt.SculptDoc
+	params  []scenesculpt.SculptParam
 	targets []fitTarget
 	evals   int
 }
 
 func (e *fitEval) evalCount() int             { return e.evals }
-func (e *fitEval) formatNum(v float64) string { return scene.FormatSculptNumber(v) }
+func (e *fitEval) formatNum(v float64) string { return scenesculpt.FormatSculptNumber(v) }
 func (e *fitEval) label() string              { return "sculpt" }
 
 // fitScore is one evaluation: the summed cost, each view's, and whether the model compiled.
@@ -665,14 +668,14 @@ func (e *fitEval) eval(values []float64) fitScore {
 	for k, p := range e.params {
 		p.Set(e.doc, values[k])
 	}
-	f, err := scene.CompileSculpt(e.doc, 0)
+	f, err := sceneclothedit2.CompileSculpt(e.doc, 0)
 	if err != nil {
 		return fitScore{total: math.Inf(1)}
 	}
 	s := fitScore{views: make([]float64, len(e.targets)), ok: true}
 	b := f.Bounds()
 	for i, t := range e.targets {
-		cam, err := scene.ReferenceCamera(t.rv.spec.View, t.w, t.h, t.mpp, t.anchor, t.rv.spec.Anchor.AnchorPoint(), b)
+		cam, err := scenecore6.ReferenceCamera(t.rv.spec.View, t.w, t.h, t.mpp, t.anchor, t.rv.spec.Anchor.AnchorPoint(), b)
 		if err != nil {
 			return fitScore{total: math.Inf(1)}
 		}
@@ -688,7 +691,7 @@ func (e *fitEval) fullIoU(values []float64) ([]float64, error) {
 	for k, p := range e.params {
 		p.Set(e.doc, values[k])
 	}
-	f, err := scene.CompileSculpt(e.doc, 0)
+	f, err := sceneclothedit2.CompileSculpt(e.doc, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -696,7 +699,7 @@ func (e *fitEval) fullIoU(values []float64) ([]float64, error) {
 	out := make([]float64, len(e.targets))
 	for i, t := range e.targets {
 		w, h := t.rv.rect.Dx(), t.rv.rect.Dy()
-		cam, err := scene.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
+		cam, err := scenecore6.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
 		if err != nil {
 			return nil, err
 		}
@@ -707,7 +710,7 @@ func (e *fitEval) fullIoU(values []float64) ([]float64, error) {
 }
 
 func (e *fitEval) splice(values []float64) ([]byte, error) {
-	return scene.SpliceSculptNumbers(e.file, e.data, e.params, values)
+	return sceneparams.SpliceSculptNumbers(e.file, e.data, e.params, values)
 }
 
 // cadFitEval evaluates a *.cad.yaml document using fast exact orthographic triangle rasterization.
@@ -736,7 +739,7 @@ func (e *cadFitEval) eval(values []float64) fitScore {
 	s := fitScore{views: make([]float64, len(e.targets)), ok: true}
 	b := asm.AABB()
 	for i, t := range e.targets {
-		cam, err := scene.ReferenceCamera(t.rv.spec.View, t.w, t.h, t.mpp, t.anchor, t.rv.spec.Anchor.AnchorPoint(), b)
+		cam, err := scenecore6.ReferenceCamera(t.rv.spec.View, t.w, t.h, t.mpp, t.anchor, t.rv.spec.Anchor.AnchorPoint(), b)
 		if err != nil {
 			return fitScore{total: math.Inf(1)}
 		}
@@ -760,7 +763,7 @@ func (e *cadFitEval) fullIoU(values []float64) ([]float64, error) {
 	out := make([]float64, len(e.targets))
 	for i, t := range e.targets {
 		w, h := t.rv.rect.Dx(), t.rv.rect.Dy()
-		cam, err := scene.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
+		cam, err := scenecore6.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
 		if err != nil {
 			return nil, err
 		}
@@ -923,7 +926,7 @@ func roundFit(v float64) float64 {
 }
 
 // autoFitSpecs adds to specs the -vary flags kiln compare -suggest derives from the sculpt's comparison with views at the reference's own resolution, less the numbers specs already names, which keep their own range, and records them in doc.Auto. With nothing to vary at all it fails.
-func autoFitSpecs(doc *fitResult, sculpt *scene.SculptDoc, field *scene.SculptField, data []byte, views []referenceView, specs []fitSpec) ([]fitSpec, error) {
+func autoFitSpecs(doc *fitResult, sculpt *scenesculpt.SculptDoc, field *sceneclothedit2.SculptField, data []byte, views []referenceView, specs []fitSpec) ([]fitSpec, error) {
 	m := &sculptModel{doc: sculpt, field: field, data: data}
 	named := map[string]bool{}
 	count := 0
@@ -936,7 +939,7 @@ func autoFitSpecs(doc *fitResult, sculpt *scene.SculptDoc, field *scene.SculptFi
 	var cviews []compareView
 	for _, rv := range views {
 		w, h := rv.rect.Dx(), rv.rect.Dy()
-		cam, err := scene.ReferenceCamera(rv.spec.View, w, h, rv.spec.MetresPerPixel, rv.spec.Anchor.AnchorPixel(), rv.spec.Anchor.AnchorPoint(), field.Bounds())
+		cam, err := scenecore6.ReferenceCamera(rv.spec.View, w, h, rv.spec.MetresPerPixel, rv.spec.Anchor.AnchorPixel(), rv.spec.Anchor.AnchorPoint(), field.Bounds())
 		if err != nil {
 			return nil, err
 		}
@@ -952,7 +955,7 @@ func autoFitSpecs(doc *fitResult, sculpt *scene.SculptDoc, field *scene.SculptFi
 			return nil, err
 		}
 		// A number -vary names keeps the range -vary gives it.
-		sp[0].params = slices.DeleteFunc(sp[0].params, func(p scene.SculptParam) bool { return named[p.Path] })
+		sp[0].params = slices.DeleteFunc(sp[0].params, func(p scenesculpt.SculptParam) bool { return named[p.Path] })
 		if len(sp[0].params) > 0 {
 			specs = append(specs, sp[0])
 			doc.Auto.Vary = append(doc.Auto.Vary, raw)

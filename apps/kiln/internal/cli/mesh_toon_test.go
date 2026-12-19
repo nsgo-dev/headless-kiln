@@ -19,7 +19,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // Cells of the toon figure's texture atlas, each a 16-texel square of one colour.
@@ -176,7 +180,7 @@ func writeToonFigure(t *testing.T, dir string) string {
 		Layers:    map[string]*scene3d.Node{"main": layer},
 		Objects:   map[string]*scene3d.Node{"figure": n},
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +212,7 @@ func glbMaterialsJSON(t *testing.T, path string) map[string]map[string]json.RawM
 func partCells(t *testing.T, path string) map[string][cellCount]int {
 	t.Helper()
 	dir := filepath.Dir(path)
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", filepath.Base(path)), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scenecore8.WrapModelYAML("w", "w", filepath.Base(path)), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load %s: %v %v", path, err, ds)
 	}
@@ -289,8 +293,8 @@ func TestMeshToonCLI(t *testing.T) {
 		if m == nil {
 			t.Fatalf("no %s material in %v", name, mats)
 		}
-		var extras map[string]scene.ToonLook
-		if err := json.Unmarshal(m["extras"], &extras); err != nil || extras[scene.ToonExtrasKey].Part != name {
+		var extras map[string]scenefbx.ToonLook
+		if err := json.Unmarshal(m["extras"], &extras); err != nil || extras[scenefbx.ToonExtrasKey].Part != name {
 			t.Errorf("%s extras = %s", name, m["extras"])
 		}
 		if !strings.Contains(string(m["extensions"]), "VRMC_materials_mtoon") {
@@ -324,7 +328,7 @@ func TestMeshToonCLI(t *testing.T) {
 			t.Errorf("import warns about the MToon Kiln wrote: %s", d.Message)
 		}
 	}
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -399,7 +403,7 @@ func TestMeshToonCLI(t *testing.T) {
 		t.Fatalf("mesh -decimate: exit %d, %s %s", code, stdout, stderr)
 	}
 	for name, m := range glbMaterialsJSON(t, dec) {
-		if !strings.Contains(string(m["extras"]), scene.ToonExtrasKey) {
+		if !strings.Contains(string(m["extras"]), scenefbx.ToonExtrasKey) {
 			t.Errorf("%s lost its look in a later kiln mesh pass", name)
 		}
 	}
@@ -444,7 +448,7 @@ func TestMeshToonCLI(t *testing.T) {
 func partBorderGaps(t *testing.T, path string) int {
 	t.Helper()
 	dir := filepath.Dir(path)
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "g.scene.yaml"), scene.WrapModelYAML("g", "g", filepath.Base(path)), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "g.scene.yaml"), scenecore8.WrapModelYAML("g", "g", filepath.Base(path)), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load %s: %v %v", path, err, ds)
 	}

@@ -12,7 +12,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var clothmaskCommand = &command{
@@ -32,7 +34,7 @@ type clothmaskResult struct {
 	Attribute string   `json:"attribute,omitempty"`
 	Backstop  string   `json:"backstop,omitempty"`
 	Engines   []string `json:"engines,omitempty"`
-	scene.ClothMask
+	sceneclothproxy.ClothMask
 }
 
 // clothMaskSidecar is the -sidecar document: the masks per part in each engine's terms, in the vertex order of the part's exported primitive.
@@ -124,7 +126,7 @@ func defineClothMask(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&backstop, "backstop", "", "body `model` (a closed mesh at rest) for the backstop channel and -pin-below")
 	fs.Float64Var(&offset, "backstop-offset", 0.01, "`metres` the backstop keeps the cloth off the body")
 	fs.Float64Var(&pinBelow, "pin-below", 0.02, "with -backstop, also pin vertices within `metres` of the body or inside it")
-	fs.StringVar(&outAttr, "out-attr", scene.ClothMaxDistAttribute, "underscore-prefixed vertex `attribute` for the MaxDistance mask")
+	fs.StringVar(&outAttr, "out-attr", sceneclothproxy.ClothMaxDistAttribute, "underscore-prefixed vertex `attribute` for the MaxDistance mask")
 	fs.StringVar(&pack, "pack-vcolor", "", "also pack masks into COLOR_0 `channels`, such as r=maxdist,g=backstop, divided by -max-dist and clamped to [0, 1]")
 	fs.StringVar(&engine, "engine", "both", "`engine` the -sidecar describes: unity, unreal or both")
 	fs.StringVar(&sidecar, "sidecar", "", "write the per-engine mask description to this `.json` file (and, for Unreal, an editor script beside it)")
@@ -169,7 +171,7 @@ func defineClothMask(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		var packs [4]string
 		if pack != "" {
-			p, err := scene.ParseClothMaskPack(pack)
+			p, err := sceneclothproxy.ParseClothMaskPack(pack)
 			if err != nil {
 				return usagef("-pack-vcolor: %v", err)
 			}
@@ -211,11 +213,11 @@ func defineClothMask(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			body = bs.Built
 		}
-		spec := scene.ClothMaskSpec{AnchorJoints: joints, MaxDist: maxDist, Falloff: scene.VWeightFalloff(falloff), BackstopOffset: offset}
+		spec := sceneclothproxy.ClothMaskSpec{AnchorJoints: joints, MaxDist: maxDist, Falloff: scenevertex.VWeightFalloff(falloff), BackstopOffset: offset}
 		if body != nil {
 			spec.PinBelow = pinBelow
 		}
-		cm, err := scene.ComputeClothMask(garment.Built, body, spec)
+		cm, err := sceneclothproxy.ComputeClothMask(garment.Built, body, spec)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -223,11 +225,11 @@ func defineClothMask(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.ClothMask = cm
 
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(garment.Built, 30)
+		clips, _ := scenefbx.ModelClips(garment.Built, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
-		data, _, err := scene.ExportClothMaskGLB(garment.Built, anims, cm, outAttr, packs)
+		data, _, err := sceneclothproxy.ExportClothMaskGLB(garment.Built, anims, cm, outAttr, packs)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -238,7 +240,7 @@ func defineClothMask(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.File, doc.Bytes, doc.Attribute = out, len(data), outAttr
 		if body != nil {
-			doc.Backstop = scene.ClothBackstopAttribute
+			doc.Backstop = sceneclothproxy.ClothBackstopAttribute
 		}
 
 		if sidecar != "" {
@@ -278,7 +280,7 @@ func defineClothMask(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func clothMaskSidecarFor(model string, cm scene.ClothMask, spec scene.ClothMaskSpec, outAttr string, packs [4]string, engines []string) clothMaskSidecar {
+func clothMaskSidecarFor(model string, cm sceneclothproxy.ClothMask, spec sceneclothproxy.ClothMaskSpec, outAttr string, packs [4]string, engines []string) clothMaskSidecar {
 	sc := clothMaskSidecar{
 		Version: 1, Generator: "kiln clothmask", Model: model, Units: "m",
 		AnchorJoints: spec.AnchorJoints, MaxDistance: cm.MaxDist, Falloff: string(spec.Falloff),
@@ -286,12 +288,12 @@ func clothMaskSidecarFor(model string, cm scene.ClothMask, spec scene.ClothMaskS
 		Attributes:     map[string]string{"maxDistance": outAttr},
 	}
 	if sc.Falloff == "" {
-		sc.Falloff = string(scene.VWeightLinear)
+		sc.Falloff = string(scenevertex.VWeightLinear)
 	}
 	hasBackstop := cm.BackstopRadius > 0
 	if hasBackstop {
 		sc.PinBelow, sc.BackstopOffset = spec.PinBelow, spec.BackstopOffset
-		sc.Attributes["backstop"] = scene.ClothBackstopAttribute
+		sc.Attributes["backstop"] = sceneclothproxy.ClothBackstopAttribute
 	}
 	for c, src := range packs {
 		if src != "" {

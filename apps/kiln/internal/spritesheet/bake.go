@@ -23,7 +23,14 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // UsageError is an option that cannot work, named by its kiln sprite flag; kiln sprite exits with its usage code on one.
@@ -51,7 +58,7 @@ type Clip struct {
 }
 
 // Loader loads and builds the scene or model at path for a w x h cell.
-type Loader func(path string) (*scene.Scene, []diag.Diagnostic, error)
+type Loader func(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error)
 
 // Options are what Bake bakes, as kiln sprite's flags set them.
 type Options struct {
@@ -257,7 +264,7 @@ func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
 // world is one loaded copy of a scene with the clips bound to it.
 type world struct {
-	sc    *scene.Scene
+	sc    *sceneclothedit1.Scene
 	clips []*animimport.Clip
 	// cur is the clip posed last, -1 when the scene is at rest.
 	cur int
@@ -291,7 +298,7 @@ func (o *Options) load(path string) (*world, []diag.Diagnostic, error) {
 		return nil, ds, nil
 	}
 	if o.Studio {
-		scene.ApplyStudioLighting(sc.Built)
+		scenecore8.ApplyStudioLighting(sc.Built)
 	}
 	w := &world{sc: sc, cur: -1}
 	for _, c := range o.Clips {
@@ -434,7 +441,7 @@ func Bake(o Options) (*Result, error) {
 		if s.Object != "" {
 			p.target, p.isolate = s.Object, []string{s.Object}
 		}
-		restore, err := scene.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
+		restore, err := scenecore6.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
 		if err != nil {
 			return res, usagef("%v", err)
 		}
@@ -442,7 +449,7 @@ func Bake(o Options) (*Result, error) {
 		have := false
 		for _, ps := range poses {
 			w.pose(ps.clip, ps.n)
-			fb, ok, err := scene.TargetBounds(w.sc.Built, p.target)
+			fb, ok, err := scenecore8.TargetBounds(w.sc.Built, p.target)
 			if err != nil {
 				restore()
 				return res, usagef("-target: %v", err)
@@ -482,9 +489,9 @@ func Bake(o Options) (*Result, error) {
 			p.cams = make([]*scene3d.Camera, o.Dirs)
 			for d, az := range azimuths {
 				if o.Ortho {
-					p.cams[d] = scene.OrbitOrthoCamera(bounds, float32(az), float32(o.Elevation), aspect)
+					p.cams[d] = scenecore6.OrbitOrthoCamera(bounds, float32(az), float32(o.Elevation), aspect)
 				} else {
-					p.cams[d] = scene.OrbitCamera(bounds, float32(az), float32(o.Elevation), 0, float32(o.FOV), aspect)
+					p.cams[d] = scenecore7.OrbitCamera(bounds, float32(az), float32(o.Elevation), 0, float32(o.FOV), aspect)
 				}
 			}
 			if o.Fit {
@@ -765,7 +772,7 @@ func Bake(o Options) (*Result, error) {
 		if len(pool) == 0 || pool[0] != w {
 			pool = []*world{w}
 		}
-		restore, err := scene.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
+		restore, err := scenecore6.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
 		if err != nil {
 			return res, usagef("%v", err)
 		}
@@ -877,7 +884,7 @@ func (o *Options) annotate(w *world, p *plan, at *Atlas) error {
 		}
 		for _, id := range boxes {
 			x0, y0, x1, y1 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
-			if err := scene.VisitPositions(w.sc.Built, id, func(v math3d.Vec3) {
+			if err := scenecore7.VisitPositions(w.sc.Built, id, func(v math3d.Vec3) {
 				if x, y, ok := project(cam, v, o.W, o.H); ok {
 					x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
 				}
@@ -896,7 +903,7 @@ func (o *Options) annotate(w *world, p *plan, at *Atlas) error {
 }
 
 // findNode returns the node id names in sc: a scene object, a node of a model as "<object>/<name>", or a node, such as a bone, that only one model of the scene has a node named id.
-func findNode(sc *scene.Scene, id string) *scene3d.Node {
+func findNode(sc *sceneclothedit1.Scene, id string) *scene3d.Node {
 	if n, _, ok := sc.ResolveNode(id); ok {
 		return n
 	}
@@ -1008,7 +1015,7 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 	}
 	ws := []worker{{main, sess}}
 	for _, w := range (*pool)[1:nw] {
-		restore, err := scene.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
+		restore, err := scenecore6.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
 		if err == nil {
 			defer restore()
 			var s *renderanime.Session

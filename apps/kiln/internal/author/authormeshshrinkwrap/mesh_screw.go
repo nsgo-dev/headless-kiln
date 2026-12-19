@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -383,7 +384,7 @@ func ScrewMeshBuild(opts MeshScrewOptions) (*scenemodel.Built, MeshScrewReport, 
 		Meshes:    1,
 		Materials: 1,
 	}
-	scene.NameMaterials(b, map[uint32]string{matID: matName})
+	scenelod.NameMaterials(b, map[uint32]string{matID: matName})
 	return b, rep, nil
 }
 
@@ -396,7 +397,7 @@ func ScrewMeshGLB(outPath string, opts MeshScrewOptions) (MeshScrewReport, error
 	if err != nil {
 		return MeshScrewReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(b, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		return MeshScrewReport{}, fmt.Errorf("meshscrew: export glb: %w", err)
 	}

@@ -12,7 +12,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var clothproxyCommand = &command{
@@ -31,7 +34,7 @@ type clothproxyResult struct {
 	File    string `json:"file,omitempty"`
 	Bytes   int    `json:"bytes,omitempty"`
 	Binding string `json:"binding,omitempty"`
-	*scene.ClothProxy
+	*sceneclothproxy.ClothProxy
 }
 
 // clothProxySidecar is the -binding document: how each garment vertex follows the proxy, and the proxy's masks.
@@ -157,9 +160,9 @@ func defineClothProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(ds) || model == nil || model.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		spec := scene.ClothProxySpec{
+		spec := sceneclothproxy.ClothProxySpec{
 			Garment: garment, EdgeLength: edge, MaxVertices: budget, BindWarn: bindWarn, BodySelf: backstop == "self",
-			Mask: scene.ClothMaskSpec{AnchorJoints: joints, MaxDist: maxDist, Falloff: scene.VWeightFalloff(falloff), BackstopOffset: offset},
+			Mask: sceneclothproxy.ClothMaskSpec{AnchorJoints: joints, MaxDist: maxDist, Falloff: scenevertex.VWeightFalloff(falloff), BackstopOffset: offset},
 		}
 		if backstop != "" {
 			spec.Mask.PinBelow = pinBelow
@@ -177,17 +180,17 @@ func defineClothProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		// Clips come from the model before the proxy joins it; the proxy shares the garment's skin, so they pose it too.
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(model.Built, 30)
+		clips, _ := scenefbx.ModelClips(model.Built, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
-		cp, err := scene.AddClothProxy(model.Built, spec)
+		cp, err := sceneclothproxy.AddClothProxy(model.Built, spec)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		doc.ClothProxy = cp
-		data, _, err := scene.ExportGLB(model.Built, anims)
+		data, _, err := sceneexportglb.ExportGLB(model.Built, anims)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -215,13 +218,13 @@ func defineClothProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func clothProxySidecarFor(model string, cp *scene.ClothProxy, spec scene.ClothProxySpec) clothProxySidecar {
+func clothProxySidecarFor(model string, cp *sceneclothproxy.ClothProxy, spec sceneclothproxy.ClothProxySpec) clothProxySidecar {
 	sc := clothProxySidecar{
 		Version: 1, Generator: "kiln clothproxy", Model: model, Units: "m",
 		Garment: cp.Garment, Proxy: cp.Name, Vertices: cp.Vertices, Triangles: cp.Triangles, MeanEdge: cp.MeanEdge,
 		Masks: clothProxySidecarMasks{
 			AnchorJoints: spec.Mask.AnchorJoints, MaxDistance: cp.Mask.MaxDist, BackstopRadius: cp.Mask.BackstopRadius, Pinned: cp.Mask.Pinned,
-			Attributes:  map[string]string{"maxDistance": scene.ClothMaxDistAttribute},
+			Attributes:  map[string]string{"maxDistance": sceneclothproxy.ClothMaxDistAttribute},
 			VertexColor: map[string]string{"r": "maxDistance / masks.maxDistance", "b": "1 where pinned (maxDistance 0)"},
 		},
 		Reconstruct: "for each garment vertex, with x0, x1, x2 the proxy vertices tri names in their current positions: p = bary0*x0 + bary1*x1 + bary2*x2 + offset0*T + offset1*S + offset2*N, where T = normalize(x1 - x0), N = normalize((x1 - x0) x (x2 - x0)) and S = N x T; at rest this is the garment's rest position, and a rigid motion of the proxy moves it rigidly. Positions are the model's rest world space, metres.",
@@ -229,10 +232,10 @@ func clothProxySidecarFor(model string, cp *scene.ClothProxy, spec scene.ClothPr
 		Engines: map[string][]string{
 			"unreal": {
 				"Import the model as a skeletal mesh; " + cp.Name + " imports as its own section. In the Skeletal Mesh editor, Create Clothing Data from Section on that section, then Apply Clothing Data to the garment's section: Chaos Cloth simulates the proxy and computes its own mesh-to-mesh skinning to the garment, so it does not read this binding. Then hide or remove the proxy section.",
-				"Paint MaxDistance (and BackstopDistance and BackstopRadius) with the Clothing Tool from " + scene.ClothMaxDistAttribute + " and " + scene.ClothBackstopAttribute + ", times 100 for centimetres: Unreal Python exposes no call that writes a cloth weight map.",
+				"Paint MaxDistance (and BackstopDistance and BackstopRadius) with the Clothing Tool from " + sceneclothproxy.ClothMaxDistAttribute + " and " + sceneclothproxy.ClothBackstopAttribute + ", times 100 for centimetres: Unreal Python exposes no call that writes a cloth weight map.",
 			},
 			"unity": {
-				"UnityEngine.Cloth simulates the mesh of the SkinnedMeshRenderer it is on: add it to " + cp.Name + "'s renderer, set each coefficients[i].maxDistance from " + scene.ClothMaxDistAttribute + " (the proxy has no coincident vertices, so the Cloth has one coefficient per proxy vertex, in its order), and give it a material that draws nothing.",
+				"UnityEngine.Cloth simulates the mesh of the SkinnedMeshRenderer it is on: add it to " + cp.Name + "'s renderer, set each coefficients[i].maxDistance from " + sceneclothproxy.ClothMaxDistAttribute + " (the proxy has no coincident vertices, so the Cloth has one coefficient per proxy vertex, in its order), and give it a material that draws nothing.",
 				"Each LateUpdate, read Cloth.vertices and place the garment's vertices with this binding, writing them to the garment's mesh.",
 			},
 			"nsgo": {
@@ -244,7 +247,7 @@ func clothProxySidecarFor(model string, cp *scene.ClothProxy, spec scene.ClothPr
 	}
 	if cp.Mask.BackstopRadius > 0 {
 		sc.Masks.BackstopOffset = spec.Mask.BackstopOffset
-		sc.Masks.Attributes["backstop"] = scene.ClothBackstopAttribute
+		sc.Masks.Attributes["backstop"] = sceneclothproxy.ClothBackstopAttribute
 		sc.Masks.VertexColor["g"] = "backstop distance / masks.maxDistance"
 	}
 	for _, p := range cp.Parts {

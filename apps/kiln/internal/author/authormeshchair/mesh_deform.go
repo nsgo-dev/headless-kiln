@@ -16,7 +16,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // Mesh deform follows Blender's Mesh Deform modifier: a closed cage binds every target vertex to the cage's vertices, and moving the cage moves each vertex by the bound weighted sum of the cage vertices' offsets. The binding is mean value coordinates over the cage's triangles (Ju, Schaefer and Warren 2005), with the dihedral sines taken from the triple product rather than sqrt(1-c^2) so points close to a cage face keep full precision. Mean value coordinates reproduce any affine map of the cage and extrapolate smoothly to vertices outside it.
@@ -1060,7 +1062,7 @@ func MeshDeformClipGLB(glb []byte, cage *MeshDeformCage) ([]byte, error) {
 		times[f] = float32(cage.Times[f])
 		values[f*nf+f] = 1
 	}
-	var channels []scene.GLBNodeChannel
+	var channels []scenecore2.GLBNodeChannel
 	for ni, n := range doc.Nodes {
 		if n.Mesh == nil || *n.Mesh < 0 || *n.Mesh >= len(doc.Meshes) {
 			continue
@@ -1069,7 +1071,7 @@ func MeshDeformClipGLB(glb []byte, cage *MeshDeformCage) ([]byte, error) {
 		if len(prims) == 0 || len(prims[0].Targets) != nf {
 			continue
 		}
-		channels = append(channels, scene.GLBNodeChannel{Node: ni, Path: "weights", Values: values, Interpolation: "LINEAR"})
+		channels = append(channels, scenecore2.GLBNodeChannel{Node: ni, Path: "weights", Values: values, Interpolation: "LINEAR"})
 	}
 	if len(channels) == 0 {
 		return nil, errors.New("meshdeform: exported GLB has no node with the baked morph targets")
@@ -1078,6 +1080,6 @@ func MeshDeformClipGLB(glb []byte, cage *MeshDeformCage) ([]byte, error) {
 	if name == "" {
 		name = "meshdeform"
 	}
-	out, _, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{{Name: name, Times: times, Channels: channels}})
+	out, _, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{{Name: name, Times: times, Channels: channels}})
 	return out, err
 }

@@ -28,7 +28,19 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // compareCommand compares a model's orthographic silhouettes with reference images framed by the reference's own scale and anchor.
@@ -116,10 +128,10 @@ type compareRegion struct {
 type comparePart struct {
 	Object string `json:"object,omitempty"`
 	// Ambiguous lists every object whose id colour is the pixel's, when more than one is.
-	Ambiguous  []string              `json:"ambiguous,omitempty"`
-	Primitives []scene.SculptNearest `json:"primitives,omitempty"`
+	Ambiguous  []string                    `json:"ambiguous,omitempty"`
+	Primitives []scenesculpt.SculptNearest `json:"primitives,omitempty"`
 	// Point is the surface point the attribution was read at.
-	Point *scene.Vec `json:"point,omitempty"`
+	Point *scenecore2.Vec `json:"point,omitempty"`
 	// Side is the side of a mirrored sculpt's mirror plane the point is on, such as "+x" or "-x".
 	Side string `json:"side,omitempty"`
 }
@@ -127,7 +139,7 @@ type comparePart struct {
 // referenceView is one decoded view of the reference file, ready to compare.
 type referenceView struct {
 	index int
-	spec  scene.ReferenceView
+	spec  scenecore5.ReferenceView
 	img   image.Image
 	rect  image.Rectangle
 	mask  mediacore.Mask
@@ -191,12 +203,12 @@ func (f *directRefFlags) entries() []struct{ view, path string } {
 		right = f.side
 	}
 	ordered := []struct{ view, path string }{
-		{scene.ViewFront, f.front},
-		{scene.ViewRight, right},
-		{scene.ViewLeft, f.left},
-		{scene.ViewBack, f.back},
-		{scene.ViewTop, f.top},
-		{scene.ViewBottom, f.bottom},
+		{scenecore4.ViewFront, f.front},
+		{scenecore4.ViewRight, right},
+		{scenecore4.ViewLeft, f.left},
+		{scenecore4.ViewBack, f.back},
+		{scenecore4.ViewTop, f.top},
+		{scenecore4.ViewBottom, f.bottom},
 	}
 	var out []struct{ view, path string }
 	for _, e := range ordered {
@@ -232,11 +244,11 @@ func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []
 			continue
 		}
 		rect := img.Bounds()
-		if rect.Dx() > scene.ReferenceMaxSide || rect.Dy() > scene.ReferenceMaxSide {
+		if rect.Dx() > scenecore3.ReferenceMaxSide || rect.Dy() > scenecore3.ReferenceMaxSide {
 			ds = append(ds, diag.Diagnostic{
 				Severity: diag.Error, Code: diag.CodeReferenceInvalid, Stage: diag.StageCompare, File: e.path, Field: "ref-" + e.view,
-				Message: fmt.Sprintf("the image %s is %dx%d, more than %d px a side", e.path, rect.Dx(), rect.Dy(), scene.ReferenceMaxSide),
-				Fix:     fmt.Sprintf("downscale the image to at most %d px a side", scene.ReferenceMaxSide),
+				Message: fmt.Sprintf("the image %s is %dx%d, more than %d px a side", e.path, rect.Dx(), rect.Dy(), scenecore3.ReferenceMaxSide),
+				Fix:     fmt.Sprintf("downscale the image to at most %d px a side", scenecore3.ReferenceMaxSide),
 			})
 			continue
 		}
@@ -257,11 +269,11 @@ func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []
 		var anchorPx []float64
 		var anchorPt []float64
 		switch e.view {
-		case scene.ViewFront, scene.ViewBack:
+		case scenecore4.ViewFront, scenecore4.ViewBack:
 			modelR, modelU = dx, dy
 			anchorPx = []float64{float64(minX+maxX) * 0.5, float64(maxY)}
 			anchorPt = []float64{midX, float64(modelBounds.Min.Y), midZ}
-		case scene.ViewRight, scene.ViewLeft:
+		case scenecore4.ViewRight, scenecore4.ViewLeft:
 			modelR, modelU = dz, dy
 			anchorPx = []float64{float64(minX+maxX) * 0.5, float64(maxY)}
 			anchorPt = []float64{midX, float64(modelBounds.Min.Y), midZ}
@@ -273,7 +285,7 @@ func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []
 
 		var mpp float64
 		if f.height > 0 {
-			if e.view == scene.ViewTop || e.view == scene.ViewBottom {
+			if e.view == scenecore4.ViewTop || e.view == scenecore4.ViewBottom {
 				if dy > 1e-9 && modelU > 1e-9 {
 					mpp = (modelU * (f.height / dy)) / refH
 				} else {
@@ -298,11 +310,11 @@ func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []
 
 		views = append(views, referenceView{
 			index: i,
-			spec: scene.ReferenceView{
+			spec: scenecore5.ReferenceView{
 				View:           e.view,
 				Image:          e.path,
 				MetresPerPixel: mpp,
-				Anchor: scene.ReferenceAnchor{
+				Anchor: scenecore3.ReferenceAnchor{
 					Pixel: anchorPx,
 					Point: anchorPt,
 				},
@@ -434,8 +446,8 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			var refDoc *scene.ReferenceDoc
-			refDoc, ds = scene.ParseReference(refPath, refData)
+			var refDoc *scenecore6.ReferenceDoc
+			refDoc, ds = sceneparams.ParseReference(refPath, refData)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if refDoc == nil {
 				return a.finish(asJSON, &doc, &doc.result)
@@ -484,7 +496,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		labels := make([]string, 0, len(views))
 		for _, rv := range views {
 			w, h := rv.rect.Dx(), rv.rect.Dy()
-			cam, err := scene.ReferenceCamera(rv.spec.View, w, h, rv.spec.MetresPerPixel, rv.spec.Anchor.AnchorPixel(), rv.spec.Anchor.AnchorPoint(), m.bounds())
+			cam, err := scenecore6.ReferenceCamera(rv.spec.View, w, h, rv.spec.MetresPerPixel, rv.spec.Anchor.AnchorPixel(), rv.spec.Anchor.AnchorPoint(), m.bounds())
 			if err != nil {
 				return err
 			}
@@ -636,7 +648,7 @@ func (s *sculptModel) reflectPart(part *comparePart, c int, axis string) *compar
 	if part == nil || part.Point == nil {
 		return nil
 	}
-	out := &comparePart{Primitives: make([]scene.SculptNearest, len(part.Primitives))}
+	out := &comparePart{Primitives: make([]scenesculpt.SculptNearest, len(part.Primitives))}
 	for k, n := range part.Primitives {
 		i, ok := suggestPrimIndex(n.Path)
 		if !ok || i >= len(s.doc.Primitives) || (s.doc.Primitives[i].Mirror != nil && !*s.doc.Primitives[i].Mirror) {
@@ -656,7 +668,7 @@ func (s *sculptModel) reflectPart(part *comparePart, c int, axis string) *compar
 }
 
 // loadReferenceViews reads every view's image, checks its rectangle and background, and takes its mask. A problem with an image is a reference-invalid error on its line.
-func loadReferenceViews(refPath string, data []byte, doc *scene.ReferenceDoc) ([]referenceView, []diag.Diagnostic) {
+func loadReferenceViews(refPath string, data []byte, doc *scenecore6.ReferenceDoc) ([]referenceView, []diag.Diagnostic) {
 	var views []referenceView
 	var ds []diag.Diagnostic
 	for i, v := range doc.Views {
@@ -667,7 +679,7 @@ func loadReferenceViews(refPath string, data []byte, doc *scene.ReferenceDoc) ([
 		}
 		img, err := readImage(path)
 		if err != nil {
-			ds = append(ds, scene.ReferenceDiagnostic(refPath, data, field("image"), "point image at a PNG or JPEG file, relative to the reference file", "cannot read the %s image: %v", v.View, err))
+			ds = append(ds, scenecore3.ReferenceDiagnostic(refPath, data, field("image"), "point image at a PNG or JPEG file, relative to the reference file", "cannot read the %s image: %v", v.View, err))
 			continue
 		}
 		b := img.Bounds()
@@ -675,18 +687,18 @@ func loadReferenceViews(refPath string, data []byte, doc *scene.ReferenceDoc) ([
 		if v.Rect != nil {
 			rect = image.Rect(v.Rect[0], v.Rect[1], v.Rect[0]+v.Rect[2], v.Rect[1]+v.Rect[3]).Add(b.Min)
 			if !rect.In(b) {
-				ds = append(ds, scene.ReferenceDiagnostic(refPath, data, field("rect"), fmt.Sprintf("keep rect inside the %dx%d image", b.Dx(), b.Dy()), "rect %v reaches outside the %dx%d image %s", v.Rect, b.Dx(), b.Dy(), v.Image))
+				ds = append(ds, scenecore3.ReferenceDiagnostic(refPath, data, field("rect"), fmt.Sprintf("keep rect inside the %dx%d image", b.Dx(), b.Dy()), "rect %v reaches outside the %dx%d image %s", v.Rect, b.Dx(), b.Dy(), v.Image))
 				continue
 			}
-		} else if b.Dx() > scene.ReferenceMaxSide || b.Dy() > scene.ReferenceMaxSide {
-			ds = append(ds, scene.ReferenceDiagnostic(refPath, data, field("image"), fmt.Sprintf("crop the view with rect, or downscale the image to at most %d px a side and scale metresPerPixel with it", scene.ReferenceMaxSide), "the image %s is %dx%d, more than %d px a side", v.Image, b.Dx(), b.Dy(), scene.ReferenceMaxSide))
+		} else if b.Dx() > scenecore3.ReferenceMaxSide || b.Dy() > scenecore3.ReferenceMaxSide {
+			ds = append(ds, scenecore3.ReferenceDiagnostic(refPath, data, field("image"), fmt.Sprintf("crop the view with rect, or downscale the image to at most %d px a side and scale metresPerPixel with it", scenecore3.ReferenceMaxSide), "the image %s is %dx%d, more than %d px a side", v.Image, b.Dx(), b.Dy(), scenecore3.ReferenceMaxSide))
 			continue
 		}
 		var bg *color.RGBA
 		if v.Background != "" {
 			c, err := parseHexColor(v.Background)
 			if err != nil {
-				ds = append(ds, scene.ReferenceDiagnostic(refPath, data, field("background"), "write the colour as '#rrggbb'", "%v", err))
+				ds = append(ds, scenecore3.ReferenceDiagnostic(refPath, data, field("background"), "write the colour as '#rrggbb'", "%v", err))
 				continue
 			}
 			bg = &c
@@ -723,8 +735,8 @@ type compareModel interface {
 
 // sculptModel compares a sculpt through its exact field silhouette, in sculpt space.
 type sculptModel struct {
-	doc   *scene.SculptDoc
-	field *scene.SculptField
+	doc   *scenesculpt.SculptDoc
+	field *sceneclothedit2.SculptField
 	data  []byte
 	depth []float64
 }
@@ -734,17 +746,17 @@ func loadSculptModel(path string) (compareModel, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	parsed, ds := scene.ParseSculpt(path, raw)
+	parsed, ds := sceneparams.ParseSculpt(path, raw)
 	if len(ds) > 0 {
 		return nil, ds, nil
 	}
-	field, err := scene.CompileSculpt(parsed, 0)
+	field, err := sceneclothedit2.CompileSculpt(parsed, 0)
 	if err != nil {
-		return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
 	}
-	ds = append(ds, scene.SculptThinDiagnostics(path, raw, field)...)
-	ds = append(ds, scene.SculptColorBlendDiagnostics(path, raw, field)...)
-	ds = append(ds, scene.SculptGroupDiagnostics(path, raw, field)...)
+	ds = append(ds, sceneclothedit2.SculptThinDiagnostics(path, raw, field)...)
+	ds = append(ds, sceneclothedit2.SculptColorBlendDiagnostics(path, raw, field)...)
+	ds = append(ds, sceneclothedit2.SculptGroupDiagnostics(path, raw, field)...)
 	return &sculptModel{doc: parsed, field: field, data: raw}, ds, nil
 }
 
@@ -761,14 +773,14 @@ func (s *sculptModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *
 	if math.IsNaN(t) {
 		return nil
 	}
-	o, d := scene.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
+	o, d := scenecore5.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
 	p := [3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t}
 	near := s.field.NearestPrimitives(p, 2)
 	for i := range near {
-		near[i].Line, _ = scene.SculptFieldLine(s.data, near[i].Path)
+		near[i].Line, _ = scenesculpt.SculptFieldLine(s.data, near[i].Path)
 		near[i].Distance = r4f(near[i].Distance)
 	}
-	return &comparePart{Primitives: near, Point: &scene.Vec{r4f(p[0]), r4f(p[1]), r4f(p[2])}}
+	return &comparePart{Primitives: near, Point: &scenecore2.Vec{r4f(p[0]), r4f(p[1]), r4f(p[2])}}
 }
 
 func (s *sculptModel) close() {}
@@ -838,9 +850,9 @@ func (c *cadModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *com
 	t := c.depth[idx]
 	part := &comparePart{Object: c.asm.Parts[pi].Name}
 	if !math.IsNaN(t) {
-		o, d := scene.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
+		o, d := scenecore5.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
 		p := [3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t}
-		part.Point = &scene.Vec{r4f(p[0]), r4f(p[1]), r4f(p[2])}
+		part.Point = &scenecore2.Vec{r4f(p[0]), r4f(p[1]), r4f(p[2])}
 	}
 	return part
 }
@@ -849,7 +861,7 @@ func (c *cadModel) close() {}
 
 // loadAssemblyCompareModel compiles a *.assembly.yaml into a *scene.Scene for silhouette comparison (see loadAssemblyGeometry).
 func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagnostic, error) {
-	sc, _, _, ds, err := loadAssemblyGeometry(inPath, scene.Vars{})
+	sc, _, _, ds, err := loadAssemblyGeometry(inPath, scenecore3.Vars{})
 	if err != nil || sc == nil {
 		return nil, ds, err
 	}
@@ -857,12 +869,12 @@ func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagn
 }
 
 // loadAssemblyGeometry compiles a *.assembly.yaml, with vars replacing its params and seed, into a *scene.Scene of its geometry, tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries) without running expensive procedural PBR texture synthesis. The scene is nil when a diagnostic is an error.
-func loadAssemblyGeometry(inPath string, vars scene.Vars) (*scene.Scene, *scene.AssemblyDoc, []byte, []diag.Diagnostic, error) {
+func loadAssemblyGeometry(inPath string, vars scenecore3.Vars) (*sceneclothedit1.Scene, *sceneassembly.AssemblyDoc, []byte, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(inPath)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars)
+	asmDoc, ds := sceneassembly.ParseAssemblyVars(inPath, raw, vars)
 	if diag.HasErrors(ds) || asmDoc == nil {
 		return nil, nil, raw, ds, nil
 	}
@@ -873,10 +885,10 @@ func loadAssemblyGeometry(inPath string, vars scene.Vars) (*scene.Scene, *scene.
 		}
 		return filepath.Join(baseDir, filepath.FromSlash(rel))
 	}
-	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+	loadedParts := make([]sceneassembly.LoadedAssemblyPart, 0, len(asmDoc.Parts))
 	for i, part := range asmDoc.Parts {
 		var (
-			sc     *scene.Scene
+			sc     *sceneclothedit1.Scene
 			pdiags []diag.Diagnostic
 		)
 		// Strip material/bake flags when loading for silhouette comparison only.
@@ -917,9 +929,9 @@ func loadAssemblyGeometry(inPath string, vars scene.Vars) (*scene.Scene, *scene.
 				d.Object = part.ID + "/" + d.Object
 			}
 		}
-		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
+		loadedParts = append(loadedParts, sceneassembly.LoadedAssemblyPart{Spec: part, Scene: sc})
 	}
-	mergedSc, _, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+	mergedSc, _, rds, err := sceneface.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
 	ds = append(ds, rds...)
 	if err != nil {
 		return nil, nil, raw, ds, err
@@ -954,7 +966,7 @@ func loadStandaloneCompareModel(inPath, target string) (compareModel, []diag.Dia
 }
 
 // nameModelNodes attributes the drawables of an imported model to their named child nodes, so a multi-part .glb has one object per part.
-func nameModelNodes(sc *scene.Scene) {
+func nameModelNodes(sc *sceneclothedit1.Scene) {
 	for _, d := range sc.Built.Drawables {
 		if d == nil || d.Node == nil || d.Node.Name == "" {
 			continue
@@ -971,15 +983,15 @@ func nameModelNodes(sc *scene.Scene) {
 	}
 }
 
-func newSceneCompareModel(path string, sc *scene.Scene, target string, ds []diag.Diagnostic) (compareModel, []diag.Diagnostic, error) {
+func newSceneCompareModel(path string, sc *sceneclothedit1.Scene, target string, ds []diag.Diagnostic) (compareModel, []diag.Diagnostic, error) {
 	restore := func() {}
 	if target != "" {
 		var err error
-		if restore, err = scene.ApplyVisibility(sc.Built, []string{target}, nil); err != nil {
+		if restore, err = scenecore6.ApplyVisibility(sc.Built, []string{target}, nil); err != nil {
 			return nil, ds, usagef("-target: %v", err)
 		}
 	}
-	box, ok, err := scene.TargetBounds(sc.Built, target)
+	box, ok, err := scenecore8.TargetBounds(sc.Built, target)
 	if err != nil {
 		restore()
 		return nil, ds, usagef("-target: %v", err)
@@ -993,7 +1005,7 @@ func newSceneCompareModel(path string, sc *scene.Scene, target string, ds []diag
 
 // sceneModel compares a scene through its exact, single-sampled object-ID pass.
 type sceneModel struct {
-	sc      *scene.Scene
+	sc      *sceneclothedit1.Scene
 	box     math3d.AABB
 	ids     []idColor
 	idImg   *image.RGBA
@@ -1016,11 +1028,11 @@ func loadSceneModel(path, target string) (compareModel, []diag.Diagnostic, error
 	}
 	restore := func() {}
 	if target != "" {
-		if restore, err = scene.ApplyVisibility(in.sc.Built, []string{target}, nil); err != nil {
+		if restore, err = scenecore6.ApplyVisibility(in.sc.Built, []string{target}, nil); err != nil {
 			return nil, in.ds, usagef("-target: %v", err)
 		}
 	}
-	box, ok, err := scene.TargetBounds(in.sc.Built, target)
+	box, ok, err := scenecore8.TargetBounds(in.sc.Built, target)
 	if err != nil {
 		restore()
 		return nil, in.ds, usagef("-target: %v", err)
@@ -1095,7 +1107,7 @@ func (s *sceneModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *c
 	default:
 		part.Ambiguous = ids
 	}
-	if picks := scene.PickPixels(s.sc, cam, w, h, [][2]int{{px.X, px.Y}}); len(picks) == 1 && picks[0].Hit {
+	if picks := scenetemple.PickPixels(s.sc, cam, w, h, [][2]int{{px.X, px.Y}}); len(picks) == 1 && picks[0].Hit {
 		part.Point = picks[0].Pos
 	}
 	return part

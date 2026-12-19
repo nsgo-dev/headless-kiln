@@ -13,7 +13,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const uvxfEps = 1e-12
@@ -162,7 +166,7 @@ func TransformUVsGLB(inPath, outPath string, opts UVXformOptions) (UVXformReport
 		mStem = "model"
 	}
 	wrapper := filepath.Join(mDir, "_kiln_uvxform_wrapper.scene.yaml")
-	sc, _, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
 	if err != nil || sc == nil || sc.Built == nil {
 		if err != nil {
 			return UVXformReport{}, fmt.Errorf("uvxform: load %s: %w", inPath, err)
@@ -176,13 +180,13 @@ func TransformUVsGLB(inPath, outPath string, opts UVXformOptions) (UVXformReport
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	if modelClips, err := scene.ModelClips(sc.Built, 30); err == nil {
+	if modelClips, err := scenefbx.ModelClips(sc.Built, 30); err == nil {
 		for _, mc := range modelClips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return UVXformReport{}, fmt.Errorf("uvxform: export GLB: %w", err)
 	}

@@ -14,7 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshGeneratorStyle identifies one of the 5 procedural power-generator archetypes.
@@ -93,7 +95,7 @@ type MeshGeneratorReport struct {
 	Vertices    int                `json:"vertices"`
 	Triangles   int                `json:"triangles"`
 	Materials   []string           `json:"materials"`
-	Bounds      scene.Box          `json:"bounds"`
+	Bounds      scenecore4.Box     `json:"bounds"`
 	HasUVs      bool               `json:"hasUVs"`
 	HasTangents bool               `json:"hasTangents"`
 }
@@ -1330,7 +1332,7 @@ func BuildMeshGenerator(opts MeshGeneratorOptions) (*scenemodel.Built, MeshGener
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1403,7 +1405,7 @@ func BuildMeshGenerator(opts MeshGeneratorOptions) (*scenemodel.Built, MeshGener
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshGeneratorReport{
 		Style:       cfg.style,
@@ -1433,7 +1435,7 @@ func WriteMeshGeneratorGLB(outPath string, opts MeshGeneratorOptions) (MeshGener
 	if err != nil {
 		return MeshGeneratorReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshGeneratorReport{}, fmt.Errorf("meshgenerator: export GLB: %w", err)
 	}

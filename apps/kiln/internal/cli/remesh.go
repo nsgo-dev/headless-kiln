@@ -10,7 +10,14 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 var remeshCommand = &command{
@@ -22,27 +29,27 @@ var remeshCommand = &command{
 
 type remeshResult struct {
 	result
-	Input            string    `json:"input"`
-	File             string    `json:"file,omitempty"`
-	Sidecars         []string  `json:"sidecars,omitempty"`
-	Format           string    `json:"format,omitempty"`
-	Bytes            int       `json:"bytes,omitempty"`
-	BeforeVertices   int       `json:"beforeVertices"`
-	BeforeTriangles  int       `json:"beforeTriangles"`
-	Vertices         int       `json:"vertices"`
-	Triangles        int       `json:"triangles"`
-	Resolution       int       `json:"resolution"`
-	VoxelSize        float64   `json:"voxelSize"`
-	Sharp            bool      `json:"sharp"`
-	FeatureVertices  int       `json:"featureVertices,omitempty"`
-	Smooth           int       `json:"smooth,omitempty"`
-	TargetTriangles  int       `json:"targetTriangles,omitempty"`
-	Watertight       bool      `json:"watertight"`
-	BoundaryEdges    int       `json:"boundaryEdges,omitempty"`
-	NonManifoldEdges int       `json:"nonManifoldEdges,omitempty"`
-	ProjectedAttrs   []string  `json:"projectedAttrs,omitempty"`
-	UVCharts         int       `json:"uvCharts,omitempty"`
-	Bounds           scene.Box `json:"bounds"`
+	Input            string         `json:"input"`
+	File             string         `json:"file,omitempty"`
+	Sidecars         []string       `json:"sidecars,omitempty"`
+	Format           string         `json:"format,omitempty"`
+	Bytes            int            `json:"bytes,omitempty"`
+	BeforeVertices   int            `json:"beforeVertices"`
+	BeforeTriangles  int            `json:"beforeTriangles"`
+	Vertices         int            `json:"vertices"`
+	Triangles        int            `json:"triangles"`
+	Resolution       int            `json:"resolution"`
+	VoxelSize        float64        `json:"voxelSize"`
+	Sharp            bool           `json:"sharp"`
+	FeatureVertices  int            `json:"featureVertices,omitempty"`
+	Smooth           int            `json:"smooth,omitempty"`
+	TargetTriangles  int            `json:"targetTriangles,omitempty"`
+	Watertight       bool           `json:"watertight"`
+	BoundaryEdges    int            `json:"boundaryEdges,omitempty"`
+	NonManifoldEdges int            `json:"nonManifoldEdges,omitempty"`
+	ProjectedAttrs   []string       `json:"projectedAttrs,omitempty"`
+	UVCharts         int            `json:"uvCharts,omitempty"`
+	Bounds           scenecore4.Box `json:"bounds"`
 }
 
 func defineRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -57,10 +64,10 @@ func defineRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.IntVar(&resolution, "resolution", scene.RemeshDefaultResolution, fmt.Sprintf("voxel grid resolution `cells` along the longest axis (%d-%d); excludes -voxel-size", scene.SculptMinResolution, scene.SculptMaxResolution))
+	fs.IntVar(&resolution, "resolution", scenemesh.RemeshDefaultResolution, fmt.Sprintf("voxel grid resolution `cells` along the longest axis (%d-%d); excludes -voxel-size", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution))
 	fs.Float64Var(&voxelSize, "voxel-size", 0, "target voxel cell size in `metres` (overrides -resolution when > 0)")
 	fs.BoolVar(&sharp, "sharp", false, "preserve sharp creases and corners via dual-contouring QEF placement and split normals")
-	fs.IntVar(&smooth, "smooth", 2, fmt.Sprintf("Taubin volume-preserving smoothing iterations `N` (0-%d)", scene.RemeshMaxSmooth))
+	fs.IntVar(&smooth, "smooth", 2, fmt.Sprintf("Taubin volume-preserving smoothing iterations `N` (0-%d)", scenemesh.RemeshMaxSmooth))
 	fs.IntVar(&targetTris, "target-tris", 0, "optional post-remesh QEM decimation target triangle budget `N` (0 disables)")
 	fs.BoolVar(&projectDetails, "project-details", false, "re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate clean non-overlapping UV charts after remeshing")
@@ -86,11 +93,11 @@ func defineRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if resSet && voxelSize > 0 {
 			return usagef("-resolution and -voxel-size are mutually exclusive")
 		}
-		if voxelSize == 0 && (resolution < scene.SculptMinResolution || resolution > scene.SculptMaxResolution) {
-			return usagef("-resolution must be between %d and %d, got %d", scene.SculptMinResolution, scene.SculptMaxResolution, resolution)
+		if voxelSize == 0 && (resolution < scenesculpt.SculptMinResolution || resolution > scenesculpt.SculptMaxResolution) {
+			return usagef("-resolution must be between %d and %d, got %d", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution, resolution)
 		}
-		if smooth < 0 || smooth > scene.RemeshMaxSmooth {
-			return usagef("-smooth must be between 0 and %d, got %d", scene.RemeshMaxSmooth, smooth)
+		if smooth < 0 || smooth > scenemesh.RemeshMaxSmooth {
+			return usagef("-smooth must be between 0 and %d, got %d", scenemesh.RemeshMaxSmooth, smooth)
 		}
 		if targetTris < 0 {
 			return usagef("-target-tris must be non-negative, got %d", targetTris)
@@ -124,7 +131,7 @@ func defineRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		opts := scene.RemeshOptions{
+		opts := scenemesh.RemeshOptions{
 			Name:            stem,
 			Resolution:      resolution,
 			VoxelSize:       voxelSize,
@@ -138,22 +145,22 @@ func defineRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.Resolution = 0
 		}
 
-		remeshed, rep, err := scene.RemeshBuilt(srcScene.Built, opts)
+		remeshed, rep, err := sceneperf.RemeshBuilt(srcScene.Built, opts)
 		if err != nil {
 			return err
 		}
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			outBytes, err = scene.EncodeGLBFull(remeshed.Built, nil)
+			outBytes, err = sceneexportglb.EncodeGLBFull(remeshed.Built, nil)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(remeshed.Built, format, inputPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(remeshed.Built, format, inputPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
@@ -191,9 +198,9 @@ func defineRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.NonManifoldEdges = rep.NonManifoldEdges
 		doc.ProjectedAttrs = rep.ProjectedAttrs
 		doc.UVCharts = rep.UVCharts
-		doc.Bounds = scene.Box{
-			Min: scene.Vec{r6(rep.Bounds.Min[0]), r6(rep.Bounds.Min[1]), r6(rep.Bounds.Min[2])},
-			Max: scene.Vec{r6(rep.Bounds.Max[0]), r6(rep.Bounds.Max[1]), r6(rep.Bounds.Max[2])},
+		doc.Bounds = scenecore4.Box{
+			Min: scenecore2.Vec{r6(rep.Bounds.Min[0]), r6(rep.Bounds.Min[1]), r6(rep.Bounds.Min[2])},
+			Max: scenecore2.Vec{r6(rep.Bounds.Max[0]), r6(rep.Bounds.Max[1]), r6(rep.Bounds.Max[2])},
 		}
 
 		if !asJSON {

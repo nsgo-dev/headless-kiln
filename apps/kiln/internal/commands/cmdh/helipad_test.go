@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 func TestHelipadCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestHelipadCLISingleJSONAndScene(t *testing.T) {
 
 func TestHelipadCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.HelipadStyles()
-	for i, preset := range scene.HelipadTypes() {
+	styles := sceneclothproxy.HelipadStyles()
+	for i, preset := range sceneclothproxy.HelipadTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

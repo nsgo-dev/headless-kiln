@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // ruinsCommand generates procedural ancient ruins, broken pillars, arches, obelisks,
@@ -24,11 +25,11 @@ var RuinsCommand = &clikit.Command{
 
 type ruinsResult struct {
 	clikit.Result
-	File      string            `json:"file,omitempty"`
-	Bytes     int               `json:"bytes,omitempty"`
-	Meshes    int               `json:"meshes,omitempty"`
-	Materials int               `json:"materials,omitempty"`
-	Stats     *scene.RuinsStats `json:"stats,omitempty"`
+	File      string                `json:"file,omitempty"`
+	Bytes     int                   `json:"bytes,omitempty"`
+	Meshes    int                   `json:"meshes,omitempty"`
+	Materials int                   `json:"materials,omitempty"`
+	Stats     *sceneperf.RuinsStats `json:"stats,omitempty"`
 }
 
 func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -44,19 +45,19 @@ func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&ruinType, "type", scene.DefaultRuinType,
-		fmt.Sprintf("ruin `type`: %s", strings.Join(scene.RuinTypes(), ", ")))
-	fs.StringVar(&era, "era", scene.DefaultRuinEra,
-		fmt.Sprintf("material/era `theme`: %s", strings.Join(scene.RuinEras(), ", ")))
-	fs.Float64Var(&damage, "damage", scene.DefaultRuinDamage,
+	fs.StringVar(&ruinType, "type", sceneperf.DefaultRuinType,
+		fmt.Sprintf("ruin `type`: %s", strings.Join(sceneperf.RuinTypes(), ", ")))
+	fs.StringVar(&era, "era", sceneperf.DefaultRuinEra,
+		fmt.Sprintf("material/era `theme`: %s", strings.Join(sceneperf.RuinEras(), ", ")))
+	fs.Float64Var(&damage, "damage", sceneperf.DefaultRuinDamage,
 		"ruin breakage, missing blocks, tilt and rubble `amount` (0..1)")
-	fs.Float64Var(&moss, "moss", scene.DefaultRuinMoss,
+	fs.Float64Var(&moss, "moss", sceneperf.DefaultRuinMoss,
 		"baked COLOR_0 upward-facing moss `strength` (0..1; R=moss, G=ground dirt, B=edge wear, A=cavity AO)")
 	fs.Float64Var(&height, "height", 0,
 		"monument base height in `metres` (0 uses type default)")
-	fs.Float64Var(&scale, "scale", scene.DefaultRuinScale,
+	fs.Float64Var(&scale, "scale", sceneperf.DefaultRuinScale,
 		"uniform scale `factor` (> 0)")
-	fs.Int64Var(&seed, "seed", scene.DefaultRuinSeed,
+	fs.Int64Var(&seed, "seed", sceneperf.DefaultRuinSeed,
 		"deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -80,7 +81,7 @@ func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		dmg := damage
 		ms := moss
-		spec := scene.RuinsSpec{
+		spec := sceneperf.RuinsSpec{
 			Type:   ruinType,
 			Era:    era,
 			Damage: &dmg,
@@ -90,11 +91,11 @@ func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		builtScene, stats, err := scene.BuildRuins(spec)
+		builtScene, stats, err := sceneperf.BuildRuins(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

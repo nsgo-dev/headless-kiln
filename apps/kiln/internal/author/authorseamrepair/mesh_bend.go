@@ -17,7 +17,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const (
@@ -899,7 +902,7 @@ func BendMeshGLB(inPath, outPath string, opts MeshBendOptions) (MeshBendReport, 
 		return MeshBendReport{}, fmt.Errorf("meshbend: %w", err)
 	}
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshBendReport{}, fmt.Errorf("meshbend: load %s: %w", inPath, err)
 	}
@@ -913,7 +916,7 @@ func BendMeshGLB(inPath, outPath string, opts MeshBendOptions) (MeshBendReport, 
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -923,7 +926,7 @@ func BendMeshGLB(inPath, outPath string, opts MeshBendOptions) (MeshBendReport, 
 		return MeshBendReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshBendReport{}, fmt.Errorf("meshbend: export glb: %w", err)
 	}

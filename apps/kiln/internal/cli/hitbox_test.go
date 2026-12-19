@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeHitboxTestBoxesGLB(t *testing.T, path string, boxes [][6]float32) {
@@ -72,7 +72,7 @@ func writeHitboxTestBoxesGLB(t *testing.T, path string, boxes [][6]float32) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, err := scene.EncodeGLBFull(built, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func writeTestRiggedHumanoidGLB(t *testing.T, path string) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, err := scene.EncodeGLBFull(built, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

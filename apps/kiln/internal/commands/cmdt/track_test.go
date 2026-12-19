@@ -3,12 +3,11 @@ package cmdt
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestTrackCLIGPWithWaypointsJSON(t *testing.T) {
@@ -58,7 +57,7 @@ func TestTrackCLIGPWithWaypointsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read waypoints: %v", err)
 	}
-	var wf scene.TrackWaypointsFile
+	var wf scenespline.TrackWaypointsFile
 	if err := json.Unmarshal(wpData, &wf); err != nil {
 		t.Fatalf("invalid waypoints JSON: %v", err)
 	}

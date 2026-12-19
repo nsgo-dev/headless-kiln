@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
 )
 
 func TestTrimPackCLIAllStylesAndTrimCompat(t *testing.T) {
@@ -64,13 +64,13 @@ func TestTrimPackCLIAllStylesAndTrimCompat(t *testing.T) {
 			}
 
 			// Verify full compatibility with kiln trim's TrimSheetSpec and guide renderer.
-			spec := &scene.TrimSheetSpec{
+			spec := &scenevetclinic.TrimSheetSpec{
 				Width:  manifest.Width,
 				Size:   manifest.Size,
-				Strips: make([]scene.TrimStripSpec, len(manifest.Strips)),
+				Strips: make([]scenevetclinic.TrimStripSpec, len(manifest.Strips)),
 			}
 			for i, st := range manifest.Strips {
-				spec.Strips[i] = scene.TrimStripSpec{
+				spec.Strips[i] = scenevetclinic.TrimStripSpec{
 					Name:  st.Name,
 					U0:    st.U0,
 					V0:    st.V0,
@@ -80,7 +80,7 @@ func TestTrimPackCLIAllStylesAndTrimCompat(t *testing.T) {
 					Match: st.Match,
 				}
 			}
-			guideImg, err := scene.RenderTrimGuide(spec, 128)
+			guideImg, err := scenevetclinic.RenderTrimGuide(spec, 128)
 			if err != nil {
 				t.Fatalf("RenderTrimGuide rejected trimpack manifest for %s: %v", style, err)
 			}

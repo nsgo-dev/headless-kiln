@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -516,7 +519,7 @@ func FilterMeshSubmeshesGLB(inPath, outPath string, opts MeshSubmeshOptions) (Me
 		mStem = "model"
 	}
 	wrapper := filepath.Join(mDir, "_kiln_meshsubmesh_wrapper.scene.yaml")
-	sc, _, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
 	if err != nil || sc == nil || sc.Built == nil {
 		if err != nil {
 			return MeshSubmeshReport{}, fmt.Errorf("meshsubmesh: load %s: %w", inPath, err)
@@ -539,7 +542,7 @@ func FilterMeshSubmeshesGLB(inPath, outPath string, opts MeshSubmeshOptions) (Me
 	}
 
 	outBuilt := msbmBuildScene(mStem, kept)
-	glbBytes, _, err := scene.ExportGLB(outBuilt, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(outBuilt, nil)
 	if err != nil {
 		return MeshSubmeshReport{}, fmt.Errorf("meshsubmesh: export %s: %w", outPath, err)
 	}

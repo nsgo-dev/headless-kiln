@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestTempleCLISingleJSONAndScene(t *testing.T) {
@@ -66,8 +66,8 @@ func TestTempleCLISingleJSONAndScene(t *testing.T) {
 
 func TestTempleCLIAllTypesAndStyles(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.TempleStyles()
-	for i, preset := range scene.TempleTypes() {
+	styles := scenetemple.TempleStyles()
+	for i, preset := range scenetemple.TempleTypes() {
 		st := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

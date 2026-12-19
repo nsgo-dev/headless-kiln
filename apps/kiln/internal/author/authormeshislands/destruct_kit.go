@@ -17,7 +17,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -280,7 +283,7 @@ func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*Dest
 
 // LoadDestructPolyMesh loads a triangle mesh file into a watertight outward cad.PolyMesh.
 func LoadDestructPolyMesh(path string, repair bool) (*cadcore.PolyMesh, error) {
-	verts, tris, err := scene.LoadMeshTriangles(path)
+	verts, tris, err := sceneclothedit3.LoadMeshTriangles(path)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +419,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 
 	// 1. Build intact.glb preserving the input mesh origin (0, 0, 0).
 	intactScene := buildIntactDestructScene(name, m, outerMat, uvOrigin, uvScale)
-	intactGLB, err := scene.EncodeGLBFull(intactScene.Built, nil)
+	intactGLB, err := sceneexportglb.EncodeGLBFull(intactScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode intact.glb: %w", err)
 	}
@@ -476,7 +479,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 
 	// 3. Build fractured.glb with COM-centered chunk_000..chunk_NNN nodes, outer/inner slots, and planar UVs.
 	fracturedScene := buildFracturedDestructScene(name, fres.Shards, chunks, nodePositions, outerMat, innerMat, uvOrigin, uvScale)
-	fracturedGLB, err := scene.EncodeGLBFull(fracturedScene.Built, nil)
+	fracturedGLB, err := sceneexportglb.EncodeGLBFull(fracturedScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode fractured.glb: %w", err)
 	}
@@ -529,7 +532,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	}, nil
 }
 
-func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemodel.Material, uvOrigin cadcore.Vec3, uvScale float64) *scene.Scene {
+func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemodel.Material, uvOrigin cadcore.Vec3, uvScale float64) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode("intact")
 	_ = root.AddChild(n)
@@ -563,8 +566,8 @@ func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemo
 		Meshes:    int(meshID),
 		Materials: len(matNames),
 	}
-	scene.NameMaterials(b, matNames)
-	return &scene.Scene{
+	scenelod.NameMaterials(b, matNames)
+	return &sceneclothedit1.Scene{
 		Path:          name + "-intact.glb",
 		Built:         b,
 		MaterialNames: matNames,
@@ -579,7 +582,7 @@ func buildFracturedDestructScene(
 	outerMat, innerMat scenemodel.Material,
 	uvOrigin cadcore.Vec3,
 	uvScale float64,
-) *scene.Scene {
+) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 
 	const (
@@ -649,8 +652,8 @@ func buildFracturedDestructScene(
 		Meshes:    int(meshID),
 		Materials: len(matNames),
 	}
-	scene.NameMaterials(b, matNames)
-	return &scene.Scene{
+	scenelod.NameMaterials(b, matNames)
+	return &sceneclothedit1.Scene{
 		Path:          name + "-fractured.glb",
 		Built:         b,
 		MaterialNames: matNames,

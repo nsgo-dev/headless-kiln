@@ -3,18 +3,17 @@ package cmdsp
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestSplineCLIAllProfiles(t *testing.T) {
 	dir := t.TempDir()
 	pts := "0,0,0;5,0.5,2;10,0,-1;15,0,0"
 
-	for _, prof := range scene.SplineProfiles() {
+	for _, prof := range scenespline.SplineProfiles() {
 		t.Run(prof, func(t *testing.T) {
 			outPath := filepath.Join(dir, prof+".glb")
 			args := []string{
@@ -26,7 +25,7 @@ func TestSplineCLIAllProfiles(t *testing.T) {
 				"-o", outPath,
 				"-json",
 			}
-			if prof == scene.SplineProfileCustom {
+			if prof == scenespline.SplineProfileCustom {
 				args = append(args, "-profile-points", "-0.3,0;0.3,0;0.2,0.5;-0.2,0.5")
 			}
 

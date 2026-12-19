@@ -11,8 +11,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // patchGLBNodes rewrites the GLB at path, letting edit change its nodes' JSON and keeping its BIN chunk.
@@ -212,11 +213,11 @@ func writePlantedWalkGLB(t *testing.T, path string) {
 			return 0.05 + 0.1*math.Sin(math.Pi*s), plant - speed + speed*(3*s*s-2*s*s*s)
 		}
 	}
-	an := scene.GLBNodeAnimation{Name: "walk"}
-	hips := scene.GLBNodeChannel{Node: node("Hips"), Path: "translation"}
-	legs := map[string]*scene.GLBNodeChannel{}
+	an := scenecore4.GLBNodeAnimation{Name: "walk"}
+	hips := scenecore2.GLBNodeChannel{Node: node("Hips"), Path: "translation"}
+	legs := map[string]*scenecore2.GLBNodeChannel{}
 	for _, n := range []string{"LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg"} {
-		legs[n] = &scene.GLBNodeChannel{Node: node(n), Path: "rotation"}
+		legs[n] = &scenecore2.GLBNodeChannel{Node: node(n), Path: "rotation"}
 	}
 	for k := range keys {
 		u := float64(k) / (keys - 1)
@@ -240,7 +241,7 @@ func writePlantedWalkGLB(t *testing.T, path string) {
 	for _, n := range []string{"LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg"} {
 		an.Channels = append(an.Channels, *legs[n])
 	}
-	out, _, err := scene.AppendGLBAnimations(base, []scene.GLBNodeAnimation{an})
+	out, _, err := scenecore6.AppendGLBAnimations(base, []scenecore4.GLBNodeAnimation{an})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +318,7 @@ func writeTwoHandGLB(t *testing.T, path string, extra ...string) {
 		return []float32{q.X, q.Y, q.Z, q.W}
 	}
 	const keys = 21
-	an := scene.GLBNodeAnimation{Name: "aim"}
+	an := scenecore4.GLBNodeAnimation{Name: "aim"}
 	chans := map[string][]float32{}
 	for k := range keys {
 		u := float64(k) / (keys - 1)
@@ -330,9 +331,9 @@ func writeTwoHandGLB(t *testing.T, path string, extra ...string) {
 		chans["RightLowerArm"] = append(chans["RightLowerArm"], quat(math3d.Vec3{Y: 1}, 40)...)
 	}
 	for _, name := range []string{"Chest", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm"} {
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: node(name), Path: "rotation", Values: chans[name]})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: node(name), Path: "rotation", Values: chans[name]})
 	}
-	out, _, err := scene.AppendGLBAnimations(base, []scene.GLBNodeAnimation{an})
+	out, _, err := scenecore6.AppendGLBAnimations(base, []scenecore4.GLBNodeAnimation{an})
 	if err != nil {
 		t.Fatal(err)
 	}

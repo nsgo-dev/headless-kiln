@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 // treeCommand generates a procedural game tree (bark tubes, double-sided foliage leaf cards
@@ -24,22 +26,22 @@ var TreeCommand = &clikit.Command{
 
 type treeResult struct {
 	clikit.Result
-	File          string    `json:"file"`
-	Bytes         int       `json:"bytes"`
-	Meshes        int       `json:"meshes"`
-	Materials     int       `json:"materials"`
-	Preset        string    `json:"preset"`
-	Seed          int64     `json:"seed"`
-	Levels        int       `json:"levels"`
-	Branches      int       `json:"branches"`
-	LeafCards     int       `json:"leafCards"`
-	BarkVertices  int       `json:"barkVertices"`
-	BarkTriangles int       `json:"barkTriangles"`
-	LeafVertices  int       `json:"leafVertices"`
-	LeafTriangles int       `json:"leafTriangles"`
-	Bounds        scene.Box `json:"bounds"`
-	HasTangents   bool      `json:"hasTangents"`
-	HasWindColors bool      `json:"hasWindColors"`
+	File          string         `json:"file"`
+	Bytes         int            `json:"bytes"`
+	Meshes        int            `json:"meshes"`
+	Materials     int            `json:"materials"`
+	Preset        string         `json:"preset"`
+	Seed          int64          `json:"seed"`
+	Levels        int            `json:"levels"`
+	Branches      int            `json:"branches"`
+	LeafCards     int            `json:"leafCards"`
+	BarkVertices  int            `json:"barkVertices"`
+	BarkTriangles int            `json:"barkTriangles"`
+	LeafVertices  int            `json:"leafVertices"`
+	LeafTriangles int            `json:"leafTriangles"`
+	Bounds        scenecore4.Box `json:"bounds"`
+	HasTangents   bool           `json:"hasTangents"`
+	HasWindColors bool           `json:"hasWindColors"`
 }
 
 func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,11 +60,11 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.StringVar(&preset, "preset", scene.TreePresetOak, "tree species `preset`: oak, pine, birch, dead or bush")
-	fs.Int64Var(&seed, "seed", scene.DefaultTreeSeed, "deterministic RNG `seed`")
+	fs.StringVar(&preset, "preset", scenevfx.TreePresetOak, "tree species `preset`: oak, pine, birch, dead or bush")
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultTreeSeed, "deterministic RNG `seed`")
 	fs.Float64Var(&height, "height", 0, "target tree height in `metres` (0 uses preset default)")
 	fs.Float64Var(&trunkRadius, "trunk-radius", 0, "base trunk radius in `metres` (0 scales with preset and height)")
-	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("branching recursion depth `N` (%d-%d; 0 uses preset default)", scene.MinTreeLevels, scene.MaxTreeLevels))
+	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("branching recursion depth `N` (%d-%d; 0 uses preset default)", scenevfx.MinTreeLevels, scenevfx.MaxTreeLevels))
 	fs.IntVar(&branches, "branches", 0, "primary child branch count `N` (1-64; 0 uses preset default)")
 	fs.Float64Var(&gnarl, "gnarl", 0, "branch curvature and organic jitter `factor` (>= 0; omit for preset default)")
 	fs.Float64Var(&leafDensity, "leaf-density", 0, "foliage leaf-card density `multiplier` (>= 0, 0 strips leaves; omit for preset default)")
@@ -86,7 +88,7 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		spec := scene.TreeSpec{
+		spec := scenevfx.TreeSpec{
 			Preset:      preset,
 			Seed:        seed,
 			Height:      height,
@@ -106,11 +108,11 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.LeafDensity = &v
 		}
 
-		builtScene, stats, err := scene.BuildTree(spec)
+		builtScene, stats, err := scenevfx.BuildTree(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

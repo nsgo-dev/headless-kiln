@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // dockCommand generates procedural waterfront piers, wooden docks, lighthouses,
@@ -24,24 +26,24 @@ var DockCommand = &clikit.Command{
 
 type dockResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Theme       string    `json:"theme"`
-	Length      float64   `json:"length"`
-	Width       float64   `json:"width"`
-	DeckHeight  float64   `json:"deckHeight"`
-	WaterDepth  float64   `json:"waterDepth"`
-	Scale       float64   `json:"scale"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Nodes       []string  `json:"nodes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Theme       string         `json:"theme"`
+	Length      float64        `json:"length"`
+	Width       float64        `json:"width"`
+	DeckHeight  float64        `json:"deckHeight"`
+	WaterDepth  float64        `json:"waterDepth"`
+	Scale       float64        `json:"scale"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Nodes       []string       `json:"nodes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func defineDock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,14 +59,14 @@ func defineDock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&dockType, "type", scene.DefaultDockType, "waterfront asset `type`: "+strings.Join(scene.DockTypes(), ", "))
-	fs.StringVar(&theme, "theme", scene.DefaultDockTheme, "material `theme`: "+strings.Join(scene.DockThemes(), ", "))
-	fs.Float64Var(&length, "length", scene.DefaultDockLength, "structure length along Z (or tower/boom reference) in `metres`")
-	fs.Float64Var(&width, "width", scene.DefaultDockWidth, "structure width along X (or base diameter reference) in `metres`")
-	fs.Float64Var(&deckHeight, "deck-height", scene.DefaultDockDeckHeight, "deck elevation above waterline Y=0 in `metres`")
-	fs.Float64Var(&waterDepth, "water-depth", scene.DefaultDockWaterDepth, "piling/foundation submersion depth below waterline Y=0 in `metres`")
-	fs.Float64Var(&scale, "scale", scene.DefaultDockScale, "uniform scale `factor` applied to the generated asset")
-	fs.Int64Var(&seed, "seed", scene.DefaultDockSeed, "deterministic RNG `seed` for plank and prop variations")
+	fs.StringVar(&dockType, "type", sceneobject.DefaultDockType, "waterfront asset `type`: "+strings.Join(sceneobject.DockTypes(), ", "))
+	fs.StringVar(&theme, "theme", sceneobject.DefaultDockTheme, "material `theme`: "+strings.Join(sceneobject.DockThemes(), ", "))
+	fs.Float64Var(&length, "length", sceneobject.DefaultDockLength, "structure length along Z (or tower/boom reference) in `metres`")
+	fs.Float64Var(&width, "width", sceneobject.DefaultDockWidth, "structure width along X (or base diameter reference) in `metres`")
+	fs.Float64Var(&deckHeight, "deck-height", sceneobject.DefaultDockDeckHeight, "deck elevation above waterline Y=0 in `metres`")
+	fs.Float64Var(&waterDepth, "water-depth", sceneobject.DefaultDockWaterDepth, "piling/foundation submersion depth below waterline Y=0 in `metres`")
+	fs.Float64Var(&scale, "scale", sceneobject.DefaultDockScale, "uniform scale `factor` applied to the generated asset")
+	fs.Int64Var(&seed, "seed", sceneobject.DefaultDockSeed, "deterministic RNG `seed` for plank and prop variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -79,7 +81,7 @@ func defineDock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.DockSpec{
+		spec := sceneobject.DockSpec{
 			Type:       dockType,
 			Theme:      theme,
 			Length:     length,
@@ -89,11 +91,11 @@ func defineDock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Scale:      scale,
 			Seed:       seed,
 		}
-		builtScene, stats, err := scene.BuildDock(spec)
+		builtScene, stats, err := sceneobject.BuildDock(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

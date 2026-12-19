@@ -17,7 +17,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 )
 
 // glbParts splits a binary glTF into its JSON document and binary chunk.
@@ -390,7 +394,7 @@ layers:
 		if code != ExitOK {
 			t.Fatalf("%v: exit %d, stdout=%s stderr=%s", full, code, stdout, stderr)
 		}
-		sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", "out.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+		sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scenecore8.WrapModelYAML("w", "w", "out.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 		if err != nil || diag.HasErrors(ds) {
 			t.Fatalf("load output: %v %v", err, ds)
 		}
@@ -471,7 +475,7 @@ func TestMeshProtectHeadCLI(t *testing.T) {
 		if code != ExitOK {
 			t.Fatalf("%v: exit %d, stdout=%s stderr=%s", full, code, stdout, stderr)
 		}
-		sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", "out.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+		sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scenecore8.WrapModelYAML("w", "w", "out.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 		if err != nil || diag.HasErrors(ds) {
 			t.Fatalf("load output: %v %v", err, ds)
 		}
@@ -491,13 +495,13 @@ func TestDecimateLODLevelsProtect(t *testing.T) {
 	scenePath := filepath.Join(dir, "figure.scene.yaml")
 	writeFile(t, scenePath, uprightFigure)
 	head := math3d.Vec3{Y: 3.7}
-	level0 := func(protect []scene.ProtectRegion) int {
+	level0 := func(protect []scenemesh.ProtectRegion) int {
 		t.Helper()
-		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+		sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 		if err != nil || diag.HasErrors(ds) {
 			t.Fatalf("load: %v %v", err, ds)
 		}
-		if _, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{SubdivideLevels: 2}); err != nil {
+		if _, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{SubdivideLevels: 2}); err != nil {
 			t.Fatal(err)
 		}
 		tris, verts := 0, 0
@@ -518,7 +522,7 @@ func TestDecimateLODLevelsProtect(t *testing.T) {
 		return trisNear(sc.Built, head, 0.4)
 	}
 	plain := level0(nil)
-	protected := level0([]scene.ProtectRegion{{Preset: scene.ProtectHead, Weight: 6}})
+	protected := level0([]scenemesh.ProtectRegion{{Preset: scenemesh.ProtectHead, Weight: 6}})
 	t.Logf("level-0 triangles around the top: %d without protection, %d with the head protected", plain, protected)
 	if protected < plain*3/2 {
 		t.Errorf("-lods with -protect head kept %d triangles around the top at level 0, want at least 1.5 times the %d without it", protected, plain)

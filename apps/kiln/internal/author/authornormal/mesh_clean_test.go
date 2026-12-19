@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -396,7 +396,7 @@ func TestMeshCleanStripUnusedMaterialsAndDropEmpty(t *testing.T) {
 	}
 
 	// Verify GLB export has exactly 1 material.
-	glbBytes, _, err := scene.ExportGLB(b, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -475,7 +475,7 @@ func TestMeshCleanGLBRoundTripSkinningAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CleanBuiltMesh run 1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB run 1: %v", err)
 	}
@@ -485,7 +485,7 @@ func TestMeshCleanGLBRoundTripSkinningAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CleanBuiltMesh run 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB run 2: %v", err)
 	}

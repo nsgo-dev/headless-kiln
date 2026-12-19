@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // cableCommand generates procedural hanging catenary cables, powerlines, chains,
@@ -24,25 +30,25 @@ var CableCommand = &clikit.Command{
 
 type cableResult struct {
 	clikit.Result
-	Style           string       `json:"style"`
-	Anchors         [][3]float64 `json:"anchors"`
-	Spans           int          `json:"spans"`
-	Sag             float64      `json:"sag"`
-	Radius          float64      `json:"radius"`
-	Segments        int          `json:"segments"`
-	Count           int          `json:"count"`
-	Wind            float64      `json:"wind"`
-	Seed            int64        `json:"seed"`
-	ArcLength       float64      `json:"arcLength"`
-	File            string       `json:"file"`
-	Bytes           int          `json:"bytes"`
-	Meshes          int          `json:"meshes"`
-	Materials       []string     `json:"materials"`
-	Vertices        int          `json:"vertices"`
-	Triangles       int          `json:"triangles"`
-	Bounds          scene.Box    `json:"bounds"`
-	HasTangents     bool         `json:"hasTangents"`
-	HasVertexColors bool         `json:"hasVertexColors"`
+	Style           string         `json:"style"`
+	Anchors         [][3]float64   `json:"anchors"`
+	Spans           int            `json:"spans"`
+	Sag             float64        `json:"sag"`
+	Radius          float64        `json:"radius"`
+	Segments        int            `json:"segments"`
+	Count           int            `json:"count"`
+	Wind            float64        `json:"wind"`
+	Seed            int64          `json:"seed"`
+	ArcLength       float64        `json:"arcLength"`
+	File            string         `json:"file"`
+	Bytes           int            `json:"bytes"`
+	Meshes          int            `json:"meshes"`
+	Materials       []string       `json:"materials"`
+	Vertices        int            `json:"vertices"`
+	Triangles       int            `json:"triangles"`
+	Bounds          scenecore4.Box `json:"bounds"`
+	HasTangents     bool           `json:"hasTangents"`
+	HasVertexColors bool           `json:"hasVertexColors"`
 }
 
 func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,14 +64,14 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&style, "style", scene.CableStyleCable, "cable `style`: cable, powerline, chain, rope, pipe, or bunting")
-	fs.StringVar(&anchors, "anchors", scene.DefaultCableAnchors, "semicolon-separated `x,y,z` anchor points for one or more spans")
-	fs.Float64Var(&sag, "sag", scene.DefaultCableSag, "catenary mid-span droop in `metres` (0 for taut)")
-	fs.Float64Var(&radius, "radius", scene.DefaultCableRadius, "wire, rope, pipe or chain cross-section radius in `metres`")
-	fs.IntVar(&segments, "segments", scene.DefaultCableSegments, "catenary subdivision segments `N` per span (2-512)")
-	fs.IntVar(&count, "count", scene.DefaultCableCount, "parallel bundled strand count `N` (1-16)")
-	fs.Float64Var(&wind, "wind", scene.DefaultCableWind, "lateral wind sway displacement at mid-span in `metres`")
-	fs.Int64Var(&seed, "seed", scene.DefaultCableSeed, "deterministic RNG `seed` for bundle phase variations")
+	fs.StringVar(&style, "style", sceneprop.CableStyleCable, "cable `style`: cable, powerline, chain, rope, pipe, or bunting")
+	fs.StringVar(&anchors, "anchors", sceneprop.DefaultCableAnchors, "semicolon-separated `x,y,z` anchor points for one or more spans")
+	fs.Float64Var(&sag, "sag", sceneprop.DefaultCableSag, "catenary mid-span droop in `metres` (0 for taut)")
+	fs.Float64Var(&radius, "radius", sceneprop.DefaultCableRadius, "wire, rope, pipe or chain cross-section radius in `metres`")
+	fs.IntVar(&segments, "segments", sceneprop.DefaultCableSegments, "catenary subdivision segments `N` per span (2-512)")
+	fs.IntVar(&count, "count", sceneprop.DefaultCableCount, "parallel bundled strand count `N` (1-16)")
+	fs.Float64Var(&wind, "wind", sceneprop.DefaultCableWind, "lateral wind sway displacement at mid-span in `metres`")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultCableSeed, "deterministic RNG `seed` for bundle phase variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -80,7 +86,7 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		anchorPts, err := scene.ParseCableAnchorsFlag(anchors)
+		anchorPts, err := sceneprop.ParseCableAnchorsFlag(anchors)
 		if err != nil {
 			return clikit.Usagef("-anchors: %v", err)
 		}
@@ -94,7 +100,7 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-count must be between 1 and 16, got %d", count)
 		}
 
-		spec := scene.CableSpec{
+		spec := sceneprop.CableSpec{
 			Style:    style,
 			Anchors:  anchorPts,
 			Sag:      sag,
@@ -104,12 +110,12 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Wind:     wind,
 			Seed:     seed,
 		}
-		builtScene, stats, err := scene.BuildCable(spec)
+		builtScene, stats, err := sceneprop.BuildCable(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

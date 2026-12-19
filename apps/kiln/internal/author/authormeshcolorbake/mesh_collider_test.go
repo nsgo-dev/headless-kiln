@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mcolMakeBoxBuilt(minX, minY, minZ, maxX, maxY, maxZ float32) *scenemodel.Built {
@@ -416,7 +416,7 @@ func TestMeshColliderGLBRoundTripAndDeterminism(t *testing.T) {
 	out2 := filepath.Join(dir, "out2.glb")
 
 	built, _ := mcolMakeLShapeBuilt()
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

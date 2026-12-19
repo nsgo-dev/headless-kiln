@@ -1,0 +1,224 @@
+package sceneobject
+
+import (
+	"image"
+	"image/color"
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+// clothSheet is a 0.4 m square of clothing below the neck whose surface is jittered, which the rebuild keeps, and whose texture bakes light into it: teal on the left with a white stripe, white on the right. A separate shard lies beside it.
+func clothSheet() (sceneassembly.MvPart, *image.NRGBA) {
+	const n, size, tex = 40, 0.4, 256
+	var m render3d.Mesh
+	for j := 0; j <= n; j++ {
+		for i := 0; i <= n; i++ {
+			jit := 0.004 * float64(1-2*((i+j)%2))
+			m.Positions = append(m.Positions, math3d.Vec3{X: float32(size * float64(i) / n), Y: float32(0.6 + size*float64(j)/n), Z: float32(jit)})
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(i) / n, Y: float32(j) / n})
+			m.Normals = append(m.Normals, math3d.Vec3{Z: 1})
+		}
+	}
+	for j := 0; j < n; j++ {
+		for i := 0; i < n; i++ {
+			a := uint32(j*(n+1) + i)
+			m.Indices = append(m.Indices, a, a+1, a+n+1, a+1, a+n+2, a+n+1)
+		}
+	}
+	s := uint32(len(m.Positions))
+	for _, p := range [][3]float32{{0.5, 0.7, 0}, {0.51, 0.7, 0}, {0.5, 0.71, 0}} {
+		m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
+		m.UVs = append(m.UVs, math3d.Vec2{X: 0.99, Y: 0.99})
+		m.Normals = append(m.Normals, math3d.Vec3{Z: 1})
+	}
+	m.Indices = append(m.Indices, s, s+1, s+2)
+	img := image.NewNRGBA(image.Rect(0, 0, tex, tex))
+	for y := 0; y < tex; y++ {
+		for x := 0; x < tex; x++ {
+			light := 0.92 + 0.08*math.Sin(float64(x)/9)*math.Cos(float64(y)/13)
+			c := [3]float64{0.55, 0.78, 0.86}
+			if x >= tex/2 {
+				c = [3]float64{0.93, 0.92, 0.95}
+			} else if y >= 120 && y < 124 {
+				c = [3]float64{0.97, 0.97, 0.98}
+			}
+			img.SetNRGBA(x, y, color.NRGBA{uint8(255 * math.Min(1, c[0]*light)), uint8(255 * math.Min(1, c[1]*light)), uint8(255 * math.Min(1, c[2]*light)), 255})
+		}
+	}
+	node := scene3d.NewNode("cloth")
+	d := &scenemodel.Drawable{Node: node, Parts: []scenemodel.Part{{Mesh: m, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: &scenemodel.Texture{Image: img}}}}}
+	mp := sceneassembly.MvPart{D: d, Kind: "cloth"}
+	for _, v := range m.Positions {
+		mp.World = append(mp.World, [3]float64{float64(v.X), float64(v.Y), float64(v.Z)})
+	}
+	return mp, img
+}
+
+func TestRebuildClothFlattensAndCleans(t *testing.T) {
+	mp, src := clothSheet()
+	parts := []sceneassembly.MvPart{mp}
+	rep := rebuildCloth(parts, nil, 1.2, 0.6, 0.5, 0.3)
+	if rep.Dropped != 1 {
+		t.Errorf("dropped %d triangles, want the one shard", rep.Dropped)
+	}
+	for i, p := range parts[0].World {
+		if q := mp.D.Parts[0].Mesh.Positions[i]; float64(q.Z) != p[2] {
+			t.Fatalf("vertex %d moved", i)
+		}
+	}
+	out := parts[0].D.Parts[0].Material.BaseColorTexture.Image
+	if out == image.Image(src) {
+		t.Fatal("the texture was not redrawn")
+	}
+	// The baked light is gone: each half away from the stripe and the seam is one flat colour.
+	flat := func(x0, x1, y0, y1 int) map[color.Color]bool {
+		seen := map[color.Color]bool{}
+		for y := y0; y < y1; y++ {
+			for x := x0; x < x1; x++ {
+				seen[out.At(x, y)] = true
+			}
+		}
+		return seen
+	}
+	if c := flat(10, 110, 10, 100); len(c) != 1 {
+		t.Errorf("the teal half has %d colours, want 1", len(c))
+	}
+	if c := flat(146, 246, 10, 246); len(c) != 1 {
+		t.Errorf("the white half has %d colours, want 1", len(c))
+	}
+	// The stripe on the teal stays as a light line.
+	lum := func(x, y int) float64 {
+		r, g, b, _ := out.At(x, y).RGBA()
+		return float64(r+g+b) / 3 / 65535
+	}
+	if lum(60, 121) < lum(60, 60)+0.1 {
+		t.Errorf("the stripe is gone: %.2f on teal %.2f", lum(60, 121), lum(60, 60))
+	}
+	// Teal and white cover the sheet, but for the stripe's own band.
+	top := []int{}
+	for _, r := range rep.Regions {
+		top = append(top, r.Triangles)
+	}
+	slices.Sort(top)
+	if n := len(top); n < 2 || top[n-1]+top[n-2] < 95*(40*40*2)/100 {
+		t.Errorf("regions %+v, want teal and white over the sheet", rep.Regions)
+	}
+}
+
+// The model's skin kept under the clothing reads its covering region's colour from a swatch: one flat colour, not a stretch across the atlas.
+func TestRebuildClothPaintsKeptSkin(t *testing.T) {
+	mp, _ := clothSheet()
+	m := &mp.D.Parts[0].Mesh
+	for i := range m.UVs {
+		m.UVs[i] = math3d.Vec2{X: 0.75 * m.UVs[i].X, Y: 0.75 * m.UVs[i].Y}
+	}
+	var sm render3d.Mesh
+	for _, p := range [][3]float32{{0.05, 0.7, -0.005}, {0.08, 0.7, -0.005}, {0.05, 0.73, -0.005}} {
+		sm.Positions = append(sm.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
+		sm.UVs = append(sm.UVs, math3d.Vec2{X: 0.9, Y: 0.9})
+		sm.Normals = append(sm.Normals, math3d.Vec3{Z: 1})
+	}
+	sm.Indices = []uint32{0, 1, 2}
+	img := mp.D.Parts[0].Material.BaseColorTexture.Image
+	mp.D.Parts = append(mp.D.Parts, scenemodel.Part{Mesh: sm, Material: scenemodel.Material{BaseColorTexture: &scenemodel.Texture{Image: img}}})
+	skin := sceneassembly.MvPart{D: mp.D, Pi: 1, Kind: "skin"}
+	for _, v := range sm.Positions {
+		skin.World = append(skin.World, [3]float64{float64(v.X), float64(v.Y), float64(v.Z)})
+	}
+	parts := []sceneassembly.MvPart{mp, skin}
+	rep := rebuildCloth(parts, nil, 1.2, 0.6, 0.5, 0.3)
+	rest := rep.paintKept(parts, [][]bool{nil, {true}})
+	if rest[1][0] {
+		t.Fatal("the kept skin was left for recolourKept")
+	}
+	uv := mp.D.Parts[1].Mesh.UVs
+	if uv[0] != uv[1] || uv[0] != uv[2] {
+		t.Fatalf("the kept skin spans the atlas: %v", uv)
+	}
+	out := mp.D.Parts[1].Material.BaseColorTexture.Image
+	w := out.Bounds().Dx()
+	if got, want := out.At(int(uv[0].X*float32(w)), int(uv[0].Y*float32(w))), out.At(40, 40); got != want {
+		t.Errorf("the kept skin reads %v, want the teal region's %v", got, want)
+	}
+}
+
+// A patch of the clothing kiln mesh -toon took for hair, lying on the clothing below the neck, rejoins the clothing; a lock hanging off it, and hair above the neck, stay hair.
+func TestClothFromHairTakesPatchesNotLocks(t *testing.T) {
+	mp, _ := clothSheet()
+	var hm render3d.Mesh
+	quad := func(x, y, z, s float32) {
+		a := uint32(len(hm.Positions))
+		for _, p := range [][2]float32{{0, 0}, {s, 0}, {0, s}, {s, s}} {
+			hm.Positions = append(hm.Positions, math3d.Vec3{X: x + p[0], Y: y + p[1], Z: z})
+			hm.UVs = append(hm.UVs, math3d.Vec2{X: 0.5, Y: 0.5})
+			hm.Normals = append(hm.Normals, math3d.Vec3{Z: 1})
+		}
+		hm.Indices = append(hm.Indices, a, a+1, a+2, a+1, a+3, a+2)
+	}
+	quad(0.1, 0.7, 0.001, 0.05) // a patch on the clothing
+	quad(0.2, 0.7, 0.06, 0.05)  // a lock standing off it
+	quad(0.1, 0.9, 0.001, 0.05) // on the clothing, but above the neck
+	img := mp.D.Parts[0].Material.BaseColorTexture.Image
+	mp.D.Parts = append(mp.D.Parts, scenemodel.Part{Mesh: hm, Material: scenemodel.Material{BaseColorTexture: &scenemodel.Texture{Image: img}}, VertexColors: make([]math3d.Vec4, len(hm.Positions))})
+	hair := sceneassembly.MvPart{D: mp.D, Pi: 1, Kind: "hair"}
+	for _, v := range hm.Positions {
+		hair.World = append(hair.World, [3]float64{float64(v.X), float64(v.Y), float64(v.Z)})
+	}
+	parts := []sceneassembly.MvPart{mp, hair}
+	before := len(clothTris(&parts[0]))
+	if n := clothFromHair(parts, 0.85); n != 2 {
+		t.Fatalf("moved %d triangles, want the patch's 2", n)
+	}
+	if got := len(clothTris(&parts[0])); got != before+2 {
+		t.Errorf("the clothing has %d triangles, want %d", got, before+2)
+	}
+	if got := len(clothTris(&parts[1])); got != 4 {
+		t.Errorf("the hair kept %d triangles, want the lock's and the one above the neck's 4", got)
+	}
+	cm := &mp.D.Parts[0]
+	if n := len(cm.Mesh.Positions); len(cm.Mesh.UVs) != n || len(cm.Mesh.Normals) != n || len(parts[0].World) != n {
+		t.Errorf("the clothing's attributes disagree: %d positions, %d uvs, %d normals, %d world", n, len(cm.Mesh.UVs), len(cm.Mesh.Normals), len(parts[0].World))
+	}
+	if cm.VertexColors != nil {
+		t.Error("the clothing gained vertex colours it did not have")
+	}
+}
+
+// The brooch's shell, which the library stands upright, turns to face the way the clothing under it slopes.
+func TestLayBroochFacesTheClothing(t *testing.T) {
+	mp, _ := clothSheet()
+	m := &mp.D.Parts[0].Mesh
+	// The sheet leans back 45 degrees as it rises, as a collar does toward the neck.
+	for i, p := range mp.World {
+		mp.World[i][2] = -(p[1] - 0.6)
+		m.Positions[i].Z = float32(mp.World[i][2])
+	}
+	ref := newClothReference([]sceneassembly.MvPart{mp}, [][]bool{nil})
+	shell := garment.Mesh{
+		Pos:  []garment.V3{{0.15, 0.75, 0}, {0.25, 0.75, 0}, {0.15, 0.85, 0}, {0.25, 0.85, 0}},
+		Nrm:  []garment.V3{{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
+		Tris: [][3]int{{0, 1, 2}, {1, 3, 2}},
+	}
+	pc := garment.Piece{Name: garment.PieceBrooch, Parts: []garment.Part{{Name: "Shell", Mesh: shell}}}
+	layBrooch(pc, ref, -0.6)
+	s := pc.Parts[0].Mesh
+	n := scenecore3.Cross3(scenecore3.Sub3(s.Pos[1], s.Pos[0]), scenecore3.Sub3(s.Pos[2], s.Pos[0]))
+	n = scenesculpt.Scale3(n, 1/scenecore4.Vec3Len(n))
+	if want := (garment.V3{0, math.Sqrt2 / 2, math.Sqrt2 / 2}); scenecore4.Vec3Len(scenecore3.Sub3(n, want)) > 0.02 {
+		t.Errorf("the shell faces %v, want %v", n, want)
+	}
+	if got := s.Nrm[0]; scenecore4.Vec3Len(scenecore3.Sub3(got, n)) > 0.02 {
+		t.Errorf("the shell's normals face %v, not with it %v", got, n)
+	}
+}

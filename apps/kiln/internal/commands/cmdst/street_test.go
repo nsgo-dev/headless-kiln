@@ -3,13 +3,12 @@ package cmdst
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestStreetCLIDeterminismAndJSON(t *testing.T) {
@@ -72,9 +71,9 @@ func TestStreetCLIDeterminismAndJSON(t *testing.T) {
 
 func TestStreetCLIAllPiecesThemesAndUnlit(t *testing.T) {
 	dir := t.TempDir()
-	themes := scene.StreetThemes()
+	themes := scenewaterbody.StreetThemes()
 
-	for i, piece := range scene.StreetPieces() {
+	for i, piece := range scenewaterbody.StreetPieces() {
 		theme := themes[i%len(themes)]
 		outPath := filepath.Join(dir, piece+"_"+theme+".glb")
 		var out, errBuf bytes.Buffer

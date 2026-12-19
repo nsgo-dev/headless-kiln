@@ -11,14 +11,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestMineCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	ores := scene.MineOres()
+	ores := scenevertex.MineOres()
 
-	for i, mType := range scene.MineTypes() {
+	for i, mType := range scenevertex.MineTypes() {
 		ore := ores[i%len(ores)]
 		t.Run(mType, func(t *testing.T) {
 			outPath := filepath.Join(dir, mType+".glb")

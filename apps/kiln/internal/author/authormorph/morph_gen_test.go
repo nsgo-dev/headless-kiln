@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // makeSymmetricSphereBuilt builds a symmetric UV sphere centered at (0, 1, 0) with radius 0.5, UVs, normals, and material.
@@ -312,7 +312,7 @@ func TestGenerateMorphTargetsPreservesExistingSkinMaterialUVsAndTargets(t *testi
 	}
 
 	// Verify GLB round-trip preserves all targets with non-zero finite deltas.
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

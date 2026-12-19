@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mlmpMakeCubeBuilt() *scenemodel.Built {
@@ -423,7 +423,7 @@ func TestMeshLightmapDeterminismAndGLBRoundTrip(t *testing.T) {
 	out1 := filepath.Join(dir, "cube_lm1.glb")
 	out2 := filepath.Join(dir, "cube_lm2.glb")
 
-	glbIn, _, err := scene.ExportGLB(mlmpMakeCubeBuilt(), nil)
+	glbIn, _, err := sceneexportglb.ExportGLB(mlmpMakeCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

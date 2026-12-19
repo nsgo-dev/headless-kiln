@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mdspMakeSolidImage(w, h int, c color.NRGBA) *image.NRGBA {
@@ -366,7 +366,7 @@ func TestMeshDisplaceDeterminismAndGLB(t *testing.T) {
 	out1 := filepath.Join(dir, "out1.glb")
 	out2 := filepath.Join(dir, "out2.glb")
 
-	glb, _, err := scene.ExportGLB(mdspMakeGridBuilt(3, 3, true), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mdspMakeGridBuilt(3, 3, true), nil)
 	if err != nil {
 		t.Fatalf("export test glb: %v", err)
 	}

@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 func perfStreamTexture(size int, c color.RGBA) *scenemodel.Texture {
@@ -60,7 +60,7 @@ func writePerfStreamLevel(t *testing.T, dir string) string {
 			},
 		}}})
 	}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestPerfStreamChunksManifest(t *testing.T) {
 	if doc.OK || doc.Streaming.Passed || doc.Streaming.OverBudget != 4 || !strings.Contains(doc.Error, "streaming budget exceeded at 4 of 4") {
 		t.Fatalf("strict over budget: ok=%v passed=%v over=%d error=%q", doc.OK, doc.Streaming.Passed, doc.Streaming.OverBudget, doc.Error)
 	}
-	var saved scene.StreamBudgetReport
+	var saved sceneperf.StreamBudgetReport
 	if raw, err := os.ReadFile(report); err != nil || json.Unmarshal(raw, &saved) != nil || saved.Worst != doc.Streaming.Worst {
 		t.Fatalf("-o report: %v", err)
 	}

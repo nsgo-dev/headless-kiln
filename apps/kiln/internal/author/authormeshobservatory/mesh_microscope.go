@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshMicroscopePreset selects the laboratory microscope archetype for BuildMeshMicroscope.
@@ -517,7 +518,7 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := MeshMicroscopeReport{
 		Preset:     string(cfg.preset),
@@ -554,7 +555,7 @@ func WriteMeshMicroscopeGLB(outPath string, opts MeshMicroscopeOptions) (MeshMic
 		return MeshMicroscopeReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshMicroscopeReport{}, fmt.Errorf("meshmicroscope: export glb: %w", err)
 	}

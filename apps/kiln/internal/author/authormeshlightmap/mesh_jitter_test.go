@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mjtrMakeSplitCubeBuilt builds a unit cube [0,1]^3 with 24 vertices (4 per face,
@@ -408,7 +408,7 @@ func TestMeshJitterGLBRoundTrip(t *testing.T) {
 	inPath := filepath.Join(dir, "cube.glb")
 	outPath := filepath.Join(dir, "cube-jittered.glb")
 
-	glb, _, err := scene.ExportGLB(mjtrMakeSplitCubeBuilt(), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mjtrMakeSplitCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

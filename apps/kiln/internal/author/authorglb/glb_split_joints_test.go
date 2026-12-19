@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const jointSplitTestJoints = 8
@@ -211,7 +211,7 @@ func TestSplitGLBSkinsByJointsExportDeterministic(t *testing.T) {
 		if _, err := OptimizeBuiltGLB(b, GLBOptOptions{MaxJoints: 3, CacheOpt: true, DedupVerts: true, StripDegen: true}); err != nil {
 			t.Fatal(err)
 		}
-		out, _, err := scene.ExportGLB(b, nil)
+		out, _, err := sceneexportglb.ExportGLB(b, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -15,7 +15,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func dispTestMakeGrid(minX, maxX, minZ, maxZ, y float64, nx, nz int) render3d.Mesh {
@@ -437,7 +441,7 @@ func TestDisplacePreservesAttributesAndGLBRoundTripDeterminism(t *testing.T) {
 		t.Fatalf("Material not preserved: %+v", p1.Material)
 	}
 
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -457,7 +461,7 @@ func TestDisplacePreservesAttributesAndGLBRoundTripDeterminism(t *testing.T) {
 	if rep1 != rep2 {
 		t.Fatalf("reports differ across identical runs: %+v vs %+v", rep1, rep2)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

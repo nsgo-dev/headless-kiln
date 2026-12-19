@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepyramid"
 )
 
 // prisonCommand generates procedural prison, cellblock, and detention facility prop assets.
@@ -23,23 +25,23 @@ var PrisonCommand = &clikit.Command{
 
 type prsnResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func prsnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -55,16 +57,16 @@ func prsnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&prsnType, "type", scene.DefaultPrisonType,
-		fmt.Sprintf("prison `preset`: %s", strings.Join(scene.PrisonTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultPrisonStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scene.PrisonStyles(), ", ")))
+	fs.StringVar(&prsnType, "type", scenepyramid.DefaultPrisonType,
+		fmt.Sprintf("prison `preset`: %s", strings.Join(scenepyramid.PrisonTypes(), ", ")))
+	fs.StringVar(&style, "style", scenepyramid.DefaultPrisonStyle,
+		fmt.Sprintf("material `style`: %s", strings.Join(scenepyramid.PrisonStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with detention lighting and camera framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultPrisonSeed,
+	fs.Int64Var(&seed, "seed", scenepyramid.DefaultPrisonSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -105,7 +107,7 @@ func prsnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.PrisonOptions{
+		opts := scenepyramid.PrisonOptions{
 			Type:   prsnType,
 			Style:  style,
 			Width:  width,
@@ -114,11 +116,11 @@ func prsnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, prsnRep, err := scene.BuildPrison(opts)
+		built, prsnRep, err := scenepyramid.BuildPrison(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, exportRep, err := scene.ExportGLB(built, nil)
+		glbBytes, exportRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -137,7 +139,7 @@ func prsnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildPrisonSceneYAML(prsnRep, filepath.ToSlash(relGLB))
+			sceneYAML, err := scenepyramid.BuildPrisonSceneYAML(prsnRep, filepath.ToSlash(relGLB))
 			if err != nil {
 				return err
 			}

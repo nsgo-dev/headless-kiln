@@ -3,12 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
@@ -123,7 +123,7 @@ func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read tactical.json: %v", err)
 	}
-	var parsed scene.TacticalAIData
+	var parsed scenelighting.TacticalAIData
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		t.Fatalf("unmarshal tactical.json: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
 		t.Fatalf("debug GLB missing or empty: err=%v", err)
 	}
 	dbgSc, ds, _, err := loadModelFile(dbgGLB, modelVars{})
-	if err != nil || len(scene.WorldMeshes(dbgSc)) == 0 {
+	if err != nil || len(sceneclothedit3.WorldMeshes(dbgSc)) == 0 {
 		t.Fatalf("loadModelFile(%s) failed: err=%v diags=%v", dbgGLB, err, ds)
 	}
 

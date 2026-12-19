@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebrewerygen"
 )
 
 func TestBreweryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestBreweryCLISingleJSONAndScene(t *testing.T) {
 
 func TestBreweryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BreweryStyles()
-	for i, preset := range scene.BreweryTypes() {
+	styles := scenebrewerygen.BreweryStyles()
+	for i, preset := range scenebrewerygen.BreweryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

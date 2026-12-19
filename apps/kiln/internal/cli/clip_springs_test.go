@@ -17,7 +17,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // chainJoint matches the joints of kiln rig's hair and skirt chains, which springs simulate, but not the skirt's helpers.
@@ -192,7 +193,7 @@ func TestClipSpringsStill(t *testing.T) {
 	for range 31 {
 		vals = append(vals, q.X, q.Y, q.Z, q.W)
 	}
-	an := scene.GLBNodeAnimation{Name: "still", Channels: []scene.GLBNodeChannel{{Node: hips, Path: "rotation", Values: vals}}}
+	an := scenecore4.GLBNodeAnimation{Name: "still", Channels: []scenecore2.GLBNodeChannel{{Node: hips, Path: "rotation", Values: vals}}}
 	for k := range 31 {
 		an.Times = append(an.Times, float32(k)/30)
 	}
@@ -266,7 +267,7 @@ func TestClipSpringsFollowThighs(t *testing.T) {
 			angle = -angle
 		}
 		local := parentRot.Inverse().Mul(math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, angle)).Mul(thighRot).Norm()
-		an := scene.GLBNodeAnimation{Name: "swing", Channels: []scene.GLBNodeChannel{{Node: thigh, Path: "rotation"}}}
+		an := scenecore4.GLBNodeAnimation{Name: "swing", Channels: []scenecore2.GLBNodeChannel{{Node: thigh, Path: "rotation"}}}
 		for k := range 4 {
 			an.Times = append(an.Times, float32(k)/10)
 			an.Channels[0].Values = append(an.Channels[0].Values, local.X, local.Y, local.Z, local.W)
@@ -337,7 +338,7 @@ func TestClipSpringsOutdated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, raw); err != nil {
+	if data, err = scenecore4.SetGLBExtension(data, gltf.ExtVRMCSpringBone, raw); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(rig, data, 0o644); err != nil {
@@ -436,7 +437,7 @@ func TestClipSpringsCountHits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if withSetup, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, setup); err != nil {
+			if withSetup, err = scenecore4.SetGLBExtension(data, gltf.ExtVRMCSpringBone, setup); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -446,7 +447,7 @@ func TestClipSpringsCountHits(t *testing.T) {
 		}
 		hips := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "Hips" })
 		q := doc.Nodes[hips].Rotation
-		an := scene.GLBNodeAnimation{Name: "still", Channels: []scene.GLBNodeChannel{{Node: hips, Path: "rotation"}}}
+		an := scenecore4.GLBNodeAnimation{Name: "still", Channels: []scenecore2.GLBNodeChannel{{Node: hips, Path: "rotation"}}}
 		for k := range 31 {
 			an.Times = append(an.Times, float32(k)/30)
 			an.Channels[0].Values = append(an.Channels[0].Values, q.X, q.Y, q.Z, q.W)

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mvxlMakeUnitCubeBuilt(minX, minY, minZ, maxX, maxY, maxZ float32) *scenemodel.Built {
@@ -277,7 +277,7 @@ func TestMeshVoxelDeterminismAndGLBRoundTrip(t *testing.T) {
 	out1 := filepath.Join(dir, "voxels1.glb")
 	out2 := filepath.Join(dir, "voxels2.glb")
 
-	rawGLB, _, err := scene.ExportGLB(mvxlMakeUnitCubeBuilt(0, 0, 0, 1, 1, 1), nil)
+	rawGLB, _, err := sceneexportglb.ExportGLB(mvxlMakeUnitCubeBuilt(0, 0, 0, 1, 1, 1), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

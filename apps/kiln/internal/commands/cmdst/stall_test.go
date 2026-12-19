@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestStallCLIDeterminismJSONAndScene(t *testing.T) {
@@ -90,9 +89,9 @@ func TestStallCLIDeterminismJSONAndScene(t *testing.T) {
 
 func TestStallCLIAllPresetsAndPalettes(t *testing.T) {
 	dir := t.TempDir()
-	palettes := scene.MarketPalettes()
+	palettes := scenebiome.MarketPalettes()
 
-	for i, preset := range scene.MarketTypes() {
+	for i, preset := range scenebiome.MarketTypes() {
 		pal := palettes[i%len(palettes)]
 		outPath := filepath.Join(dir, preset+"_"+pal+".glb")
 		var out, errBuf bytes.Buffer

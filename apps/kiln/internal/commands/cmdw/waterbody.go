@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // waterbodyCommand generates procedural game rivers, waterfalls and ponds with
@@ -25,12 +26,12 @@ var WaterbodyCommand = &clikit.Command{
 
 type waterbodyResult struct {
 	clikit.Result
-	File       string               `json:"file,omitempty"`
-	Bytes      int                  `json:"bytes,omitempty"`
-	Meshes     int                  `json:"meshes,omitempty"`
-	Materials  int                  `json:"materials,omitempty"`
-	FlowmapOut string               `json:"flowmapOut,omitempty"`
-	Stats      scene.WaterbodyStats `json:"stats"`
+	File       string                        `json:"file,omitempty"`
+	Bytes      int                           `json:"bytes,omitempty"`
+	Meshes     int                           `json:"meshes,omitempty"`
+	Materials  int                           `json:"materials,omitempty"`
+	FlowmapOut string                        `json:"flowmapOut,omitempty"`
+	Stats      scenewaterbody.WaterbodyStats `json:"stats"`
 }
 
 func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -53,19 +54,19 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&wbType, "type", string(scene.DefaultWaterbodyType),
-		fmt.Sprintf("waterbody `type`: %s", strings.Join(scene.WaterbodyTypes(), ", ")))
+	fs.StringVar(&wbType, "type", string(scenewaterbody.DefaultWaterbodyType),
+		fmt.Sprintf("waterbody `type`: %s", strings.Join(scenewaterbody.WaterbodyTypes(), ", ")))
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D `x,y,z` or 2D `x,z` spline points for river (optional; defaults to a meandering river)")
-	fs.Float64Var(&width, "width", scene.DefaultWaterbodyWidth, "river or waterfall surface width in `metres` (> 0)")
-	fs.Float64Var(&bankWidth, "bank-width", scene.DefaultWaterbodyBankWidth, "river bank width per side in `metres` for -with-bed (>= 0)")
-	fs.Float64Var(&height, "height", scene.DefaultWaterbodyHeight, "waterfall drop height in `metres` (> 0)")
-	fs.Float64Var(&dropCurve, "drop-curve", scene.DefaultWaterbodyDropCurve, "waterfall forward plunge throw ratio `ratio` in (0, 4]")
+	fs.Float64Var(&width, "width", scenewaterbody.DefaultWaterbodyWidth, "river or waterfall surface width in `metres` (> 0)")
+	fs.Float64Var(&bankWidth, "bank-width", scenewaterbody.DefaultWaterbodyBankWidth, "river bank width per side in `metres` for -with-bed (>= 0)")
+	fs.Float64Var(&height, "height", scenewaterbody.DefaultWaterbodyHeight, "waterfall drop height in `metres` (> 0)")
+	fs.Float64Var(&dropCurve, "drop-curve", scenewaterbody.DefaultWaterbodyDropCurve, "waterfall forward plunge throw ratio `ratio` in (0, 4]")
 	fs.Float64Var(&poolRadius, "pool-radius", 0, "waterfall splash pool radius in `metres` (0 auto-scales from width)")
-	fs.Float64Var(&depth, "depth", scene.DefaultWaterbodyDepth, "water channel, pool or pond depth in `metres` (> 0)")
-	fs.Float64Var(&radius, "radius", scene.DefaultWaterbodyRadius, "pond radius in `metres` (> 0)")
-	fs.Float64Var(&roughness, "roughness", scene.DefaultWaterbodyRoughness, "pond shoreline irregularity in `[0,1]`")
-	fs.IntVar(&subdiv, "subdiv", scene.DefaultWaterbodySubdiv,
-		fmt.Sprintf("mesh subdivision resolution `N` (%d-%d)", scene.MinWaterbodySubdiv, scene.MaxWaterbodySubdiv))
+	fs.Float64Var(&depth, "depth", scenewaterbody.DefaultWaterbodyDepth, "water channel, pool or pond depth in `metres` (> 0)")
+	fs.Float64Var(&radius, "radius", scenewaterbody.DefaultWaterbodyRadius, "pond radius in `metres` (> 0)")
+	fs.Float64Var(&roughness, "roughness", scenewaterbody.DefaultWaterbodyRoughness, "pond shoreline irregularity in `[0,1]`")
+	fs.IntVar(&subdiv, "subdiv", scenewaterbody.DefaultWaterbodySubdiv,
+		fmt.Sprintf("mesh subdivision resolution `N` (%d-%d)", scenewaterbody.MinWaterbodySubdiv, scenewaterbody.MaxWaterbodySubdiv))
 	fs.BoolVar(&withBed, "with-bed", false, "include sunken riverbed/bank channel or shoreline basin mesh")
 	fs.StringVar(&flowmapOut, "flowmap", "", "optional output top-down 2D RG flowmap + B foam `.png` texture")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for shoreline noise and ripples")
@@ -92,7 +93,7 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		var pts [][3]float64
 		if strings.TrimSpace(pointsStr) != "" {
 			var err error
-			pts, err = scene.ParseRoadPointsFlag(pointsStr)
+			pts, err = scenewaterbody.ParseRoadPointsFlag(pointsStr)
 			if err != nil {
 				return clikit.Usagef("-points: %v", err)
 			}
@@ -103,9 +104,9 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			name = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		}
 
-		opts := scene.WaterbodyOptions{
+		opts := scenewaterbody.WaterbodyOptions{
 			Name:        name,
-			Type:        scene.WaterbodyType(wbType),
+			Type:        scenewaterbody.WaterbodyType(wbType),
 			Points:      pts,
 			Width:       width,
 			BankWidth:   bankWidth,
@@ -124,7 +125,7 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			opts.Roughness = &r
 		}
 
-		res, err := scene.BuildWaterbody(opts)
+		res, err := scenewaterbody.BuildWaterbody(opts)
 		if err != nil {
 			return err
 		}
@@ -141,7 +142,7 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if out != "" {
-			glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
 			if err != nil {
 				return err
 			}

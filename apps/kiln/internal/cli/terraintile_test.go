@@ -13,7 +13,9 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 func TestCLITerrainTileProceduralAndScene(t *testing.T) {
@@ -59,7 +61,7 @@ func TestCLITerrainTileProceduralAndScene(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read tiles.json: %v", err)
 	}
-	var manifest scene.TerrainTileManifest
+	var manifest sceneterraingen.TerrainTileManifest
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		t.Fatalf("parse tiles.json: %v", err)
 	}
@@ -82,7 +84,7 @@ func TestCLITerrainTileProceduralAndScene(t *testing.T) {
 	}
 
 	// Verify optional .scene.yaml loads cleanly in NSGo Game scene loader.
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load(%s): %v", scenePath, err)
 	}

@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // mineCommand generates procedural underground mine portals, timber frames, ore veins,
@@ -24,23 +26,23 @@ var MineCommand = &clikit.Command{
 
 type mineResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Ore         string     `json:"ore"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasNormals  bool       `json:"hasNormals"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Ore         string          `json:"ore"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasNormals  bool            `json:"hasNormals"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineMine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,10 +58,10 @@ func defineMine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&mineType, "type", scene.DefaultMineType,
-		fmt.Sprintf("mine `preset`: %s", strings.Join(scene.MineTypes(), ", ")))
-	fs.StringVar(&ore, "ore", scene.DefaultMineOre,
-		fmt.Sprintf("ore mineral `variant`: %s", strings.Join(scene.MineOres(), ", ")))
+	fs.StringVar(&mineType, "type", scenevertex.DefaultMineType,
+		fmt.Sprintf("mine `preset`: %s", strings.Join(scenevertex.MineTypes(), ", ")))
+	fs.StringVar(&ore, "ore", scenevertex.DefaultMineOre,
+		fmt.Sprintf("ore mineral `variant`: %s", strings.Join(scenevertex.MineOres(), ", ")))
 	fs.Float64Var(&width, "width", 0,
 		"width override in `metres` (omit for preset default)")
 	fs.Float64Var(&depth, "depth", 0,
@@ -68,7 +70,7 @@ func defineMine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"height override in `metres` (omit for preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` file with underground lantern lighting and camera framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultMineSeed,
+	fs.Int64Var(&seed, "seed", scenevertex.DefaultMineSeed,
 		"deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -96,7 +98,7 @@ func defineMine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.MineSpec{
+		spec := scenevertex.MineSpec{
 			Type:   mineType,
 			Ore:    ore,
 			Width:  width,
@@ -104,12 +106,12 @@ func defineMine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildMine(spec)
+		builtScene, stats, err := scenevertex.BuildMine(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -128,7 +130,7 @@ func defineMine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildMineSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenevertex.BuildMineSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

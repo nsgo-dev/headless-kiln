@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 var GlbbudgetCommand = &clikit.Command{
@@ -39,7 +39,7 @@ func glbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		strict       bool
 		asJSON       bool
 	)
-	fs.StringVar(&profileStr, "profile", string(authorglb.GLBBudgetProfileWeb), "target platform budget `profile`: "+scene.PlatformProfileNames())
+	fs.StringVar(&profileStr, "profile", string(authorglb.GLBBudgetProfileWeb), "target platform budget `profile`: "+scenepreflight.PlatformProfileNames())
 	fs.IntVar(&maxTris, "max-tris", 0, "override maximum triangle `count` (0 uses profile)")
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "override maximum draw call `count` (0 uses profile)")
 	fs.IntVar(&maxMaterials, "max-materials", 0, "override maximum material `count` (0 uses profile)")

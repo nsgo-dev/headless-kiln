@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebathhousegen"
 )
 
 func TestBathhouseCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestBathhouseCLIDeterminismAndJSON(t *testing.T) {
 
 func TestBathhouseCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BathhouseStyles()
+	styles := scenebathhousegen.BathhouseStyles()
 
-	for i, preset := range scene.BathhouseTypes() {
+	for i, preset := range scenebathhousegen.BathhouseTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

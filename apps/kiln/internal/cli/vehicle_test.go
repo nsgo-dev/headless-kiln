@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestVehicleCLISingleAndDeterminismJSON(t *testing.T) {
@@ -95,7 +94,7 @@ func TestVehicleCLIKitBatchExport(t *testing.T) {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
-	wantTypes := scene.VehicleKitTypes()
+	wantTypes := sceneprop.VehicleKitTypes()
 	if len(doc.Vehicles) != len(wantTypes) {
 		t.Fatalf("expected %d kit vehicles, got %d", len(wantTypes), len(doc.Vehicles))
 	}

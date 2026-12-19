@@ -11,7 +11,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // CardfitGLBOptions configures CardfitGLB.
@@ -51,7 +54,7 @@ func CardfitGLB(inPath, outPath string, opts CardfitGLBOptions) (CardfitGLBRepor
 	if err != nil {
 		return rep, fmt.Errorf("cardfit: resolve %s: %w", inPath, err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return rep, fmt.Errorf("cardfit: load %s: %w", inPath, err)
 	}
@@ -68,11 +71,11 @@ func CardfitGLB(inPath, outPath string, opts CardfitGLBOptions) (CardfitGLBRepor
 		rep.Ratio = math.Round(rep.AreaAfter/rep.AreaBefore*1e4) / 1e4
 	}
 	var anims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		anims = append(anims, mc.Animation)
 	}
-	out, _, err := scene.ExportGLB(sc.Built, anims)
+	out, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 	if err != nil {
 		return rep, fmt.Errorf("cardfit: export %s: %w", outPath, err)
 	}

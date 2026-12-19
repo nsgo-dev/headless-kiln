@@ -14,7 +14,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 var occluderCommand = &command{
@@ -25,7 +28,7 @@ var occluderCommand = &command{
 }
 
 type occluderObject struct {
-	scene.ObjectOccluder
+	sceneobject.ObjectOccluder
 	// Model is the occluder model written for the object, when one was.
 	Model string `json:"model,omitempty"`
 	// Written reports whether -write-scene declared the occluder in the scene.
@@ -56,9 +59,9 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 		assetRoot  string
 		jsonOut    bool
 	)
-	fs.StringVar(&mode, "mode", scene.ObjectOccluderBox, "occluder `shape`: box (largest box inside the object, in its own axes), inner-hull (convex hull shrunk inward and cut back to the inside) or voxel (greedy-meshed interior voxels)")
-	fs.Float64Var(&shrink, "shrink", scene.DefaultPortalShrink, "clearance in `metres` kept between the occluder and the object's surface")
-	fs.Float64Var(&minSize, "min-size", scene.DefaultObjectOccluderMinSize, "largest extent in `metres` below which an object gets no occluder")
+	fs.StringVar(&mode, "mode", sceneobject.ObjectOccluderBox, "occluder `shape`: box (largest box inside the object, in its own axes), inner-hull (convex hull shrunk inward and cut back to the inside) or voxel (greedy-meshed interior voxels)")
+	fs.Float64Var(&shrink, "shrink", scenelighting.DefaultPortalShrink, "clearance in `metres` kept between the occluder and the object's surface")
+	fs.Float64Var(&minSize, "min-size", sceneobject.DefaultObjectOccluderMinSize, "largest extent in `metres` below which an object gets no occluder")
 	fs.Float64Var(&cellSize, "cell-size", 0, "voxel edge in `metres` for box and voxel modes (0 uses 1/32 of the object's largest side for box and 1/16 for voxel)")
 	fs.BoolVar(&writeScene, "write-scene", false, "declare each occluder in the scene file: occluder {mode: box} on the object, or a child <id>_occluder drawing its -o model with occluder {mode: model}")
 	fs.StringVar(&outPath, "o", "", "for a model, the `path` of the .glb written with the occluder as a child node; for a scene, the directory of the per-object occluder .glb files of inner-hull and voxel modes")
@@ -69,13 +72,13 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("expected one model or scene path, got %d", len(args))
 		}
-		opts := scene.ObjectOccluderOptions{Mode: mode, Shrink: shrink, MinSize: minSize, CellSize: cellSize}
-		if err := scene.NormalizeObjectOccluderOptions(opts); err != nil {
+		opts := sceneobject.ObjectOccluderOptions{Mode: mode, Shrink: shrink, MinSize: minSize, CellSize: cellSize}
+		if err := sceneobject.NormalizeObjectOccluderOptions(opts); err != nil {
 			return usagef("%v", strings.TrimPrefix(err.Error(), "occluder: "))
 		}
 		inPath := args[0]
 		isModel := isMeshModel(inPath)
-		meshMode := mode != scene.ObjectOccluderBox
+		meshMode := mode != sceneobject.ObjectOccluderBox
 		switch {
 		case isModel && writeScene:
 			return usagef("-write-scene needs a scene; for a model, -o writes the occluder into the .glb")
@@ -96,7 +99,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 			Objects: []occluderObject{},
 		}
 		var (
-			sc   *scene.Scene
+			sc   *sceneclothedit1.Scene
 			ds   []diag.Diagnostic
 			doc  *sceneformat.SceneDoc
 			root string
@@ -129,7 +132,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 		var object, node string
 		if isModel {
 			object = sanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
-			node = scene.OccluderNodeName
+			node = sceneobject.OccluderNodeName
 			opts.Skip = func(id string) string {
 				if hasNodeNamed(sc.Built.Objects[id], node) {
 					return "already has an occluder node"
@@ -137,9 +140,9 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 				return ""
 			}
 		} else {
-			opts.Skip = scene.ExistingOccluder(doc)
+			opts.Skip = sceneobject.ExistingOccluder(doc)
 		}
-		occs, err := scene.BuildObjectOccluders(sc, opts)
+		occs, err := scenelighting.BuildObjectOccluders(sc, opts)
 		if err != nil {
 			return err
 		}
@@ -148,7 +151,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if isModel && outPath != "" {
-			var oc *scene.ObjectOccluder
+			var oc *sceneobject.ObjectOccluder
 			for i := range occs {
 				if occs[i].Object == object && occs[i].Mesh != nil {
 					oc = &occs[i]
@@ -156,11 +159,11 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			// The object's entry says why it has none, and -o is left unwritten.
 			if oc != nil {
-				remove, err := scene.AddOccluderNode(sc.Built, object, node, oc.Mesh)
+				remove, err := sceneobject.AddOccluderNode(sc.Built, object, node, oc.Mesh)
 				if err != nil {
 					return err
 				}
-				data, _, err := scene.ExportGLB(sc.Built, nil)
+				data, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 				remove()
 				if err != nil {
 					return err
@@ -191,7 +194,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					ref = rel
 				}
-				data, err := scene.EncodeObjectOccluderGLB(scene.OccluderNodeName, o.Mesh)
+				data, err := sceneobject.EncodeObjectOccluderGLB(sceneobject.OccluderNodeName, o.Mesh)
 				if err != nil {
 					return err
 				}
@@ -207,7 +210,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if writeScene {
-			written, err := scene.ApplyObjectOccluders(doc, occs, func(id string) string { return refs[id] })
+			written, err := sceneobject.ApplyObjectOccluders(doc, occs, func(id string) string { return refs[id] })
 			if err != nil {
 				return usagef("%v", strings.TrimPrefix(err.Error(), "occluder: "))
 			}

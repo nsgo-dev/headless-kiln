@@ -20,7 +20,14 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 var materialCommand = &command{
@@ -83,7 +90,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
 	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
 	fs.StringVar(&rootDir, "root", "", "project root `dir` for resolving textures inside the material file (default auto-detected)")
-	fs.StringVar(&presetStr, "preset", "", "procedural PBR surface `preset` to synthesize and preview instead of a *.material.yaml file ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", "", "procedural PBR surface `preset` to synthesize and preview instead of a *.material.yaml file ("+strings.Join(sceneproctex.ProcTexPresets(), ", ")+")")
 	fs.StringVar(&texSize, "tex-size", "512", "procedural texture size `N|WxH` in texels, each side a power of two in 64..4096 (needs -preset)")
 	fs.Int64Var(&seed, "seed", 0, "procedural texture random `seed` (needs -preset)")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -preset)")
@@ -103,7 +110,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(authornormal.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export: textures/, one directory per engine and materials.json (default out/<model>-materials)")
 	fs.StringVar(&shadingMap, "shading-map", "", "-export: character shading roles by material name, `glob=role` pairs such as 'Body*=skin,Eye*=eye,Lash*=hair,Teeth=none' (roles skin, eye, hair or none; ahead of extras.kiln_shading and the roles names imply)")
-	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(scene.MtlxShaders, " or "))
+	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -169,23 +176,23 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var (
 			matLabel string
-			procRes  *scene.ProcTexResult
-			sc       *scene.Scene
+			procRes  *sceneproctex.ProcTexResult
+			sc       *sceneclothedit1.Scene
 			ds       []diag.Diagnostic
 		)
 		if presetStr != "" {
-			preset, perr := scene.ParseProcTexPreset(presetStr)
+			preset, perr := sceneproctex.ParseProcTexPreset(presetStr)
 			if perr != nil {
 				return usagef("%v", perr)
 			}
-			texW, texH, zerr := scene.ParseTextureSize(texSize)
+			texW, texH, zerr := sceneproctex.ParseTextureSize(texSize)
 			if zerr != nil {
 				return usagef("-tex-%v", zerr)
 			}
 			if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 				return usagef("-scale must be positive, got %v", scale)
 			}
-			opts := scene.ProcTexOptions{
+			opts := sceneassembly.ProcTexOptions{
 				Preset: preset,
 				Size:   texW,
 				Height: texH,
@@ -193,7 +200,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 				Scale:  scale,
 			}
 			if colorHex != "" {
-				c, cerr := scene.ParseHexColorRGB(colorHex)
+				c, cerr := sceneproctex.ParseHexColorRGB(colorHex)
 				if cerr != nil {
 					return usagef("-color: %v", cerr)
 				}
@@ -212,7 +219,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 				opts.CreviceGrime = &creviceGrime
 			}
 			var serr error
-			procRes, serr = scene.SynthesizeProcTex(opts)
+			procRes, serr = sceneterraingen.SynthesizeProcTex(opts)
 			if serr != nil {
 				return serr
 			}
@@ -222,7 +229,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			stageYAML := buildMaterialStageYAML(shape, "")
 			var lerr error
-			sc, ds, lerr = scene.LoadBytes("_kiln_material_preview.scene.yaml", []byte(stageYAML), scene.LoadOptions{})
+			sc, ds, lerr = sceneclothedit1.LoadBytes("_kiln_material_preview.scene.yaml", []byte(stageYAML), scenecore2.LoadOptions{})
 			if lerr != nil && sc == nil {
 				return lerr
 			}
@@ -269,7 +276,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			stageYAML := buildMaterialStageYAML(shape, relMat)
 			logicalPath := filepath.Join(baseDir, "_kiln_material_preview.scene.yaml")
 			var lerr error
-			sc, ds, lerr = scene.LoadBytes(logicalPath, []byte(stageYAML), scene.LoadOptions{FS: os.DirFS(baseDir)})
+			sc, ds, lerr = sceneclothedit1.LoadBytes(logicalPath, []byte(stageYAML), scenecore2.LoadOptions{FS: os.DirFS(baseDir)})
 			if lerr != nil && sc == nil {
 				return lerr
 			}
@@ -288,10 +295,10 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		// Apply calibrated 3-point studio lookdev lighting.
-		defer scene.ApplyStudioLighting(sc.Built)()
+		defer scenecore8.ApplyStudioLighting(sc.Built)()
 		if renderer == rendererPathtrace {
 			// The stage's only surface is the specimen, so the findings are the material's.
-			for _, d := range scene.PathtraceDiagnostics(sc, false) {
+			for _, d := range scenetemple.PathtraceDiagnostics(sc, false) {
 				d.File, d.Object = "", ""
 				if presetStr == "" {
 					d.File = matLabel
@@ -423,8 +430,8 @@ func runMaterialExport(a *app, set map[string]bool, exportStr, outDir, mtlxShade
 	if len(targets) == 0 {
 		return usagef("-export names no engines")
 	}
-	if !slices.Contains(scene.MtlxShaders, mtlxShader) {
-		return usagef("-mtlx-shader must be %s, got %q", strings.Join(scene.MtlxShaders, " or "), mtlxShader)
+	if !slices.Contains(sceneexportmtlx.MtlxShaders, mtlxShader) {
+		return usagef("-mtlx-shader must be %s, got %q", strings.Join(sceneexportmtlx.MtlxShaders, " or "), mtlxShader)
 	}
 	if set["mtlx-shader"] && !slices.Contains(targets, authornormal.MatExportMtlx) {
 		return usagef("-mtlx-shader needs mtlx among the -export targets")

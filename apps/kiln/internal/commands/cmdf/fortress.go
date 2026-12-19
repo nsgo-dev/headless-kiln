@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // fortressCommand generates procedural medieval castle keeps, gatehouses, corner towers,
@@ -24,11 +25,11 @@ var FortressCommand = &clikit.Command{
 
 type fortressResult struct {
 	clikit.Result
-	File      string               `json:"file,omitempty"`
-	Bytes     int                  `json:"bytes,omitempty"`
-	Meshes    int                  `json:"meshes,omitempty"`
-	Materials int                  `json:"materials,omitempty"`
-	Stats     *scene.FortressStats `json:"stats,omitempty"`
+	File      string                   `json:"file,omitempty"`
+	Bytes     int                      `json:"bytes,omitempty"`
+	Meshes    int                      `json:"meshes,omitempty"`
+	Materials int                      `json:"materials,omitempty"`
+	Stats     *sceneperf.FortressStats `json:"stats,omitempty"`
 }
 
 func defineFortress(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -44,19 +45,19 @@ func defineFortress(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&piece, "piece", scene.DefaultFortressPiece,
-		fmt.Sprintf("fortress `piece`: %s", strings.Join(scene.FortressPieces(), ", ")))
-	fs.StringVar(&theme, "theme", scene.DefaultFortressTheme,
-		fmt.Sprintf("material `theme`: %s", strings.Join(scene.FortressThemes(), ", ")))
+	fs.StringVar(&piece, "piece", sceneperf.DefaultFortressPiece,
+		fmt.Sprintf("fortress `piece`: %s", strings.Join(sceneperf.FortressPieces(), ", ")))
+	fs.StringVar(&theme, "theme", sceneperf.DefaultFortressTheme,
+		fmt.Sprintf("material `theme`: %s", strings.Join(sceneperf.FortressThemes(), ", ")))
 	fs.Float64Var(&size, "size", 0,
 		"primary footprint or citadel span in `metres` (0 uses piece default)")
 	fs.Float64Var(&wallHeight, "wall-height", 0,
 		"curtain wall rampart height in `metres` (0 uses default)")
 	fs.Float64Var(&towerHeight, "tower-height", 0,
 		"tower or keep height in `metres` (0 uses piece default)")
-	fs.Float64Var(&scale, "scale", scene.DefaultFortressScale,
+	fs.Float64Var(&scale, "scale", sceneperf.DefaultFortressScale,
 		"uniform scale `factor` (> 0)")
-	fs.Int64Var(&seed, "seed", scene.DefaultFortressSeed,
+	fs.Int64Var(&seed, "seed", sceneperf.DefaultFortressSeed,
 		"deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -84,7 +85,7 @@ func defineFortress(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-tower-height must be non-negative, got %v", towerHeight)
 		}
 
-		spec := scene.FortressSpec{
+		spec := sceneperf.FortressSpec{
 			Piece:       piece,
 			Theme:       theme,
 			Size:        size,
@@ -94,11 +95,11 @@ func defineFortress(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:        seed,
 		}
 
-		builtScene, stats, err := scene.BuildFortress(spec)
+		builtScene, stats, err := sceneperf.BuildFortress(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

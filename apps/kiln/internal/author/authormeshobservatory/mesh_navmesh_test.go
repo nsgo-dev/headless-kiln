@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mnvmMakeBuiltMesh(name string, positions []math3d.Vec3, indices []uint32) *scenemodel.Built {
@@ -247,7 +247,7 @@ func TestMeshNavMeshGLBRoundTripAndDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "nav1.glb")
 	out2 := filepath.Join(dir, "nav2.glb")
 
-	glb, _, err := scene.ExportGLB(mnvmUnitCubeBuilt(), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mnvmUnitCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

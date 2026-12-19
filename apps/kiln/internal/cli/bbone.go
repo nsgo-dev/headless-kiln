@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var bboneCommand = &command{
@@ -24,18 +24,18 @@ type bboneResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	*scene.BBoneReport
+	*scenevertex.BBoneReport
 }
 
 func defineBBone(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := scene.DefaultBBoneOptions()
+	opts := scenevertex.DefaultBBoneOptions()
 	var (
 		bones  string
 		out    string
 		asJSON bool
 	)
 	fs.StringVar(&bones, "bones", "", "comma-separated skin joint `names` or glob patterns to split (required)")
-	fs.IntVar(&opts.Segments, "segments", opts.Segments, fmt.Sprintf("B-Bone segments `N` (2-%d); each bone gets N+1 joints from head to tail", scene.MaxBBoneSegments))
+	fs.IntVar(&opts.Segments, "segments", opts.Segments, fmt.Sprintf("B-Bone segments `N` (2-%d); each bone gets N+1 joints from head to tail", scenevertex.MaxBBoneSegments))
 	fs.StringVar(&opts.Handle, "handle", opts.Handle, "handle `mode`: auto (connected parent and child), absolute (parent and child, connected or not) or tangent (their directions)")
 	fs.Float64Var(&opts.EaseIn, "ease-in", opts.EaseIn, "head handle length `factor`; 0 gives a straight start")
 	fs.Float64Var(&opts.EaseOut, "ease-out", opts.EaseOut, "tail handle length `factor`; 0 gives a straight end")
@@ -56,7 +56,7 @@ func defineBBone(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("bbone input %q must end with .glb", inPath)
 		}
 		opts.Bones = strings.Split(bones, ",")
-		if err := scene.NormalizeBBoneOptions(&opts); err != nil {
+		if err := scenevertex.NormalizeBBoneOptions(&opts); err != nil {
 			return usagef("%v", err)
 		}
 		if out == "" {
@@ -75,8 +75,8 @@ func defineBBone(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		outBytes, rep, err := scene.SplitBBones(data, opts)
-		if errors.Is(err, scene.ErrBBoneInput) {
+		outBytes, rep, err := scenevertex.SplitBBones(data, opts)
+		if errors.Is(err, scenevertex.ErrBBoneInput) {
 			return usagef("%v", err)
 		}
 		if err != nil {

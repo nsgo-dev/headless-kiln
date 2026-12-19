@@ -1,0 +1,157 @@
+package scenesubway
+
+import (
+	"context"
+	"errors"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneinspect"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+// SkinSculpt binds sc, a sculpt wrapped by WrapSculptAsScene and painted by PaintSculpt (so its parts are final), to the bones of f, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). It adds one joint node per bone under the root node, in the bones' hierarchy, each at toWorld applied to its head with unit scale (so IK, which needs uniform scale, can turn it) and a rest rotation that is the identity, or boneRestRotation for a bone with orient: bone, builds a glTF-style skin whose inverse bind matrices invert the joints' rest world matrices (the mesh stays in the root's identity space, so every joint matrix is the identity at rest), and gives every part one set of four influences per vertex, evaluated at the vertex's sculpt-space position (see SculptField.boneWeights).
+func SkinSculpt(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4) (scenesculpt.SculptSkin, error) {
+	return SkinSculptCtx(context.Background(), sc, f, toWorld)
+}
+
+// SkinSculptJoints builds the skeleton joint hierarchy of f under sc's root
+// without computing per-vertex skin weights. Used by draft builds so assembly
+// parts with attachTo can bind to joints without paying full skin-weight cost.
+func SkinSculptJoints(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4) error {
+	if !f.HasBones() {
+		return errors.New("sculpt skin: the sculpt declares no bones")
+	}
+	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[scenesculpt.SculptRootName] == nil {
+		return errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
+	}
+	_, err := attachSculptJoints(sc, f, toWorld)
+	return err
+}
+
+func attachSculptJoints(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4) (*scenemodel.Skin, error) {
+	b := sc.Built
+	d := b.Drawables[0]
+	root := b.Layers[scenesculpt.SculptRootName]
+
+	joints := make([]*scene3d.Node, len(f.Bones))
+	world := make([]math3d.Vec3, len(f.Bones))
+	rest := make([]math3d.Quat, len(f.Bones))
+	for i, bn := range f.Bones {
+		world[i] = toWorld.TransformPoint(scenesculpt.Vec3f(bn.Head))
+		rest[i] = math3d.QuatIdentity()
+		if bn.AlongBone {
+			rest[i] = scenesculpt.BoneRestRotation(toWorld.TransformPoint(scenesculpt.Vec3f(bn.Tail)).Sub(world[i]))
+		}
+		n := scene3d.NewNode(bn.Name)
+		parent, local, rot := root, world[i], rest[i]
+		if bn.Parent >= 0 {
+			inv := rest[bn.Parent].Conj()
+			parent, local, rot = joints[bn.Parent], inv.RotateVec3(world[i].Sub(world[bn.Parent])), inv.Mul(rest[i]).Norm()
+		}
+		n.SetPosition(local)
+		n.SetRotation(rot)
+		if err := parent.AddChild(n); err != nil {
+			return nil, err
+		}
+		joints[i] = n
+	}
+	ibm := make([]math3d.Mat4, len(joints))
+	for i, j := range joints {
+		m, ok := j.WorldMatrix().Inverse()
+		if !ok {
+			return nil, errors.New("sculpt skin: a joint's rest matrix is not invertible")
+		}
+		ibm[i] = m
+	}
+	skin := &scenemodel.Skin{Name: d.Object, Joints: joints, InverseBind: ibm}
+	d.Skin = skin
+	b.Skins = append(b.Skins, skin)
+	return skin, nil
+}
+
+// SkinSculptCtx is SkinSculpt that stops promptly when ctx is cancelled.
+func SkinSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4) (scenesculpt.SculptSkin, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return scenesculpt.SculptSkin{}, err
+	}
+	var out scenesculpt.SculptSkin
+	if !f.HasBones() {
+		return out, errors.New("sculpt skin: the sculpt declares no bones")
+	}
+	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[scenesculpt.SculptRootName] == nil {
+		return out, errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
+	}
+	if f.HasShells() && sc.SculptShellTags == nil {
+		return out, errors.New("sculpt skin: a sculpt with separate shells must be painted by PaintSculpt first")
+	}
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return out, errors.New("sculpt skin: the mesh transform is not invertible")
+	}
+	if _, err := attachSculptJoints(sc, f, toWorld); err != nil {
+		return out, err
+	}
+	d := sc.Built.Drawables[0]
+
+	out.Bones = make([]scenesculpt.SculptBoneInfo, len(f.Bones))
+	for i, bn := range f.Bones {
+		out.Bones[i].Name = bn.Name
+		if bn.Parent >= 0 {
+			out.Bones[i].Parent = f.Bones[bn.Parent].Name
+		}
+	}
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
+		if err := scenesculpt.ParallelChunksCtx(ctx, len(p.Mesh.Positions), func(lo, hi int) {
+			ws := NewSculptWeightScratch(f)
+			for v := lo; v < hi; v++ {
+				if (v&63) == 0 && ctx.Err() != nil {
+					return
+				}
+				q := inv.TransformPoint(p.Mesh.Positions[v])
+				// A vertex takes its weights from the surface it came from: the main solid, or its separate shell.
+				ps.Joints[v], ps.Weights[v] = f.SurfaceField(sc.ShellTag(pi, v)).BoneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
+			}
+		}); err != nil {
+			return out, err
+		}
+		for v, js := range ps.Joints {
+			w := ps.Weights[v]
+			infl := 0
+			for k, wk := range [4]float32{w.X, w.Y, w.Z, w.W} {
+				if wk > 0 {
+					infl++
+					out.Bones[js[k]].InfluencedVertices++
+				}
+			}
+			out.MaxInfluences = max(out.MaxInfluences, infl)
+		}
+		p.Skin = ps
+	}
+	return out, nil
+}
+
+func NewSculptWeightScratch(f *sceneclothedit2.SculptField) *scenesculpt.SculptWeightScratch {
+	return &scenesculpt.SculptWeightScratch{Prim: make([]float64, len(f.Prims)), Mirrored: make([]bool, len(f.Prims)), Bone: make([]float64, len(f.Bones)), Env: make([]float64, len(f.Bones)), Dists: make([]float64, len(f.Bones))}
+}
+
+// SkinCheckDiagnostics runs kiln inspect's skin checks (skin-weights-invalid, skin-vertex-unweighted, skin-influences-dropped, skin-joint-unweighted, skin-weight-bleed, skin-joint-outside) on the skins of s, a scene built without a scene file such as a skinned sculpt.
+func SkinCheckDiagnostics(s *sceneclothedit1.Scene) []diag.Diagnostic {
+	if s == nil || s.Built == nil {
+		return nil
+	}
+	in := &sceneinspect.Inspector{S: s, ByID: map[string]*scenescatter.ObjInfo{}}
+	in.SkinChecks()
+	diag.Sort(in.Ds)
+	return in.Ds
+}

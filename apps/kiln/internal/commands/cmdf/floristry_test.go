@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
 )
 
 func TestFloristryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestFloristryCLISingleJSONAndScene(t *testing.T) {
 
 func TestFloristryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.FloristryStyles()
-	for i, preset := range scene.FloristryTypes() {
+	styles := scenefloristry.FloristryStyles()
+	for i, preset := range scenefloristry.FloristryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

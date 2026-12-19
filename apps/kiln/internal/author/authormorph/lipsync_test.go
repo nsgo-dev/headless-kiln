@@ -11,7 +11,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func TestTextToVisemesRulesAndPauses(t *testing.T) {
@@ -140,7 +144,7 @@ func TestMapVisemeTargetsAllSchemes(t *testing.T) {
 	}
 
 	// 4. Oculus viseme_* names.
-	oculus := MapVisemeTargets(scene.VisemeShapeNames)
+	oculus := MapVisemeTargets(scenecore1.VisemeShapeNames)
 	if oculus.Scheme != "visemes" || !oculus.HasSpeechTargets() {
 		t.Fatalf("oculus map = %+v, want scheme=visemes with speech targets", oculus)
 	}
@@ -235,16 +239,16 @@ func TestBakeLipSyncGLBRoundTripPreservesExistingAndDeterministic(t *testing.T) 
 		t.Fatalf("GenerateMorphTargets: %v", err)
 	}
 
-	baseGLB, _, err := scene.ExportGLB(b, nil)
+	baseGLB, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
 
 	// Append a pre-existing "idle" animation so we verify it is preserved.
-	baseGLB, _, err = scene.AppendGLBAnimations(baseGLB, []scene.GLBNodeAnimation{{
+	baseGLB, _, err = scenecore6.AppendGLBAnimations(baseGLB, []scenecore4.GLBNodeAnimation{{
 		Name:  "idle",
 		Times: []float32{0, 1},
-		Channels: []scene.GLBNodeChannel{{
+		Channels: []scenecore2.GLBNodeChannel{{
 			Node:          0,
 			Path:          "translation",
 			Values:        []float32{0, 0, 0, 0, 0.01, 0},
@@ -330,7 +334,7 @@ func TestBakeLipSyncGLBRoundTripPreservesExistingAndDeterministic(t *testing.T) 
 func TestBakeLipSyncGLBVRMAndAutoMorph(t *testing.T) {
 	// 1. Bare mesh without morph targets returns ErrNoFacialMorphTargets.
 	bare := makeSymmetricSphereBuilt(10, 12)
-	bareGLB, _, err := scene.ExportGLB(bare, nil)
+	bareGLB, _, err := sceneexportglb.ExportGLB(bare, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +373,7 @@ func TestBakeLipSyncGLBVRMAndAutoMorph(t *testing.T) {
 	if err := d.SetMorphTargets(0, targets); err != nil {
 		t.Fatal(err)
 	}
-	vrmGLB, _, err := scene.ExportGLB(vrmHead, nil)
+	vrmGLB, _, err := sceneexportglb.ExportGLB(vrmHead, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

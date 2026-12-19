@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // terrainCommand generates a procedural or heightmap-driven 3D game terrain mesh with
@@ -26,15 +27,15 @@ var terrainCommand = &command{
 
 type terrainResult struct {
 	result
-	File         string               `json:"file,omitempty"`
-	Bytes        int                  `json:"bytes,omitempty"`
-	Meshes       int                  `json:"meshes"`
-	Materials    int                  `json:"materials"`
-	Splatmap     string               `json:"splatmap,omitempty"`
-	HeightmapOut string               `json:"heightOut,omitempty"`
-	Stats        scene.TerrainStats   `json:"stats"`
-	OutDir       string               `json:"outDir,omitempty"`
-	Export       *scene.TerrainExport `json:"export,omitempty"`
+	File         string                         `json:"file,omitempty"`
+	Bytes        int                            `json:"bytes,omitempty"`
+	Meshes       int                            `json:"meshes"`
+	Materials    int                            `json:"materials"`
+	Splatmap     string                         `json:"splatmap,omitempty"`
+	HeightmapOut string                         `json:"heightOut,omitempty"`
+	Stats        sceneterraingen.TerrainStats   `json:"stats"`
+	OutDir       string                         `json:"outDir,omitempty"`
+	Export       *sceneterraingen.TerrainExport `json:"export,omitempty"`
 }
 
 func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
@@ -68,27 +69,27 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&preset, "preset", string(scene.DefaultTerrainPreset),
-		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(scene.TerrainPresets(), ", ")))
+	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
+		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
 	fs.StringVar(&heightmapPath, "heightmap", "", "external 8-bit or 16-bit grayscale heightmap `.png` file (overrides -preset)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for noise and hydraulic erosion")
-	fs.IntVar(&octaves, "octaves", scene.DefaultTerrainOctaves, fmt.Sprintf("noise octave count `N` (1-%d)", scene.MaxTerrainOctaves))
-	fs.Float64Var(&scale, "scale", scene.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
-	fs.Float64Var(&height, "height", scene.DefaultTerrainHeight, "maximum terrain elevation in `metres` (> 0)")
-	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(scene.DefaultTerrainSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
-	fs.StringVar(&resStr, "res", strconv.Itoa(scene.DefaultTerrainRes), fmt.Sprintf("grid vertex resolution `N` or `NxN` (%d-%d per axis)", scene.MinTerrainRes, scene.MaxTerrainRes))
-	fs.IntVar(&erode, "erode", 0, fmt.Sprintf("deterministic hydraulic erosion water droplets `N` (0-%d)", scene.MaxTerrainErodeDroplets))
-	fs.IntVar(&erodeRadius, "erode-radius", scene.DefaultTerrainErodeRadius, fmt.Sprintf("Gaussian hydraulic erosion brush radius in `cells` (1-%d)", scene.MaxTerrainErodeRadius))
-	fs.IntVar(&thermal, "thermal", 0, fmt.Sprintf("thermal erosion passes `N` (0-%d) that slump slopes steeper than -talus into scree", scene.MaxTerrainThermalIterations))
-	fs.Float64Var(&talus, "talus", scene.DefaultTerrainTalusAngle, fmt.Sprintf("steepest stable slope in `degrees` for -thermal (%g-%g)", scene.MinTerrainTalusAngle, scene.MaxTerrainTalusAngle))
+	fs.IntVar(&octaves, "octaves", sceneterraingen.DefaultTerrainOctaves, fmt.Sprintf("noise octave count `N` (1-%d)", sceneterraingen.MaxTerrainOctaves))
+	fs.Float64Var(&scale, "scale", sceneterraingen.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
+	fs.Float64Var(&height, "height", sceneterraingen.DefaultTerrainHeight, "maximum terrain elevation in `metres` (> 0)")
+	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
+	fs.StringVar(&resStr, "res", strconv.Itoa(sceneterraingen.DefaultTerrainRes), fmt.Sprintf("grid vertex resolution `N` or `NxN` (%d-%d per axis)", sceneterraingen.MinTerrainRes, sceneterraingen.MaxTerrainRes))
+	fs.IntVar(&erode, "erode", 0, fmt.Sprintf("deterministic hydraulic erosion water droplets `N` (0-%d)", sceneterraingen.MaxTerrainErodeDroplets))
+	fs.IntVar(&erodeRadius, "erode-radius", sceneterraingen.DefaultTerrainErodeRadius, fmt.Sprintf("Gaussian hydraulic erosion brush radius in `cells` (1-%d)", sceneterraingen.MaxTerrainErodeRadius))
+	fs.IntVar(&thermal, "thermal", 0, fmt.Sprintf("thermal erosion passes `N` (0-%d) that slump slopes steeper than -talus into scree", sceneterraingen.MaxTerrainThermalIterations))
+	fs.Float64Var(&talus, "talus", sceneterraingen.DefaultTerrainTalusAngle, fmt.Sprintf("steepest stable slope in `degrees` for -thermal (%g-%g)", sceneterraingen.MinTerrainTalusAngle, sceneterraingen.MaxTerrainTalusAngle))
 	fs.StringVar(&flattenSpec, "flatten", "", "level gameplay pads `x,z,radius[,height]` in metres, separated by ';' (no height = mean elevation inside the pad)")
-	fs.Float64Var(&flattenBlend, "flatten-blend", scene.DefaultTerrainFlattenBlend, "smoothstep blend ring width in `metres` (>= 0) around each -flatten pad")
+	fs.Float64Var(&flattenBlend, "flatten-blend", sceneterraingen.DefaultTerrainFlattenBlend, "smoothstep blend ring width in `metres` (>= 0) around each -flatten pad")
 	fs.Float64Var(&skirt, "skirt", 0, "vertical border skirt wall depth in `metres` (>= 0) to hide chunk seams")
-	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
+	fs.Float64Var(&uvScale, "uv-scale", sceneterraingen.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
 	fs.StringVar(&splatmapOut, "splatmap", "", "optional output RGBA splatmap `.png` (R=grass, G=rock, B=sand, A=snow)")
 	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
 	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required unless -export is set)")
-	fs.StringVar(&exportFormat, "export", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(scene.TerrainExportFormats(), ", ")))
+	fs.StringVar(&exportFormat, "export", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(sceneterraingen.TerrainExportFormats(), ", ")))
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export files")
 	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
 	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
@@ -128,7 +129,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-size: %v", err)
 		}
 
-		pads, err := scene.ParseTerrainFlattenPads(flattenSpec)
+		pads, err := sceneterraingen.ParseTerrainFlattenPads(flattenSpec)
 		if err != nil {
 			return usagef("-flatten: %v", err)
 		}
@@ -137,10 +138,10 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		if out == "" {
 			name = "terrain"
 		}
-		opts := scene.TerrainOptions{
+		opts := sceneterraingen.TerrainOptions{
 			Noise:         noiseControls(),
 			Name:          name,
-			Preset:        scene.TerrainPreset(preset),
+			Preset:        sceneterraingen.TerrainPreset(preset),
 			ResX:          resX,
 			ResZ:          resZ,
 			SizeX:         sizeX,
@@ -161,7 +162,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if heightmapPath != "" {
-			hm, err := scene.LoadTerrainHeightmap(heightmapPath)
+			hm, err := sceneterraingen.LoadTerrainHeightmap(heightmapPath)
 			if err != nil {
 				return err
 			}
@@ -169,7 +170,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			opts.HeightmapPath = heightmapPath
 		}
 
-		res, err := scene.BuildTerrain(opts)
+		res, err := sceneterraingen.BuildTerrain(opts)
 		if err != nil {
 			return err
 		}
@@ -177,7 +178,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		var glbBytes []byte
 		var meshes, materials int
 		if out != "" {
-			b, report, err := scene.ExportGLB(res.Scene.Built, nil)
+			b, report, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -189,7 +190,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 		}
-		var export *scene.TerrainExport
+		var export *sceneterraingen.TerrainExport
 		if exportOpts != nil {
 			exportOpts.Name = name
 			export, err = writeTerrainExport(res, *exportOpts, outDir, layerBiome, layerRules, layerArray)

@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // Octahedral impostor mapping modes accepted by -impostor-mode.
@@ -145,7 +145,7 @@ func boundingSphere(b *scenemodel.Built, target string, bounds math3d.AABB) (mat
 	center := bounds.Center()
 	var maxSq float64
 	have := false
-	err := scene.VisitPositions(b, target, func(p math3d.Vec3) {
+	err := scenecore7.VisitPositions(b, target, func(p math3d.Vec3) {
 		dx := float64(p.X - center.X)
 		dy := float64(p.Y - center.Y)
 		dz := float64(p.Z - center.Z)

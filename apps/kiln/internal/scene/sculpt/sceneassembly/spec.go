@@ -1,0 +1,133 @@
+package sceneassembly
+
+import (
+	"reflect"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+func buildFormats() {
+	v3 := formspec.Vec(formspec.Num(), 3)
+	opts := formspec.StructOptions{
+		Name: func(n string) string {
+			switch n {
+			case "SculptDoc", "AssemblyDoc":
+				return "File"
+			case "SculptTubeProfile":
+				return "Profile"
+			case "SculptRepeatAlternate":
+				return "Alternate"
+			case "SculptRepeatJitter":
+				return "Jitter"
+			case "SculptTubeGather":
+				return "Gather"
+			}
+			return strings.TrimPrefix(strings.TrimPrefix(n, "Sculpt"), "Assembly")
+		},
+		Types: map[reflect.Type]*formspec.Type{
+			reflect.TypeFor[scenesculpt.SculptCurve]():       scenemarina.InternalSculptCurve,
+			reflect.TypeFor[scenesculpt.SculptRepeatVec]():   formspec.AnyOf(v3, formspec.List(formspec.Tuple(formspec.Num(), v3))).Labeled("v3|[[t,v3]]"),
+			reflect.TypeFor[scenesculpt.SculptRepeatColor](): formspec.AnyOf(formspec.Str(), formspec.List(formspec.Tuple(formspec.Num(), formspec.Str()))).Labeled("hex|[[t,hex]]"),
+			reflect.TypeFor[scenesculpt.SculptRepeatAlong](): formspec.AnyOf(formspec.Str(), formspec.List(v3)).Labeled("s|[v3]"),
+			reflect.TypeFor[scenesculpt.SculptSnap]():        formspec.AnyOf(formspec.Ref(scenemarina.SculptSnapObj), formspec.Bool()).Labeled("Snap|false"),
+			reflect.TypeFor[scenesculpt.SculptKeys]():        formspec.List(formspec.Tuple(formspec.Num(), formspec.Str())).Labeled("[[t,s]]"),
+			reflect.TypeFor[[]float64]():                     formspec.List(formspec.Num()),
+		},
+		Notes: scenemarina.SculptNotes,
+	}
+	root, objs, err := formspec.FromStruct(reflect.TypeFor[scenesculpt.SculptDoc](), opts)
+	if err != nil {
+		scenemarina.FormatErr = err
+		return
+	}
+	scenemarina.InternalSculptPrimitive = objs["SculptPrimitive"]
+	scenemarina.InternalSculptPrimitive.Tag = "shape"
+	scenemarina.InternalSculptPrimitive.Variants = []formspec.Variant{
+		{Name: "sphere", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), {Name: "radius", Required: true, Type: formspec.Num()}}},
+		{Name: "ellipsoid", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("radii"), formspec.P("rot", "")}},
+		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PDoc("radiusB", "at b"), formspec.P("rot", "")}},
+		{Name: "box", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("size"), formspec.P("round", "0"), formspec.P("rot", "")}},
+		{Name: "torus", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
+		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
+		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("outline"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
+	}
+	scenemarina.InternalSculptFormat = &formspec.Format{
+		Name:  "sculpt",
+		Title: "kiln sculpt: *.sculpt.yaml, smooth-blended SDF solids; kiln sculpt <file> -o out.glb",
+		Notes: []string{
+			"Axes: +Y up, +Z front, +X right; m, rad.",
+			"Types: s str, b bool, i int, n num, v3 [n,n,n], hex '#rrggbb'. ! req, =def, a|b choice.",
+			scenemarina.ExprNote,
+			"Primitives fold in order: union/subtract/intersect blend by k; paint colours only.",
+		},
+		Root:  root,
+		Exprs: true,
+		Example: `version: 1
+resolution: 64
+color: '#c8a27a'
+mirror: x
+primitives:
+  - {name: body, shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35]}
+  - {name: head, shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
+  - {name: eye, shape: sphere, op: paint, color: '#101010', pos: [0.06, 0.55, 0.42], radius: 0.025}
+`,
+	}
+
+	assemblyOpts := formspec.StructOptions{Name: opts.Name, Notes: scenemarina.AssemblyNotes, Types: map[reflect.Type]*formspec.Type{
+		reflect.TypeFor[scenecore3.TexPair](): formspec.AnyOf(formspec.Int(), formspec.Vec(formspec.Int(), 2)),
+	}}
+	aroot, aobjs, err := formspec.FromStruct(reflect.TypeFor[AssemblyDoc](), assemblyOpts)
+	if err != nil {
+		scenemarina.FormatErr = err
+		return
+	}
+	presets := sceneproctex.ProcTexPresets()
+	mat := aobjs["AssemblyMaterial"]
+	if f, ok := mat.Field("preset"); ok {
+		f.Type = formspec.Enum(presets...)
+	}
+	rig := aobjs["AssemblyAutoRig"]
+	if f, ok := rig.Field("template"); ok {
+		f.Type = formspec.Enum(autorig.Templates...)
+	}
+	if f, ok := rig.Field("orient"); ok {
+		f.Type = formspec.Enum("world", "bone")
+	}
+	scenemarina.InternalAssemblyFormat = &formspec.Format{
+		Name:  "assembly",
+		Title: "kiln assembly: *.assembly.yaml, sculpt, CAD and model parts with procedural PBR materials merged into one .glb; build with kiln assemble <file> -o out.glb [-scene out.scene.yaml]",
+		Notes: []string{
+			"Axes: +Y up, lengths m, angles rad. Paths are relative to this file.",
+			"Types: s string, b bool, i integer, n number, v3 [n,n,n]. ! required, =default, a|b choice. material also takes a preset name directly.",
+			scenemarina.ExprNote,
+		},
+		Root:  aroot,
+		Exprs: true,
+		Example: `version: 1
+name: hero
+materials:
+  armor: {preset: painted-metal, color: '#3b5998', edgeWear: 0.6}
+parts:
+  - {id: body, sculpt: body.sculpt.yaml}
+  - {id: helmet, cad: helmet.cad.yaml, attachTo: head, pos: [0, 0.1, 0], material: armor}
+`,
+	}
+}
+
+// SculptFormat returns the description of the *.sculpt.yaml format, read from the Go types ParseSculpt decodes.
+func SculptFormat() (*formspec.Format, error) {
+	scenemarina.SculptOnce.Do(buildFormats)
+	return scenemarina.InternalSculptFormat, scenemarina.FormatErr
+}
+
+// AssemblyFormat returns the description of the *.assembly.yaml format, read from the Go types ParseAssembly decodes.
+func AssemblyFormat() (*formspec.Format, error) {
+	scenemarina.SculptOnce.Do(buildFormats)
+	return scenemarina.InternalAssemblyFormat, scenemarina.FormatErr
+}

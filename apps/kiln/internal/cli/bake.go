@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // bakeCommand bakes deterministic CPU path-traced lightmaps and light probes beside a scene.
@@ -138,7 +139,7 @@ func defineBake(a *app, fsFlags *flag.FlagSet) func(args []string) error {
 		parsed, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: scenePath})
 		if err != nil {
 			// Run scene.Load to get kiln's standard schema/parse/lint diagnostics on failure.
-			_, ds, _ := scene.Load(scenePath, scene.LoadOptions{})
+			_, ds, _ := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 			doc.Diagnostics = ds
 			return a.finish(asJSON, &doc, &doc.result)
 		}

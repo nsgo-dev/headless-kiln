@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -171,7 +172,7 @@ func phullSanitizeName(s string) string {
 }
 
 // GeneratePhysicsHull generates game-engine physics colliders for all visible geometry in sc.
-func GeneratePhysicsHull(sc *scene.Scene, opts PhysicsHullOptions) (*PhysicsHullResult, error) {
+func GeneratePhysicsHull(sc *sceneclothedit1.Scene, opts PhysicsHullOptions) (*PhysicsHullResult, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("physics hull: scene has no built geometry")
 	}
@@ -272,7 +273,7 @@ func EncodePhysicsHullGLB(res *PhysicsHullResult) ([]byte, error) {
 	if res == nil || res.Built == nil || len(res.Built.Drawables) == 0 {
 		return nil, errors.New("physics hull glb: empty result")
 	}
-	return scene.EncodeGLBFull(res.Built, nil)
+	return sceneexportglb.EncodeGLBFull(res.Built, nil)
 }
 
 func phullNodePrefix(mode PhysicsHullMode) string {

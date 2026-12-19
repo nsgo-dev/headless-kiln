@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // DroneStyle identifies one of the 5 procedural flying UAV / drone archetypes.
@@ -92,21 +93,21 @@ func DefaultDroneOptions() DroneOptions {
 
 // DroneReport summarizes the generated procedural drone geometry and materials.
 type DroneReport struct {
-	Style       DroneStyle `json:"style"`
-	Span        float64    `json:"span"`
-	RotorAngle  float64    `json:"rotorAngle"`
-	Glow        bool       `json:"glow"`
-	Rotors      int        `json:"rotors"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file,omitempty"`
-	Bytes       int        `json:"bytes,omitempty"`
-	Meshes      int        `json:"meshes"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Materials   []string   `json:"materials"`
-	Bounds      scene.Box  `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Style       DroneStyle     `json:"style"`
+	Span        float64        `json:"span"`
+	RotorAngle  float64        `json:"rotorAngle"`
+	Glow        bool           `json:"glow"`
+	Rotors      int            `json:"rotors"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file,omitempty"`
+	Bytes       int            `json:"bytes,omitempty"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 // ParseDroneColor parses an sRGB #RRGGBB (or RRGGBB) hex string into linear RGB [0, 1].
@@ -371,7 +372,7 @@ func BuildMeshDrone(opts DroneOptions) (*scenemodel.Built, DroneReport, error) {
 		},
 	}
 
-	bounds := scene.Box{
+	bounds := scenecore4.Box{
 		Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 		Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 	}
@@ -479,7 +480,7 @@ func WriteMeshDroneGLB(path string, opts DroneOptions) (DroneReport, error) {
 	if err != nil {
 		return DroneReport{}, err
 	}
-	glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return DroneReport{}, fmt.Errorf("meshdrone: export GLB: %w", err)
 	}

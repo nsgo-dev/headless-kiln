@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // paramFlag is the repeatable -param name=value flag: values for a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file's top-level params, in the file's units.
@@ -115,8 +116,8 @@ func (v modelVars) args() []string {
 }
 
 // sceneVars are v for a sculpt or assembly file named on the command line.
-func (v modelVars) sceneVars() scene.Vars {
-	return scene.Vars{Params: v.params, Seed: v.seed.ptr()}
+func (v modelVars) sceneVars() scenecore3.Vars {
+	return scenecore3.Vars{Params: v.params, Seed: v.seed.ptr()}
 }
 
 // defineParam registers -param on fs.
@@ -178,6 +179,6 @@ func requireModelVars(v modelVars, path string) error {
 }
 
 // partOverrides are the params of the i-th part of the assembly at asmPath, whose content is raw.
-func partOverrides(asmPath string, raw []byte, i int, part scene.AssemblyPart) cadOverrides {
+func partOverrides(asmPath string, raw []byte, i int, part sceneassembly.AssemblyPart) cadOverrides {
 	return cadOverrides{values: part.Params, file: asmPath, field: fmt.Sprintf("parts[%d].params", i), raw: raw}
 }

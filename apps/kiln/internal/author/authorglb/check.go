@@ -23,7 +23,21 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneinspect"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepalette"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // CheckOptions configures Check and CheckFS.
@@ -41,7 +55,7 @@ type CheckOptions struct {
 	MinClearance      float64
 	MinWall           float64
 	ColliderTolerance float64
-	Budget            scene.BudgetOptions
+	Budget            sceneprop.BudgetOptions
 	// Palette is a .hex palette file every colour a CAD, sculpt or assembly file writes must be from, in place of the file's own palette key.
 	Palette string
 	// LightmapRes, when > 0, holds a model's meshes, or a scene's lightmap-static objects, in TEXCOORD_1 to a lightmap of that many texels per side (LightmapUVFindings), with MinGutterPx texels between charts.
@@ -172,17 +186,17 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 	}
 
 	// 2D scenes follow NSGo Game's 2D loader (matching kiln check on 2D scenes like examples/hop/hop.scene.yaml).
-	if scene.IsScene2DBytes(entryPath, data) {
+	if scenefbx.IsScene2DBytes(entryPath, data) {
 		var (
-			sc *scene.Scene
+			sc *sceneclothedit1.Scene
 			ds []diag.Diagnostic
 		)
 		if env.IsFS() {
-			sc, ds, err = scene.Load2DFS(env.RootFS(), entryPath)
+			sc, ds, err = scene2d.Load2DFS(env.RootFS(), entryPath)
 		} else {
-			sc, ds, err = scene.Load2D(entryPath)
+			sc, ds, err = scene2d.Load2D(entryPath)
 		}
-		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+		if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 			res.Dependencies = env.Tracker.List()
 			return res, err
 		}
@@ -211,12 +225,12 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 	}
 
 	// 3D scene check.
-	sc, ds, err := scene.LoadBytes(entryPath, data, scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(entryPath, data, scenecore2.LoadOptions{
 		Camera:  opts.Camera,
 		FS:      env.DirFS(authorbuild.DirOf(env, entryPath)),
 		Context: env.Ctx,
 	})
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		res.Dependencies = env.Tracker.List()
 		return res, err
 	}
@@ -252,17 +266,17 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 	}
 
 	if sc != nil && sc.Built != nil {
-		inspectOpts := scene.InspectOptions{Width: opts.Width, Height: opts.Height, ShadowRes: opts.ShadowRes}
+		inspectOpts := scenescatter.InspectOptions{Width: opts.Width, Height: opts.Height, ShadowRes: opts.ShadowRes}
 		if clip != nil {
 			_, sds := animimport.Sweep(clip, nil)
 			ds = append(ds, sds...)
 			clip.Pose(0)
 			inspectOpts.Camera, inspectOpts.CameraTrack = CutsceneCamera(clip, 0)
 		}
-		_, ids := scene.Inspect(sc, inspectOpts)
+		_, ids := sceneinspect.Inspect(sc, inspectOpts)
 		ds = append(ds, PoseFindings(ids, animFailed)...)
 		if opts.Budget.Active() {
-			ds = append(ds, scene.CheckBudget(sc, opts.Budget)...)
+			ds = append(ds, sceneprop.CheckBudget(sc, opts.Budget)...)
 		}
 		if opts.MinClearance > 0 || opts.MinWall > 0 {
 			loc := func(object string, _ cadcore.Vec3) (string, int, int) { return sc.Locate(object, "") }
@@ -288,7 +302,7 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind authorbuild.Kind, opts CheckOptions) (*CheckResult, error) {
 	res := &CheckResult{}
 	var (
-		sc            *scene.Scene
+		sc            *sceneclothedit1.Scene
 		ds            []diag.Diagnostic
 		loc           SpatialLocator
 		units         string
@@ -331,7 +345,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 			return res, rerr
 		}
 		var cs *CompiledSculpt
-		cs, ds, err = compileSculptForCheck(env, entryPath, raw, scene.Vars{Params: opts.Params, Seed: opts.Seed})
+		cs, ds, err = compileSculptForCheck(env, entryPath, raw, scenecore3.Vars{Params: opts.Params, Seed: opts.Seed})
 		if err != nil {
 			res.Dependencies = env.Tracker.List()
 			return res, err
@@ -343,7 +357,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 				if len(near) == 0 {
 					return "", 0, 0
 				}
-				line, col := scene.SculptFieldLine(cs.Raw, near[0].Path)
+				line, col := scenesculpt.SculptFieldLine(cs.Raw, near[0].Path)
 				return near[0].Path, line, col
 			}
 			buildFindings = func(cur []diag.Diagnostic) ([]diag.Diagnostic, error) {
@@ -353,7 +367,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 
 	case authorbuild.KindModel:
 		sc, ds, err = authorbuild.LoadRawModelWithEnv(env, entryPath)
-		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+		if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 			res.Dependencies = env.Tracker.List()
 			return res, err
 		}
@@ -373,8 +387,8 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 			res.Dependencies = env.Tracker.List()
 			return res, rerr
 		}
-		var doc *scene.AssemblyDoc
-		sc, doc, ds, err = loadAssemblyForCheck(env, entryPath, raw, scene.Vars{Params: opts.Params, Seed: opts.Seed})
+		var doc *sceneassembly.AssemblyDoc
+		sc, doc, ds, err = loadAssemblyForCheck(env, entryPath, raw, scenecore3.Vars{Params: opts.Params, Seed: opts.Seed})
 		if err != nil {
 			res.Dependencies = env.Tracker.List()
 			return res, err
@@ -430,7 +444,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 			case authorbuild.KindSculpt, authorbuild.KindAssembly:
 				// A sculpt or assembly ships as the .glb kiln sculpt or kiln assemble writes: decimated, baked and merged.
 				var bds []diag.Diagnostic
-				budgetSc, bds, err = shippedBudgetScene(env, kind, entryPath, scene.Vars{Params: opts.Params, Seed: opts.Seed}, ds)
+				budgetSc, bds, err = shippedBudgetScene(env, kind, entryPath, scenecore3.Vars{Params: opts.Params, Seed: opts.Seed}, ds)
 				if err != nil {
 					res.Dependencies = env.Tracker.List()
 					return res, err
@@ -438,7 +452,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 				ds = bds
 			}
 			if budgetSc != nil {
-				for _, d := range scene.CheckBudget(budgetSc, opts.Budget) {
+				for _, d := range sceneprop.CheckBudget(budgetSc, opts.Budget) {
 					d.File = entryPath
 					ds = append(ds, d)
 				}
@@ -471,7 +485,7 @@ func paletteFindings(env *authorbuild.SourceEnv, entryPath, palette string) ([]d
 	}
 	palPath := palette
 	if palPath == "" {
-		ref := scene.PaletteRef(raw)
+		ref := scenepalette.PaletteRef(raw)
 		if ref == "" {
 			return nil, nil
 		}
@@ -480,9 +494,9 @@ func paletteFindings(env *authorbuild.SourceEnv, entryPath, palette string) ([]d
 		}
 	}
 	palRaw, err := env.ReadFile(palPath)
-	var pal *scene.Palette
+	var pal *scenepalette.Palette
 	if err == nil {
-		pal, err = scene.ParsePalette(palPath, palRaw)
+		pal, err = scenepalette.ParsePalette(palPath, palRaw)
 	}
 	if err != nil {
 		if palette != "" {
@@ -491,14 +505,14 @@ func paletteFindings(env *authorbuild.SourceEnv, entryPath, palette string) ([]d
 		line, col := loaderr.FindField(raw, "palette")
 		return []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: entryPath, Line: line, Column: col, Field: "palette", Message: err.Error(), Fix: "point palette at a .hex file of RRGGBB lines, relative to this file"}}, nil
 	}
-	return scene.LintPalette(entryPath, raw, pal), nil
+	return scenepalette.LintPalette(entryPath, raw, pal), nil
 }
 
-func compileSculptForCheck(env *authorbuild.SourceEnv, srcPath string, raw []byte, vars scene.Vars) (*CompiledSculpt, []diag.Diagnostic, error) {
+func compileSculptForCheck(env *authorbuild.SourceEnv, srcPath string, raw []byte, vars scenecore3.Vars) (*CompiledSculpt, []diag.Diagnostic, error) {
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	sdoc, ds := scene.ParseSculptVars(srcPath, raw, vars)
+	sdoc, ds := sceneparams.ParseSculptVars(srcPath, raw, vars)
 	if diag.HasErrors(ds) {
 		return nil, ds, nil
 	}
@@ -508,21 +522,21 @@ func compileSculptForCheck(env *authorbuild.SourceEnv, srcPath string, raw []byt
 		stem = strings.TrimSuffix(stem, ".sculpt")
 		docCopy.Name = authorbuild.SanitizeAssetID(stem)
 	}
-	field, err := scene.CompileSculptCtx(env.Ctx, &docCopy, 0)
+	field, err := sceneclothedit2.CompileSculptCtx(env.Ctx, &docCopy, 0)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, ds, err
 		}
-		return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, nil
+		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(srcPath, raw, err)}, nil
 	}
 	cs := &CompiledSculpt{Field: field, Raw: raw}
 	if field.HasShells() {
-		var surf scene.SculptSurfaces
-		if cs.Scene, surf, err = scene.BuildSculptShellSceneCtx(env.Ctx, docCopy.Name, field, scene.SculptSurfaceOptions{}); err != nil {
+		var surf scenesculpt.SculptSurfaces
+		if cs.Scene, surf, err = scenefloristry.BuildSculptShellSceneCtx(env.Ctx, docCopy.Name, field, scenesculpt.SculptSurfaceOptions{}); err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, ds, err
 			}
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, nil
+			return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(srcPath, raw, err)}, nil
 		}
 		cs.Shells, cs.Extraction = surf.Shells, surf.Extraction
 	} else {
@@ -531,25 +545,25 @@ func compileSculptForCheck(env *authorbuild.SourceEnv, srcPath string, raw []byt
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, ds, err
 			}
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, nil
+			return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(srcPath, raw, err)}, nil
 		}
-		cs.Scene, cs.Extraction = scene.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}}), ext
+		cs.Scene, cs.Extraction = sceneclothedit2.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}}), ext
 	}
 	return cs, ds, nil
 }
 
-func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte, vars scene.Vars) (*scene.Scene, *scene.AssemblyDoc, []diag.Diagnostic, error) {
-	asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars)
+func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte, vars scenecore3.Vars) (*sceneclothedit1.Scene, *sceneassembly.AssemblyDoc, []diag.Diagnostic, error) {
+	asmDoc, ds := sceneassembly.ParseAssemblyVars(inPath, raw, vars)
 	if diag.HasErrors(ds) || asmDoc == nil {
 		return nil, nil, ds, nil
 	}
-	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+	loadedParts := make([]sceneassembly.LoadedAssemblyPart, 0, len(asmDoc.Parts))
 	for i, part := range asmDoc.Parts {
 		if err := env.Ctx.Err(); err != nil {
 			return nil, nil, ds, err
 		}
 		var (
-			sc     *scene.Scene
+			sc     *sceneclothedit1.Scene
 			pdiags []diag.Diagnostic
 			err    error
 		)
@@ -563,7 +577,7 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 			if rerr != nil {
 				return nil, nil, ds, fmt.Errorf("part %q: %w", part.ID, rerr)
 			}
-			cs, sds, serr := compileSculptForCheck(env, partPath, partRaw, scene.Vars{Params: part.Params, Seed: asmDoc.Seed, File: inPath, Field: fmt.Sprintf("parts[%d].params", i)})
+			cs, sds, serr := compileSculptForCheck(env, partPath, partRaw, scenecore3.Vars{Params: part.Params, Seed: asmDoc.Seed, File: inPath, Field: fmt.Sprintf("parts[%d].params", i)})
 			if serr != nil {
 				return nil, nil, ds, fmt.Errorf("part %q: %w", part.ID, serr)
 			}
@@ -588,7 +602,7 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 				return nil, nil, ds, fmt.Errorf("part %q: %w", part.ID, rerr)
 			}
 			sc, pdiags, err = authorbuild.LoadRawModelWithEnv(env, partPath)
-			if err != nil && errors.Is(err, scene.ErrNotBuilt) && diag.HasErrors(pdiags) {
+			if err != nil && errors.Is(err, scenecore2.ErrNotBuilt) && diag.HasErrors(pdiags) {
 				err = nil
 			}
 		}
@@ -610,9 +624,9 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 				d.Object = part.ID + "/" + d.Object
 			}
 		}
-		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
+		loadedParts = append(loadedParts, sceneassembly.LoadedAssemblyPart{Spec: part, Scene: sc})
 	}
-	mergedSc, _, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+	mergedSc, _, rds, err := sceneface.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
 	ds = append(ds, rds...)
 	if err != nil {
 		return nil, nil, ds, err
@@ -621,7 +635,7 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 	return mergedSc, asmDoc, ds, nil
 }
 
-func loadAnimWithEnv(env *authorbuild.SourceEnv, animPath string, sc *scene.Scene, opts animimport.Options) (*animimport.Clip, []diag.Diagnostic, error) {
+func loadAnimWithEnv(env *authorbuild.SourceEnv, animPath string, sc *sceneclothedit1.Scene, opts animimport.Options) (*animimport.Clip, []diag.Diagnostic, error) {
 	if env.IsFS() {
 		clean, err := env.ResolveConfined(animPath)
 		if err != nil {

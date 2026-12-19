@@ -10,7 +10,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 var preflightCommand = &command{
@@ -23,21 +25,21 @@ var preflightCommand = &command{
 type preflightResult struct {
 	result
 	Input string `json:"input"`
-	*scene.PreflightReport
+	*scenepreflight.PreflightReport
 }
 
 type preflightFixResult struct {
 	result
-	Input        string                 `json:"input"`
-	File         string                 `json:"file,omitempty"`
-	Bytes        int                    `json:"bytes,omitempty"`
-	Profile      scene.PreflightProfile `json:"profile"`
-	Passed       bool                   `json:"passed"`
-	Score        int                    `json:"score"`
-	Before       scene.PreflightReport  `json:"before"`
-	After        scene.PreflightReport  `json:"after"`
-	FixedChecks  []string               `json:"fixedChecks,omitempty"`
-	AppliedFixes []string               `json:"appliedFixes,omitempty"`
+	Input        string                          `json:"input"`
+	File         string                          `json:"file,omitempty"`
+	Bytes        int                             `json:"bytes,omitempty"`
+	Profile      scenepreflight.PreflightProfile `json:"profile"`
+	Passed       bool                            `json:"passed"`
+	Score        int                             `json:"score"`
+	Before       scenepreflight.PreflightReport  `json:"before"`
+	After        scenepreflight.PreflightReport  `json:"after"`
+	FixedChecks  []string                        `json:"fixedChecks,omitempty"`
+	AppliedFixes []string                        `json:"appliedFixes,omitempty"`
 }
 
 func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,7 +49,7 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&profileStr, "profile", string(scene.PreflightProfileNSGo), "target engine budget `profile`: "+scene.PlatformProfileNames())
+	fs.StringVar(&profileStr, "profile", string(scenepreflight.PreflightProfileNSGo), "target engine budget `profile`: "+scenepreflight.PlatformProfileNames())
 	fs.BoolVar(&fix, "fix", false, "repair auto-fixable issues (transforms, duplicate materials, skin weights, missing UV0) and write the fixed model to -o")
 	fs.StringVar(&out, "o", "", "output GLB `file` when -fix is set (default out/<name>-preflight.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -56,7 +58,7 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("preflight takes one model or scene file, got %d arguments", len(args))
 		}
-		profile, err := scene.ParsePreflightProfile(profileStr)
+		profile, err := scenepreflight.ParsePreflightProfile(profileStr)
 		if err != nil {
 			return usagef("-profile: %v", err)
 		}
@@ -81,7 +83,7 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			rep, err := scene.RunPreflight(sc.Built, profile)
+			rep, err := scenepreflight.RunPreflight(sc.Built, profile)
 			if err != nil {
 				return err
 			}
@@ -109,7 +111,7 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		fixRep, err := scene.PreflightFix(sc.Built, profile)
+		fixRep, err := scenepreflight.PreflightFix(sc.Built, profile)
 		if err != nil {
 			return err
 		}
@@ -124,12 +126,12 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		var modelAnims []scenemodel.GLBAnimation
 		if !transformsBaked {
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
 		}
-		glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return fmt.Errorf("preflight export: %w", err)
 		}
@@ -155,7 +157,7 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func printPreflightReport(a *app, rep scene.PreflightReport) {
+func printPreflightReport(a *app, rep scenepreflight.PreflightReport) {
 	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "CHECK\tSTATUS\tVALUE\tBUDGET\tFIXABLE\tMESSAGE")
 	for _, c := range rep.Checks {

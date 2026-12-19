@@ -10,14 +10,14 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestTrainCLIAllTypesAndThemesJSON(t *testing.T) {
 	dir := t.TempDir()
-	types := scene.TrainTypes()
-	themes := scene.TrainThemes()
-	cargos := scene.TrainCargoModes()
+	types := scenewaterbody.TrainTypes()
+	themes := scenewaterbody.TrainThemes()
+	cargos := scenewaterbody.TrainCargoModes()
 
 	for i, tType := range types {
 		theme := themes[i%len(themes)]
@@ -44,7 +44,7 @@ func TestTrainCLIAllTypesAndThemesJSON(t *testing.T) {
 		if !doc.OK || doc.Command != "train" || doc.Type != tType || doc.Theme != theme || doc.Cargo != cargo {
 			t.Fatalf("unexpected envelope for %s: %+v", tType, doc)
 		}
-		wantGauge := scene.DefaultTrainGaugeForType(tType)
+		wantGauge := scenewaterbody.DefaultTrainGaugeForType(tType)
 		if math.Abs(doc.Gauge-wantGauge) > 1e-4 {
 			t.Errorf("%s gauge = %.4f, want %.4f", tType, doc.Gauge, wantGauge)
 		}

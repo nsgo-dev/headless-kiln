@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -298,7 +298,7 @@ func TestManifoldGLBRoundTripAndDeterminism(t *testing.T) {
 		m.Indices[0], m.Indices[1], m.Indices[2],
 	)
 	b := mnfdTestWrapBuilt(m)
-	rawIn, _, err := scene.ExportGLB(b, nil)
+	rawIn, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB input: %v", err)
 	}

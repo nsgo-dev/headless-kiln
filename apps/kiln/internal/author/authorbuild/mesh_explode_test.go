@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mexpTestBoxMesh(center math3d.Vec3, half float32) render3d.Mesh {
@@ -371,7 +371,7 @@ func TestExplodeGLBDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "out1.glb")
 	out2 := filepath.Join(dir, "out2.glb")
 
-	glb, _, err := scene.ExportGLB(mexpTestTwoIslandBuilt(false), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mexpTestTwoIslandBuilt(false), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

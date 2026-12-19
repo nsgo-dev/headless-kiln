@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/navarea"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenenavmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 var navmeshCommand = &command{
@@ -27,18 +30,18 @@ var navmeshCommand = &command{
 
 type navmeshResult struct {
 	result
-	Input     string             `json:"input"`
-	Output    string             `json:"output,omitempty"`
-	GLB       string             `json:"glb,omitempty"`
-	Polys     int                `json:"polys"`
-	Vertices  int                `json:"vertices"`
-	Regions   int                `json:"regions"`
-	TotalArea float64            `json:"totalArea"`
-	Stats     scene.NavMeshStats `json:"stats"`
+	Input     string                    `json:"input"`
+	Output    string                    `json:"output,omitempty"`
+	GLB       string                    `json:"glb,omitempty"`
+	Polys     int                       `json:"polys"`
+	Vertices  int                       `json:"vertices"`
+	Regions   int                       `json:"regions"`
+	TotalArea float64                   `json:"totalArea"`
+	Stats     scenescatter.NavMeshStats `json:"stats"`
 	// Materials is each material's area, on a mesh built with areas.
-	Materials []navarea.Material `json:"materials,omitempty"`
-	Written   []string           `json:"written,omitempty"`
-	NavMesh   *scene.NavMeshData `json:"navmesh,omitempty"`
+	Materials []navarea.Material        `json:"materials,omitempty"`
+	Written   []string                  `json:"written,omitempty"`
+	NavMesh   *scenescatter.NavMeshData `json:"navmesh,omitempty"`
 }
 
 func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -61,10 +64,10 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&outPath, "o", "", "output navigation polygon and adjacency graph JSON `file`")
 	fs.StringVar(&glbPath, "glb", "", "export a translucent visual walkable NavMesh `.glb` lifted by 0.02 m")
-	fs.Float64Var(&maxSlope, "max-slope", scene.DefaultNavMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
-	fs.Float64Var(&agentHeight, "agent-height", scene.DefaultNavAgentHeight, "minimum vertical headroom clearance in `metres` (0 disables headroom raycasts)")
-	fs.Float64Var(&maxStep, "max-step", scene.DefaultNavMaxStep, "maximum vertical step height between adjacent walkable ledges in `metres`")
-	fs.Float64Var(&minArea, "min-area", scene.DefaultNavMinArea, "minimum connected walkable region area in `m2`; smaller islands are pruned")
+	fs.Float64Var(&maxSlope, "max-slope", scenescatter.DefaultNavMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
+	fs.Float64Var(&agentHeight, "agent-height", scenescatter.DefaultNavAgentHeight, "minimum vertical headroom clearance in `metres` (0 disables headroom raycasts)")
+	fs.Float64Var(&maxStep, "max-step", scenescatter.DefaultNavMaxStep, "maximum vertical step height between adjacent walkable ledges in `metres`")
+	fs.Float64Var(&minArea, "min-area", scenescatter.DefaultNavMinArea, "minimum connected walkable region area in `m2`; smaller islands are pruned")
 	fs.BoolVar(&noMerge, "no-merge", false, "keep raw walkable triangles instead of merging coplanar faces into convex polygons")
 	fs.Float64Var(&agentRadius, "agent-radius", 0, "erode the walkable area by the agent radius in `metres` away from walls, drops and unwalkable areas (0 keeps the boundary)")
 	fs.BoolVar(&areas, "areas", false, "tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost")
@@ -134,7 +137,7 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)
@@ -159,19 +162,19 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		opts := scene.NavMeshOptions{
+		opts := scenescatter.NavMeshOptions{
 			MaxSlopeDeg:      maxSlope,
 			AgentHeight:      agentHeight,
 			MaxStep:          maxStep,
 			MinArea:          minArea,
 			NoMerge:          noMerge,
-			MaxPolyVerts:     scene.DefaultNavMaxPolyVerts,
-			MergeMaxAngleDeg: scene.DefaultNavMergeMaxAngleDeg,
+			MaxPolyVerts:     scenescatter.DefaultNavMaxPolyVerts,
+			MergeMaxAngleDeg: scenescatter.DefaultNavMergeMaxAngleDeg,
 			AgentRadius:      agentRadius,
 		}
-		var nm *scene.NavMeshData
+		var nm *scenescatter.NavMeshData
 		if areas {
-			in, err := scene.NavMeshInputOf(sc)
+			in, err := sceneobject.NavMeshInputOf(sc)
 			if err != nil {
 				return err
 			}
@@ -180,10 +183,10 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("%v", err)
 			}
 			rep.Materials = mats
-			if nm, err = scene.BuildNavMeshAreas(in.Tris, tags, opts); err != nil {
+			if nm, err = sceneobject.BuildNavMeshAreas(in.Tris, tags, opts); err != nil {
 				return err
 			}
-		} else if nm, err = scene.BuildNavMesh(sc, opts); err != nil {
+		} else if nm, err = sceneobject.BuildNavMesh(sc, opts); err != nil {
 			return err
 		}
 
@@ -201,7 +204,7 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if glbPath != "" {
-			glbBytes, err := scene.EncodeNavMeshGLB(nm, scene.DefaultNavVisualLift)
+			glbBytes, err := scenenavmesh.EncodeNavMeshGLB(nm, scenescatter.DefaultNavVisualLift)
 			if err != nil {
 				return err
 			}

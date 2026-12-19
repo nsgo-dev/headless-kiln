@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // dpntTestPlane is a y=0 plane over [-1, 1]^2 with segs x segs quads. Its UVs put vertex (i, j) on the centre of texel (i*step, j*step) of a size-texel map, with step = (size-1)/segs, so image and vertex bakes sample the same points.
@@ -89,7 +89,7 @@ func dpntTestRollingBrushGLB(t *testing.T, radius float32) *scenemodel.Built {
 		}},
 	}}
 	path := filepath.Join(t.TempDir(), "wheel.glb")
-	data, err := scene.EncodeGLBFull(b, anims)
+	data, err := sceneexportglb.EncodeGLBFull(b, anims)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestDynPaintDeterministic(t *testing.T) {
 			t.Fatal(err)
 		}
 		if format == DynPaintVertex {
-			data, _, err := scene.ExportGLB(canvas, nil)
+			data, _, err := sceneexportglb.ExportGLB(canvas, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

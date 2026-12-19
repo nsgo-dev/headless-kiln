@@ -14,8 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func writeMultiSlotTestGLB(t *testing.T, dir string) string {
@@ -90,7 +90,7 @@ func writeMultiSlotTestGLB(t *testing.T, dir string) string {
 		Materials: 2,
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB fixture: %v", err)
 	}
@@ -167,12 +167,12 @@ func TestMatLibApplySlotAndOverrides(t *testing.T) {
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("reload applied GLB: err=%v ds=%v", err, ds)
 	}
-	list := scene.ListMaterials(sc.Built)
+	list := scenelod.ListMaterials(sc.Built)
 	if len(list.Slots) != 2 {
 		t.Fatalf("expected 2 slots in output GLB, got %d", len(list.Slots))
 	}
 
-	byName := map[string]scene.MaterialSlotInfo{}
+	byName := map[string]scenelod.MaterialSlotInfo{}
 	for _, s := range list.Slots {
 		byName[s.Name] = s
 	}
@@ -227,7 +227,7 @@ func TestMatLibSwatchValidAndDeterministic(t *testing.T) {
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("reload swatch GLB: %v", err)
 	}
-	list := scene.ListMaterials(sc.Built)
+	list := scenelod.ListMaterials(sc.Built)
 	if len(list.Slots) != 1 || list.Slots[0].AlphaMode != "blend" {
 		t.Fatalf("unexpected swatch material slots: %+v", list.Slots)
 	}

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 func TestFortressCLIFullAndJSON(t *testing.T) {
@@ -57,8 +57,8 @@ func TestFortressCLIFullAndJSON(t *testing.T) {
 
 func TestFortressCLIAllPiecesAndThemes(t *testing.T) {
 	dir := t.TempDir()
-	themes := scene.FortressThemes()
-	for i, piece := range scene.FortressPieces() {
+	themes := sceneperf.FortressThemes()
+	for i, piece := range sceneperf.FortressPieces() {
 		theme := themes[i%len(themes)]
 		out := filepath.Join(dir, piece+".glb")
 		var stdout, stderr bytes.Buffer

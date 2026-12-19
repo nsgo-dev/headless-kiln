@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mtblAssertMeshIntegrity(t *testing.T, built *scenemodel.Built, label string) {
@@ -262,11 +262,11 @@ func TestMeshTableDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build 2: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("export 1: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("export 2: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestMeshTableDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build 3: %v", err)
 	}
-	glb3, _, err := scene.ExportGLB(b3, nil)
+	glb3, _, err := sceneexportglb.ExportGLB(b3, nil)
 	if err != nil {
 		t.Fatalf("export 3: %v", err)
 	}

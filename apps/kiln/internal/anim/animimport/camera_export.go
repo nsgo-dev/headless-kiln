@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -87,7 +88,7 @@ type CameraOptions struct {
 }
 
 // SampleCameras samples each camera track of the cutscene on its own at the times SampleGLTFAnimation samples the clip at fps, for an .fbx or USD export to write as animated cameras. Each track plays alone, the other camera tracks left out, so every camera keeps its own pose rather than the view the latest track holds; before its first clip starts it holds the pose it starts with. The lens comes from the field of view the track gives: the gate is the track's sensor (that of its first clip with a focal length, else 36 × 24 mm) fitted to the frame as NSGo Game fits it, and the focal length is the one that gives the field of view on that gate, so the two agree. Focus is on CameraOptions.FocusTarget, else the sidecar's focus target, else the point the active clip looks at; a camera with none has no focus. It returns the cameras and, for orthographic tracks, which it leaves out, what was dropped.
-func (c *Clip) SampleCameras(fps int, o CameraOptions) ([]scene.ExportCamera, []string, error) {
+func (c *Clip) SampleCameras(fps int, o CameraOptions) ([]scenecore.ExportCamera, []string, error) {
 	if c == nil || c.newPlayer == nil || c.sc == nil || c.sc.Built == nil {
 		return nil, nil, errors.New("anim: clip is not bound to a built scene")
 	}
@@ -95,7 +96,7 @@ func (c *Clip) SampleCameras(fps int, o CameraOptions) ([]scene.ExportCamera, []
 		return nil, nil, fmt.Errorf("anim: fps must be between %d and %d, got %d", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS, fps)
 	}
 	times, durs := sampleSchedule(c.Length(), fps)
-	var cams []scene.ExportCamera
+	var cams []scenecore.ExportCamera
 	var dropped []string
 	for ti, tr := range c.Cutscene.Tracks {
 		if tr.Kind != cutscene.TrackCamera || len(tr.Clips) == 0 {
@@ -128,7 +129,7 @@ func (c *Clip) SampleCameras(fps int, o CameraOptions) ([]scene.ExportCamera, []
 }
 
 // sampleCamera plays camera track ti alone at durs; ok is false when the track's camera is orthographic.
-func (c *Clip) sampleCamera(ti int, times []float32, durs []time.Duration, focusNode *scene3d.Node) (scene.ExportCamera, bool, error) {
+func (c *Clip) sampleCamera(ti int, times []float32, durs []time.Duration, focusNode *scene3d.Node) (scenecore.ExportCamera, bool, error) {
 	tr := c.Cutscene.Tracks[ti]
 	alone := c.played
 	alone.Tracks = nil
@@ -139,12 +140,12 @@ func (c *Clip) sampleCamera(ti int, times []float32, durs []time.Duration, focus
 	}
 	p, err := c.newPlayer(alone)
 	if err != nil {
-		return scene.ExportCamera{}, false, fmt.Errorf("camera %s: %w", trackLabel(tr, ti), err)
+		return scenecore.ExportCamera{}, false, fmt.Errorf("camera %s: %w", trackLabel(tr, ti), err)
 	}
 	defer p.Reset()
 	first := time.Duration(tr.Clips[0].Start)
 	sw, sh, fit := trackSensor(tr)
-	out := scene.ExportCamera{Times: times, Keys: make([]scene.CameraKey, len(durs))}
+	out := scenecore.ExportCamera{Times: times, Keys: make([]scenecore.CameraKey, len(durs))}
 	focused := make([]bool, len(durs))
 	var prev math3d.Quat
 	for s, d := range durs {
@@ -153,7 +154,7 @@ func (c *Clip) sampleCamera(ti int, times []float32, durs []time.Duration, focus
 		cam, _ := p.Camera3D()
 		pr := cam.Projection
 		if pr.Kind != scene3d.ProjectionPerspective {
-			return scene.ExportCamera{}, false, nil
+			return scenecore.ExportCamera{}, false, nil
 		}
 		if s == 0 {
 			out.FilmWidth, out.FilmHeight = filmGate(sw, sh, fit, float64(pr.Aspect))
@@ -163,8 +164,8 @@ func (c *Clip) sampleCamera(ti int, times []float32, durs []time.Duration, focus
 			q = math3d.Quat{X: -q.X, Y: -q.Y, Z: -q.Z, W: -q.W}
 		}
 		prev = q
-		k := scene.CameraKey{Pos: cam.Pos, Rot: q, FOVY: float64(pr.FOVY), Near: float64(pr.Near), Far: float64(pr.Far)}
-		k.FocalLength = scene.FocalLengthFor(k.FOVY, out.FilmHeight)
+		k := scenecore.CameraKey{Pos: cam.Pos, Rot: q, FOVY: float64(pr.FOVY), Near: float64(pr.Near), Far: float64(pr.Far)}
+		k.FocalLength = sceneexportcamera.FocalLengthFor(k.FOVY, out.FilmHeight)
 		var point math3d.Vec3
 		ok := false
 		if focusNode != nil {

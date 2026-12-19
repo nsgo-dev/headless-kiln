@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // makeNLATestDoc builds a minimal rigged humanoid gltf.Document with two animations ("base" and "over"), clip events and a morph target mesh.
@@ -97,7 +98,7 @@ func makeNLATestDoc(t *testing.T) *gltf.Document {
 			Stride:        3,
 		}
 	}
-	eventExtras := func(evs ...scene.GLBClipEvent) json.RawMessage {
+	eventExtras := func(evs ...scenecore2.GLBClipEvent) json.RawMessage {
 		b, err := json.Marshal(map[string]any{"events": evs})
 		if err != nil {
 			t.Fatal(err)
@@ -112,7 +113,7 @@ func makeNLATestDoc(t *testing.T) *gltf.Document {
 	baseAnim := gltf.Animation{
 		Name:     "base",
 		Duration: 1.0,
-		Extras:   eventExtras(scene.GLBClipEvent{Time: 0.25, Name: "step_l"}),
+		Extras:   eventExtras(scenecore2.GLBClipEvent{Time: 0.25, Name: "step_l"}),
 		Channels: []gltf.AnimationChannel{
 			posChan(0, []float32{0, 1}, []math3d.Vec3{{X: 0, Y: 1, Z: 0}, {X: 1, Y: 1, Z: 0}}),
 			rotChan(1, []float32{0, 1}, []math3d.Quat{qBaseSpine, qBaseSpine}),
@@ -137,7 +138,7 @@ func makeNLATestDoc(t *testing.T) *gltf.Document {
 	overAnim := gltf.Animation{
 		Name:     "over",
 		Duration: 0.5,
-		Extras:   eventExtras(scene.GLBClipEvent{Time: 0.2, Name: "hit"}),
+		Extras:   eventExtras(scenecore2.GLBClipEvent{Time: 0.2, Name: "hit"}),
 		Channels: []gltf.AnimationChannel{
 			rotChan(1, []float32{0, 0.5}, []math3d.Quat{qOverSpine0, qOverSpine1}),
 			rotChan(5, []float32{0, 0.5}, []math3d.Quat{qOverArm0, qOverArm1}),
@@ -161,7 +162,7 @@ func makeNLATestDoc(t *testing.T) *gltf.Document {
 	}
 }
 
-func assertHemisphereContinuity(t *testing.T, an scene.GLBNodeAnimation) {
+func assertHemisphereContinuity(t *testing.T, an scenecore4.GLBNodeAnimation) {
 	t.Helper()
 	for _, ch := range an.Channels {
 		if ch.Path != "rotation" {
@@ -178,13 +179,13 @@ func assertHemisphereContinuity(t *testing.T, an scene.GLBNodeAnimation) {
 	}
 }
 
-func findChannel(an scene.GLBNodeAnimation, node int, path string) (scene.GLBNodeChannel, bool) {
+func findChannel(an scenecore4.GLBNodeAnimation, node int, path string) (scenecore2.GLBNodeChannel, bool) {
 	for _, ch := range an.Channels {
 		if ch.Node == node && ch.Path == path {
 			return ch, true
 		}
 	}
-	return scene.GLBNodeChannel{}, false
+	return scenecore2.GLBNodeChannel{}, false
 }
 
 func quatAngleDeg(a, b math3d.Quat) float64 {

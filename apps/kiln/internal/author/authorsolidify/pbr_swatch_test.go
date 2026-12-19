@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func swatMakeTrianglePart(offsetX float32, meshID, matID uint32, mat scenemodel.Material) scenemodel.Part {
@@ -132,7 +132,7 @@ func swatDecodeDocImage(t *testing.T, doc *gltf.Document, ref *gltf.TextureRef) 
 
 func TestSwatchMultiMaterialCollapseAndTextures(t *testing.T) {
 	built, mats := swatBuildFourMaterialScene()
-	inGLB, _, err := scene.ExportGLB(built, nil)
+	inGLB, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB input: %v", err)
 	}
@@ -327,7 +327,7 @@ func TestSwatchPreservesAlphaBlendAndPackPBROff(t *testing.T) {
 		t.Fatalf("texture = %dx%d, want 8x8", rep.TextureWidth, rep.TextureHeight)
 	}
 
-	outGLB, _, err := scene.ExportGLB(baked, nil)
+	outGLB, _, err := sceneexportglb.ExportGLB(baked, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -351,7 +351,7 @@ func TestSwatchPreservesAlphaBlendAndPackPBROff(t *testing.T) {
 
 func TestSwatchDeterminism(t *testing.T) {
 	built, _ := swatBuildFourMaterialScene()
-	inGLB, _, err := scene.ExportGLB(built, nil)
+	inGLB, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB input: %v", err)
 	}

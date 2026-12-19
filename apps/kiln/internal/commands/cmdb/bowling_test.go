@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebowlinggen"
 )
 
 func TestBowlingCLISingleJSONAndScene(t *testing.T) {
@@ -65,8 +65,8 @@ func TestBowlingCLISingleJSONAndScene(t *testing.T) {
 
 func TestBowlingCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BowlingStyles()
-	for i, preset := range scene.BowlingTypes() {
+	styles := scenebowlinggen.BowlingStyles()
+	for i, preset := range scenebowlinggen.BowlingTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

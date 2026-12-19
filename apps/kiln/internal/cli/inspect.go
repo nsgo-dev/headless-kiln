@@ -25,7 +25,19 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneinspect"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenerig"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
 )
 
 // inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.
@@ -47,26 +59,26 @@ var checkCommand = &command{
 // inspectResult is the JSON document kiln inspect -json writes.
 type inspectResult struct {
 	result
-	Scene     inspectScene        `json:"scene"`
-	Camera    *scene.CameraInfo   `json:"camera,omitempty"`
-	Nodes     []scene.NodeInfo    `json:"nodes,omitempty"`
-	Lights    []scene.LightInfo   `json:"lights"`
-	Islands   []scene.Island      `json:"islands"`
-	Lightmaps *scene.LightmapInfo `json:"lightmaps,omitempty"`
+	Scene     inspectScene               `json:"scene"`
+	Camera    *scenescatter.CameraInfo   `json:"camera,omitempty"`
+	Nodes     []scenescatter.NodeInfo    `json:"nodes,omitempty"`
+	Lights    []scenescatter.LightInfo   `json:"lights"`
+	Islands   []scenescatter.Island      `json:"islands"`
+	Lightmaps *scenescatter.LightmapInfo `json:"lightmaps,omitempty"`
 	// Variants are a .glb or .gltf model's KHR_materials_variants, which kiln render -variant draws.
 	Variants []authorbuild.MaterialVariantInfo `json:"variants,omitempty"`
 	// Skins has one record per skin of the scene, glTF and envelope alike; present with -skins.
-	Skins []scene.SkinInfo `json:"skins,omitempty"`
+	Skins []scenecore6.SkinInfo `json:"skins,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
 	Animation *animimport.Analysis `json:"animation,omitempty"`
 	// Tracks holds, for each -track id, its world position at every frame: tracks[id][n-1] is frame n.
-	Tracks     map[string][]scene.Vec        `json:"tracks,omitempty"`
-	TrackStats map[string]trackStatsInfo     `json:"trackStats,omitempty"`
-	Picks      []scene.PickResult            `json:"picks,omitempty"`
-	Measure    *scene.MeasureResult          `json:"measure,omitempty"`
-	Topology   map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	Contacts   *contactsInfo                 `json:"contacts,omitempty"`
-	Section    *sectionInfo                  `json:"section,omitempty"`
+	Tracks     map[string][]scenecore2.Vec           `json:"tracks,omitempty"`
+	TrackStats map[string]trackStatsInfo             `json:"trackStats,omitempty"`
+	Picks      []scenecore5.PickResult               `json:"picks,omitempty"`
+	Measure    *scenecore5.MeasureResult             `json:"measure,omitempty"`
+	Topology   map[string]scenetopology.TopologyInfo `json:"topology,omitempty"`
+	Contacts   *contactsInfo                         `json:"contacts,omitempty"`
+	Section    *sectionInfo                          `json:"section,omitempty"`
 	// Thickness is each object's wall thickness, keyed by object id; present with -thickness.
 	Thickness map[string]wallInfo `json:"thickness,omitempty"`
 	// Print is the model's 3D printability against a process; present with -print.
@@ -78,15 +90,15 @@ type inspectResult struct {
 
 // trackStatsInfo summarises displacement, root motion and peak velocity over a -track object's path.
 type trackStatsInfo struct {
-	StartPos       scene.Vec `json:"startPos"`
-	EndPos         scene.Vec `json:"endPos"`
-	NetDelta       scene.Vec `json:"netDelta"`
-	PlanarDistance float64   `json:"planarDistance"`
-	LoopGap        float64   `json:"loopGap"`
-	TotalDistance  float64   `json:"totalDistance"`
-	MaxStep        float64   `json:"maxStep"`
-	MaxSpeed       float64   `json:"maxSpeed"`
-	PeakFrame      int       `json:"peakFrame,omitempty"`
+	StartPos       scenecore2.Vec `json:"startPos"`
+	EndPos         scenecore2.Vec `json:"endPos"`
+	NetDelta       scenecore2.Vec `json:"netDelta"`
+	PlanarDistance float64        `json:"planarDistance"`
+	LoopGap        float64        `json:"loopGap"`
+	TotalDistance  float64        `json:"totalDistance"`
+	MaxStep        float64        `json:"maxStep"`
+	MaxSpeed       float64        `json:"maxSpeed"`
+	PeakFrame      int            `json:"peakFrame,omitempty"`
 }
 
 // inspectScene says what was inspected and at which pose, with the scene's size.
@@ -94,13 +106,13 @@ type inspectScene struct {
 	File string `json:"file"`
 	Anim string `json:"anim,omitempty"`
 	// Time is the pose time in seconds; Frame is the 1-based frame it came from when -frame was given.
-	Time        float64       `json:"time"`
-	Frame       int           `json:"frame,omitempty"`
-	GOARCH      string        `json:"goarch"`
-	Counts      *scene.Counts `json:"counts,omitempty"`
-	WorldBounds *scene.Box    `json:"worldBounds,omitempty"`
+	Time        float64              `json:"time"`
+	Frame       int                  `json:"frame,omitempty"`
+	GOARCH      string               `json:"goarch"`
+	Counts      *scenescatter.Counts `json:"counts,omitempty"`
+	WorldBounds *scenecore4.Box      `json:"worldBounds,omitempty"`
 	// Asset is what check -budget measures: the visible parts, of the .glb a model file builds.
-	Asset *scene.AssetStats `json:"asset,omitempty"`
+	Asset *scenecore4.AssetStats `json:"asset,omitempty"`
 }
 
 // inspectRender is what kiln inspect -render measured on one rendered frame.
@@ -177,7 +189,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := requireModelVars(sf.vars, args[0]); err != nil {
 			return err
 		}
-		if scene.IsScene2DFile(args[0]) {
+		if scenefbx.IsScene2DFile(args[0]) {
 			return inspect2D(a, fs, c, doRender, track, args[0])
 		}
 		plane, err := sf.validate()
@@ -207,7 +219,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		view = strings.ToLower(strings.TrimSpace(view))
 		if view != "" {
-			if !scene.ValidView(view) {
+			if !scenecore6.ValidView(view) {
 				return usagef("-view must be front, back, right, left, top, bottom or iso, got %q", view)
 			}
 			if c.camera != "" {
@@ -266,7 +278,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc := inspectResult{
 			result: result{Version: jsonVersion, Command: "inspect", BuildCache: in.buildCache, Diagnostics: in.ds},
 			Scene:  inspectScene{File: scenePath, Anim: c.anim, Time: c.t, GOARCH: runtime.GOARCH},
-			Lights: []scene.LightInfo{}, Islands: []scene.Island{},
+			Lights: []scenescatter.LightInfo{}, Islands: []scenescatter.Island{},
 		}
 		if in.sc.Built == nil {
 			return a.finishReport(c.json, &doc, &doc.result, nil)
@@ -279,12 +291,12 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
-		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow, Nodes: nodes}
+		opts := scenescatter.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow, Nodes: nodes}
 		var t time.Duration
 		if in.clip != nil {
 			if t, err = c.poseTime(in.clip); err != nil {
@@ -311,9 +323,9 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		}
-		rep, ids := scene.Inspect(in.sc, opts)
+		rep, ids := sceneinspect.Inspect(in.sc, opts)
 		doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
-		doc.Scene.Counts, doc.Scene.WorldBounds, doc.Scene.Asset = &rep.Counts, rep.WorldBounds, scene.MeasureAsset(in.sc)
+		doc.Scene.Counts, doc.Scene.WorldBounds, doc.Scene.Asset = &rep.Counts, rep.WorldBounds, sceneprop.MeasureAsset(in.sc)
 		doc.Camera, doc.Nodes, doc.Lights, doc.Islands, doc.Lightmaps = rep.Camera, rep.Nodes, rep.Lights, rep.Islands, rep.Lightmaps
 		if len(pickPts) > 0 {
 			cam := opts.Camera
@@ -323,14 +335,14 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			if cam == nil {
 				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
 			} else {
-				doc.Picks = scene.PickPixels(in.sc, cam, c.size.W, c.size.H, pickPts)
+				doc.Picks = scenetemple.PickPixels(in.sc, cam, c.size.W, c.size.H, pickPts)
 			}
 		}
 		if err := runSpatialInspect(&doc, in.sc, sf, plane, measureA, measureB); err != nil {
 			return err
 		}
 		if topology {
-			doc.Topology = scene.AnalyzeTopology(in.sc)
+			doc.Topology = sceneclothedit2.AnalyzeTopology(in.sc)
 		}
 		if ps != nil {
 			run, err := runPrint(in.sc, ps)
@@ -343,7 +355,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Features = featuresOf(in.sc, "m", 1)
 		}
 		if skins {
-			doc.Skins = scene.Skins(in.sc)
+			doc.Skins = scenerig.Skins(in.sc)
 		}
 		if doRender && rep.Camera != nil {
 			if err := renderOnce(&doc, in, c, opts.Camera, scenePath, t); err != nil {
@@ -397,7 +409,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, false, false)
 	var (
 		budgetPreset string
-		limits       scene.BudgetOptions
+		limits       sceneprop.BudgetOptions
 	)
 	fs.StringVar(&budgetPreset, "budget", "", "game-asset budget `preset`: mobile (5k tris, 10k verts, 2 mats, 8 draw calls, 64 bones, 1024 texels, 4 MiB textures), desktop (30k, 60k, 8, 32, 128, 2048, 32 MiB) or hero (100k, 200k, 16, 64, 256, 4096, 128 MiB); each also requires UVs and checks -pbr-ranges")
 	fs.IntVar(&limits.MaxTriangles, "max-tris", 0, "fail if visible triangle count exceeds `N` (overrides -budget)")
@@ -432,7 +444,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if animPlatform != "" && animGround != "" {
 			return usagef("choose either -anim-platform or -anim-ground")
 		}
-		if (animGround != "" || animPlatform != "") && (!animContacts || c.anim == "" || isModelFile(path) || scene.IsScene2DFile(path) || animclipedit.IsGraphFile(path)) {
+		if (animGround != "" || animPlatform != "") && (!animContacts || c.anim == "" || isModelFile(path) || scenefbx.IsScene2DFile(path) || animclipedit.IsGraphFile(path)) {
 			return usagef("-anim-ground or -anim-platform needs a 3D scene, -anim and -anim-contacts")
 		}
 		if err := requireModelVars(sf.vars, path); err != nil {
@@ -445,7 +457,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if sf.palette != "" && !isCADFile(path) && !isSculptFile(path) && !isAssemblyFile(path) {
 			return usagef("-palette checks the colours of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file, and %s is not one; check a *.texture.yaml with kiln texture -palette", path)
 		}
-		if scene.IsScene2DFile(path) {
+		if scenefbx.IsScene2DFile(path) {
 			return check2D(a, fs, c, path)
 		}
 		if animclipedit.IsGraphFile(path) {
@@ -467,10 +479,10 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if limits.Invalid() {
 			return usagef("budget limits (-max-tris, -max-verts, -max-materials, -max-draw-calls, -max-bones, -max-texture-size, -max-texture-mb, -max-texel-spread) must be non-negative")
 		}
-		var bOpts scene.BudgetOptions
+		var bOpts sceneprop.BudgetOptions
 		if strings.TrimSpace(budgetPreset) != "" {
 			var berr error
-			bOpts, berr = scene.BudgetPreset(strings.ToLower(strings.TrimSpace(budgetPreset)))
+			bOpts, berr = sceneprop.BudgetPreset(strings.ToLower(strings.TrimSpace(budgetPreset)))
 			if berr != nil {
 				return usagef("-budget: %v", berr)
 			}
@@ -529,7 +541,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc := checkResult{result: result{Version: jsonVersion, Command: "check", BuildCache: in.buildCache, Diagnostics: in.ds}, Scene: scenePath, Anim: c.anim}
 		if in.sc.Built != nil {
-			opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow}
+			opts := scenescatter.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow}
 			if in.clip != nil {
 				_, sds := animimport.Sweep(in.clip, nil)
 				doc.Diagnostics = append(doc.Diagnostics, sds...)
@@ -545,10 +557,10 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				in.clip.Pose(0)
 				opts.Camera, opts.CameraTrack = cutsceneCamera(in.clip, 0)
 			}
-			_, ids := scene.Inspect(in.sc, opts)
+			_, ids := sceneinspect.Inspect(in.sc, opts)
 			doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 			if bOpts.Active() {
-				doc.Diagnostics = append(doc.Diagnostics, scene.CheckBudget(in.sc, bOpts)...)
+				doc.Diagnostics = append(doc.Diagnostics, sceneprop.CheckBudget(in.sc, bOpts)...)
 			}
 			ds, info, err := modelFindings(scenePath, in.sc, sceneLocator(in.sc), sf, ps)
 			if err != nil {
@@ -594,7 +606,7 @@ func (g lightmapGate) validate(fs *flag.FlagSet) error {
 }
 
 // findings holds sc to the lightmap gate: a scene's lightmap-static objects, placed on their lines, or every mesh of a model.
-func (g lightmapGate) findings(path string, sc *scene.Scene, isScene bool) []diag.Diagnostic {
+func (g lightmapGate) findings(path string, sc *sceneclothedit1.Scene, isScene bool) []diag.Diagnostic {
 	if g.res == 0 || sc == nil {
 		return nil
 	}
@@ -741,13 +753,13 @@ func parseIDs(s string) ([]string, error) {
 }
 
 // roundTracks rounds every tracked position to 4 decimals, as every float of the inspect report is.
-func roundTracks(tracks map[string][][3]float32) map[string][]scene.Vec {
+func roundTracks(tracks map[string][][3]float32) map[string][]scenecore2.Vec {
 	if len(tracks) == 0 {
 		return nil
 	}
-	out := make(map[string][]scene.Vec, len(tracks))
+	out := make(map[string][]scenecore2.Vec, len(tracks))
 	for id, pts := range tracks {
-		v := make([]scene.Vec, len(pts))
+		v := make([]scenecore2.Vec, len(pts))
 		for i, p := range pts {
 			for k := range p {
 				v[i][k] = round4(p[k])
@@ -766,7 +778,7 @@ func round4(v float32) float64 {
 	return r
 }
 
-func fmtVec(v scene.Vec) string {
+func fmtVec(v scenecore2.Vec) string {
 	return fmt.Sprintf("[%g, %g, %g]", v[0], v[1], v[2])
 }
 
@@ -853,14 +865,14 @@ func computeTrackStats(tracks map[string][][3]float32, fps int, loop bool) map[s
 				peakFrame = 1
 			}
 		}
-		var startV, endV, netV scene.Vec
+		var startV, endV, netV scenecore2.Vec
 		var planar, loopGap float64
 		if len(pts) > 0 {
 			p0, pN := pts[0], pts[len(pts)-1]
-			startV = scene.Vec{round4(p0[0]), round4(p0[1]), round4(p0[2])}
-			endV = scene.Vec{round4(pN[0]), round4(pN[1]), round4(pN[2])}
+			startV = scenecore2.Vec{round4(p0[0]), round4(p0[1]), round4(p0[2])}
+			endV = scenecore2.Vec{round4(pN[0]), round4(pN[1]), round4(pN[2])}
 			dx, dy, dz := float64(pN[0]-p0[0]), float64(pN[1]-p0[1]), float64(pN[2]-p0[2])
-			netV = scene.Vec{round4(float32(dx)), round4(float32(dy)), round4(float32(dz))}
+			netV = scenecore2.Vec{round4(float32(dx)), round4(float32(dy)), round4(float32(dz))}
 			planar = math.Hypot(dx, dz)
 			loopGap = math.Sqrt(dx*dx + dy*dy + dz*dz)
 		}

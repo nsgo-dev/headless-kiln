@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // meshdroneCommand generates procedural sci-fi and modern flying UAVs and drones
@@ -23,21 +23,21 @@ var MeshdroneCommand = &clikit.Command{
 
 type mdrnResult struct {
 	clikit.Result
-	Style       string    `json:"style"`
-	Span        float64   `json:"span"`
-	RotorAngle  float64   `json:"rotorAngle"`
-	Glow        bool      `json:"glow"`
-	Rotors      int       `json:"rotors"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Style       string         `json:"style"`
+	Span        float64        `json:"span"`
+	RotorAngle  float64        `json:"rotorAngle"`
+	Glow        bool           `json:"glow"`
+	Rotors      int            `json:"rotors"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {

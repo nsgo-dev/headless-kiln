@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // harborCommand generates procedural coastal lighthouse, cliff beacon, and maritime navigation assets.
@@ -23,23 +25,23 @@ var HarborCommand = &clikit.Command{
 
 type hrbrResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func hrbrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -55,16 +57,16 @@ func hrbrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultHarborType,
-		fmt.Sprintf("harbor `preset`: %s", strings.Join(scene.HarborTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultHarborStyle,
-		fmt.Sprintf("coastal material `style`: %s", strings.Join(scene.HarborStyles(), ", ")))
+	fs.StringVar(&assetType, "type", sceneprop.DefaultHarborType,
+		fmt.Sprintf("harbor `preset`: %s", strings.Join(sceneprop.HarborTypes(), ", ")))
+	fs.StringVar(&style, "style", sceneprop.DefaultHarborStyle,
+		fmt.Sprintf("coastal material `style`: %s", strings.Join(sceneprop.HarborStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion NSGo Game v4 `.scene.yaml` path with coastal lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultHarborSeed,
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultHarborSeed,
 		"deterministic RNG `seed` for procedural coastal variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -92,7 +94,7 @@ func hrbrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.HarborOptions{
+		opts := sceneprop.HarborOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -100,11 +102,11 @@ func hrbrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, report, err := scene.BuildHarbor(opts)
+		built, report, err := sceneprop.BuildHarbor(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expReport, err := scene.ExportGLB(built, nil)
+		glbBytes, expReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -124,7 +126,7 @@ func hrbrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildHarborSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := sceneprop.BuildHarborSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

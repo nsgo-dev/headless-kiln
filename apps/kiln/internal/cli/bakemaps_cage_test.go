@@ -11,8 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeTestBoxGLB(t *testing.T, path, name string, half float32, baseColor math3d.Vec4) {
@@ -59,7 +58,7 @@ func writeTestBoxGLB(t *testing.T, path, name string, half float32, baseColor ma
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(%s): %v", path, err)
 	}

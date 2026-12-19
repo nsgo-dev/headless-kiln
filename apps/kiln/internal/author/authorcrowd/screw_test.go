@@ -7,7 +7,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func assertValidScrewMesh(t *testing.T, m render3d.Mesh) {
@@ -315,7 +315,7 @@ func TestScrewGLBRoundTripAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateScrew #1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB #1: %v", err)
 	}
@@ -324,7 +324,7 @@ func TestScrewGLBRoundTripAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateScrew #2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB #2: %v", err)
 	}

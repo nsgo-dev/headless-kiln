@@ -2,18 +2,22 @@ package navarea
 
 import (
 	"encoding/json"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestResolveAreas(t *testing.T) {
-	in := scene.NavMeshInput{
-		Materials: []scene.NavMaterial{
+	in := scenescatter.NavMeshInput{
+		Materials: []scenescatter.NavMaterial{
 			{Name: "Road_Asphalt"},
 			{Name: "Field", Surface: "grass"},
 			{Name: "Pond", Surface: "water"},
@@ -48,7 +52,7 @@ func TestResolveAreas(t *testing.T) {
 	if got := strings.Join(names, ","); got != "walk=1,road=0.5,hazard=5,lava=20" {
 		t.Errorf("areas = %s", got)
 	}
-	if got := tags.Tri; got[0] != 1 || got[1] != 0 || got[2] != scene.NavAreaUnwalkable || got[3] != 3 || got[4] != 1 || got[5] != 2 {
+	if got := tags.Tri; got[0] != 1 || got[1] != 0 || got[2] != scenescatter.NavAreaUnwalkable || got[3] != 3 || got[4] != 1 || got[5] != 2 {
 		t.Errorf("triangle areas = %v", got)
 	}
 
@@ -68,7 +72,7 @@ func TestResolveAreas(t *testing.T) {
 }
 
 // testMesh is a 4 x 3 m floor: a walk row, a road row and a water row, with the water left out.
-func testMesh(t *testing.T) *scene.NavMeshData {
+func testMesh(t *testing.T) *scenescatter.NavMeshData {
 	t.Helper()
 	var tris [][3][3]float64
 	var tri []int
@@ -76,11 +80,11 @@ func testMesh(t *testing.T) *scene.NavMeshData {
 		for z := range 3 {
 			p00, p01, p11, p10 := [3]float64{float64(x), 0, float64(z)}, [3]float64{float64(x), 0, float64(z + 1)}, [3]float64{float64(x + 1), 0, float64(z + 1)}, [3]float64{float64(x + 1), 0, float64(z)}
 			tris = append(tris, [3][3]float64{p00, p01, p11}, [3][3]float64{p00, p11, p10})
-			area := []int{0, 1, scene.NavAreaUnwalkable}[z]
+			area := []int{0, 1, scenescatter.NavAreaUnwalkable}[z]
 			tri = append(tri, area, area)
 		}
 	}
-	nm, err := scene.BuildNavMeshAreas(tris, scene.NavAreaTags{Areas: []scene.NavArea{{Name: "walk", Cost: 1}, {Name: "road", Cost: 0.5}}, Tri: tri}, scene.DefaultNavMeshOptions())
+	nm, err := sceneobject.BuildNavMeshAreas(tris, scenescatter.NavAreaTags{Areas: []scenescatter.NavArea{{Name: "walk", Cost: 1}, {Name: "road", Cost: 0.5}}, Tri: tri}, scenescatter.DefaultNavMeshOptions())
 	if err != nil {
 		t.Fatal(err)
 	}

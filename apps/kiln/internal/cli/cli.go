@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // Exit codes Run returns.
@@ -38,7 +38,7 @@ type app struct {
 	// lookPath finds an external program such as ffmpeg; nil means exec.LookPath.
 	lookPath func(file string) (string, error)
 	// probeBakeOpts optionally overrides scene.ProbeBakeOptions in tests (e.g. cache dir and bake counters).
-	probeBakeOpts *scene.ProbeBakeOptions
+	probeBakeOpts *scenelighting.ProbeBakeOptions
 	// executable returns the running kiln's path, next to which kiln preview looks for kiln-preview; nil means os.Executable.
 	executable func() (string, error)
 	// previewDir is the preview endpoint directory; empty means previewipc.DefaultDir.

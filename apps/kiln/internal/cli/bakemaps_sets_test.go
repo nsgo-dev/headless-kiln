@@ -16,8 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // setsBoxMesh is a 0.8 m box centred at x = cx, each face's UVs squeezed into u0 .. u0+du.
@@ -59,7 +58,7 @@ func writeSetsGLB(t *testing.T, path string, parts ...scenemodel.Part) {
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +223,7 @@ func writeSkinnedSetsGLB(t *testing.T, path string, white bool) {
 		Meshes:    3,
 		Materials: 3,
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

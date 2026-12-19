@@ -10,10 +10,15 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
-func makeTestBoxScene(t *testing.T, name, matName string, sx, sy, sz float64, color math3d.Vec4) *scene.Scene {
+func makeTestBoxScene(t *testing.T, name, matName string, sx, sy, sz float64, color math3d.Vec4) *sceneclothedit1.Scene {
 	t.Helper()
 	pm, err := cadcore.Box(sx, sy, sz)
 	if err != nil {
@@ -51,7 +56,7 @@ func makeTestBoxScene(t *testing.T, name, matName string, sx, sy, sz float64, co
 		Meshes:    len(d.Parts),
 		Materials: 1,
 	}
-	return &scene.Scene{
+	return &sceneclothedit1.Scene{
 		Path:          name + ".glb",
 		Built:         built,
 		MaterialNames: map[uint32]string{1: matName},
@@ -225,7 +230,7 @@ func TestMeshBooleanCutterTransformAndCutMaterial(t *testing.T) {
 	}
 
 	// Verify GLB round-trip & determinism.
-	glb1, err := scene.EncodeGLBFull(res.Built, nil)
+	glb1, err := sceneexportglb.EncodeGLBFull(res.Built, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull run 1: %v", err)
 	}
@@ -244,7 +249,7 @@ func TestMeshBooleanCutterTransformAndCutMaterial(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplyMeshBoolean run 2: %v", err)
 	}
-	glb2, err := scene.EncodeGLBFull(res2.Built, nil)
+	glb2, err := sceneexportglb.EncodeGLBFull(res2.Built, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull run 2: %v", err)
 	}

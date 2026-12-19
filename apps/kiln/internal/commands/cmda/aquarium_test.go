@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
 )
 
 func TestAquariumCLISingleAndJSON(t *testing.T) {
@@ -87,8 +87,8 @@ func TestAquariumCLIWithScene(t *testing.T) {
 
 func TestAquariumCLIAllTypesAndStyles(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.AquariumStyles()
-	for i, preset := range scene.AquariumTypes() {
+	styles := sceneclinic.AquariumStyles()
+	for i, preset := range sceneclinic.AquariumTypes() {
 		st := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

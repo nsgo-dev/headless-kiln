@@ -10,7 +10,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // mcagHardEdgedUnitCube builds a unit cube [-0.5, 0.5]^3 with 24 split vertices
@@ -306,14 +310,14 @@ func TestMeshCageDeterminismAndGLBRoundTrip(t *testing.T) {
 	out1 := filepath.Join(dir, "cage1.glb")
 	out2 := filepath.Join(dir, "cage2.glb")
 
-	lowBytes, _, err := scene.ExportGLB(mcagHardEdgedUnitCube(1.0), nil)
+	lowBytes, _, err := sceneexportglb.ExportGLB(mcagHardEdgedUnitCube(1.0), nil)
 	if err != nil {
 		t.Fatalf("export low: %v", err)
 	}
 	if err := os.WriteFile(lowPath, lowBytes, 0o644); err != nil {
 		t.Fatalf("write low: %v", err)
 	}
-	highBytes, _, err := scene.ExportGLB(mcagBumpyCubeHighPoly(1.03, 0.05), nil)
+	highBytes, _, err := sceneexportglb.ExportGLB(mcagBumpyCubeHighPoly(1.03, 0.05), nil)
 	if err != nil {
 		t.Fatalf("export high: %v", err)
 	}

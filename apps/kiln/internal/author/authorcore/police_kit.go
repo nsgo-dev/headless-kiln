@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // PoliceKind identifies one of the procedural police precinct, detective office,
@@ -63,18 +64,18 @@ type PoliceOptions struct {
 
 // PoliceReport summarizes a generated procedural police prop asset.
 type PoliceReport struct {
-	Kind        PoliceKind `json:"kind"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Meshes      int        `json:"meshes"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Materials   []string   `json:"materials"`
-	Bounds      scene.Box  `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Kind        PoliceKind     `json:"kind"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type polcDims struct {
@@ -717,7 +718,7 @@ func BuildPoliceKit(opts PoliceOptions) (*scenemodel.Built, PoliceReport, error)
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -819,7 +820,7 @@ func WritePoliceGLB(outPath string, opts PoliceOptions) (PoliceReport, int, erro
 	if err != nil {
 		return PoliceReport{}, 0, err
 	}
-	glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return PoliceReport{}, 0, err
 	}

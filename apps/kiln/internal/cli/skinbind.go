@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var skinbindCommand = &command{
@@ -167,7 +167,7 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
 		}
 
-		data, err := scene.EncodeGLBFull(sc.Built, nil)
+		data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finishReport(asJSON, &doc, &doc.result, nil)

@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 var texvolumeCommand = &command{
@@ -363,7 +363,7 @@ func texvolumeAtlasGrid(dims [3]int) (columns, rows int) {
 			break
 		}
 	}
-	return scene.SDFAtlasGrid(z)
+	return sceneperf.SDFAtlasGrid(z)
 }
 
 // encodeTexvolumeRaw interleaves vals per voxel as little-endian float32s, or IEEE half floats when half is set.

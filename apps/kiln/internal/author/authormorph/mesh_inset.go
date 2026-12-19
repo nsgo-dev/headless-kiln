@@ -14,7 +14,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -156,7 +160,7 @@ func InsetGLB(inPath, outPath string, opts InsetOptions) (InsetReport, error) {
 	mDir := filepath.Dir(absIn)
 	mStem := minsSanitizeStem(strings.TrimSuffix(filepath.Base(absIn), filepath.Ext(absIn)))
 	wrapper := filepath.Join(mDir, "_kiln_inset_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absIn)), scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absIn)), scenecore2.LoadOptions{
 		FS:                os.DirFS(mDir),
 		SkipAutoLightmaps: true,
 	})
@@ -173,7 +177,7 @@ func InsetGLB(inPath, outPath string, opts InsetOptions) (InsetReport, error) {
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -183,7 +187,7 @@ func InsetGLB(inPath, outPath string, opts InsetOptions) (InsetReport, error) {
 		return InsetReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return InsetReport{}, fmt.Errorf("inset: export glb: %w", err)
 	}

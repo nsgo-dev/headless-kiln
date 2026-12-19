@@ -12,7 +12,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // decalCommand projects a surface-conforming subdivided UV0 mesh decal onto a curved 3D mesh.
@@ -31,7 +33,7 @@ type decalResult struct {
 	Bytes     int    `json:"bytes,omitempty"`
 	Meshes    int    `json:"meshes,omitempty"`
 	Materials int    `json:"materials,omitempty"`
-	scene.DecalReport
+	sceneobject.DecalReport
 }
 
 func defineDecal(a *app, fs *flag.FlagSet) func([]string) error {
@@ -57,8 +59,8 @@ func defineDecal(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&alignNorm, "normal", false, "align projection direction to the negated target surface normal at the center hit point")
 	fs.StringVar(&sizeStr, "size", "0.5,0.5", "decal dimensions `w,h` in metres (or single `s` for square)")
 	fs.Float64Var(&rotDeg, "rot", 0, "roll angle in `degrees` counter-clockwise around the projection axis")
-	fs.IntVar(&subdiv, "subdiv", scene.DefaultDecalSubdiv, fmt.Sprintf("grid subdivision `N` producing an NxN quad grid (1-%d)", scene.MaxDecalSubdiv))
-	fs.Float64Var(&offset, "offset", scene.DefaultDecalOffset, "surface lift along the interpolated target normal in `metres` to prevent Z-fighting")
+	fs.IntVar(&subdiv, "subdiv", sceneobject.DefaultDecalSubdiv, fmt.Sprintf("grid subdivision `N` producing an NxN quad grid (1-%d)", sceneobject.MaxDecalSubdiv))
+	fs.Float64Var(&offset, "offset", sceneobject.DefaultDecalOffset, "surface lift along the interpolated target normal in `metres` to prevent Z-fighting")
 	fs.Float64Var(&depth, "depth", 0, "maximum distance in `metres` from the hit plane before clipping overhang (0 = auto max(w,h))")
 	fs.StringVar(&texPath, "texture", "", "PNG or JPEG decal sticker texture `file` (uses alpha blend)")
 	fs.StringVar(&colorHex, "color", "", "sRGB decal base color `#rrggbb` or `#rrggbbaa`")
@@ -76,8 +78,8 @@ func defineDecal(a *app, fs *flag.FlagSet) func([]string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o must end in .glb, got %q", out)
 		}
-		if subdiv < 1 || subdiv > scene.MaxDecalSubdiv {
-			return usagef("-subdiv must be between 1 and %d, got %d", scene.MaxDecalSubdiv, subdiv)
+		if subdiv < 1 || subdiv > sceneobject.MaxDecalSubdiv {
+			return usagef("-subdiv must be between 1 and %d, got %d", sceneobject.MaxDecalSubdiv, subdiv)
 		}
 		if math.IsNaN(rotDeg) || math.IsInf(rotDeg, 0) {
 			return usagef("-rot must be finite, got %v", rotDeg)
@@ -94,7 +96,7 @@ func defineDecal(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-size: %v", err)
 		}
 
-		opts := scene.DecalOptions{
+		opts := sceneobject.DecalOptions{
 			Name:        strings.TrimSpace(name),
 			AlignNormal: alignNorm,
 			Size:        sizeWH,
@@ -128,7 +130,7 @@ func defineDecal(a *app, fs *flag.FlagSet) func([]string) error {
 			opts.HasDir = true
 		}
 		if opts.ColorHex != "" {
-			if _, _, _, _, _, err := scene.ParseHexColorRGBA(opts.ColorHex); err != nil {
+			if _, _, _, _, _, err := scenelod.ParseHexColorRGBA(opts.ColorHex); err != nil {
 				return usagef("-color: %v", err)
 			}
 		}
@@ -152,12 +154,12 @@ func defineDecal(a *app, fs *flag.FlagSet) func([]string) error {
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
 		}
 
-		outScene, rep, err := scene.ProjectMeshDecal(targetScene, opts)
+		outScene, rep, err := sceneobject.ProjectMeshDecal(targetScene, opts)
 		if err != nil {
 			return err
 		}
 
-		glbBytes, expReport, err := scene.ExportGLB(outScene.Built, nil)
+		glbBytes, expReport, err := sceneexportglb.ExportGLB(outScene.Built, nil)
 		if err != nil {
 			return err
 		}

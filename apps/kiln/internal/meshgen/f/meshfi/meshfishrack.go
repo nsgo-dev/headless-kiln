@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshfishrackCommand = &clikit.Command{
@@ -1526,7 +1526,7 @@ func mfsrkWriteGLB(outPath string, opts mfsrkOptions) (mfsrkReport, error) {
 		return mfsrkReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mfsrkReport{}, fmt.Errorf("meshfishrack: export glb: %w", err)
 	}

@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // distilleryCommand generates procedural craft whisky and moonshine distillery prop assets:
@@ -25,24 +27,24 @@ var DistilleryCommand = &clikit.Command{
 
 type dstrResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Style       string     `json:"style"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
-	HasEmissive bool       `json:"hasEmissive"`
+	Type        string          `json:"type"`
+	Style       string          `json:"style"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
+	HasEmissive bool            `json:"hasEmissive"`
 }
 
 func dstrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,15 +60,15 @@ func dstrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultDistilleryType,
-		fmt.Sprintf("craft distillery `preset`: %s", strings.Join(scene.DistilleryTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultDistilleryStyle,
-		fmt.Sprintf("regional material `style`: %s", strings.Join(scene.DistilleryStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenedistillery.DefaultDistilleryType,
+		fmt.Sprintf("craft distillery `preset`: %s", strings.Join(scenedistillery.DistilleryTypes(), ", ")))
+	fs.StringVar(&style, "style", scenedistillery.DefaultDistilleryStyle,
+		fmt.Sprintf("regional material `style`: %s", strings.Join(scenedistillery.DistilleryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with stillhouse lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultDistillerySeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenedistillery.DefaultDistillerySeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +96,7 @@ func dstrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.DistilleryOptions{
+		opts := scenedistillery.DistilleryOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -102,11 +104,11 @@ func dstrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, report, err := scene.BuildDistillery(opts)
+		built, report, err := scenedistillery.BuildDistillery(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expReport, err := scene.ExportGLB(built, nil)
+		glbBytes, expReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -124,7 +126,7 @@ func dstrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			sceneYAML, err := scene.BuildDistillerySceneYAML(relModel, report)
+			sceneYAML, err := scenedistillery.BuildDistillerySceneYAML(relModel, report)
 			if err != nil {
 				return err
 			}

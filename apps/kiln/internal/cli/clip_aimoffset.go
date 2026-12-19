@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // clipAimOffset is the clip operation that writes an aim offset's yaw and pitch pose grid.
@@ -126,7 +126,7 @@ func (f *aimOffsetFlags) run(a *app, fs *flag.FlagSet, in, out, mapFile, engine 
 	if err != nil {
 		return fail(err)
 	}
-	outBytes, replaced, err := scene.AppendGLBAnimations(glb, clips)
+	outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, clips)
 	if err != nil {
 		return fail(err)
 	}

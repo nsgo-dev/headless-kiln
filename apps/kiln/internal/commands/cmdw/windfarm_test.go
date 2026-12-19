@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 )
 
 func TestWindfarmCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestWindfarmCLISingleJSONAndScene(t *testing.T) {
 
 func TestWindfarmCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.WindfarmStyles()
-	for i, preset := range scene.WindfarmTypes() {
+	styles := scenewrinkle.WindfarmStyles()
+	for i, preset := range scenewrinkle.WindfarmTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

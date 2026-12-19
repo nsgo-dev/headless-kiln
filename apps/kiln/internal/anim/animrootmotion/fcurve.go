@@ -14,16 +14,21 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // ApplyFCurve applies Blender-style F-Curve modifiers (smooth, noise, rotation limits, stepped holds) and RDP keyframe decimation to a clip.
-func ApplyFCurve(doc *gltf.Document, o animbvh.FCurveOptions) (scene.GLBNodeAnimation, animbvh.FCurveReport, error) {
+func ApplyFCurve(doc *gltf.Document, o animbvh.FCurveOptions) (scenecore4.GLBNodeAnimation, animbvh.FCurveReport, error) {
 	rep := animbvh.FCurveReport{
 		Source: o.Clip,
 		Mask:   o.Mask,
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip curve: fps must be positive")
 	}
@@ -283,7 +288,7 @@ func ApplyFCurve(doc *gltf.Document, o animbvh.FCurveOptions) (scene.GLBNodeAnim
 				et = srcDur - et
 			}
 			t := float64(r)*srcDur + et
-			an.Events = append(an.Events, scene.GLBClipEvent{
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(min(dur, max(0, t)))),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -291,7 +296,7 @@ func ApplyFCurve(doc *gltf.Document, o animbvh.FCurveOptions) (scene.GLBNodeAnim
 			})
 		}
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}

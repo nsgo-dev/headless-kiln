@@ -14,8 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // hmTube is one open tube of a hidemask fixture: rings round axis from origin, wound outward and skinned wholly to joint.
@@ -134,7 +134,7 @@ func writeHideMaskModel(t *testing.T, path string, color math3d.Vec4, tubes []hm
 	if anim != nil {
 		anims = anim(joints)
 	}
-	data, err := scene.EncodeGLBFull(b, anims)
+	data, err := sceneexportglb.EncodeGLBFull(b, anims)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull(%s): %v", path, err)
 	}
@@ -338,7 +338,7 @@ func TestHideMaskCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vals, width, err := scene.ReadVertexAttributeGLB(raw, "_HIDE")
+	vals, width, err := sceneclothproxy.ReadVertexAttributeGLB(raw, "_HIDE")
 	if err != nil || width != 1 || len(vals) != 1 {
 		t.Fatalf("_HIDE: %v width %d, %d primitives", err, width, len(vals))
 	}

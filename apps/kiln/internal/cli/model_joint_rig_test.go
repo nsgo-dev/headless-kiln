@@ -14,7 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // writeRigGLB exports the envelope-skinned scene of TestSkinnedAndPBRGLBExportCLI to dir/rig.glb: a glTF skin whose joints are the nodes j_root, j_mid and j_tip, chained 0.5 m apart up from y = 0.1.
@@ -136,11 +138,11 @@ func TestModelJointIKInspect(t *testing.T) {
 	if len(pts) != 12 {
 		t.Fatalf("track hero/j_tip has %d frames, want 12: %+v", len(pts), first.Tracks)
 	}
-	goal := scene.Vec{1.6, 0.7, 0}
-	dist := func(a, b scene.Vec) float64 {
+	goal := scenecore2.Vec{1.6, 0.7, 0}
+	dist := func(a, b scenecore2.Vec) float64 {
 		return math.Sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]))
 	}
-	if d := dist(pts[0], scene.Vec{1, 1.1, 0}); d > 1e-3 {
+	if d := dist(pts[0], scenecore2.Vec{1, 1.1, 0}); d > 1e-3 {
 		t.Errorf("frame 1 tip at %v, want its rest place [1 1.1 0]", pts[0])
 	}
 	if d := dist(pts[11], goal); d > 1e-3 {
@@ -151,14 +153,14 @@ func TestModelJointIKInspect(t *testing.T) {
 	}
 
 	// The skinned body follows its joints, so hero's bounds move between the frames.
-	aabb := func(doc inspectResult) scene.Box {
+	aabb := func(doc inspectResult) scenecore4.Box {
 		for _, n := range doc.Nodes {
 			if n.ID == "hero" && n.SubtreeAABB != nil {
 				return *n.SubtreeAABB
 			}
 		}
 		t.Fatalf("no bounds for hero in %+v", doc.Nodes)
-		return scene.Box{}
+		return scenecore4.Box{}
 	}
 	b1, b12 := aabb(first), aabb(last)
 	if b1 == b12 {
@@ -243,7 +245,7 @@ func TestInspectSkins(t *testing.T) {
 		t.Fatalf("skins = %+v, want hero's one", doc.Skins)
 	}
 	sk := doc.Skins[0]
-	if sk.Object != "hero" || sk.WorldSpace || sk.Parts == 0 || sk.Vertices == 0 || sk.MaxInfluences < 1 || sk.MaxInfluences > 4 || sk.Weights != (scene.SkinWeightLog{}) {
+	if sk.Object != "hero" || sk.WorldSpace || sk.Parts == 0 || sk.Vertices == 0 || sk.MaxInfluences < 1 || sk.MaxInfluences > 4 || sk.Weights != (scenecore3.SkinWeightLog{}) {
 		t.Errorf("skin = %+v", sk)
 	}
 	wantIDs := []string{"hero/j_root", "hero/j_mid", "hero/j_tip"}
@@ -253,7 +255,7 @@ func TestInspectSkins(t *testing.T) {
 			t.Errorf("joint %d = %+v", i, j)
 		}
 		// Joint i rests at x 1 (hero's place), y 0.1 + 0.5 i.
-		if want := (scene.Vec{1, 0.1 + 0.5*float64(i), 0}); math.Abs(j.RestPos[0]-want[0]) > 1e-3 || math.Abs(j.RestPos[1]-want[1]) > 1e-3 || math.Abs(j.RestPos[2]) > 1e-3 {
+		if want := (scenecore2.Vec{1, 0.1 + 0.5*float64(i), 0}); math.Abs(j.RestPos[0]-want[0]) > 1e-3 || math.Abs(j.RestPos[1]-want[1]) > 1e-3 || math.Abs(j.RestPos[2]) > 1e-3 {
 			t.Errorf("joint %s rests at %v, want %v", j.ID, j.RestPos, want)
 		}
 		share += j.WeightShare
@@ -412,7 +414,7 @@ func TestModelJointClipFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := "version: 2\nkind: timeline\nscene: prop.scene.yaml\nlength: 1s\ntracks:\n"
-	tip := scene.Vec{1, 1.1, 0} // j_tip's rest place with hero at x 1
+	tip := scenecore2.Vec{1, 1.1, 0} // j_tip's rest place with hero at x 1
 	for _, tc := range []struct {
 		name, tracks, field string
 		onTip               bool // sword's world position is the joint's
@@ -683,7 +685,7 @@ func TestSkinInfluenceSets(t *testing.T) {
 				t.Fatalf("skins = %+v, want one with %d joints", ins.Skins, tt.joints)
 			}
 			sk := ins.Skins[0]
-			want := scene.SkinWeightLog{Dropped: tt.dropped}
+			want := scenecore3.SkinWeightLog{Dropped: tt.dropped}
 			if tt.dropped > 0 {
 				want.MaxDroppedShare = 0.125
 			}

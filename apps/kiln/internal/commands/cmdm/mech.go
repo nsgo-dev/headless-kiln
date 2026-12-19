@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // mechCommand generates procedural articulated bipedal combat mechs and sci-fi walkers
@@ -24,23 +25,23 @@ var MechCommand = &clikit.Command{
 
 type mechResult struct {
 	clikit.Result
-	Type        string               `json:"type"`
-	Height      float64              `json:"height"`
-	Palette     string               `json:"palette"`
-	Weapons     string               `json:"weapons"`
-	Seed        int64                `json:"seed"`
-	File        string               `json:"file"`
-	SceneFile   string               `json:"sceneFile,omitempty"`
-	Bytes       int                  `json:"bytes"`
-	NodeCount   int                  `json:"nodeCount"`
-	Meshes      int                  `json:"meshes"`
-	Nodes       []scene.MechNodeInfo `json:"nodes"`
-	Vertices    int                  `json:"vertices"`
-	Triangles   int                  `json:"triangles"`
-	Materials   []string             `json:"materials"`
-	Bounds      scene.Box            `json:"bounds"`
-	HasUVs      bool                 `json:"hasUVs"`
-	HasTangents bool                 `json:"hasTangents"`
+	Type        string                        `json:"type"`
+	Height      float64                       `json:"height"`
+	Palette     string                        `json:"palette"`
+	Weapons     string                        `json:"weapons"`
+	Seed        int64                         `json:"seed"`
+	File        string                        `json:"file"`
+	SceneFile   string                        `json:"sceneFile,omitempty"`
+	Bytes       int                           `json:"bytes"`
+	NodeCount   int                           `json:"nodeCount"`
+	Meshes      int                           `json:"meshes"`
+	Nodes       []scenewaterbody.MechNodeInfo `json:"nodes"`
+	Vertices    int                           `json:"vertices"`
+	Triangles   int                           `json:"triangles"`
+	Materials   []string                      `json:"materials"`
+	Bounds      scenecore4.Box                `json:"bounds"`
+	HasUVs      bool                          `json:"hasUVs"`
+	HasTangents bool                          `json:"hasTangents"`
 }
 
 func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -55,17 +56,17 @@ func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&mechType, "type", scene.DefaultMechType,
-		"mech `class`: "+strings.Join(scene.MechTypes(), ", "))
+	fs.StringVar(&mechType, "type", scenewaterbody.DefaultMechType,
+		"mech `class`: "+strings.Join(scenewaterbody.MechTypes(), ", "))
 	fs.Float64Var(&height, "height", 0,
 		"optional overall height override in `metres` (0 uses class default)")
-	fs.StringVar(&palette, "palette", scene.DefaultMechPalette,
-		"armor/frame/visor `palette`: "+strings.Join(scene.MechPalettes(), ", "))
-	fs.StringVar(&weapons, "weapons", scene.DefaultMechWeapons,
-		"weapon `loadout`: "+strings.Join(scene.MechWeaponsList(), ", "))
+	fs.StringVar(&palette, "palette", scenewaterbody.DefaultMechPalette,
+		"armor/frame/visor `palette`: "+strings.Join(scenewaterbody.MechPalettes(), ", "))
+	fs.StringVar(&weapons, "weapons", scenewaterbody.DefaultMechWeapons,
+		"weapon `loadout`: "+strings.Join(scenewaterbody.MechWeaponsList(), ", "))
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` file with dramatic hangar lighting and hero low-angle framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultMechSeed,
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultMechSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -81,19 +82,19 @@ func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.MechSpec{
+		spec := scenewaterbody.MechSpec{
 			Type:    mechType,
 			Height:  height,
 			Palette: palette,
 			Weapons: weapons,
 			Seed:    seed,
 		}
-		builtScene, stats, err := scene.BuildMech(spec)
+		builtScene, stats, err := scenewaterbody.BuildMech(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportMechGLB(builtScene, stats)
+		glbBytes, report, err := scenewaterbody.ExportMechGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}
@@ -112,7 +113,7 @@ func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildMechSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenewaterbody.BuildMechSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

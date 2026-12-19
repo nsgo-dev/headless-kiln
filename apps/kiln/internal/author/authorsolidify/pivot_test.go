@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func makePivotBoxMesh(lo, hi math3d.Vec3) render3d.Mesh {
@@ -286,7 +286,7 @@ func TestPivotBakeNodeTransformsAndGLBRoundTripDeterminism(t *testing.T) {
 		t.Fatalf("vertex colors not preserved: got %d", len(b1.Drawables[0].Parts[0].VertexColors))
 	}
 
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB run 1: %v", err)
 	}
@@ -305,7 +305,7 @@ func TestPivotBakeNodeTransformsAndGLBRoundTripDeterminism(t *testing.T) {
 	if _, err := PivotBuilt(b2, opts); err != nil {
 		t.Fatalf("PivotBuilt run 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB run 2: %v", err)
 	}

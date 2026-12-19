@@ -9,7 +9,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenefactory"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 const contactTol = 1e-4
@@ -33,7 +43,7 @@ type SpatialOptions struct {
 	Units          string
 }
 
-func toPolyMesh(m scene.WorldMesh) *cadcore.PolyMesh {
+func toPolyMesh(m sceneworldmesh.WorldMesh) *cadcore.PolyMesh {
 	p := cadcore.NewPolyMesh()
 	p.Verts = make([]cadcore.Vec3, len(m.Verts))
 	for i, v := range m.Verts {
@@ -47,8 +57,8 @@ func toPolyMesh(m scene.WorldMesh) *cadcore.PolyMesh {
 }
 
 // SpatialParts prepares every visible object that draws triangles, in draw order.
-func SpatialParts(sc *scene.Scene) []SpatialPart {
-	meshes := scene.WorldMeshes(sc)
+func SpatialParts(sc *sceneclothedit1.Scene) []SpatialPart {
+	meshes := sceneclothedit3.WorldMeshes(sc)
 	out := make([]SpatialPart, len(meshes))
 	for i, m := range meshes {
 		p := toPolyMesh(m)
@@ -121,7 +131,7 @@ func SpatialFindings(file string, parts []SpatialPart, loc SpatialLocator, opts 
 }
 
 // CADExportLeakDiagnostic reports a part that compiled watertight but is not once exported.
-func CADExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
+func CADExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[string]scenetopology.TopologyInfo) (diag.Diagnostic, bool) {
 	t, ok := topo[p.Name]
 	if !ok || t.Watertight || !p.Topology.Watertight {
 		return diag.Diagnostic{}, false
@@ -141,8 +151,8 @@ func CADExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[
 }
 
 // CADBuildFindings reports export watertightness leaks and craftsmanship critique for a compiled CAD assembly.
-func CADBuildFindings(path string, sc *scene.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
-	topo := scene.AnalyzeTopology(sc)
+func CADBuildFindings(path string, sc *sceneclothedit1.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
+	topo := sceneclothedit2.AnalyzeTopology(sc)
 	var ds []diag.Diagnostic
 	for _, p := range asm.Parts {
 		if d, ok := CADExportLeakDiagnostic(path, p, topo); ok {
@@ -155,11 +165,11 @@ func CADBuildFindings(path string, sc *scene.Scene, asm *cadcompile.CompiledAsse
 
 // CompiledSculpt holds an extracted sculpt surface and metadata for diagnostics.
 type CompiledSculpt struct {
-	Scene      *scene.Scene
-	Field      *scene.SculptField
+	Scene      *sceneclothedit1.Scene
+	Field      *sceneclothedit2.SculptField
 	Raw        []byte
-	Shells     []scene.SculptShellInfo
-	Extraction scene.SculptExtraction
+	Shells     []scenesculpt.SculptShellInfo
+	Extraction scenesculpt.SculptExtraction
 }
 
 // SculptBuildFindings returns ds with what kiln sculpt reports on the field and its surface:
@@ -172,28 +182,28 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 		return ds, err
 	}
 	f, raw := cs.Field, cs.Raw
-	ds = append(ds, scene.SculptThinDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptColorBlendDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptGroupDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptDetailDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptShellDiagnostics(path, raw, cs.Shells)...)
-	ds = append(ds, scene.SculptSharpDiagnostics(path, raw, f, cs.Extraction)...)
+	ds = append(ds, sceneclothedit2.SculptThinDiagnostics(path, raw, f)...)
+	ds = append(ds, sceneclothedit2.SculptColorBlendDiagnostics(path, raw, f)...)
+	ds = append(ds, sceneclothedit2.SculptGroupDiagnostics(path, raw, f)...)
+	ds = append(ds, scenevetclinic.SculptDetailDiagnostics(path, raw, f)...)
+	ds = append(ds, scenesculpt.SculptShellDiagnostics(path, raw, cs.Shells)...)
+	ds = append(ds, scenefactory.SculptSharpDiagnostics(path, raw, f, cs.Extraction)...)
 	toWorld := math3d.Mat4Identity()
-	paint, err := scene.PaintSculptCtx(ctx, cs.Scene, f, toWorld, true)
+	paint, err := sceneclinic.PaintSculptCtx(ctx, cs.Scene, f, toWorld, true)
 	if err != nil {
 		return ds, err
 	}
-	ds = append(ds, scene.SculptPaintDiagnostics(path, raw, paint)...)
+	ds = append(ds, scenesculpt.SculptPaintDiagnostics(path, raw, paint)...)
 	if f.HasBones() {
-		if _, err := scene.SkinSculptCtx(ctx, cs.Scene, f, toWorld); err != nil {
+		if _, err := scenesubway.SkinSculptCtx(ctx, cs.Scene, f, toWorld); err != nil {
 			return ds, err
 		}
-		for _, d := range scene.SkinCheckDiagnostics(cs.Scene) {
+		for _, d := range scenesubway.SkinCheckDiagnostics(cs.Scene) {
 			d.File = path
 			ds = append(ds, d)
 		}
 	}
-	own, err := scene.AnalyzeSculptOwnersCtx(ctx, cs.Scene, f, toWorld, raw)
+	own, err := scenewrinkle.AnalyzeSculptOwnersCtx(ctx, cs.Scene, f, toWorld, raw)
 	if err != nil {
 		return ds, err
 	}
@@ -201,7 +211,7 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 }
 
 // NameModelNodes attributes the drawables of an imported model to their named child nodes.
-func NameModelNodes(sc *scene.Scene) {
+func NameModelNodes(sc *sceneclothedit1.Scene) {
 	for _, d := range sc.Built.Drawables {
 		if d == nil || d.Node == nil || d.Node.Name == "" {
 			continue

@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -385,7 +385,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			Device:       device,
 			Workers:      workers,
 			Image:        filepath.Base(out),
-			Load: func(path string) (*scene.Scene, []diag.Diagnostic, error) {
+			Load: func(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 				in, err := loadRenderInputs(path, cLoad)
 				if err != nil {
 					return nil, nil, err

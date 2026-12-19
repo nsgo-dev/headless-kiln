@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // A glTF node carries one skin and JOINTS_0 indexes that skin's joint array, so a primitive cannot be given its own palette while it shares a node with others. Each palette therefore becomes its own node and its own skin: a subset of the source skin's joint nodes, in source order, with their inverse bind matrices. The joint nodes themselves are shared, so every palette poses from the same skeleton and animation. This is the layout three.js, Babylon.js, Godot and Unity import as several skinned meshes on one armature, and it caps the uniform array a skinning shader needs at maxJoints matrices.
@@ -705,7 +705,7 @@ func pickJointSplit[T any](src []T, order []uint32, n int) []T {
 // cloneDrawableOnSibling returns a copy of d drawn at a new node placed beside d.Node with the same transform, named after it as palette k (scene.LODPaletteName), and registered in b.Objects next to d.Node's entry so exports that start from objects reach it. A d.Node without a parent gets the new node as its child with the identity transform, which draws at the same place.
 func cloneDrawableOnSibling(b *scenemodel.Built, d *scenemodel.Drawable, k int) *scenemodel.Drawable {
 	src := d.Node
-	nn := scene3d.NewNode(scene.LODPaletteName(src.Name, k))
+	nn := scene3d.NewNode(scenelod.LODPaletteName(src.Name, k))
 	nn.Visible, nn.Enabled, nn.Layer = src.Visible, src.Enabled, src.Layer
 	nn.SetLocalBounds(src.LocalBounds)
 	if parent := src.Parent(); parent != nil {
@@ -718,7 +718,7 @@ func cloneDrawableOnSibling(b *scenemodel.Built, d *scenemodel.Drawable, k int) 
 		if b.Objects[id] != src {
 			continue
 		}
-		key := scene.LODPaletteName(id, k)
+		key := scenelod.LODPaletteName(id, k)
 		for b.Objects[key] != nil {
 			key += "_"
 		}

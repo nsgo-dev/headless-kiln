@@ -15,9 +15,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo/gpu"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func writeAtlasFixtureGLB(t *testing.T, dir string) string {
@@ -109,7 +110,7 @@ func writeAtlasFixtureGLB(t *testing.T, dir string) string {
 		Objects:   map[string]*scene3d.Node{"Body": n1, "Armor": n2, "Cape": n3},
 	}
 
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -179,7 +180,7 @@ func TestAtlasCLI(t *testing.T) {
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("reload output GLB failed: err=%v ds=%+v", err, ds)
 	}
-	listRep := scene.ListMaterials(sc.Built)
+	listRep := scenelod.ListMaterials(sc.Built)
 	if listRep.ActiveCount != 1 || listRep.DrawCalls != 1 {
 		t.Errorf("reloaded GLB activeMaterials=%d drawCalls=%d, want 1, 1", listRep.ActiveCount, listRep.DrawCalls)
 	}
@@ -270,7 +271,7 @@ func writeSkinnedAtlasFixtureGLB(t *testing.T, dir string) string {
 			Rotations: []math3d.Quat{math3d.QuatIdentity(), math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 0.5)},
 		}},
 	}
-	data, err := scene.EncodeGLBFull(b, []scenemodel.GLBAnimation{anim})
+	data, err := sceneexportglb.EncodeGLBFull(b, []scenemodel.GLBAnimation{anim})
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -328,7 +329,7 @@ func TestAtlasCLIRebakeKeepSkins(t *testing.T) {
 	if p.Material.EmissiveTexture == nil || p.Material.BaseColorTexture == nil {
 		t.Error("reloaded material lost the basecolor or emissive atlas")
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	if len(clips) != 1 || clips[0].Animation.Name != "wave" {
 		t.Fatalf("reloaded clips = %d, want the wave clip", len(clips))
 	}

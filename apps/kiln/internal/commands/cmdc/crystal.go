@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // crystalCommand generates procedural fantasy crystal clusters, geodes, runestones,
@@ -25,22 +27,22 @@ var CrystalCommand = &clikit.Command{
 
 type crystalResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Color       string     `json:"color"`
-	Glow        float64    `json:"glow"`
-	Shards      int        `json:"shards"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Color       string          `json:"color"`
+	Glow        float64         `json:"glow"`
+	Shards      int             `json:"shards"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineCrystal(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,19 +58,19 @@ func defineCrystal(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&crystalType, "type", scene.DefaultCrystalType,
-		fmt.Sprintf("crystal or arcane prop `preset`: %s", strings.Join(scene.CrystalTypes(), ", ")))
-	fs.StringVar(&color, "color", scene.DefaultCrystalColor,
-		fmt.Sprintf("mineral and arcane `color`: %s", strings.Join(scene.CrystalColors(), ", ")))
-	fs.Float64Var(&glow, "glow", scene.DefaultCrystalGlow,
+	fs.StringVar(&crystalType, "type", scenebiome.DefaultCrystalType,
+		fmt.Sprintf("crystal or arcane prop `preset`: %s", strings.Join(scenebiome.CrystalTypes(), ", ")))
+	fs.StringVar(&color, "color", scenebiome.DefaultCrystalColor,
+		fmt.Sprintf("mineral and arcane `color`: %s", strings.Join(scenebiome.CrystalColors(), ", ")))
+	fs.Float64Var(&glow, "glow", scenebiome.DefaultCrystalGlow,
 		"emissive glow `intensity` (0..3; 0 disables crystal core, rune, and vortex glow)")
-	fs.IntVar(&shards, "shards", scene.DefaultCrystalShards,
+	fs.IntVar(&shards, "shards", scenebiome.DefaultCrystalShards,
 		"number of crystal `spires` or orbiting shards (1..64)")
 	fs.Float64Var(&height, "height", 0,
 		"override asset height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional ready-to-render `.scene.yaml` file with moody arcane cavern lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultCrystalSeed,
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultCrystalSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -85,7 +87,7 @@ func defineCrystal(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		glowVal := glow
-		spec := scene.CrystalSpec{
+		spec := scenebiome.CrystalSpec{
 			Type:   crystalType,
 			Color:  color,
 			Glow:   &glowVal,
@@ -93,12 +95,12 @@ func defineCrystal(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildCrystal(spec)
+		builtScene, stats, err := scenebiome.BuildCrystal(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -117,7 +119,7 @@ func defineCrystal(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildCrystalSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenebiome.BuildCrystalSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // writeSkinnedStripGLB writes a strip of n segments up Y skinned to a chain of n joints, row r weighing on joints r-1 and r.
@@ -62,7 +61,7 @@ func writeSkinnedStripGLB(t *testing.T, path string, n int) {
 		Node: body, Object: "body", Skin: skin,
 		Parts: []scenemodel.Part{{Mesh: m, MeshID: 1, MaterialID: 1, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}, Skin: ps}},
 	}}
-	out, _, err := scene.ExportGLB(b, nil)
+	out, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export skinned GLB: %v", err)
 	}

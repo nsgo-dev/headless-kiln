@@ -12,7 +12,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // EditCurve is the clip operation for F-Curve modifiers and keyframe cleanup.
@@ -366,11 +371,11 @@ func ApplyEnvelopeToClip(c *animcore.SampledClip, rest []math3d.Transform, maske
 	}
 }
 
-func SampleMorphsForCurve(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, includeMorphs bool, smoothIters, smoothWindow int) {
+func SampleMorphsForCurve(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, includeMorphs bool, smoothIters, smoothWindow int) {
 	SampleMorphsForCurveMapped(out, doc, ai, times, func(t float64) float64 { return t }, includeMorphs, smoothIters, smoothWindow, nil)
 }
 
-func SampleMorphsForCurveMapped(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, mapTime func(float64) float64, includeMorphs bool, smoothIters, smoothWindow int, env []EnvelopePoint) {
+func SampleMorphsForCurveMapped(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, mapTime func(float64) float64, includeMorphs bool, smoothIters, smoothWindow int, env []EnvelopePoint) {
 	src := &doc.Animations[ai]
 	var nodes []int
 	for _, ch := range src.Channels {
@@ -384,7 +389,7 @@ func SampleMorphsForCurveMapped(out *scene.GLBNodeAnimation, doc *gltf.Document,
 		if width == 0 {
 			continue
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
 		var buf []float32
 		for _, t := range times {
 			var ok bool
@@ -410,7 +415,7 @@ func SampleMorphsForCurveMapped(out *scene.GLBNodeAnimation, doc *gltf.Document,
 	}
 }
 
-func smoothMorphChannel(ch *scene.GLBNodeChannel, n, width, iterations, window int) {
+func smoothMorphChannel(ch *scenecore2.GLBNodeChannel, n, width, iterations, window int) {
 	radius := window / 2
 	kernel := gaussianWeights(radius)
 	for range iterations {
@@ -432,7 +437,7 @@ func smoothMorphChannel(ch *scene.GLBNodeChannel, n, width, iterations, window i
 }
 
 // applySteppedToAnimation quantizes masked channels to step-frame holds with STEP interpolation while preserving clip duration.
-func ApplySteppedToAnimation(an *scene.GLBNodeAnimation, masked []bool, includeMorphs bool, step int) {
+func ApplySteppedToAnimation(an *scenecore4.GLBNodeAnimation, masked []bool, includeMorphs bool, step int) {
 	for i := range an.Channels {
 		ch := &an.Channels[i]
 		if !channelMatchesMask(ch, masked, includeMorphs) {
@@ -468,7 +473,7 @@ func ApplySteppedToAnimation(an *scene.GLBNodeAnimation, masked []bool, includeM
 }
 
 // applySimplifyToAnimation reduces keyframes on masked channels using Ramer-Douglas-Peucker within tolerance.
-func ApplySimplifyToAnimation(an *scene.GLBNodeAnimation, masked []bool, includeMorphs bool, tol float64) {
+func ApplySimplifyToAnimation(an *scenecore4.GLBNodeAnimation, masked []bool, includeMorphs bool, tol float64) {
 	for i := range an.Channels {
 		ch := &an.Channels[i]
 		if !channelMatchesMask(ch, masked, includeMorphs) {
@@ -510,7 +515,7 @@ func ApplySimplifyToAnimation(an *scene.GLBNodeAnimation, masked []bool, include
 	}
 }
 
-func channelMatchesMask(ch *scene.GLBNodeChannel, masked []bool, includeMorphs bool) bool {
+func channelMatchesMask(ch *scenecore2.GLBNodeChannel, masked []bool, includeMorphs bool) bool {
 	if ch.Path == "weights" {
 		return includeMorphs
 	}

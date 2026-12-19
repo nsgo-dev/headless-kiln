@@ -15,7 +15,8 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // Paths of the documents the tests read, from this package's directory.
@@ -190,7 +191,7 @@ func TestAuthoringSnippets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, ds := scene.ParseReference(s.file, data)
+			_, ds := sceneparams.ParseReference(s.file, data)
 			got := map[string]bool{}
 			for _, d := range ds {
 				got[d.Code] = true
@@ -214,7 +215,7 @@ func TestAuthoringSnippets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := scene.ParseScatterRules(data); err != nil {
+			if _, err := scenewaterbody.ParseScatterRules(data); err != nil {
 				t.Errorf("authoring.md:%d: %s: %v", s.line, s.file, err)
 			}
 			continue

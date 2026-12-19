@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 const (
@@ -1509,7 +1511,7 @@ func mgrdsBuildVintageRoof(b *mgrdsBuilder, L mgrdsLayout, opts mgrdsOptions, rn
 // -----------------------------------------------------------------------------
 
 func mgrdsComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	n := len(mesh.Positions)
@@ -1741,7 +1743,7 @@ func mgrdsBuildScene(opts mgrdsOptions) (*scenemodel.Built, mgrdsReport, error) 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNameMap)
+	scenelod.NameMaterials(built, matNameMap)
 
 	totalVerts := 0
 	totalTris := 0
@@ -1820,7 +1822,7 @@ func mgrdsWriteGLB(outPath string, opts mgrdsOptions) (mgrdsReport, error) {
 		return mgrdsReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mgrdsReport{}, fmt.Errorf("meshguardshack: export glb: %w", err)
 	}

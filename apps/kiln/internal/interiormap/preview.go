@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // CellUV is the interior shader's lookup, the Go reference the engine snippets spell: the point of a room cell, from 0 to 1 with v down, that a window's pixel at window UV (u, v) sees along dir, a view direction in window space (x along +u, y along +v, z into the room) of any length, for a room depth times as deep as it is wide. It casts the ray into the box behind the window and projects the wall it hits the way the bake camera, BackWallRatio(depth) from the back wall, saw it.
@@ -59,9 +60,9 @@ func RenderPreview(b *scenemodel.Built, rep FacadeReport, atlas image.Image, ar 
 		}
 	}
 	aspect := float32(opts.W) / float32(opts.H)
-	cam := scene.OrbitCamera(bounds, 32, 6, 0, 35, aspect)
+	cam := scenecore7.OrbitCamera(bounds, 32, 6, 0, 35, aspect)
 
-	restore := scene.ApplyStudioLightingWith(b, scene.StudioOptions{})
+	restore := scenecore7.ApplyStudioLightingWith(b, scenecore3.StudioOptions{})
 	defer restore()
 	sess, err := renderanime.NewSession(b, rendercore.Options{W: opts.W, H: opts.H, MSAA: 4, Device: opts.Device})
 	if err != nil {

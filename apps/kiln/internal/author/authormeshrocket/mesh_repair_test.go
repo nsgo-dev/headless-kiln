@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mrprMakeDirtyCubeBuilt() *scenemodel.Built {
@@ -236,7 +236,7 @@ func TestMeshRepairGLBDeterminismAndRoundTrip(t *testing.T) {
 	bIn := mrprMakeDirtyCubeBuilt()
 	// scene.ExportGLB rejects non-finite floats on export; keep zero normals to verify GLB normal repair.
 	bIn.Drawables[0].Parts[0].Mesh.Normals[1] = math3d.Vec3{}
-	glb, _, err := scene.ExportGLB(bIn, nil)
+	glb, _, err := sceneexportglb.ExportGLB(bIn, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

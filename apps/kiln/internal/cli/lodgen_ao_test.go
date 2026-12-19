@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // lodAOGrid appends to m an n x n grid of quads spanning origin + u*[0,1] + v*[0,1], wound so its face normal is u x v, which nrm gives, leaving out the cells whose centre hole takes.
@@ -75,7 +74,7 @@ func writeBoxOnPlaneGLB(t *testing.T, path string) {
 			Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.5},
 		}}})
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

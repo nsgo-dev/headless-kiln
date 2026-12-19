@@ -3,14 +3,13 @@ package authornormal
 import (
 	"bytes"
 	"encoding/xml"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"image/color"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // mtlxTestGLB writes a GLB with paint (opaque PBR with a placed, clamped base color map, ORM, normal and emissive maps and emissive strength), lacquer (clear coat with mask, roughness and normal maps), velvet (sheen), glass (transmission with IOR, volume and specular) and leaves (alpha-masked).
@@ -77,7 +76,7 @@ func mtlxRead(t *testing.T, path string) map[string]mtlxXML {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := scene.ValidateMaterialX(data); err != nil {
+	if err := sceneexportmtlx.ValidateMaterialX(data); err != nil {
 		t.Fatalf("%s: %v\n%s", path, err, data)
 	}
 	var root mtlxXML
@@ -215,7 +214,7 @@ func TestExportMaterialsMtlx(t *testing.T) {
 	}
 
 	std := filepath.Join(dir, "std")
-	srep, err := ExportMaterials(model, MaterialExportOptions{Targets: []string{MatExportMtlx}, OutDir: std, MtlxShader: scene.MtlxStandardSurface})
+	srep, err := ExportMaterials(model, MaterialExportOptions{Targets: []string{MatExportMtlx}, OutDir: std, MtlxShader: sceneexportmtlx.MtlxStandardSurface})
 	if err != nil {
 		t.Fatal(err)
 	}

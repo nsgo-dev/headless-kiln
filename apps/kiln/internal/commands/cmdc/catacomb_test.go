@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 )
 
 func TestCatacombCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestCatacombCLISingleJSONAndScene(t *testing.T) {
 
 func TestCatacombCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.CatacombStyles()
-	for i, preset := range scene.CatacombTypes() {
+	styles := scenewrinkle.CatacombStyles()
+	for i, preset := range scenewrinkle.CatacombTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

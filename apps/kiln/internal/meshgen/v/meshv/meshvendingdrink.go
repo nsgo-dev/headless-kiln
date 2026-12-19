@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshvendingdrinkCommand = &clikit.Command{
@@ -711,7 +711,7 @@ func mvnddWriteGLB(outPath string, opts mvnddOptions) (mvnddReport, error) {
 	if err != nil {
 		return mvnddReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mvnddReport{}, fmt.Errorf("meshvendingdrink: export glb: %w", err)
 	}

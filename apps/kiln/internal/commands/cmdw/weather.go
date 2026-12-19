@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 // weatherCommand generates procedural game weather volume and atmospheric VFX meshes as GLB.
@@ -27,7 +28,7 @@ type weatherResult struct {
 	Bytes     int    `json:"bytes"`
 	Meshes    int    `json:"meshes"`
 	Materials int    `json:"materials"`
-	scene.WeatherFXStats
+	scenevfx.WeatherFXStats
 }
 
 func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -48,12 +49,12 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&weatherType, "type", "", "weather VFX `type`: rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays (required)")
 	fs.Float64Var(&radius, "radius", 0, "weather volume radius in `metres` (defaults per type)")
 	fs.Float64Var(&height, "height", 0, "weather volume height in `metres` (defaults per type)")
-	fs.Float64Var(&density, "density", scene.DefaultWeatherDensity, "density `multiplier` (> 0)")
+	fs.Float64Var(&density, "density", scenevfx.DefaultWeatherDensity, "density `multiplier` (> 0)")
 	fs.Float64Var(&windTilt, "wind-tilt", 0, "wind or shaft tilt angle in `degrees` in [-75, 75] (defaults per type)")
 	fs.StringVar(&colorHex, "color", "", "sRGB tint color `#rrggbb` (defaults per type)")
 	fs.Float64Var(&emissive, "emissive", 0, "emissive intensity `multiplier` (>= 0, defaults per type)")
 	fs.BoolVar(&withTexture, "with-texture", false, "embed procedural alpha streak/flake/ray PNG texture in the GLB")
-	fs.Int64Var(&seed, "seed", scene.DefaultWeatherSeed, "deterministic PRNG `seed`")
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultWeatherSeed, "deterministic PRNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -74,7 +75,7 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		spec := scene.WeatherFXSpec{
+		spec := scenevfx.WeatherFXSpec{
 			Type:        weatherType,
 			Density:     density,
 			Color:       colorHex,
@@ -96,11 +97,11 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.Emissive = &v
 		}
 
-		builtScene, stats, err := scene.BuildWeatherFX(spec)
+		builtScene, stats, err := scenevfx.BuildWeatherFX(spec)
 		if err != nil {
 			return err
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

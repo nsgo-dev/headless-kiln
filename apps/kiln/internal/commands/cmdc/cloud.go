@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // cloudCommand generates procedural stylized and volumetric game sky clouds with soft
@@ -27,7 +28,7 @@ type cloudResult struct {
 	File   string `json:"file"`
 	Bytes  int    `json:"bytes"`
 	Meshes int    `json:"meshes"`
-	scene.CloudStats
+	sceneperf.CloudStats
 }
 
 func defineCloud(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -45,15 +46,15 @@ func defineCloud(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&kind, "type", scene.CloudTypeCumulus, "cloud `type`: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank")
+	fs.StringVar(&kind, "type", sceneperf.CloudTypeCumulus, "cloud `type`: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank")
 	fs.StringVar(&mood, "mood", "", "lighting palette `mood`: day, sunset, storm or alien (defaults to storm for storm-anvil, day otherwise)")
 	fs.Float64Var(&width, "width", 0, "target cloud width or ring diameter in `metres` (0 uses type default)")
 	fs.Float64Var(&height, "height", 0, "target cloud height in `metres` (0 uses type default)")
-	fs.IntVar(&puffCount, "puff-count", 0, fmt.Sprintf("number of cloud lobes or ribbons (%d-%d, 0 uses type default)", scene.MinCloudPuffCount, scene.MaxCloudPuffCount))
-	fs.IntVar(&detail, "detail", scene.DefaultCloudDetail, fmt.Sprintf("mesh subdivision `level` (%d-%d)", scene.MinCloudDetail, scene.MaxCloudDetail))
-	fs.Float64Var(&normalBlend, "normal-blend", scene.DefaultCloudNormalBlend, "blend `weight` toward outward spherical canopy normals (0-1)")
+	fs.IntVar(&puffCount, "puff-count", 0, fmt.Sprintf("number of cloud lobes or ribbons (%d-%d, 0 uses type default)", sceneperf.MinCloudPuffCount, sceneperf.MaxCloudPuffCount))
+	fs.IntVar(&detail, "detail", sceneperf.DefaultCloudDetail, fmt.Sprintf("mesh subdivision `level` (%d-%d)", sceneperf.MinCloudDetail, sceneperf.MaxCloudDetail))
+	fs.Float64Var(&normalBlend, "normal-blend", sceneperf.DefaultCloudNormalBlend, "blend `weight` toward outward spherical canopy normals (0-1)")
 	fs.BoolVar(&stormGlow, "storm-glow", false, "add internal emissive lightning glow veins (for storm-anvil thunderheads)")
-	fs.Int64Var(&seed, "seed", scene.DefaultCloudSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", sceneperf.DefaultCloudSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -69,7 +70,7 @@ func defineCloud(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		nb := normalBlend
-		spec := scene.CloudSpec{
+		spec := sceneperf.CloudSpec{
 			Type:        kind,
 			Mood:        mood,
 			Width:       width,
@@ -80,11 +81,11 @@ func defineCloud(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			StormGlow:   stormGlow,
 			Seed:        seed,
 		}
-		builtScene, stats, err := scene.BuildCloud(spec)
+		builtScene, stats, err := sceneperf.BuildCloud(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

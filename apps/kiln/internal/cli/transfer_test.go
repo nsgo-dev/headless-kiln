@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeTestGLB(t *testing.T, path, name string, m render3d.Mesh, vc []math3d.Vec4) {
@@ -39,7 +38,7 @@ func writeTestGLB(t *testing.T, path, name string, m render3d.Mesh, vc []math3d.
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull(%s): %v", name, err)
 	}
@@ -198,7 +197,7 @@ func writeSkinnedArmGLB(t *testing.T, path string) {
 		Node: lower, Path: scenemodel.GLBPathRotation,
 		Rotations: []math3d.Quat{math3d.QuatIdentity(), math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, math.Pi/3)},
 	}}}
-	data, err := scene.EncodeGLBFull(b, []scenemodel.GLBAnimation{bend})
+	data, err := sceneexportglb.EncodeGLBFull(b, []scenemodel.GLBAnimation{bend})
 	if err != nil {
 		t.Fatalf("EncodeGLBFull(arm): %v", err)
 	}

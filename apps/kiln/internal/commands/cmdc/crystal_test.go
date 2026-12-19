@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestCrystalCLISingleAndJSON(t *testing.T) {
@@ -87,8 +87,8 @@ func TestCrystalCLIWithScene(t *testing.T) {
 
 func TestCrystalCLIAllTypesAndColors(t *testing.T) {
 	dir := t.TempDir()
-	colors := scene.CrystalColors()
-	for i, ct := range scene.CrystalTypes() {
+	colors := scenebiome.CrystalColors()
+	for i, ct := range scenebiome.CrystalTypes() {
 		col := colors[i%len(colors)]
 		out := filepath.Join(dir, ct+".glb")
 		var stdout, stderr bytes.Buffer

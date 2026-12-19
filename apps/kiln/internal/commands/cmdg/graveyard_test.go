@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestGraveyardCLISingleJSONAndScene(t *testing.T) {
@@ -65,7 +65,7 @@ func TestGraveyardCLISingleJSONAndScene(t *testing.T) {
 
 func TestGraveyardCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, preset := range scene.GraveyardTypes() {
+	for _, preset := range scenebiome.GraveyardTypes() {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{

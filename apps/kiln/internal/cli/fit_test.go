@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 )
 
 // fitFixture writes 32x32 front and top references of a sphere of radius 0.3 at x = 0.1, 0.03 m per pixel, and a sculpt of a sphere of radius 0.25 at the origin, and returns the sculpt and reference paths.
@@ -114,7 +114,7 @@ func TestFitConverges(t *testing.T) {
 	if !strings.HasPrefix(string(written), "# A ball to fit.\nversion: 1\nresolution: 48\nprimitives:\n  - {shape: sphere, pos: [") || !strings.HasSuffix(string(written), "}   # the ball\n") {
 		t.Errorf("output:\n%s", written)
 	}
-	parsed, ds := scene.ParseSculpt(out, written)
+	parsed, ds := sceneparams.ParseSculpt(out, written)
 	if parsed == nil || len(ds) > 0 {
 		t.Fatal(ds)
 	}

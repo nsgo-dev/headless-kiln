@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestObservatoryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +67,8 @@ func TestObservatoryCLISingleJSONAndScene(t *testing.T) {
 
 func TestObservatoryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ObservatoryStyles()
-	for i, preset := range scene.ObservatoryTypes() {
+	styles := sceneoffice.ObservatoryStyles()
+	for i, preset := range sceneoffice.ObservatoryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

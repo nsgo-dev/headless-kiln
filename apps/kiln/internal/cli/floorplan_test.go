@@ -3,11 +3,10 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestFloorplanCLIWritesModelAndRoomGraph(t *testing.T) {
@@ -33,7 +32,7 @@ func TestFloorplanCLIWritesModelAndRoomGraph(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var g scene.FloorplanGraph
+	var g scenespline.FloorplanGraph
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +48,7 @@ func TestFloorplanCLIWritesModelAndRoomGraph(t *testing.T) {
 	}
 }
 
-func hasEntrance(g scene.FloorplanGraph) bool {
+func hasEntrance(g scenespline.FloorplanGraph) bool {
 	for _, d := range g.Doors {
 		if d.To == "outside" {
 			return true

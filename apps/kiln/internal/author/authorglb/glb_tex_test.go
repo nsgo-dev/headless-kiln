@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func gtexTestSolidPNG(t *testing.T, w, h int, c color.NRGBA) []byte {
@@ -102,7 +102,7 @@ func gtexTestBuildGLB(t *testing.T, albedoPNG, normalPNG []byte, useDataURIForSe
 		Materials: 1,
 	}
 
-	baseGLB, _, err := scene.ExportGLB(built, nil)
+	baseGLB, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

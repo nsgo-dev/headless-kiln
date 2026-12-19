@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenefactory"
 )
 
 func TestAuctionCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestAuctionCLISingleJSONAndScene(t *testing.T) {
 
 func TestAuctionCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.AuctionStyles()
-	for i, preset := range scene.AuctionTypes() {
+	styles := scenefactory.AuctionStyles()
+	for i, preset := range scenefactory.AuctionTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

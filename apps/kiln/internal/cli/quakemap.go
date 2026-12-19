@@ -17,32 +17,35 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/quakemap"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 )
 
 // defineMapScale adds -map-scale, the metres one .map unit spans, to a command that reads or writes .map files.
 func defineMapScale(fs *flag.FlagSet, v *float64) {
-	fs.Float64Var(v, "map-scale", scene.DefaultMapScale, "`metres` one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func_godot imports them")
+	fs.Float64Var(v, "map-scale", scenepagoda.DefaultMapScale, "`metres` one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func_godot imports them")
 }
 
 // mapScaleOptions checks -map-scale for the file it applies to and returns the options a .map is read with; it refuses -map-scale for any other file.
-func mapScaleOptions(fs *flag.FlagSet, file string, scale float64) (scene.MapOptions, error) {
+func mapScaleOptions(fs *flag.FlagSet, file string, scale float64) (scenepagoda.MapOptions, error) {
 	set := false
 	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "map-scale" })
 	if !isMap(file) {
 		if set {
-			return scene.MapOptions{}, usagef("-map-scale applies only to a .map")
+			return scenepagoda.MapOptions{}, usagef("-map-scale applies only to a .map")
 		}
-		return scene.MapOptions{}, nil
+		return scenepagoda.MapOptions{}, nil
 	}
-	o := scene.MapOptions{Scale: scale}
+	o := scenepagoda.MapOptions{Scale: scale}
 	if scale == 0 || o.Check() != nil {
 		return o, usagef("-map-scale must be positive metres per unit, got %v", scale)
 	}
 	return o, nil
 }
 
-func printMapReport(a *app, r *scene.MapReport) {
+func printMapReport(a *app, r *scenepagoda.MapReport) {
 	fmt.Fprintf(a.stdout, "  map %s at %g m per unit: %d entities, %d brush entities, %d brushes, %d faces, %d triangles, %d materials, %d lights, %d point entities, %.3g x %.3g x %.3g m\n", r.Format, r.Scale, r.Entities, r.BrushEntities, r.Brushes, r.Faces, r.Triangles, r.Materials, r.Lights, len(r.Points), r.Size[0], r.Size[1], r.Size[2])
 	for _, d := range r.Dropped {
 		fmt.Fprintf(a.stdout, "  left out %s on line %d: %s\n", d.Kind, d.Line, d.Detail)
@@ -50,7 +53,7 @@ func printMapReport(a *app, r *scene.MapReport) {
 }
 
 // mapImportYAML is the object kiln import writes for a converted .map: an object named after the map placing the whole level (at the offset and scale of the other models import stages) with a child per entity. A brush entity draws its node of the .glb (modelNode), and a point entity is a marker in the group kiln_<kind> turned by its yaw, or a scene light; each carries its entity's key/value pairs as properties, which kiln export -o <file>.map writes back. used holds the object IDs the scene already takes.
-func mapImportYAML(rep *scene.MapReport, id, offset, model, materialRef string, used map[string]bool) string {
+func mapImportYAML(rep *scenepagoda.MapReport, id, offset, model, materialRef string, used map[string]bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "      - id: %s\n%s        children:\n", id, offset)
 	used[id] = true
@@ -63,7 +66,7 @@ func mapImportYAML(rep *scene.MapReport, id, offset, model, materialRef string, 
 		return out
 	}
 	const in = "            "
-	props := func(ps []scene.MapProperty) {
+	props := func(ps []scenepagoda.MapProperty) {
 		b.WriteString(in + "properties:\n")
 		for _, p := range ps {
 			fmt.Fprintf(&b, "%s  %q: %q\n", in, p.Key, p.Value)
@@ -106,14 +109,14 @@ func mapImportYAML(rep *scene.MapReport, id, offset, model, materialRef string, 
 }
 
 // mapSceneObjects returns the objects of a scene that carry a classname property, as kiln import writes a .map's entities, in document order.
-func mapSceneObjects(doc *sceneformat.SceneDoc) []scene.MapObject {
-	var out []scene.MapObject
+func mapSceneObjects(doc *sceneformat.SceneDoc) []scenepagoda.MapObject {
+	var out []scenepagoda.MapObject
 	var walk func(objs []sceneformat.ObjectDoc)
 	walk = func(objs []sceneformat.ObjectDoc) {
 		for i := range objs {
 			o := &objs[i]
 			if _, ok := o.Properties["classname"]; ok && o.ID != "" {
-				mo := scene.MapObject{ID: o.ID, Properties: []scene.MapProperty{{Key: "classname", Value: mapPropString(o.Properties["classname"])}}}
+				mo := scenepagoda.MapObject{ID: o.ID, Properties: []scenepagoda.MapProperty{{Key: "classname", Value: mapPropString(o.Properties["classname"])}}}
 				keys := make([]string, 0, len(o.Properties))
 				for k := range o.Properties {
 					if k != "classname" {
@@ -122,7 +125,7 @@ func mapSceneObjects(doc *sceneformat.SceneDoc) []scene.MapObject {
 				}
 				sort.Strings(keys)
 				for _, k := range keys {
-					mo.Properties = append(mo.Properties, scene.MapProperty{Key: k, Value: mapPropString(o.Properties[k])})
+					mo.Properties = append(mo.Properties, scenepagoda.MapProperty{Key: k, Value: mapPropString(o.Properties[k])})
 				}
 				out = append(out, mo)
 			}
@@ -181,8 +184,8 @@ func runExportMap(a *app, o exportMapOptions) error {
 	if o.scale <= 0 || math.IsNaN(o.scale) || math.IsInf(o.scale, 0) {
 		return usagef("-map-scale must be positive metres per unit, got %v", o.scale)
 	}
-	sc, ds, err := scene.Load(o.scenePath, scene.LoadOptions{})
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+	sc, ds, err := sceneclothedit1.Load(o.scenePath, scenecore2.LoadOptions{})
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return err
 	}
 	if err != nil && !diag.HasErrors(ds) {
@@ -192,19 +195,19 @@ func runExportMap(a *app, o exportMapOptions) error {
 	if diag.HasErrors(ds) || sc.Built == nil {
 		return a.finish(o.asJSON, &doc, &doc.result)
 	}
-	restoreVis, err := scene.ApplyVisibility(sc.Built, o.only, nil)
+	restoreVis, err := scenecore6.ApplyVisibility(sc.Built, o.only, nil)
 	if err != nil {
 		return usagef("-only: %v", strings.TrimPrefix(err.Error(), "-isolate: "))
 	}
 	defer restoreVis()
-	opts := scene.MapExportOptions{Scale: o.scale, Objects: mapSceneObjects(sc.Doc)}
+	opts := scenepagoda.MapExportOptions{Scale: o.scale, Objects: mapSceneObjects(sc.Doc)}
 	if o.decompose {
 		opts.Decompose = decomposeMapMesh
 	}
-	data, rep, err := scene.ExportMap(sc.Built, opts)
+	data, rep, err := scenepagoda.ExportMap(sc.Built, opts)
 	doc.Map = &rep
 	if err != nil {
-		var me *scene.MapMeshError
+		var me *scenepagoda.MapMeshError
 		if errors.As(err, &me) && !o.decompose && (errors.Is(err, quakemap.ErrNotConvex) || errors.Is(err, quakemap.ErrOpenBrush)) {
 			err = fmt.Errorf("%w: a brush is one closed convex solid; split the object into convex pieces, or pass -decompose to split it by voxel-guided convex decomposition, which approximates its shape", err)
 		}

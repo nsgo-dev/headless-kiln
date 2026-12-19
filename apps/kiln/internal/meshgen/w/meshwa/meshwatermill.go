@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshwatermillCommand = &clikit.Command{
@@ -1662,7 +1662,7 @@ func mwmlWriteGLB(outPath string, opts mwmlOptions) (mwmlReport, error) {
 		return mwmlReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mwmlReport{}, fmt.Errorf("meshwatermill: export glb: %w", err)
 	}

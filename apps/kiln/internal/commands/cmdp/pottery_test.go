@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestPotteryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestPotteryCLISingleJSONAndScene(t *testing.T) {
 
 func TestPotteryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.PotteryStyles()
-	for i, preset := range scene.PotteryTypes() {
+	styles := scenetemple.PotteryStyles()
+	for i, preset := range scenetemple.PotteryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

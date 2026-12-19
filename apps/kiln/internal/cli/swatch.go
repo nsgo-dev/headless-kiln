@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var swatchCommand = &command{
@@ -86,7 +86,7 @@ func defineSwatch(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		outBytes, _, err := scene.ExportGLB(baked, nil)
+		outBytes, _, err := sceneexportglb.ExportGLB(baked, nil)
 		if err != nil {
 			return err
 		}

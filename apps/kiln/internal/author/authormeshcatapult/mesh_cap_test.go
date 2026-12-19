@@ -10,7 +10,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mcapWrapBuilt(name string, mesh render3d.Mesh) *scenemodel.Built {
@@ -395,7 +397,7 @@ func TestMeshCapDeterminismAndGLBRoundTrip(t *testing.T) {
 	inPath := filepath.Join(dir, "open.glb")
 	outPath := filepath.Join(dir, "capped.glb")
 
-	glbBytes, _, err := scene.ExportGLB(mcapWrapBuilt("openbox", mcapTestCubeMesh(true)), nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(mcapWrapBuilt("openbox", mcapTestCubeMesh(true)), nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -412,7 +414,7 @@ func TestMeshCapDeterminismAndGLBRoundTrip(t *testing.T) {
 	}
 
 	// Re-load exported GLB and confirm it is now watertight (0 open loops).
-	reloaded, _, err := scene.LoadModelFS(os.DirFS(dir), filepath.Base(outPath), scene.ImportOptions{})
+	reloaded, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), filepath.Base(outPath), scenecore2.ImportOptions{})
 	if err != nil || reloaded == nil || reloaded.Built == nil {
 		t.Fatalf("reload capped GLB failed: %v", err)
 	}

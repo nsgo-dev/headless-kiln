@@ -2,13 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const stackScene = `version: 4
@@ -45,7 +45,7 @@ func TestClothSeparate(t *testing.T) {
 		t.Fatal("lost scene content")
 	}
 	again := filepath.Join(dir, "again.scene.yaml")
-	if run(out, again).Translation != (scene.Vec{}) || !bytes.Equal(readFile(t, out), readFile(t, again)) {
+	if run(out, again).Translation != (scenecore2.Vec{}) || !bytes.Equal(readFile(t, out), readFile(t, again)) {
 		t.Fatal("second pass changed the scene")
 	}
 	third := writeTestFile(t, filepath.Join(dir, "stack.scene.yaml"), stackScene+`      - id: third
@@ -74,7 +74,7 @@ func TestClothSeparateNested(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("%s %s", stdout, stderr)
 	}
-	sc, _, err := scene.Load(out, scene.LoadOptions{})
+	sc, _, err := sceneclothedit1.Load(out, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
