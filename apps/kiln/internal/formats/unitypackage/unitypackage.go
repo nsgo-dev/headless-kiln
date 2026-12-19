@@ -237,3 +237,39 @@ func Decode(r io.Reader) ([]Asset, error) {
 	slices.SortFunc(out, func(a, b Asset) int { return strings.Compare(a.Path, b.Path) })
 	return out, nil
 }
+
+// Pack writes the files named, slash-separated relative to dir, as assets under root (see FromDir) into the .unitypackage file, through a temporary file renamed into place.
+func Pack(file, dir, root string, files []string) error {
+	if err := CheckRoot(root); err != nil {
+		return err
+	}
+	assets, err := FromDir(dir, root, files)
+	if err != nil {
+		return err
+	}
+	data, err := Encode(assets)
+	if err != nil {
+		return err
+	}
+	if d := filepath.Dir(file); d != "" {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(file), "."+filepath.Base(file)+".tmp*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), file)
+}
