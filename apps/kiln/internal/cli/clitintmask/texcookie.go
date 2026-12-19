@@ -1,0 +1,102 @@
+package clitintmask
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/lightcookie"
+)
+
+var TexcookieCommand = &cliassemble2.Command{
+	Name:    "texcookie",
+	Summary: "Generate light cookies (gobos): window, blinds, bars, fan, flashlight, foliage, caustics and stained-glass patterns for spot lights or as point-light cubemaps",
+	Define:  defineTexCookie,
+}
+
+type TexcookieResult struct {
+	clicore.JSONResult
+	lightcookie.CookieReport
+}
+
+func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out, outDir, preset, kind, layout, prefix string
+		size, border, count, rows                 int
+		seed                                      int64
+		softness                                  float64
+		linear, asJSON                            bool
+	)
+	fs.StringVar(&out, "out", "", "output PNG `file`: the spot cookie, or the cubemap in -layout hcross, vcross or strip")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -layout faces (<prefix>_px.png, ...)")
+	fs.StringVar(&preset, "preset", "window", "cookie `preset`: "+strings.Join(lightcookie.PresetSummaries(), ", "))
+	fs.StringVar(&kind, "kind", lightcookie.KindSpot, "light `kind`: spot (one square texture across the cone) or point (a cubemap around the light)")
+	fs.IntVar(&size, "size", 0, fmt.Sprintf("spot cookie or cubemap face side in `pixels`, %d..%d (default %d for spot, %d for point)", lightcookie.MinSize, lightcookie.MaxSize, lightcookie.DefaultSize, lightcookie.DefaultFaceSize))
+	fs.Int64Var(&seed, "seed", 1, "random `seed` of the foliage, caustics and stained-glass patterns")
+	fs.Float64Var(&softness, "softness", 0, "edge softness, 0 (crisp) to 1 (very soft), as from a large or distant light")
+	fs.IntVar(&border, "border", lightcookie.DefaultBorder, "black `pixels` along each edge of a spot cookie, so clamped sampling stays dark outside it")
+	fs.IntVar(&count, "count", 0, "preset repeat `count`: window panes across, slats, bars, blades, rings, or the foliage, caustics and stained-glass density (0 = the preset's own)")
+	fs.IntVar(&rows, "rows", 0, "window panes down (0 = the preset's own)")
+	fs.StringVar(&layout, "layout", "hcross", "point cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
+	fs.StringVar(&prefix, "prefix", "cookie", "file name `prefix` for -layout faces")
+	fs.BoolVar(&linear, "linear", false, "write linear transmittance instead of sRGB-encoded values")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return clicore.Usagef("texcookie takes no positional arguments, got %d", len(args))
+		}
+		if kind != lightcookie.KindSpot && kind != lightcookie.KindPoint {
+			return clicore.Usagef("-kind must be spot or point, got %q", kind)
+		}
+		if size == 0 {
+			size = lightcookie.DefaultSize
+			if kind == lightcookie.KindPoint {
+				size = lightcookie.DefaultFaceSize
+			}
+		}
+		if size < lightcookie.MinSize || size > lightcookie.MaxSize {
+			return clicore.Usagef("-size must be in %d..%d, got %d", lightcookie.MinSize, lightcookie.MaxSize, size)
+		}
+		if math.IsNaN(softness) || softness < 0 || softness > lightcookie.MaxSoftness {
+			return clicore.Usagef("-softness must be in 0..%g, got %v", lightcookie.MaxSoftness, softness)
+		}
+		dst := out
+		if kind == lightcookie.KindPoint {
+			l, err := lightcookie.ParseLayout(layout)
+			if err != nil {
+				return clicore.Usagef("-layout: %v", err)
+			}
+			layout = l
+			if layout == "faces" {
+				if strings.TrimSpace(outDir) == "" {
+					return clicore.Usagef("texcookie -layout faces needs -out-dir <directory>")
+				}
+				if strings.ContainsAny(prefix, `/\`) || strings.TrimSpace(prefix) == "" {
+					return clicore.Usagef("-prefix must be a non-empty name without path separators, got %q", prefix)
+				}
+				dst = outDir
+			}
+		} else {
+			layout = ""
+		}
+		if strings.TrimSpace(dst) == "" {
+			return clicore.Usagef("texcookie needs -out <file.png>")
+		}
+		rep, err := lightcookie.WriteCookie(lightcookie.Options{
+			Preset: preset, Kind: kind, Size: size, Seed: seed, Softness: softness,
+			Border: border, Count: count, Rows: rows, Linear: linear,
+		}, dst, layout, prefix)
+		if err != nil {
+			return err
+		}
+		doc := TexcookieResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texcookie"}, CookieReport: rep}
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "%s (%s %s cookie, %dx%d, mean %.3f, open %.3f)\n", strings.Join(rep.Files, ", "), rep.Preset, rep.Kind, rep.Width, rep.Height, rep.Mean, rep.Open)
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}

@@ -1,0 +1,39 @@
+package clicore
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+)
+
+type LodLevelResult struct {
+	Level int     `json:"level"`
+	Ratio float64 `json:"ratio"`
+	// File is the file holding the level: the one .glb of the whole chain, or a file of its own in the other formats.
+	File string `json:"file"`
+	// MinScreenRatio is the import sidecar's threshold for the level in a .glb chain: the smallest share of the viewport height at which the engine draws it.
+	MinScreenRatio *float32 `json:"minScreenRatio,omitempty"`
+	// Sidecars are the files an .obj level references, written beside it: its material library and base colour maps.
+	Sidecars  []string `json:"sidecars,omitempty"`
+	Triangles int      `json:"triangles"`
+	// KeptTriangles are the triangles of Triangles that every level draws undecimated: a painted face's decals.
+	KeptTriangles int `json:"keptTriangles,omitempty"`
+	Vertices      int `json:"vertices"`
+	Bytes         int `json:"bytes,omitempty"`
+	// Target is the triangle count -lods asked of the level, when it named one rather than a ratio.
+	Target int `json:"target,omitempty"`
+	// Deviation is how far the level lies from the model it was decimated from.
+	Deviation *scenemesh.Deviation `json:"deviation,omitempty"`
+	// FreeSeams says the level was decimated across the UV seams and its texture coordinates projected back from the source, as -free-seams does, which kiln does by itself for a level that holding the seams kept well past its target.
+	FreeSeams bool `json:"freeSeams,omitempty"`
+}
+
+// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx, .vox or .ply is converted as it loads (loadMeshInput).
+func IsMeshModel(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".glb", ".gltf", ".obj", ".stl", ".fbx", ".vox", ".ply", ".map":
+		return true
+	}
+	return false
+}

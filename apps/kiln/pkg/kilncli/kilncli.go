@@ -14,7 +14,8 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/skills"
 )
 
@@ -26,7 +27,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if stdin == nil {
 		stdin = strings.NewReader("")
 	}
-	return cli.Run(args, stdin, stdout, stderr)
+	return cliassetgraph.Run(args, stdin, stdout, stderr)
 }
 
 // Main runs the process as kiln with os.Args and exits with its code; it never returns. It is the whole of cmd/kiln's main, so a program that calls it behaves as the kiln executable does.

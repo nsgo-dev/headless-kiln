@@ -1,0 +1,413 @@
+package cliassemble2
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+)
+
+var ImportCommand = &Command{
+	Name:    "import",
+	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply|.map>",
+	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back",
+	Define:  defineImport,
+}
+
+func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
+	previewSz := clicore.Size{W: 480, H: 360}
+	var (
+		out           string
+		preview       string
+		center        bool
+		ground        bool
+		floor         bool
+		normalizeSize float64
+		unit, up      string
+		lookName      string
+		asJSON        bool
+		mapScale      float64
+	)
+	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
+	fs.StringVar(&preview, "preview", "", "optional preview PNG `file` to render immediately after import")
+	fs.Var(&previewSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level)")
+	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0 (default false for a .map)")
+	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml (default false for a .map, which has floors of its own)")
+	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr)")
+	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
+	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx states its own)")
+	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx states its own)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	climesh.DefineMapScale(fs, &mapScale)
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .vox, .ply or .map), got %d arguments", len(args))
+		}
+		modelPath := args[0]
+		ext := strings.ToLower(filepath.Ext(modelPath))
+		if !clicore.IsMeshModel(modelPath) {
+			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .vox, .ply or .map", modelPath)
+		}
+		mapOpts, err := climesh.MapScaleOptions(fs, modelPath, mapScale)
+		if err != nil {
+			return err
+		}
+		if ext == ".map" {
+			if unit != "" || up != "" {
+				return clicore.Usagef("-unit and -up do not apply to a .map, which is converted Y-up at -map-scale metres per unit")
+			}
+			// A level keeps its origin and needs no floor of import's, unless asked for.
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			center, ground, floor = center && set["center"], ground && set["ground"], floor && set["floor"]
+		}
+		if ext == ".fbx" && (unit != "" || up != "") {
+			return clicore.Usagef("-unit and -up do not apply to an .fbx, which states its unit and axes in its GlobalSettings")
+		}
+		if ext == ".vox" && (unit != "" || up != "") {
+			return clicore.Usagef("-unit and -up do not apply to a .vox, which is converted Y-up at %g m per voxel; convert it with kiln convert -voxel-size for another size", sceneboids.DefaultVoxelSize)
+		}
+		frame, err := scenecore7.MeshFrame(ext, unit, up)
+		if err != nil {
+			return clicore.Usagef("-unit must be m, cm, mm or in and -up y or z, got -unit %q -up %q", unit, up)
+		}
+		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
+			return clicore.Usagef("-normalize-size must be non-negative metres, got %v", normalizeSize)
+		}
+		if lookName != "" {
+			if _, err := clibakemaps.ParseLook(lookName); err != nil {
+				return err
+			}
+		}
+		absModel, err := filepath.Abs(modelPath)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(absModel); err != nil {
+			return err
+		}
+		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
+		var converted string
+		var fbxRep *scenefbx.FBXReport
+		var voxRep *sceneboids.VoxReport
+		var plyRep *scenelighting.PLYReport
+		var mapRep *scenepagoda.MapReport
+		if climesh.IsMap(absModel) {
+			// As for a .vox, the scene draws the .map converted to <model>.map.glb beside it.
+			glb, rep, err := climesh.ConvertMapFile(absModel, mapOpts)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			mapRep = &rep
+		} else if climesh.IsVox(absModel) {
+			// As for an .fbx, the scene draws the .vox converted to <model>.vox.glb beside it.
+			glb, rep, err := climesh.ConvertVoxFile(absModel, sceneboids.VoxOptions{})
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			voxRep = &rep
+		} else if climesh.IsPLY(absModel) {
+			// As for a .vox, the scene draws the .ply converted to <model>.ply.glb beside it, placed by -unit and -up.
+			glb, rep, err := climesh.ConvertPLYFile(absModel)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			plyRep = &rep
+		} else if climesh.IsFBX(absModel) {
+			// NSGo Game's scenes draw glTF, OBJ and STL, so the scene draws the .fbx converted to <model>.fbx.glb beside it.
+			glb, rep, err := climesh.ConvertFBXFile(absModel)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			fbxRep = &rep
+		}
+		modelDir := filepath.Dir(absModel)
+		if out == "" {
+			out = filepath.Join(filepath.Dir(modelPath), stem+".scene.yaml")
+		}
+		absOut, err := filepath.Abs(out)
+		if err != nil {
+			return err
+		}
+		outDir := filepath.Dir(absOut)
+		relModel, err := filepath.Rel(outDir, absModel)
+		if err != nil || strings.HasPrefix(relModel, "..") {
+			return clicore.Usagef("-o %q must be in the model's directory or an ancestor of it so the scene can reference %q without '..'", out, modelPath)
+		}
+		relModel = filepath.ToSlash(relModel)
+
+		// Probe the raw model in-memory to measure exact bounds, counts and animation clips.
+		probeYAML := fmt.Sprintf(`version: 4
+name: Probe
+layers:
+  - name: main
+    objects:
+      - id: asset
+%s        model: %q
+`, frame.ObjectYAML("        ", 1), filepath.Base(absModel))
+		probe := filepath.Join(modelDir, "_kiln_import_probe.scene.yaml")
+		sc, ds, err := sceneclothedit1.LoadBytes(probe, []byte(probeYAML), scenecore2.LoadOptions{FS: os.DirFS(modelDir)})
+		ds = scenecore4.WrappedModelDiagnostics(probe, modelPath, ds)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc := clibakemaps.ImportResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "import", Diagnostics: ds},
+			Model:      modelPath,
+			Scale:      1,
+			Converted:  converted,
+			FBX:        fbxRep,
+			Vox:        voxRep,
+			PLY:        plyRep,
+			Map:        mapRep,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		// A model whose materials carry toon looks draws them itself: it is staged for toon shading, and a material laid over it would replace them.
+		ownToon := false
+		if mdl := sc.Built.Models["asset"]; mdl != nil {
+			ownToon = scenefbx.HasToonMaterials(mdl.Doc)
+		}
+		switch {
+		case lookName == "" && ownToon:
+			lookName = clibakemaps.LookToon
+		case lookName == "":
+			lookName = clibakemaps.LookPBR
+		case lookName == clibakemaps.LookPBR && ownToon:
+			// Every render draws the looks a model's materials carry, which a physically based rig blows out to white.
+			return clicore.Usagef("-look pbr cannot stage %s: its materials carry toon looks of their own (kiln mesh -toon), which every render draws; use -look toon, or import the model from before -toon", modelPath)
+		}
+		look, err := clibakemaps.ParseLook(lookName)
+		if err != nil {
+			return err
+		}
+		if ownToon {
+			look.Model = ""
+		}
+
+		// Measure bounds and animation clips.
+		bounds, ok, _ := scenecore8.TargetBounds(sc.Built, "asset")
+		scale := 1.0
+		var offset [3]float64
+		var finalBounds *scenecore4.Box
+		if ok {
+			sz := bounds.Size()
+			if normalizeSize > 0 {
+				maxDim := math.Max(float64(sz.X), math.Max(float64(sz.Y), float64(sz.Z)))
+				if maxDim > 1e-6 {
+					scale = normalizeSize / maxDim
+				}
+			}
+			sMin := [3]float64{float64(bounds.Min.X) * scale, float64(bounds.Min.Y) * scale, float64(bounds.Min.Z) * scale}
+			sMax := [3]float64{float64(bounds.Max.X) * scale, float64(bounds.Max.Y) * scale, float64(bounds.Max.Z) * scale}
+			if center {
+				offset[0] = -(sMin[0] + sMax[0]) * 0.5
+				offset[2] = -(sMin[2] + sMax[2]) * 0.5
+				if !ground {
+					offset[1] = -(sMin[1] + sMax[1]) * 0.5
+				}
+			}
+			if ground {
+				offset[1] = -sMin[1]
+			}
+			fMin := scenecore2.Vec{clicore.Round4(float32(sMin[0] + offset[0])), clicore.Round4(float32(sMin[1] + offset[1])), clicore.Round4(float32(sMin[2] + offset[2]))}
+			fMax := scenecore2.Vec{clicore.Round4(float32(sMax[0] + offset[0])), clicore.Round4(float32(sMax[1] + offset[1])), clicore.Round4(float32(sMax[2] + offset[2]))}
+			finalBounds = &scenecore4.Box{Min: fMin, Max: fMax}
+		}
+
+		// Compute counts and animation names.
+		for _, d := range sc.Built.Drawables {
+			if d == nil {
+				continue
+			}
+			for pi := range d.Parts {
+				m := d.Parts[pi].Mesh
+				doc.Vertices += len(m.Positions)
+				if len(m.Indices) >= 3 {
+					doc.Triangles += len(m.Indices) / 3
+				} else {
+					doc.Triangles += len(m.Positions) / 3
+				}
+			}
+		}
+		doc.Meshes = sc.Built.Meshes
+		doc.Materials = sc.Built.Materials
+		if mdl := sc.Built.Models["asset"]; mdl != nil && mdl.Doc != nil {
+			for i, an := range mdl.Doc.Animations {
+				name := an.Name
+				if name == "" {
+					name = fmt.Sprintf("clip_%d", i)
+				}
+				doc.Animations = append(doc.Animations, name)
+			}
+		}
+		doc.Bounds = finalBounds
+		doc.Scale = clispatial.Sig6(frame.Scale * scale)
+		doc.Offset = scenecore2.Vec{clicore.Round4(float32(offset[0])), clicore.Round4(float32(offset[1])), clicore.Round4(float32(offset[2]))}
+
+		// Compute an auto-framed 3/4 camera position for the imported scene.
+		var camPos [3]float64
+		var camPitch, camYaw float64
+		var floorSize float64 = 6
+		var camNear *float32
+		if finalBounds != nil {
+			cx := (finalBounds.Min[0] + finalBounds.Max[0]) * 0.5
+			cy := (finalBounds.Min[1] + finalBounds.Max[1]) * 0.5
+			cz := (finalBounds.Min[2] + finalBounds.Max[2]) * 0.5
+			dx := finalBounds.Max[0] - finalBounds.Min[0]
+			dy := finalBounds.Max[1] - finalBounds.Min[1]
+			dz := finalBounds.Max[2] - finalBounds.Min[2]
+			rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, scenecore4.MinFrameRadius)
+			dist := rad * 3.1
+			dirX, dirY, dirZ := 0.58, 0.42, 0.70
+			nLen := math.Sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ)
+			dirX, dirY, dirZ = dirX/nLen, dirY/nLen, dirZ/nLen
+			camPos = [3]float64{cx + dirX*dist, cy + dirY*dist, cz + dirZ*dist}
+			// Camera local -Z points toward center: yaw around Y, pitch around X.
+			toX, toY, toZ := cx-camPos[0], cy-camPos[1], cz-camPos[2]
+			camYaw = math.Atan2(-toX, -toZ)
+			horiz := math.Sqrt(toX*toX + toZ*toZ)
+			camPitch = math.Atan2(toY, horiz)
+			// The floor reaches past what an orbiting camera sees around the model, kiln turntable's included, and fades out well inside its edge.
+			floorSize = math.Max(4, math.Ceil(rad*10))
+			camNear = scenecore4.ImportCameraNear(dist)
+		} else {
+			camPos = [3]float64{2.2, 1.6, 2.8}
+			camPitch, camYaw = -0.35, 0.65
+		}
+
+		// Emit a clean, schema-valid NSGo Game v4 scene YAML.
+		sceneStem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(absOut), ".yaml"), ".scene")
+		floorMat := sceneStem + ".floor.material.yaml"
+		modelMat := sceneStem + ".toon.material.yaml"
+		var b strings.Builder
+		fmt.Fprintf(&b, "version: 4\nname: %s\n", clicore.SanitizeFilePart(stem))
+		b.WriteString(look.Environment)
+		b.WriteString("layers:\n  - name: main\n    objects:\n")
+		fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
+			clicore.Round4(float32(camPos[0])), clicore.Round4(float32(camPos[1])), clicore.Round4(float32(camPos[2])),
+			clicore.Round4(float32(camPitch)), clicore.Round4(float32(camYaw)), scenecore2.ImportCameraNearYAML(camNear))
+		b.WriteString(look.Lights)
+		if floor {
+			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", floorSize, floorSize, floorMat)
+		}
+		var place strings.Builder
+		if math.Abs(offset[0]) > 1e-4 {
+			fmt.Fprintf(&place, "        x: %.4g\n", clicore.Round4(float32(offset[0])))
+		}
+		if math.Abs(offset[1]) > 1e-4 {
+			fmt.Fprintf(&place, "        \"y\": %.4g\n", clicore.Round4(float32(offset[1])))
+		}
+		if math.Abs(offset[2]) > 1e-4 {
+			fmt.Fprintf(&place, "        posZ: %.4g\n", clicore.Round4(float32(offset[2])))
+		}
+		place.WriteString(frame.ObjectYAML("        ", scale))
+		if mapRep != nil {
+			used := map[string]bool{}
+			for _, line := range strings.Split(b.String(), "\n") {
+				if id, ok := strings.CutPrefix(strings.TrimSpace(line), "- id: "); ok {
+					used[id] = true
+				}
+			}
+			b.WriteString(climesh.MapImportYAML(mapRep, clicore.SanitizeFilePart(stem), place.String(), relModel, look.MaterialRef(modelMat), used))
+		} else {
+			fmt.Fprintf(&b, "      - id: %s\n", clicore.SanitizeFilePart(stem))
+			b.WriteString(place.String())
+			fmt.Fprintf(&b, "        model: %q\n", relModel)
+			b.WriteString(look.MaterialRef(modelMat))
+		}
+
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+		for _, mf := range []struct{ name, body string }{{floorMat, look.Floor}, {modelMat, look.Model}} {
+			if mf.body == "" || (mf.name == floorMat && !floor) {
+				continue
+			}
+			p := filepath.Join(filepath.Dir(out), mf.name)
+			if err := mediaexr.WriteFile(p, []byte(mf.body)); err != nil {
+				return err
+			}
+			doc.MaterialFiles = append(doc.MaterialFiles, p)
+		}
+		if err := os.WriteFile(out, []byte(b.String()), 0o644); err != nil {
+			return err
+		}
+		doc.Scene = out
+
+		if preview != "" {
+			psc, pds, perr := sceneclothedit1.Load(out, scenecore2.LoadOptions{})
+			if perr != nil {
+				return perr
+			}
+			doc.Diagnostics = append(doc.Diagnostics, pds...)
+			if !diag.HasErrors(pds) && psc != nil && psc.Built != nil {
+				sess, serr := renderanime.NewSession(psc.Built, rendercore.Options{W: previewSz.W, H: previewSz.H, MSAA: 4})
+				if serr != nil {
+					return serr
+				}
+				defer sess.Close()
+				cam, ok := psc.Built.ActiveCamera(float32(previewSz.W) / float32(previewSz.H))
+				if ok {
+					img, _, ferr := sess.Frame(cam)
+					if ferr == nil {
+						if err := climesh.WritePNGFile(preview, img); err != nil {
+							return err
+						}
+						doc.Preview = preview
+					}
+				}
+			}
+		}
+
+		if !asJSON {
+			fmt.Fprintln(a.Stdout, out)
+			if doc.Preview != "" {
+				fmt.Fprintln(a.Stdout, doc.Preview)
+			}
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}

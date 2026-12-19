@@ -1,0 +1,577 @@
+package clirestored
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
+)
+
+// shaderCommand synthesizes stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs and Fresnel rim LUTs).
+var ShaderCommand = &cliassemble2.Command{
+	Name:    "shader",
+	Summary: "Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs)",
+	Define:  defineShader,
+}
+
+type ShaderResult struct {
+	clicore.JSONResult
+	Type          string   `json:"type"`
+	Width         int      `json:"width,omitempty"`
+	Height        int      `json:"height,omitempty"`
+	Output        string   `json:"output,omitempty"`
+	OutDir        string   `json:"outDir,omitempty"`
+	Files         []string `json:"files,omitempty"`
+	Manifest      string   `json:"manifest,omitempty"`
+	Bands         int      `json:"bands,omitempty"`
+	Softness      float64  `json:"softness,omitempty"`
+	TwoD          bool     `json:"twoD,omitempty"`
+	Preset        string   `json:"preset,omitempty"`
+	Pattern       string   `json:"pattern,omitempty"`
+	Scale         int      `json:"scale,omitempty"`
+	Seed          int64    `json:"seed,omitempty"`
+	Power         float64  `json:"power,omitempty"`
+	Threshold     float64  `json:"threshold,omitempty"`
+	ShadowColor   string   `json:"shadowColor,omitempty"`
+	MidColor      string   `json:"midColor,omitempty"`
+	LitColor      string   `json:"litColor,omitempty"`
+	SpecularColor string   `json:"specularColor,omitempty"`
+	RimColor      string   `json:"rimColor,omitempty"`
+}
+
+type ShaderPackManifest struct {
+	ToonRamp shaderPackToonEntry   `json:"toonRamp"`
+	MatCap   shaderPackMatCapEntry `json:"matcap"`
+	TAM      shaderPackTAMEntry    `json:"tam"`
+	RimLUT   shaderPackRimEntry    `json:"rimLut"`
+}
+
+type shaderPackToonEntry struct {
+	File          string  `json:"file"`
+	Width         int     `json:"width"`
+	Height        int     `json:"height"`
+	Bands         int     `json:"bands"`
+	Softness      float64 `json:"softness"`
+	TwoD          bool    `json:"twoD"`
+	ShadowColor   string  `json:"shadowColor"`
+	MidColor      string  `json:"midColor"`
+	LitColor      string  `json:"litColor"`
+	SpecularColor string  `json:"specularColor"`
+}
+
+type shaderPackMatCapEntry struct {
+	File   string `json:"file"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	Preset string `json:"preset"`
+}
+
+type shaderPackTAMEntry struct {
+	File     string   `json:"file"`
+	Width    int      `json:"width"`
+	Height   int      `json:"height"`
+	Pattern  string   `json:"pattern"`
+	Scale    int      `json:"scale"`
+	Seed     int64    `json:"seed"`
+	Channels []string `json:"channels"`
+}
+
+type shaderPackRimEntry struct {
+	File      string  `json:"file"`
+	Width     int     `json:"width"`
+	Height    int     `json:"height"`
+	Power     float64 `json:"power"`
+	Threshold float64 `json:"threshold"`
+	Softness  float64 `json:"softness"`
+	RimColor  string  `json:"rimColor"`
+}
+
+func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
+	var (
+		modeStr       string
+		out           string
+		outDir        string
+		sizeStr       string
+		bands         int
+		softness      float64
+		shadowColor   string
+		midColor      string
+		litColor      string
+		specularColor string
+		twoD          bool
+		presetStr     string
+		patternStr    string
+		scale         int
+		seed          int64
+		power         float64
+		threshold     float64
+		rimColor      string
+		asJSON        bool
+	)
+
+	fs.StringVar(&modeStr, "type", string(mediatrimsheet.DefaultShaderType),
+		fmt.Sprintf("shader LUT `mode`: %s", strings.Join(mediatrimsheet.ShaderTypes(), ", ")))
+	fs.StringVar(&out, "o", "", "output `.png` file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for pack (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json) or hatch (hatch_0..3.png + tam.png)")
+	fs.StringVar(&sizeStr, "size", "", "optional texture size `N` or `WxH` (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut)")
+	fs.IntVar(&bands, "bands", mediatrimsheet.DefaultToonBands,
+		fmt.Sprintf("toon-ramp cel band count `N` (%d-%d)", mediatrimsheet.MinToonBands, mediatrimsheet.MaxToonBands))
+	fs.Float64Var(&softness, "softness", mediatrimsheet.DefaultToonSoftness, "band / rim transition softness `0..1` (0 = crisp step)")
+	fs.StringVar(&shadowColor, "shadow-color", mediatrimsheet.DefaultToonShadowColor, "toon-ramp shadow hex `#rrggbb`")
+	fs.StringVar(&midColor, "mid-color", mediatrimsheet.DefaultToonMidColor, "toon-ramp midtone hex `#rrggbb`")
+	fs.StringVar(&litColor, "lit-color", mediatrimsheet.DefaultToonLitColor, "toon-ramp lit hex `#rrggbb`")
+	fs.StringVar(&specularColor, "specular-color", "", "optional toon-ramp specular highlight hex `#rrggbb` (defaults to #ffffff for 4+ bands)")
+	fs.BoolVar(&twoD, "2d", false, "enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift")
+	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultMatCapPreset),
+		fmt.Sprintf("matcap `preset`: %s", strings.Join(mediatrimsheet.MatCapPresets(), ", ")))
+	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultHatchPattern),
+		fmt.Sprintf("seamless TAM hatch `pattern`: %s", strings.Join(mediatrimsheet.HatchPatterns(), ", ")))
+	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultHatchScale,
+		fmt.Sprintf("integer tiling frequency `N` for hatch patterns (%d-%d)", mediatrimsheet.MinHatchScale, mediatrimsheet.MaxHatchScale))
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultHatchSeed, "deterministic integer `seed` for hatch patterns")
+	fs.Float64Var(&power, "power", mediatrimsheet.DefaultRimPower, "Fresnel rim exponent `N` (> 0)")
+	fs.Float64Var(&threshold, "threshold", mediatrimsheet.DefaultRimThreshold, "stylized rim-light cutoff `0..1` (0 = smooth Fresnel)")
+	fs.StringVar(&rimColor, "rim-color", mediatrimsheet.DefaultRimColor, "rim-lut highlight hex `#rrggbb`")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return clicore.Usagef("shader takes no positional arguments, got %d", len(args))
+		}
+		mode, err := mediatrimsheet.ParseShaderType(modeStr)
+		if err != nil {
+			return clicore.Usagef("-type: %v", err)
+		}
+		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > 1 {
+			return clicore.Usagef("-softness must be between 0 and 1, got %v", softness)
+		}
+
+		reqW, reqH, hasSize, err := parseShaderSize(sizeStr)
+		if err != nil {
+			return clicore.Usagef("-size: %v", err)
+		}
+
+		switch mode {
+		case mediatrimsheet.ShaderToonRamp:
+			if strings.TrimSpace(out) == "" {
+				return clicore.Usagef("shader -type toon-ramp needs -o <toon_ramp.png>")
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".png") {
+				return clicore.Usagef("-o must end in .png, got %q", out)
+			}
+			w, h := mediatrimsheet.DefaultToonRampWidth, mediatrimsheet.DefaultToonRampHeight
+			if twoD {
+				h = mediatrimsheet.DefaultToonRamp2DHeight
+			}
+			if hasSize {
+				w = reqW
+				if reqH > 0 {
+					h = reqH
+				} else if twoD {
+					h = reqW
+				}
+			}
+			res, err := mediatrimsheet.GenerateToonRamp(mediatrimsheet.ToonRampOptions{
+				Width:         w,
+				Height:        h,
+				Bands:         bands,
+				Softness:      softness,
+				ShadowColor:   shadowColor,
+				MidColor:      midColor,
+				LitColor:      litColor,
+				SpecularColor: specularColor,
+				TwoD:          twoD,
+			})
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			if err := climesh.WritePNGFile(out, res.Image); err != nil {
+				return err
+			}
+			doc := ShaderResult{
+				JSONResult:    clicore.JSONResult{Version: clicore.JsonVersion, Command: "shader", Diagnostics: []diag.Diagnostic{}},
+				Type:          string(mode),
+				Width:         res.Width,
+				Height:        res.Height,
+				Output:        out,
+				Bands:         res.Bands,
+				Softness:      res.Softness,
+				TwoD:          res.TwoD,
+				ShadowColor:   res.ShadowColor,
+				MidColor:      res.MidColor,
+				LitColor:      res.LitColor,
+				SpecularColor: res.SpecularColor,
+			}
+			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+				dim := "1D"
+				if res.TwoD {
+					dim = "2D SSS"
+				}
+				fmt.Fprintf(w, "generated %s toon ramp (%dx%d px, %d bands, softness=%.2f) -> %s\n",
+					dim, res.Width, res.Height, res.Bands, res.Softness, out)
+			})
+
+		case mediatrimsheet.ShaderMatCap:
+			if strings.TrimSpace(out) == "" {
+				return clicore.Usagef("shader -type matcap needs -o <matcap.png>")
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".png") {
+				return clicore.Usagef("-o must end in .png, got %q", out)
+			}
+			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
+			if err != nil {
+				return clicore.Usagef("-preset: %v", err)
+			}
+			sz := mediatrimsheet.DefaultMatCapSize
+			if hasSize {
+				if reqH > 0 && reqW != reqH {
+					return clicore.Usagef("matcap requires a square -size, got %dx%d", reqW, reqH)
+				}
+				sz = reqW
+			}
+			res, err := mediatrimsheet.GenerateMatCap(mediatrimsheet.MatCapOptions{
+				Preset: preset,
+				Size:   sz,
+			})
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			if err := climesh.WritePNGFile(out, res.Image); err != nil {
+				return err
+			}
+			doc := ShaderResult{
+				JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "shader", Diagnostics: []diag.Diagnostic{}},
+				Type:       string(mode),
+				Width:      res.Size,
+				Height:     res.Size,
+				Output:     out,
+				Preset:     string(res.Preset),
+			}
+			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+				fmt.Fprintf(w, "generated %s matcap (%dx%d px) -> %s\n", res.Preset, res.Size, res.Size, out)
+			})
+
+		case mediatrimsheet.ShaderHatch:
+			if strings.TrimSpace(out) == "" && strings.TrimSpace(outDir) == "" {
+				return clicore.Usagef("shader -type hatch needs -o <tam.png> or -out-dir <dir>")
+			}
+			if strings.TrimSpace(out) != "" && !strings.EqualFold(filepath.Ext(out), ".png") {
+				return clicore.Usagef("-o must end in .png, got %q", out)
+			}
+			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
+			if err != nil {
+				return clicore.Usagef("-pattern: %v", err)
+			}
+			sz := mediatrimsheet.DefaultHatchSize
+			if hasSize {
+				if reqH > 0 && reqW != reqH {
+					return clicore.Usagef("hatch requires a square -size, got %dx%d", reqW, reqH)
+				}
+				sz = reqW
+			}
+			res, err := mediatrimsheet.GenerateHatch(mediatrimsheet.HatchOptions{
+				Pattern: pattern,
+				Size:    sz,
+				Scale:   scale,
+				Seed:    seed,
+			})
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+
+			var files []string
+			if strings.TrimSpace(outDir) != "" {
+				if err := os.MkdirAll(outDir, 0o755); err != nil {
+					return fmt.Errorf("create output directory %s: %w", outDir, err)
+				}
+				for i := 0; i < 4; i++ {
+					p := filepath.Join(outDir, fmt.Sprintf("hatch_%d.png", i))
+					if err := mediaexr.WritePNG(p, res.Levels[i]); err != nil {
+						return err
+					}
+					files = append(files, p)
+				}
+				tamPath := filepath.Join(outDir, "tam.png")
+				if err := mediaexr.WritePNG(tamPath, res.Packed); err != nil {
+					return err
+				}
+				files = append(files, tamPath)
+			}
+			if strings.TrimSpace(out) != "" {
+				if err := climesh.WritePNGFile(out, res.Packed); err != nil {
+					return err
+				}
+				files = append(files, out)
+			}
+			doc := ShaderResult{
+				JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "shader", Diagnostics: []diag.Diagnostic{}},
+				Type:       string(mode),
+				Width:      res.Size,
+				Height:     res.Size,
+				Output:     out,
+				OutDir:     outDir,
+				Files:      files,
+				Pattern:    string(res.Pattern),
+				Scale:      res.Scale,
+				Seed:       res.Seed,
+			}
+			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+				target := out
+				if outDir != "" {
+					target = outDir + " (hatch_0..3.png, tam.png)"
+				}
+				fmt.Fprintf(w, "generated %s 4-level TAM (%dx%d px, scale=%d, seed=%d) -> %s\n",
+					res.Pattern, res.Size, res.Size, res.Scale, res.Seed, target)
+			})
+
+		case mediatrimsheet.ShaderRimLUT:
+			if strings.TrimSpace(out) == "" {
+				return clicore.Usagef("shader -type rim-lut needs -o <rim_lut.png>")
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".png") {
+				return clicore.Usagef("-o must end in .png, got %q", out)
+			}
+			w, h := mediatrimsheet.DefaultRimLUTSize, mediatrimsheet.DefaultRimLUTSize
+			if hasSize {
+				w = reqW
+				if reqH > 0 {
+					h = reqH
+				} else {
+					h = reqW
+				}
+			}
+			res, err := mediatrimsheet.GenerateRimLUT(mediatrimsheet.RimLUTOptions{
+				Width:     w,
+				Height:    h,
+				Power:     power,
+				Threshold: threshold,
+				Softness:  softness,
+				RimColor:  rimColor,
+			})
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			if err := climesh.WritePNGFile(out, res.Image); err != nil {
+				return err
+			}
+			doc := ShaderResult{
+				JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "shader", Diagnostics: []diag.Diagnostic{}},
+				Type:       string(mode),
+				Width:      res.Width,
+				Height:     res.Height,
+				Output:     out,
+				Power:      res.Power,
+				Threshold:  res.Threshold,
+				Softness:   res.Softness,
+				RimColor:   res.RimColor,
+			}
+			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+				fmt.Fprintf(w, "generated 2D Fresnel rim LUT (%dx%d px, power=%.2f, threshold=%.2f) -> %s\n",
+					res.Width, res.Height, res.Power, res.Threshold, out)
+			})
+
+		case mediatrimsheet.ShaderPack:
+			if strings.TrimSpace(outDir) == "" {
+				return clicore.Usagef("shader -type pack needs -out-dir <dir>")
+			}
+			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
+			if err != nil {
+				return clicore.Usagef("-preset: %v", err)
+			}
+			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
+			if err != nil {
+				return clicore.Usagef("-pattern: %v", err)
+			}
+
+			rampW, rampH := mediatrimsheet.DefaultToonRampWidth, mediatrimsheet.DefaultToonRampHeight
+			if twoD {
+				rampH = mediatrimsheet.DefaultToonRamp2DHeight
+			}
+			matcapSz := mediatrimsheet.DefaultMatCapSize
+			hatchSz := mediatrimsheet.DefaultHatchSize
+			rimW, rimH := mediatrimsheet.DefaultRimLUTSize, mediatrimsheet.DefaultRimLUTSize
+			if hasSize {
+				if reqH > 0 && reqW != reqH {
+					return clicore.Usagef("pack requires a square -size N, got %dx%d", reqW, reqH)
+				}
+				rampW = reqW
+				if twoD {
+					rampH = reqW
+				}
+				matcapSz = reqW
+				hatchSz = reqW
+				rimW, rimH = reqW, reqW
+			}
+
+			pack, err := mediatrimsheet.GenerateShaderPack(mediatrimsheet.ShaderPackOptions{
+				ToonRamp: mediatrimsheet.ToonRampOptions{
+					Width:         rampW,
+					Height:        rampH,
+					Bands:         bands,
+					Softness:      softness,
+					ShadowColor:   shadowColor,
+					MidColor:      midColor,
+					LitColor:      litColor,
+					SpecularColor: specularColor,
+					TwoD:          twoD,
+				},
+				MatCap: mediatrimsheet.MatCapOptions{
+					Preset: preset,
+					Size:   matcapSz,
+				},
+				Hatch: mediatrimsheet.HatchOptions{
+					Pattern: pattern,
+					Size:    hatchSz,
+					Scale:   scale,
+					Seed:    seed,
+				},
+				RimLUT: mediatrimsheet.RimLUTOptions{
+					Width:     rimW,
+					Height:    rimH,
+					Power:     power,
+					Threshold: threshold,
+					Softness:  softness,
+					RimColor:  rimColor,
+				},
+			})
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+
+			if err := os.MkdirAll(outDir, 0o755); err != nil {
+				return fmt.Errorf("create output directory %s: %w", outDir, err)
+			}
+
+			rampPath := filepath.Join(outDir, "toon_ramp.png")
+			matcapPath := filepath.Join(outDir, "matcap.png")
+			tamPath := filepath.Join(outDir, "tam.png")
+			rimPath := filepath.Join(outDir, "rim_lut.png")
+			manifestPath := filepath.Join(outDir, "shader_pack.json")
+
+			if err := mediaexr.WritePNG(rampPath, pack.ToonRamp.Image); err != nil {
+				return err
+			}
+			if err := mediaexr.WritePNG(matcapPath, pack.MatCap.Image); err != nil {
+				return err
+			}
+			if err := mediaexr.WritePNG(tamPath, pack.Hatch.Packed); err != nil {
+				return err
+			}
+			if err := mediaexr.WritePNG(rimPath, pack.RimLUT.Image); err != nil {
+				return err
+			}
+
+			manifest := ShaderPackManifest{
+				ToonRamp: shaderPackToonEntry{
+					File:          "toon_ramp.png",
+					Width:         pack.ToonRamp.Width,
+					Height:        pack.ToonRamp.Height,
+					Bands:         pack.ToonRamp.Bands,
+					Softness:      pack.ToonRamp.Softness,
+					TwoD:          pack.ToonRamp.TwoD,
+					ShadowColor:   pack.ToonRamp.ShadowColor,
+					MidColor:      pack.ToonRamp.MidColor,
+					LitColor:      pack.ToonRamp.LitColor,
+					SpecularColor: pack.ToonRamp.SpecularColor,
+				},
+				MatCap: shaderPackMatCapEntry{
+					File:   "matcap.png",
+					Width:  pack.MatCap.Size,
+					Height: pack.MatCap.Size,
+					Preset: string(pack.MatCap.Preset),
+				},
+				TAM: shaderPackTAMEntry{
+					File:     "tam.png",
+					Width:    pack.Hatch.Size,
+					Height:   pack.Hatch.Size,
+					Pattern:  string(pack.Hatch.Pattern),
+					Scale:    pack.Hatch.Scale,
+					Seed:     pack.Hatch.Seed,
+					Channels: []string{"level0_light", "level1_mid_light", "level2_mid_dark", "level3_dark"},
+				},
+				RimLUT: shaderPackRimEntry{
+					File:      "rim_lut.png",
+					Width:     pack.RimLUT.Width,
+					Height:    pack.RimLUT.Height,
+					Power:     pack.RimLUT.Power,
+					Threshold: pack.RimLUT.Threshold,
+					Softness:  pack.RimLUT.Softness,
+					RimColor:  pack.RimLUT.RimColor,
+				},
+			}
+			var buf bytes.Buffer
+			enc := json.NewEncoder(&buf)
+			enc.SetIndent("", "  ")
+			enc.SetEscapeHTML(false)
+			if err := enc.Encode(manifest); err != nil {
+				return fmt.Errorf("encode shader pack manifest: %w", err)
+			}
+			if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
+				return err
+			}
+
+			files := []string{rampPath, matcapPath, tamPath, rimPath, manifestPath}
+			doc := ShaderResult{
+				JSONResult:    clicore.JSONResult{Version: clicore.JsonVersion, Command: "shader", Diagnostics: []diag.Diagnostic{}},
+				Type:          string(mode),
+				OutDir:        outDir,
+				Files:         files,
+				Manifest:      manifestPath,
+				Bands:         pack.ToonRamp.Bands,
+				Softness:      pack.ToonRamp.Softness,
+				TwoD:          pack.ToonRamp.TwoD,
+				Preset:        string(pack.MatCap.Preset),
+				Pattern:       string(pack.Hatch.Pattern),
+				Scale:         pack.Hatch.Scale,
+				Seed:          pack.Hatch.Seed,
+				Power:         pack.RimLUT.Power,
+				Threshold:     pack.RimLUT.Threshold,
+				ShadowColor:   pack.ToonRamp.ShadowColor,
+				MidColor:      pack.ToonRamp.MidColor,
+				LitColor:      pack.ToonRamp.LitColor,
+				SpecularColor: pack.ToonRamp.SpecularColor,
+				RimColor:      pack.RimLUT.RimColor,
+			}
+			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+				fmt.Fprintf(w, "generated stylized shader pack (preset=%s, pattern=%s, bands=%d) -> %s (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json)\n",
+					pack.MatCap.Preset, pack.Hatch.Pattern, pack.ToonRamp.Bands, outDir)
+			})
+		}
+
+		return clicore.Usagef("unsupported shader type %q", mode)
+	}
+}
+
+// parseShaderSize parses "" (unset), "N" (single dimension), or "WxH".
+func parseShaderSize(raw string) (w, h int, set bool, err error) {
+	s := strings.TrimSpace(strings.ToLower(raw))
+	if s == "" {
+		return 0, 0, false, nil
+	}
+	if ws, hs, ok := strings.Cut(s, "x"); ok {
+		w, errW := strconv.Atoi(ws)
+		h, errH := strconv.Atoi(hs)
+		if errW != nil || errH != nil || w < 1 || h < 1 {
+			return 0, 0, false, fmt.Errorf("want N or WxH with positive integers, got %q", raw)
+		}
+		return w, h, true, nil
+	}
+	n, errN := strconv.Atoi(s)
+	if errN != nil || n < 1 {
+		return 0, 0, false, fmt.Errorf("want N or WxH with positive integers, got %q", raw)
+	}
+	return n, 0, true, nil
+}

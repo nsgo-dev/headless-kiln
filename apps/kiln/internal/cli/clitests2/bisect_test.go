@@ -1,0 +1,164 @@
+package clitests2
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clirestored"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
+)
+
+func makeCLIBisectUnitCube() render3d.Mesh {
+	type faceDef struct {
+		normal, uAxis, vAxis [3]float64
+		origin               [3]float64
+	}
+	faces := []faceDef{
+		{[3]float64{0, 0, 1}, [3]float64{1, 0, 0}, [3]float64{0, 1, 0}, [3]float64{0, 0, 1}},
+		{[3]float64{0, 0, -1}, [3]float64{-1, 0, 0}, [3]float64{0, 1, 0}, [3]float64{1, 0, 0}},
+		{[3]float64{1, 0, 0}, [3]float64{0, 0, -1}, [3]float64{0, 1, 0}, [3]float64{1, 0, 1}},
+		{[3]float64{-1, 0, 0}, [3]float64{0, 0, 1}, [3]float64{0, 1, 0}, [3]float64{0, 0, 0}},
+		{[3]float64{0, 1, 0}, [3]float64{1, 0, 0}, [3]float64{0, 0, -1}, [3]float64{0, 1, 1}},
+		{[3]float64{0, -1, 0}, [3]float64{1, 0, 0}, [3]float64{0, 0, 1}, [3]float64{0, 0, 0}},
+	}
+	pos := make([]math3d.Vec3, 0, 24)
+	nrm := make([]math3d.Vec3, 0, 24)
+	uvs := make([]math3d.Vec2, 0, 24)
+	idx := make([]uint32, 0, 36)
+
+	for _, f := range faces {
+		base := uint32(len(pos))
+		corners := [4][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}}
+		for _, c := range corners {
+			pos = append(pos, math3d.Vec3{
+				X: float32(f.origin[0] + f.uAxis[0]*c[0] + f.vAxis[0]*c[1]),
+				Y: float32(f.origin[1] + f.uAxis[1]*c[0] + f.vAxis[1]*c[1]),
+				Z: float32(f.origin[2] + f.uAxis[2]*c[0] + f.vAxis[2]*c[1]),
+			})
+			nrm = append(nrm, math3d.Vec3{X: float32(f.normal[0]), Y: float32(f.normal[1]), Z: float32(f.normal[2])})
+			uvs = append(uvs, math3d.Vec2{X: float32(c[0]), Y: float32(c[1])})
+		}
+		idx = append(idx, base, base+1, base+2, base, base+2, base+3)
+	}
+	return render3d.Mesh{Positions: pos, Normals: nrm, UVs: uvs, Indices: idx}
+}
+
+func TestBisectCLIKeepModes(t *testing.T) {
+	dir := t.TempDir()
+	cubePath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, cubePath, "cube", makeCLIBisectUnitCube(), math3d.TransformIdentity())
+
+	cases := []struct {
+		name    string
+		keep    string
+		args    []string
+		wantMin float64
+		wantMax float64
+		minCaps int
+	}{
+		{"inner", "inner", []string{"-plane", "y", "-offset", "0.5", "-keep", "inner", "-fill=true"}, 0.0, 0.5, 2},
+		{"outer", "outer", []string{"-plane", "y", "-offset", "0.5", "-keep", "outer", "-fill=true"}, 0.5, 1.0, 2},
+		{"both", "both", []string{"-plane", "y", "-offset", "0.5", "-keep", "both", "-gap", "0.2", "-fill=true"}, -0.1, 1.1, 4},
+		{"nofill", "inner", []string{"-plane", "y", "-ratio", "0.5", "-keep", "inner", "-fill=false"}, 0.0, 0.5, 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			outPath := filepath.Join(dir, "out-"+tc.name+".glb")
+			argv := append([]string{"bisect", cubePath}, tc.args...)
+			argv = append(argv, "-o", outPath, "-json")
+
+			var stdout, stderr bytes.Buffer
+			code := cliassetgraph.Run(argv, nil, &stdout, &stderr)
+			if code != clicore.ExitOK {
+				t.Fatalf("kiln bisect %s exit=%d stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+			}
+
+			var doc clirestored.BisectResult
+			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+			}
+			if !doc.OK || doc.Command != "bisect" || string(doc.Keep) != tc.keep {
+				t.Fatalf("unexpected header: %+v", doc)
+			}
+			if doc.Bytes == 0 || doc.TrianglesAfter == 0 {
+				t.Fatalf("expected non-empty output: %+v", doc)
+			}
+			if tc.minCaps == 0 && doc.CapTrianglesAdded != 0 {
+				t.Fatalf("expected 0 cap triangles, got %d", doc.CapTrianglesAdded)
+			}
+			if tc.minCaps > 0 && doc.CapTrianglesAdded < tc.minCaps {
+				t.Fatalf("expected >= %d cap triangles, got %d", tc.minCaps, doc.CapTrianglesAdded)
+			}
+			if math.Abs(doc.BoundsAfter.Min[1]-tc.wantMin) > 1e-4 || math.Abs(doc.BoundsAfter.Max[1]-tc.wantMax) > 1e-4 {
+				t.Fatalf("bounds Y = [%v, %v], want [%v, %v]", doc.BoundsAfter.Min[1], doc.BoundsAfter.Max[1], tc.wantMin, tc.wantMax)
+			}
+
+			reloaded, ds, err := climesh.LoadMeshInput(outPath)
+			if err != nil || len(ds) > 0 || reloaded == nil || reloaded.Built == nil {
+				t.Fatalf("reload bisected GLB failed: err=%v ds=%v", err, ds)
+			}
+		})
+	}
+}
+
+func TestBisectCLIArbitraryPlaneTextOutput(t *testing.T) {
+	dir := t.TempDir()
+	cubePath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, cubePath, "cube", makeCLIBisectUnitCube(), math3d.TransformIdentity())
+	outPath := filepath.Join(dir, "diag.glb")
+
+	var stdout, stderr bytes.Buffer
+	code := cliassetgraph.Run([]string{
+		"bisect", cubePath,
+		"-point", "0.5,0.5,0.5",
+		"-normal", "1,1,0",
+		"-keep", "inner",
+		"-o", outPath,
+	}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "keep=inner") || !strings.Contains(stdout.String(), "cap=") {
+		t.Fatalf("unexpected text output: %q", stdout.String())
+	}
+}
+
+func TestBisectCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	cubePath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, cubePath, "cube", makeCLIBisectUnitCube(), math3d.TransformIdentity())
+
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{"no-args", []string{"bisect"}},
+		{"bad-plane", []string{"bisect", cubePath, "-plane", "w"}},
+		{"bad-keep", []string{"bisect", cubePath, "-keep", "middle"}},
+		{"bad-ratio", []string{"bisect", cubePath, "-ratio", "1.5"}},
+		{"bad-gap", []string{"bisect", cubePath, "-gap", "-0.1"}},
+		{"bad-point", []string{"bisect", cubePath, "-point", "1,2"}},
+		{"zero-normal", []string{"bisect", cubePath, "-normal", "0,0,0"}},
+		{"bad-ext", []string{"bisect", cubePath, "-o", filepath.Join(dir, "out.txt")}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := cliassetgraph.Run(tc.args, nil, &stdout, &stderr)
+			if code != clicore.ExitUsage {
+				t.Fatalf("case %s: got exit=%d, want %d (stderr=%s)", tc.name, code, clicore.ExitUsage, stderr.String())
+			}
+		})
+	}
+}

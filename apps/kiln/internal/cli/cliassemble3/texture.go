@@ -1,0 +1,757 @@
+package cliassemble3
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+)
+
+var TextureCommand = &cliassemble2.Command{
+	Name:    "texture",
+	Args:    "[file.texture.yaml] [model-file]",
+	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack, or apply them onto a 3D model .glb",
+	Define:  defineTexture,
+}
+
+func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		presetStr        string
+		out              string
+		name             string
+		sizeStr          string
+		tileSize         float64
+		triplanar        bool
+		seed             int64
+		scale            float64
+		colorHex         string
+		wearHex          string
+		grimeHex         string
+		roughStr         string
+		metallic         float64
+		bumpStrength     float64
+		edgeWear         float64
+		creviceGrime     float64
+		aoPath           string
+		curvaturePath    string
+		normalPath       string
+		baseColorPath    string
+		mapsDir          string
+		preview          string
+		fromPath         string
+		seamBlend        float64
+		tilePreview      string
+		strip            string
+		palettePath      string
+		bake3DPath       string
+		smartMaterialStr string
+		margin           int
+		applyTo          string
+		asJSON           bool
+	)
+	presetsHelp := strings.Join(sceneproctex.ProcTexPresets(), ", ")
+	smartHelp := strings.Join(sceneterraingen.SmartMaterialPresets(), ", ")
+	fs.StringVar(&presetStr, "preset", string(sceneproctex.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
+	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb `file` when a model input is given")
+	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
+	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096 (a *.texture.yaml's size when not given)")
+	fs.Float64Var(&tileSize, "tile-size", scenelod.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
+	fs.BoolVar(&triplanar, "triplanar", false, "write uv: {triplanar: true, scale} into the *.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs")
+	fs.Int64Var(&seed, "seed", 0, "deterministic random `seed`")
+	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0)")
+	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` for a -preset")
+	fs.StringVar(&wearHex, "wear-color", "", "optional hex secondary/wear color override `#rrggbb`")
+	fs.StringVar(&grimeHex, "grime-color", "", "optional hex crevice grime color override `#rrggbb`")
+	fs.StringVar(&roughStr, "roughness", "", "optional roughness `min,max` range override in [0, 1] for a -preset")
+	fs.Float64Var(&metallic, "metallic", -1, "optional base metallic factor override in [0, 1] for a -preset")
+	fs.Float64Var(&bumpStrength, "bump", -1, "optional micro-normal bump strength override (>= 0)")
+	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional curvature-driven edge wear intensity in [0, 1]")
+	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional AO/cavity crevice grime intensity in [0, 1]")
+	fs.StringVar(&aoPath, "ao", "", "optional input baked AO PNG `file`")
+	fs.StringVar(&curvaturePath, "curvature", "", "optional input baked curvature PNG `file`")
+	fs.StringVar(&normalPath, "normal", "", "optional input baked tangent-space normal PNG `file` (blended via RNM)")
+	fs.StringVar(&baseColorPath, "basecolor", "", "optional input baked basecolor PNG `file`")
+	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also save standalone PNG maps and *.material.yaml when exporting a .glb")
+	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
+	fs.StringVar(&fromPath, "from", "", "make the maps from a photo or generated `image` (PNG or JPEG) instead of a preset: centre-cropped and resampled to -size (default each side rounded down to a power of two), blended with wrapped copies so it tiles, with height, normal, roughness (-roughness, default 0.55,0.9) and AO derived from its high-passed luminance")
+	fs.Float64Var(&seamBlend, "seam-blend", 0.5, "with -from, the `fraction` of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges)")
+	fs.StringVar(&strip, "strip", "", "map the model's faces onto this `strip` of a *.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size")
+	fs.StringVar(&tilePreview, "tile-preview", "", "also write the base colour tiled 3x3 to this PNG `file`, at most 1536 px a side, to show any seam")
+	fs.StringVar(&palettePath, "palette", "", "fail on any colour the *.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex `file`, in place of the texture file's palette key")
+	fs.StringVar(&bake3DPath, "bake-3d", "", "bake a seamless 3D object-space UV atlas for this 3D `model` (.glb, .gltf, .obj, .cad.yaml) using -smart-material, a *.texture.yaml, or -preset (default -size 1024)")
+	fs.StringVar(&smartMaterialStr, "smart-material", "", "built-in 3D smart material `preset` for -bake-3d: "+smartHelp)
+	fs.IntVar(&margin, "margin", 4, "UV island dilation border in `texels` (0..64) for -bake-3d")
+	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		var stackPath, inPath string
+		for _, arg := range args {
+			if climesh.IsTextureFile(arg) && stackPath == "" {
+				stackPath = arg
+			} else if inPath == "" && !climesh.IsTextureFile(arg) {
+				inPath = arg
+			} else {
+				return clicore.Usagef("texture takes at most one *.texture.yaml and one model file, got %q", args)
+			}
+		}
+		if bake3DPath != "" {
+			return runTextureBake3D(a, set, climesh.TextureBake3DArgs{
+				Bake3DPath:       bake3DPath,
+				SmartMaterialStr: smartMaterialStr,
+				PresetStr:        presetStr,
+				StackPath:        stackPath,
+				InPath:           inPath,
+				FromPath:         fromPath,
+				Strip:            strip,
+				Out:              out,
+				Name:             name,
+				SizeStr:          sizeStr,
+				TileSize:         tileSize,
+				Seed:             seed,
+				Scale:            scale,
+				Margin:           margin,
+				ApplyTo:          applyTo,
+				PalettePath:      palettePath,
+				AsJSON:           asJSON,
+			})
+		}
+		if smartMaterialStr != "" {
+			return clicore.Usagef("-smart-material requires -bake-3d <model>")
+		}
+		if applyTo != "" {
+			return clicore.Usagef("-apply-to requires -bake-3d <model>")
+		}
+		if set["margin"] {
+			return clicore.Usagef("-margin requires -bake-3d <model>")
+		}
+		if fromPath != "" {
+			if stackPath != "" {
+				return clicore.Usagef("-from replaces the *.texture.yaml %s; give one of them", stackPath)
+			}
+			for _, f := range []string{"preset", "color", "wear-color", "grime-color", "seed", "scale", "edge-wear", "crevice-grime", "ao", "curvature", "normal", "basecolor"} {
+				if set[f] {
+					return clicore.Usagef("-%s does not apply to -from, which takes -size, -roughness, -metallic, -bump and -seam-blend", f)
+				}
+			}
+		} else if set["seam-blend"] {
+			return clicore.Usagef("-seam-blend needs -from")
+		}
+		var preset sceneproctex.ProcTexPreset
+		if fromPath != "" {
+			presetStr = ""
+		} else if stackPath == "" {
+			var err error
+			if preset, err = sceneproctex.ParseProcTexPreset(presetStr); err != nil {
+				return clicore.Usagef("%v", err)
+			}
+		} else {
+			for _, f := range []string{"preset", "color", "roughness", "metallic"} {
+				if set[f] {
+					return clicore.Usagef("-%s applies to a -preset; set it in %s instead", f, stackPath)
+				}
+			}
+		}
+		texW, texH, serr := sceneproctex.ParseTextureSize(sizeStr)
+		if serr != nil {
+			return clicore.Usagef("-%v", serr)
+		}
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return clicore.Usagef("-scale must be positive, got %v", scale)
+		}
+		if math.IsNaN(tileSize) || math.IsInf(tileSize, 0) || tileSize < 0 {
+			return clicore.Usagef("-tile-size must be a non-negative number of metres, got %v", tileSize)
+		}
+		if triplanar && tileSize == 0 {
+			return clicore.Usagef("-triplanar needs a positive -tile-size, the metres one repeat covers")
+		}
+		if strip != "" {
+			if stackPath == "" || inPath == "" {
+				return clicore.Usagef("-strip maps a model onto a strip of a *.texture.yaml trim sheet; give both")
+			}
+			if set["tile-size"] || triplanar {
+				return clicore.Usagef("-strip maps faces onto the strip at its own aspect, so -tile-size and -triplanar do not apply")
+			}
+			tileSize = 0
+		}
+		hasBakedMasks := aoPath != "" || curvaturePath != "" || normalPath != "" || baseColorPath != ""
+		if hasBakedMasks {
+			if set["tile-size"] && tileSize > 0 {
+				return clicore.Usagef("-tile-size reprojects the model's UVs, which the baked -ao, -curvature, -normal and -basecolor inputs are laid out on; drop it or set -tile-size 0")
+			}
+			tileSize = 0
+		}
+
+		opts := sceneassembly.ProcTexOptions{
+			Preset: preset,
+			Size:   texW,
+			Height: texH,
+			Seed:   seed,
+			Scale:  scale,
+		}
+		doc := climesh.TextureResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
+			Preset:     string(preset),
+			Texture:    stackPath,
+			Input:      inPath,
+			Scale:      scale,
+		}
+		// label names the outputs: the preset, or the stack's name or file stem.
+		label := string(preset)
+		// paletteSrcs are the YAML files whose colours a palette holds: the stack and its strips' files.
+		var paletteSrcs []climesh.PaletteSrc
+		if stackPath != "" {
+			raw, rerr := os.ReadFile(stackPath)
+			if rerr != nil {
+				return rerr
+			}
+			st, ds := sceneassembly.ParseTexture(stackPath, raw)
+			if len(ds) > 0 {
+				doc.Diagnostics = ds
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+			dir := filepath.Dir(stackPath)
+			paletteSrcs = append(paletteSrcs, climesh.PaletteSrc{Path: stackPath, Raw: raw})
+			if palettePath == "" && st.Palette != "" {
+				palettePath = st.Palette
+				if !filepath.IsAbs(palettePath) {
+					palettePath = filepath.Join(dir, filepath.FromSlash(st.Palette))
+				}
+			}
+			if err := st.ResolveStrips(func(rel string) (string, []byte, error) {
+				p := rel
+				if !filepath.IsAbs(p) {
+					p = filepath.Join(dir, filepath.FromSlash(rel))
+				}
+				raw, err := os.ReadFile(p)
+				if err == nil {
+					paletteSrcs = append(paletteSrcs, climesh.PaletteSrc{Path: p, Raw: raw})
+				}
+				return p, raw, err
+			}); err != nil {
+				return err
+			}
+			if strip != "" && !st.IsTrimSheet() {
+				return clicore.Usagef("-strip %s: %s has no strips", strip, stackPath)
+			}
+			opts.Stack = st
+			if !set["size"] {
+				opts.Size, opts.Height = 0, 0
+			} else if st.IsTrimSheet() && texW != texH {
+				return clicore.Usagef("-size sets only a trim sheet's width, its strips setting its height; give one number")
+			}
+			if st.IsTrimSheet() {
+				opts.Height = 0
+			}
+			label = st.Name
+			if label == "" {
+				label = climesh.TextureStem(stackPath)
+			}
+		}
+		if colorHex != "" {
+			c, cerr := sceneproctex.ParseHexColorRGB(colorHex)
+			if cerr != nil {
+				return clicore.Usagef("-color: %v", cerr)
+			}
+			opts.BaseColor = &c
+		}
+		if wearHex != "" {
+			c, cerr := sceneproctex.ParseHexColorRGB(wearHex)
+			if cerr != nil {
+				return clicore.Usagef("-wear-color: %v", cerr)
+			}
+			opts.SecondaryColor = &c
+		}
+		if grimeHex != "" {
+			c, cerr := sceneproctex.ParseHexColorRGB(grimeHex)
+			if cerr != nil {
+				return clicore.Usagef("-grime-color: %v", cerr)
+			}
+			opts.GrimeColor = &c
+		}
+		if roughStr != "" {
+			rr, rerr := climesh.ParseRoughnessRange(roughStr)
+			if rerr != nil {
+				return clicore.Usagef("%v", rerr)
+			}
+			opts.Roughness = &rr
+		}
+		if set["metallic"] {
+			if math.IsNaN(metallic) || math.IsInf(metallic, 0) || metallic < 0 || metallic > 1 {
+				return clicore.Usagef("-metallic must be in [0, 1], got %v", metallic)
+			}
+			opts.Metallic = &metallic
+		}
+		if set["bump"] {
+			if math.IsNaN(bumpStrength) || math.IsInf(bumpStrength, 0) || bumpStrength < 0 {
+				return clicore.Usagef("-bump must be non-negative, got %v", bumpStrength)
+			}
+			opts.BumpStrength = &bumpStrength
+		}
+		if set["edge-wear"] {
+			if math.IsNaN(edgeWear) || math.IsInf(edgeWear, 0) || edgeWear < 0 || edgeWear > 1 {
+				return clicore.Usagef("-edge-wear must be in [0, 1], got %v", edgeWear)
+			}
+			opts.EdgeWear = &edgeWear
+		}
+		if set["crevice-grime"] {
+			if math.IsNaN(creviceGrime) || math.IsInf(creviceGrime, 0) || creviceGrime < 0 || creviceGrime > 1 {
+				return clicore.Usagef("-crevice-grime must be in [0, 1], got %v", creviceGrime)
+			}
+			opts.CreviceGrime = &creviceGrime
+		}
+		if palettePath != "" {
+			pds, perr := climesh.TexturePaletteFindings(palettePath, paletteSrcs, map[string]string{"color": colorHex, "wear-color": wearHex, "grime-color": grimeHex})
+			if perr != nil {
+				return perr
+			}
+			if len(pds) > 0 {
+				doc.Diagnostics = pds
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+		}
+
+		if aoPath != "" {
+			img, ierr := climesh.DecodeImageFile(aoPath)
+			if ierr != nil {
+				return ierr
+			}
+			opts.AOMap = img
+		}
+		if curvaturePath != "" {
+			img, ierr := climesh.DecodeImageFile(curvaturePath)
+			if ierr != nil {
+				return ierr
+			}
+			opts.CurvatureMap = img
+		}
+		if normalPath != "" {
+			img, ierr := climesh.DecodeImageFile(normalPath)
+			if ierr != nil {
+				return ierr
+			}
+			opts.BaseNormalMap = img
+		}
+		if baseColorPath != "" {
+			img, ierr := climesh.DecodeImageFile(baseColorPath)
+			if ierr != nil {
+				return ierr
+			}
+			opts.BaseColorMap = img
+		}
+
+		var res *sceneproctex.ProcTexResult
+		if fromPath != "" {
+			src, ierr := climesh.DecodeImageFile(fromPath)
+			if ierr != nil {
+				return ierr
+			}
+			io := sceneterraingen.DefaultImagePBROptions()
+			if set["size"] {
+				io.Width, io.Height = texW, texH
+			}
+			io.Blend = seamBlend
+			if opts.Roughness != nil {
+				io.Roughness = *opts.Roughness
+			}
+			if opts.Metallic != nil {
+				io.Metallic = *opts.Metallic
+			}
+			if opts.BumpStrength != nil {
+				io.Bump = *opts.BumpStrength
+			}
+			ir, ferr := sceneterraingen.ImageToPBR(context.Background(), src, io)
+			if ferr != nil {
+				return clicore.Usagef("-from %s: %v", fromPath, ferr)
+			}
+			res = ir.ProcTexResult
+			doc.From, doc.SeamBefore, doc.SeamAfter = fromPath, &ir.SeamBefore, &ir.SeamAfter
+			label = strings.TrimSuffix(filepath.Base(fromPath), filepath.Ext(fromPath))
+		} else {
+			var err error
+			if res, err = sceneterraingen.SynthesizeProcTex(opts); err != nil {
+				return err
+			}
+		}
+		if tilePreview != "" {
+			if err := climesh.WritePNGFile(tilePreview, climesh.TiledPreview(res.BaseColor, 3, 1536)); err != nil {
+				return err
+			}
+			doc.TilePreview = tilePreview
+		}
+
+		doc.Size, doc.Height, doc.Seed = res.Width, res.Height, res.Seed
+		doc.Strips, doc.Strip = res.Strips, strip
+		if inPath != "" || triplanar {
+			doc.TileSize, doc.Triplanar = tileSize, triplanar
+		}
+		tile := scenelod.TileRepeat(tileSize, res.Width, res.Height)
+		doc.MeanRoughness, doc.MeanMetallic, doc.MeanAO = res.MeanRoughness, res.MeanMetallic, res.MeanAO
+		doc.MeanWear, doc.MeanGrime = res.MeanWear, res.MeanGrime
+
+		writeMapsDir := func(dir, stem string) error {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			maps := map[string]image.Image{"basecolor": res.BaseColor, "normal": res.Normal, "orm": res.ORM, "height": res.HeightMap}
+			if res.Emissive != nil {
+				maps["emissive"] = res.Emissive
+			}
+			doc.MapFiles = map[string]string{}
+			for _, k := range []string{"basecolor", "normal", "orm", "height", "emissive"} {
+				if img, ok := maps[k]; ok {
+					p := filepath.Join(dir, stem+"_"+k+".png")
+					if err := climesh.WritePNGFile(p, img); err != nil {
+						return err
+					}
+					doc.MapFiles[k] = p
+				}
+			}
+			emisFile := ""
+			if res.Emissive != nil {
+				emisFile = stem + "_emissive.png"
+			}
+			matPath := filepath.Join(dir, stem+".material.yaml")
+			var uv *[2]float64
+			if triplanar {
+				uv = &[2]float64{1 / tile[0], 1 / tile[1]}
+			}
+			matYAML := sceneproctex.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true, uv)
+			if err := mediaexr.WriteFile(matPath, []byte(matYAML)); err != nil {
+				return err
+			}
+			doc.MaterialFile = matPath
+			return nil
+		}
+
+		if inPath != "" {
+			sc, ds, stem, lerr := clibakemaps.LoadBakeInput(inPath)
+			if lerr != nil && sc == nil {
+				return lerr
+			}
+			doc.Diagnostics = ds
+			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+			if name == "" {
+				name = clicore.SanitizeFilePart(stem + "_" + label)
+			}
+			if out == "" {
+				out = filepath.Join("out", stem+"-"+label+".glb")
+			}
+			if strings.ToLower(filepath.Ext(out)) != ".glb" {
+				return clicore.Usagef("-o %q must end with .glb when a model input is given", out)
+			}
+			if err := scenemeshops.ApplyTiledProcTex(context.Background(), sc.Built, res, name, scenelod.TileOptions{TileSize: tileSize, Strip: strip, Repeat: !hasBakedMasks}); err != nil {
+				return err
+			}
+			outBytes, eerr := sceneexportglb.EncodeGLBFull(sc.Built, nil)
+			if eerr != nil {
+				return eerr
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(out, outBytes); err != nil {
+				return err
+			}
+			doc.File = out
+			doc.Bytes = len(outBytes)
+			if mapsDir != "" {
+				if err := writeMapsDir(mapsDir, name); err != nil {
+					return err
+				}
+			}
+			if preview != "" {
+				clibakemaps.SyncBuiltMeshIDs(sc.Built)
+				climesh.SyncBuiltMaterialIDs(sc.Built)
+				restoreLight := scenecore8.ApplyStudioLighting(sc.Built)
+				defer restoreLight()
+				if wb, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
+					sess, serr := renderanime.NewSession(sc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
+					if serr != nil {
+						return fmt.Errorf("preview session: %w", serr)
+					}
+					defer sess.Close()
+					cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
+					img, _, rerr := sess.Frame(cam)
+					if rerr != nil {
+						return fmt.Errorf("preview render: %w", rerr)
+					}
+					if err := climesh.WritePNGFile(preview, img); err != nil {
+						return err
+					}
+					doc.Preview = preview
+				}
+			}
+			if !asJSON {
+				fmt.Fprintf(a.Stdout, "%s (%s, %dx%d, %d bytes)\n", doc.File, label, res.Width, res.Height, doc.Bytes)
+				if doc.Preview != "" {
+					fmt.Fprintln(a.Stdout, doc.Preview)
+				}
+			}
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		// Standalone texture + *.material.yaml synthesis mode.
+		if name == "" {
+			name = clicore.SanitizeFilePart(label)
+		}
+		if out == "" {
+			out = filepath.Join("out", name)
+		}
+		if err := writeMapsDir(out, name); err != nil {
+			return err
+		}
+		if preview != "" {
+			if _, perr := climesh.RenderProcTexPreview(res, name, "sphere", 480, 480, preview); perr != nil {
+				return perr
+			}
+			doc.Preview = preview
+		}
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "%s (%s, %dx%d, rough %.2f, metal %.2f)\n",
+				doc.MaterialFile, label, res.Width, res.Height, res.MeanRoughness, res.MeanMetallic)
+			if doc.Preview != "" {
+				fmt.Fprintln(a.Stdout, doc.Preview)
+			}
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}
+
+func runTextureBake3D(a *cliassemble2.App, set map[string]bool, cfg climesh.TextureBake3DArgs) error {
+	if cfg.InPath != "" {
+		return clicore.Usagef("-bake-3d takes the model path as its flag value; omit positional model %q", cfg.InPath)
+	}
+	if cfg.FromPath != "" {
+		return clicore.Usagef("-from cannot be combined with -bake-3d")
+	}
+	if cfg.Strip != "" {
+		return clicore.Usagef("-strip cannot be combined with -bake-3d")
+	}
+	if cfg.Margin < 0 || cfg.Margin > 64 {
+		return clicore.Usagef("-margin must be in 0..64, got %d", cfg.Margin)
+	}
+	if math.IsNaN(cfg.Scale) || math.IsInf(cfg.Scale, 0) || cfg.Scale <= 0 {
+		return clicore.Usagef("-scale must be positive, got %v", cfg.Scale)
+	}
+	if math.IsNaN(cfg.TileSize) || math.IsInf(cfg.TileSize, 0) || cfg.TileSize < 0 {
+		return clicore.Usagef("-tile-size must be a non-negative number of metres, got %v", cfg.TileSize)
+	}
+	if cfg.ApplyTo != "" && strings.ToLower(filepath.Ext(cfg.ApplyTo)) != ".glb" {
+		return clicore.Usagef("-apply-to %q must end with .glb", cfg.ApplyTo)
+	}
+
+	bakeSize := 1024
+	if set["size"] {
+		w, h, err := sceneproctex.ParseTextureSize(cfg.SizeStr)
+		if err != nil {
+			return clicore.Usagef("-%v", err)
+		}
+		if w != h {
+			return clicore.Usagef("-bake-3d requires a square -size, got %dx%d", w, h)
+		}
+		bakeSize = w
+	}
+
+	doc := climesh.TextureResult{
+		JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
+		Bake3D:     cfg.Bake3DPath,
+		Texture:    cfg.StackPath,
+		Scale:      cfg.Scale,
+	}
+
+	var opts sceneterraingen.Bake3DOptions
+	opts.Size = bakeSize
+	opts.Margin = cfg.Margin
+	opts.MarginSet = set["margin"]
+	opts.Seed = cfg.Seed
+	opts.Scale = cfg.Scale
+	if cfg.TileSize > 0 {
+		opts.TileSize = cfg.TileSize
+	}
+
+	var label string
+	if cfg.SmartMaterialStr != "" {
+		if cfg.StackPath != "" {
+			return clicore.Usagef("-smart-material cannot be combined with %s", cfg.StackPath)
+		}
+		if set["preset"] {
+			return clicore.Usagef("-smart-material and -preset are mutually exclusive")
+		}
+		sm, err := sceneterraingen.ParseSmartMaterialPreset(cfg.SmartMaterialStr)
+		if err != nil {
+			return clicore.Usagef("%v", err)
+		}
+		opts.SmartMaterial = sm
+		doc.SmartMaterial = string(sm)
+		label = string(sm)
+	} else if cfg.StackPath != "" {
+		if set["preset"] {
+			return clicore.Usagef("-preset applies without a *.texture.yaml; drop -preset or %s", cfg.StackPath)
+		}
+		raw, err := os.ReadFile(cfg.StackPath)
+		if err != nil {
+			return err
+		}
+		st, ds := sceneassembly.ParseTexture(cfg.StackPath, raw)
+		if len(ds) > 0 {
+			doc.Diagnostics = ds
+			return a.Finish(cfg.AsJSON, &doc, &doc.JSONResult)
+		}
+		if st.IsTrimSheet() {
+			return clicore.Usagef("-bake-3d does not support trim sheets (%s)", cfg.StackPath)
+		}
+		palPath := cfg.PalettePath
+		if palPath == "" && st.Palette != "" {
+			palPath = st.Palette
+			if !filepath.IsAbs(palPath) {
+				palPath = filepath.Join(filepath.Dir(cfg.StackPath), filepath.FromSlash(st.Palette))
+			}
+		}
+		if palPath != "" {
+			pds, perr := climesh.TexturePaletteFindings(palPath, []climesh.PaletteSrc{{Path: cfg.StackPath, Raw: raw}}, nil)
+			if perr != nil {
+				return perr
+			}
+			if len(pds) > 0 {
+				doc.Diagnostics = pds
+				return a.Finish(cfg.AsJSON, &doc, &doc.JSONResult)
+			}
+		}
+		opts.Stack = st
+		label = st.Name
+		if label == "" {
+			label = climesh.TextureStem(cfg.StackPath)
+		}
+	} else {
+		preset, err := sceneproctex.ParseProcTexPreset(cfg.PresetStr)
+		if err != nil {
+			return clicore.Usagef("%v", err)
+		}
+		opts.Preset = preset
+		doc.Preset = string(preset)
+		label = string(preset)
+	}
+
+	sc, ds, stem, lerr := clibakemaps.LoadBakeInput(cfg.Bake3DPath)
+	if lerr != nil && sc == nil {
+		return lerr
+	}
+	doc.Diagnostics = ds
+	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		return a.Finish(cfg.AsJSON, &doc, &doc.JSONResult)
+	}
+
+	bres, err := sceneterraingen.Bake3DAtlas(sc.Built, opts)
+	if err != nil {
+		return err
+	}
+
+	matName := cfg.Name
+	if matName == "" {
+		matName = clicore.SanitizeFilePart(stem + "_" + label)
+	}
+	outDir := cfg.Out
+	if outDir == "" {
+		outDir = filepath.Join("out", clicore.SanitizeFilePart(label))
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return err
+	}
+
+	doc.MapFiles = map[string]string{}
+	writeMap := func(key, fname string, img image.Image) error {
+		p := filepath.Join(outDir, fname)
+		if err := climesh.WritePNGFile(p, img); err != nil {
+			return err
+		}
+		doc.MapFiles[key] = p
+		return nil
+	}
+	if err := writeMap("basecolor", "basecolor.png", bres.BaseColor); err != nil {
+		return err
+	}
+	if err := writeMap("normal", "normal.png", bres.Normal); err != nil {
+		return err
+	}
+	if err := writeMap("orm", "orm.png", bres.ORM); err != nil {
+		return err
+	}
+	emisFile := ""
+	if bres.Emissive != nil {
+		emisFile = "emissive.png"
+		if err := writeMap("emissive", emisFile, bres.Emissive); err != nil {
+			return err
+		}
+	}
+
+	matPath := filepath.Join(outDir, "material.yaml")
+	matYAML := sceneproctex.FormatProcTexMaterialYAML(matName, "basecolor.png", "normal.png", "orm.png", emisFile, false, nil)
+	if err := mediaexr.WriteFile(matPath, []byte(matYAML)); err != nil {
+		return err
+	}
+	doc.MaterialFile = matPath
+
+	if cfg.ApplyTo != "" {
+		if err := sceneproctex.ApplyProcTexToBuilt(sc.Built, bres.ProcTexResult, matName, false); err != nil {
+			return err
+		}
+		outBytes, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(cfg.ApplyTo), 0o755); err != nil {
+			return err
+		}
+		if err := mediaexr.WriteFile(cfg.ApplyTo, outBytes); err != nil {
+			return err
+		}
+		doc.File = cfg.ApplyTo
+		doc.Bytes = len(outBytes)
+	}
+
+	doc.Size = bres.Width
+	doc.Height = bres.Height
+	doc.Seed = bres.Seed
+	doc.Margin = bres.Margin
+	doc.UVCoverage = bres.UVCoverage
+	doc.MeanRoughness = bres.MeanRoughness
+	doc.MeanMetallic = bres.MeanMetallic
+	doc.MeanAO = bres.MeanAO
+
+	if !cfg.AsJSON {
+		fmt.Fprintf(a.Stdout, "%s (%s, %dx%d, uv %.1f%%, rough %.2f, metal %.2f)\n",
+			doc.MaterialFile, label, bres.Width, bres.Height, bres.UVCoverage*100, bres.MeanRoughness, bres.MeanMetallic)
+		if doc.File != "" {
+			fmt.Fprintf(a.Stdout, "%s (%d bytes)\n", doc.File, doc.Bytes)
+		}
+	}
+	return a.Finish(cfg.AsJSON, &doc, &doc.JSONResult)
+}

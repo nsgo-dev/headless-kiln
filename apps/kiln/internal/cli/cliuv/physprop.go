@@ -1,0 +1,164 @@
+package cliuv
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/physprop"
+)
+
+var PhyspropCommand = &cliassemble2.Command{
+	Name:    "physprop",
+	Args:    "<model.glb>",
+	Summary: "Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints and write them as KHR_physics_rigid_bodies with Unity, Unreal and Godot files",
+	Define:  definePhysprop,
+}
+
+type PhyspropResult struct {
+	clicore.JSONResult
+	*physprop.Report
+}
+
+// physpropJoints collects repeated -joint flags, parsed as they come.
+type physpropJoints []physprop.JointSpec
+
+func (j *physpropJoints) String() string { return fmt.Sprint(len(*j)) }
+
+func (j *physpropJoints) Set(v string) error {
+	spec, err := physprop.ParseJointFlag(v)
+	if err != nil {
+		return err
+	}
+	*j = append(*j, spec)
+	return nil
+}
+
+func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out        string
+		density    float64
+		massStr    string
+		bodiesStr  string
+		joints     physpropJoints
+		jointsPath string
+		engineStr  string
+		outDir     string
+		asJSON     bool
+	)
+	fs.StringVar(&out, "o", "", "output `model.glb` (default out/<name>-physprop.glb), with <name>.physprop.json beside it")
+	fs.Float64Var(&density, "density", physprop.DefaultDensity, "density in `kg/m³` of geometry whose material has no kiln surfacetype tag; tagged materials take their surface's density")
+	fs.StringVar(&massStr, "mass", "", "`glob=kg` pairs separated by commas, such as 'Door=25,Lid*=4', that set the total mass of matching bodies, scaling their density")
+	fs.StringVar(&bodiesStr, "bodies", "", "`globs` on node names, separated by commas, of the dynamic bodies (default: the jointed nodes when there are joints, else every top-most node that draws a mesh)")
+	fs.Var(&joints, "joint", "repeatable joint `spec` type:node[,key=value...], node a glob, with type hinge, slider or fixed and keys to (the node it holds to; default the world), axis (auto finds a hinge on the node's bounding-box edge, else x,y,z in model space; default 0,1,0 for a hinge and 0,0,1 for a slider), pivot (x,y,z), limits (min,max in degrees or metres), motor (velocity,maxForce[,damping]), spring (stiffness,damping[,target]) and name")
+	fs.StringVar(&jointsPath, "joints", "", "YAML or JSON `file` with a joints list of mappings with the -joint keys plus type and node")
+	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write <model>.physprop.<engine>.json for in their axes and units: unity (with an editor script adding Rigidbody and joint components), unreal (with a script adding mass overrides and PhysicsConstraint actors) or godot (with a .tscn of RigidBody3D and joint nodes)")
+	fs.StringVar(&outDir, "out-dir", "", "`directory` for the engine files (default: the output model's directory)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("physprop takes one .glb file, got %d arguments", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return clicore.Usagef("physprop reads a .glb file, got %q", in)
+		}
+		if math.IsNaN(density) || math.IsInf(density, 0) || density <= 0 {
+			return clicore.Usagef("-density must be > 0, got %v", density)
+		}
+		if out == "" {
+			out = filepath.Join("out", strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))+"-physprop.glb")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clicore.Usagef("-o %q must end with .glb", out)
+		}
+		opts := physprop.Options{Density: density, OutDir: outDir, Joints: joints}
+		for part := range strings.SplitSeq(massStr, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			glob, kg, ok := strings.Cut(part, "=")
+			m, err := strconv.ParseFloat(strings.TrimSpace(kg), 64)
+			if !ok || err != nil || math.IsNaN(m) || math.IsInf(m, 0) || m <= 0 {
+				return clicore.Usagef("-mass %q: want glob=kg with kg > 0", part)
+			}
+			if _, err := path.Match(strings.TrimSpace(glob), ""); err != nil {
+				return clicore.Usagef("-mass %q: %v", part, err)
+			}
+			opts.Masses = append(opts.Masses, physprop.MassRule{Glob: strings.TrimSpace(glob), Mass: m})
+		}
+		for g := range strings.SplitSeq(bodiesStr, ",") {
+			if g = strings.TrimSpace(g); g != "" {
+				if _, err := path.Match(g, ""); err != nil {
+					return clicore.Usagef("-bodies %q: %v", g, err)
+				}
+				opts.Bodies = append(opts.Bodies, g)
+			}
+		}
+		if jointsPath != "" {
+			data, err := os.ReadFile(jointsPath)
+			if err != nil {
+				return err
+			}
+			specs, err := physprop.ParseJointsFile(data)
+			if err != nil {
+				return clicore.Usagef("-joints %s: %v", jointsPath, err)
+			}
+			opts.Joints = append(opts.Joints, specs...)
+		}
+		for e := range strings.SplitSeq(engineStr, ",") {
+			e = strings.ToLower(strings.TrimSpace(e))
+			if e == "" || slices.Contains(opts.Engines, e) {
+				continue
+			}
+			if !slices.Contains(physprop.Engines, e) {
+				return clicore.Usagef("-engine must be among %s, got %q", strings.Join(physprop.Engines, ", "), e)
+			}
+			opts.Engines = append(opts.Engines, e)
+		}
+		if outDir != "" && len(opts.Engines) == 0 {
+			return clicore.Usagef("-out-dir needs -engine")
+		}
+		rep, err := physprop.Write(in, out, opts)
+		if err != nil {
+			return err
+		}
+		doc := PhyspropResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "physprop"}, Report: &rep}
+		if !asJSON {
+			tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+			fmt.Fprintln(tw, "BODY\tMASS KG\tVOLUME M3\tSOURCE\tCENTRE OF MASS\tINERTIA KG*M2")
+			for _, b := range rep.Bodies {
+				fmt.Fprintf(tw, "%s\t%.4g\t%.4g\t%s\t%s\t%s\n", b.Node, b.Mass, b.Volume, b.Source, fmtVec3(b.WorldCenterOfMass), fmtVec3(b.InertiaDiagonal))
+			}
+			_ = tw.Flush()
+			if len(rep.Joints) > 0 {
+				tw = tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+				fmt.Fprintln(tw, "JOINT\tTYPE\tNODE\tTO\tPIVOT\tAXIS\tFROM")
+				for _, j := range rep.Joints {
+					to := j.To
+					if to == "" {
+						to = "(world)"
+					}
+					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.Name, j.Type, j.Node, to, fmtVec3(j.Pivot), fmtVec3(j.Axis), j.AxisFrom)
+				}
+				_ = tw.Flush()
+			}
+			for _, w := range rep.Warnings {
+				fmt.Fprintf(a.Stderr, "warning: %s\n", w)
+			}
+			fmt.Fprintf(a.Stdout, "physprop: %d bodies, %.4g kg, %d joints, wrote %s and %d file(s)\n", len(rep.Bodies), rep.TotalMass, len(rep.Joints), rep.Output, len(rep.Written)-1)
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}

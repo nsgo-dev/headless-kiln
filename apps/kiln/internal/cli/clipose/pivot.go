@@ -1,0 +1,276 @@
+package clipose
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+)
+
+var PivotCommand = &cliassemble2.Command{
+	Name:    "pivot",
+	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Summary: "Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes",
+	Define:  definePivot,
+}
+
+type PivotResult struct {
+	clicore.JSONResult
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	authorsolidify.PivotReport
+	OldBounds     *scenecore4.Box `json:"oldBounds,omitempty"`
+	NewBounds     *scenecore4.Box `json:"newBounds,omitempty"`
+	PivotShift    scenecore2.Vec  `json:"pivotShift"`
+	TotalVertices int             `json:"totalVertices,omitempty"`
+	// RigKept says the input's skins and clips were kept by transforming its nodes, keys and bind matrices instead of baking node transforms into vertices.
+	RigKept bool `json:"rigKept,omitempty"`
+}
+
+func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		originStr       string
+		scale           float64
+		fitHeight       float64
+		unitsStr        string
+		rotateY         float64
+		zUpToYUp        bool
+		offsetStr       string
+		cursorStr       string
+		applyTransforms bool
+		snapGrid        float64
+		out             string
+		asJSON          bool
+	)
+	fs.StringVar(&originStr, "origin", string(authorsolidify.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor")
+	fs.Float64Var(&scale, "scale", 1.0, "uniform scale multiplier `factor` (> 0)")
+	fs.Float64Var(&fitHeight, "fit-height", 0, "scale uniformly so total Y height equals target `metres` (> 0)")
+	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsM), "unit conversion `mode`: m, cm-to-m, mm-to-m, in-to-m or ft-to-m")
+	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
+	fs.BoolVar(&zUpToYUp, "z-up-to-y-up", false, "convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
+	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
+	fs.StringVar(&cursorStr, "cursor", "", "world-space point `x,y,z` moved to (0, 0, 0) when -origin cursor is set")
+	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips)")
+	fs.Float64Var(&snapGrid, "snap-grid", 0, "quantize vertex coordinates to the nearest multiple of `step` (metres, > 0) and recompute normals")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-pivot.glb)")
+	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("pivot takes one model or scene file, got %d arguments", len(args))
+		}
+		inPath := args[0]
+
+		origin, err := authorsolidify.ParsePivotOrigin(originStr)
+		if err != nil {
+			return clicore.Usagef("-origin: %v", err)
+		}
+
+		units, _, err := authorsolidify.ParsePivotUnits(unitsStr)
+		if err != nil {
+			return clicore.Usagef("-units: %v", err)
+		}
+
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return clicore.Usagef("-scale must be finite and > 0, got %v", scale)
+		}
+		if math.IsNaN(fitHeight) || math.IsInf(fitHeight, 0) || fitHeight < 0 {
+			return clicore.Usagef("-fit-height must be finite and >= 0, got %v", fitHeight)
+		}
+		if math.IsNaN(rotateY) || math.IsInf(rotateY, 0) {
+			return clicore.Usagef("-rotate-y must be finite, got %v", rotateY)
+		}
+
+		var offset [3]float64
+		if offsetTrim := strings.TrimSpace(offsetStr); offsetTrim != "" {
+			offset, err = parsePivotVec3(offsetTrim)
+			if err != nil {
+				return clicore.Usagef("-offset: %v", err)
+			}
+		}
+
+		var cursor [3]float64
+		cursorTrim := strings.TrimSpace(cursorStr)
+		if origin == authorsolidify.PivotOriginCursor {
+			if cursorTrim == "" {
+				return clicore.Usagef("-origin cursor requires -cursor x,y,z")
+			}
+			cursor, err = parsePivotVec3(cursorTrim)
+			if err != nil {
+				return clicore.Usagef("-cursor: %v", err)
+			}
+		} else if cursorTrim != "" {
+			return clicore.Usagef("-cursor requires -origin cursor")
+		}
+
+		if math.IsNaN(snapGrid) || math.IsInf(snapGrid, 0) || snapGrid < 0 {
+			return clicore.Usagef("-snap-grid must be finite and non-negative, got %v", snapGrid)
+		}
+
+		_ = applyTransforms // Transforms are always baked before orientation, scale and origin placement.
+
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !clicore.IsMeshModel(inPath) {
+			stem = clicore.SceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-pivot.glb")
+		}
+		format, ok := clibakemaps.MeshFormat(out)
+		if !ok {
+			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
+		}
+
+		doc := PivotResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "pivot"},
+			Input:      inPath,
+			Format:     format,
+		}
+
+		rig, err := authornormal.LoadRigInput(inPath)
+		if err != nil {
+			return err
+		}
+		if rig != nil && format == "glb" && snapGrid > 0 {
+			return clicore.Usagef("-snap-grid cannot snap %s without breaking it; snap a static copy, or drop -snap-grid", rig.Describe())
+		}
+
+		sc, ds, err := climesh.LoadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		rep, err := authorsolidify.PivotBuilt(sc.Built, authorsolidify.PivotOptions{
+			Origin:     origin,
+			Scale:      scale,
+			FitHeight:  fitHeight,
+			Units:      units,
+			RotateYDeg: rotateY,
+			ZUpToYUp:   zUpToYUp,
+			Offset:     offset,
+			Cursor:     cursor,
+			SnapGrid:   snapGrid,
+		})
+		if err != nil {
+			return err
+		}
+		doc.PivotReport = rep
+		doc.PivotShift = scenecore2.Vec(rep.Shift)
+		doc.TotalVertices = rep.Vertices
+		if rep.Vertices > 0 {
+			doc.OldBounds = &scenecore4.Box{Min: scenecore2.Vec(rep.BoundsBefore.Min), Max: scenecore2.Vec(rep.BoundsBefore.Max)}
+			doc.NewBounds = &scenecore4.Box{Min: scenecore2.Vec(rep.BoundsAfter.Min), Max: scenecore2.Vec(rep.BoundsAfter.Max)}
+		}
+
+		var outBytes []byte
+		var sidecars []sceneexportmesh.MeshFile
+		keepRig := rig != nil && format == "glb"
+		if !keepRig {
+			if what := pivotDroppedRig(rig, sc.Built); what != "" {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageExport, File: inPath,
+					Message: fmt.Sprintf("pivot bakes transforms into vertices here, so %s are not written; pivot a .glb into a .glb to keep them", what),
+				})
+				diag.Sort(doc.Diagnostics)
+			}
+		}
+		switch {
+		case keepRig:
+			if outBytes, err = rig.Transform(rep.ScaleApplied, zUpToYUp, rotateY, rep.Shift); err != nil {
+				return err
+			}
+			doc.RigKept = true
+		case format == "glb":
+			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := mediaexr.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = clibakemaps.WriteMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "%s (origin=%s, scale=%.4g, rotate-y=%.4g, shift=[%g, %g, %g], verts=%d, tris=%d, %d bytes)\n",
+				out, rep.Origin, rep.ScaleApplied, rep.RotateYDeg,
+				rep.Shift[0], rep.Shift[1], rep.Shift[2],
+				rep.Vertices, rep.Triangles, doc.Bytes)
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}
+
+func parsePivotVec3(s string) ([3]float64, error) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 3 {
+		return [3]float64{}, fmt.Errorf("want x,y,z with three numbers, got %q", s)
+	}
+	var vals [3]float64
+	for i, part := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [3]float64{}, fmt.Errorf("want finite number for component %d, got %q", i+1, part)
+		}
+		vals[i] = v
+	}
+	return vals, nil
+}
+
+// pivotDroppedRig names the skins or clips that the baking path cannot write, or returns "" when there are none.
+func pivotDroppedRig(rig *authornormal.RigInput, b *scenemodel.Built) string {
+	if rig != nil {
+		return fmt.Sprintf("the input's %s and %s", climesh.Plural(rig.Skins, "skin"), climesh.Plural(rig.Animations, "clip"))
+	}
+	if clips, _ := scenefbx.ModelClips(b, 30); len(clips) > 0 {
+		return "the models' " + climesh.Plural(len(clips), "clip")
+	}
+	return ""
+}

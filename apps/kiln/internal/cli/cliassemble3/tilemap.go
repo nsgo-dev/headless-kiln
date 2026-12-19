@@ -1,0 +1,308 @@
+package cliassemble3
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/project"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tilemap"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
+)
+
+// TilemapCommand paints a 2D tile map from a dungeon or cave plan with a tileset kiln tileset rendered.
+var TilemapCommand = &cliassemble2.Command{
+	Name:    "tilemap",
+	Summary: "Lay out a 2D tile map (BSP dungeon, cave or ASCII map) with a kiln tileset's blob or Wang autotile rules, with collision rectangles, as a Tiled map, a Godot 4 scene and an NSGo Game scene",
+	Define:  defineTilemap,
+}
+
+// maxTilemapEdge bounds a map's side in tiles.
+const maxTilemapEdge = 1024
+
+type tilemapLayerDoc struct {
+	Name  string `json:"name"`
+	Tiles int    `json:"tiles"`
+	// Unmatched counts the cells no tile of the tileset fits, left empty.
+	Unmatched int `json:"unmatched"`
+}
+
+type tilemapResult struct {
+	clicore.JSONResult
+	Tileset    string            `json:"tileset"`
+	Layout     string            `json:"layout"`
+	Gen        string            `json:"gen"`
+	Seed       int64             `json:"seed"`
+	Width      int               `json:"width"`
+	Height     int               `json:"height"`
+	TileWidth  int               `json:"tileWidth"`
+	TileHeight int               `json:"tileHeight"`
+	Layers     []tilemapLayerDoc `json:"layers"`
+	// OpenCells and SolidCells count the plan's cells.
+	OpenCells  int    `json:"openCells"`
+	SolidCells int    `json:"solidCells"`
+	Collision  int    `json:"collisionRects"`
+	Markers    int    `json:"markers"`
+	TMX        string `json:"tmx,omitempty"`
+	Godot      string `json:"godot,omitempty"`
+	Scene      string `json:"scene,omitempty"`
+	// SceneTileset is the NSGo Game YAML tileset the scene's grid places.
+	SceneTileset string `json:"sceneTileset,omitempty"`
+}
+
+func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		tilesetPath, gen, mapPath, layersStr, caveStyle string
+		tmxOut, godotOut, godotTileset, out             string
+		mapSize                                         = size{W: 48, H: 32}
+		seed                                            int64
+		rooms                                           int
+		flip, nav, asJSON                               bool
+	)
+	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet, or a Tiled .tsx with a wangset (kiln tileset -tiled); top-down tilesets only")
+	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height) or ascii (-map); default bsp, or ascii with -map")
+	fs.StringVar(&mapPath, "map", "", "ASCII map `file` in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer")
+	fs.Var(&mapSize, "size", fmt.Sprintf("map `WxH` in tiles, up to %d a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size", maxTilemapEdge))
+	fs.Int64Var(&seed, "seed", 1, "random `seed` for the plan and for picking among tiles that fit a cell equally well")
+	fs.IntVar(&rooms, "rooms", scenespline.DefaultDungeonRooms, "`N` rooms of a bsp plan, 1-64")
+	fs.StringVar(&caveStyle, "style", scenevertex.DefaultCaveStyle, "cave `style` of a cave plan: "+strings.Join(scenevertex.CaveStyles(), ", "))
+	fs.StringVar(&layersStr, "layers", "ground,decor", "comma-separated `layers`: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers)")
+	fs.BoolVar(&flip, "flip", false, "also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides")
+	fs.StringVar(&tmxOut, "tmx", "", "write a Tiled map `file` (.tmx) with CSV tile layers and collision and decor object groups; it names a .tsx tileset, else embeds the sheet")
+	fs.StringVar(&godotOut, "godot", "", "write a Godot 4.3+ scene `file` (.tscn) of TileMapLayer nodes, a StaticBody2D of collision rectangles and Marker2D decor")
+	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists)")
+	fs.BoolVar(&nav, "nav", false, "add a NavigationRegion2D over the open cells to the Godot scene")
+	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its YAML tileset beside it (.tileset.yaml); default out/tilemap.scene.yaml when no other output is named")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return clicore.Usagef("tilemap takes no arguments, got %d", len(args))
+		}
+		if tilesetPath == "" {
+			return clicore.Usagef("-tileset is required")
+		}
+		sizeSet := false
+		fs.Visit(func(f *flag.Flag) { sizeSet = sizeSet || f.Name == "size" })
+		if gen == "" {
+			gen = "bsp"
+			if mapPath != "" {
+				gen = "ascii"
+			}
+		}
+		if !slices.Contains(tilemap.Generators, gen) {
+			return clicore.Usagef("-gen must be bsp, cave or ascii, got %q", gen)
+		}
+		if (gen == "ascii") != (mapPath != "") {
+			return clicore.Usagef("-map goes with -gen ascii, and -gen ascii needs -map")
+		}
+		if gen == "ascii" && sizeSet {
+			return clicore.Usagef("-gen ascii takes the map's size; leave out -size")
+		}
+		if mapSize.W > maxTilemapEdge || mapSize.H > maxTilemapEdge {
+			return clicore.Usagef("-size must be at most %dx%d tiles, got %dx%d", maxTilemapEdge, maxTilemapEdge, mapSize.W, mapSize.H)
+		}
+		layers := strings.Split(layersStr, ",")
+		for i := range layers {
+			layers[i] = strings.TrimSpace(layers[i])
+			if !slices.Contains(tilemap.LayerNames, layers[i]) {
+				return clicore.Usagef("-layers: unknown layer %q (want ground, walls or decor)", layers[i])
+			}
+		}
+		if nav && godotOut == "" {
+			return clicore.Usagef("-nav adds to the Godot scene; name it with -godot")
+		}
+		if tmxOut == "" && godotOut == "" && out == "" {
+			out = filepath.Join("out", "tilemap.scene.yaml")
+		}
+		if out != "" && !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
+			return clicore.Usagef("-o %q must end with .scene.yaml", out)
+		}
+
+		doc := tilemapResult{
+			result:  result{Version: jsonVersion, Command: "tilemap", Diagnostics: []diag.Diagnostic{}},
+			Tileset: tilesetPath, Gen: gen, Seed: seed, Layers: []tilemapLayerDoc{},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.Finish(asJSON, &doc, &doc.result)
+		}
+		ts, err := tilemap.LoadTileset(tilesetPath)
+		if err != nil {
+			return fail(err)
+		}
+		doc.Layout, doc.TileWidth, doc.TileHeight = string(ts.Layout), ts.TileWidth, ts.TileHeight
+		if godotOut != "" && godotTileset == "" {
+			cand := strings.TrimSuffix(tilesetPath, filepath.Ext(tilesetPath)) + ".tres"
+			if _, err := os.Stat(cand); err != nil {
+				return clicore.Usagef("-godot paints with the TileSet kiln tileset -godot wrote; name it with -godot-tileset (no %s)", cand)
+			}
+			godotTileset = cand
+		}
+
+		// A wang-corner tile sits between four plan cells.
+		pw, ph := mapSize.W, mapSize.H
+		if ts.Layout == tileset.WangCorner {
+			pw, ph = pw+1, ph+1
+		}
+		var plan *tilemap.Plan
+		switch gen {
+		case "bsp":
+			plan, err = tilemap.DungeonPlan(pw, ph, rooms, seed)
+		case "cave":
+			plan, err = tilemap.CavePlan(pw, ph, caveStyle, seed)
+		case "ascii":
+			var text []byte
+			if text, err = os.ReadFile(mapPath); err == nil {
+				plan, err = tilemap.ASCIIPlan(string(text))
+			}
+		}
+		if err != nil {
+			return fail(err)
+		}
+		m, err := tilemap.Build(ts, plan, tilemap.Options{Layers: layers, Seed: seed, Flip: flip})
+		if err != nil {
+			return fail(err)
+		}
+		doc.Width, doc.Height, doc.Collision, doc.Markers = m.Width, m.Height, len(m.Collision), len(m.Markers)
+		for _, o := range plan.Open {
+			if o {
+				doc.OpenCells++
+			}
+		}
+		doc.SolidCells = len(plan.Open) - doc.OpenCells
+		for _, l := range m.Layers {
+			ld := tilemapLayerDoc{Name: l.Name, Unmatched: m.Unmatched[l.Name]}
+			for _, c := range l.Cells {
+				if !c.Empty() {
+					ld.Tiles++
+				}
+			}
+			doc.Layers = append(doc.Layers, ld)
+		}
+
+		if tmxOut != "" {
+			var tsRef, imgRef string
+			if ts.TSX {
+				tsRef, err = clibakemaps.TilesetImageRef(tmxOut, ts.Path)
+			} else {
+				imgRef, err = clibakemaps.TilesetImageRef(tmxOut, ts.Image)
+			}
+			if err != nil {
+				return err
+			}
+			data, err := m.TMX(tsRef, imgRef)
+			if err != nil {
+				return fail(err)
+			}
+			if err := clibakemaps.WriteTilesetFile(tmxOut, data); err != nil {
+				return err
+			}
+			doc.TMX = tmxOut
+		}
+		if godotOut != "" {
+			ref, err := clibakemaps.TilesetImageRef(godotOut, godotTileset)
+			if err != nil {
+				return err
+			}
+			name := strings.TrimSuffix(filepath.Base(godotOut), filepath.Ext(godotOut))
+			if err := clibakemaps.WriteTilesetFile(godotOut, m.Godot(godotNodeName(name), ref, nav)); err != nil {
+				return err
+			}
+			doc.Godot = godotOut
+		}
+		if out != "" {
+			tsOut := strings.TrimSuffix(out, out[len(out)-len(".scene.yaml"):]) + ".tileset.yaml"
+			root := tilemapProjectRoot(filepath.Dir(out))
+			tsFile, err := projectPath(root, tsOut)
+			if err != nil {
+				return fail(err)
+			}
+			img, err := projectPath(root, ts.Image)
+			if err != nil {
+				return fail(fmt.Errorf("the tileset's sheet: %w", err))
+			}
+			tsData, err := m.NSGoTileset(img)
+			if err != nil {
+				return fail(err)
+			}
+			data, err := m.NSGo(clicore.SceneBase(out), tsFile)
+			if err != nil {
+				return fail(err)
+			}
+			if err := clibakemaps.WriteTilesetFile(tsOut, tsData); err != nil {
+				return err
+			}
+			if err := clibakemaps.WriteTilesetFile(out, data); err != nil {
+				return err
+			}
+			doc.Scene, doc.SceneTileset = out, tsOut
+		}
+		if !asJSON {
+			for _, l := range doc.Layers {
+				if l.Unmatched > 0 {
+					fmt.Fprintf(a.Stderr, "kiln tilemap: %d %s cell(s) fit no tile of %s and stay empty; -flip may fill them\n", l.Unmatched, l.Name, tilesetPath)
+				}
+			}
+			fmt.Fprintf(a.Stdout, "%dx%d tiles (%s plan, seed %d), %d collision rectangle(s)\n", m.Width, m.Height, gen, seed, len(m.Collision))
+			for _, p := range []string{doc.TMX, doc.Godot, doc.Scene, doc.SceneTileset} {
+				if p != "" {
+					fmt.Fprintln(a.Stdout, p)
+				}
+			}
+		}
+		return a.Finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// godotNodeName is name with the characters Godot does not allow in node names replaced by '_'.
+func godotNodeName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if strings.ContainsRune(".:@/\"%", r) {
+			return '_'
+		}
+		return r
+	}, name)
+}
+
+// tilemapProjectRoot is the NSGo Game project a scene in dir belongs to: the nearest directory at or above dir holding game.yaml, else dir itself.
+func tilemapProjectRoot(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return dir
+	}
+	for d := abs; ; {
+		if _, err := os.Stat(filepath.Join(d, project.FileName)); err == nil {
+			return d
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return abs
+		}
+		d = parent
+	}
+}
+
+// projectPath is file's slash-separated path from the project root, as an NSGo Game scene names files; a file outside the project has none.
+func projectPath(root, file string) (string, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", errors.New(abs + " lies outside the scene's project " + root + ", and NSGo Game reads a scene's files by path from its project root; write the scene in or above the sheet's directory")
+	}
+	return filepath.ToSlash(rel), nil
+}

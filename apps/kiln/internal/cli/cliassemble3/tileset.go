@@ -1,0 +1,229 @@
+package cliassemble3
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"image"
+	"image/draw"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
+)
+
+// tilesetCommand renders a 2D autotile sheet from the four base pieces of a modular 3D kit.
+var TilesetCommand = &cliassemble2.Command{
+	Name:    "tileset",
+	Args:    "<kit dir>",
+	Summary: "Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files",
+	Define:  defineTileset,
+}
+
+func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out, godotOut, tiledOut string
+		layoutStr, view         string
+		cell                    clicore.Size
+		cellMetres              float64
+		columns                 int
+		terrain                 string
+		studioPreset            string
+		studioRotate            float64
+		ss, msaa                int
+		device                  string
+		jsonOut                 bool
+	)
+	fs.StringVar(&out, "o", "", "output sheet PNG `file` (default out/<kit>-tileset.png); the tile metadata is written beside it as .json")
+	fs.StringVar(&layoutStr, "layout", string(tileset.Blob), "autotile `layout`: blob (47 tiles matching sides and corners), wang-corner (16 tiles matching corners) or wang-edge (16 tiles matching sides)")
+	fs.StringVar(&view, "view", "top", "camera `view`: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell)")
+	fs.Var(&cell, "size", "cell `WxH` in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width")
+	fs.Float64Var(&cellMetres, "cell", 1, "the kit's cell edge in `metres`: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0")
+	fs.IntVar(&columns, "columns", 0, "tiles per sheet row (default 8 for blob, 4 for the Wang layouts)")
+	fs.StringVar(&terrain, "terrain", "ground", "terrain `name` in the Godot and Tiled files")
+	fs.StringVar(&godotOut, "godot", "", "also write a Godot 4 TileSet `file` (.tres) with terrain peering bits")
+	fs.StringVar(&tiledOut, "tiled", "", "also write a Tiled tileset `file` (.tsx) with a wangset")
+	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetOutdoor, "studio lighting `preset`, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
+	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
+	fs.IntVar(&ss, "ss", 2, fmt.Sprintf("supersampling factor `N` (1-%d); it smooths edges without letting the transparent background into a tile's border pixels", clicore.MaxSS))
+	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 0 (scene default), 1 or 4")
+	clicore.AddAssetDeviceFlag(fs, &device)
+	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("tileset takes one kit directory, got %d arguments", len(args))
+		}
+		layout, err := tileset.ParseLayout(layoutStr)
+		if err != nil {
+			return clicore.Usagef("-layout: %v", err)
+		}
+		iso := false
+		switch view {
+		case "top":
+			if cell.W == 0 {
+				cell = clicore.Size{W: 32, H: 32}
+			}
+			if cell.W != cell.H {
+				return clicore.Usagef("-size must be square with -view top, got %dx%d", cell.W, cell.H)
+			}
+		case "iso":
+			iso = true
+			if cell.W == 0 {
+				cell = clicore.Size{W: 64, H: 64}
+			}
+			if cell.W%4 != 0 || cell.H%2 != 0 || cell.H < cell.W/2 {
+				return clicore.Usagef("-size with -view iso needs a width divisible by 4 and an even height of at least half the width, got %dx%d", cell.W, cell.H)
+			}
+		default:
+			return clicore.Usagef("-view must be top or iso, got %q", view)
+		}
+		if math.IsNaN(cellMetres) || math.IsInf(cellMetres, 0) || cellMetres <= 0 {
+			return clicore.Usagef("-cell must be a positive length, got %v", cellMetres)
+		}
+		tiles := tileset.Tiles(layout)
+		if columns == 0 {
+			columns = 4
+			if layout == tileset.Blob {
+				columns = 8
+			}
+		}
+		if columns < 1 || columns > len(tiles) {
+			return clicore.Usagef("-columns must be between 1 and %d, got %d", len(tiles), columns)
+		}
+		rows := (len(tiles) + columns - 1) / columns
+		if ss < 1 || ss > clicore.MaxSS {
+			return clicore.Usagef("-ss must be between 1 and %d, got %d", clicore.MaxSS, ss)
+		}
+		if cell.W*ss > clicore.MaxEdge || cell.H*ss > clicore.MaxEdge || cell.W*columns > clicore.MaxEdge || cell.H*rows > clicore.MaxEdge {
+			return clicore.Usagef("-size %dx%d makes a sheet or supersampled cell larger than %d pixels", cell.W, cell.H, clicore.MaxEdge)
+		}
+		if msaa != 0 && msaa != 1 && msaa != 4 {
+			return clicore.Usagef("-msaa must be 0, 1 or 4, got %d", msaa)
+		}
+		if strings.TrimSpace(terrain) == "" {
+			return clicore.Usagef("-terrain must not be empty")
+		}
+		preset, err := scenecore6.ParseStudioPreset(studioPreset)
+		if err != nil {
+			return clicore.Usagef("-studio-preset: %v", err)
+		}
+		parsedDevice, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
+
+		kitDir := args[0]
+		if out == "" {
+			out = filepath.Join("out", filepath.Base(filepath.Clean(kitDir))+"-tileset.png")
+		}
+		metaPath := strings.TrimSuffix(out, filepath.Ext(out)) + ".json"
+		doc := clibakemaps.TilesetResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "tileset", Diagnostics: []diag.Diagnostic{}},
+			Kit:        kitDir,
+			TilesetMeta: clibakemaps.TilesetMeta{
+				Layout: string(layout), View: view, TileWidth: cell.W, TileHeight: cell.H,
+				Columns: columns, Rows: rows, Terrain: terrain,
+			},
+			GOARCH: runtime.GOARCH,
+		}
+
+		kit, ds, err := clibakemaps.LoadTilesetKit(kitDir, cellMetres)
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if err != nil {
+			return err
+		}
+		if diag.HasErrors(ds) {
+			diag.Sort(doc.Diagnostics)
+			return a.Finish(jsonOut, &doc, &doc.JSONResult)
+		}
+
+		workDir, err := os.MkdirTemp("", "kiln-tileset-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(workDir)
+		c := &clicore.Common{Size: cell, Ss: ss, Msaa: msaa, FxaaMode: rendercore.FXAAOff, Device: parsedDevice, Json: jsonOut, Renders: true}
+		cam := clibakemaps.TilesetCamera(kit, iso, cellMetres, cell)
+		sheet := image.NewRGBA(image.Rect(0, 0, cell.W*columns, cell.H*rows))
+		for i, t := range tiles {
+			col, row := i%columns, i/columns
+			ps := tileset.Compose(layout, t)
+			var img *image.RGBA
+			if !t.Empty(layout) {
+				img, err = a.RenderTilesetTile(kit, ps, cellMetres, workDir, c, cam, preset, studioRotate)
+				if err != nil {
+					return fmt.Errorf("tile %d (mask %d): %w", i, t.Mask, err)
+				}
+				draw.Draw(sheet, image.Rect(col*cell.W, row*cell.H, (col+1)*cell.W, (row+1)*cell.H), img, image.Point{}, draw.Src)
+			}
+			doc.Tiles = append(doc.Tiles, clibakemaps.TilesetTileDoc(layout, i, col, row, t, ps, img))
+		}
+		if c.Pinned != nil {
+			doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
+		}
+
+		if err := climesh.WritePNGFile(out, sheet); err != nil {
+			return err
+		}
+		doc.Output, doc.Count, doc.PixelHash = out, len(tiles), renderanime.PixelHash(sheet)
+		doc.Image = filepath.Base(out)
+		meta, err := json.MarshalIndent(doc.TilesetMeta, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := mediaexr.WriteFile(metaPath, append(meta, '\n')); err != nil {
+			return err
+		}
+		doc.Metadata = metaPath
+
+		sh := tileset.Sheet{
+			Layout: layout, Iso: iso, TileWidth: cell.W, TileHeight: cell.H, Columns: columns, Tiles: tiles,
+			ImageWidth: sheet.Rect.Dx(), ImageHeight: sheet.Rect.Dy(), Terrain: terrain,
+		}
+		if godotOut != "" {
+			if sh.Image, err = clibakemaps.TilesetImageRef(godotOut, out); err != nil {
+				return err
+			}
+			if err := clibakemaps.WriteTilesetFile(godotOut, sh.Godot()); err != nil {
+				return err
+			}
+			doc.Godot = godotOut
+		}
+		if tiledOut != "" {
+			if sh.Image, err = clibakemaps.TilesetImageRef(tiledOut, out); err != nil {
+				return err
+			}
+			data, err := sh.Tiled()
+			if err != nil {
+				return err
+			}
+			if err := clibakemaps.WriteTilesetFile(tiledOut, data); err != nil {
+				return err
+			}
+			doc.Tiled = tiledOut
+		}
+		if !jsonOut {
+			for _, p := range []string{out, metaPath, doc.Godot, doc.Tiled} {
+				if p != "" {
+					fmt.Fprintln(a.Stdout, p)
+				}
+			}
+		}
+		diag.Sort(doc.Diagnostics)
+		return a.Finish(jsonOut, &doc, &doc.JSONResult)
+	}
+}
