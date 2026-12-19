@@ -22,7 +22,7 @@ import (
 
 var DqsCommand = &cliassemble2.Command{
 	Name:    "dqs",
-	Args:    "<rig.glb|.gltf>",
+	Args:    "<rig.glb|.gltf|.usda|.usdz|.dae>",
 	Summary: "Skin a model by dual quaternions, Blender's Armature modifier with Preserve Volume, so twisted and bent joints keep their volume: freeze one pose into a static mesh, or bake a whole clip's difference from linear blend skinning into per-frame morph targets that keep the skin",
 	Define:  defineDQS,
 }
@@ -59,11 +59,11 @@ func defineDQS(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("dqs takes one skinned .glb or .gltf, got %d arguments", len(args))
+			return clicore.Usagef("dqs takes one skinned .glb, .gltf, .usda, .usdz or .dae, got %d arguments", len(args))
 		}
 		in := args[0]
-		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
-			return clicore.Usagef("dqs input %q must be a .glb or .gltf", in)
+		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" && !climesh.IsUSD(in) && !climesh.IsCollada(in) {
+			return clicore.Usagef("dqs input %q must be a .glb, .gltf, .usda, .usdz or .dae", in)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
