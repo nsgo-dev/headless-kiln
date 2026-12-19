@@ -374,6 +374,22 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - Regions connect through `kiln navlink`'s jumps, drops, vaults and climbs, and through the drops and climbs the probes find. A region the player reaches from `-start`, or from the largest region, but cannot return from is `stuck` and warned about; one never reached is `unreachable`.
 - `-write-scene` adds the boxes as one invisible object with a static `body3d` and a `collider3d` of box `shapes`, tagged `kiln-playbounds` and replaced on a rerun. `-glb` copies the level with each box as a `-boxcolonly` collision-only node.
 
+### Playtest heatmaps
+
+`kiln heatmap level.glb -events playtest.csv -type death,idle -radius 1.5 -paths -summary out/heat.json -o out/heat.png` draws where players died, idled or picked things up over the level's `kiln minimap`, as Unity Analytics and GameAnalytics heatmaps do.
+
+```csv
+x,y,z,type,session,t
+12.4,0,-3.1,death,p07,184.2
+6.0,0,8.5,idle,p07,96.0
+```
+
+- The log is CSV with a header row or JSON Lines of objects. Each row has `x`, `y` and `z` in Kiln world metres (Y up; on the minimap +X points right and +Z down) and optionally `type` (default `event`), `session` and `t`; other columns and keys are ignored, and CSV lines starting with `#` are comments. `-axes` names the source axis behind Kiln's X, Y and Z: `x,z,-y` reads a right-handed Z-up export such as Blender's and `x,z,y` Unreal's, whose centimetres `-scale 0.01` turns into metres. A malformed row fails the run with an error at its file and line, so no event goes uncounted.
+- The input is a level or scene, whose minimap is baked with `-size`, `-padding` and `-style` as `kiln minimap` bakes it, or an existing minimap image with its `-meta` file, which is drawn on without baking it again. Either way each event lands on the pixel the minimap's `worldToPixel` gives it, and the legend strip goes below the map so the map's pixels keep their coordinates.
+- `-radius` spreads each event as a Gaussian of that standard deviation in metres, cut off at three and renormalized so every event on the map adds exactly one; `-cell` counts events in square cells aligned to the minimap's origin instead. `-normalize per-type` colours each type against its own peak and `global` against the highest peak of all types.
+- `-layers combined` draws every type on one image, each through its own `kiln texgradientmap` ramp (fire, ice, toxic and so on, or `-ramp`), and `per-type` writes `<out>-<type>.png` for each, in `thermal`. `-paths` draws each session's trajectory through all its rows that have a `t`, whatever their type.
+- `-summary` and `-json` list each type's events, those off the map, its peak in events per square metre and its `-top` hotspots: separated peaks with their world position, the mean height of the events near them, their minimap pixel and how many events lie within twice the radius or in the cell. Output is deterministic; there is no GPU path.
+
 ### Culling what the player never sees
 
 `kiln mesh level.scene.yaml -visible-from playbounds -o out/level.glb` removes the triangles no place the player reaches shows: the backs of buildings at a level's edge, the insides of sealed rooms, roofs above every eye and undersides. `kiln hlod` and `kiln lodgen` take the same flags and cull each proxy, or the model before LOD0, so their triangle budgets go to what is seen.
