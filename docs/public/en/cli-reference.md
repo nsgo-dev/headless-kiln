@@ -10121,7 +10121,7 @@ kiln uikit [flags]
 
 ## kiln tilemap
 
-Lay out a 2D tile map (BSP dungeon, cave or ASCII map) with a kiln tileset's blob or Wang autotile rules, with collision rectangles, as a Tiled map, a Godot 4 scene and an NSGo Game scene.
+Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, a Godot 4 scene and an NSGo Game scene.
 
 ```sh
 kiln tilemap [flags]
@@ -10129,20 +10129,24 @@ kiln tilemap [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-flip` |  | also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides |
-| `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height) or ascii (-map); default bsp, or ascii with -map |
+| `-flip` |  | also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right |
+| `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map |
 | `-godot file` |  | write a Godot 4.3+ scene file (.tscn) of TileMapLayer nodes, a StaticBody2D of collision rectangles and Marker2D decor |
-| `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists) |
+| `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `ground,decor` | comma-separated layers: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers) |
 | `-map file` |  | ASCII map file in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
 | `-nav` |  | add a NavigationRegion2D over the open cells to the Godot scene |
-| `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml); default out/tilemap.scene.yaml when no other output is named |
+| `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid |
+| `-occluders` |  | give every walls tile a light occluder, the outline of its opaque pixels as kiln spritephysics traces it: an OccluderPolygon2D on the Godot TileSet's occlusion layer (the ground layer casting none) and an "occluders" object group of polygons in the Tiled map; needs the walls layer |
+| `-orientation grid` |  | map grid: orthogonal (square tiles), isometric or staggered (iso tiles) or hexagonal (hex tiles), in Tiled's terms; default the one the tileset's tiles fit, isometric for iso tiles. A staggered or hexagonal map's plan cell is the map cell of the same column and row |
 | `-rooms N` | `6` | N rooms of a bsp plan, 1-64 |
 | `-seed seed` | `1` | random seed for the plan and for picking among tiles that fit a cell equally well |
 | `-size WxH` | `48x32` | map WxH in tiles, up to 1024 a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size |
+| `-stagger-axis axis` |  | axis a staggered or hexagonal map shifts: y shifts every other row sideways, x every other column down (default y, or the axis the hexagons need: y for pointy tops, x for flat) |
+| `-stagger-index odd` | `odd` | which rows or columns a staggered or hexagonal map shifts: odd or even |
 | `-style style` | `tunnel` | cave style of a cave plan: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
-| `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet, or a Tiled .tsx with a wangset (kiln tileset -tiled); top-down tilesets only |
+| `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east ("hex": "pointy") or north ("flat"), that border the terrain |
 | `-tmx file` |  | write a Tiled map file (.tmx) with CSV tile layers and collision and decor object groups; it names a .tsx tileset, else embeds the sheet |
 
 ## kiln skill
