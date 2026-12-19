@@ -3,6 +3,7 @@ package clicore
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaachieve"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -76,4 +77,13 @@ func IconCamera(bounds math3d.AABB, yawDeg, pitchDeg, rollDeg, fovDeg float64) *
 	rolledUp := camUp.Scale(cosR).Add(right.Scale(sinR)).Norm()
 	cam.LookAt(bounds.Center(), rolledUp)
 	return cam
+}
+
+// AchievementResult is the -json document of kiln icon -achievement: achievements.json plus the run's directory and device.
+type AchievementResult struct {
+	JSONResult
+	Manifest string `json:"manifest"`
+	OutDir   string `json:"outDir"`
+	mediaachieve.Output
+	DeviceDoc
 }

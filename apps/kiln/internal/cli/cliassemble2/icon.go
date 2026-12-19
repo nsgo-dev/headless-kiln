@@ -30,8 +30,8 @@ import (
 // iconCommand bakes crisp, tightly-framed 2D RPG/inventory item icons from 3D models or a directory of .glb files.
 var IconCommand = &Command{
 	Name:    "icon",
-	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir>",
-	Summary: "Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames",
+	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -achievement <manifest>",
+	Summary: "Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames, or a game's achievement and trophy icons",
 	Define:  defineIcon,
 }
 
@@ -61,6 +61,7 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 		assetRoot       string
 		vars            clicore.ModelVars
 		jsonOut         bool
+		ach             achievementFlags
 	)
 
 	fs.StringVar(&out, "o", "", "output icon PNG `file` for single-file mode (default out/<name>-icon.png)")
@@ -88,9 +89,29 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&vars.Params, "param", clicore.ParamUsage)
 	fs.BoolVar(&vars.NoCache, "no-cache", false, clicore.NoCacheUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
+	defineAchievementFlags(fs, &ach)
 
 	return func(args []string) error {
-		if len(args) != 1 {
+		if ach.manifest != "" {
+			if len(args) != 0 {
+				return clicore.Usagef("icon -achievement reads its models from the manifest and takes no argument, got %d", len(args))
+			}
+			var conflict error
+			fs.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "o":
+					conflict = clicore.Usagef("-o cannot be used with -achievement; use -out-dir")
+				case "size":
+					conflict = clicore.Usagef("-size cannot be used with -achievement; use -sizes")
+				}
+			})
+			if conflict != nil {
+				return conflict
+			}
+		} else if err := ach.checkUnused(fs); err != nil {
+			return err
+		}
+		if ach.manifest == "" && len(args) != 1 {
 			return clicore.Usagef("icon takes one model/scene file or a directory of .glb files, got %d arguments", len(args))
 		}
 		if iconSize < clicore.IconMinSize || iconSize > clicore.IconMaxSize {
@@ -146,6 +167,16 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 		hideIDs, err := climesh.ParseListFlag("-hide", hideStr)
 		if err != nil {
 			return err
+		}
+
+		if ach.manifest != "" {
+			return a.runAchievements(ach, achievementRender{
+				assetRoot: assetRoot, ss: ss, msaa: msaa, device: parsedDevice, vars: vars, json: jsonOut,
+				target: target, isoIDs: isoIDs, hideIDs: hideIDs, preset: preset, studioRotate: studioRotate,
+				yaw: yaw, pitch: pitch, roll: roll, fov: fov,
+				icon:   mediatexdelight.IconOptions{Trim: trim, Pad: pad, Outline: outline, OutlineColor: outlineCol, DropShadow: dropShadow},
+				rarity: rarity, outDir: outDir,
+			})
 		}
 
 		c := &clicore.Common{
