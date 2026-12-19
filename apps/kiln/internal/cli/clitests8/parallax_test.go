@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -211,6 +212,11 @@ func TestParallaxSceneBandsFactorsAndExports(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(out, m.Unity))
 	if err != nil || json.Unmarshal(raw, &unity) != nil || len(unity.Layers) != 3 || unity.Layers[0].Sprite != "layer-2.png" {
 		t.Errorf("unity setup %s: %v", raw, err)
+	}
+	if script, err := os.ReadFile(filepath.Join(out, "KilnParallax.cs")); err != nil {
+		t.Error(err)
+	} else {
+		clitest4.CheckUnityEditorGuard(t, "KilnParallax.cs", script)
 	}
 	preview, _ := clitest1.DecodeBillboardPNG(t, filepath.Join(out, m.Preview))
 	if b := preview.Bounds(); b.Dx() != 64 || b.Dy() != 4*32+3*2 {

@@ -166,7 +166,7 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		doc := PhyspropResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "physprop"}, Report: &rep}
 		if unity.File != "" {
-			// The script uses UnityEditor without an #if UNITY_EDITOR guard, so it goes in an Editor folder, where Unity leaves it out of player builds.
+			// The editor script keeps the Editor folder earlier packages put it in, since its guid derives from its path; its #if UNITY_EDITOR guard already keeps it out of player builds.
 			dir := outDir
 			if dir == "" {
 				dir = filepath.Dir(out)

@@ -29,7 +29,8 @@ var manuals = map[string][]string{
 }
 
 // unityScript reads the Unity sidecar and adds Rigidbody (mass, centerOfMass, inertiaTensor, inertiaTensorRotation; https://docs.unity3d.com/ScriptReference/Rigidbody.html), MeshCollider, HingeJoint (limits, motor, spring; https://docs.unity3d.com/ScriptReference/HingeJoint.html), ConfigurableJoint (https://docs.unity3d.com/ScriptReference/ConfigurableJoint.html) and FixedJoint components. ConfigurableJoint's linear limit is symmetric about its connected anchor, so the script moves the connected anchor to the middle of the range; it drives toward the negated targetPosition and targetVelocity, so it negates them.
-const unityScript = `// Applies Kiln physics props (*.physprop.unity.json). Put this file in an Editor folder, select the model's root in the scene and run Tools > Kiln > Apply Physics Props.
+const unityScript = `#if UNITY_EDITOR
+// Applies Kiln physics props (*.physprop.unity.json). Put this file in an Editor folder, select the model's root in the scene and run Tools > Kiln > Apply Physics Props.
 using System;
 using System.IO;
 using UnityEditor;
@@ -208,6 +209,7 @@ public static class KilnPhysPropImporter
         Debug.Log("Kiln physics props: " + sc.bodies.Length + " bodies and " + sc.joints.Length + " joints on " + root.name);
     }
 }
+#endif
 `
 
 // unrealScript applies the Unreal sidecar to a level the model was imported into. It uses PrimitiveComponent's set_simulate_physics, set_mass_override_in_kg, get_center_of_mass and set_center_of_mass (https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/PrimitiveComponent) and PhysicsConstraintComponent's limit and drive setters (https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/PhysicsConstraintComponent); a constraint's twist axis is its X axis and its limits are symmetric.

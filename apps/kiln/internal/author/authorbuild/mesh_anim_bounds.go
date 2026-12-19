@@ -565,7 +565,8 @@ func animBoundsUnity(rep AnimBoundsReport, model string) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-const animBoundsUnityScript = `// Applies Kiln animated culling bounds (*.bounds.unity.json, from kiln meshboundsfix -anim). Put this file in an Editor folder, select the model's root in the scene or prefab, and run Tools > Kiln > Apply Animated Bounds, choosing the sidecar.
+const animBoundsUnityScript = `#if UNITY_EDITOR
+// Applies Kiln animated culling bounds (*.bounds.unity.json, from kiln meshboundsfix -anim). Put this file in an Editor folder, select the model's root in the scene or prefab, and run Tools > Kiln > Apply Animated Bounds, choosing the sidecar.
 // Each SkinnedMeshRenderer gets the box of the mesh node with its name, or the whole model's, as localBounds in its root bone's space (its own when it has no root bone), and stops updating its bounds off screen. The boxes are in model space with glTF X mirrored, as glTFast and UnityGLTF import.
 using System;
 using System.IO;
@@ -642,4 +643,5 @@ public static class KilnAnimBounds
         Debug.Log("Kiln bounds: set " + changed + " skinned mesh renderer(s) from " + Path.GetFileName(path));
     }
 }
+#endif
 `

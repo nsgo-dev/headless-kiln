@@ -144,7 +144,8 @@ if __name__ == "__main__":
 `
 
 // ragdollUnityScript is the editor script written beside the Unity sidecar. It adds a Rigidbody per body, a CapsuleCollider (center, radius, height and direction 0, 1, 2 for X, Y, Z, https://docs.unity.com/en-us/engine/current/script-reference/unityengine/capsulecollider), SphereCollider or BoxCollider, and a CharacterJoint per joint: axis is the twist axis, low and high twist limits bound it, and swing1 and swing2 limit symmetric angles about swingAxis and the axis orthogonal to both (https://docs.unity.com/en-us/engine/current/manual/physics-section/physics-overview/joints-section/class-character-joint).
-const ragdollUnityScript = `// Builds a ragdoll from a Kiln sidecar (*.ragdoll.unity.json). Put this file in an Editor folder, select the model's root in the scene and run Tools > Kiln > Build Ragdoll.
+const ragdollUnityScript = `#if UNITY_EDITOR
+// Builds a ragdoll from a Kiln sidecar (*.ragdoll.unity.json). Put this file in an Editor folder, select the model's root in the scene and run Tools > Kiln > Build Ragdoll.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -305,6 +306,7 @@ public static class KilnRagdollImporter
         Debug.Log("Kiln ragdoll: " + bodies.Count + " bodies, " + data.joints.Length + " joints on " + root.name);
     }
 }
+#endif
 `
 
 // ragdollGodotScript is the post-import script written beside the Godot sidecar. It adds a PhysicalBoneSimulator3D under the Skeleton3D (https://docs.godotengine.org/en/stable/classes/class_physicalbonesimulator3d.html) with a PhysicalBone3D per body (https://docs.godotengine.org/en/stable/classes/class_physicalbone3d.html): body_offset places the body in its bone's frame (the body sits at the bone's pose times body_offset), and joint_offset turns the joint frame relative to the body, Godot keeping its origin at the bone. Each joint is a 6DOF joint whose X axis twists and whose Y and Z swing.

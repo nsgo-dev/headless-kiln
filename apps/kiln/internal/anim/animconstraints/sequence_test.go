@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"go.yaml.in/yaml/v3"
 )
@@ -147,7 +148,7 @@ func TestSequenceGolden(t *testing.T) {
 	}
 }
 
-// TestUnitySequenceScriptNamesClass checks the editor script is named after the stem, so two sequences' scripts compile side by side.
+// TestUnitySequenceScriptNamesClass checks the editor script is named after the stem, so two sequences' scripts compile side by side, and keeps UnityEditor inside #if UNITY_EDITOR, so it compiles in player builds wherever it sits.
 func TestUnitySequenceScriptNamesClass(t *testing.T) {
 	files, err := animimport.EncodeSequence(animimport.EngineUnity, goldenSequence(), "intro-2")
 	if err != nil {
@@ -161,5 +162,8 @@ func TestUnitySequenceScriptNamesClass(t *testing.T) {
 	}
 	if strings.Contains(cs, "__NAME__") || strings.Contains(cs, "__CLASS__") || strings.Contains(cs, "__JSON__") || strings.Contains(cs, "__ANIM__") {
 		t.Error("script keeps a template placeholder")
+	}
+	if lines := unitypackage.UnguardedEditorLines(files[2].Data); len(lines) > 0 {
+		t.Errorf("script uses UnityEditor outside #if UNITY_EDITOR on lines %v", lines)
 	}
 }
