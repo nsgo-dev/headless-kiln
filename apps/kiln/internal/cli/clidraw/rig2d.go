@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/aseprite"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/layersprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2danim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -71,21 +72,36 @@ type Rig2dClip struct {
 // rig2dEngines are the -engine values.
 var rig2dEngines = []string{"spine", "godot", "unity", "nsgo"}
 
-// rig2dParts reads the parts of -in: a PNG is one part named after the file; an Aseprite file gives each visible layer of the frame as a part, bottom to top.
-func rig2dParts(in string, frame int) ([]rig2d.Part, error) {
+// rig2dParts reads the parts of -in: a PNG is one part named after the file; an Aseprite file gives each visible layer of the frame as a part, bottom to top; a .psd or .ora document the sprites kiln psd makes of it, bottom to top, with the warnings mapping them gave.
+func rig2dParts(in string, frame int, lo layersprite.Options) ([]rig2d.Part, []string, error) {
 	stem := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
+	if layersprite.Supported(in) {
+		if frame != 0 {
+			return nil, nil, clicore.Usagef("-frame needs an Aseprite file")
+		}
+		doc, err := layersprite.ReadFile(in)
+		if err != nil {
+			return nil, nil, err
+		}
+		lo.Name = stem
+		res, err := layersprite.Map(doc, lo)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", in, err)
+		}
+		return res.Parts(), res.Warnings, nil
+	}
 	switch strings.ToLower(filepath.Ext(in)) {
 	case ".ase", ".aseprite":
 		data, err := os.ReadFile(in)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		f, err := aseprite.Decode(data)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if frame >= len(f.Frames) {
-			return nil, clicore.Usagef("-frame %d: %s has %d frames", frame, in, len(f.Frames))
+			return nil, nil, clicore.Usagef("-frame %d: %s has %d frames", frame, in, len(f.Frames))
 		}
 		var parts []rig2d.Part
 		vis := f.VisibleLayers()
@@ -97,26 +113,26 @@ func rig2dParts(in string, frame int) ([]rig2d.Part, error) {
 			draw[i] = true
 			img, err := f.Render(frame, draw)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			parts = append(parts, rig2d.Part{Name: l.Name, Image: img})
 		}
 		if len(parts) == 0 {
-			return nil, clicore.Usagef("%s has no visible layers", in)
+			return nil, nil, clicore.Usagef("%s has no visible layers", in)
 		}
-		return parts, nil
+		return parts, nil, nil
 	}
 	if frame != 0 {
-		return nil, clicore.Usagef("-frame needs an Aseprite file")
+		return nil, nil, clicore.Usagef("-frame needs an Aseprite file")
 	}
 	img, err := climesh.DecodeImageFile(in)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	b := img.Bounds()
 	nrgba := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(nrgba, nrgba.Rect, img, b.Min, draw.Src)
-	return []rig2d.Part{{Name: stem, Image: nrgba}}, nil
+	return []rig2d.Part{{Name: stem, Image: nrgba}}, nil, nil
 }
 
 func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -127,13 +143,15 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON, sheet                                       bool
 		unity                                               clikit.UnityPackage
 		co                                                  = rig2danim.DefaultOptions()
+		lo                                                  = layersprite.DefaultOptions()
 	)
-	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required)")
+	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (required)")
 	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones; without it a one-part sprite's skeleton is guessed from its silhouette and written as <name>.skeleton.yaml")
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-rig2d)")
 	fs.StringVar(&name, "name", "", "`name` of the files and of the Godot scene's root (default: -in's file name without extension)")
 	fs.StringVar(&engines, "engine", "spine,godot", "comma-separated engine `files`, all on the <name>.png atlas page: spine (<name>.spine.json and its <name>.atlas), godot (<name>.tscn) unity (<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package) and nsgo (the NSGo Game rig <name>.skel.yaml and its TexturePacker atlas <name>.json)")
 	fs.IntVar(&frame, "frame", 0, "Aseprite `frame` whose layers are the parts")
+	lo.Define(fs, "-in .psd/.ora: ")
 	fs.Float64Var(&opts.Threshold, "threshold", opts.Threshold, "alpha `fraction` (0-1) a pixel must exceed to be inside a mesh")
 	fs.Float64Var(&opts.MinArea, "min-area", opts.MinArea, "drop islands, with a warning, and holes smaller than this many square `pixels`")
 	fs.Float64Var(&opts.Tolerance, "tolerance", opts.Tolerance, "farthest `pixels` a mesh outline may stray from the traced one")
@@ -158,13 +176,16 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		in, skelPath = strings.TrimSpace(in), strings.TrimSpace(skelPath)
 		if in == "" {
-			return clicore.Usagef("rig2d needs -in <sprite.png|.aseprite>")
+			return clicore.Usagef("rig2d needs -in <sprite.png|.aseprite|.psd|.ora>")
 		}
 		if err := opts.Validate(); err != nil {
 			return clicore.Usagef("%v", err)
 		}
 		if frame < 0 {
 			return clicore.Usagef("-frame must be 0 or more, got %d", frame)
+		}
+		if err := lo.Validate(); err != nil {
+			return clicore.Usagef("%v", err)
 		}
 		var engineList []string
 		for e := range strings.SplitSeq(engines, ",") {
@@ -207,7 +228,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err := unity.Check(slices.Contains(engineList, "unity"), "unity among the -engine files", "Assets/Kiln/"+name); err != nil {
 			return err
 		}
-		parts, err := rig2dParts(in, frame)
+		parts, partWarnings, err := rig2dParts(in, frame, lo)
 		if err != nil {
 			return err
 		}
@@ -233,6 +254,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err != nil {
 			return clicore.Usagef("%v", err)
 		}
+		rig.Warnings = append(partWarnings, rig.Warnings...)
 		var reports []rig2danim.Report
 		var roles *rig2danim.Roles
 		if len(kinds) > 0 {

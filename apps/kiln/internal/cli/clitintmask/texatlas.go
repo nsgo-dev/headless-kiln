@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/layersprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 )
@@ -23,7 +24,7 @@ import (
 // texatlasCommand packs 2D sprites, icons and VFX frames into a MaxRects texture atlas.
 var TexatlasCommand = &cliassemble2.Command{
 	Name:    "texatlas",
-	Args:    "<dir-or-png...>",
+	Args:    "<dir|png|psd|ora...>",
 	Summary: "Pack 2D sprites, icons and VFX frames into a MaxRects or polygon texture atlas with multi-engine metadata",
 	Define:  defineTexAtlas,
 }
@@ -54,6 +55,8 @@ type TexatlasResult struct {
 	RectArea    int    `json:"rectArea,omitempty"`
 	// Pages lists every page of every scale when -multipack or -scales is given; the fields above describe the first.
 	Pages []texatlasPage `json:"pages,omitempty"`
+	// Warnings are what reading .psd and .ora inputs read past or could not apply, naming the file and layer.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type texatlasPage struct {
@@ -88,6 +91,7 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		threshold float64
 		dilateArg string
 		asJSON    bool
+		lo        = layersprite.DefaultOptions()
 	)
 
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the packed atlas PNG and metadata file (required)")
@@ -107,11 +111,12 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&polyVerts, "polygon-verts", mediasprite.DefaultSpritePolygonVerts, fmt.Sprintf("-polygon: most outline `vertices` per sprite (%d-%d); a larger budget keeps more of a concave outline", mediasprite.MinSpritePolygonVerts, mediasprite.MaxSpritePolygonVerts))
 	fs.Float64Var(&threshold, "threshold", mediasprite.DefaultCardfitThreshold, "-polygon: alpha `fraction` (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it")
 	fs.StringVar(&dilateArg, "dilate", "1px", fmt.Sprintf("-polygon: grow the opaque area by this many `pixels` (0-%d, rounded up to whole pixels) before fitting the outline, as kiln cardfit does", mediasprite.MaxCardfitDilate))
+	lo.Define(fs, ".psd/.ora inputs: ")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) == 0 {
-			return clicore.Usagef("texatlas needs at least one input directory or .png file")
+			return clicore.Usagef("texatlas needs at least one input directory, .png, .psd or .ora file")
 		}
 		if strings.TrimSpace(outDir) == "" {
 			return clicore.Usagef("texatlas needs -out-dir <dir>")
@@ -170,6 +175,9 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 		}
 
+		if err := lo.Validate(); err != nil {
+			return clicore.Usagef("%v", err)
+		}
 		paths, err := collectSpritePNGPaths(args)
 		if err != nil {
 			return err
@@ -179,13 +187,33 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 
 		inputs := make([]mediasprite.SpriteAtlasInput, 0, len(paths))
+		var warnings []string
 		for _, p := range paths {
+			base := filepath.Base(p)
+			stem := strings.TrimSuffix(base, filepath.Ext(base))
+			if layersprite.Supported(p) {
+				// Each sprite is packed from its whole canvas, so trimming keeps its place in the document.
+				doc, err := layersprite.ReadFile(p)
+				if err != nil {
+					return err
+				}
+				lo.Name = stem
+				res, err := layersprite.Map(doc, lo)
+				if err != nil {
+					return fmt.Errorf("%s: %w", p, err)
+				}
+				for _, w := range res.Warnings {
+					warnings = append(warnings, p+": "+w)
+				}
+				for _, s := range res.Sprites {
+					inputs = append(inputs, mediasprite.SpriteAtlasInput{Name: stem + "/" + s.Name, Image: res.Canvas(s)})
+				}
+				continue
+			}
 			img, derr := decodePNGSprite(p)
 			if derr != nil {
 				return derr
 			}
-			base := filepath.Base(p)
-			stem := strings.TrimSuffix(base, filepath.Ext(base))
 			inputs = append(inputs, mediasprite.SpriteAtlasInput{
 				Name:  stem,
 				Image: img,
@@ -315,6 +343,7 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Packing:      res.Packing,
 			PolygonArea:  res.PolygonArea,
 			RectArea:     res.RectArea,
+			Warnings:     warnings,
 		}
 		for _, p := range packed[0].pages {
 			doc.Aliases += p.Aliases
@@ -328,6 +357,9 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			doc.Pages = pages
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+			for _, warn := range doc.Warnings {
+				fmt.Fprintf(a.Stderr, "kiln texatlas: warning: %s\n", warn)
+			}
 			switch {
 			case doc.Packing == mediasprite.SpritePackingPolygon:
 				fmt.Fprintf(w, "polygon packing: %d px of sheet against %d px for rectangles\n", doc.PolygonArea, doc.RectArea)
@@ -387,8 +419,8 @@ func collectSpritePNGPaths(args []string) ([]string, error) {
 			}
 			continue
 		}
-		if !strings.EqualFold(filepath.Ext(arg), ".png") {
-			return nil, clicore.Usagef("input file must be a .png image, got %q", arg)
+		if !strings.EqualFold(filepath.Ext(arg), ".png") && !layersprite.Supported(arg) {
+			return nil, clicore.Usagef("input file must be a .png image or a .psd or .ora document, got %q", arg)
 		}
 		paths = append(paths, arg)
 	}
