@@ -92,7 +92,7 @@ func (st *Stack) Sidecar(columns int, step float64, f Files) Sidecar {
 	cols, rows := st.Grid(columns)
 	sc := Sidecar{Version: SidecarVersion, Image: f.Image, Order: OrderBottomToTop, Layers: len(st.Layers), LayerSize: [2]int{st.W, st.H}, Columns: cols, Rows: rows, Step: step, Pivot: st.Pivot(), PixelsPerMetre: round6(st.PPM), SliceHeight: round6(st.SliceHeight)}
 	for i := range st.Layers {
-		sc.Frames = append(sc.Frames, Frame{Layer: i, X: (i % cols) * st.W, Y: (i / cols) * st.H, W: st.W, H: st.H, Offset: [2]float64{0, -round6(step * float64(i))}})
+		sc.Frames = append(sc.Frames, Frame{Layer: i, X: (i % cols) * st.W, Y: (i / cols) * st.H, W: st.W, H: st.H, Offset: [2]float64{0, 0 - round6(step*float64(i))}})
 	}
 	sc.Manual.Godot = []string{
 		fmt.Sprintf("Copy %s, %s and %s into %s and instance %s: its angle property, in radians, turns the stack; leave the node's own rotation at 0, since the layers must step straight up the screen.", f.Image, f.GodotScript, f.GodotScene, f.ResPath, f.GodotScene),
