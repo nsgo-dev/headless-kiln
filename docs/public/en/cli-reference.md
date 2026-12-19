@@ -506,6 +506,42 @@ kiln sprite [flags] [<scene.yaml>]
 | `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
 | `-workers N` |  | cells rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8; 1 renders them one after another); the sheet is the same for every N |
 
+## kiln animimpostor
+
+Bake a skinned model's glTF clips into animated impostor flipbook atlases (albedo, normal, depth) over yaw or octahedral views, with a card mesh, an NSGo Game scene and the JSON a game shader picks views and frames by.
+
+```sh
+kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cutoff cutoff` | `0.5` | card material's alpha mask cutoff (0-1) |
+| `-clips names` |  | comma-separated embedded glTF clip names to bake, in atlas order (default every clip) |
+| `-depth` |  | bake a linear depth atlas (depth.png) through the bounds sphere, for parallax and depth-offset blending |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-elevation degrees` |  | yaw views' elevation in degrees (-85 to 85) |
+| `-fps rate` |  | sample every clip at rate frames per second instead of -frames (0 uses -frames) |
+| `-frames N` | `8` | frames N per clip (1-256), spread over the clip and stopping a step short of a looping clip's end |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ktx2` |  | also write every atlas page as a UASTC KTX2 texture with mipmaps |
+| `-layout layout` | `yaw` | view layout: yaw (-views cameras around the vertical axis at -elevation, for upright characters on an axial card), hemi (an N x N upper-hemisphere octahedral grid) or octa (an N x N full-sphere octahedral grid) |
+| `-loop names` | `auto` | which clips loop: auto (those whose last pose, root travel aside, matches the first), all, none, or comma-separated clip names |
+| `-margin N` | `1` | pixels N kept clear around the character in every cell |
+| `-max-atlas pixels` | `4096` | largest atlas page edge in pixels (16-16384); frames that do not fit go on more pages, the layers of a texture array |
+| `-mesh mesh` | `quad` | card mesh written as impostor.glb: quad (one card facing +Z), cross (two crossed cards) or none; the pivot is at the origin |
+| `-msaa N` | `4` | multisample count N, 1 or 4 |
+| `-normal` | `true` | bake a camera-space normal atlas (normal.png) with the albedo's alpha |
+| `-o directory` |  | output directory (default out/\<name>-animimpostor) |
+| `-root-motion mode` | `in-place` | root travel mode: in-place keeps the root's X and Z at rest in every cell and writes each frame's travel to the JSON, keep leaves it in the cells |
+| `-root-node name` |  | root node name whose travel is root motion (default the one kiln animrootmotion picks: the highest node with a translation channel, root before hips) |
+| `-scene` | `true` | write impostor.scene.yaml, an NSGo Game scene playing each clip's front view as a sprite3d from strips/ |
+| `-shading mode` | `lit` | albedo shading mode: lit, or unlit for base colour only; any kiln render -shading |
+| `-size WxH` | `64x128` | cell size WxH in pixels (default 64x128 for yaw, 64x64 for hemi and octa) |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-studio` |  | light the bake with a calibrated 3-point studio rig instead of the scene's lights |
+| `-views N` | `8` | yaw view count N (1-64), or the hemi or octa grid's N (2-32) |
+
 ## kiln icon
 
 Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames.

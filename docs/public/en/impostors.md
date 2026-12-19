@@ -1,6 +1,6 @@
 ---
 title: Octahedral impostors
-description: Bake a model into octahedral impostor atlases and draw them in Unity, Unreal, Godot or NSGo Game with a generated shader, or into a billboard cloud of cards that needs none.
+description: Bake a model into octahedral impostor atlases and draw them in Unity, Unreal, Godot or NSGo Game with a generated shader, into a billboard cloud of cards that needs none, or bake its clips into animated impostors for crowds.
 group: Guides
 order: 46
 ---
@@ -38,3 +38,16 @@ kiln billboard -mode cloud -cloud-planes 12 -o out/tree-cloud.glb tree.glb
 ```
 
 Triangles left without a card when `-cloud-planes` runs out are not drawn; the JSON's `cloud` counts them beside the largest distance any vertex moved. Raise the budget until they are few, and lower the error if thin parts such as a trunk split into cards that stand apart.
+
+## Animated impostors
+
+Crowds and distant characters move, so a still impostor will not do. `kiln animimpostor` bakes a skinned model's glTF clips frame by frame from a ring of yaw views (`-layout yaw`, for upright characters on a card that turns about Y) or the same octahedral grid (`hemi` or `octa`), in the spirit of Unreal's crowd LODs and octahedral impostors extended over time.
+
+```sh
+kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -depth -o out/hero-crowd
+```
+
+- Every cell shares one framing and the pivot, the root's rest position at the lowest foot, so the card stands on the entity's position. The root's travel is taken out of the cells and written per frame to `impostor.json` as `rootMotion`, for the game to move the entity by; `-root-motion keep` leaves it in.
+- `impostor.json` gives each view's direction and camera axes, each clip's frames, rate and loop, and each frame's page and offset. A shader picks the view nearest the camera (for yaw views, the azimuth `atan2(x, z)` of the camera seen from the character, rounded to a multiple of 360° / `-views`) and the frame from the clip's time, then samples `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`.
+- `normal.png` holds camera-space normals for relighting the card, and `-depth` writes `depth.png` for parallax or depth-offset blending, through the sphere in `bounds`. `-ktx2` also writes every page as KTX2.
+- `impostor.scene.yaml` plays each clip's front view in NSGo Game as a `sprite3d`. A `sprite3d` loops every cell of its sheet and cannot pick a cell by the camera's direction, so the full impostor needs a shader of your own.

@@ -1,6 +1,6 @@
 ---
 title: 八面体替身
-description: 把模型烘焙成八面体替身贴图集，并用生成的着色器在 Unity、Unreal、Godot 或 NSGo Game 中绘制；或烘焙成不需要着色器的公告板云。
+description: 把模型烘焙成八面体替身贴图集，并用生成的着色器在 Unity、Unreal、Godot 或 NSGo Game 中绘制；烘焙成不需要着色器的公告板云；或把它的片段烘焙成用于人群的动画替身。
 group: 指南
 order: 46
 ---
@@ -38,3 +38,16 @@ kiln billboard -mode cloud -cloud-planes 12 -o out/tree-cloud.glb tree.glb
 ```
 
 `-cloud-planes` 用完后仍没有卡片的三角形不会被绘制；JSON 里的 `cloud` 会统计它们，并给出顶点被移动的最大距离。提高卡片数直到这类三角形很少；如果树干这样的细长部分被拆成彼此分开的几张卡片，就调低误差。
+
+## 动画替身
+
+人群和远处的角色会动，静态替身不够用。`kiln animimpostor` 把蒙皮模型的 glTF 片段逐帧烘焙出来，视角可以是绕竖直轴的一圈偏航视角（`-layout yaw`，适合绕 Y 轴旋转的卡片上的直立角色），也可以是同样的八面体网格（`hemi` 或 `octa`），思路与 Unreal 的人群 LOD 和八面体替身一致，只是延伸到了时间上。
+
+```sh
+kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -depth -o out/hero-crowd
+```
+
+- 所有格子共用同一个取景和同一个支点，即根节点静止位置在最低的脚处，所以卡片立在实体的位置上。根节点的位移会从格子中去掉，并按帧以 `rootMotion` 写进 `impostor.json`，由游戏据此移动实体；`-root-motion keep` 则把位移留在画面里。
+- `impostor.json` 给出每个视角的方向和相机坐标轴、每个片段的帧、帧率和是否循环，以及每帧所在的页和偏移。着色器挑出离相机最近的视角（偏航视角下，即从角色看相机的方位角 `atan2(x, z)`，取整到 360° / `-views` 的倍数），按片段的时间选帧，再采样 `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`。
+- `normal.png` 存放相机空间法线，用于给卡片重新打光；`-depth` 写出 `depth.png`，经由 `bounds` 中的球体，用于视差或深度偏移混合。`-ktx2` 会把每一页另存为 KTX2。
+- `impostor.scene.yaml` 在 NSGo Game 中以 `sprite3d` 播放每个片段的正面视角。`sprite3d` 会循环播放贴图表的所有格子，不能按相机方向挑选格子，所以完整的替身需要你自己的着色器。

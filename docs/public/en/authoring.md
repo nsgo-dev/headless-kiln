@@ -2973,6 +2973,22 @@ kiln sprite props.scene.yaml -subjects sword,shield,potion -dirs 1 -ppm shared -
 - The atlas records what rendered it, `device`, `deviceBackend`, `deviceAdapter` and `goarch` (in `meta` of a TexturePacker atlas). `sprite` defaults to `-device cpu`, so a sheet is the same on every machine of an architecture; `-device gpu` or `auto` is faster, but its pixels depend on the GPU and driver.
 - `-cutout side|front` turns a rigged character into a cutout ("paper doll") for skeletal 2D animation instead of a sheet of whole frames: `kiln sprite -cutout side hero.glb` writes `hero-cutout.png`, a Spine 4 skeleton (`.spine.json` with `.atlas`) and an NSGo Game `skeletal` rig (`.skel.yaml` with the TexturePacker `.json` its frames come from). Each joint that weighs most on some triangles gets a part, those triangles drawn alone in the rest pose; a seam therefore follows the triangles, and a part may show holes where a nearer part covers it. Bones sit at the joints projected orthographically, pivots at the joints, and slots draw from the farthest part. Every glTF clip of the model becomes an animation keyed `-fps` times a second: translations follow the projected joints, rotations the twist of each joint about the view axis, so a turn out of the picture's plane foreshortens a limb without turning its picture.
 
+### Animated impostors
+
+`kiln animimpostor` bakes a skinned model's glTF clips into flipbook atlases for crowds and distant characters, which a game draws on one card instead of the skinned mesh: every view of every frame, with a normal atlas and, with `-depth`, a depth atlas for parallax or depth-offset blending.
+
+```sh
+kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -o out/hero-crowd
+kiln animimpostor hero.glb -layout hemi -views 6 -fps 10 -size 64x64 -ktx2
+```
+
+- `-layout yaw` renders `-views` cameras around the vertical axis at `-elevation`, for upright characters on a card that turns about Y; `hemi` and `octa` render an N x N octahedral grid over the upper hemisphere or the whole sphere, decoded as `kiln billboard -mode octahedral` decodes it.
+- One framing serves every view and frame, so the character neither rescales nor swims; the pivot, the root's rest position at the lowest foot, sits at the same pixel of every cell.
+- `-root-motion in-place` (the default) keeps the root's X and Z at rest in every cell and writes each frame's travel from the clip's start to `rootMotion` in `impostor.json`, with `cycleMotion` and `speed` per clip; `keep` leaves the travel in the pictures. The root is the node `kiln animrootmotion` picks, or `-root-node`.
+- A frame is a block of one cell per view; blocks fill each page row by row, and frames past `-max-atlas` go on more pages of the same size, the layers of a texture array. A cell's texture coordinates are `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale` on page `frames[f].page`.
+- `impostor.glb` is a card, `-mesh quad` or `cross`, with the pivot at its origin, showing the front view's first frame through an alpha-masked material; `impostor.scene.yaml` is an NSGo Game scene that plays each clip's front view from `strips/` as a `sprite3d`. A `sprite3d` plays every cell of its sheet in a loop and cannot pick a cell by the camera's direction, so choosing the view takes a shader of your own.
+- `animimpostor` defaults to `-device cpu`, so the atlases are the same on every machine of an architecture.
+
 ### Slicing a drawn sprite sheet
 
 `kiln spriteslice` finds the frames of a sheet made elsewhere, by an artist, a store or `kiln gen image`, by their opaque regions rather than a grid, as Unity's automatic slicing does, and writes an atlas that `sprite.LoadAtlas`, `kiln texspritelight -atlas` and engines read.
