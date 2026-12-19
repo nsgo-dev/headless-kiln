@@ -40,6 +40,7 @@ Run `kiln check <file>` after every edit and fix every error before rendering. `
 When the task comes with concept art or a turnaround sheet:
 
 - `kiln reference <image>` keys out the background, splits the views and scales them to the real height you give, writing a `*.reference.yaml`.
+- `kiln reference -perspective <photo>` solves the camera of a photo or perspective drawing from `-lines` along two or three of the model's axes (with `-origin` and `-scale`) or from six or more `-point` correspondences, so compare, fit and project see the model through it.
 - `kiln compare <model> <file.reference.yaml>` measures each view's silhouette overlap (IoU) and names the parts that stick out or fall short. Fix the largest regions first.
 - `kiln fit` searches the numbers you choose (or, for a sculpt, those `kiln compare -suggest` proposes) to close the silhouettes, writing a fitted copy. Review the copy with `kiln views` before keeping it.
 

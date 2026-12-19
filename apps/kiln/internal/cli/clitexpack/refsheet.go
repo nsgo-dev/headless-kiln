@@ -26,8 +26,8 @@ import (
 // referenceCommand turns a concept image or turnaround sheet into reference masks and the *.reference.yaml that kiln compare and kiln fit read.
 var ReferenceCommand = &cliassemble2.Command{
 	Name:    "reference",
-	Args:    "<image.png | image.jpg>",
-	Summary: "Turn a concept image or turnaround sheet into reference masks and a *.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height",
+	Args:    "<image.png | image.jpg | file.reference.yaml>",
+	Summary: "Turn a concept image or turnaround sheet into reference masks and a *.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height; or, with -perspective, solve a photo's camera from vanishing lines or point correspondences",
 	Define:  defineReference,
 }
 
@@ -98,20 +98,38 @@ func defineReference(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		tol    int
 		height float64
 		asJSON bool
+		persp  bool
+		pf     refPerspectiveFlags
 	)
-	fs.StringVar(&out, "o", "", "output reference `file` (default out/<image name>.reference.yaml); each view's mask is written beside it as <name>-<view>.png")
+	fs.StringVar(&out, "o", "", "output reference `file` (default out/<image name>.reference.yaml, or with -perspective the reference file itself); each view's mask is written beside it as <name>-<view>.png")
+	fs.BoolVar(&persp, "perspective", false, "solve the perspective camera of a photo or drawing from -lines or -point measurements, or of every perspective view of a *.reference.yaml from its solve measurements, and write it into the reference and as a scene camera")
+	pf.register(fs)
 	fs.StringVar(&views, "views", "front", "the `views` the image shows, comma-separated, left to right: front, back, right, left, top or bottom")
 	fs.Var(&rects, "rect", "a view's rectangle in the image, as `VIEW=X,Y,W,H` in pixels from the top-left corner, instead of finding it; repeatable, for every view or none")
 	fs.StringVar(&bg, "bg", "auto", "how the background is keyed: `auto` (alpha when any pixel is not opaque, else the top-left pixel's colour), alpha, corner (the top-left pixel's colour), or a '#rrggbb' colour")
 	fs.IntVar(&tol, "tol", mediacore.ReferenceBackgroundTolerance, "largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour")
-	fs.Float64Var(&height, "height", 0, "the subject's real height in `metres`, measured as the tallest front, back, right or left view's subject (required)")
+	fs.Float64Var(&height, "height", 0, "the subject's real height in `metres`, measured as the tallest front, back, right or left view's subject (required without -perspective)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("reference takes one image, got %d arguments", len(args))
 		}
 		inPath := args[0]
-		if !(height > 0) || math.IsInf(height, 0) {
+		if !persp && (pf.any() || pf.scene != "") {
+			return clicore.Usagef("-lines, -point, -principal, -origin, -scale and -scene measure a perspective view; add -perspective")
+		}
+		if persp {
+			var sheetFlags []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "height" || f.Name == "views" || f.Name == "rect" {
+					sheetFlags = append(sheetFlags, "-"+f.Name)
+				}
+			})
+			if len(sheetFlags) > 0 {
+				return clicore.Usagef("%s split and scale a turnaround sheet; a perspective view's camera sets its scale", strings.Join(sheetFlags, ", "))
+			}
+		}
+		if !persp && (!(height > 0) || math.IsInf(height, 0)) {
 			return clicore.Usagef("-height is required: the subject's real height in metres, such as -height 1.8")
 		}
 		if tol < 0 || tol > 255 {
@@ -127,7 +145,7 @@ func defineReference(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return clicore.Usagef("-views names %s twice", names[i])
 			}
 		}
-		if !slices.ContainsFunc(names, func(v string) bool { return v != "top" && v != "bottom" }) {
+		if !persp && !slices.ContainsFunc(names, func(v string) bool { return v != "top" && v != "bottom" }) {
 			return clicore.Usagef("-views needs a front, back, right or left view, whose subject -height measures")
 		}
 		mode, key := mediacore.KeyAuto, (*color.RGBA)(nil)
@@ -143,6 +161,9 @@ func defineReference(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return clicore.Usagef("-bg must be auto, alpha, corner or a '#rrggbb' colour: %v", err)
 			}
 			mode, key = mediacore.KeyColor, &c
+		}
+		if persp {
+			return runReferencePerspective(a, inPath, out, &pf, mode, key, tol, asJSON)
 		}
 		explicit := map[string]image.Rectangle{}
 		for _, r := range rects {
