@@ -22,7 +22,7 @@ func KitbashFormat() (*formspec.Format, error) {
 			"KitbashSpec.palettes":                      {Doc: "one is picked per variant by weight, or by kiln kitbash -palette"},
 			"KitbashSlot.name":                          {Required: true, Doc: "unique"},
 			"KitbashSlot.attachTo":                      {Doc: "parent slot; no cycles; default the origin"},
-			"KitbashSlot.attachFace":                    {Default: "top", Doc: "top, bottom, front, back, left, right (flush to the parent's bounds) or socket:<node> in the parent; needs attachTo"},
+			"KitbashSlot.attachFace":                    {Default: "top", Doc: "top, bottom, front, back, left or right to sit flush on that side of the parent's bounds, or socket:<node> to hang under that node of the parent; needs attachTo"},
 			"KitbashSlot.offset":                        {Unit: "m", Doc: "added to the attachment, or the position without attachTo"},
 			"KitbashSlot.rotation":                      {Unit: "deg", Doc: "Euler XYZ"},
 			"KitbashSlot.rotationJitter":                {Unit: "deg", Doc: "random +- per axis, >= 0"},
