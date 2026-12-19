@@ -283,3 +283,30 @@ func TestParseSplatLayerRules(t *testing.T) {
 		t.Fatalf("expected error for inverted altitude range")
 	}
 }
+
+// TestGenerateSplatmapHeightScaleZ: HeightScaleZ scales slopes between rows only, so a ramp along rows has the slope of HeightScale = HeightScaleZ whatever HeightScale is.
+func TestGenerateSplatmapHeightScaleZ(t *testing.T) {
+	ramp := image.NewGray16(image.Rect(0, 0, 8, 8))
+	for y := range 8 {
+		for x := range 8 {
+			ramp.SetGray16(x, y, color.Gray16{Y: uint16(y * 8000)})
+		}
+	}
+	slope := func(scale, scaleZ float64) float64 {
+		t.Helper()
+		res, err := GenerateSplatmap(SplatGenerateOptions{Heightmap: ramp, HeightScale: scale, HeightScaleZ: scaleZ})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.MeanSlope
+	}
+	if got, want := slope(16, 4), slope(4, 0); got != want {
+		t.Fatalf("mean slope with HeightScaleZ 4 = %v, want %v", got, want)
+	}
+	if a, b := slope(16, 4), slope(16, 0); a >= b {
+		t.Fatalf("HeightScaleZ 4 did not lower the slope: %v vs %v", a, b)
+	}
+	if _, err := GenerateSplatmap(SplatGenerateOptions{Heightmap: ramp, HeightScaleZ: -1}); err == nil {
+		t.Fatal("negative HeightScaleZ accepted")
+	}
+}
