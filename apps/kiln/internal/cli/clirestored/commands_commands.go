@@ -5,6 +5,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdco"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmde"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdf"
@@ -85,6 +86,7 @@ var (
 	ClocktowerCommand   = cliassemble2.FromKit(cmdc.ClocktowerCommand)
 	CloudCommand        = cliassemble2.FromKit(cmdc.CloudCommand)
 	colliderCommand     = cliassemble2.FromKit(cmdc.ColliderCommand)
+	ColorcycleCommand   = cliassemble2.FromKit(cmdco.ColorcycleCommand)
 	ColosseumCommand    = cliassemble2.FromKit(cmdc.ColosseumCommand)
 	CoralCommand        = cliassemble2.FromKit(cmdc.CoralCommand)
 	CourtroomCommand    = cliassemble2.FromKit(cmdc.CourtroomCommand)
