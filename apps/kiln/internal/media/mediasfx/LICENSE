@@ -1,0 +1,21 @@
+This package is a Go port of the synthesizer and the sound generators of sfxr (DrPetter's sfxr, http://www.drpetter.se/project_sfxr.html, as kept at https://github.com/grimfang4/sfxr, master at 48ce8f1ee3951c6313cf40948a65d8f76df4d77e): ResetParams, ResetSample, SynthSample, the category buttons, RANDOMIZE and MUTATE of sfxr/source/main.cpp. The code was modified: rewritten in Go in float64, with a seeded PCG generator in place of rand(), continuous random draws in place of rnd(10000)/10000, clamping that the sliders did, a guard against empty envelope stages, an adjustable mutation amount and output gain. sfxr is distributed under the following license, the MIT license.
+
+Copyright (c) 2007 Tomas Pettersson <drpetter@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
