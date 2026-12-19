@@ -14,6 +14,7 @@ func NSGo(e *Effect) ([]byte, []string, error) {
 	}
 	notes := append([]string(nil), e.Notes...)
 	note := func(format string, a ...any) { notes = append(notes, e.Name+": "+fmt.Sprintf(format, a...)) }
+	// A particles3d file holds neither a ring's inner radius nor a burst yet (https://github.com/nsgo-dev/nsgo-game/issues/4115).
 	if sh := e.Shape; sh.Kind == "ring" && sh.InnerRadius < sh.Radius {
 		note("NSGo Game's ring emits on its outer circle only, not across the band from %s m", fnum(sh.InnerRadius))
 	}

@@ -75,7 +75,7 @@ func FromConfig(name string, cfg particles.Emitter3DConfig) (*Effect, error) {
 	return &Effect{Name: name, Config: cfg, Shape: s, Looping: true}, nil
 }
 
-// ShapeOf reads cfg.Shape's kind and size through NSGo Game's own encoding, since particles.Shape3D has no accessors for them.
+// ShapeOf reads cfg.Shape's kind and size through NSGo Game's own encoding, since particles.Shape3D has no accessors for them (https://github.com/nsgo-dev/nsgo-game/issues/4114).
 func ShapeOf(cfg particles.Emitter3DConfig) (Shape, error) {
 	data, err := particles.MarshalConfig3DJSON(cfg)
 	if err != nil {
