@@ -203,4 +203,8 @@ type LocaleReport struct {
 	Texture string      `json:"texture"`
 	Model   string      `json:"model,omitempty"`
 	Boxes   []BoxReport `json:"boxes"`
+	// A pseudo locale also names its mode, the locale it was made from and the string table it was written to.
+	Pseudo     string `json:"pseudo,omitempty"`
+	PseudoFrom string `json:"pseudoFrom,omitempty"`
+	Strings    string `json:"strings,omitempty"`
 }

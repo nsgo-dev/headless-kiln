@@ -421,3 +421,64 @@ func parseXLIFF(data []byte) (*Table, error) {
 
 // quoteRune names a rune for reports: U+4E2D.
 func quoteRune(r rune) string { return fmt.Sprintf("U+%04X", r) }
+
+// MarshalTable writes locale target of t as a string table in the format of name's extension, beside the source locale's text: a CSV with key, source and target columns; a gettext catalogue for target whose msgid is the source text (and msgctxt the key, where they differ); or XLIFF 2.0 with source and target segments. ParseTable reads it back to the same keys and strings.
+func MarshalTable(name string, t *Table, source, target string) ([]byte, error) {
+	var b bytes.Buffer
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".csv":
+		w := csv.NewWriter(&b)
+		w.Write([]string{"key", source, target})
+		for _, k := range t.Keys {
+			src, _ := t.Lookup(source, k)
+			trg, _ := t.Lookup(target, k)
+			w.Write([]string{k, src, trg})
+		}
+		w.Flush()
+		if err := w.Error(); err != nil {
+			return nil, err
+		}
+	case ".po":
+		fmt.Fprintf(&b, "msgid \"\"\nmsgstr \"\"\n%s\n%s\n", poQuote("Language: "+target+"\n"), poQuote("Content-Type: text/plain; charset=UTF-8\n"))
+		for _, k := range t.Keys {
+			src, ok := t.Lookup(source, k)
+			if !ok {
+				src = k
+			}
+			b.WriteByte('\n')
+			if src != k {
+				fmt.Fprintf(&b, "msgctxt %s\n", poQuote(k))
+			}
+			trg, _ := t.Lookup(target, k)
+			fmt.Fprintf(&b, "msgid %s\nmsgstr %s\n", poQuote(src), poQuote(trg))
+		}
+	case ".xlf", ".xliff":
+		esc := func(s string) string {
+			var e bytes.Buffer
+			xml.EscapeText(&e, []byte(s))
+			return e.String()
+		}
+		fmt.Fprintf(&b, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xliff xmlns=\"urn:oasis:names:tc:xliff:document:2.0\" version=\"2.0\" srcLang=\"%s\" trgLang=\"%s\">\n  <file id=\"f1\">\n", esc(source), esc(target))
+		for i, k := range t.Keys {
+			// The key goes in name, since a unit id must be an NMTOKEN and a key need not be one.
+			fmt.Fprintf(&b, "    <unit id=\"u%d\" name=\"%s\">\n      <segment>\n        <source>", i+1, esc(k))
+			src, _ := t.Lookup(source, k)
+			b.WriteString(esc(src))
+			b.WriteString("</source>\n")
+			if trg, ok := t.Lookup(target, k); ok {
+				fmt.Fprintf(&b, "        <target>%s</target>\n", esc(trg))
+			}
+			b.WriteString("      </segment>\n    </unit>\n")
+		}
+		b.WriteString("  </file>\n</xliff>\n")
+	default:
+		return nil, fmt.Errorf("%s: unknown string table format; want .csv, .po, .xlf or .xliff", name)
+	}
+	return b.Bytes(), nil
+}
+
+// poQuote quotes s as one C-style PO string, with the escapes poString reads.
+func poQuote(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\t", `\t`, "\r", `\r`)
+	return `"` + r.Replace(s) + `"`
+}

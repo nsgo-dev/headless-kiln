@@ -44,9 +44,11 @@ var localeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_@.-]*$`)
 
 func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 	var (
-		out, fontArg, locales, overflow string
-		tables, fallbacks               multiFlag
-		spec, asJSON                    bool
+		out, fontArg, locales, overflow  string
+		pseudo, pseudoLocale, pseudoFrom string
+		pseudoExpand                     float64
+		tables, fallbacks                multiFlag
+		spec, asJSON                     bool
 	)
 	fs.StringVar(&out, "o", "", "output `directory`: <locale>/<name>.png (and .glb for a sign) and localize.json (required)")
 	fs.Var(&tables, "strings", "string table `file` (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable")
@@ -54,6 +56,10 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&fallbacks, "font-fallback", "fallback font `file` for runes the fonts before it lack, after the recipe's; repeatable")
 	fs.StringVar(&locales, "locales", "", "comma-separated `locales` to bake, replacing the recipe's (default every locale of the tables)")
 	fs.StringVar(&overflow, "overflow", "", "`rule` for every box whose text does not fit: fail or warn, replacing the recipe's")
+	fs.StringVar(&pseudo, "pseudo", "", "pseudo-localize the source strings into one more locale, written as a string table beside the manifest and baked to check overflow and glyphs before translation: `mode` "+strings.Join(localize.PseudoModes, " or ")+" (accented letters, padding and brackets; rtl also overrides every word right to left)")
+	fs.Float64Var(&pseudoExpand, "pseudo-expand", localize.DefaultPseudoExpand, "`ratio` a long -pseudo string grows by before its brackets; strings of 70 runes or fewer grow more, up to 3 times it at 10 or fewer; 0 adds only the brackets")
+	fs.StringVar(&pseudoLocale, "pseudo-locale", "", "`locale` of the -pseudo strings (default qps-ploc, or qps-plocm for rtl)")
+	fs.StringVar(&pseudoFrom, "pseudo-from", "", "source `locale` -pseudo rewrites (default the first locale of the string tables)")
 	fs.BoolVar(&spec, "spec", false, "print the *.localize.yaml language reference and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -73,6 +79,28 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("localize needs -o <dir>")
 		case overflow != "" && overflow != localize.OverflowFail && overflow != localize.OverflowWarn:
 			return usagef("-overflow must be fail or warn, got %q", overflow)
+		case pseudo != "" && !slices.Contains(localize.PseudoModes, pseudo):
+			return usagef("-pseudo must be %s, got %q", strings.Join(localize.PseudoModes, " or "), pseudo)
+		case !(pseudoExpand >= 0 && pseudoExpand <= localize.MaxPseudoExpand):
+			return usagef("-pseudo-expand must be within 0 to %d, got %g", localize.MaxPseudoExpand, pseudoExpand)
+		}
+		if pseudo == "" {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, "pseudo-") {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return usagef("%s need -pseudo", strings.Join(stray, ", "))
+			}
+		} else {
+			if pseudoLocale == "" {
+				pseudoLocale = localize.PseudoLocale(pseudo)
+			}
+			if !localeName.MatchString(pseudoLocale) {
+				return usagef("-pseudo-locale %q must be letters, digits, '_', '-', '@' or '.'", pseudoLocale)
+			}
 		}
 		recipePath := args[0]
 		src, err := os.ReadFile(recipePath)
@@ -121,6 +149,26 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			table.Merge(t)
 		}
+		var pseudoTable []byte
+		if pseudo != "" {
+			if pseudoFrom == "" {
+				pseudoFrom = table.Locales[0]
+			}
+			switch {
+			case !slices.Contains(table.Locales, pseudoFrom):
+				return usagef("-pseudo-from %q is in no string table (have %s)", pseudoFrom, strings.Join(table.Locales, ", "))
+			case pseudoFrom == pseudoLocale:
+				return usagef("-pseudo-locale %q is the source locale", pseudoLocale)
+			}
+			// A pseudo locale already in the tables, such as one an earlier run wrote, is derived again from the source.
+			pt := localize.Pseudo{Mode: pseudo, Expand: pseudoExpand}.Table(table, pseudoFrom, pseudoLocale)
+			delete(table.Strings, pseudoLocale)
+			table.Locales = slices.DeleteFunc(table.Locales, func(l string) bool { return l == pseudoLocale })
+			table.Merge(pt)
+			if pseudoTable, err = localize.MarshalTable(tablePaths[0], table, pseudoFrom, pseudoLocale); err != nil {
+				return err
+			}
+		}
 
 		primary := rec.Font
 		if fontArg != "" {
@@ -160,6 +208,9 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		want := rec.Locales
+		if pseudo != "" {
+			want = nil
+		}
 		if locales != "" {
 			want = nil
 			for _, l := range strings.Split(locales, ",") {
@@ -167,6 +218,9 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 					want = append(want, l)
 				}
 			}
+		}
+		if pseudo != "" && !slices.Contains(want, pseudoLocale) {
+			want = append(want, pseudoLocale)
 		}
 		if len(want) == 0 {
 			want = table.Locales
@@ -202,8 +256,18 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 			GOARCH:   runtime.GOARCH,
 			Fonts:    fontNames,
 		}
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			return err
+		}
 		for _, loc := range want {
 			lr := localize.LocaleReport{Locale: loc, Texture: filepath.ToSlash(filepath.Join(loc, name+".png"))}
+			if loc == pseudoLocale && pseudo != "" {
+				lr.Pseudo, lr.PseudoFrom = pseudo, pseudoFrom
+				lr.Strings = pseudoLocale + strings.ToLower(filepath.Ext(tablePaths[0]))
+				if err := media.WriteFile(filepath.Join(out, lr.Strings), pseudoTable); err != nil {
+					return err
+				}
+			}
 			locDir := filepath.Join(out, loc)
 			if err := os.MkdirAll(locDir, 0o755); err != nil {
 				return err
@@ -282,6 +346,9 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 				fmt.Fprintf(w, "%s: %s", l.Locale, l.Texture)
 				if l.Model != "" {
 					fmt.Fprintf(w, ", %s", l.Model)
+				}
+				if l.Strings != "" {
+					fmt.Fprintf(w, ", %s", l.Strings)
 				}
 				for _, b := range l.Boxes {
 					fmt.Fprintf(w, "; %s %s %gpx", b.Name, b.Status, b.Size)

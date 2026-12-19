@@ -176,3 +176,82 @@ func TestCLILocalizeSpec(t *testing.T) {
 		}
 	}
 }
+
+func TestCLILocalizePseudo(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "shop.csv"), []byte(localizeStrings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	po := "msgid \"\"\nmsgstr \"Language: en\\n\"\n\nmsgctxt \"shop.name\"\nmsgid \"Bakery\"\nmsgstr \"Bakery\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "en.po"), []byte(po), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// "Bakery" fits on the one line the box allows at 10px; the pseudo text is more than twice as wide.
+	for _, table := range []string{"shop.csv", "en.po"} {
+		recipe := filepath.Join(dir, strings.TrimSuffix(table, filepath.Ext(table))+".localize.yaml")
+		if err := os.WriteFile(recipe, []byte("version: 1\nstrings: ["+table+"]\ntexture:\n  width: 64\n  height: 24\n  boxes:\n    - {name: title, key: shop.name, rect: [4, 2, 52, 20], size: [10, 10], maxLines: 1}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range localize.PseudoModes {
+			out := filepath.Join(dir, "out-"+table+"-"+mode)
+			loc := localize.PseudoLocale(mode)
+			code, doc, stderr := runLocalize(t, recipe, "-o", out, "-pseudo", mode, "-locales", "en")
+			if code != ExitFailed || doc.OK || len(doc.Locales) != 2 {
+				t.Fatalf("%s %s: exit %d ok %v: %s %+v", table, mode, code, doc.OK, stderr, doc.Locales)
+			}
+			en, ps := doc.Locales[0], doc.Locales[1]
+			if en.Locale != "en" || !en.OK || en.Boxes[0].Status != localize.StatusOK || en.Pseudo != "" {
+				t.Errorf("%s %s en: %+v", table, mode, en)
+			}
+			wantDir := localize.DirLTR
+			if mode == localize.PseudoRTL {
+				wantDir = localize.DirRTL
+			}
+			ext := filepath.Ext(table)
+			if ps.Locale != loc || ps.OK || ps.Pseudo != mode || ps.PseudoFrom != "en" || ps.Strings != loc+ext || ps.Boxes[0].Status != localize.StatusOverflow || ps.Boxes[0].Direction != wantDir {
+				t.Errorf("%s %s pseudo: %+v", table, mode, ps)
+			}
+			if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeLocalizeOverflow || !strings.HasPrefix(doc.Diagnostics[0].Message, loc+": box title") {
+				t.Errorf("%s %s diagnostics: %+v", table, mode, doc.Diagnostics)
+			}
+			data, err := os.ReadFile(filepath.Join(out, ps.Strings))
+			if err != nil {
+				t.Fatal(err)
+			}
+			written, err := localize.ParseTable(ps.Strings, data)
+			if err != nil {
+				t.Fatalf("%s %s: %v", table, mode, err)
+			}
+			if got, _ := written.Lookup(loc, "shop.name"); got != ps.Boxes[0].Text || !strings.Contains(got, "[") {
+				t.Errorf("%s %s: written %q, baked %q", table, mode, got, ps.Boxes[0].Text)
+			}
+			if _, err := os.Stat(filepath.Join(out, loc, strings.TrimSuffix(filepath.Base(recipe), ".localize.yaml")+".png")); err != nil {
+				t.Error(err)
+			}
+
+			// The written table can come back as input; its pseudo locale is derived again, and -overflow warn lets the check pass.
+			code, doc, _ = runLocalize(t, recipe, "-o", out, "-pseudo", mode, "-strings", filepath.Join(out, ps.Strings), "-overflow", "warn")
+			if code != ExitOK || len(doc.Locales) != 1 || doc.Locales[0].Boxes[0].Text != ps.Boxes[0].Text {
+				t.Errorf("%s %s rerun: exit %d %+v", table, mode, code, doc.Locales)
+			}
+		}
+	}
+
+	recipe := filepath.Join(dir, "shop.localize.yaml")
+	// Without padding, the bracketed accented label fits.
+	if code, doc, _ := runLocalize(t, recipe, "-o", filepath.Join(dir, "tight"), "-pseudo", "accented", "-pseudo-expand", "0", "-pseudo-locale", "xx-pseudo"); code != ExitOK || doc.Locales[0].Locale != "xx-pseudo" || doc.Locales[0].Boxes[0].Text != "[Båķéŕý]" {
+		t.Errorf("expand 0: exit %d %+v", code, doc.Locales)
+	}
+	for _, args := range [][]string{
+		{"-pseudo", "mirror"},
+		{"-pseudo-expand", "0.5"},
+		{"-pseudo", "rtl", "-pseudo-expand", "-1"},
+		{"-pseudo", "rtl", "-pseudo-from", "fr"},
+		{"-pseudo", "rtl", "-pseudo-locale", "en"},
+		{"-pseudo", "rtl", "-pseudo-locale", "a/b"},
+	} {
+		if code, _, _ := runLocalize(t, append([]string{recipe, "-o", filepath.Join(dir, "bad")}, args...)...); code != ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}
