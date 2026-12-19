@@ -65,7 +65,25 @@ func Counts(k *Kit, pls []Placement) []PieceCount {
 
 // LevelScene writes the placements as an NSGo Game scene to be saved at scenePath, in or above the kit's directory: one object per piece, its model the kit's file by path from the scene's directory, at its cell's origin (cell x, y, z at x*grid, y*wallHeight, z*grid) turned by rotY, so kiln export -level reads each piece as one prototype. A tile places each of its parts, offset and turned in the tile's frame, as an object of its own named after the tile, its cell and the part's piece.
 func LevelScene(k *Kit, pls []Placement, scenePath, name string) ([]byte, error) {
-	dir, err := filepath.Abs(filepath.Dir(scenePath))
+	objs, err := LevelObjects(k, pls, filepath.Dir(scenePath))
+	if err != nil {
+		return nil, err
+	}
+	doc := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Name:    name,
+		Layers:  []sceneformat.LayerDoc{{Name: "main", Objects: objs}},
+	}
+	data, err := sceneformat.Encode(doc)
+	if err != nil {
+		return nil, fmt.Errorf("wfc: level scene: %w", err)
+	}
+	return data, nil
+}
+
+// LevelObjects are the scene objects LevelScene writes for the placements, for a scene saved in sceneDir: a piece's object, or each part of a tile's, in placement order.
+func LevelObjects(k *Kit, pls []Placement, sceneDir string) ([]sceneformat.ObjectDoc, error) {
+	dir, err := filepath.Abs(sceneDir)
 	if err != nil {
 		return nil, err
 	}
@@ -114,16 +132,7 @@ func LevelScene(k *Kit, pls []Placement, scenePath, name string) ([]byte, error)
 			})
 		}
 	}
-	doc := &sceneformat.SceneDoc{
-		Version: sceneformat.CurrentVersion,
-		Name:    name,
-		Layers:  []sceneformat.LayerDoc{{Name: "main", Objects: objs}},
-	}
-	data, err := sceneformat.Encode(doc)
-	if err != nil {
-		return nil, fmt.Errorf("wfc: level scene: %w", err)
-	}
-	return data, nil
+	return objs, nil
 }
 
 // idPart is s with every character but ASCII letters, digits, '_' and '-' replaced by '_'.
