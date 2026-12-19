@@ -21,7 +21,7 @@ import (
 var VatCommand = &cliassemble2.Command{
 	Name:    "vat",
 	Args:    "<rig.glb|.gltf|scene.yaml>",
-	Summary: "Bake skinned, morph or rigid-body clips into a Vertex Animation Texture (VAT) bundle (per-vertex or per-piece PNG/EXR textures, a static rest-pose GLB with lookup UVs, and shader metadata JSON with the decoding math)",
+	Summary: "Bake skinned, morph or rigid-body clips into a Vertex Animation Texture (VAT) bundle (per-vertex, per-piece or per-bone PNG/EXR textures, a static rest-pose GLB with lookup UVs or skin weights, and shader metadata JSON with the decoding math)",
 	Define:  defineVAT,
 }
 
@@ -36,6 +36,7 @@ type VatResult struct {
 	Clips        []sceneclothproxy.VATClip `json:"clips"`
 	VertexCount  int                       `json:"vertexCount"`
 	PieceCount   int                       `json:"pieceCount,omitempty"`
+	BoneCount    int                       `json:"boneCount,omitempty"`
 	FrameCount   int                       `json:"frameCount"`
 	FPS          int                       `json:"fps"`
 	Duration     float64                   `json:"duration"`
@@ -46,9 +47,10 @@ type VatResult struct {
 	BitDepth     int                       `json:"bitDepth"`
 	BoundsMin    [3]float64                `json:"boundsMin"`
 	BoundsMax    [3]float64                `json:"boundsMax"`
-	PosTexture   string                    `json:"posTexture"`
+	PosTexture   string                    `json:"posTexture,omitempty"`
 	NormTexture  string                    `json:"normTexture,omitempty"`
 	RotTexture   string                    `json:"rotTexture,omitempty"`
+	BoneTexture  string                    `json:"boneTexture,omitempty"`
 	MeshFile     string                    `json:"meshFile"`
 }
 
@@ -68,10 +70,10 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the textures, mesh.glb and vat.json (default out/<name>-vat)")
-	fs.StringVar(&mode, "mode", sceneclothproxy.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation")
+	fs.StringVar(&mode, "mode", sceneclothproxy.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds")
 	fs.StringVar(&clipName, "clip", "", "embedded glTF animation clip `name` to bake (defaults to the first embedded clip)")
 	fs.StringVar(&clipList, "clips", "", "comma-separated embedded clip `names` to stack by rows into one texture, listed in vat.json's clip table (excludes -clip)")
-	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8)")
+	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8; bones mode takes exr-half or exr-float, default exr-float)")
 	fs.IntVar(&fps, "fps", sceneclothproxy.DefaultVATFPS, "sampling frame rate in `fps` (1-240)")
 	fs.IntVar(&frames, "frames", 0, "explicit sampled frame count `N` spanning the clip duration (0 derives N from duration * fps)")
 	fs.IntVar(&maxWidth, "max-width", sceneclothproxy.DefaultVATMaxWidth, "maximum VAT texture width in `pixels` before wrapping vertices onto multiple rows per frame (1-16384)")
@@ -96,11 +98,14 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if bitDepth != 8 && bitDepth != 16 {
 			return clicore.Usagef("-bit-depth must be 8 or 16, got %d", bitDepth)
 		}
-		if mode != sceneclothproxy.VATModeSoft && mode != sceneclothproxy.VATModeRigid {
-			return clicore.Usagef("-mode must be soft or rigid, got %q", mode)
+		if mode != sceneclothproxy.VATModeSoft && mode != sceneclothproxy.VATModeRigid && mode != sceneclothproxy.VATModeBones {
+			return clicore.Usagef("-mode must be soft, rigid or bones, got %q", mode)
 		}
-		if delta && mode == sceneclothproxy.VATModeRigid {
+		if delta && mode != sceneclothproxy.VATModeSoft {
 			return clicore.Usagef("-delta applies to -mode soft only")
+		}
+		if mode == sceneclothproxy.VATModeBones && maxWidth < 3 {
+			return clicore.Usagef("-mode bones needs -max-width >= 3, one bone's three texels, got %d", maxWidth)
 		}
 		var clips []string
 		if strings.TrimSpace(clipList) != "" {
@@ -126,6 +131,15 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			bitDepth = 0
 		default:
 			return clicore.Usagef("-format must be png8, png16, exr-half or exr-float, got %q", format)
+		}
+		if mode == sceneclothproxy.VATModeBones {
+			if bitDepthSet {
+				return clicore.Usagef("-bit-depth applies to PNG textures; -mode bones writes EXR")
+			}
+			if strings.HasPrefix(format, "png") {
+				return clicore.Usagef("-mode bones writes exr-half or exr-float, got %q", format)
+			}
+			bitDepth = 0
 		}
 
 		inPath := args[0]
@@ -180,6 +194,7 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			{res.Metadata.PosTexture, res.PositionImage, res.PositionEXR},
 			{res.Metadata.NormTexture, res.NormalImage, res.NormalEXR},
 			{res.Metadata.RotTexture, res.RotationImage, res.RotationEXR},
+			{res.Metadata.BoneTexture, nil, res.BoneEXR},
 		} {
 			var err error
 			switch {
@@ -222,6 +237,7 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				Clips:        m.Clips,
 				VertexCount:  m.VertexCount,
 				PieceCount:   m.PieceCount,
+				BoneCount:    m.BoneCount,
 				FrameCount:   m.FrameCount,
 				FPS:          m.FPS,
 				Duration:     m.Duration,
@@ -235,10 +251,16 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				PosTexture:   m.PosTexture,
 				NormTexture:  m.NormTexture,
 				RotTexture:   m.RotTexture,
+				BoneTexture:  m.BoneTexture,
 				MeshFile:     m.MeshFile,
 			})
 		}
 
+		if m.Mode == sceneclothproxy.VATModeBones {
+			fmt.Fprintf(a.Stdout, "wrote bones VAT bundle to %s (clip=%q, %d bones, %d verts, %d frames @ %d fps, %dx%d %s, rows/frame=%d)\n",
+				outDir, m.Clip, m.BoneCount, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.Format, m.RowsPerFrame)
+			return nil
+		}
 		if m.Mode == sceneclothproxy.VATModeRigid {
 			fmt.Fprintf(a.Stdout, "wrote rigid VAT bundle to %s (clip=%q, %d pieces, %d verts, %d frames @ %d fps, %dx%d %s, rows/frame=%d)\n",
 				outDir, m.Clip, m.PieceCount, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.Format, m.RowsPerFrame)

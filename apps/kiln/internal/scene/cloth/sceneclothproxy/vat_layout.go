@@ -69,6 +69,13 @@ func vatDecodeDoc(mode, format string, delta bool) VATDecode {
 		Frame: "clip = clips[i]; frame = floor(time * clip.fps), wrapped modulo clip.frameCount when clip.loop and clamped to clip.frameCount - 1 otherwise; frameRow = clip.startRow + frame * rowsPerFrame",
 		Texel: "sample with point filtering and no sRGB decoding: u = (column + 0.5) / texWidth, v = (frameRow + row + 0.5) / texHeight, with v = 0 at the top row of the image",
 	}
+	if mode == VATModeBones {
+		d.Mesh = "POSITION and NORMAL are in bind space; JOINTS_0 holds up to four indices into bones (the texture's bone order) and WEIGHTS_0 their weights, summing to 1; mesh.glb binds them to a skin of identity joints so importers keep both attributes; no lookup UVs"
+		d.Bone = "bonesPerRow = texWidth / 3; bone b's matrix rows r = 0, 1, 2 sit at column = 3 * (b % bonesPerRow) + r and row = floor(b / bonesPerRow); each texel's rgba is one row of the bone's 3x4 world-space skinning matrix (joint world matrix times inverse bind matrix), its alpha the translation"
+		d.Position = "p = (POSITION, 1); position = sum over k of WEIGHTS_0[k] * (dot(r0, p), dot(r1, p), dot(r2, p)), with r0, r1, r2 the rows of bone JOINTS_0[k]; the result is in world space"
+		d.Normal = "normal = normalize(sum over k of WEIGHTS_0[k] * (dot(r0.xyz, NORMAL), dot(r1.xyz, NORMAL), dot(r2.xyz, NORMAL))), the linear blend skinning NSGo Game draws with"
+		return d
+	}
 	if mode == VATModeRigid {
 		d.Mesh = "TEXCOORD_1 (UV2) = (pieceIndex, pivot.x) and TEXCOORD_2 (UV3) = (pivot.y, pivot.z); pivot is the piece's rest-pose pivot in the same space as POSITION; column = pieceIndex % texWidth, row = floor(pieceIndex / texWidth)"
 		if png {

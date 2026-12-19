@@ -31,6 +31,8 @@ const (
 	VATModeSoft = "soft"
 	// VATModeRigid bakes one texel per rigid piece per frame: a pivot position and a rotation quaternion.
 	VATModeRigid = "rigid"
+	// VATModeBones bakes three texels per bone per frame, the rows of its skinning matrix, for a mesh that keeps its joints and weights.
+	VATModeBones = "bones"
 
 	// VATFormatPNG8, VATFormatPNG16, VATFormatEXRHalf and VATFormatEXRFloat name the texture encodings BakeVAT writes.
 	VATFormatPNG8     = "png8"
@@ -48,7 +50,7 @@ const (
 
 // VATBakeOptions configures BakeVAT.
 type VATBakeOptions struct {
-	// Mode is VATModeSoft (default) or VATModeRigid.
+	// Mode is VATModeSoft (default), VATModeRigid or VATModeBones.
 	Mode string
 	// Clip names the embedded glTF animation clip to bake; empty selects the first embedded clip.
 	Clip string
@@ -62,9 +64,9 @@ type VATBakeOptions struct {
 	MaxWidth int
 	// Delta encodes per-vertex position offsets (posed - rest) instead of absolute posed positions (soft mode only).
 	Delta bool
-	// BitDepth is the PNG channel bit depth: 16 (default, NRGBA64) or 8 (NRGBA). Format, when set, decides it instead.
+	// BitDepth is the PNG channel bit depth: 16 (default, NRGBA64) or 8 (NRGBA). Format, when set, decides it instead. Bones mode takes no bit depth.
 	BitDepth int
-	// Format is one of the VATFormat names; empty means png16, or png8 when BitDepth is 8.
+	// Format is one of the VATFormat names; empty means png16, or png8 when BitDepth is 8, and exr-float in bones mode, which writes EXR only.
 	Format string
 	// ObjectID optionally restricts baking to a single object and its descendants.
 	ObjectID string
@@ -90,6 +92,7 @@ type VATDecode struct {
 	Normal   string `json:"normal"`
 	Rotation string `json:"rotation,omitempty"`
 	Vertex   string `json:"vertex,omitempty"`
+	Bone     string `json:"bone,omitempty"`
 }
 
 // VATMetadata is the shader-ready metadata describing a baked Vertex Animation Texture bundle.
@@ -99,6 +102,7 @@ type VATMetadata struct {
 	Clip         string     `json:"clip"`
 	VertexCount  int        `json:"vertexCount"`
 	PieceCount   int        `json:"pieceCount,omitempty"`
+	BoneCount    int        `json:"boneCount,omitempty"`
 	FrameCount   int        `json:"frameCount"`
 	FPS          int        `json:"fps"`
 	Duration     float64    `json:"duration"`
@@ -109,16 +113,19 @@ type VATMetadata struct {
 	BitDepth     int        `json:"bitDepth"`
 	BoundsMin    [3]float64 `json:"boundsMin"`
 	BoundsMax    [3]float64 `json:"boundsMax"`
-	PosTexture   string     `json:"posTexture"`
+	PosTexture   string     `json:"posTexture,omitempty"`
 	NormTexture  string     `json:"normTexture,omitempty"`
 	RotTexture   string     `json:"rotTexture,omitempty"`
+	BoneTexture  string     `json:"boneTexture,omitempty"`
 	MeshFile     string     `json:"meshFile"`
-	Clips        []VATClip  `json:"clips"`
-	Decode       VATDecode  `json:"decode"`
+	// Bones names each bone of a bones bundle in texture order, the order JOINTS_0 indexes.
+	Bones  []string  `json:"bones,omitempty"`
+	Clips  []VATClip `json:"clips"`
+	Decode VATDecode `json:"decode"`
 }
 
 // VATBakeResult holds the baked VAT textures, static rest-pose GLB, and shader metadata.
-// PNG formats fill the Image fields and EXR formats the EXR fields; rigid mode leaves the normal texture empty and fills the rotation texture.
+// PNG formats fill the Image fields and EXR formats the EXR fields; rigid mode leaves the normal texture empty and fills the rotation texture, and bones mode fills only BoneEXR.
 type VATBakeResult struct {
 	Metadata      VATMetadata
 	PositionImage image.Image
@@ -127,6 +134,7 @@ type VATBakeResult struct {
 	PositionEXR   *mediaexr.LinearImage
 	NormalEXR     *mediaexr.LinearImage
 	RotationEXR   *mediaexr.LinearImage
+	BoneEXR       *mediaexr.LinearImage
 	StaticMeshGLB []byte
 }
 
@@ -167,8 +175,9 @@ type vatPiece struct {
 // BakeVAT samples a rigged/skinned, morph-animated or rigidly animated built scene across frames of one or more embedded
 // glTF animation clips and bakes a game-engine Vertex Animation Texture bundle. Soft mode writes a position (or delta)
 // texture and a normal texture with one texel per vertex; rigid mode writes a piece position texture and a rotation
-// texture with one texel per piece. Both write a static rest-pose GLB with UV0 (TEXCOORD_0) preserved intact and the
-// lookup attributes VATDecode.Mesh describes, and shader metadata.
+// texture with one texel per piece; bones mode writes one texture holding each bone's skinning matrix in three texels.
+// All write a static rest-pose GLB with UV0 (TEXCOORD_0) preserved intact and the attributes VATDecode.Mesh describes,
+// and shader metadata.
 func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if b == nil {
 		return nil, errors.New("vat bake: nil built scene")
@@ -178,10 +187,10 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if mode == "" {
 		mode = VATModeSoft
 	}
-	if mode != VATModeSoft && mode != VATModeRigid {
-		return nil, fmt.Errorf("vat bake: mode must be %s or %s, got %q", VATModeSoft, VATModeRigid, opts.Mode)
+	if mode != VATModeSoft && mode != VATModeRigid && mode != VATModeBones {
+		return nil, fmt.Errorf("vat bake: mode must be %s, %s or %s, got %q", VATModeSoft, VATModeRigid, VATModeBones, opts.Mode)
 	}
-	if mode == VATModeRigid && opts.Delta {
+	if mode != VATModeSoft && opts.Delta {
 		return nil, errors.New("vat bake: delta encoding applies to soft mode only")
 	}
 	fps := opts.FPS
@@ -201,7 +210,11 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if maxWidth < 1 || maxWidth > 16384 {
 		return nil, fmt.Errorf("vat bake: max-width must be between 1 and 16384, got %d", maxWidth)
 	}
-	format, bitDepth, err := resolveVATFormat(opts.Format, opts.BitDepth)
+	resolve := resolveVATFormat
+	if mode == VATModeBones {
+		resolve = resolveVATBonesFormat
+	}
+	format, bitDepth, err := resolve(opts.Format, opts.BitDepth)
 	if err != nil {
 		return nil, err
 	}
@@ -275,6 +288,9 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 				}
 				piece = idx
 			}
+			if mode == VATModeBones && len(d.MorphWeights()) > 0 {
+				return nil, fmt.Errorf("vat bake: bones mode: %q has morph targets; bake it with soft mode", vatDrawableName(d, 0))
+			}
 			targets = append(targets, vatPartTarget{
 				drawable:  d,
 				partIndex: pi,
@@ -289,7 +305,7 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 		return nil, errors.New("vat bake: no visible mesh vertices to bake")
 	}
 
-	// Compute texture dimensions with optional row wrapping for wide meshes (or many pieces).
+	// Compute texture dimensions with optional row wrapping for wide meshes (or many pieces or bones).
 	columns := vertexCount
 	if mode == VATModeRigid {
 		columns = len(pieces)
@@ -299,6 +315,16 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if columns > maxWidth {
 		texWidth = maxWidth
 		rowsPerFrame = (columns + maxWidth - 1) / maxWidth
+	}
+	// The scene is still in its rest pose here, which the bone table reads.
+	var bones *vatBoneTable
+	if mode == VATModeBones {
+		if bones, err = newVATBoneTable(targets, vertexCount); err != nil {
+			return nil, err
+		}
+		if texWidth, rowsPerFrame, err = vatBonesLayout(len(bones.bones), maxWidth); err != nil {
+			return nil, err
+		}
 	}
 	frameCount := 0
 	for _, c := range clips {
@@ -360,9 +386,12 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 
 	var res *VATBakeResult
 	var vatClips []VATClip
-	if mode == VATModeRigid {
+	switch mode {
+	case VATModeRigid:
 		res, vatClips, err = bakeVATRigid(clips, pieces, targets, restPositions, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, format, bitDepth)
-	} else {
+	case VATModeBones:
+		res, vatClips = bakeVATBones(clips, bones, targets, vertexCount, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame)
+	default:
 		res, vatClips = bakeVATSoft(clips, targets, vertexCount, restPositions, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, opts.Delta, format, bitDepth)
 	}
 	if err != nil {
@@ -372,13 +401,19 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	// Restore rest pose before building static mesh output.
 	restoreRest()
 
-	// Build static rest-pose GLB with skinning and animations stripped and VAT lookup attributes.
+	// Build static rest-pose GLB with skinning and animations stripped and VAT lookup attributes; bones mode keeps its bind-space mesh and skin attributes instead.
 	var uv2 func(vi int, tgt vatPartTarget) math3d.Vec2
-	if mode == VATModeRigid {
+	var skin *vatStaticSkin
+	meshPositions, meshNormals := restPositions, restNormals
+	switch mode {
+	case VATModeRigid:
 		uv2 = func(_ int, tgt vatPartTarget) math3d.Vec2 {
 			return math3d.Vec2{X: float32(tgt.piece), Y: float32(pieces[tgt.piece].pivot[0])}
 		}
-	} else {
+	case VATModeBones:
+		skin = bones.staticSkin()
+		meshPositions, meshNormals = bones.bindPos, bones.bindNrm
+	default:
 		uv2 = func(vi int, _ vatPartTarget) math3d.Vec2 {
 			return math3d.Vec2{
 				X: float32((float64(vi%texWidth) + 0.5) / float64(texWidth)),
@@ -386,7 +421,7 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 			}
 		}
 	}
-	staticGLB, err := buildVATStaticGLB(targets, restPositions, restNormals, uv2)
+	staticGLB, err := buildVATStaticGLB(targets, meshPositions, meshNormals, uv2, skin)
 	if err == nil && mode == VATModeRigid {
 		pivots := make([][3]float64, len(pieces))
 		for i, p := range pieces {
@@ -423,11 +458,15 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if strings.HasPrefix(format, "exr") {
 		ext = ".exr"
 	}
-	m.PosTexture = "pos" + ext
-	if mode == VATModeRigid {
+	switch mode {
+	case VATModeRigid:
+		m.PosTexture = "pos" + ext
 		m.PieceCount = len(pieces)
 		m.RotTexture = "rot" + ext
-	} else {
+	case VATModeBones:
+		m.BoneTexture = "bones" + ext
+	default:
+		m.PosTexture = "pos" + ext
 		m.NormTexture = "norm" + ext
 	}
 	m.Decode = vatDecodeDoc(mode, format, opts.Delta)
@@ -1073,11 +1112,24 @@ func buildVATStaticGLB(
 	restPositions [][3]float64,
 	restNormals [][3]float64,
 	uv2 func(vi int, tgt vatPartTarget) math3d.Vec2,
+	skin *vatStaticSkin,
 ) ([]byte, error) {
 	root := scene3d.NewNode("main")
 	built := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
 		Objects: map[string]*scene3d.Node{},
+	}
+	var glbSkin *scenemodel.Skin
+	if skin != nil {
+		glbSkin = &scenemodel.Skin{Name: "vat_bones", Joints: make([]*scene3d.Node, len(skin.names)), InverseBind: make([]math3d.Mat4, len(skin.names))}
+		for i, name := range skin.names {
+			j := scene3d.NewNode(name)
+			if err := root.AddChild(j); err != nil {
+				return nil, err
+			}
+			glbSkin.Joints[i] = j
+			glbSkin.InverseBind[i] = math3d.Mat4Identity()
+		}
 	}
 
 	// Group target parts by their source drawable while preserving deterministic order.
@@ -1126,21 +1178,26 @@ func buildVATStaticGLB(
 
 			positions := make([]math3d.Vec3, n)
 			normals := make([]math3d.Vec3, n)
-			uv2s := make([]math3d.Vec2, n)
+			var uv2s []math3d.Vec2
+			if uv2 != nil {
+				uv2s = make([]math3d.Vec2, n)
+			}
 			for v := range n {
 				vi := tgt.baseVert + v
 				p := restPositions[vi]
 				nm := restNormals[vi]
 				positions[v] = math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
 				normals[v] = math3d.Vec3{X: float32(nm[0]), Y: float32(nm[1]), Z: float32(nm[2])}
-				uv2s[v] = uv2(vi, tgt)
+				if uv2 != nil {
+					uv2s[v] = uv2(vi, tgt)
+				}
 			}
 
 			// Preserve UV0 (TEXCOORD_0) verbatim when present; otherwise populate zero UV0 so glTF 2.0 writes TEXCOORD_1.
 			var uvs []math3d.Vec2
 			if len(origMesh.UVs) == n {
 				uvs = slices.Clone(origMesh.UVs)
-			} else {
+			} else if uv2 != nil {
 				uvs = make([]math3d.Vec2, n)
 			}
 
@@ -1170,6 +1227,12 @@ func buildVATStaticGLB(
 			if len(origPart.VertexColors) == n {
 				part.VertexColors = slices.Clone(origPart.VertexColors)
 			}
+			if skin != nil {
+				part.Skin = &scenemodel.PartSkin{
+					Joints:  slices.Clone(skin.joints[tgt.baseVert : tgt.baseVert+n]),
+					Weights: slices.Clone(skin.weights[tgt.baseVert : tgt.baseVert+n]),
+				}
+			}
 			meshID++
 			matID++
 			parts = append(parts, part)
@@ -1178,6 +1241,7 @@ func buildVATStaticGLB(
 		built.Drawables = append(built.Drawables, &scenemodel.Drawable{
 			Node:   node,
 			Object: nodeName,
+			Skin:   glbSkin,
 			Parts:  parts,
 		})
 	}
