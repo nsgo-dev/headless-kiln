@@ -384,7 +384,7 @@ layers:
 
 ### Road networks
 
-`kiln roadnet town.roadnet.yaml -terrain hills.glb -include-terrain -lane-graph out/town.lanes.json -o out/town.glb` builds a network's roads, the junctions between them and the lanes traffic drives in one pass.
+`kiln roadnet town.roadnet.yaml -terrain hills.glb -include-terrain -lane-graph out/town.lanes.json -o out/town.glb` builds a network's roads, the junctions between them and the lanes traffic drives in one pass (`kiln spec roadnet` lists a network file's keys).
 
 <!-- kiln: town.roadnet.yaml -->
 ```yaml
@@ -1941,7 +1941,7 @@ kiln mesh visor.glb -add-shape open=out/visor-open.glb -lods 1,0.5 -o out/visor
 
 #### Corrective drivers in engines
 
-`kiln driver` bakes a driver, such as the elbow angle that dials in a corrective from `kiln shape corrective`, into one clip. `-export` also stores the driver in the target node's `extras.kiln_drivers`, so an engine drives the shape on poses no clip holds: IK, ragdolls, blends and procedural motion. `-bake=false` only stores it and needs no clip, and `-export-json` writes the same document beside the model. Run with neither `-drivers` nor `-driver`, `kiln driver` bakes the drivers the model stores; a stored driver is replaced by a new one that writes the same property, and Kiln's other commands keep node extras.
+`kiln driver` bakes a driver, such as the elbow angle that dials in a corrective from `kiln shape corrective`, into one clip. `-export` also stores the driver in the target node's `extras.kiln_drivers`, so an engine drives the shape on poses no clip holds: IK, ragdolls, blends and procedural motion. `-bake=false` only stores it and needs no clip, and `-export-json` writes the same document beside the model. Run with neither `-drivers` (`kiln spec drivers` lists its keys) nor `-driver`, `kiln driver` bakes the drivers the model stores; a stored driver is replaced by a new one that writes the same property, and Kiln's other commands keep node extras.
 
 ```sh
 kiln shape corrective arm.glb -sculpt elbow-fix.glb -anim bend -t 1 -name elbow_fix -o arm-fix.glb
@@ -2348,7 +2348,7 @@ kiln bakemaps high.glb -low low.glb -maps all -maps-dir out/maps -aa 2 -lods 1.0
 kiln surfacetype props.glb -auto -map 'Trim_*=metal' -engine unreal,unity,godot,nsgo -o out/props.glb
 ```
 
-- The built-in set is `default`, `concrete`, `metal`, `wood`, `dirt`, `grass`, `sand`, `gravel`, `water`, `glass`, `fabric`, `flesh`, `plastic`, `rubber`, `snow`, `ice`, `stone` and `tile`, each with friction, static friction, restitution, density and combine modes; `-types` changes them or adds surfaces with their own keywords.
+- The built-in set is `default`, `concrete`, `metal`, `wood`, `dirt`, `grass`, `sand`, `gravel`, `water`, `glass`, `fabric`, `flesh`, `plastic`, `rubber`, `snow`, `ice`, `stone` and `tile`, each with friction, static friction, restitution, density and combine modes; `-types` changes them or adds surfaces with their own keywords (`kiln spec surfacetype` lists a types file's keys).
 - `-auto` reads a Kiln preset name in the material name (`brushed-steel`, `oak-wood`), then its words (`Metal_Rail` is metal), then, with low confidence, PBR values: transmission is glass, metallic near 1 metal. What none of them identify is `default`, with a warning. `-map` globs win over all of it, and a tag already in the file is kept.
 - Collision nodes take the surface of the render node they were built from: `Crate-convcolonly` and `UCX_Crate_00` that of `Crate`, a drawn collider its own, and one matching no node the model's dominant surface, by triangles. Nodes NSGo Game reads as colliders also get the friction and restitution in `extras.collider`.
 - `-engine unreal` writes an editor script that creates `PhysicalMaterial` assets and assigns them to the imported materials and to the static meshes with `UCX_` collision. Unreal reads surface type names from project settings, so the `SurfaceType` lines at the top of the script go into `DefaultEngine.ini` by hand; each surface keeps its place in the set, so models processed apart agree.
@@ -2562,7 +2562,7 @@ strips:
 
 #### Layering texture sets
 
-A `*.texture.yaml` paints procedural fields. To layer existing texture sets, such as `kiln assets` downloads or `kiln texture` output, the way a Blender Mix Shader chain layers Principled BSDFs that read image textures, use `kiln texlayer`. It bakes the stack into the same glTF set, adding `height.png`, plus a `*.material.yaml`:
+A `*.texture.yaml` paints procedural fields. To layer existing texture sets, such as `kiln assets` downloads or `kiln texture` output, the way a Blender Mix Shader chain layers Principled BSDFs that read image textures, use `kiln texlayer`. It bakes the stack into the same glTF set, adding `height.png`, plus a `*.material.yaml` (`kiln spec texlayer` lists the stack file's keys):
 
 <!-- kiln: plate.texlayer.yaml -->
 ```yaml
@@ -2837,7 +2837,7 @@ kiln rig2d -in hero.aseprite -skeleton hero.skeleton.yaml -engine spine,godot,un
 ```
 
 - A PNG is one part; an Aseprite file gives a part per visible layer of `-frame`, back to front, each its own slot and Polygon2D. Every part's outline is traced and simplified as `kiln spritephysics` does (`-threshold`, `-min-area`, `-tolerance`), its long edges split and a triangular lattice of interior vertices laid every `-spacing` pixels, then triangulated with the outlines as constraints (constrained Delaunay on a 1/64-pixel grid with exact predicates), so the same input always gives the same mesh. Each island of a part, such as a hand drawn apart from its arm, is a region of the mesh with its own outline and weights; islands under `-min-area` are left out with a warning.
-- The skeleton file lists `bones`, each with a `name`, a `parent` (none for the one root) and `head` and `tail` points in pixels from the canvas's top left, y down; `parts`, keyed by part name, may limit a part to some `bones` and name its slot's `bone`, otherwise the bone carrying most of its weight. Without `-skeleton`, a one-part sprite's skeleton is guessed from its silhouette's medial axis and written as `<name>.skeleton.yaml` to edit and rerun: bumps shorter than the silhouette is thick are dropped, and limbs are cut where they bend and into fifths of its size, with the root at the point nearest its centroid.
+- The skeleton file (`kiln spec skeleton2d` lists its keys) lists `bones`, each with a `name`, a `parent` (none for the one root) and `head` and `tail` points in pixels from the canvas's top left, y down; `parts`, keyed by part name, may limit a part to some `bones` and name its slot's `bone`, otherwise the bone carrying most of its weight. Without `-skeleton`, a one-part sprite's skeleton is guessed from its silhouette's medial axis and written as `<name>.skeleton.yaml` to edit and rerun: bumps shorter than the silhouette is thick are dropped, and limbs are cut where they bend and into fifths of its size, with the root at the point nearest its centroid.
 - Weights are bone heat (Baran and Popović 2007): each bone's weight diffuses along the mesh from the vertices that see it as their nearest bone without leaving the part, so weight does not leak across gaps between an arm and the body. Each vertex keeps its `-influences` heaviest bones (at most 4) above `-min-weight`, normalized.
 - The skeleton's origin is the root bone's head. Spine gets `<name>.spine.json` (4.x, y up) with a weighted mesh attachment per slot and `<name>.atlas`; a Spine mesh has a single hull, so a part's second and later regions get slots of their own after it, `<part>-2` and on, on the same bone and region of the atlas. Godot gets `<name>.tscn`, with the Bone2D rests set to the setup pose and one Polygon2D per part holding every region, its first region's outline first and the other vertices counted as internal, which only the editor's outline uses; Unity `<name>.unity.json` and `KilnRig2D.cs`, an editor script that makes each part a sprite of the page pivoted at the origin and sets its bones and weighted mesh, every region's outline among its edges, through the 2D Animation package's data providers, after which a SpriteSkin's Create Bones builds the transforms. NSGo Game gets `<name>.skel.yaml`, a skeletal rig with one weighted mesh attachment per part, and `<name>.json`, the TexturePacker atlas its frames name. `-preview` draws the parts with the mesh tinted by bone weights and the bones over it.
 
