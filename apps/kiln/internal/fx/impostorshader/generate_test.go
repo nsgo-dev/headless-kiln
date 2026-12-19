@@ -70,6 +70,10 @@ func TestGenerateDeterministicAndFilled(t *testing.T) {
 				if got := strings.Contains(src, "depthTex") || strings.Contains(src, "kiln_depth") || strings.Contains(src, "impostor_depth"); got != p.HasDepth {
 					t.Errorf("%s %s mentions the depth atlas = %v, want %v", target, f.Name, got, p.HasDepth)
 				}
+				// Depth pixels outside the silhouette must leave the ray on the view plane.
+				if p.HasDepth && !strings.Contains(src, "if (d.a < 0.5) { return 0.0; }") {
+					t.Errorf("%s %s reads depth without testing its alpha", target, f.Name)
+				}
 			}
 		}
 	}

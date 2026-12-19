@@ -117,9 +117,8 @@ fn kiln_sample_view(g: f32, cell: vec2<f32>, dir: vec3<f32>, w: f32, p: vec3<f32
 	let up = kiln_frame_up(dir, right);
 	var fuv = kiln_view_uv(dir, right, up, p, ray, 0.0);
 {{- if .HasDepth}}
-	// Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
 	let d = kiln_depth(kiln_cell_uv(g, cell, clamp(fuv, vec2<f32>(0.0), vec2<f32>(1.0))));
-	fuv = kiln_view_uv(dir, right, up, p, ray, select(0.0, kiln_height(d.r), d.a >= 0.5));
+	fuv = kiln_view_uv(dir, right, up, p, ray, kiln_height(d));
 {{- end}}
 	if (any(fuv < vec2<f32>(0.0)) || any(fuv > vec2<f32>(1.0))) { return out; }
 	let a = kiln_cell_uv(g, cell, fuv);

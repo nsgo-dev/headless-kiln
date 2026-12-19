@@ -121,9 +121,8 @@ struct {{.Struct}}
 		float3 a;
 {{- if .HasDepth}}
 		a = CellUV(g, cell, saturate(fuv));
-		// Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
 		float4 d = depthTex.SampleLevel(depthS, {{template "anim_hlsl_coord" .}}, 0.0);
-		fuv = ViewUV(dir, right, up, p, ray, d.a >= 0.5 ? Height(d.r) : 0.0);
+		fuv = ViewUV(dir, right, up, p, ray, Height(d));
 {{- end}}
 		if (any(fuv < 0.0) || any(fuv > 1.0)) { return float4(0.0, 0.0, 0.0, 0.0); }
 		a = CellUV(g, cell, fuv);
