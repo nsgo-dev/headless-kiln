@@ -1538,7 +1538,7 @@ func CavePlan(spec CaveSpec, cols, rows int) ([]bool, error) {
 			}
 			z := midZ + (float64(u)+0.5-float64(along)/2)*step
 			x := midX + (float64(v)+0.5-float64(across)/2)*step
-			open[r*cols+c] = cf.eval(x, cavePlanHeight, z) < 0
+			open[r*cols+c] = cf.Eval(x, cavePlanHeight, z) < 0
 		}
 	}
 	return open, nil

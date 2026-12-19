@@ -50,7 +50,7 @@ func AssertPoseGolden(t *testing.T, path string, golden []RetargetPoseAt) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%v (go test ./internal/cli -run %s -update writes it)", err, t.Name())
+		t.Fatalf("%v (go test ./internal/cli/... -run %s -update writes it)", err, t.Name())
 	}
 	var want []RetargetPoseAt
 	if err := json.Unmarshal(data, &want); err != nil {

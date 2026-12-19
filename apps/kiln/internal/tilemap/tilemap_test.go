@@ -18,7 +18,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	gametilemap "github.com/nsgo-dev/game/pkg/tilemap"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
 )
 
@@ -267,7 +268,7 @@ func TestDeterministicPerSeed(t *testing.T) {
 	ts := variantTileset()
 	plans := map[string]func(seed int64) (*Plan, error){
 		"bsp":  func(seed int64) (*Plan, error) { return DungeonPlan(40, 28, 6, seed) },
-		"cave": func(seed int64) (*Plan, error) { return CavePlan(40, 28, scene.CaveStyleCavern, seed) },
+		"cave": func(seed int64) (*Plan, error) { return CavePlan(40, 28, scenevertex.CaveStyleCavern, seed) },
 	}
 	for name, gen := range plans {
 		var maps []*Map
@@ -633,7 +634,7 @@ func TestNSGoSceneLoads(t *testing.T) {
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s, ds, err := scene.Load2D(path)
+	s, ds, err := scene2d.Load2D(path)
 	if err != nil {
 		t.Fatalf("%v\n%v\n%s", err, ds, data)
 	}

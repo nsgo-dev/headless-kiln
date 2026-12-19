@@ -25,7 +25,7 @@ type hardSurfaceStats struct {
 	Max              [3]float64 `json:"max"`
 }
 
-// TestSculptSharpExample sculpts examples/sculpt/hard-surface.sculpt.yaml at resolution 64: the result is watertight, reports feature vertices and raises no sculpt-sharp-unused, its counts and bounds match testdata/golden/hard-surface.stats.json (counts within 1%, since arm64 fuses multiply-adds and may move a vertex across a cell's sign, bounds within 2e-4 m), and its 64x36 preview matches testdata/golden/hard-surface.png tolerantly. Regenerate with go test ./internal/cli -run TestSculptSharpExample -update.
+// TestSculptSharpExample sculpts examples/sculpt/hard-surface.sculpt.yaml at resolution 64: the result is watertight, reports feature vertices and raises no sculpt-sharp-unused, its counts and bounds match testdata/golden/hard-surface.stats.json (counts within 1%, since arm64 fuses multiply-adds and may move a vertex across a cell's sign, bounds within 2e-4 m), and its 64x36 preview matches testdata/golden/hard-surface.png tolerantly. Regenerate with go test ./internal/cli/... -run TestSculptSharpExample -update.
 func TestSculptSharpExample(t *testing.T) {
 	dir := t.TempDir()
 	preview := filepath.Join(dir, "bracket.png")
@@ -68,7 +68,7 @@ func TestSculptSharpExample(t *testing.T) {
 	}
 	data, err := os.ReadFile(statsPath)
 	if err != nil {
-		t.Fatalf("%v (go test ./internal/cli -run %s -update writes it)", err, t.Name())
+		t.Fatalf("%v (go test ./internal/cli/... -run %s -update writes it)", err, t.Name())
 	}
 	var want hardSurfaceStats
 	if err := json.Unmarshal(data, &want); err != nil {

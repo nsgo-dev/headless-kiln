@@ -199,7 +199,7 @@ func TestCLILocalizePseudo(t *testing.T) {
 			out := filepath.Join(dir, "out-"+table+"-"+mode)
 			loc := localize.PseudoLocale(mode)
 			code, doc, stderr := runLocalize(t, recipe, "-o", out, "-pseudo", mode, "-locales", "en")
-			if code != ExitFailed || doc.OK || len(doc.Locales) != 2 {
+			if code != clicore.ExitFailed || doc.OK || len(doc.Locales) != 2 {
 				t.Fatalf("%s %s: exit %d ok %v: %s %+v", table, mode, code, doc.OK, stderr, doc.Locales)
 			}
 			en, ps := doc.Locales[0], doc.Locales[1]
@@ -234,7 +234,7 @@ func TestCLILocalizePseudo(t *testing.T) {
 
 			// The written table can come back as input; its pseudo locale is derived again, and -overflow warn lets the check pass.
 			code, doc, _ = runLocalize(t, recipe, "-o", out, "-pseudo", mode, "-strings", filepath.Join(out, ps.Strings), "-overflow", "warn")
-			if code != ExitOK || len(doc.Locales) != 1 || doc.Locales[0].Boxes[0].Text != ps.Boxes[0].Text {
+			if code != clicore.ExitOK || len(doc.Locales) != 1 || doc.Locales[0].Boxes[0].Text != ps.Boxes[0].Text {
 				t.Errorf("%s %s rerun: exit %d %+v", table, mode, code, doc.Locales)
 			}
 		}
@@ -242,7 +242,7 @@ func TestCLILocalizePseudo(t *testing.T) {
 
 	recipe := filepath.Join(dir, "shop.localize.yaml")
 	// Without padding, the bracketed accented label fits.
-	if code, doc, _ := runLocalize(t, recipe, "-o", filepath.Join(dir, "tight"), "-pseudo", "accented", "-pseudo-expand", "0", "-pseudo-locale", "xx-pseudo"); code != ExitOK || doc.Locales[0].Locale != "xx-pseudo" || doc.Locales[0].Boxes[0].Text != "[Båķéŕý]" {
+	if code, doc, _ := runLocalize(t, recipe, "-o", filepath.Join(dir, "tight"), "-pseudo", "accented", "-pseudo-expand", "0", "-pseudo-locale", "xx-pseudo"); code != clicore.ExitOK || doc.Locales[0].Locale != "xx-pseudo" || doc.Locales[0].Boxes[0].Text != "[Båķéŕý]" {
 		t.Errorf("expand 0: exit %d %+v", code, doc.Locales)
 	}
 	for _, args := range [][]string{
@@ -253,7 +253,7 @@ func TestCLILocalizePseudo(t *testing.T) {
 		{"-pseudo", "rtl", "-pseudo-locale", "en"},
 		{"-pseudo", "rtl", "-pseudo-locale", "a/b"},
 	} {
-		if code, _, _ := runLocalize(t, append([]string{recipe, "-o", filepath.Join(dir, "bad")}, args...)...); code != ExitUsage {
+		if code, _, _ := runLocalize(t, append([]string{recipe, "-o", filepath.Join(dir, "bad")}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage", args, code)
 		}
 	}

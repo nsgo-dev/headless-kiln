@@ -267,7 +267,7 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			if loc == pseudoLocale && pseudo != "" {
 				lr.Pseudo, lr.PseudoFrom = pseudo, pseudoFrom
 				lr.Strings = pseudoLocale + strings.ToLower(filepath.Ext(tablePaths[0]))
-				if err := media.WriteFile(filepath.Join(out, lr.Strings), pseudoTable); err != nil {
+				if err := mediaexr.WriteFile(filepath.Join(out, lr.Strings), pseudoTable); err != nil {
 					return err
 				}
 			}

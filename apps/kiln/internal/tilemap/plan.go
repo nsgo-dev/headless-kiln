@@ -3,7 +3,8 @@ package tilemap
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Generators lists the plans -gen names: a BSP dungeon, a cave cut at walking height and an ASCII map.
@@ -55,7 +56,7 @@ func PlanFromRows(rows []string) (*Plan, error) {
 
 // DungeonPlan lays out a BSP dungeon of rooms and corridors, width by height cells, as kiln dungeon does.
 func DungeonPlan(width, height, rooms int, seed int64) (*Plan, error) {
-	rows, err := scene.DungeonPlan(scene.DungeonSpec{Width: width, Depth: height, Rooms: rooms, Seed: seed})
+	rows, err := scenespline.DungeonPlan(scenespline.DungeonSpec{Width: width, Depth: height, Rooms: rooms, Seed: seed})
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +65,7 @@ func DungeonPlan(width, height, rooms int, seed int64) (*Plan, error) {
 
 // ASCIIPlan reads a plan from an ASCII map in kiln dungeon's characters, validated as kiln dungeon -map validates it.
 func ASCIIPlan(text string) (*Plan, error) {
-	rows, err := scene.DungeonPlan(scene.DungeonSpec{MapText: text})
+	rows, err := scenespline.DungeonPlan(scenespline.DungeonSpec{MapText: text})
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +74,7 @@ func ASCIIPlan(text string) (*Plan, error) {
 
 // CavePlan cuts the cave kiln cave builds in style at walking height into a width by height plan.
 func CavePlan(width, height int, style string, seed int64) (*Plan, error) {
-	open, err := scene.CavePlan(scene.CaveSpec{Style: style, Seed: seed}, width, height)
+	open, err := scenevertex.CavePlan(scenevertex.CaveSpec{Style: style, Seed: seed}, width, height)
 	if err != nil {
 		return nil, err
 	}
