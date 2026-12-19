@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -293,6 +295,43 @@ func TestExportLevel(t *testing.T) {
 		}
 	})
 
+	t.Run("no import settings", func(t *testing.T) {
+		// Every prototype of the yard is a static prop, so none gets engine import settings and no placement file names them.
+		for _, p := range rep.Prototypes {
+			if len(p.ImportSettings) > 0 {
+				t.Errorf("%s import settings = %v, want none for a static prop", p.File, p.ImportSettings)
+			}
+		}
+		for _, e := range rep.Engines {
+			for _, f := range e.Files {
+				if strings.Contains(f, ".import") {
+					t.Errorf("%s lists import settings %s", e.Engine, f)
+				}
+			}
+		}
+		files := clitest1.DirFiles(t, out)
+		for name := range files {
+			if strings.Contains(name, ".import") {
+				t.Errorf("wrote import settings %s for a static level", name)
+			}
+		}
+		for _, placement := range []string{"yard.tscn", "yard.unity.json", "yard.unity.cs", "yard.unreal.json", "yard.unreal.py", "yard.scene.yaml"} {
+			data, ok := files[placement]
+			if !ok {
+				t.Errorf("no %s", placement)
+				continue
+			}
+			for _, p := range rep.Prototypes {
+				stem := strings.TrimSuffix(p.File, ".glb")
+				for _, sidecar := range levelSidecarMarks(stem) {
+					if bytes.Contains(data, []byte(sidecar)) {
+						t.Errorf("%s names %s", placement, sidecar)
+					}
+				}
+			}
+		}
+	})
+
 	t.Run("deterministic", func(t *testing.T) {
 		again := filepath.Join(t.TempDir(), "lvl")
 		if code, stdout, stderr := clitest1.RunApp(t, nil, "export", "-level", "unity,unreal,godot,nsgo", "-out-dir", again, scenePath); code != 0 {
@@ -308,6 +347,112 @@ func TestExportLevel(t *testing.T) {
 			}
 		}
 	})
+}
+
+// levelSidecarMarks are the names of a prototype's import settings in every engine, by its .glb's stem: <stem>.import.unity.yaml, <stem>.import.unreal.json and .py, <stem>.import.gd, <stem>.glb.import and the NSGo Game <stem>.glb.import.yaml.
+func levelSidecarMarks(stem string) []string {
+	return []string{stem + ".import.", stem + ".glb.import"}
+}
+
+// TestExportLevelRiggedImportSettings exports a level placing a skinned model beside a static crate: the skinned prototype gets the import settings clip import-settings writes for its .glb, byte for byte, and the crate none.
+func TestExportLevelRiggedImportSettings(t *testing.T) {
+	dir := t.TempDir()
+	clitest2.WriteTestInstancerPropGLB(t, filepath.Join(dir, "models", "crate.glb"))
+	clitest1.WriteCorrectiveTubeGLB(t, filepath.Join(dir, "models", "tube.glb"), true)
+	scenePath := filepath.Join(dir, "rigged.scene.yaml")
+	yaml := "version: 4\nname: rigged\nlayers:\n  - name: main\n    objects:\n      - id: crate_a\n        model: models/crate.glb\n      - id: crate_b\n        model: models/crate.glb\n        x: 2\n      - id: tube\n        model: models/tube.glb\n        x: -2\n"
+	if err := os.WriteFile(scenePath, []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	export := func(out string) clibakemaps.ExportLevelResult {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunApp(t, nil, "export", "-level", "unity,unreal,godot,nsgo,usd", "-out-dir", out, "-json", scenePath)
+		if code != 0 {
+			t.Fatalf("export -level exit %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+		}
+		var rep clibakemaps.ExportLevelResult
+		if err := json.Unmarshal([]byte(stdout), &rep); err != nil {
+			t.Fatalf("decode: %v\n%s", err, stdout)
+		}
+		return rep
+	}
+	out := filepath.Join(dir, "lvl")
+	rep := export(out)
+	var tube, crate string
+	for _, p := range rep.Prototypes {
+		stem := strings.TrimSuffix(p.File, ".glb")
+		switch {
+		case strings.Contains(p.Source, "tube.glb"):
+			tube = stem
+			want := []string{stem + ".import.unity.yaml", stem + ".import.unreal.json", stem + ".import.unreal.py", stem + ".glb.import", stem + ".glb.import.yaml"}
+			if !slices.Equal(p.ImportSettings, want) {
+				t.Errorf("%s import settings = %v, want %v", p.File, p.ImportSettings, want)
+			}
+		case strings.Contains(p.Source, "crate.glb"):
+			crate = stem
+			if len(p.ImportSettings) > 0 {
+				t.Errorf("%s import settings = %v, want none for a static prop", p.File, p.ImportSettings)
+			}
+		}
+	}
+	if tube == "" || crate == "" {
+		t.Fatalf("prototypes %+v lack the tube or the crate", rep.Prototypes)
+	}
+	for _, e := range rep.Engines {
+		for _, f := range e.Files {
+			if strings.HasPrefix(f, crate+".") && strings.Contains(f, ".import") {
+				t.Errorf("%s lists the crate's import settings %s", e.Engine, f)
+			}
+		}
+		if e.Engine == "usd" && slices.ContainsFunc(e.Files, func(f string) bool { return strings.Contains(f, ".import") }) {
+			t.Errorf("usd lists import settings: %v", e.Files)
+		}
+	}
+	files := clitest1.DirFiles(t, out)
+	for name := range files {
+		for _, m := range levelSidecarMarks(crate) {
+			if strings.HasPrefix(name, m) {
+				t.Errorf("wrote %s for the static crate", name)
+			}
+		}
+	}
+
+	// The tube's import settings are what clip import-settings writes for the same .glb.
+	ref := filepath.Join(t.TempDir(), tube+".glb")
+	if err := os.WriteFile(ref, files[tube+".glb"], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	written, _, err := clibakemaps.WriteImportSettings([]string{"unity", "unreal", "godot", "nsgo"}, files[tube+".glb"], ref, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(written) != 5 {
+		t.Errorf("import-settings wrote %v, want 5 files", written)
+	}
+	for _, w := range written {
+		want, err := os.ReadFile(w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := files[filepath.Base(w)]
+		if !ok {
+			t.Errorf("level lacks %s", filepath.Base(w))
+			continue
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("level %s differs from clip import-settings'\n got: %s\nwant: %s", filepath.Base(w), got, want)
+		}
+	}
+
+	again := clitest1.DirFiles(t, func() string { o := filepath.Join(t.TempDir(), "lvl"); export(o); return o }())
+	if len(again) != len(files) {
+		t.Fatalf("runs wrote %d and %d files", len(files), len(again))
+	}
+	for name, data := range files {
+		if !bytes.Equal(data, again[name]) {
+			t.Errorf("%s differs between runs", name)
+		}
+	}
 }
 
 func TestExportLevelFlags(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -86,19 +87,33 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 			return err
 		}
 	}
-	// Each prototype's import settings, for the engines that have them, go beside its .glb as clip import-settings writes them.
+	// Each prototype with animation clips or a skin gets its import settings, for the engines that have them, beside its .glb as clip import-settings writes them. A static prop's would hold no clips, root motion or avatar, only what the engines default to, so it gets none and the placement files never name them.
+	glbs := make([][]byte, len(rep.Prototypes))
+	for pi, p := range rep.Prototypes {
+		glb, err := os.ReadFile(filepath.Join(dir, p.File))
+		if err != nil {
+			return err
+		}
+		rigged, err := levelPrototypeRigged(glb)
+		if err != nil {
+			return fmt.Errorf("export -level %s: %w", p.File, err)
+		}
+		if rigged {
+			glbs[pi] = glb
+		}
+	}
 	for ei, engine := range engines {
 		if engine == "usd" {
 			// A USD stage pulls its prototypes in by reference and needs no import settings.
 			continue
 		}
-		for _, p := range rep.Prototypes {
-			glbPath := filepath.Join(dir, p.File)
-			glb, err := os.ReadFile(glbPath)
-			if err != nil {
-				return err
+		for pi := range rep.Prototypes {
+			p := &rep.Prototypes[pi]
+			if glbs[pi] == nil {
+				continue
 			}
-			written, _, err := clibakemaps.WriteImportSettings([]string{engine}, glb, glbPath, 0)
+			glbPath := filepath.Join(dir, p.File)
+			written, _, err := clibakemaps.WriteImportSettings([]string{engine}, glbs[pi], glbPath, 0)
 			if err != nil {
 				return fmt.Errorf("export -level %s: %w", p.File, err)
 			}
@@ -107,7 +122,9 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 				if err != nil {
 					return err
 				}
-				rep.Engines[ei].Files = append(rep.Engines[ei].Files, filepath.ToSlash(rel))
+				rel = filepath.ToSlash(rel)
+				rep.Engines[ei].Files = append(rep.Engines[ei].Files, rel)
+				p.ImportSettings = append(p.ImportSettings, rel)
 			}
 		}
 	}
@@ -116,6 +133,9 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 		fmt.Fprintf(a.Stdout, "%s: %d prototype(s), %d instance(s), %d node(s)\n", dir, len(rep.Prototypes), rep.Instances, rep.Nodes)
 		for _, p := range rep.Prototypes {
 			fmt.Fprintf(a.Stdout, "  %s x%d (%d triangles) <- %s\n", p.File, p.Instances, p.Triangles, p.Source)
+			if len(p.ImportSettings) > 0 {
+				fmt.Fprintf(a.Stdout, "    import settings: %s\n", strings.Join(p.ImportSettings, ", "))
+			}
 		}
 		for _, n := range rep.Notes {
 			fmt.Fprintf(a.Stdout, "note: %s\n", n)
@@ -128,4 +148,13 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 		}
 	}
 	return a.Finish(asJSON, &doc, &doc.JSONResult)
+}
+
+// levelPrototypeRigged reports whether a prototype's .glb has animation clips or a skin, the only prototypes whose engine import settings carry anything: clips with their loops and root motion, a skeleton for Unity's avatar.
+func levelPrototypeRigged(glb []byte) (bool, error) {
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		return false, err
+	}
+	return len(doc.Animations) > 0 || len(doc.Skins) > 0, nil
 }
