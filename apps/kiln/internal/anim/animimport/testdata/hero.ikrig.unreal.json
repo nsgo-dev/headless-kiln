@@ -1,0 +1,163 @@
+{
+  "format": "kiln-unreal-ikrig",
+  "version": 1,
+  "model": "hero.glb",
+  "skeletal_mesh": "hero",
+  "profile": "humanoid",
+  "ik_rig": "IK_hero",
+  "retargeter": "RTG_hero",
+  "target_ik_rig": "/Game/Characters/Mannequins/Rigs/IK_Mannequin",
+  "retarget_root": "Hips",
+  "chains": [
+    {
+      "name": "Spine",
+      "start": "Spine",
+      "end": "UpperChest"
+    },
+    {
+      "name": "Neck",
+      "start": "Neck",
+      "end": "Neck"
+    },
+    {
+      "name": "Head",
+      "start": "Head",
+      "end": "Head"
+    },
+    {
+      "name": "LeftClavicle",
+      "start": "LeftShoulder",
+      "end": "LeftShoulder"
+    },
+    {
+      "name": "LeftArm",
+      "start": "LeftUpperArm",
+      "end": "LeftHand",
+      "goal": "LeftHandGoal"
+    },
+    {
+      "name": "RightClavicle",
+      "start": "RightShoulder",
+      "end": "RightShoulder"
+    },
+    {
+      "name": "RightArm",
+      "start": "RightUpperArm",
+      "end": "RightHand",
+      "goal": "RightHandGoal"
+    },
+    {
+      "name": "LeftLeg",
+      "start": "LeftUpperLeg",
+      "end": "LeftToes",
+      "goal": "LeftFootGoal"
+    },
+    {
+      "name": "RightLeg",
+      "start": "RightUpperLeg",
+      "end": "RightToes",
+      "goal": "RightFootGoal"
+    },
+    {
+      "name": "LeftThumb",
+      "start": "LeftThumbProximal",
+      "end": "LeftThumbDistal"
+    },
+    {
+      "name": "LeftIndex",
+      "start": "LeftIndexProximal",
+      "end": "LeftIndexDistal"
+    },
+    {
+      "name": "LeftMiddle",
+      "start": "LeftMiddleProximal",
+      "end": "LeftMiddleDistal"
+    },
+    {
+      "name": "LeftRing",
+      "start": "LeftRingProximal",
+      "end": "LeftRingDistal"
+    },
+    {
+      "name": "LeftPinky",
+      "start": "LeftLittleProximal",
+      "end": "LeftLittleDistal"
+    },
+    {
+      "name": "RightThumb",
+      "start": "RightThumbProximal",
+      "end": "RightThumbDistal"
+    },
+    {
+      "name": "RightIndex",
+      "start": "RightIndexProximal",
+      "end": "RightIndexDistal"
+    },
+    {
+      "name": "RightMiddle",
+      "start": "RightMiddleProximal",
+      "end": "RightMiddleDistal"
+    },
+    {
+      "name": "RightRing",
+      "start": "RightRingProximal",
+      "end": "RightRingDistal"
+    },
+    {
+      "name": "RightPinky",
+      "start": "RightLittleProximal",
+      "end": "RightLittleDistal"
+    }
+  ],
+  "goals": [
+    {
+      "name": "LeftHandGoal",
+      "bone": "LeftHand"
+    },
+    {
+      "name": "RightHandGoal",
+      "bone": "RightHand"
+    },
+    {
+      "name": "LeftFootGoal",
+      "bone": "LeftFoot"
+    },
+    {
+      "name": "RightFootGoal",
+      "bone": "RightFoot"
+    }
+  ],
+  "solver": {
+    "type": "full_body_ik",
+    "start": "Hips",
+    "goals": [
+      "LeftHandGoal",
+      "RightHandGoal",
+      "LeftFootGoal",
+      "RightFootGoal"
+    ]
+  },
+  "rest_pose": {
+    "pose": "a-pose",
+    "arms": [
+      {
+        "chain": "LeftArm",
+        "bones": [
+          "LeftUpperArm",
+          "LeftLowerArm",
+          "LeftHand"
+        ],
+        "drop_degrees": 45
+      },
+      {
+        "chain": "RightArm",
+        "bones": [
+          "RightUpperArm",
+          "RightLowerArm",
+          "RightHand"
+        ],
+        "drop_degrees": 45
+      }
+    ]
+  }
+}
