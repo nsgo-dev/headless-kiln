@@ -192,6 +192,9 @@ const (
 	// kiln mesh and kiln bakemaps -lods
 	CodeLODSkipped      = "lod-skipped"
 	CodeLODTargetMissed = "lod-target-missed"
+	// kiln meshdirtskirt
+	CodeSkirtNoContact = "skirt-no-contact"
+	CodeSkirtOffGround = "skirt-off-ground"
 	// kiln rig
 	CodeRigFitFailed          = "rig-fit-failed"
 	CodeRigLandmarkEstimated  = "rig-landmark-estimated"

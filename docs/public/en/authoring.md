@@ -413,6 +413,21 @@ edges:
 - Width, scale, look-at targets and data such as a track's `speedFraction`, `checkpoint` and `bank`, a camera's `time` and `fov`, or a marker's numeric properties (`width` and `scale` set those) ride along per point: Godot metadata arrays, Unity `SplineData` by knot, the `pointData` property in NSGo Game, and the Unreal JSON in spline point order. A path's attributes, such as a lane's `edge` or a connection's `turn`, become Godot metadata, NSGo Game properties and Unreal actor tags.
 - Godot 4.3's `Curve3D` cannot close, so a loop repeats its first point. The Unity script needs the Splines package 2.3 or later.
 
+### Blending props into the ground
+
+`kiln meshdirtskirt` lays a thin skirt on the ground around where a rock, wall or prop meets it, opaque at the object and fading to nothing `-width` metres out, so an alpha-blended dirt or grass material hides the hard line where the object enters the terrain.
+
+```sh
+kiln meshdirtskirt rock.glb -ground terrain.glb -width 0.5 -segments 4 -o out/rock-skirt.glb
+kiln meshdirtskirt camp.scene.yaml -ground hills -uv world -o out/camp-skirt.glb
+```
+
+- The footprint is the object cut `-contact` metres above the ground, so a model must already stand on or in the ground (`kiln meshground` puts it there); one that does not gets no skirt and a `skirt-no-contact` warning, and nothing is written.
+- The skirt grows out from the footprint by distance, so concave corners, courtyards and objects standing close together meet along the line halfway between them instead of overlapping, and one object's footprint covering another's (a rock pile, flush wall modules) leaves the hidden contact line without a skirt.
+- Every vertex sits `-lift` above the ground straight below it, on the `-ground` mesh, a scene's ground object (a mesh or a heightmap terrain) or the plane at `-y`. Parts past the edge of the ground are left out with a `skirt-off-ground` warning.
+- The fade is the `COLOR_0` alpha, which glTF multiplies into the base colour, on an alpha-blended material, so a dirt texture swapped in keeps it. `-uv strip` runs u along the contact line and v across the skirt, both in metres, each closed ring stretched to a whole number of metres so a texture tiling every metre meets itself at the seam; `-uv world` maps world X and Z instead, for materials that should line up with the terrain's own.
+- A `.glb` input comes back with a `dirt_skirt` node added; `-only`, and any scene, writes the skirt alone in world space, to place as an object at the origin.
+
 ### Streaming budget
 
 `kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
@@ -3205,6 +3220,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `mirror-bones-unpaired` | mesh | warning | `kiln mirror`, `meshmirror`, `symmetrize` or `meshsymmetry` found no left/right joint pair in a skin, by humanoid role or by a `.L`/`.R`, `_L`/`_R` or `Left`/`Right` name, so the mirrored half of its mesh stays bound to the original side's bones and moves with them. |
 | `lod-target-missed` | mesh | warning | A `-lods` triangle count could not be reached: decimation keeps the corners of the model's UV charts and its open borders. |
 | `lod-skipped` | mesh | warning | `-lods` left a node at one level: it has no name or shares it with another node, a coarser level decimated one of its parts away, or a node already has its `_LOD<n>` name. |
+| `skirt-no-contact` | mesh | warning | `kiln meshdirtskirt` found no object within `-contact` of the ground, so it wrote nothing: the object floats, is buried whole, or the ground is not the one it stands on. |
+| `skirt-off-ground` | mesh | warning | Some of the skirt `kiln meshdirtskirt` built lies past the edge of the `-ground` mesh or terrain; those vertices and their triangles are left out. |
 | `rig-fit-failed` | mesh | error | `kiln rig` cannot fit the skeleton: the mesh is already skinned, has no arms or legs it can find and no `-landmark` for them, or two landmarks coincide; nothing is written. |
 | `rig-landmark-estimated` | mesh | warning | `kiln rig` or an assembly's `autoRig` placed landmarks the mesh does not show, such as arms fused to the torso, from body proportions. |
 | `rig-face-bone-skipped` | mesh | warning | `kiln rig -face-bones` left out a kind of face bone the head does not show, such as eyes on a head with no loose eyeballs or a jaw with no mouth line found. |
