@@ -2930,6 +2930,19 @@ kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,ph
 - Each engine gets its own axes: Godot a `.tscn` whose body holds a `CollisionPolygon2D` per outline (pieces for islands with holes, which its solid build mode cannot take, or for all with `-convex`), in pixels from the pivot, y down, the frames after the first disabled for an AnimationPlayer to switch; Unity a `.unity.json` and `KilnSpritePhysics.cs`, an editor script that sets the paths as each sprite's Custom Physics Shape through the Sprite Editor's data provider (package `com.unity.2d.sprite`; holes are paths of their own); Phaser PhysicsEditor's Matter.js JSON for `this.matter.add.sprite(x, y, key, frame, { shape })`, in pixels from the frame's top left, which Phaser positions by the centre of mass; Box2D a RUBE scene with a body per frame, in metres (`-ppu` pixels each) from the pivot, y up, counter-clockwise.
 - The pivot is the atlas's, or the frame's centre (where a centred Sprite2D draws), unless `-pivot x,y` gives fractions of the untrimmed frame from its top left.
 
+### Sprites as 3D items
+
+`kiln extrude -image` turns a sprite into a held item or pickup, as Blockbench's Generate from image and Minecraft's item models do: a closed mesh textured with the sprite itself, cut out at `-alpha-cutoff` (glTF alphaMode MASK) and single-sided.
+
+```sh
+kiln extrude -image sword.png -o sword.glb
+kiln extrude -image sword.png -style smooth -tolerance 0.5 -depth 0.12 -bevel 0.03 -pivot bottom -o sword-smooth.glb
+```
+
+- `-style pixel` keeps every pixel square: the solid pixels merge into rectangles front and back, sampled nearest, and each run of edge walls takes the colour of the pixels it borders. Faces gain the corners of their neighbours, so every edge meets another; pixels touching only at a corner share their corner edges four ways.
+- `-style smooth` extrudes the outline `kiln spritephysics` traces, holes and islands included, simplified within `-tolerance` pixels, with an optional quarter-circle `-bevel` that shrinks where the outline is too thin for it. Its texture has the sprite's colours bled a few pixels outward, so the simplified edge and the bevel never show the background.
+- A pixel is `-pixel-size` metres (a sixteenth by default, Minecraft's), or `-size` sets the image's longer side; the depth is one pixel unless `-depth` is set. `-pivot` puts the centre or bottom of the opaque pixels, or `x,y` fractions of the image, on the origin, and `-axis y` lays the item flat.
+
 ### 2D skeletal rigs
 
 `kiln rig2d` rigs a 2D character for mesh deformation, as Spine's weighted meshes, Godot's Skeleton2D with Polygon2D, Unity's 2D Animation and NSGo Game's skeletal meshes do: a triangle mesh per part traced from its alpha, a bone hierarchy and per-vertex bone weights, written for each engine on one atlas page.
