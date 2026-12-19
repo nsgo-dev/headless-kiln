@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/sewing"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
@@ -42,7 +43,7 @@ import (
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "scene", "material", "animation", "cutscene"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "scene", "material", "animation", "cutscene", "pattern"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -165,6 +166,8 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return BatchFormat()
 	case "strokes":
 		return strokes.Format()
+	case "pattern":
+		return sewing.Format()
 	case "localize":
 		return localize.Format()
 	case "scatter":

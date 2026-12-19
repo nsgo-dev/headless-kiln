@@ -313,3 +313,29 @@ func sortEdges(es []edge) {
 		return cmp.Compare(p.b, q.b)
 	})
 }
+
+// Triangulate is the constrained Delaunay triangulation of pts, in units of which at most maxCoord fit either side of the origin and which it snaps to 1/gridScale, with every segment of cons, pairs of indices into pts, an edge; it is the triangulator for callers outside the package, such as package sewing's pattern panels. Triangles run counter-clockwise in a y-up frame; those touching the bounding super-triangle are dropped and the rest kept whichever side of the constraints they lie on. Two points snapping to one grid step are an error.
+func Triangulate(pts [][2]float64, cons [][2]int) ([][3]int, error) {
+	ip := make([]ipt, len(pts))
+	seen := make(map[ipt]bool, len(pts))
+	for i, p := range pts {
+		if !(math.Abs(p[0]) <= maxCoord && math.Abs(p[1]) <= maxCoord) {
+			return nil, errors.New("rig2d: point outside the triangulator's range")
+		}
+		q := ipt{int64(math.Round(p[0] * gridScale)), int64(math.Round(p[1] * gridScale))}
+		if seen[q] {
+			return nil, errors.New("rig2d: two points snap to one grid step")
+		}
+		seen[q] = true
+		ip[i] = q
+	}
+	es := make([]edge, len(cons))
+	for i, c := range cons {
+		if c[0] < 0 || c[1] < 0 || c[0] >= len(pts) || c[1] >= len(pts) || c[0] == c[1] {
+			return nil, errors.New("rig2d: constraint names no segment")
+		}
+		es[i] = edge{c[0], c[1]}
+	}
+	tris, _, err := triangulate(ip, es)
+	return tris, err
+}

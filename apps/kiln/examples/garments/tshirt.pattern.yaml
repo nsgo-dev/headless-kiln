@@ -1,0 +1,53 @@
+# A T-shirt for Kiln's template body: front, back and two sleeves. Panels are drawn as seen from outside, centimetres, y = 0 on the shoulder line (torso) or at the shoulder joint (sleeves).
+version: 1
+name: tshirt
+fabric: cotton
+panels:
+  - name: front
+    placement: {surface: front}
+    outline:
+      - {at: [-17, -36]}
+      - {at: [17, -36]}
+      - {at: [18.5, -15]}
+      - {at: [20, -2.5]}
+      - {at: [5.5, 1.5], through: [0, -5]}
+      - {at: [-5.5, 1.5]}
+      - {at: [-20, -2.5]}
+      - {at: [-18.5, -15]}
+  - name: back
+    placement: {surface: back}
+    outline:
+      - {at: [-17, -36]}
+      - {at: [17, -36]}
+      - {at: [18.5, -15]}
+      - {at: [20, -2.5]}
+      - {at: [5.5, 1.5], through: [0, -0.5]}
+      - {at: [-5.5, 1.5]}
+      - {at: [-20, -2.5]}
+      - {at: [-18.5, -15]}
+  - name: sleeve-left
+    placement: {surface: left-arm, offset: [0, 1], distance: 1.5}
+    outline: &sleeve
+      - {at: [-12.5, -3], through: [-6.5, -0.3]}
+      - {at: [0, 1], through: [6.5, -0.3]}
+      - {at: [12.5, -3]}
+      - {at: [11, -15]}
+      - {at: [-11, -15]}
+  - name: sleeve-right
+    placement: {surface: right-arm, offset: [0, 1], distance: 1.5}
+    outline: *sleeve
+seams:
+  # side seams, hem to armpit
+  - {a: {panel: front, edges: [1]}, b: {panel: back, edges: [7], reverse: true}}
+  - {a: {panel: front, edges: [7]}, b: {panel: back, edges: [1], reverse: true}}
+  # shoulders
+  - {a: {panel: front, edges: [3]}, b: {panel: back, edges: [5], reverse: true}}
+  - {a: {panel: front, edges: [5]}, b: {panel: back, edges: [3], reverse: true}}
+  # armholes: a left sleeve's right half faces back, a right sleeve's faces front
+  - {a: {panel: front, edges: [2]}, b: {panel: sleeve-left, edges: [0]}}
+  - {a: {panel: back, edges: [6]}, b: {panel: sleeve-left, edges: [1]}}
+  - {a: {panel: front, edges: [6]}, b: {panel: sleeve-right, edges: [1]}}
+  - {a: {panel: back, edges: [2]}, b: {panel: sleeve-right, edges: [0]}}
+  # underarm seams
+  - {a: {panel: sleeve-left, edges: [2]}, b: {panel: sleeve-left, edges: [4], reverse: true}}
+  - {a: {panel: sleeve-right, edges: [2]}, b: {panel: sleeve-right, edges: [4], reverse: true}}

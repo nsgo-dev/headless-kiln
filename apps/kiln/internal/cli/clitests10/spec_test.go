@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/sewing"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
@@ -72,6 +73,10 @@ var kilnFormats = []struct {
 			return []diag.Diagnostic{{Severity: diag.Error, File: f, Message: err.Error()}}
 		}
 		return nil
+	}},
+	{"pattern", ".pattern.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := sewing.Parse(d)
+		return errDiag(f, err)
 	}},
 	{"strokes", ".strokes.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := strokes.Parse(f, d); return ds }},
 	{"localize", ".localize.yaml", func(f string, d []byte) []diag.Diagnostic { _, err := localize.ParseRecipe(d); return errDiag(f, err) }},
@@ -429,7 +434,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "pattern":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
