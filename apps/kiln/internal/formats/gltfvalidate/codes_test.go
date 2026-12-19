@@ -350,7 +350,7 @@ func codeCases() []codeCase {
 			textured(f, pngBytes(2, 2))
 			f.at("materials", 0)["pbrMetallicRoughness"].(M)["baseColorTexture"].(M)["texCoord"] = 2
 		})},
-		{code: "MESH_PRIMITIVE_UNEQUAL_ACCESSOR_COUNT", build: mutate(func(f *fixture) { f.attrs()["NORMAL"] = f.vec3(1, 0, 0, 0, 1, 0) })},
+		{code: "MESH_PRIMITIVE_UNEQUAL_ACCESSOR_COUNT", build: mutate(func(f *fixture) { f.attrs()["NORMAL"] = f.vec3(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0) })},
 		{code: "NODE_LOOP", build: mutate(func(f *fixture) {
 			f.at("nodes", 0)["children"] = A{1}
 			f.push("nodes", M{"children": A{0}})

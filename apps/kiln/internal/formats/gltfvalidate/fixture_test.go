@@ -5,7 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
-	"image"
+	stdimage "image"
 	"image/color"
 	"image/png"
 	"math"
@@ -134,7 +134,7 @@ func animated(f *fixture, times ...float32) *fixture {
 }
 
 func pngBytes(w, h int) []byte {
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	img := stdimage.NewNRGBA(stdimage.Rect(0, 0, w, h))
 	for i := range img.Pix {
 		img.Pix[i] = 0xFF
 	}
