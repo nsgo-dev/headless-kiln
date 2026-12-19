@@ -49,7 +49,7 @@ kiln texsynth -mode stochastic -in rocks_tile.png -companion normal=rocks_tile_n
 - 默认开启的 `-decorrelate` 会像论文那样沿每张贴图的主颜色轴重映射，这样各通道独立混合时不会产生贴图中从未有过的颜色。
 - 以线性数据而非 sRGB 导入 T 和查找表：T 使用重复寻址并生成 mipmap，查找表不生成 mipmap。着色器会在查找之后解码 sRGB 基础贴图（`-srgb`）。
 - 查找表没有像 Deliot 和 Heitz 那样按 mip 级别预滤波，所以远处贴图的对比度会向其中位颜色偏移。
-- NSGo Game 以每通道 8 位上传贴图，所以即使来自 16 位 PNG，T 在那里也只有 256 级。
+- NSGo Game 以每通道 8 位上传贴图，所以即使来自 16 位 PNG，T 在那里也只有 256 级（[nsgo-game#4118](https://github.com/nsgo-dev/nsgo-game/issues/4118)）。
 - 忽略 alpha 通道。
 
 Kiln 的测试用 NSGo Game 编译 WGSL 着色器，并在安装了 glslang 时用它的 GLSL 和 HLSL 前端编译 GLSL、Godot 和 HLSL 代码；CI 中不会由 Unity、Unreal 和 Godot 本身编译它们。
