@@ -132,6 +132,10 @@ func ConvertVox(data []byte, opts VoxOptions) ([]byte, VoxReport, error) {
 //
 // Palette indices without a MATL chunk, or with _type _diffuse, share one rough material that takes its colours from vertex colours or the palette texture (opts.Colors); every other index gets its own material from MATL: _metal sets metallic, _rough roughness, glass transmission (_trans) and the index of refraction (1 + _ior), and _emit an emissive colour of the voxel's colour times _emit × (1 + _flux).
 func ReadVox(data []byte, opts VoxOptions) (*scenemodel.Built, VoxReport, error) {
+	return readVox(data, opts, nil)
+}
+
+func readVox(data []byte, opts VoxOptions, onPlace func(f *voxFile, m *voxModel, world VoxAffine)) (*scenemodel.Built, VoxReport, error) {
 	var rep VoxReport
 	opts, err := opts.WithDefaults()
 	if err != nil {
@@ -143,6 +147,9 @@ func ReadVox(data []byte, opts VoxOptions) (*scenemodel.Built, VoxReport, error)
 	}
 	rep.Version, rep.Models, rep.DefaultPalette = f.version, len(f.models), f.defaultPalette
 	v := newVoxBuilder(f, opts, &rep)
+	if onPlace != nil {
+		v.onPlace = func(m *voxModel, world VoxAffine) { onPlace(f, m, world) }
+	}
 	if len(f.nodes) == 0 {
 		for i := range f.models {
 			v.Place(v.root, fmt.Sprintf("model_%d", i), int32(i), voxIdentity(), false)
@@ -235,6 +242,8 @@ type voxBuilder struct {
 	// lo and hi bound the placed voxels in MagicaVoxel's world axes, in voxels.
 	lo, hi [3]float64
 	placed bool
+	// onPlace, when set, receives each placed model with its true world transform, for ReadVoxGrid.
+	onPlace func(m *voxModel, world VoxAffine)
 }
 
 func newVoxBuilder(f *voxFile, opts VoxOptions, rep *VoxReport) *voxBuilder {
@@ -396,6 +405,9 @@ func (v *voxBuilder) Place(node *scene3d.Node, name string, mid int32, world Vox
 	m := &v.f.models[mid]
 	if m.voxels == 0 {
 		return
+	}
+	if v.onPlace != nil {
+		v.onPlace(m, world)
 	}
 	key := voxMeshKey{mid, mirror}
 	parts, ok := v.meshes[key]
