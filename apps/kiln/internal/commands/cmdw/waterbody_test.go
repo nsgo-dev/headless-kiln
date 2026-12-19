@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestWaterbodyCLIAllTypesAndFlowmap(t *testing.T) {
@@ -98,7 +100,7 @@ func TestWaterbodyCLIAllTypesAndFlowmap(t *testing.T) {
 			if doc.Stats.Type != tc.wantType || doc.Stats.Parts != tc.wantParts {
 				t.Fatalf("unexpected stats: type=%q parts=%d (want %q, %d)", doc.Stats.Type, doc.Stats.Parts, tc.wantType, tc.wantParts)
 			}
-			if !doc.Stats.HasTangents || !doc.Stats.HasVertexColors || !doc.Stats.HasFlowUV1 {
+			if !doc.Stats.HasTangents || doc.Stats.HasVertexColors || doc.Stats.MaskAttribute != scenewaterbody.WaterMaskAttribute || !doc.Stats.HasFlowUV1 {
 				t.Fatalf("missing vertex shader data flags: %+v", doc.Stats)
 			}
 			if doc.Bytes <= 0 {
@@ -111,6 +113,9 @@ func TestWaterbodyCLIAllTypesAndFlowmap(t *testing.T) {
 			}
 			if len(glbData) < 12 || string(glbData[:4]) != "glTF" {
 				t.Fatalf("output is not a valid GLB")
+			}
+			if !bytes.Contains(glbData, []byte(`"`+scenewaterbody.WaterMaskAttribute+`"`)) || bytes.Contains(glbData, []byte(`"COLOR_0"`)) {
+				t.Fatalf("%s must carry %s and no COLOR_0", doc.File, scenewaterbody.WaterMaskAttribute)
 			}
 
 			if tc.checkFlow {

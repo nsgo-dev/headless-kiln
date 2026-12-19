@@ -2586,6 +2586,12 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 
 `kiln material -export godot,unity-urp,unreal -toon model.glb` writes each glTF material as a material of these shaders, with its base colour, base colour texture and alpha cutoff, and the bands, edge, specular, rim and outline of a toon look in its extras (as `kiln mesh -toon` writes them). `-toon-pack dir` takes the ramp, rim LUT and parameters from a pack, otherwise the default pack's are used. All materials share one ramp, so a look's own shadow colour is not drawn, and blended or double-sided materials come out opaque and one-sided; the notes list each case.
 
+### Shader masks in engines
+
+glTF viewers and engines multiply `COLOR_0` into the base colour, so generators that bake a mask for a game shader write it to an underscore-prefixed four-float vertex attribute instead, which loaders that do not know it ignore; `-json` names it in `stats.maskAttribute`.
+
+- `kiln waterbody` writes `_WATER_MASK` on every part: R foam, G depth from 0 shallow to 1 deep, B flow speed and A edge fade on the water, and R 0, G depth below the surface, B wetness and A 1 on the riverbed or basin. The flow direction stays in `TEXCOORD_1`.
+
 ### Pivot Painter textures
 
 `kiln foliage tree.glb -pivot-painter` writes Unreal Pivot Painter 2 data so a wind shader can bend a tree hierarchy by hierarchy: `tree-foliage-pivot-pos.exr`, `tree-foliage-xvector.exr` and, in the `.glb`, each vertex's element in `TEXCOORD_1` (Unreal's UV1). It needs a `.glb` output and replaces `-bake-pivot`, which uses the same channel.
