@@ -1,0 +1,16 @@
+type: material
+version: 1
+name: SakuraAnimeOverlay
+shading: toon
+toon:
+  bands: 2
+  threshold: 0.25
+  smoothness: 0.12
+  shadowColor: '#be9fc8'
+  shadowColorKeyOnly: true
+  rim: 0.20
+  specularStrands: true
+outline:
+  color: '#523452'
+  space: screen
+  width: 1.6

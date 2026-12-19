@@ -1,0 +1,116 @@
+# Sakura Maiden — 2-tier hollow gold diamond link pendant + purple silk tassel (matching refs/accessories.png).
+# Local origin [0, 0, 0] is the top suspension loop, hanging straight down along -Y.
+version: 1
+name: diamond_pendant
+units: mm
+
+materials:
+  gold:
+    color: '#dec0a8'
+    roughness: 0.24
+    metallic: 0.86
+  gold_dark:
+    color: '#a88474'
+    roughness: 0.34
+    metallic: 0.82
+  amethyst:
+    color: '#8f62c8'
+    roughness: 0.14
+    clearcoat: 0.9
+  tassel_purple:
+    color: '#7f67ab'
+    roughness: 0.52
+  tassel_lilac:
+    color: '#9e88c6'
+    roughness: 0.50
+
+parts:
+  # Top suspension ring
+  - name: top_ring
+    material: gold
+    primitive: torus
+    majorRadius: 5
+    minorRadius: 1.6
+    majorSegments: 16
+    minorSegments: 8
+    rotDeg: [90, 0, 0]
+    move: [0, -4, 0]
+
+  # Upper smaller open gold diamond link (Y = -8..-46 mm)
+  - name: upper_diamond
+    material: gold
+    primitive: extrude2d
+    profile: [[0, 19], [14, 0], [0, -19], [-14, 0]]
+    holes: [[[0, 11], [7, 0], [0, -11], [-7, 0]]]
+    height: 4.5
+    ops:
+      - {op: bevel, edges: sharp, width: 0.9, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, -27, 0]
+
+  # Main larger open gold diamond frame with central purple star gem (Y = -44..-108 mm)
+  - name: main_diamond
+    material: gold
+    primitive: extrude2d
+    profile: [[0, 32], [25, 0], [0, -32], [-25, 0]]
+    holes: [[[0, 20], [14, 0], [0, -20], [-14, 0]]]
+    height: 5.5
+    ops:
+      - {op: bevel, edges: sharp, width: 1.1, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, -76, 0]
+  - name: main_diamond_gem
+    material: amethyst
+    primitive: loft
+    sections:
+      - [[0, 12, -3.5], [8.5, 0, -3.5], [0, -12, -3.5], [-8.5, 0, -3.5]]
+      - [[0, 12, 3.5], [8.5, 0, 3.5], [0, -12, 3.5], [-8.5, 0, 3.5]]
+      - [[0, 0.5, 6.5], [0.5, 0, 6.5], [0, -0.5, 6.5], [-0.5, 0, 6.5]]
+    move: [0, -76, 0]
+
+  # Lower connector bead & gold tassel bell cap (Y = -108..-134 mm)
+  - name: link_bead
+    material: gold
+    primitive: sphere
+    radius: 5.5
+    segments: 14
+    rings: 10
+    move: [0, -113, 0]
+  - name: tassel_cap
+    material: gold_dark
+    primitive: revolve
+    segments: 20
+    profile:
+      - [0, 0]
+      - [5.5, -2]
+      - [9.5, -10]
+      - [11.0, -18]
+      - [0, -18]
+    move: [0, -117, 0]
+
+  # Flared fluted purple silk tassel (Y = -134..-225 mm)
+  - name: tassel_body
+    material: tassel_purple
+    primitive: revolve
+    segments: 24
+    profile:
+      - [0, 0]
+      - [8.5, 0]
+      - [10.5, -24]
+      - [13.5, -62]
+      - [15.5, -88]
+      - [13.5, -92]
+      - [0, -92]
+    move: [0, -134, 0]
+  - name: tassel_highlight_strands
+    material: tassel_lilac
+    primitive: cylinder
+    radius: 2.2
+    height: 86
+    segments: 8
+    move: [11.5, -178, 0]
+    pattern:
+      kind: radial
+      count: 6
+      axis: y
+      center: [0, -178, 0]

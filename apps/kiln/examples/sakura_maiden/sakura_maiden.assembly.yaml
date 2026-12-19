@@ -1,0 +1,95 @@
+# Sakura Maiden — Hybrid organic sculpt (dedicated high-res head + S-wave hair + body/garments) + CAD jewelry/blossoms assembly.
+# Build with: kiln assemble sakura_maiden.assembly.yaml -o build/sakura_maiden.glb
+version: 1
+name: sakura_maiden
+
+parts:
+  # Dedicated high-density head & anime face ONLY (own 2048px atlas @ ~5500 px/m -> vector-sharp eyes & brows!)
+  - id: head
+    sculpt: sakura_head.sculpt.yaml
+    build:
+      targetTris: 36000
+      colorTexture: "2048"
+      aoMap: "2048"
+      ormMap: "off"
+
+  # Lush 16-strand curling S-wave sakura hair, airy bangs, ahoge, back bow & temple ribbons
+  - id: hair
+    sculpt: sakura_hair.sculpt.yaml
+    build:
+      targetTris: 96000
+      colorTexture: "2048"
+      aoMap: "2048"
+      ormMap: "off"
+
+  # Sculpted body, delicate hands, bodice, sleek furisode sleeves, draped overskirt, 3-tier swallowtails, ribbons & sandals
+  - id: body
+    sculpt: sakura_body.sculpt.yaml
+    build:
+      targetTris: 175000
+      colorTexture: "4096"
+      aoMap: "4096"
+      ormMap: "off"
+
+  # Ornate diamond amethyst chest brooch + halter neck jewel (front center)
+  - id: chest_brooch
+    cad: cad/chest_brooch.cad.yaml
+    pos: [0.0, 1.286, 0.106]
+    rot: [-0.14, 0.0, 0.0]
+    scale: [1.10, 1.10, 1.10]
+
+  # Right-temple white sakura blossom cluster + gold leaves (-X, viewer's left in front view)
+  - id: hair_flower
+    cad: cad/hair_flower.cad.yaml
+    pos: [-0.094, 1.608, 0.036]
+    rot: [0.08, -0.52, 0.14]
+    scale: [1.15, 1.15, 1.15]
+
+  # Shoulder white blossoms + gold leaves seated cleanly over both dark-indigo shoulder bows (symmetric)
+  - id: shoulder_flower_l
+    cad: cad/ornament_flower.cad.yaml
+    pos: [0.156, 1.294, 0.036]
+    rot: [0.06, 0.45, -0.18]
+    scale: [0.92, 0.92, 0.92]
+  - id: shoulder_flower_r
+    cad: cad/ornament_flower.cad.yaml
+    pos: [-0.156, 1.294, 0.036]
+    rot: [0.06, -0.45, 0.18]
+    scale: [0.92, 0.92, 0.92]
+
+  # Right-thigh garter white blossom (-X, cleanly unobstructed below overskirt hem)
+  - id: garter_flower
+    cad: cad/ornament_flower.cad.yaml
+    pos: [-0.088, 0.808, 0.030]
+    rot: [0.06, -0.68, 0.10]
+    scale: [0.78, 0.78, 0.78]
+
+  # Twin 2-tier hollow gold diamond pendants + purple tassels hanging from lowest outer swallowtail tips
+  - id: pendant_skirt_l
+    cad: cad/diamond_pendant.cad.yaml
+    pos: [0.312, 0.362, -0.272]
+    rot: [0.0, 0.20, 0.0]
+  - id: pendant_skirt_r
+    cad: cad/diamond_pendant.cad.yaml
+    pos: [-0.312, 0.362, -0.272]
+    rot: [0.0, -0.20, 0.0]
+
+  # Secondary hanging gold diamond tassels along inner skirt sides
+  - id: pendant_inner_l
+    cad: cad/diamond_pendant.cad.yaml
+    pos: [0.202, 0.545, -0.178]
+    rot: [0.0, 0.15, 0.0]
+    scale: [0.76, 0.86, 0.76]
+  - id: pendant_inner_r
+    cad: cad/diamond_pendant.cad.yaml
+    pos: [-0.202, 0.545, -0.178]
+    rot: [0.0, -0.15, 0.0]
+    scale: [0.76, 0.86, 0.76]
+
+  # Delicate hanging gold diamond earrings on both ears
+  - id: earring_l
+    cad: cad/heel_hardware.cad.yaml
+    pos: [0.078, 1.500, -0.002]
+  - id: earring_r
+    cad: cad/heel_hardware.cad.yaml
+    pos: [-0.078, 1.500, -0.002]

@@ -1,0 +1,173 @@
+# Sakura Maiden — Ornate chest brooch + upper halter neck jewel (matching refs/chest.png).
+# Local origin [0, 0, 0] is the center of the chest brooch, facing +Z.
+version: 1
+name: chest_brooch
+units: mm
+
+materials:
+  gold:
+    color: '#dec0a8'
+    roughness: 0.24
+    metallic: 0.86
+  gold_dark:
+    color: '#a88474'
+    roughness: 0.36
+    metallic: 0.80
+  amethyst:
+    color: '#9c6ed6'
+    roughness: 0.14
+    metallic: 0.08
+    clearcoat: 0.9
+    clearcoatRoughness: 0.08
+  amethyst_bright:
+    color: '#c99ef5'
+    roughness: 0.10
+    metallic: 0.05
+    emissive: '#7a4ab8'
+    emissiveIntensity: 0.18
+  petal_white:
+    color: '#f2ebf8'
+    roughness: 0.42
+  petal_lavender:
+    color: '#c8b8e2'
+    roughness: 0.44
+
+parts:
+  # --- 1. MAIN CHEST BROOCH (centered at [0, 0, 0], facing +Z) ---
+  # Faceted central diamond amethyst crystal (loft from back base -> faceted mid belt -> front apex)
+  - name: center_gem
+    material: amethyst
+    primitive: loft
+    closed: false
+    sections:
+      - [[0, 18, 0], [10, 0, 0], [0, -18, 0], [-10, 0, 0]]
+      - [[0, 20, 4], [11.5, 0, 4], [0, -20, 4], [-11.5, 0, 4]]
+      - [[0, 12, 10], [6.5, 0, 10], [0, -12, 10], [-6.5, 0, 10]]
+      - [[0, 0.5, 13.5], [0.5, 0, 13.5], [0, -0.5, 13.5], [-0.5, 0, 13.5]]
+
+  # Inner bright facet highlight on the central crystal
+  - name: center_gem_core
+    material: amethyst_bright
+    primitive: loft
+    sections:
+      - [[0, 10, 8], [5.5, 0, 8], [0, -10, 8], [-5.5, 0, 8]]
+      - [[0, 0.4, 14.2], [0.4, 0, 14.2], [0, -0.4, 14.2], [-0.4, 0, 14.2]]
+
+  # Gold diamond bezel surrounding central crystal
+  - name: center_bezel
+    material: gold
+    primitive: extrude2d
+    profile: [[0, 24], [15, 0], [0, -24], [-15, 0]]
+    holes: [[[0, 17], [9.5, 0], [0, -17], [-9.5, 0]]]
+    height: 7
+    ops:
+      - {op: bevel, edges: sharp, width: 1.2, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 2]
+
+  # 4-way pointed lotus gold backing petals (left, right, top, bottom — proud of bust!)
+  - name: gold_wing_l
+    material: gold
+    primitive: extrude2d
+    profile: [[6, 0], [22, 11], [34, 0], [22, -11]]
+    height: 4.5
+    ops:
+      - {op: bevel, edges: sharp, width: 1.0, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 3.5]
+  - name: gold_wing_r
+    material: gold
+    primitive: extrude2d
+    profile: [[-6, 0], [-22, -11], [-34, 0], [-22, 11]]
+    height: 4.5
+    ops:
+      - {op: bevel, edges: sharp, width: 1.0, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 3.5]
+  - name: petal_inlay_l
+    material: petal_lavender
+    primitive: extrude2d
+    profile: [[11, 0], [21, 7], [28, 0], [21, -7]]
+    height: 4.0
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 5.5]
+  - name: petal_inlay_r
+    material: petal_lavender
+    primitive: extrude2d
+    profile: [[-11, 0], [-21, -7], [-28, 0], [-21, 7]]
+    height: 4.0
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 5.5]
+
+  # Upper lotus crown gold crest
+  - name: upper_crest
+    material: gold
+    primitive: extrude2d
+    profile: [[0, 36], [11, 18], [0, 10], [-11, 18]]
+    height: 5.0
+    ops:
+      - {op: bevel, edges: sharp, width: 1.0, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 3.5]
+
+  # Lower ornate V-shaped gold filigree frame dipping down center chest (matching refs/chest.png)
+  - name: lower_frame
+    material: gold
+    primitive: extrude2d
+    profile: [[-16, -12], [16, -12], [24, -46], [0, -68], [-24, -46]]
+    holes: [[[-10, -18], [10, -18], [16, -44], [0, -58], [-16, -44]]]
+    height: 4.5
+    ops:
+      - {op: bevel, edges: sharp, width: 0.9, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, -1]
+
+  # Secondary dark-violet teardrop jewel inside lower filigree frame
+  - name: lower_gem
+    material: amethyst
+    primitive: loft
+    sections:
+      - [[0, -24, 0], [7, -38, 0], [0, -52, 0], [-7, -38, 0]]
+      - [[0, -28, 6], [4.5, -38, 6], [0, -48, 6], [-4.5, -38, 6]]
+      - [[0, -37.5, 8.5], [0.5, -38, 8.5], [0, -38.5, 8.5], [-0.5, -38, 8.5]]
+  - name: lower_gem_cap
+    material: gold_dark
+    primitive: sphere
+    radius: 3.5
+    segments: 12
+    rings: 8
+    move: [0, -54, 2]
+
+  # --- 2. UPPER HALTER NECK JEWEL (seated on front collar at +115 mm Y, -48 mm Z) ---
+  - name: neck_frame
+    material: gold
+    primitive: extrude2d
+    profile: [[0, 22], [13, 0], [0, -22], [-13, 0]]
+    holes: [[[0, 14], [7.5, 0], [0, -14], [-7.5, 0]]]
+    height: 4.5
+    ops:
+      - {op: bevel, edges: sharp, width: 0.9, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 118, -55]
+  - name: neck_gem
+    material: amethyst_bright
+    primitive: loft
+    sections:
+      - [[0, 13, 0], [7.5, 0, 0], [0, -13, 0], [-7.5, 0, 0]]
+      - [[0, 7, 5], [4, 0, 5], [0, -7, 5], [-4, 0, 5]]
+      - [[0, 0.4, 7.5], [0.4, 0, 7.5], [0, -0.4, 7.5], [-0.4, 0, 7.5]]
+    move: [0, 118, -55]
+  - name: neck_stud_l
+    material: gold
+    primitive: sphere
+    radius: 2.8
+    segments: 10
+    rings: 8
+    move: [13, 118, -53]
+  - name: neck_stud_r
+    material: gold
+    primitive: sphere
+    radius: 2.8
+    segments: 10
+    rings: 8
+    move: [-13, 118, -53]

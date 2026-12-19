@@ -1,0 +1,57 @@
+# Sakura Maiden — Delicate hanging gold diamond earrings (matching refs/face_front.png).
+# Local origin [0, 0, 0] is the earlobe hook point, hanging straight down along -Y.
+version: 1
+name: heel_hardware
+units: mm
+
+materials:
+  gold:
+    color: '#dec0a8'
+    roughness: 0.22
+    metallic: 0.88
+  amethyst:
+    color: '#9c6ed6'
+    roughness: 0.14
+    clearcoat: 0.9
+
+parts:
+  # Upper gold ear stud & chain drop
+  - name: ear_stud
+    material: gold
+    primitive: sphere
+    radius: 2.2
+    segments: 10
+    rings: 8
+    move: [0, 0, 0]
+  - name: ear_chain
+    material: gold
+    primitive: cylinder
+    radius: 0.9
+    height: 11
+    segments: 8
+    move: [0, -6, 0]
+  # Delicate hollow gold diamond earring drop (matching refs/face_front.png)
+  - name: ear_diamond
+    material: gold
+    primitive: extrude2d
+    profile: [[0, 12], [6.5, 0], [0, -12], [-6.5, 0]]
+    holes: [[[0, 7], [3.5, 0], [0, -7], [-3.5, 0]]]
+    height: 2.4
+    ops:
+      - {op: bevel, edges: sharp, width: 0.5, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, -23, 0]
+  - name: ear_gem
+    material: amethyst
+    primitive: sphere
+    radius: 2.4
+    segments: 10
+    rings: 8
+    move: [0, -23, 0]
+  - name: ear_tip_pearl
+    material: gold
+    primitive: sphere
+    radius: 1.8
+    segments: 10
+    rings: 8
+    move: [0, -37, 0]

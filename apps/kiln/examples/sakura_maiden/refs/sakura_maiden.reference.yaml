@@ -1,0 +1,26 @@
+# Orthographic turnaround reference for Sakura Maiden (1.68 m crown-to-sole, +Y up, +Z front).
+# front.png, side.png and back.png are 540x1024, vertically aligned with crown at y=48 and shoe sole at y=1000 (952 px = 1.68 m).
+# In Kiln's camera basis, view: right has image-right = -Z so the character faces left, matching side.png.
+version: 1
+views:
+  - view: front
+    image: front.png
+    metresPerPixel: 0.0017647
+    anchor:
+      pixel: [270, 1000]
+      point: [0, 0, 0]
+    background: '#f6f3fc'
+  - view: right
+    image: side.png
+    metresPerPixel: 0.0017647
+    anchor:
+      pixel: [270, 1000]
+      point: [0, 0, 0]
+    background: '#f6f3fc'
+  - view: back
+    image: back.png
+    metresPerPixel: 0.0017647
+    anchor:
+      pixel: [270, 1000]
+      point: [0, 0, 0]
+    background: '#f6f3fc'
