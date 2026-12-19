@@ -1657,6 +1657,8 @@ kiln meshboundsfix [flags] <input.glb>
 | `-o path` |  | output GLB path (required unless -check-only) |
 | `-out-dir directory` |  | with -engine: directory for the engine files (default the directory of -o); a Godot .import always sits beside the model |
 | `-pad metres` |  | symmetric world-space padding in metres (>= 0) added to POSITION bounds for frustum-culling safety; with -anim it pads the animated bounds instead and POSITION bounds stay exact |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage file |
 
 ## kiln meshexplode
 
