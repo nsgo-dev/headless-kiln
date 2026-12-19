@@ -4548,6 +4548,25 @@ kiln acoustics [flags] <level.scene.yaml|model.glb>
 | `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
 | `-out-dir directory` | `out` | output directory for \<level>.acoustics.json, the acoustic mesh \<level>.acoustics.glb, the debug model \<level>.acoustics-debug.glb and the engine files |
 
+## kiln soundscape
+
+Place a level's ambient sound emitters: a looping bed per acoustic room sized to the room, and point emitters on water, fire, lamps, machinery and foliage found by object name, material and surface type, held apart by a minimum spacing.
+
+```sh
+kiln soundscape [flags] <level.scene.yaml|model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cell-size metres` | `0.5` | voxel edge in metres the rooms are found at, as in kiln acoustics |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-portal-width metres` | `4` | widest doorway in metres; a wider opening joins two spaces into one room |
+| `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
+| `-print-rules` |  | print the built-in rules as YAML and exit |
+| `-rules file` |  | rules YAML file mapping object name globs, material name globs and surface types to sounds with their falloff, volume and spacing, and room sizes to beds, in place of the built-in rules -print-rules prints |
+| `-write-scene` |  | add the emitters to the scene as NSGo Game sound emitters under one object tagged kiln-soundscape, replacing the ones an earlier run added |
+
 ## kiln camp
 
 Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles.
