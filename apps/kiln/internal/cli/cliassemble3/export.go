@@ -122,8 +122,8 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			return cliassemble2.RunExportLevel(a, level, set, args[0], asJSON)
 		}
-		if set["out-dir"] || set["instance-threshold"] {
-			return clicore.Usagef("-out-dir and -instance-threshold need -level")
+		if set["out-dir"] || set["instance-threshold"] || set["unitypackage"] || set["unity-root"] {
+			return clicore.Usagef("-out-dir, -instance-threshold, -unitypackage and -unity-root need -level")
 		}
 		if clipMode != "keep" && clipMode != "drop" {
 			return clicore.Usagef("-model-clips must be keep or drop, got %q", clipMode)

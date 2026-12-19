@@ -29,6 +29,8 @@ type MaterialResult struct {
 type MaterialExportResult struct {
 	clicore.JSONResult
 	*authornormal.MaterialExportReport
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func BuildMaterialStageYAML(shape, relMat string) string {

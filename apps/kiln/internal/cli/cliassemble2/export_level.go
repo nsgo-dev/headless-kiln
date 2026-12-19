@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -24,13 +25,13 @@ import (
 func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scenePath string, asJSON bool) error {
 	var other []string
 	for name := range set {
-		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "json"}, name) {
+		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "unitypackage", "unity-root", "json"}, name) {
 			other = append(other, "-"+name)
 		}
 	}
 	if len(other) > 0 {
 		sort.Strings(other)
-		return clicore.Usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers and -json, not %s", strings.Join(other, ", "))
+		return clicore.Usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers, -unitypackage, -unity-root and -json, not %s", strings.Join(other, ", "))
 	}
 	var engines []string
 	for _, e := range clicore.SplitClipList(l.Engines) {
@@ -55,6 +56,21 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 	for _, p := range usdLayers {
 		if !slices.Contains(authormeshislands.LevelUSDLayers, p) {
 			return clicore.Usagef("-usd-layers %q: want %s", p, strings.Join(authormeshislands.LevelUSDLayers, ", "))
+		}
+	}
+	unityRoot := l.UnityRoot
+	if l.UnityPackage == "" && set["unity-root"] {
+		return clicore.Usagef("-unity-root needs -unitypackage")
+	}
+	if l.UnityPackage != "" {
+		if !slices.Contains(engines, "unity") {
+			return clicore.Usagef("-unitypackage needs -level unity")
+		}
+		if unityRoot == "" {
+			unityRoot = "Assets/Kiln/" + clicore.SceneBase(scenePath)
+		}
+		if err := unitypackage.CheckRoot(unityRoot); err != nil {
+			return clicore.Usagef("-unity-root: %v", err)
 		}
 	}
 	if l.Threshold < 0 {
@@ -129,6 +145,22 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 		}
 	}
 	doc.LevelReport = rep
+	if l.UnityPackage != "" {
+		// The package holds what a Unity project needs of the level: the prototypes, the Unity placement file and editor script, and the import settings of the rigged prototypes.
+		files := []string{}
+		for _, p := range rep.Prototypes {
+			files = append(files, p.File)
+		}
+		for _, e := range rep.Engines {
+			if e.Engine == "unity" {
+				files = append(files, e.Files...)
+			}
+		}
+		if err := unitypackage.Pack(l.UnityPackage, dir, unityRoot, files); err != nil {
+			return fmt.Errorf("export -level: %w", err)
+		}
+		doc.UnityPackage = l.UnityPackage
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s: %d prototype(s), %d instance(s), %d node(s)\n", dir, len(rep.Prototypes), rep.Instances, rep.Nodes)
 		for _, p := range rep.Prototypes {
@@ -145,6 +177,9 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 			for _, n := range e.Notes {
 				fmt.Fprintf(a.Stdout, "  note: %s\n", n)
 			}
+		}
+		if doc.UnityPackage != "" {
+			fmt.Fprintf(a.Stdout, "unitypackage: %s\n", doc.UnityPackage)
 		}
 	}
 	return a.Finish(asJSON, &doc, &doc.JSONResult)

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -67,6 +68,8 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		outDir       string
 		mtlxShader   string
 		shadingMap   string
+		unityPkg     string
+		unityRoot    string
 	)
 	clicore.AddDeviceFlag(fs, &device)
 	fs.Var(&sz, "size", "output preview size `WxH`")
@@ -93,12 +96,14 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(authornormal.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export: textures/, one directory per engine and materials.json (default out/<model>-materials)")
 	fs.StringVar(&shadingMap, "shading-map", "", "-export: character shading roles by material name, `glob=role` pairs such as 'Body*=skin,Eye*=eye,Lash*=hair,Teeth=none' (roles skin, eye, hair or none; ahead of extras.kiln_shading and the roles names imply)")
+	fs.StringVar(&unityPkg, "unitypackage", "", "-export unity-urp or unity-hdrp: also pack the Unity materials and the textures they sample, each with its .meta, into this .unitypackage `file`")
+	fs.StringVar(&unityRoot, "unity-root", "", "-unitypackage: project `folder` the assets go in, keeping their textures/ and unity-* subfolders (default Assets/Kiln/<model>)")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if set["export"] || set["out-dir"] || set["mtlx-shader"] || set["shading-map"] {
-			return runMaterialExport(a, set, exportStr, outDir, mtlxShader, shadingMap, asJSON, args)
+		if set["export"] || set["out-dir"] || set["mtlx-shader"] || set["shading-map"] || set["unitypackage"] || set["unity-root"] {
+			return runMaterialExport(a, set, materialExportFlags{exportStr, outDir, mtlxShader, shadingMap, unityPkg, unityRoot}, asJSON, args)
 		}
 		if presetStr != "" {
 			if len(args) != 0 {
@@ -376,19 +381,24 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	}
 }
 
+// materialExportFlags are the flags of material -export.
+type materialExportFlags struct {
+	export, outDir, mtlxShader, shadingMap, unityPackage, unityRoot string
+}
+
 // runMaterialExport is material -export: it writes the materials of one .glb as engine-native assets.
-func runMaterialExport(a *cliassemble2.App, set map[string]bool, exportStr, outDir, mtlxShader, shadingMapStr string, asJSON bool, args []string) error {
+func runMaterialExport(a *cliassemble2.App, set map[string]bool, f materialExportFlags, asJSON bool, args []string) error {
+	exportStr, outDir, mtlxShader, shadingMapStr := f.export, f.outDir, f.mtlxShader, f.shadingMap
 	if exportStr == "" {
-		if set["out-dir"] {
-			return clicore.Usagef("-out-dir needs -export")
-		}
-		if set["shading-map"] {
-			return clicore.Usagef("-shading-map needs -export")
+		for _, name := range []string{"out-dir", "shading-map", "unitypackage", "unity-root"} {
+			if set[name] {
+				return clicore.Usagef("-%s needs -export", name)
+			}
 		}
 		return clicore.Usagef("-mtlx-shader needs -export mtlx")
 	}
 	for name := range set {
-		if name != "export" && name != "out-dir" && name != "mtlx-shader" && name != "shading-map" && name != "json" {
+		if !slices.Contains([]string{"export", "out-dir", "mtlx-shader", "shading-map", "unitypackage", "unity-root", "json"}, name) {
 			return clicore.Usagef("-%s does not apply to -export", name)
 		}
 	}
@@ -414,8 +424,24 @@ func runMaterialExport(a *cliassemble2.App, set map[string]bool, exportStr, outD
 	if set["mtlx-shader"] && !slices.Contains(targets, authornormal.MatExportMtlx) {
 		return clicore.Usagef("-mtlx-shader needs mtlx among the -export targets")
 	}
+	modelName := clicore.SanitizeFilePart(strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0])))
 	if outDir == "" {
-		outDir = filepath.Join("out", clicore.SanitizeFilePart(strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0])))+"-materials")
+		outDir = filepath.Join("out", modelName+"-materials")
+	}
+	unityRoot := f.unityRoot
+	if f.unityPackage == "" && set["unity-root"] {
+		return clicore.Usagef("-unity-root needs -unitypackage")
+	}
+	if f.unityPackage != "" {
+		if !slices.Contains(targets, authornormal.MatExportUnityURP) && !slices.Contains(targets, authornormal.MatExportUnityHDRP) {
+			return clicore.Usagef("-unitypackage needs unity-urp or unity-hdrp among the -export targets")
+		}
+		if unityRoot == "" {
+			unityRoot = "Assets/Kiln/" + modelName
+		}
+		if err := unitypackage.CheckRoot(unityRoot); err != nil {
+			return clicore.Usagef("-unity-root: %v", err)
+		}
 	}
 	var shadingMap []authornormal.ShadingMapRule
 	if set["shading-map"] {
@@ -429,6 +455,28 @@ func runMaterialExport(a *cliassemble2.App, set map[string]bool, exportStr, outD
 		return err
 	}
 	doc := climesh.MaterialExportResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "material"}, MaterialExportReport: &rep}
+	if f.unityPackage != "" {
+		// The Unity targets' directories, materials and any diffusion profiles, and the textures their materials sample, whose .meta the materials reference by guid.
+		var files []string
+		for _, w := range rep.Written {
+			if strings.HasPrefix(w, authornormal.MatExportUnityURP+"/") || strings.HasPrefix(w, authornormal.MatExportUnityHDRP+"/") {
+				files = append(files, w)
+			}
+		}
+		for _, m := range rep.Materials {
+			for _, as := range m.Assets {
+				if as.Target == authornormal.MatExportUnityURP || as.Target == authornormal.MatExportUnityHDRP {
+					for _, t := range as.Textures {
+						files = append(files, t.File)
+					}
+				}
+			}
+		}
+		if err := unitypackage.Pack(f.unityPackage, outDir, unityRoot, files); err != nil {
+			return fmt.Errorf("material -export: %w", err)
+		}
+		doc.UnityPackage = f.unityPackage
+	}
 	if !asJSON {
 		for _, m := range rep.Materials {
 			for _, as := range m.Assets {
@@ -439,6 +487,9 @@ func runMaterialExport(a *cliassemble2.App, set map[string]bool, exportStr, outD
 			fmt.Fprintf(a.Stdout, "note: %s\n", n)
 		}
 		fmt.Fprintf(a.Stdout, "material export: %d material(s) for %s, wrote %d file(s) to %s\n", len(rep.Materials), strings.Join(rep.Targets, ", "), len(rep.Written), outDir)
+		if doc.UnityPackage != "" {
+			fmt.Fprintf(a.Stdout, "unitypackage: %s\n", doc.UnityPackage)
+		}
 	}
 	return a.Finish(asJSON, &doc, &doc.JSONResult)
 }
