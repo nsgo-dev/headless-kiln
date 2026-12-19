@@ -2513,6 +2513,20 @@ layers:
 - `heightBlend` mixes by height, as `kiln texheightblend` does. `normal: mix` replaces the normals below with the layer's own, which is flat when it has no map; `rnm` lays the layer's normals over them. A layer that sets no height keeps the relief below it.
 - `alphaMode` (`opaque`, `cutout`, `hash` or `blend`), `alphaCutoff` and `doubleSided` are written to the material. `-masks` writes each layer's final mix factor, and `-json` reports each layer's coverage.
 
+### Pseudo-localization
+
+`kiln localize -pseudo` checks a sign or texture's text boxes before anything is translated: it rewrites the source strings into a pseudo locale, writes that locale as a string table beside `localize.json` in the format of the first table (`qps-ploc.csv`, `.po` or `.xlf`), and bakes it with the same overflow and glyph checks as a real locale.
+
+```sh
+kiln localize shop.localize.yaml -o out/loc -pseudo accented
+kiln localize shop.localize.yaml -o out/loc -pseudo rtl -locales en,de -overflow warn
+```
+
+- `accented` (locale `qps-ploc`) swaps letters for accented look-alikes, pads with words and brackets the string, so a clipped label loses a bracket and a font without accents reports `localize-missing-glyph`. Long strings grow by `-pseudo-expand` (0.35); a string of 10 runes or fewer grows three times that, as short labels do in translation.
+- `rtl` (locale `qps-plocm`) also wraps every word in a right-to-left override and starts the string with a right-to-left mark, so the box lays it out right to left, aligned and wrapped as Arabic or Hebrew would be.
+- Printf verbs (`%s`, `%1$d`, `%%`), `{0}`, `{name}` and ICU arguments (the messages inside `plural` and `select` are rewritten, `#` kept), `${name}`, `{{name}}`, markup tags, character references and literal `\n`-style escapes are kept byte for byte.
+- Only the pseudo locale is baked unless `-locales` names others; `-pseudo-from` picks the source locale, by default the first of the tables.
+
 ### Hybrid organic and hard-surface assembly
 
 `kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
