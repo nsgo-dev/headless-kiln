@@ -17,9 +17,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
@@ -35,10 +37,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texgen/l/texl"
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "scene", "material", "animation", "cutscene"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "scene", "material", "animation", "cutscene"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -195,6 +198,24 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return animconstraints.RBFFormat()
 	case "ikchain":
 		return animrootmotion.IKChainFormat()
+	case "drivers":
+		return animrootmotion.DriversFormat()
+	case "matanim":
+		return animrootmotion.MatAnimFormat()
+	case "roadnet":
+		return scenevertex.RoadNetFormat()
+	case "hairguides":
+		return scenescatter.HairGuidesFormat()
+	case "texlayer":
+		return texl.TexLayerFormat()
+	case "surfacetype":
+		return glbrules.SurfaceTypeFormat()
+	case "namelint":
+		return glbrules.NameLintFormat()
+	case "budgetfit":
+		return glbrules.BudgetFitFormat()
+	case "skeleton2d":
+		return rig2d.SkeletonFormat()
 	}
 	return nil, fmt.Errorf("no kiln format %q", name)
 }

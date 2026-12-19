@@ -9,7 +9,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -21,6 +20,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -37,7 +37,6 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
-	"go.yaml.in/yaml/v3"
 )
 
 var BudgetfitCommand = &cliassemble2.Command{
@@ -138,16 +137,7 @@ type budgetfitResult struct {
 }
 
 // budgetfitLimitsDoc is one profile's entry in a -budget file; a field left out keeps the profile's limit.
-type budgetfitLimitsDoc struct {
-	MaxTriangles  *int     `yaml:"maxTriangles"`
-	MaxDrawCalls  *int     `yaml:"maxDrawCalls"`
-	MaxMaterials  *int     `yaml:"maxMaterials"`
-	MaxBones      *int     `yaml:"maxBones"`
-	MaxInfluences *int     `yaml:"maxInfluences"`
-	MaxTextureDim *int     `yaml:"maxTextureDim"`
-	MaxFileMB     *float64 `yaml:"maxFileMB"`
-	MaxVRAMMB     *float64 `yaml:"maxVramMB"`
-}
+type budgetfitLimitsDoc = glbrules.BudgetLimits
 
 func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -257,15 +247,9 @@ func readBudgetFitFile(path string) (map[string]budgetfitLimitsDoc, error) {
 	if err != nil {
 		return nil, err
 	}
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	dec.KnownFields(true)
-	var m map[string]budgetfitLimitsDoc
-	if err := dec.Decode(&m); err != nil && !errors.Is(err, io.EOF) {
+	out, err := glbrules.ParseBudgetFile(raw)
+	if err != nil {
 		return nil, clicore.Usagef("-budget %s: %v", path, err)
-	}
-	out := make(map[string]budgetfitLimitsDoc, len(m))
-	for k, v := range m {
-		out[strings.ToLower(strings.TrimSpace(k))] = v
 	}
 	return out, nil
 }

@@ -19,6 +19,8 @@ func Spec(f *Format) string {
 		b.WriteString("The file is a list of " + f.Root.Name + ".\n")
 	case f.BareKey != "":
 		b.WriteString("The file may also be its " + f.BareKey + " list alone.\n")
+	case f.Map:
+		b.WriteString("The file maps names to " + f.Root.Name + ".\n")
 	}
 	for _, o := range f.Objects() {
 		b.WriteString(o.Name)

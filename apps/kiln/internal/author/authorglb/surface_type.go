@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"go.yaml.in/yaml/v3"
 )
@@ -28,13 +29,13 @@ const SurfaceDefault = "default"
 
 // Ways two touching surfaces combine their friction or restitution, as Unity and Unreal name them.
 const (
-	SurfaceCombineAverage  = "average"
-	SurfaceCombineMin      = "min"
-	SurfaceCombineMax      = "max"
-	SurfaceCombineMultiply = "multiply"
+	SurfaceCombineAverage  = glbrules.SurfaceCombineAverage
+	SurfaceCombineMin      = glbrules.SurfaceCombineMin
+	SurfaceCombineMax      = glbrules.SurfaceCombineMax
+	SurfaceCombineMultiply = glbrules.SurfaceCombineMultiply
 )
 
-var surfaceCombines = []string{SurfaceCombineAverage, SurfaceCombineMin, SurfaceCombineMax, SurfaceCombineMultiply}
+var surfaceCombines = glbrules.SurfaceCombines
 
 // Engines SurfaceTypeGLB writes physics materials for.
 const (
@@ -126,19 +127,9 @@ var SurfaceNoPresets = []string{"neon-cyan", "neon-magenta", "hologram", "lava-g
 
 var surfaceTypeName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-type surfaceTypeFile struct {
-	Friction        *float64 `yaml:"friction"`
-	StaticFriction  *float64 `yaml:"staticFriction"`
-	Restitution     *float64 `yaml:"restitution"`
-	Density         *float64 `yaml:"density"`
-	FrictionCombine *string  `yaml:"frictionCombine"`
-	BounceCombine   *string  `yaml:"bounceCombine"`
-	Keywords        []string `yaml:"keywords"`
-}
-
 // ApplySurfaceTypesYAML returns base with the surfaces of a -types document, a map from surface name to the fields to set: a known surface keeps the fields left out, a new one starts from default's values and joins the set after the others in name order. Keywords add to a surface's.
 func ApplySurfaceTypesYAML(base []SurfaceType, data []byte) ([]SurfaceType, error) {
-	var f map[string]surfaceTypeFile
+	var f map[string]glbrules.SurfaceTypeFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {

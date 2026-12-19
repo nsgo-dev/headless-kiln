@@ -2,9 +2,12 @@ package clitests10
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +17,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
@@ -26,10 +31,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/physprop/physjoints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
@@ -41,6 +48,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texgen/l/texl"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -138,6 +146,56 @@ var kilnFormats = []struct {
 		_, err := animrootmotion.ParseIKChainYAML(d)
 		return errDiag(f, err)
 	}},
+	{"drivers", ".drivers.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := animrootmotion.ParseDriverYAML(d)
+		return errDiag(f, err)
+	}},
+	{"matanim", ".matanim.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := animrootmotion.ParseMatAnimYAML(d)
+		return errDiag(f, err)
+	}},
+	{"roadnet", ".roadnet.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenevertex.ParseRoadNet(d, false)
+		return errDiag(f, err)
+	}},
+	{"hairguides", ".guides.yaml", func(f string, d []byte) []diag.Diagnostic {
+		g, err := scenescatter.ParseHairGuides(d)
+		if err == nil && (len(g.Guides) == 0 || len(g.Guides) > scenescatter.MaxHairGuides) {
+			err = fmt.Errorf("%d guides", len(g.Guides))
+		}
+		for _, c := range g.Guides {
+			if err == nil {
+				_, err = scenescatter.NormalizeCurveSpec(c)
+			}
+		}
+		return errDiag(f, err)
+	}},
+	{"texlayer", ".texlayer.yaml", func(f string, d []byte) []diag.Diagnostic {
+		s, err := texl.ParseTexLayerSpec(d)
+		if err == nil && s.Version != mediasprite.TexLayerVersion {
+			err = fmt.Errorf("version %d", s.Version)
+		}
+		return errDiag(f, err)
+	}},
+	{"surfacetype", ".surfacetype.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := authorglb.ApplySurfaceTypesYAML(authorglb.BuiltinSurfaceTypes(), d)
+		return errDiag(f, err)
+	}},
+	{"namelint", ".namelint.yaml", func(f string, d []byte) []diag.Diagnostic {
+		base, err := authorglb.NameRulesFor("unreal")
+		if err == nil {
+			_, err = authorglb.ApplyNameRulesYAML(base, d)
+		}
+		return errDiag(f, err)
+	}},
+	{"budgetfit", ".budgetfit.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := glbrules.ParseBudgetFile(d)
+		return errDiag(f, err)
+	}},
+	{"skeleton2d", ".skeleton.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := rig2d.ParseSkeleton(d)
+		return errDiag(f, err)
+	}},
 }
 
 // errDiag reports a parser's error as one diagnostic.
@@ -221,6 +279,7 @@ func formatFiles(t *testing.T) map[string][]formatFile {
 	add("kiln soundscape -print-rules.rules.yaml", soundscaperules.DefaultRulesYAML())
 	add("kiln pose save.pose.yaml", writtenPose(t))
 	add("kiln collision -ragdoll.ragdoll.yaml", writtenRagdoll(t))
+	add("kiln rig2d.skeleton.yaml", writtenSkeleton(t))
 	for _, kf := range kilnFormats {
 		f, err := clibakemaps.KilnFormat(kf.name)
 		if err != nil {
@@ -251,6 +310,19 @@ func writtenPose(t *testing.T) []byte {
 	data, err := scenelod.MarshalPoseYAML(&scenelod.PoseAsset{Name: "nod", Source: "rig.glb", Clip: "idle", Time: 0.5, Bones: map[string]scenelod.BonePose{
 		"Head": {Translation: &tr, Rotation: &rot, Quaternion: &q, Scale: &sc},
 	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// writtenSkeleton is a *.skeleton.yaml as kiln rig2d writes a guessed skeleton, with a part limited to some bones.
+func writtenSkeleton(t *testing.T) []byte {
+	t.Helper()
+	data, err := (&rig2d.Skeleton{
+		Bones: []rig2d.SkeletonBone{{Name: "root", Head: [2]float64{32, 60}, Tail: [2]float64{32, 40}}, {Name: "arm", Parent: "root", Head: [2]float64{32, 40}, Tail: [2]float64{50, 30}}},
+		Parts: map[string]rig2d.SkeletonPart{"hero": {Bones: []string{"root", "arm"}, Bone: "root"}},
+	}).Marshal()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +393,14 @@ func TestSchemaValidatesFormatFiles(t *testing.T) {
 		}
 		switch d := doc.(type) {
 		case map[string]any:
-			d["versoin"] = 1
+			if f, err := clibakemaps.KilnFormat(kf.name); err != nil {
+				t.Fatal(err)
+			} else if f.Map {
+				// A mapping of names takes any name, so the misspelt key goes into the first entry.
+				d[slices.Sorted(maps.Keys(d))[0]].(map[string]any)["versoin"] = 1
+			} else {
+				d["versoin"] = 1
+			}
 		case []any:
 			d[0].(map[string]any)["versoin"] = 1
 		}
@@ -345,8 +424,8 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain":
-			continue // its parts, images, string tables, surfaces, models, rigs or scenes are files the example does not include, and a reference builds nothing
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d":
+			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)
@@ -363,8 +442,14 @@ func TestSpecExamplesBuild(t *testing.T) {
 		case "trim":
 			args = []string{"trim", "guide", file, "-size", "64"} // a sheet alone renders only its guide
 			out = "trim.png"
+		case "hairguides":
+			args = []string{"haircard", "-guides", file}
 		}
-		if code, stdout, stderr := clitest1.RunApp(t, nil, append(args, "-o", out, "-json")...); code != clicore.ExitOK {
+		args = append(args, "-o", out)
+		if kf.name == "texlayer" {
+			args = []string{"texlayer", file, "-out-dir", "texlayer", "-size", "16"} // a texture set is a directory of maps
+		}
+		if code, stdout, stderr := clitest1.RunApp(t, nil, append(args, "-json")...); code != clicore.ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)
 		}
 	}

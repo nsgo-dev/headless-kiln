@@ -273,6 +273,11 @@ func (v *DriverVariable) InternalNormalize() error {
 	return nil
 }
 
+// DriverFile is the mapping form of a driver file; the file may also be its drivers list alone.
+type DriverFile struct {
+	Drivers []Driver `yaml:"drivers"`
+}
+
 // ParseDriverYAML decodes and checks a YAML or JSON driver file: a list of drivers or a mapping with a drivers list.
 func ParseDriverYAML(data []byte) ([]Driver, error) {
 	var root yaml.Node
@@ -291,9 +296,7 @@ func ParseDriverYAML(data []byte) ([]Driver, error) {
 			return nil, err
 		}
 	case yaml.MappingNode:
-		var file struct {
-			Drivers []Driver `yaml:"drivers"`
-		}
+		var file DriverFile
 		if err := dec.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
 			return nil, err
 		}
