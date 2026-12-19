@@ -76,6 +76,8 @@ type SplatLayerRule struct {
 	Weight        float64 `json:"weight"`        // multiplier (>0, default 1)
 	Falloff       float64 `json:"falloff"`       // transition softness (>0, default 0.12)
 	HeightBias    float64 `json:"heightBias"`    // optional height-lerp elevation bias
+	// Conditions further restrict the layer to where terrain data maps pass them.
+	Conditions []SplatMapCondition `json:"conditions,omitempty"`
 }
 
 // BiomeLayerRules returns the 4 channel rules (R, G, B, A) for a built-in biome preset.
@@ -120,7 +122,7 @@ func BiomeLayerRules(biome SplatBiome) [4]SplatLayerRule {
 }
 
 // ParseSplatLayerRules parses a comma-separated list of up to MaxSplatLayers custom layer rules, overriding the corresponding layers of base. Entries past the end of base add layers, so they cannot be empty.
-// Each entry has the form "[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]".
+// Each entry has the form "[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]", where the trailing conditions test data maps such as flow and deposition and replace the base rule's.
 func ParseSplatLayerRules(spec string, base []SplatLayerRule) ([]SplatLayerRule, error) {
 	out := append([]SplatLayerRule(nil), base...)
 	s := strings.TrimSpace(spec)
@@ -151,8 +153,30 @@ func ParseSplatLayerRules(spec string, base []SplatLayerRule) ([]SplatLayerRule,
 			entry = strings.TrimSpace(rest)
 		}
 		fields := strings.Split(entry, ":")
-		if len(fields) < 2 || len(fields) > 4 {
-			return out, fmt.Errorf("layer %d rule %q: want [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]", i, raw)
+		nPos := len(fields)
+		for k, f := range fields {
+			if isSplatMapCondition(f) {
+				nPos = k
+				break
+			}
+		}
+		if nPos < 2 || nPos > 4 {
+			return out, fmt.Errorf("layer %d rule %q: want [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]", i, raw)
+		}
+		conds := fields[nPos:]
+		fields = fields[:nPos]
+		if len(conds) > 0 {
+			rule.Conditions = nil
+		}
+		for _, f := range conds {
+			if !isSplatMapCondition(f) {
+				return out, fmt.Errorf("layer %d rule %q: field %q follows a data map condition; conditions come last", i, raw, f)
+			}
+			c, err := parseSplatMapCondition(f)
+			if err != nil {
+				return out, fmt.Errorf("layer %d: %w", i, err)
+			}
+			rule.Conditions = append(rule.Conditions, c)
 		}
 		minAlt, maxAlt, err := parseUnitRange(fields[0])
 		if err != nil {
@@ -210,6 +234,8 @@ type SplatGenerateOptions struct {
 	// HeightScaleZ replaces HeightScale between rows when they are spaced differently from columns, as in a geographic elevation grid; 0 uses HeightScale.
 	HeightScaleZ float64
 	Seed         int64
+	// Maps holds the data maps that rule conditions test, each the size of Heightmap.
+	Maps map[SplatMap]image.Image
 }
 
 // SplatGenerateResult holds the generated normalized splatmaps and terrain statistics.
@@ -279,6 +305,10 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	condGrids, err := splatConditionGrids(rules, opts.Maps, w, h)
+	if err != nil {
+		return nil, err
+	}
 
 	maps := newSplatmaps(w, h, n)
 	sumCov := make([]float64, n)
@@ -325,6 +355,9 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 					concFactor = 0.05
 				}
 				score := wt * altMatch * slopeMatch * concFactor
+				for k, cd := range r.Conditions {
+					score *= cd.match(condGrids[c][k][y*w+x], falloff)
+				}
 				if noiseAmt > 0 {
 					score *= 1.0 + nVal*noiseAmt*0.4
 				}
