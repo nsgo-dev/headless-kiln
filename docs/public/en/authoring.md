@@ -393,6 +393,17 @@ edges:
 - `-terrain` sets the network on the ground, and `-carve-out` or `-include-terrain` flatten the terrain under all of it in one carve, so neighbouring roads never carve against each other.
 - The lane graph keeps to the right and circles roundabouts anticlockwise seen from above. Each lane runs between its junctions in its own direction, and each connection through a junction names its turn, `left`, `straight`, `right` or `u`: right turns leave from the outermost lane, left turns from the innermost, and every lane arriving at a junction has a way on. U-turns are only where `uTurns` or `-u-turns` allows them, and lanes end at dead ends that do not.
 
+### Engine splines
+
+`kiln pathexport out/town.lanes.json -out-dir out/engine` turns a path Kiln made into the spline each engine edits, a Godot 4 `Path3D`, a Unity Splines container, an Unreal `SplineComponent` and an NSGo Game `path3d`, so rails, ziplines, racing lines, camera rails and patrol routes go on being edited in the engine.
+
+- It reads a `*.curve.yaml` or `-points` as `kiln curve` does, `-from road -points` as `kiln road` does, `kiln roadnet -lane-graph` (each lane and junction connection a path), `kiln track -waypoints`, `kiln patrol -o` (each route), a `kiln camtrack` cutscene (each camera track's positions) or the nodes of a scene or model that `-markers` names, a list in order or a pattern such as `rail_*` in natural name order.
+- Shapes are exact where the source is cubic: Catmull-Rom spans, centripetal as `kiln curve` and `kiln road` draw them, become Bezier handles, Bezier curves keep theirs, and polylines and patrol routes are straight. A NURBS curve or one with `sag` becomes a Catmull-Rom spline through its samples; more `segments` follow it closer.
+- Roll comes from each point's up: a curve's tilt and twist as `kiln curve` sweeps it, a track's banking, a marker's +Y. Each engine measures roll its own way, so Godot's tilts are taken from the parallel transport frame it bakes, NSGo Game's from world up at each segment's start, Unity gets a knot rotation and Unreal an up vector.
+- Godot and NSGo Game share Kiln's axes; Unity mirrors X, and Unreal swaps Y and Z and counts centimetres, as their glTF importers place models, so a path lines up with a model exported beside it.
+- Width, scale, look-at targets and data such as a track's `speedFraction`, `checkpoint` and `bank`, a camera's `time` and `fov`, or a marker's numeric properties (`width` and `scale` set those) ride along per point: Godot metadata arrays, Unity `SplineData` by knot, the `pointData` property in NSGo Game, and the Unreal JSON in spline point order. A path's attributes, such as a lane's `edge` or a connection's `turn`, become Godot metadata, NSGo Game properties and Unreal actor tags.
+- Godot 4.3's `Curve3D` cannot close, so a loop repeats its first point. The Unity script needs the Splines package 2.3 or later.
+
 ### Streaming budget
 
 `kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
