@@ -317,6 +317,20 @@ func TestHeightmapDrape(t *testing.T) {
 	if plo, phi := yRange(park); phi-plo < 10*slope {
 		t.Fatalf("park spans %v..%v, not following the slope", plo, phi)
 	}
+	// The lake lies on the slope, so the ground under it sinks below its surface instead of burying it uphill.
+	_, level := yRange(worldPoints(t, res.Models["water"], "water_r202")["water"])
+	sunk := 0
+	for _, p := range worldPoints(t, res.Models["ground"], "ground")["terrain"] {
+		if p.X > 70 && p.X < 100 && p.Z > -110 && p.Z < -90 {
+			if float64(p.Y) > level-basinDepth-liftWater+1e-4 {
+				t.Fatalf("ground at %v rises over the lake at %v", p, level)
+			}
+			sunk++
+		}
+	}
+	if sunk == 0 {
+		t.Fatal("no ground vertex under the lake")
+	}
 	if res.Report.Roads == nil || !res.Report.Roads.ConformedToTerrain {
 		t.Fatalf("roads %+v", res.Report.Roads)
 	}
