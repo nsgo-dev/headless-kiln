@@ -186,6 +186,7 @@ type tiffImage struct {
 	compression  uint16
 	predictor    uint16
 	geographic   bool
+	plain        bool // no GeoTIFF tags
 	nodata       string
 	sample       func(x, y int) float64
 }
@@ -359,9 +360,11 @@ func (ti tiffImage) encode() []byte {
 	} else {
 		entries = append(entries, u32(tagStripOffsets, offsets...), u32(tagRowsPerStrip, uint32(ti.rowsPerStrip)), u32(tagStripByteCounts, counts...))
 	}
-	if ti.geographic {
+	switch {
+	case ti.plain:
+	case ti.geographic:
 		entries = append(entries, f64(tagModelPixelScale, 0.001, 0.001, 0), f64(tagModelTiepoint, 0, 0, 0, 10, 50, 0), u16(tagGeoKeyDirectory, 1, 1, 0, 1, keyModelType, 0, 1, modelTypeGeographic))
-	} else {
+	default:
 		entries = append(entries, f64(tagModelPixelScale, 10, 10, 0), u16(tagGeoKeyDirectory, 1, 1, 0, 2, keyModelType, 0, 1, modelTypeProjected, keyProjLinearUnits, 0, 1, 9001))
 	}
 	if ti.nodata != "" {
@@ -454,6 +457,22 @@ func TestDecodeGeoTIFFNoDataAndGeographic(t *testing.T) {
 	}
 	if g.CellUnit != UnitDegree || !g.HasLat || math.Abs(g.CentreLat-(50-2*0.001)) > 1e-12 {
 		t.Fatalf("unit %s lat %v", g.CellUnit, g.CentreLat)
+	}
+}
+
+func TestDecodeTIFFWithoutGeoKeys(t *testing.T) {
+	ti := tiffImage{order: binary.LittleEndian, cols: 3, rows: 2, rowsPerStrip: 2, sampleFormat: 1, bits: 16, plain: true, sample: func(x, y int) float64 { return float64(x * 30000) }}
+	g, err := DecodeGeoTIFF(ti.encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Metric || g.Full != 65535 || g.CellUnit != "" || g.Heights[2] != 60000 {
+		t.Fatalf("plain 16-bit TIFF: metric %v full %v unit %q heights %v", g.Metric, g.Full, g.CellUnit, g.Heights)
+	}
+	ti.sampleFormat = 3
+	ti.bits = 32
+	if g, err := DecodeGeoTIFF(ti.encode()); err != nil || !g.Metric {
+		t.Fatalf("plain float TIFF: %v, %v", g, err)
 	}
 }
 
