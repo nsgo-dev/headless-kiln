@@ -1528,7 +1528,7 @@ func assembleRoadNetScene(name string, pieces []*roadNetPiece, edges []*rnEdge, 
 			return nil, err
 		}
 		objects[p.name] = node
-		parts := []scenemodel.Part{{Mesh: roadMaskMesh(p.road), MeshID: nextMesh, MaterialID: roadID, Material: roadMat}}
+		parts := []scenemodel.Part{{Mesh: scenescatter.MaskMesh(p.road, RoadMaskAttribute), MeshID: nextMesh, MaterialID: roadID, Material: roadMat}}
 		nextMesh++
 		if len(p.island.Positions) > 0 {
 			parts = append(parts, scenemodel.Part{Mesh: p.island, MeshID: nextMesh, MaterialID: islandID, Material: islandMat})

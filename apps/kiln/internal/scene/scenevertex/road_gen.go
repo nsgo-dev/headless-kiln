@@ -3,7 +3,6 @@ package scenevertex
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -154,7 +153,7 @@ func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 	}
 
 	roadPart := scenemodel.Part{
-		Mesh:       roadMaskMesh(roadMesh),
+		Mesh:       scenescatter.MaskMesh(roadMesh, RoadMaskAttribute),
 		MeshID:     1,
 		MaterialID: 1,
 		Material:   roadMat,
@@ -205,7 +204,7 @@ func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 		Triangles:              len(roadMesh.Indices) / 3,
 		HasTangents:            len(roadMesh.Tangents) == len(roadMesh.Positions),
 		HasVertexColors:        len(roadPart.Mesh.LinearColors) == len(roadMesh.Positions),
-		MaskAttribute:          maskAttributeName(roadPart.Mesh),
+		MaskAttribute:          scenescatter.MaskAttributeName(roadPart.Mesh, RoadMaskAttribute),
 		CarvedTerrain:          doCarve,
 		CarvedVertices:         carvedVerts,
 		IncludedTerrainInScene: norm.includeTerrain && carvedTerrain != nil,
@@ -469,7 +468,7 @@ func buildRoadRibbonMesh(
 	return mesh, minElev, maxElev, nil
 }
 
-// sweepRoadRibbon sweeps profile along samples, one ring of len(profile) vertices per sample, with UV0 (U across the profile, V the arc length over the width) and the cross-section mask in LinearColors, which roadMaskMesh moves out before export, and returns the mesh without normals or tangents and its elevation range.
+// sweepRoadRibbon sweeps profile along samples, one ring of len(profile) vertices per sample, with UV0 (U across the profile, V the arc length over the width) and the cross-section mask in LinearColors, which scenescatter.MaskMesh moves into RoadMaskAttribute before export, and returns the mesh without normals or tangents and its elevation range.
 func sweepRoadRibbon(
 	norm normalizedRoadOptions,
 	samples []scenewaterbody.RoadCenterSample,
@@ -891,28 +890,4 @@ func combineTerrainAndRoad(carvedTerrain *sceneclothedit1.Scene, roadName string
 		Built:         built,
 		MaterialNames: matNames,
 	}, nil
-}
-
-// roadMaskMesh moves m's cross-section mask (R centre to edge, G curb and shoulder, B 0, A edge fade) from its colours into the RoadMaskAttribute custom attribute. glTF multiplies COLOR_0 into the base colour, so a mask written there tints the carriageway red and its shoulders green in every viewer.
-func roadMaskMesh(m render3d.Mesh) render3d.Mesh {
-	if len(m.LinearColors) == 0 {
-		return m
-	}
-	data := make([]float32, 0, 4*len(m.LinearColors))
-	for _, c := range m.LinearColors {
-		data = append(data, c.X, c.Y, c.Z, c.W)
-	}
-	custom := make(map[string]render3d.VertexAttribute, len(m.Custom)+1)
-	maps.Copy(custom, m.Custom)
-	custom[RoadMaskAttribute] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: 4, Data: data}
-	m.Custom, m.LinearColors = custom, nil
-	return m
-}
-
-// maskAttributeName returns RoadMaskAttribute when m carries the cross-section mask, else "".
-func maskAttributeName(m render3d.Mesh) string {
-	if _, ok := m.Custom[RoadMaskAttribute]; ok {
-		return RoadMaskAttribute
-	}
-	return ""
 }
