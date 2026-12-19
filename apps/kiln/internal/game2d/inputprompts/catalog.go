@@ -43,7 +43,7 @@ func catalog(m measure) []glyph {
 	var out []glyph
 	out = append(out, keyboard(m)...)
 	out = append(out, mouse()...)
-	out = append(out, gamepad()...)
+	out = append(out, gamepads()...)
 	return out
 }
 
@@ -83,7 +83,7 @@ func keyboard(m measure) []glyph {
 		key(string(r), string(r), 1, -1, "Digit"+string(r))
 	}
 	for i := 1; i <= 12; i++ {
-		n := string(rune('0'+i%10))
+		n := string(rune('0' + i%10))
 		if i >= 10 {
 			n = "1" + n
 		}
@@ -243,7 +243,7 @@ var padFamilies = []padFamily{
 	{family: famNintendo, prefix: "nintendo", face: [4]string{"b", "a", "y", "x"}, faceLabels: [4]string{"B", "A", "Y", "X"}, shoulders: [4]string{"L", "R", "ZL", "ZR"}, sticks: [2]string{"LS", "RS"}, start: "plus", back: "minus", startLabel: "+", backLabel: "-", startIcon: iconPlus, backIcon: iconMinus},
 }
 
-func gamepad() []glyph {
+func gamepads() []glyph {
 	var out []glyph
 	byIcon := map[string]int{}
 	add := func(fam, token, icon, label string, a func() *art) {

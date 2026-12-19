@@ -67,8 +67,8 @@ func promptsList(s string) []string {
 func promptsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		out, meta, glyphs, split, style, fg, bg, outline, fontPath, devices, tokens string
-		size                                                                         int
-		pressed, asJSON                                                              bool
+		size                                                                        int
+		pressed, asJSON                                                             bool
 	)
 	fs.StringVar(&out, "o", "prompts.png", "atlas PNG `file`")
 	fs.StringVar(&meta, "meta", "", "JSON `file` of every sprite's rectangle (default -o with .json)")

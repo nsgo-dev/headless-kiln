@@ -143,10 +143,18 @@ func Validate(opts Options) error {
 	return nil
 }
 
-// Build draws and packs the glyphs.
-func Build(opts Options) (*Atlas, error) {
+// drawn is one sprite drawn on its own.
+type drawn struct {
+	name    string
+	g       *glyph
+	pressed bool
+	img     *image.NRGBA
+}
+
+// drawAll draws every selected glyph, and its pressed variant with Pressed, on its own.
+func drawAll(opts Options) ([]drawn, []glyph, *sfnt.Font, error) {
 	if err := Validate(opts); err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	data := opts.Font
 	if data == nil {
@@ -154,7 +162,7 @@ func Build(opts Options) (*Atlas, error) {
 	}
 	fnt, err := fontatlas.ParseFont(data)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	s := float64(opts.Size)
 	glyphs := catalog(func(text string, em float64) float64 {
@@ -162,22 +170,15 @@ func Build(opts Options) (*Atlas, error) {
 	})
 	glyphs, err = selectGlyphs(glyphs, opts.Devices, opts.Tokens)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-
-	type job struct {
-		g       *glyph
-		pressed bool
-		name    string
-	}
-	var jobs []job
+	var jobs []drawn
 	for i := range glyphs {
-		jobs = append(jobs, job{g: &glyphs[i], name: glyphs[i].icon})
+		jobs = append(jobs, drawn{g: &glyphs[i], name: glyphs[i].icon})
 		if opts.Pressed {
-			jobs = append(jobs, job{g: &glyphs[i], pressed: true, name: glyphs[i].icon + PressedSuffix})
+			jobs = append(jobs, drawn{g: &glyphs[i], pressed: true, name: glyphs[i].icon + PressedSuffix})
 		}
 	}
-	images := make([]*image.NRGBA, len(jobs))
 	var wg sync.WaitGroup
 	next := make(chan int)
 	for range min(runtime.GOMAXPROCS(0), len(jobs)) {
@@ -192,8 +193,8 @@ func Build(opts Options) (*Atlas, error) {
 				return f
 			}
 			for i := range next {
-				j := jobs[i]
-				images[i] = j.g.art.render(s, newLook(opts.Style, opts.FG, opts.BG, opts.Outline, j.pressed), face)
+				j := &jobs[i]
+				j.img = j.g.art.render(s, newLook(opts.Style, opts.FG, opts.BG, opts.Outline, j.pressed), face)
 			}
 		})
 	}
@@ -202,10 +203,18 @@ func Build(opts Options) (*Atlas, error) {
 	}
 	close(next)
 	wg.Wait()
+	return jobs, glyphs, fnt, nil
+}
 
+// Build draws and packs the glyphs.
+func Build(opts Options) (*Atlas, error) {
+	jobs, glyphs, fnt, err := drawAll(opts)
+	if err != nil {
+		return nil, err
+	}
 	inputs := make([]mediasprite.SpriteAtlasInput, len(jobs))
 	for i, j := range jobs {
-		inputs[i] = mediasprite.SpriteAtlasInput{Name: j.name, Image: images[i]}
+		inputs[i] = mediasprite.SpriteAtlasInput{Name: j.name, Image: j.img}
 	}
 	packed, err := mediasprite.PackSpriteAtlas(inputs, mediasprite.SpriteAtlasOptions{MaxSize: mediasprite.MaxSpriteAtlasMaxSize, Pad: Pad, Alias: true})
 	if err != nil {
@@ -221,7 +230,7 @@ func Build(opts Options) (*Atlas, error) {
 		i := byName[e.Name]
 		j := jobs[i]
 		if e.AliasOf == "" {
-			src := images[i]
+			src := j.img
 			for y := range e.Frame.H {
 				copy(a.Image.Pix[a.Image.PixOffset(e.Frame.X, e.Frame.Y+y):][:e.Frame.W*4], src.Pix[src.PixOffset(0, y):][:e.Frame.W*4])
 			}
