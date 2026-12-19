@@ -3885,6 +3885,10 @@ kiln localize [flags] <file.localize.yaml>
 | `-locales locales` |  | comma-separated locales to bake, replacing the recipe's (default every locale of the tables) |
 | `-o directory` |  | output directory: \<locale>/\<name>.png (and .glb for a sign) and localize.json (required) |
 | `-overflow rule` |  | rule for every box whose text does not fit: fail or warn, replacing the recipe's |
+| `-pseudo mode` |  | pseudo-localize the source strings into one more locale, written as a string table beside the manifest and baked to check overflow and glyphs before translation: mode accented or rtl (accented letters, padding and brackets; rtl also overrides every word right to left) |
+| `-pseudo-expand ratio` | `0.35` | ratio a long -pseudo string grows by before its brackets; strings of 70 runes or fewer grow more, up to 3 times it at 10 or fewer; 0 adds only the brackets |
+| `-pseudo-from locale` |  | source locale -pseudo rewrites (default the first locale of the string tables) |
+| `-pseudo-locale locale` |  | locale of the -pseudo strings (default qps-ploc, or qps-plocm for rtl) |
 | `-spec` |  | print the \*.localize.yaml language reference and exit |
 | `-strings file` |  | string table file (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable |
 
