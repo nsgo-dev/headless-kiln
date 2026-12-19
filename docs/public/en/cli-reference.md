@@ -582,6 +582,42 @@ kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | fi
 | `-trim` | `true` | auto-crop empty alpha margin and scale/center the item inside (1 - 2\*pad) of the canvas |
 | `-yaw degrees` | `35` | camera azimuth angle in degrees around world Y |
 
+## kiln appicon
+
+Render an app icon set from a model: the shared 1024 PNG, a macOS tile and .icns, watchOS, Windows, Linux, Android adaptive layers with monochrome and legacy bitmaps, Apple TV brand assets, and the nsgo.yaml icon section naming them.
+
+```sh
+kiln appicon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bg spec` | `#f4f6f8,#d5dbe3` | background spec: none, a #rrggbb colour, #top,#bottom for a vertical gradient, or a PNG or JPEG image cropped to cover; layers a platform needs opaque take white under none |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o directory` |  | output directory (default out/\<name>-appicon) |
+| `-outline pixels` |  | silhouette ink outline thickness in pixels at 1024 (0-32, 0 disables) |
+| `-outline-color #rrggbb` | `#000000` | hex #rrggbb silhouette outline colour |
+| `-pad float` |  | fractional margin on each side between the subject and every output's safe area (0 to 0.45) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-pitch degrees` | `20` | camera elevation angle in degrees (-89 to 89) |
+| `-preview sheet` |  | also write a PNG contact sheet of every output, the Android safe zone and the circle, squircle, rounded square and teardrop masks |
+| `-render-size pixels` | `1024` | edge in pixels of the square render every output is scaled from (256-4096) |
+| `-roll degrees` |  | camera roll angle in degrees around the view axis |
+| `-shadow` |  | add kiln icon's soft offset drop shadow behind the subject (never on the monochrome layer) |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-studio-preset preset` | `product` | studio lighting preset: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
+| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
+| `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
+| `-yaml file` |  | write the nsgo.yaml icon section to file, with paths relative to its directory, instead of printing it |
+| `-yaw degrees` | `35` | camera azimuth angle in degrees around world Y |
+
 ## kiln sky
 
 Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png).
