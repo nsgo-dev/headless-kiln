@@ -129,7 +129,7 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 				continue
 			}
 			glbPath := filepath.Join(dir, p.File)
-			written, _, err := clibakemaps.WriteImportSettings([]string{engine}, glbs[pi], glbPath, 0)
+			written, _, err := clibakemaps.WriteImportSettings([]string{engine}, glbs[pi], glbPath, 0, "")
 			if err != nil {
 				return fmt.Errorf("export -level %s: %w", p.File, err)
 			}

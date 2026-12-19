@@ -63,6 +63,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		lf                                locomotionFlags
 		trf                               traversalFlags
 		importEngines                     string
+		ikTarget                          string
 		penMargin                         float64
 		asJSON                            bool
 	)
@@ -101,6 +102,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	lf.Register(fs)
 	trf.Register(fs, &g)
 	fs.StringVar(&importEngines, "engine", "", "import-settings: "+clibakemaps.ImportEnginesUsage+"; aimoffset: the one engine the clips and blend space are written for: nsgo (default, <stem>.aimoffset.animgraph.yaml), unreal (<stem>.aimoffset.py, building an Aim Offset), unity (<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D)")
+	fs.StringVar(&ikTarget, "ikrig-target", "", "import-settings -engine unreal: the target IK Rig `asset` the IK Retargeter maps a humanoid or quadruped onto (default "+animimport.UnrealMannequinIKRig+", the UE5 mannequin's, for a humanoid; a quadruped gets no retargeter without one)")
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
@@ -192,7 +194,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			return mmf.Run(a, op, in, out, mapFile, fps, asJSON)
 		}
 		if op == clibakemaps.ClipImportSettings {
-			return runClipImportSettings(a, fs, in, importEngines, asJSON)
+			return runClipImportSettings(a, fs, in, importEngines, ikTarget, asJSON)
 		}
 		if op == clispatial.ClipAimOffset {
 			return aof.Run(a, fs, in, out, mapFile, importEngines, asJSON)

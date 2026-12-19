@@ -43,6 +43,8 @@ type ImportSettings struct {
 	Skeleton []SkeletonBone
 	// RootBone is a ground-level bone above the hips that carries the travel, as rootmotion -mode extract makes, empty when the hips are the skeleton's root.
 	RootBone string
+	// IKRig is the humanoid's or quadruped's retarget chains and IK goals for Unreal's IK Rig, nil for other rigs.
+	IKRig *IKRig
 }
 
 // unityRequiredHuman are the slots Unity's avatar cannot be built without.
@@ -133,13 +135,19 @@ func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
 		}
 	}
 
-	if bm, err := animcore.DetectRigBoneMap(doc); err == nil && !slices.ContainsFunc(unityRequiredHuman, func(slot string) bool { return bm.Bones[slot] == "" }) {
+	bm, err := animcore.DetectRigBoneMap(doc)
+	if err == nil && !slices.ContainsFunc(unityRequiredHuman, func(slot string) bool { return bm.Bones[slot] == "" }) {
 		for _, slot := range animcore.MappedHumanoidSlots {
 			if b := bm.Bones[slot]; b != "" {
 				s.Humanoid = append(s.Humanoid, HumanBone{Human: unityHumanName(slot), Bone: b})
 			}
 		}
 		s.Skeleton = unitySkeleton(doc, model)
+	}
+	if err == nil {
+		s.IKRig = analyzeIKRig(doc, &bm, s.RootBone)
+	} else {
+		s.IKRig = analyzeIKRig(doc, nil, s.RootBone)
 	}
 	return s, nil
 }

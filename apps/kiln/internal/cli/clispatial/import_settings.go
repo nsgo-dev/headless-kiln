@@ -5,5 +5,5 @@ import (
 )
 
 func init() {
-	ClipFlags[clibakemaps.ClipImportSettings] = []string{"engine"}
+	ClipFlags[clibakemaps.ClipImportSettings] = []string{"engine", "ikrig-target"}
 }
