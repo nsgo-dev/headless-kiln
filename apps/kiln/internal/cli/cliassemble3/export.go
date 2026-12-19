@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibedrock"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
@@ -41,7 +42,7 @@ import (
 var ExportCommand = &cliassemble2.Command{
 	Name:    "export",
 	Args:    "<scene.yaml>",
-	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	Define:  defineExport,
 }
 
@@ -77,8 +78,9 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		level      clibakemaps.LevelFlags
 		mapScale   float64
 		decompose  bool
+		bed        clibedrock.Flags
 	)
-	fs.StringVar(&out, "o", "", "output `file` ending in "+clibakemaps.ExportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities")
+	fs.StringVar(&out, "o", "", "output `file` ending in "+clibakemaps.ExportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities; a .geo.json is a Minecraft Bedrock entity geometry of a scene or a model file (.glb, .gltf, .fbx, .obj, ...): a bone per node, axis-aligned boxes as cubes and other surfaces as voxel cubes or poly meshes, X mirrored, with <stem>.png and the model's clips as <stem>.animation.json beside it")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
@@ -87,7 +89,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.Define(fs)
 	textures.Define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
 	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first)")
 	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
@@ -109,6 +111,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	level.Define(fs)
 	climesh.DefineMapScale(fs, &mapScale)
 	fs.BoolVar(&decompose, "decompose", false, "with a .map output, split a mesh that is not one closed convex solid into convex brushes by voxel-guided convex decomposition (kiln collision -mode decompose), which approximates its shape; without it such a mesh is an error")
+	bed.Define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		set := map[string]bool{}
@@ -127,6 +130,18 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if len(args) != 1 {
 			return clicore.Usagef("export takes one scene file, got %d arguments", len(args))
+		}
+		if clibedrock.IsBedrock(out) {
+			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
+			if err != nil {
+				return err
+			}
+			return clibedrock.RunExport(a, clibedrock.Options{Set: set, ScenePath: args[0], Out: out, Only: onlyIDs, ClipMode: clipMode, AsJSON: asJSON, Flags: bed})
+		}
+		for _, name := range clibedrock.Names {
+			if set[name] {
+				return clicore.Usagef("-%s applies only to a .geo.json output", name)
+			}
 		}
 		if climesh.IsMap(out) {
 			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
