@@ -136,7 +136,7 @@ splines:
 		for y := r.Min[1]; y <= r.Max[1]; y += 0.13 {
 			for x := r.Min[0]; x <= r.Max[0]; x += 0.13 {
 				p := Vec{x, y}
-				if nearOutline(p, f.Points, 1e-6) {
+				if nearOutline(p, f.Points, 1e-6) || onDiagonal(p, f, 1e-9) {
 					continue
 				}
 				n := 0
@@ -161,6 +161,18 @@ func nearOutline(p Vec, pts []Vec, eps float64) bool {
 	for i := range pts {
 		if segDist(p, pts[i], pts[(i+1)%len(pts)]) < eps {
 			return true
+		}
+	}
+	return false
+}
+
+// onDiagonal reports whether p lies on an edge of one of the fill's triangles, which the strict inside test gives to neither.
+func onDiagonal(p Vec, f *Fill, eps float64) bool {
+	for _, tri := range f.Triangles {
+		for k := range 3 {
+			if segDist(p, f.Points[tri[k]], f.Points[tri[(k+1)%3]]) < eps {
+				return true
+			}
 		}
 	}
 	return false

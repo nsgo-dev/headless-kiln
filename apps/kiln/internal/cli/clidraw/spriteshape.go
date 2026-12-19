@@ -78,7 +78,7 @@ func defineSpriteshape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&engines, "engine", "nsgo,godot", "comma-separated engine `files`: nsgo (<name>.scene.yaml, polygon2d objects and segment colliders), godot (<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab)")
 	fs.StringVar(&preview, "preview", "", "preview PNG `file` (default <o>/<name>.preview.png)")
 	fs.Float64Var(&scale, "scale", 1, "preview pixels per sprite `pixel`")
-	fs.StringVar(&background, "background", "", "preview background `#rrggbb` (default transparent)")
+	fs.StringVar(&background, "background", "", "preview background `colour`, #rrggbb (default transparent)")
 	fs.BoolVar(&showCollider, "show-collider", false, "draw the collision outlines over the preview")
 	unity.Define(fs, "-engine unity: also pack the sprites, the sidecar and KilnSpriteShape.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
