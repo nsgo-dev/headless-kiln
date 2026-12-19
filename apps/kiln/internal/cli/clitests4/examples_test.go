@@ -151,7 +151,7 @@ type pelicanNodePose struct {
 	Scale [3]float32 `json:"scale"`
 }
 
-// TestPelicanPoseGolden compares the world transform of every object at frames 1, 4, 7, 13 and 19 with testdata/golden/pelican.pose.json at 1e-4. Regenerate with go test ./internal/cli -run TestPelicanPoseGolden -update.
+// TestPelicanPoseGolden compares the world transform of every object at frames 1, 4, 7, 13 and 19 with testdata/golden/pelican.pose.json at 1e-4. Regenerate with go test ./internal/cli/... -run TestPelicanPoseGolden -update.
 func TestPelicanPoseGolden(t *testing.T) {
 	in := loadPelican(t)
 	got := pelicanPose{Scene: filepath.Base(pelicanScene), Anim: filepath.Base(pelicanAnim)}
@@ -186,7 +186,7 @@ func TestPelicanPoseGolden(t *testing.T) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%v (go test ./internal/cli -run %s -update writes it)", err, t.Name())
+		t.Fatalf("%v (go test ./internal/cli/... -run %s -update writes it)", err, t.Name())
 	}
 	var want pelicanPose
 	if err := json.Unmarshal(data, &want); err != nil {
@@ -277,7 +277,7 @@ func TestPelicanRenderGoldens(t *testing.T) {
 				}
 			}
 			if _, err := os.Stat(path); err != nil {
-				t.Fatalf("%v (go test ./internal/cli -run TestPelicanRenderGoldens -update writes it)", err)
+				t.Fatalf("%v (go test ./internal/cli/... -run TestPelicanRenderGoldens -update writes it)", err)
 			}
 			gametest.AssertGoldenTolerant(t, path, got, clitest1.PixelTolerance)
 		})

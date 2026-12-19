@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
@@ -35,7 +36,7 @@ func TestTilemapFromTileset(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("tilemap failed (%d): %s\n%s", code, stderr, stdout)
 	}
-	var doc tilemapResult
+	var doc cliassemble3.TilemapResult
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 		t.Fatalf("%v\n%s", err, stdout)
 	}

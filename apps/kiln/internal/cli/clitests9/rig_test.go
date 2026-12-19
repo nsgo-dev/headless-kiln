@@ -226,7 +226,7 @@ func TestRigRetargetWalk(t *testing.T) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("%v (go test ./internal/cli -run %s -update writes it)", err, t.Name())
+		t.Fatalf("%v (go test ./internal/cli/... -run %s -update writes it)", err, t.Name())
 	}
 	var want []rigPoseAt
 	if err := json.Unmarshal(data, &want); err != nil {

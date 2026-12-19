@@ -38,7 +38,7 @@ type tilemapLayerDoc struct {
 	Unmatched int `json:"unmatched"`
 }
 
-type tilemapResult struct {
+type TilemapResult struct {
 	clicore.JSONResult
 	Tileset    string            `json:"tileset"`
 	Layout     string            `json:"layout"`
@@ -65,7 +65,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	var (
 		tilesetPath, gen, mapPath, layersStr, caveStyle string
 		tmxOut, godotOut, godotTileset, out             string
-		mapSize                                         = size{W: 48, H: 32}
+		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
 		rooms                                           int
 		flip, nav, asJSON                               bool
@@ -130,13 +130,13 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
 		}
 
-		doc := tilemapResult{
-			result:  result{Version: jsonVersion, Command: "tilemap", Diagnostics: []diag.Diagnostic{}},
-			Tileset: tilesetPath, Gen: gen, Seed: seed, Layers: []tilemapLayerDoc{},
+		doc := TilemapResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "tilemap", Diagnostics: []diag.Diagnostic{}},
+			Tileset:    tilesetPath, Gen: gen, Seed: seed, Layers: []tilemapLayerDoc{},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 		ts, err := tilemap.LoadTileset(tilesetPath)
 		if err != nil {
@@ -262,7 +262,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				}
 			}
 		}
-		return a.Finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
 }
 

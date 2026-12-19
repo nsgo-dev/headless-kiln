@@ -101,7 +101,7 @@ func TestSculptPreviewByPrimitive(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("%v (go test ./internal/cli -run TestSculptPreviewByPrimitive -update writes it)", err)
+		t.Fatalf("%v (go test ./internal/cli/... -run TestSculptPreviewByPrimitive -update writes it)", err)
 	}
 	gametest.AssertGoldenTolerant(t, path, got, clitest1.PixelTolerance)
 
