@@ -171,7 +171,7 @@ func TestReferencePerspectiveCompare(t *testing.T) {
 	}
 	v := doc.Views[0]
 	checkSolved(t, v, 0.01)
-	if v.Method != "vanishing" || !v.Scaled || v.Max > 0.01 || len(v.Vanishing) != 2 || v.Camera.Aspect != 4.0/3 || v.Camera.SensorWidth != 36 {
+	if v.Method != "vanishing" || !v.Scaled || v.Max > 0.01 || len(v.Vanishing) != 2 || math.Abs(v.Camera.Aspect-4.0/3) > 1e-6 || v.Camera.SensorWidth != 36 {
 		t.Errorf("view %+v", v)
 	}
 	data, err := os.ReadFile(ref)
@@ -243,12 +243,12 @@ func TestReferencePerspectiveCompare(t *testing.T) {
 	}
 }
 
-// TestReferencePerspectiveSolveInFile solves the perspective views of a reference file from their solve measurements, in place: three axes' lines with ±1 px of jitter, which also give the principal point, and eight point correspondences; the cameras land in the file, which compare then reads.
+// TestReferencePerspectiveSolveInFile solves the perspective views of a reference file from their solve measurements, in place: three axes' lines with a tenth of a pixel of jitter, which also give the principal point (scenecamsolve's tests hold the solve to ±1 px of noise), and eight point correspondences; the cameras land in the file, which compare then reads.
 func TestReferencePerspectiveSolveInFile(t *testing.T) {
 	dir := t.TempDir()
 	writeBoxPhoto(t, filepath.Join(dir, "box.png"))
 	lines := func(a int) string {
-		_, v, _ := strings.Cut(boxEdges(a, 1), "=")
+		_, v, _ := strings.Cut(boxEdges(a, 0.1), "=")
 		var segs []string
 		nums := strings.Split(v, ",")
 		for k := 0; k < len(nums); k += 4 {
@@ -281,7 +281,7 @@ views:
 		t.Fatalf("reference exit %d: %s\n%+v", code, stderr, doc)
 	}
 	checkSolved(t, doc.Views[0], 0.02)
-	if !doc.Views[0].PrincipalSolved || doc.Views[0].RMS > 1.5 {
+	if !doc.Views[0].PrincipalSolved || doc.Views[0].RMS > 0.2 {
 		t.Errorf("lines view %+v", doc.Views[0])
 	}
 	checkSolved(t, doc.Views[1], 0.001)
@@ -355,7 +355,7 @@ func TestReferencePerspectiveErrors(t *testing.T) {
 	}
 }
 
-// TestProjectPerspectiveRoundTrip paints a box from a perspective photo through its camera and renders the painted box through the same camera, unlit: each face comes back in the colour the photo gave it.
+// TestProjectPerspectiveRoundTrip paints a box from a perspective photo through its camera and renders the painted box through the same camera, unlit: each face comes back in the colour the photo gave it. -sharpness 1 keeps the one view's weight on the faces it sees obliquely well above the fill's.
 func TestProjectPerspectiveRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	writeBoxPhoto(t, filepath.Join(dir, "box.png"))
@@ -367,7 +367,7 @@ func TestProjectPerspectiveRoundTrip(t *testing.T) {
 		t.Fatalf("cad exit %d: %s", code, stderr)
 	}
 	painted := filepath.Join(dir, "painted.glb")
-	code, stdout, stderr := clitest1.RunApp(t, nil, "project", glb, ref, "-register", "none", "-size", "256", "-o", painted, "-json")
+	code, stdout, stderr := clitest1.RunApp(t, nil, "project", glb, ref, "-register", "none", "-sharpness", "1", "-size", "256", "-o", painted, "-json")
 	var pdoc clitexpack.ProjectResult
 	clitest1.DecodeOne(t, stdout, &pdoc)
 	if code != clicore.ExitOK || len(pdoc.Views) != 1 || pdoc.Views[0].IoUBefore < 0.98 {
