@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshvisible"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
@@ -62,6 +63,8 @@ type HLODOptions struct {
 	Screen float64
 	// MaxTris caps each proxy's triangles; 0 keeps merge mode's joined triangles and remesh mode's extraction.
 	MaxTris int
+	// Visible, when set, removes from each proxy the triangles none of its viewpoints sees: from the cell's objects before merge mode joins and decimates them, so the budget goes to what is seen, and from the remeshed surface in remesh mode, whose voxels need the closed source.
+	Visible *scenemeshvisible.Options
 }
 
 // HLODProxyReport describes one proxy.
@@ -85,6 +88,8 @@ type HLODProxyReport struct {
 	BeginMargin float64 `json:"beginMargin"`
 	// End is, for a level 1 proxy under a level 2 one, the distance beyond which it fades out; 0 draws it however far.
 	End float64 `json:"end,omitempty"`
+	// Visible reports what HLODOptions.Visible removed.
+	Visible *scenemeshvisible.Report `json:"visible,omitempty"`
 }
 
 // HLODProxy is one proxy: its report and its world-space model.
@@ -487,11 +492,22 @@ func buildHLODProxy(id string, src *hlodSource, opts HLODOptions) (*HLODProxy, [
 	var (
 		b   *scenemodel.Built
 		ds  []diag.Diagnostic
+		vis *scenemeshvisible.Report
 		err error
 	)
+	srcTris := src.tris
 	if opts.Mode == HLODRemesh {
 		b, ds, err = remeshHLODProxy(id, src, opts)
+		if err == nil && opts.Visible != nil {
+			vis, err = cullUnseen(b, opts.Visible)
+		}
 	} else {
+		if opts.Visible != nil {
+			if vis, err = cullUnseen(src.built, opts.Visible); err != nil {
+				return nil, nil, err
+			}
+			src.tris = vis.KeptTriangles
+		}
 		b, ds, err = mergeHLODProxy(id, src, opts)
 	}
 	if err != nil {
@@ -534,15 +550,25 @@ func buildHLODProxy(id string, src *hlodSource, opts HLODOptions) (*HLODProxy, [
 		Report: HLODProxyReport{
 			ID:              id,
 			SourceObjects:   slices.Clone(src.objects),
-			SourceTriangles: src.tris,
+			SourceTriangles: srcTris,
 			SourceMaterials: src.mats,
 			Triangles:       tris,
 			Materials:       len(mats),
 			Textures:        len(texs),
 			TextureSize:     opts.TexSize,
 			Bounds:          scenescatter.InternalBox(bounds),
+			Visible:         vis,
 		},
 	}, ds, nil
+}
+
+// cullUnseen removes from b, in world space, the triangles none of o's viewpoints sees.
+func cullUnseen(b *scenemodel.Built, o *scenemeshvisible.Options) (*scenemeshvisible.Report, error) {
+	rep, err := scenemeshops.ApplyMeshModifiers(b, scenemesh.MeshProcessOptions{Cleanup: scenemesh.CleanupOptions{Visible: o}})
+	if err != nil {
+		return nil, err
+	}
+	return rep.Cleanup.Visible, nil
 }
 
 // mergeHLODProxy joins src's parts and bakes their materials into one atlas with kiln atlas -mode rebake. Within opts.MaxTris the parts sharing a material join and the atlas is baked onto them; over it, they join as one surface of positions alone, without the UV seams, hard edges and material borders that would hold the decimation back, which decimates to the budget and takes normals smoothed within hlodSmoothAngle, and the atlas is baked onto it from the parts as far as the decimation moved the surface.

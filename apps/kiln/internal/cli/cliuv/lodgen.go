@@ -31,6 +31,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelodgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshvisible"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -56,6 +57,8 @@ type LodgenResult struct {
 	Levels               []scenelod.LODGenLevelReport `json:"levels"`
 	VertexAO             *scenelod.LODVertexAOReport  `json:"vertexAO,omitempty"`
 	FarCloud             *scenebillboardcloud.Report  `json:"farCloud,omitempty"`
+	// Visible reports what -visible-from removed from the model before LOD0.
+	Visible *scenemeshvisible.Report `json:"visible,omitempty"`
 }
 
 type LodgenManifest struct {
@@ -111,6 +114,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&aoAttr, "ao-attr", "COLOR_0", "-vertex-ao target `attribute`: COLOR_0 multiplies into existing vertex colors or creates them; another name (COLOR_1 and up, or a leading underscore such as _AO) writes a VEC4 attribute and keeps COLOR_0")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "-vertex-ao ray `length` in metres (0 = a quarter of LOD0's bounding diagonal)")
 	fs.StringVar(&matLOD, "material-lod", "", fmt.Sprintf("material LOD `spec` level[:size],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-%d), else half the previous level's, %d for the first", scenecore3.MaxTextureSize, scenelod.DefaultMaterialAtlasSize))
+	visibleFrom := climesh.DefineVisibleFrom(fs, "from the model, before LOD0 and so from every level, the triangles")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -222,6 +226,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 
+		if err := visibleFrom.Validate(fs); err != nil {
+			return err
+		}
 		if outFile != "" && !strings.EqualFold(filepath.Ext(outFile), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", outFile)
 		}
@@ -247,6 +254,19 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		visible, err := visibleFrom.Options(sc)
+		if err != nil {
+			return err
+		}
+		if visible != nil {
+			rep, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{Cleanup: scenemesh.CleanupOptions{Visible: visible}})
+			if err != nil {
+				return err
+			}
+			doc.Visible = rep.Cleanup.Visible
+			doc.Diagnostics = append(doc.Diagnostics, climesh.VisibleDiagnostics(inPath, "the model", doc.Visible)...)
 		}
 
 		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, scenelod.LODGenOptions{
@@ -424,6 +444,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 					}
 				}
 				fmt.Fprintf(a.Stdout, "vertex AO from %s, %d samples, distance %.4f: %s %s\n", r.Source, r.Samples, r.Distance, r.Attr, how)
+			}
+			if r := doc.Visible; r != nil {
+				fmt.Fprintf(a.Stdout, "visible from %d viewpoints: removed %d of %d triangles, %.2f m2\n", r.Viewpoints, r.RemovedTriangles, r.KeptTriangles+r.RemovedTriangles, r.RemovedArea)
 			}
 			if doc.Manifest != "" {
 				fmt.Fprintf(a.Stdout, "%s\n", doc.Manifest)

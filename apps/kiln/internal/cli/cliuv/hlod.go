@@ -61,6 +61,7 @@ func defineHLOD(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.IntVar(&maxTris, "max-tris", 0, "triangle `budget` of each proxy (0 keeps merge mode's joined triangles and remesh mode's extraction)")
 	fs.StringVar(&outDir, "o", "", "output `directory` for the proxy .glb files (default out/<name>-hlod)")
 	fs.BoolVar(&writeScene, "write-scene", false, "add to the scene one object per proxy drawing its .glb, and give each object it replaces the visibility range that hands it over, replacing what an earlier run wrote")
+	visibleFrom := climesh.DefineVisibleFrom(fs, "from each proxy the triangles")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -81,6 +82,9 @@ func defineHLOD(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("-screen must be between 0 and 1, got %v", screen)
 		case maxTris < 0:
 			return clicore.Usagef("-max-tris must be at least 0, got %d", maxTris)
+		}
+		if err := visibleFrom.Validate(fs); err != nil {
+			return err
 		}
 		inPath := args[0]
 		if clicore.IsMeshModel(inPath) {
@@ -121,7 +125,11 @@ func defineHLOD(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &rep, &rep.JSONResult)
 		}
 
-		res, err := sceneperf.BuildHLOD(sc, sceneperf.HLODOptions{CellSize: cellSize, Levels: levels, Mode: mode, TexSize: texSize, Screen: screen, MaxTris: maxTris})
+		visible, err := visibleFrom.Options(sc)
+		if err != nil {
+			return err
+		}
+		res, err := sceneperf.BuildHLOD(sc, sceneperf.HLODOptions{CellSize: cellSize, Levels: levels, Mode: mode, TexSize: texSize, Screen: screen, MaxTris: maxTris, Visible: visible})
 		if err != nil {
 			return err
 		}
@@ -150,6 +158,7 @@ func defineHLOD(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				}
 			}
 			rep.Cells = append(rep.Cells, p.Report)
+			rep.Diagnostics = append(rep.Diagnostics, climesh.VisibleDiagnostics(inPath, "proxy "+p.Report.ID, p.Report.Visible)...)
 		}
 		rep.OutDir = outDir
 
@@ -167,6 +176,9 @@ func defineHLOD(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			for _, c := range rep.Cells {
 				fmt.Fprintf(w, "%s: %d objects, %d -> %d tris, %d -> %d materials, %d textures at %dpx, from %.1fm\n",
 					c.File, len(c.SourceObjects), c.SourceTriangles, c.Triangles, c.SourceMaterials, c.Materials, c.Textures, c.TextureSize, c.Begin)
+				if r := c.Visible; r != nil {
+					fmt.Fprintf(w, "%s: visible from %d viewpoints, removed %d of %d triangles, %.2f m2\n", c.File, r.Viewpoints, r.RemovedTriangles, r.KeptTriangles+r.RemovedTriangles, r.RemovedArea)
+				}
 			}
 			for _, s := range rep.Skipped {
 				fmt.Fprintf(w, "%s: skipped (%s)\n", s.Object, s.Reason)

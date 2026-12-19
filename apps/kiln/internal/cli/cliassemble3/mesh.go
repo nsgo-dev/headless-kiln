@@ -163,6 +163,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&keepSeams, "keep-seams", false, "with a .glb -lods chain, keep every level's UV seams even when they hold a level well past its target; without it, such a level is decimated across them as -free-seams does, and the level's freeSeams in the JSON says so")
 	fs.BoolVar(&freeSeams, "free-seams", false, "decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface")
 	fs.StringVar(&cleanupStr, "cleanup", "", climesh.CleanupUsage)
+	visibleFrom := climesh.DefineVisibleFrom(fs, "the triangles")
 	fs.Float64Var(&minIsland, "min-island", scenemesh.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
 	fs.StringVar(&reportPath, "report", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.Define(fs)
@@ -397,6 +398,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("-min-island needs -cleanup islands or all")
 		}
 		cleanup.MinIsland = minIsland
+		if err := visibleFrom.Validate(fs); err != nil {
+			return err
+		}
 		if reportPath != "" {
 			if !decimating {
 				return clicore.Usagef("-report needs -decimate, -target-tris or -lods, the decimation it compares")
@@ -477,6 +481,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("%v", err)
 		}
 		defer restoreVis()
+		if cleanup.Visible, err = visibleFrom.Options(sc); err != nil {
+			return err
+		}
 
 		// The shapes join the model before any modifier, so decimation and the LOD levels carry them like the targets it came with.
 		for _, src := range addShapes {
@@ -796,6 +803,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				return err
 			}
 			doc.MeshProcessReport = baseRep
+			if baseRep.Cleanup != nil {
+				doc.Diagnostics = append(doc.Diagnostics, climesh.VisibleDiagnostics(inPath, "the model", baseRep.Cleanup.Visible)...)
+			}
 			if err := fitColliders(); err != nil {
 				return err
 			}
@@ -923,6 +933,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return err
 		}
 		doc.MeshProcessReport = procRep
+		if procRep.Cleanup != nil {
+			doc.Diagnostics = append(doc.Diagnostics, climesh.VisibleDiagnostics(inPath, "the model", procRep.Cleanup.Visible)...)
+		}
 		if err := fitColliders(); err != nil {
 			return err
 		}

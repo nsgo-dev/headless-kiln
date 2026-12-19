@@ -2,6 +2,7 @@ package scenemesh
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"runtime"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshvisible"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -32,13 +34,17 @@ type CleanupOptions struct {
 	Hidden bool
 	// MinIsland is the Islands threshold; 0 means DefaultMinIsland.
 	MinIsland float64
+	// Visible, when set, drops each triangle none of its viewpoints sees, after the other passes (scenemeshvisible.Keep).
+	Visible *scenemeshvisible.Options
 }
 
 // DefaultMinIsland is the share of its object's bounding box diagonal under which a shell is an island.
 const DefaultMinIsland = 0.01
 
 // Active reports whether o runs any pass.
-func (o CleanupOptions) Active() bool { return o.Duplicates || o.Islands || o.Enclosed || o.Hidden }
+func (o CleanupOptions) Active() bool {
+	return o.Duplicates || o.Islands || o.Enclosed || o.Hidden || o.Visible != nil
+}
 
 // CleanupReport counts what cleanupMeshes dropped, and the shells and non-manifold edges before and after.
 type CleanupReport struct {
@@ -53,6 +59,9 @@ type CleanupReport struct {
 	ShellsAfter            int `json:"shellsAfter"`
 	NonManifoldEdgesBefore int `json:"nonManifoldEdgesBefore"`
 	NonManifoldEdgesAfter  int `json:"nonManifoldEdgesAfter"`
+
+	// Visible reports the Visible pass.
+	Visible *scenemeshvisible.Report `json:"visible,omitempty"`
 }
 
 // cleanTri is one triangle of an object being cleaned: where it comes from, its welded corners and its rest world corners.
@@ -118,6 +127,13 @@ func CleanupMeshes(ctx context.Context, b *scenemodel.Built, mm *MeshMutator, op
 			return rep, err
 		}
 		rep.HiddenTriangles = n
+	}
+	if opts.Visible != nil {
+		r, err := dropUnseen(ctx, objects, *opts.Visible)
+		if err != nil {
+			return rep, err
+		}
+		rep.Visible = &r
 	}
 	// Parts of drawables with morph targets keep their places: one that would be emptied keeps its triangles.
 	type partKey struct {
@@ -513,6 +529,44 @@ func triangleHidden(bvh *scenecore7.SurfaceBVH, self int32, t *[3][3]float64, ep
 		}
 	}
 	return true
+}
+
+// dropUnseen drops each triangle not yet dropped that none of o's viewpoints sees. Only the triangles left are drawn, so only they hide others; a side draws as its part's material says, and a material that is blended, cut out, transmissive or writes no depth hides nothing behind it.
+func dropUnseen(ctx context.Context, objects [][]*cleanTri, o scenemeshvisible.Options) (scenemeshvisible.Report, error) {
+	var live []*cleanTri
+	var tris []scenemeshvisible.Tri
+	var base int32
+	for _, obj := range objects {
+		next := base
+		for _, t := range obj {
+			for _, v := range t.v {
+				next = max(next, base+v+1)
+			}
+			if t.drop {
+				continue
+			}
+			m := &t.d.Parts[t.pi].Material
+			live = append(live, t)
+			tris = append(tris, scenemeshvisible.Tri{
+				P:        t.pos,
+				V:        [3]int32{base + t.v[0], base + t.v[1], base + t.v[2]},
+				Front:    m.DoubleSided || !m.CullFront,
+				Back:     m.DoubleSided || m.CullFront,
+				Occludes: m.AlphaMode == render3d.AlphaOpaque && m.Transmission == 0 && m.DepthWrite != scenemodel.DepthWriteOff,
+			})
+		}
+		base = next
+	}
+	keep, rep, err := scenemeshvisible.Keep(ctx, tris, o)
+	if err != nil {
+		return rep, fmt.Errorf("-visible-from: %w", err)
+	}
+	for i, k := range keep {
+		if !k {
+			live[i].drop = true
+		}
+	}
+	return rep, nil
 }
 
 // applyCleanup rebuilds every part that lost triangles from those left, and removes the parts left with none.
