@@ -101,6 +101,80 @@ func TestTilemapFromTileset(t *testing.T) {
 	}
 }
 
+// TestTilemapIsometric renders the slab kit as iso tiles and lays a wave function collapse plan out on a staggered map with occluders: every ground cell has a tile, the Tiled map is staggered, the Godot scene paints with a TileSet of its own laid out as Tiled lays the map out with an occluder per walls tile, NSGo Game renders the Tiled map, and an NSGo Game scene, whose inline grid is orthogonal, is refused.
+func TestTilemapIsometric(t *testing.T) {
+	dir := t.TempDir()
+	kit := filepath.Join(dir, "kit")
+	if err := os.Mkdir(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTilesetKit(t, kit)
+	meta := filepath.Join(dir, "tiles", "iso.json")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tileset", "-view", "iso", "-size", "32x32", "-ss", "1", "-o", filepath.Join(dir, "tiles", "iso.png"), kit); code != clicore.ExitOK {
+		t.Fatalf("tileset failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	tmx := filepath.Join(dir, "maps", "iso.tmx")
+	tscn := filepath.Join(dir, "godot", "iso.tscn")
+	code, stdout, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-orientation", "staggered", "-gen", "wfc", "-size", "12x20", "-seed", "2", "-layers", "ground,walls", "-occluders", "-tmx", tmx, "-godot", tscn, "-nav", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("tilemap failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	var doc cliassemble3.TilemapResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	if !doc.OK || doc.Orientation != "staggered" || doc.StaggerAxis != "y" || doc.StaggerIndex != "odd" || doc.Gen != "wfc" || doc.Width != 12 || doc.Height != 20 || doc.TileHeight != 32 || doc.Occluders == 0 || doc.Layers[0].Tiles == 0 || doc.Layers[0].Unmatched != 0 {
+		t.Fatalf("unexpected report: %s", stdout)
+	}
+	tres := filepath.Join(dir, "godot", "iso.tres")
+	if doc.GodotTileset != tres {
+		t.Errorf("the Godot TileSet is %q, want %q", doc.GodotTileset, tres)
+	}
+	data, err := os.ReadFile(tres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := string(data)
+	for _, want := range []string{`path="../tiles/iso.png"`, "tile_shape = 1\n", "tile_size = Vector2i(32, 16)\n", "/texture_origin = Vector2i(0, 8)\n", `type="OccluderPolygon2D"`, "occlusion_layer_0/light_mask = 1\n"} {
+		if !strings.Contains(ts, want) {
+			t.Errorf("the TileSet lacks %q:\n%.800s", want, ts)
+		}
+	}
+	if strings.Contains(ts, "tile_layout") {
+		t.Errorf("a staggered map shifting odd rows takes Godot's default layout:\n%.800s", ts)
+	}
+	data, err = os.ReadFile(tscn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gs := string(data); !strings.Contains(gs, `[ext_resource type="TileSet" path="iso.tres" id="1_tileset"]`) || !strings.Contains(gs, `type="CollisionPolygon2D"`) || !strings.Contains(gs, "occlusion_enabled = false") {
+		t.Errorf("unexpected Godot scene:\n%.800s", gs)
+	}
+	data, err = os.ReadFile(tmx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := string(data); !strings.Contains(m, `orientation="staggered"`) || !strings.Contains(m, `staggeraxis="y" staggerindex="odd"`) || !strings.Contains(m, `<objectgroup id="4" name="occluders">`) {
+		t.Errorf("unexpected Tiled map:\n%.600s", m)
+	}
+
+	// NSGo Game draws the Tiled map through a scene's tilemap source.
+	scene := filepath.Join(dir, "iso.scene.yaml")
+	if err := os.WriteFile(scene, []byte("version: 3\nname: iso\nvirtualWidth: 400\nvirtualHeight: 176\nlayers:\n  - name: map\n    space: world\n    tilemap:\n      source: maps/iso.tmx\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, "render", scene, "-size", "400x176", "-o", filepath.Join(dir, "iso.png")); code != clicore.ExitOK {
+		t.Errorf("render failed (%d): %s\n%s", code, stderr, stdout)
+	}
+
+	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-o", filepath.Join(dir, "iso.scene.yaml")); code != clicore.ExitUsage {
+		t.Errorf("an isometric NSGo Game scene: exit %d, want %d", code, clicore.ExitUsage)
+	}
+	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-orientation", "hexagonal", "-tmx", tmx); code == clicore.ExitOK {
+		t.Error("iso tiles laid out on a hexagonal map")
+	}
+}
+
 // TestTilemapUsage rejects contradictory flags before reading anything.
 func TestTilemapUsage(t *testing.T) {
 	for _, args := range [][]string{

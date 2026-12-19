@@ -80,14 +80,21 @@ func WFCPlan(ts *Tileset, g Grid, width, height int, seed int64, flip bool) (*Pl
 		if corner && mask == 0 {
 			continue
 		}
-		vs = append(vs, wfc.Variant{Piece: strconv.Itoa(mask), Weight: 1})
-		wins = append(wins, tileWindow(ts, mask))
+		win := tileWindow(ts, mask)
+		// A tile weighs more the more terrain it shows, so open ground grows into rooms rather than scattering into specks.
+		k := 0.0
+		for _, open := range win {
+			if open {
+				k++
+			}
+		}
+		vs = append(vs, wfc.Variant{Piece: strconv.Itoa(mask), Weight: k * k})
+		wins = append(wins, win)
+		vs[0].Weight = max(vs[0].Weight, k*k)
 	}
 	if len(vs) == 1 {
 		return nil, fmt.Errorf("tilemap: %s draws no tile for wfc to place", ts.Path)
 	}
-	// The empty cell weighs as much as every tile together, so about half the cells are open.
-	vs[0].Weight = float64(len(vs) - 1)
 	steps := latticeSteps(ts.Shape)
 	rules := wfc.NewRules("tileset", vs, func(a, d, b int) bool {
 		return d >= len(steps) || wins[a].fits(wins[b], steps[d])
