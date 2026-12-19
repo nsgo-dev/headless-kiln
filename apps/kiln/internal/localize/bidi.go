@@ -2,7 +2,7 @@ package localize
 
 import "unicode"
 
-// Basic bidirectional layout: a reduced Unicode Bidirectional Algorithm (UAX #9) for one paragraph without explicit embeddings, isolates or overrides. Letters of right-to-left scripts form right-to-left runs, European and Arabic-Indic numbers (with their separators and terminators) stay left to right inside them, neutrals take the direction of the strong text around them, and mirrored brackets flip in right-to-left runs.
+// Basic bidirectional layout: a reduced Unicode Bidirectional Algorithm (UAX #9) for one paragraph without explicit embeddings or isolates. Left-to-right and right-to-left marks are strong letters, and the overrides LRO and RLO (closed by PDF, not nested) force the direction of the runes they enclose, which is how pseudo-localized right-to-left text is written. Letters of right-to-left scripts form right-to-left runs, European and Arabic-Indic numbers (with their separators and terminators) stay left to right inside them, neutrals take the direction of the strong text around them, and mirrored brackets flip in right-to-left runs.
 
 // Directions a paragraph or box can take.
 const (
@@ -41,6 +41,10 @@ func rtlRune(r rune) bool {
 
 func classify(r rune) bidiClass {
 	switch {
+	case r == lrm:
+		return bidiL
+	case r == rlm, r == 0x061C: // the Arabic letter mark is AL, which is R here
+		return bidiR
 	case r >= '0' && r <= '9', r >= 0x06F0 && r <= 0x06F9: // Extended Arabic-Indic digits are European numbers in UAX #9
 		return bidiEN
 	case r >= 0x0660 && r <= 0x0669, r == 0x066B, r == 0x066C:
@@ -84,7 +88,19 @@ func BidiLevels(s []rune, dir string) []uint8 {
 	}
 	n := len(s)
 	cls := make([]bidiClass, n)
+	override := bidiON // none
 	for i, r := range s {
+		switch {
+		case r == lro:
+			override = bidiL
+		case r == rlo:
+			override = bidiR
+		case r == pdf:
+			override = bidiON
+		case override != bidiON && !invisible(r):
+			cls[i] = override
+			continue
+		}
 		cls[i] = classify(r)
 	}
 	sos := bidiL
@@ -108,7 +124,7 @@ func BidiLevels(s []rune, dir string) []uint8 {
 		case bidiL:
 			lastStrongArabic = false
 		case bidiR:
-			lastStrongArabic = s[i] >= 0x0600
+			lastStrongArabic = s[i] >= 0x0600 && s[i] != rlm
 		case bidiEN:
 			if lastStrongArabic {
 				cls[i] = bidiAN
