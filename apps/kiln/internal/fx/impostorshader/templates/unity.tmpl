@@ -3,7 +3,8 @@
 //
 // Add two Custom Function nodes with Type File and this file as Source:
 // - KilnImpostorVertex (vertex stage): UV = UV0 of the impostor card (kiln billboard -mesh, or any quad), CameraPositionOS = Transform (World to Object, Position) of Camera Position. Wire PositionOS to the Vertex Position output.
-// - KilnImpostorFragment: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} = the atlases as Texture 2D inputs (import normal and depth as Default textures with sRGB off, every atlas with mipmaps off and Clamp wrap), PositionOS = Position (Object), CameraPositionOS as above. Wire BaseColor, Alpha and AlphaClipThreshold to the Fragment outputs and NormalOS to Normal (Object Space), with Alpha Clipping on and Render Face Both.
+// - KilnImpostorFragment: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} = the atlases as Texture 2D inputs (import normal and depth as Default textures with sRGB off, every atlas with mipmaps off and Clamp wrap), PositionOS = Position (Object), CameraPositionOS as above. Wire BaseColor, Alpha and AlphaClipThreshold to the Fragment outputs and NormalOS to Normal (Object Space), with Alpha Clipping on and Render Face Both.{{if .HasDepth}}
+// DepthOffset is how far behind the card, in object units, the surface the ray meets lies (0 where it lies in front): in HDRP, turn on Depth Offset in the Graph Settings and wire it, times the object's scale, to Depth Offset so the impostor meets the ground and other geometry where its surface does. URP and Built-in have no depth offset output.{{end}}
 // albedo.png is the lit render: use an Unlit graph, or a Lit one for atlases baked under flat light. Kiln's axes map to Unity's as the glTF importers map them (X mirrored); the card's scale must be uniform.
 #ifndef KILN_IMPOSTOR_INCLUDED
 #define KILN_IMPOSTOR_INCLUDED
@@ -18,17 +19,21 @@ void KilnImpostorVertex_float(float2 UV, float3 CameraPositionOS, out float3 Pos
 	PositionOS = k.FromKiln(k.Corner(UV, k.ToKiln(CameraPositionOS)));
 }
 
-void KilnImpostorFragment_float(UnityTexture2D Albedo, {{if .HasNormal}}UnityTexture2D Normal, {{end}}{{if .HasDepth}}UnityTexture2D Depth, {{end}}float3 PositionOS, float3 CameraPositionOS, out float3 BaseColor, out float Alpha, out float AlphaClipThreshold, out float3 NormalOS)
+void KilnImpostorFragment_float(UnityTexture2D Albedo, {{if .HasNormal}}UnityTexture2D Normal, {{end}}{{if .HasDepth}}UnityTexture2D Depth, {{end}}float3 PositionOS, float3 CameraPositionOS, out float3 BaseColor, out float Alpha, out float AlphaClipThreshold, out float3 NormalOS{{if .HasDepth}}, out float DepthOffset{{end}})
 {
 	KilnImpostor k;
 	float3 p = k.ToKiln(PositionOS);
 	float3 cam = k.ToKiln(CameraPositionOS);
 	float3 n;
-	float4 c = k.Shade(Albedo.tex, Albedo.samplerstate, {{if .HasNormal}}Normal.tex, Normal.samplerstate, {{end}}{{if .HasDepth}}Depth.tex, Depth.samplerstate, {{end}}p, normalize(p - cam), normalize(cam), n);
+	float hit;
+	float4 c = k.Shade(Albedo.tex, Albedo.samplerstate, {{if .HasNormal}}Normal.tex, Normal.samplerstate, {{end}}{{if .HasDepth}}Depth.tex, Depth.samplerstate, {{end}}p, normalize(p - cam), normalize(cam), n, hit);
 	BaseColor = c.rgb;
 	Alpha = c.a;
 	AlphaClipThreshold = KILN_ALPHA_CUTOFF;
 	NormalOS = normalize(k.ToEngine(n));
+{{- if .HasDepth}}
+	DepthOffset = max(hit, 0.0) * KILN_ENGINE_SCALE;
+{{- end}}
 }
 
 #endif

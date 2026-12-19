@@ -87,6 +87,10 @@ func GenerateAnim(target string, p AnimParams) ([]File, error) {
 	if err := p.validate(target); err != nil {
 		return nil, err
 	}
+	var err error
+	if p.Params, err = p.Params.withMarchDefaults(); err != nil {
+		return nil, err
+	}
 	data := animData{
 		AnimParams:   p,
 		engine:       eng,
@@ -222,3 +226,6 @@ func PlayheadTint(clip int, t float64) string {
 	}
 	return fmt.Sprintf("#%02x%02x%02x", clip, ms>>8, ms&0xff)
 }
+
+// Animated reports whether the templates write an animated impostor's shaders, for the HLSL helpers both share.
+func (animData) Animated() bool { return true }

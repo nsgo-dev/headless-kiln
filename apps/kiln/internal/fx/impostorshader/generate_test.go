@@ -70,8 +70,8 @@ func TestGenerateDeterministicAndFilled(t *testing.T) {
 				if got := strings.Contains(src, "depthTex") || strings.Contains(src, "kiln_depth") || strings.Contains(src, "impostor_depth"); got != p.HasDepth {
 					t.Errorf("%s %s mentions the depth atlas = %v, want %v", target, f.Name, got, p.HasDepth)
 				}
-				// Depth pixels outside the silhouette must leave the ray on the view plane.
-				if p.HasDepth && !strings.Contains(src, "if (d.a < 0.5) { return 0.0; }") {
+				// Depth pixels outside the silhouette must not stop the ray.
+				if p.HasDepth && !strings.Contains(src, "if (d.y < 0.5) { return -1e4; }") {
 					t.Errorf("%s %s reads depth without testing its alpha", target, f.Name)
 				}
 			}
@@ -156,7 +156,7 @@ func TestGeneratedWGSLCompiles(t *testing.T) {
 		if err := check(src); err != nil {
 			t.Errorf("hemi=%v normal=%q depth=%v: %v", p.Hemi, p.NormalSpace, p.HasDepth, err)
 		}
-		if err := check(strings.Replace(src, "kiln_frame_up(dir, right);", "kiln_frame_up(dir);", 1)); err == nil {
+		if err := check(strings.Replace(src, "kiln_frame_up(f.dir, f.right);", "kiln_frame_up(f.dir);", 1)); err == nil {
 			t.Error("CompileCheckDesc accepted a call with a missing argument")
 		}
 	}
@@ -215,8 +215,8 @@ func TestGeneratedShadersCompileWithGlslc(t *testing.T) {
 			"UnityTexture2D MakeTex(Texture2D t, SamplerState s) { UnityTexture2D u; u.tex = t; u.samplerstate = s; return u; }\n" +
 			unity + "\nfloat4 main(float4 pos : SV_Position, float3 posOS : TEXCOORD0, float2 uv : TEXCOORD1) : SV_Target {\n" +
 			"\tfloat3 corner; KilnImpostorVertex_float(uv, float3(3.0, 2.0, 5.0), corner);\n" +
-			"\tfloat3 c, n; float a, clip;\n" +
-			"\tKilnImpostorFragment_float(" + strings.Join(sgArgs, ", ") + ", posOS + corner, float3(3.0, 2.0, 5.0), c, a, clip, n);\n" +
+			"\tfloat3 c, n; float a, clip, depth = 0.0;\n" +
+			"\tKilnImpostorFragment_float(" + strings.Join(sgArgs, ", ") + ", posOS + corner, float3(3.0, 2.0, 5.0), c, a, clip, n" + depthArg(p.HasDepth, "depth") + ");\n" +
 			"\treturn float4(c * n, a - clip);\n}\n"
 		compile(fmt.Sprintf("unity%d.hlsl", i), "hlsl", "frag", unityHarness)
 
@@ -242,9 +242,9 @@ func TestGeneratedShadersCompileWithGlslc(t *testing.T) {
 			"float4 main(float2 uv : TEXCOORD0) : SV_Position {\n\treturn float4(KilnVertex(uv, float3(300.0, 500.0, 200.0)), 1.0);\n}\n")
 		pGlobal, pLocal := hoist(pixel, "KilnImpostorPS")
 		compile(fmt.Sprintf("unreal_pixel%d.hlsl", i), "hlsl", "frag", pGlobal+uDecl+"\n"+
-			"float4 KilnPixel("+strings.Join(texArgs, ", ")+", float3 PositionLocal, float3 CameraLocal, out float3 NormalLocal) {\n"+pLocal+"}\n"+
+			"float4 KilnPixel("+strings.Join(texArgs, ", ")+", float3 PositionLocal, float3 CameraLocal, out float3 NormalLocal"+depthArg(p.HasDepth, "out float DepthOffset")+") {\n"+pLocal+"}\n"+
 			"float4 main(float4 pos : SV_Position, float3 posL : TEXCOORD0) : SV_Target {\n"+
-			"\tfloat3 n;\n\tfloat4 c = KilnPixel("+unrealTexArgs(p)+", posL, float3(300.0, 500.0, 200.0), n);\n"+
+			"\tfloat3 n;\n\tfloat depth = 0.0;\n\tfloat4 c = KilnPixel("+unrealTexArgs(p)+", posL, float3(300.0, 500.0, 200.0), n"+depthArg(p.HasDepth, "depth")+");\n"+
 			"\treturn c * n.x;\n}\n")
 
 		godot := fileNamed(t, all[TargetGodot], "kiln_impostor.gdshader")
@@ -255,7 +255,7 @@ func TestGeneratedShadersCompileWithGlslc(t *testing.T) {
 		glsl := "#version 450\nlayout(binding = 0) uniform sampler2D kiln_albedo;\nlayout(binding = 1) uniform sampler2D kiln_normal;\nlayout(binding = 2) uniform sampler2D kiln_depth;\n" +
 			"layout(location = 0) in vec3 kiln_pos;\nlayout(location = 1) in vec3 kiln_cam;\nlayout(location = 0) out vec4 frag;\n" +
 			godot[begin:end] +
-			"void main() {\n\tvec3 n;\n\tvec3 p = kiln_corner(vec2(0.25, 0.75), kiln_cam) + kiln_pos;\n\tfrag = kiln_shade(p, normalize(p - kiln_cam), normalize(kiln_cam), n) * n.x;\n}\n"
+			"void main() {\n\tvec3 n;\n\tfloat hit;\n\tvec3 p = kiln_corner(vec2(0.25, 0.75), kiln_cam) + kiln_pos;\n\tfrag = kiln_shade(p, normalize(p - kiln_cam), normalize(kiln_cam), n, hit) * n.x * hit;\n}\n"
 		compile(fmt.Sprintf("godot%d.frag", i), "glsl", "frag", glsl)
 	}
 }
@@ -269,4 +269,12 @@ func unrealTexArgs(p Params) string {
 		args = append(args, "uDepth, uDepthSampler")
 	}
 	return strings.Join(args, ", ")
+}
+
+// depthArg returns ", "+arg when the impostor has a depth atlas, for the depth offset output its engine shaders gain.
+func depthArg(hasDepth bool, arg string) string {
+	if !hasDepth {
+		return ""
+	}
+	return ", " + arg
 }

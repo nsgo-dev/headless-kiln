@@ -34,6 +34,36 @@ type Params struct {
 	NormalSpace string
 	HasDepth    bool
 	AlphaCutoff float64
+	// MarchSteps, RefineSteps and Shell tune the depth ray-march through each blended frame (zero picks the defaults): MarchSteps even steps through the depth range, RefineSteps halvings of each step that passes behind a surface, and Shell the depth, as a fraction of the depth range, of the surface behind each depth texel; a ray entering a surface deeper than that passes behind it.
+	MarchSteps  int
+	RefineSteps int
+	Shell       float64
+}
+
+// Defaults of the depth ray-march, and the most steps a shader takes.
+const (
+	DefaultMarchSteps  = 8
+	DefaultRefineSteps = 4
+	DefaultShell       = 0.03
+	MaxMarchSteps      = 64
+	MaxRefineSteps     = 16
+)
+
+// withMarchDefaults returns p with its zero ray-march settings set to the defaults, or an error for settings out of range.
+func (p Params) withMarchDefaults() (Params, error) {
+	if p.MarchSteps == 0 {
+		p.MarchSteps = DefaultMarchSteps
+	}
+	if p.RefineSteps == 0 {
+		p.RefineSteps = DefaultRefineSteps
+	}
+	if p.Shell == 0 {
+		p.Shell = DefaultShell
+	}
+	if p.MarchSteps < 1 || p.MarchSteps > MaxMarchSteps || p.RefineSteps < 0 || p.RefineSteps > MaxRefineSteps || !(p.Shell > 0 && p.Shell <= 1) {
+		return p, fmt.Errorf("impostorshader: ray-march of %d steps and %d refinements through a shell %v of the depth range, want 1 to %d steps, 0 to %d refinements and a shell above 0 and at most 1", p.MarchSteps, p.RefineSteps, p.Shell, MaxMarchSteps, MaxRefineSteps)
+	}
+	return p, nil
 }
 
 // ParamsFromManifest returns the Params of the impostor m describes, clipping alpha below alphaCutoff.
@@ -100,6 +130,10 @@ func Generate(target string, p Params) ([]File, error) {
 	if !(p.Radius > 0) || !(p.DepthFar > p.DepthNear) {
 		return nil, fmt.Errorf("impostorshader: radius %v and depth range [%v, %v] must be positive", p.Radius, p.DepthNear, p.DepthFar)
 	}
+	p, err := p.withMarchDefaults()
+	if err != nil {
+		return nil, err
+	}
 	data := templateData{Params: p, engine: eng, Tangent: p.NormalSpace != mediatexdelight.ImpostorNormalSpaceWorld}
 	type output struct{ template, name, hlslStruct string }
 	var outputs []output
@@ -136,3 +170,6 @@ func floatLiteral(v float64) string {
 	}
 	return s
 }
+
+// Animated reports whether the templates write a static impostor's shaders, for the HLSL helpers both share.
+func (templateData) Animated() bool { return false }

@@ -18,6 +18,9 @@
 #define KILN_VIEW_GRID float2({{.ViewCols}}.0, {{.ViewRows}}.0)
 #define KILN_BLOCK_COLS {{.BlockCols}}.0
 #define KILN_BLOCKS_PER_PAGE {{mul .BlockCols .BlockRows}}.0
+{{- if .HasDepth}}
+{{template "hlsl_march_defines" .}}
+{{- end}}
 {{- end}}
 
 {{define "anim_hlsl_tex"}}{{if gt .Pages 1}}Texture2DArray{{else}}Texture2D{{end}}{{end}}
@@ -44,7 +47,7 @@ struct {{.Struct}}
 {{template "hlsl_blend" .}}
 {{- end}}
 
-{{template "hlsl_height" .}}
+{{template "hlsl_ray" .}}
 
 	// ClipInfo returns clip i's first frame, frame count, frames per second and whether it loops (1) or holds its ends (0); i below 0 is the first clip and beyond the last the last.
 	float4 ClipInfo(int i)
@@ -87,11 +90,10 @@ struct {{.Struct}}
 		return float3(uv, page);
 	}
 
-	// ViewUV intersects the ray p + t*ray with the plane height above the center along the view direction dir and returns the hit in the view's cell, v down.
-	float2 ViewUV(float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
+	// RayUV intersects the ray p + t*ray with the plane height above the center along the view direction dir and returns the hit in the view's cell, v down.
+	float2 RayUV(float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
 	{
-		float facing = min(dot(ray, dir), -0.1);
-		float3 x = p + ray * ((height - dot(p, dir)) / facing) + KILN_CENTER;
+		float3 x = p + ray * RayT(dir, p, ray, height) + KILN_CENTER;
 		return float2(dot(x, right) - KILN_CARD_CENTER.x, KILN_CARD_CENTER.y - dot(x, up)) / KILN_CELL_SIZE + 0.5;
 	}
 
@@ -110,33 +112,54 @@ struct {{.Struct}}
 	}
 {{- end}}
 
-	// SampleView returns view cell (column, row), looking along dir, of frame g for the ray p + t*ray: its premultiplied color scaled by w, and in normal its normal scaled the same way.
-	float4 SampleView({{template "anim_hlsl_tex_params" .}}, float g, float2 cell, float3 dir, float w, float3 p, float3 ray, out float3 normal)
+{{- if .HasDepth}}
+
+	// DepthAt returns the normalized depth and the coverage of view cell cg.xy of frame cg.z at fuv. The bake stores straight depth and gives the empty texels beside the silhouette their covered neighbours' depth, so a filtered sample's red is the depth of the surface there and its alpha the beauty's coverage.
+	float2 DepthAt({{template "anim_hlsl_tex_params" .}}, float3 cg, float2 fuv)
+	{
+		float3 a = CellUV(cg.z, cg.xy, fuv);
+		return depthTex.SampleLevel(depthS, {{template "anim_hlsl_coord" .}}, 0.0).ra;
+	}
+
+{{template "hlsl_height" .}}
+
+{{template "hlsl_march" .}}
+{{- end}}
+
+	// SampleView returns view cell (column, row), looking along dir, of frame g for the ray p + t*ray: its color scaled by its coverage times w, with that in alpha; in normal and hit its normal and hit distance scaled the same way, and in known w unless the ray passes behind the view's surface.
+	float4 SampleView({{template "anim_hlsl_tex_params" .}}, float g, float2 cell, float3 dir, float w, float3 p, float3 ray, out float3 normal, out float hit, out float known)
 	{
 		normal = float3(0.0, 0.0, 0.0);
+		hit = 0.0;
+		known = 0.0;
 		if (w <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
 		float3 right = FrameRight(dir);
 		float3 up = FrameUp(dir, right);
-		float2 fuv = ViewUV(dir, right, up, p, ray, 0.0);
-		float3 a;
 {{- if .HasDepth}}
-		a = CellUV(g, cell, saturate(fuv));
-		float4 d = depthTex.SampleLevel(depthS, {{template "anim_hlsl_coord" .}}, 0.0);
-		fuv = ViewUV(dir, right, up, p, ray, Height(d));
+		float2 m = March({{template "anim_hlsl_tex_args" .}}, float3(cell, g), dir, right, up, p, ray);
+		if (m.y < -0.5) { return float4(0.0, 0.0, 0.0, 0.0); }
+		known = w;
+		if (m.y < 0.5) { return float4(0.0, 0.0, 0.0, 0.0); }
+		float height = m.x;
+{{- else}}
+		known = w;
+		float height = 0.0;
 {{- end}}
+		float2 fuv = RayUV(dir, right, up, p, ray, height);
 		if (any(fuv < 0.0) || any(fuv > 1.0)) { return float4(0.0, 0.0, 0.0, 0.0); }
-		a = CellUV(g, cell, fuv);
+		float3 a = CellUV(g, cell, fuv);
 		float4 c = albedoTex.SampleLevel(albedoS, {{template "anim_hlsl_coord" .}}, 0.0);
-		float cov = c.a * w;
+		float cov = {{if .HasDepth}}w{{else}}c.a * w{{end}};
 {{- if .HasNormal}}
 		float3 n = normalTex.SampleLevel(normalS, {{template "anim_hlsl_coord" .}}, 0.0).rgb * 2.0 - 1.0;
 		normal = (n.x * right + n.y * up + n.z * dir) * cov;
 {{- end}}
+		hit = RayT(dir, p, ray, height) * cov;
 		return float4(c.rgb * cov, cov);
 	}
 
-	// Shade {{if .Yaw}}{{if .BlendViews}}blends the two yaw views around{{else}}picks the yaw view nearest{{end}}{{else}}blends the three views around{{end}} view (from the center toward the viewer) of frame g for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes.
-	float4 Shade({{template "anim_hlsl_tex_params" .}}, float g, float3 p, float3 ray, float3 view, out float3 normal)
+	// Shade {{if .Yaw}}{{if .BlendViews}}blends the two yaw views around{{else}}picks the yaw view nearest{{end}}{{else}}blends the three views around{{end}} view (from the center toward the viewer) of frame g for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes and in hit how far along the ray the surface lies.
+	float4 Shade({{template "anim_hlsl_tex_params" .}}, float g, float3 p, float3 ray, float3 view, out float3 normal, out float hit)
 	{
 {{- if .Yaw}}
 		float s = atan2(view.x, view.z) / (6.283185307179586 / KILN_VIEWS);
@@ -146,27 +169,29 @@ struct {{.Struct}}
 		float k1 = k0 + 1.0 > KILN_VIEWS - 0.5 ? 0.0 : k0 + 1.0;
 		float w1 = saturate(s - k0);
 		float3 n0, n1;
-		float4 acc = SampleView({{template "anim_hlsl_tex_args" .}}, g, float2(k0, 0.0), YawDir(k0), 1.0 - w1, p, ray, n0)
-			+ SampleView({{template "anim_hlsl_tex_args" .}}, g, float2(k1, 0.0), YawDir(k1), w1, p, ray, n1);
-		float3 accN = n0 + n1;
+		float h0, h1, q0, q1;
+		float4 acc = SampleView({{template "anim_hlsl_tex_args" .}}, g, float2(k0, 0.0), YawDir(k0), 1.0 - w1, p, ray, n0, h0, q0)
+			+ SampleView({{template "anim_hlsl_tex_args" .}}, g, float2(k1, 0.0), YawDir(k1), w1, p, ray, n1, h1, q1);
+		return Resolve(acc, n0 + n1, h0 + h1, q0 + q1, view, normal, hit);
 {{- else}}
 		float k = round(s);
 		k = k > KILN_VIEWS - 0.5 ? 0.0 : k;
-		float3 accN;
-		float4 acc = SampleView({{template "anim_hlsl_tex_args" .}}, g, float2(k, 0.0), YawDir(k), 1.0, p, ray, accN);
+		float3 n0;
+		float h0, q0;
+		float4 acc = SampleView({{template "anim_hlsl_tex_args" .}}, g, float2(k, 0.0), YawDir(k), 1.0, p, ray, n0, h0, q0);
+		return Resolve(acc, n0, h0, q0, view, normal, hit);
 {{- end}}
 {{- else}}
 		float2 c0, c1, c2;
 		float3 w;
 		Blend(view, c0, c1, c2, w);
 		float3 n0, n1, n2;
-		float4 acc = SampleView({{template "anim_hlsl_tex_args" .}}, g, c0, FrameDir(c0), w.x, p, ray, n0)
-			+ SampleView({{template "anim_hlsl_tex_args" .}}, g, c1, FrameDir(c1), w.y, p, ray, n1)
-			+ SampleView({{template "anim_hlsl_tex_args" .}}, g, c2, FrameDir(c2), w.z, p, ray, n2);
-		float3 accN = n0 + n1 + n2;
+		float h0, h1, h2, q0, q1, q2;
+		float4 acc = SampleView({{template "anim_hlsl_tex_args" .}}, g, c0, FrameDir(c0), w.x, p, ray, n0, h0, q0)
+			+ SampleView({{template "anim_hlsl_tex_args" .}}, g, c1, FrameDir(c1), w.y, p, ray, n1, h1, q1)
+			+ SampleView({{template "anim_hlsl_tex_args" .}}, g, c2, FrameDir(c2), w.z, p, ray, n2, h2, q2);
+		return Resolve(acc, n0 + n1 + n2, h0 + h1 + h2, q0 + q1 + q2, view, normal, hit);
 {{- end}}
-		normal = dot(accN, accN) > 1e-12 ? normalize(accN) : view;
-		return float4(acc.rgb / max(acc.a, 1e-4), acc.a);
 	}
 
 {{template "hlsl_corner" .}}
@@ -180,7 +205,8 @@ struct {{.Struct}}
 //
 // Add two Custom Function nodes with Type File and this file as Source:
 // - KilnAnimImpostorVertex (vertex stage): VertexOS = Position (Object), CameraPositionOS = Transform (World to Object, Position) of Camera Position. Wire PositionOS to the Vertex Position output.
-// - KilnAnimImpostorFragment: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} = the atlases as {{if gt .Pages 1}}Texture 2D Array inputs (each a Texture2DArray asset with the {{.Pages}} pages as its slices, in order){{else}}Texture 2D inputs{{end}} (import normal and depth with sRGB off, every atlas with mipmaps off and Clamp wrap), PositionOS = Position (Object), CameraPositionOS as above, Time = the Time node's Time, and Clip, TimeOffset and Speed = Float properties (Speed defaulting to 1). Wire BaseColor, Alpha and AlphaClipThreshold to the Fragment outputs and NormalOS to Normal (Object Space), with Alpha Clipping on and Render Face Both.
+// - KilnAnimImpostorFragment: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} = the atlases as {{if gt .Pages 1}}Texture 2D Array inputs (each a Texture2DArray asset with the {{.Pages}} pages as its slices, in order){{else}}Texture 2D inputs{{end}} (import normal and depth with sRGB off, every atlas with mipmaps off and Clamp wrap), PositionOS = Position (Object), CameraPositionOS as above, Time = the Time node's Time, and Clip, TimeOffset and Speed = Float properties (Speed defaulting to 1). Wire BaseColor, Alpha and AlphaClipThreshold to the Fragment outputs and NormalOS to Normal (Object Space), with Alpha Clipping on and Render Face Both.{{if .HasDepth}}
+// DepthOffset is how far behind the card, in object units, the surface the ray meets lies (0 where it lies in front): in HDRP, turn on Depth Offset in the Graph Settings and wire it, times the object's scale, to Depth Offset so the impostor meets the ground and other geometry where its surface does. URP and Built-in have no depth offset output.{{end}}
 // The instance plays clip Clip at TimeOffset + Speed * Time seconds. Give each renderer its own Clip, TimeOffset and Speed with a MaterialPropertyBlock, or declare them per instance (Hybrid Per Instance for Entities Graphics, or instanced properties with GPU instancing) so a crowd desyncs on one material.
 // albedo.png is the lit render: use an Unlit graph, or a Lit one for atlases baked under flat light. Draw it on impostor.glb (kiln animimpostor -mesh) scaled uniformly; Kiln's axes map to Unity's as the glTF importers map them (X mirrored).
 #ifndef KILN_ANIM_IMPOSTOR_INCLUDED
@@ -196,17 +222,21 @@ void KilnAnimImpostorVertex_float(float3 VertexOS, float3 CameraPositionOS, out 
 	PositionOS = k.FromKiln(k.Corner(k.CardUV(k.ToKiln(VertexOS) + KILN_CENTER), k.ToKiln(CameraPositionOS)));
 }
 
-void KilnAnimImpostorFragment_float({{template "anim_unity_tex" .}} Albedo, {{if .HasNormal}}{{template "anim_unity_tex" .}} Normal, {{end}}{{if .HasDepth}}{{template "anim_unity_tex" .}} Depth, {{end}}float3 PositionOS, float3 CameraPositionOS, float Clip, float Time, float TimeOffset, float Speed, out float3 BaseColor, out float Alpha, out float AlphaClipThreshold, out float3 NormalOS)
+void KilnAnimImpostorFragment_float({{template "anim_unity_tex" .}} Albedo, {{if .HasNormal}}{{template "anim_unity_tex" .}} Normal, {{end}}{{if .HasDepth}}{{template "anim_unity_tex" .}} Depth, {{end}}float3 PositionOS, float3 CameraPositionOS, float Clip, float Time, float TimeOffset, float Speed, out float3 BaseColor, out float Alpha, out float AlphaClipThreshold, out float3 NormalOS{{if .HasDepth}}, out float DepthOffset{{end}})
 {
 	KilnAnimImpostor k;
 	float3 p = k.ToKiln(PositionOS);
 	float3 cam = k.ToKiln(CameraPositionOS);
 	float3 n;
-	float4 c = k.Shade(Albedo.tex, Albedo.samplerstate, {{if .HasNormal}}Normal.tex, Normal.samplerstate, {{end}}{{if .HasDepth}}Depth.tex, Depth.samplerstate, {{end}}k.Frame(Clip, TimeOffset + Speed * Time), p, normalize(p - cam), normalize(cam), n);
+	float hit;
+	float4 c = k.Shade(Albedo.tex, Albedo.samplerstate, {{if .HasNormal}}Normal.tex, Normal.samplerstate, {{end}}{{if .HasDepth}}Depth.tex, Depth.samplerstate, {{end}}k.Frame(Clip, TimeOffset + Speed * Time), p, normalize(p - cam), normalize(cam), n, hit);
 	BaseColor = c.rgb;
 	Alpha = c.a;
 	AlphaClipThreshold = KILN_ALPHA_CUTOFF;
 	NormalOS = normalize(k.ToEngine(n));
+{{- if .HasDepth}}
+	DepthOffset = max(hit, 0.0) * KILN_ENGINE_SCALE;
+{{- end}}
 }
 
 #endif
@@ -225,7 +255,7 @@ return k.FromKiln(k.Corner(k.CardUV(k.ToKiln(VertexLocal) + KILN_CENTER), k.ToKi
 {{end}}
 
 {{define "anim_unreal_pixel" -}}
-// Kiln animated impostor, Unreal Custom expression for the pixel shader; see KilnAnimImpostorUnreal.md. Inputs: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} (Texture Object), PositionLocal (float3), CameraLocal (float3), Clip, Time, TimeOffset, Speed (float). Output: float4 color and coverage; additional output NormalLocal (float3).
+// Kiln animated impostor, Unreal Custom expression for the pixel shader; see KilnAnimImpostorUnreal.md. Inputs: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} (Texture Object), PositionLocal (float3), CameraLocal (float3), Clip, Time, TimeOffset, Speed (float). Output: float4 color and coverage; additional output NormalLocal (float3){{if .HasDepth}} and DepthOffset (float){{end}}.
 {{template "anim_hlsl_defines" .}}
 
 {{template "anim_hlsl_core" .}}
@@ -234,8 +264,12 @@ return k.FromKiln(k.Corner(k.CardUV(k.ToKiln(VertexLocal) + KILN_CENTER), k.ToKi
 float3 p = k.ToKiln(PositionLocal);
 float3 cam = k.ToKiln(CameraLocal);
 float3 n;
-float4 c = k.Shade(Albedo, AlbedoSampler, {{if .HasNormal}}Normal, NormalSampler, {{end}}{{if .HasDepth}}Depth, DepthSampler, {{end}}k.Frame(Clip, TimeOffset + Speed * Time), p, normalize(p - cam), normalize(cam), n);
+float hit;
+float4 c = k.Shade(Albedo, AlbedoSampler, {{if .HasNormal}}Normal, NormalSampler, {{end}}{{if .HasDepth}}Depth, DepthSampler, {{end}}k.Frame(Clip, TimeOffset + Speed * Time), p, normalize(p - cam), normalize(cam), n, hit);
 NormalLocal = normalize(k.ToEngine(n));
+{{- if .HasDepth}}
+DepthOffset = max(hit, 0.0) * KILN_ENGINE_SCALE;
+{{- end}}
 return c;
 {{end}}
 
@@ -251,12 +285,12 @@ Material: Blend Mode Masked, Two Sided, Tangent Space Normal off, Opacity Mask C
    - `CameraLocal`: TransformPosition (Absolute World Space to Local Space) of Camera Position
 
    World Position Offset = TransformVector (Local Space to World Space) of (Custom - Local Position).
-2. Add a second Custom expression, paste `KilnAnimImpostorPixel.hlsl`, Output Type Float 4, an Additional Output `NormalLocal` (Float 3), and inputs:
+2. Add a second Custom expression, paste `KilnAnimImpostorPixel.hlsl`, Output Type Float 4, an Additional Output `NormalLocal` (Float 3){{if .HasDepth}} and one `DepthOffset` (Float 1){{end}}, and inputs:
    - `Albedo`{{if .HasNormal}}, `Normal`{{end}}{{if .HasDepth}}, `Depth`{{end}}: Texture Object of the albedo{{if .HasNormal}}, normal{{end}}{{if .HasDepth}}, depth{{end}} atlas
    - `PositionLocal`: TransformPosition (Absolute World Space to Local Space) of Absolute World Position
    - `CameraLocal`: as above
    - `Time`: the Time node
    - `Clip`, `TimeOffset`, `Speed`: per instance, PerInstanceCustomData 0, 1 and 2 of an Instanced Static Mesh with 3 custom data floats per instance (SetCustomDataValue), or scalar parameters with Use Custom Primitive Data on a single mesh (SetCustomPrimitiveDataFloat); Speed 1 plays at the baked rate
 
-   The instance plays clip `Clip` at `TimeOffset + Speed * Time` seconds. Base Color = its RGB, Opacity Mask = its A, Normal = TransformVector (Local Space to World Space) of `NormalLocal`.
+   The instance plays clip `Clip` at `TimeOffset + Speed * Time` seconds. Base Color = its RGB, Opacity Mask = its A, Normal = TransformVector (Local Space to World Space) of `NormalLocal`.{{if .HasDepth}} Pixel Depth Offset = `DepthOffset` times the actor's scale: how far behind the card the surface the ray meets lies, so the impostor meets the ground and other geometry where its surface does (Unreal only pushes pixels away, so a surface in front of the card keeps the card's depth).{{end}}
 {{end}}
