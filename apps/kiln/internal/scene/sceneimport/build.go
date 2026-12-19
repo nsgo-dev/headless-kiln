@@ -1,0 +1,553 @@
+// Package sceneimport converts USD (.usda, .usdz) stages and Collada (.dae) documents, as usdread and collada read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
+package sceneimport
+
+import (
+	"bytes"
+	"cmp"
+	"fmt"
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
+	"io/fs"
+	"math"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/polymesh"
+)
+
+// Report describes what an import read from a USD stage or Collada document and what it left out or approximated.
+type Report struct {
+	// Format is usd or collada.
+	Format string `json:"format"`
+	// Version is the Collada version; empty for USD.
+	Version string `json:"version,omitempty"`
+	// Creator is the authoring tool a Collada document names.
+	Creator string `json:"creator,omitempty"`
+	// Up is the file's up axis, +x, +y or +z, turned to +Y.
+	Up string `json:"up"`
+	// UnitScale is metres per file unit, which positions were scaled by.
+	UnitScale float64 `json:"unitScale"`
+	// Layers lists the USD layers composed, the root layer first.
+	Layers    []string `json:"layers,omitempty"`
+	Nodes     int      `json:"nodes"`
+	Meshes    int      `json:"meshes"`
+	Polygons  int      `json:"polygons"`
+	Triangles int      `json:"triangles"`
+	Materials int      `json:"materials"`
+	Textures  int      `json:"textures"`
+	Skins     int      `json:"skins"`
+	Joints    int      `json:"joints"`
+	Clips     []string `json:"clips,omitempty"`
+	// Dropped lists what the file holds that the import left out or approximated, in the order found.
+	Dropped []Drop `json:"dropped,omitempty"`
+}
+
+// Drop is one feature of a file the import left out or approximated.
+type Drop struct {
+	Kind   string `json:"kind"`
+	Target string `json:"target,omitempty"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// ixNode, ixDraw, ixMesh and ixSkin are a file's scene in its own frame, as both readers give it.
+type ixNode struct {
+	name  string
+	m     polymesh.Mat4
+	draws []ixDraw
+	kids  []*ixNode
+	node  *scene3d.Node
+}
+
+type ixDraw struct {
+	mesh *ixMesh
+	// mats is the material index (into the scene's materials) of each group, -1 for none.
+	mats []int
+	skin *ixSkin
+	// colorMats lists the materials that multiply the mesh's colours.
+	colorMats map[int]bool
+}
+
+type ixMesh struct {
+	name   string
+	pos    [][3]float64
+	nrm    [][3]float64
+	uv     [][2]float64 // v up, as both formats write it
+	col    [][4]float64
+	groups [][]uint32
+	points []int
+}
+
+type ixSkin struct {
+	name    string
+	joints  []*ixNode
+	ibm     []polymesh.Mat4
+	weights [][]ixInfluence
+}
+
+type ixInfluence struct {
+	joint  int
+	weight float64
+}
+
+type ixClip struct {
+	name     string
+	times    []float64
+	channels []ixChannel
+}
+
+type ixChannel struct {
+	node     *ixNode
+	matrices []polymesh.Mat4
+}
+
+type ixScene struct {
+	roots []*ixNode
+	mats  []scenemodel.Material
+	clips []ixClip
+	// up is x, y or z; unit metres per unit.
+	up   string
+	unit float64
+}
+
+// maxInfluences is how many joints glTF lets weigh on a vertex.
+const maxInfluences = 4
+
+type builder struct {
+	rep    *Report
+	k      polymesh.Mat4 // file to glTF: scale times the axis change
+	c      polymesh.Mat4 // the axis change alone
+	kInv   polymesh.Mat4
+	b      *scenemodel.Built
+	nextID uint32
+	matIDs []uint32
+	// defaults holds the ids of the default materials of meshes without one, with and without vertex colours.
+	defaults map[bool]uint32
+	seen     map[string]bool
+}
+
+func (bd *builder) drop(kind, target, detail string) {
+	key := kind + "\x00" + target + "\x00" + detail
+	if bd.seen[key] {
+		return
+	}
+	bd.seen[key] = true
+	bd.rep.Dropped = append(bd.rep.Dropped, Drop{Kind: kind, Target: target, Detail: detail})
+}
+
+func (bd *builder) id() uint32 {
+	bd.nextID++
+	return bd.nextID
+}
+
+// axisChange returns the rotation that turns up axis up (x, y or z) to +Y: Z up is turned as Blender's and USD's tools turn it, (x, y, z) to (x, z, -y), and X up (y, x... ) as (-y, x, z).
+func axisChange(up string) polymesh.Mat4 {
+	switch up {
+	case "z":
+		return polymesh.Mat4{1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1}
+	case "x":
+		return polymesh.Mat4{0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+	}
+	return polymesh.Identity()
+}
+
+// build turns sc into a built scene and its clips; newBuilder starts one for rep, whose drops so far it keeps.
+func newBuilder(rep *Report) *builder {
+	bd := &builder{rep: rep, seen: map[string]bool{}, defaults: map[bool]uint32{}}
+	for _, d := range rep.Dropped {
+		bd.seen[d.Kind+"\x00"+d.Target+"\x00"+d.Detail] = true
+	}
+	return bd
+}
+
+func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimation, error) {
+	rep := bd.rep
+	bd.c = axisChange(sc.up)
+	bd.k = polymesh.Scale([3]float64{sc.unit, sc.unit, sc.unit}).Mul(bd.c)
+	bd.kInv, _ = bd.k.Inverse()
+	rep.Up = "+" + sc.up
+	rep.UnitScale = sc.unit
+	root := scene3d.NewNode("main")
+	bd.b = &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{}}
+	for range sc.mats {
+		bd.matIDs = append(bd.matIDs, bd.id())
+	}
+	var place func(n *ixNode, parent *scene3d.Node)
+	place = func(n *ixNode, parent *scene3d.Node) {
+		n.node = scene3d.NewNode(n.name)
+		n.node.SetLocal(bd.transform(n.m, n.name))
+		if err := parent.AddChild(n.node); err != nil {
+			bd.drop("hierarchy", n.name, err.Error())
+		}
+		if parent == root {
+			if _, dup := bd.b.Objects[n.name]; !dup {
+				bd.b.Objects[n.name] = n.node
+			}
+		}
+		rep.Nodes++
+		for _, k := range n.kids {
+			place(k, n.node)
+		}
+	}
+	for _, n := range sc.roots {
+		place(n, root)
+	}
+	var walk func(n *ixNode) error
+	walk = func(n *ixNode) error {
+		for _, d := range n.draws {
+			if err := bd.drawable(n, d, sc.mats); err != nil {
+				return err
+			}
+		}
+		for _, k := range n.kids {
+			if err := walk(k); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, n := range sc.roots {
+		if err := walk(n); err != nil {
+			return nil, nil, err
+		}
+	}
+	if rep.Triangles == 0 {
+		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada"}[rep.Format])
+	}
+	used := map[int]bool{}
+	for _, d := range bd.b.Drawables {
+		for _, p := range d.Parts {
+			used[int(p.MaterialID)] = true
+		}
+		bd.b.Meshes += len(d.Parts)
+	}
+	rep.Materials = len(used)
+	bd.b.Materials = len(used)
+	var anims []scenemodel.GLBAnimation
+	for _, c := range sc.clips {
+		if a, ok := bd.clip(c); ok {
+			anims = append(anims, a)
+			rep.Clips = append(rep.Clips, a.Name)
+		}
+	}
+	return bd.b, anims, nil
+}
+
+// glMatrix turns a file matrix into glTF's frame: K·M·K⁻¹.
+func (bd *builder) glMatrix(m polymesh.Mat4) math3d.Mat4 {
+	g := bd.k.Mul(m).Mul(bd.kInv)
+	var out math3d.Mat4
+	for i, v := range g {
+		out[i] = float32(v)
+	}
+	return out
+}
+
+// transform decomposes a file matrix, in glTF's frame, into translation, rotation and scale, reporting a shear it cannot keep.
+func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
+	g := bd.glMatrix(m)
+	pos, rot, scale, ok := g.Decompose()
+	if !ok {
+		bd.drop("transform", name, "the transform is singular or projective; read as its translation")
+		return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
+	}
+	t := math3d.Transform{Pos: pos, Rot: rot, Scale: scale}
+	if !t.ToMat4().ApproxEqual(g, 1e-4*max(1, maxAbs(g))) {
+		bd.drop("shear", name, "the transform shears; the nearest translation, rotation and scale are kept")
+	}
+	return t
+}
+
+func maxAbs(m math3d.Mat4) float32 {
+	var out float32
+	for _, v := range m {
+		out = max(out, float32(math.Abs(float64(v))))
+	}
+	return out
+}
+
+func (bd *builder) point(p [3]float64) math3d.Vec3 {
+	r := bd.k.Point(p)
+	return math3d.Vec3{X: float32(r[0]), Y: float32(r[1]), Z: float32(r[2])}
+}
+
+func (bd *builder) normal(n [3]float64) math3d.Vec3 {
+	r := bd.c.Vector(n)
+	return math3d.Vec3{X: float32(r[0]), Y: float32(r[1]), Z: float32(r[2])}
+}
+
+// drawable adds the drawable of d on node n: one part per material group, each with its own vertices.
+func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) error {
+	m := d.mesh
+	dr := &scenemodel.Drawable{Node: n.node, Object: n.name}
+	var cps [][]int
+	for gi, g := range m.groups {
+		if len(g) < 3 {
+			continue
+		}
+		mi := -1
+		if gi < len(d.mats) {
+			mi = d.mats[gi]
+		}
+		remap := map[uint32]uint32{}
+		var used []int
+		var mesh render3d.Mesh
+		for _, v := range g {
+			if int(v) >= len(m.pos) {
+				return fmt.Errorf("scene: mesh %s names vertex %d of %d", m.name, v, len(m.pos))
+			}
+			nv, ok := remap[v]
+			if !ok {
+				nv = uint32(len(used))
+				remap[v] = nv
+				used = append(used, int(v))
+			}
+			mesh.Indices = append(mesh.Indices, nv)
+		}
+		var colors []math3d.Vec4
+		for _, v := range used {
+			mesh.Positions = append(mesh.Positions, bd.point(m.pos[v]))
+			if m.nrm != nil {
+				mesh.Normals = append(mesh.Normals, bd.normal(m.nrm[v]).Norm())
+			}
+			if m.uv != nil {
+				mesh.UVs = append(mesh.UVs, math3d.Vec2{X: float32(m.uv[v][0]), Y: float32(1 - m.uv[v][1])})
+			}
+			if m.col != nil {
+				c := m.col[v]
+				colors = append(colors, math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: float32(c[3])})
+			}
+		}
+		if m.nrm != nil && slices.ContainsFunc(mesh.Normals, func(v math3d.Vec3) bool { return v.Len() < 0.5 }) {
+			bd.drop("normals", m.name, "some normals are zero; the mesh's normals are generated instead")
+			mesh.Normals = nil
+		}
+		useColor := colors != nil && (mi < 0 || d.colorMats[mi])
+		if useColor {
+			mesh.LinearColors = colors
+		}
+		if mesh.Normals == nil {
+			if d.skin != nil {
+				// A skinned mesh keeps one vertex per corner the skin weighs, so its normals are smoothed over the vertices as they are rather than split at creases.
+				mesh.Normals = smoothNormals(mesh)
+			} else if err := mesh.GenerateNormals(true, math.Pi/3); err != nil {
+				// GenerateNormals splits vertices at creases and carries LinearColors and UVs with them.
+				return fmt.Errorf("scene: mesh %s normals: %w", m.name, err)
+			}
+		}
+		var mat scenemodel.Material
+		var matID uint32
+		if mi >= 0 && mi < len(mats) {
+			mat, matID = mats[mi], bd.matIDs[mi]
+		} else {
+			mat = scenemodel.Material{Name: "default", BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1}, Roughness: 0.8, NormalScale: 1, OcclusionStrength: 1}
+			if useColor {
+				// The colours alone colour a mesh without a material.
+				mat.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			}
+			if bd.defaults[useColor] == 0 {
+				bd.defaults[useColor] = bd.id()
+			}
+			matID = bd.defaults[useColor]
+		}
+		p := scenemodel.Part{Mesh: mesh, MeshID: bd.id(), Material: mat, MaterialID: matID}
+		if useColor {
+			p.VertexColors = mesh.LinearColors
+		}
+		dr.Parts = append(dr.Parts, p)
+		bd.rep.Triangles += len(mesh.Indices) / 3
+		if len(mesh.Positions) == len(used) {
+			pts := make([]int, len(used))
+			for i, v := range used {
+				pts[i] = -1
+				if m.points != nil {
+					pts[i] = m.points[v]
+				}
+			}
+			cps = append(cps, pts)
+		} else {
+			cps = append(cps, nil)
+		}
+	}
+	if len(dr.Parts) == 0 {
+		return nil
+	}
+	bd.rep.Meshes++
+	if d.skin != nil {
+		bd.bindSkin(n, dr, d.skin, cps)
+	}
+	bd.b.Drawables = append(bd.b.Drawables, dr)
+	return nil
+}
+
+// bindSkin gives dr's parts the skin's influences, each vertex's four strongest renormalised; vertices no joint weighs on follow the mesh's own node. The drawable moves to a node at the root without a transform, as glTF ignores a skinned mesh node's transform.
+func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps [][]int) {
+	skin := &scenemodel.Skin{Name: sk.name}
+	for i, j := range sk.joints {
+		skin.Joints = append(skin.Joints, j.node)
+		skin.InverseBind = append(skin.InverseBind, bd.glMatrix(sk.ibm[i]))
+	}
+	self := -1
+	over, unweighted := 0, 0
+	for pi := range dr.Parts {
+		pts := cps[pi]
+		nv := len(dr.Parts[pi].Mesh.Positions)
+		ps := &scenemodel.PartSkin{Joints: make([][4]uint16, nv), Weights: make([]math3d.Vec4, nv)}
+		for v := range nv {
+			var inf []ixInfluence
+			if pts != nil && pts[v] >= 0 && pts[v] < len(sk.weights) {
+				for _, x := range sk.weights[pts[v]] {
+					if x.joint >= 0 && x.joint < len(sk.joints) && x.weight > 0 && !math.IsInf(x.weight, 0) {
+						inf = append(inf, x)
+					}
+				}
+			}
+			slices.SortStableFunc(inf, func(a, b ixInfluence) int { return cmp.Compare(a.joint, b.joint) })
+			merged := inf[:0]
+			for _, x := range inf {
+				if k := len(merged); k > 0 && merged[k-1].joint == x.joint {
+					merged[k-1].weight += x.weight
+					continue
+				}
+				merged = append(merged, x)
+			}
+			slices.SortStableFunc(merged, func(a, b ixInfluence) int { return cmp.Compare(b.weight, a.weight) })
+			if len(merged) > maxInfluences {
+				over++
+				merged = merged[:maxInfluences]
+			}
+			total := 0.0
+			for _, x := range merged {
+				total += x.weight
+			}
+			if total <= 0 {
+				unweighted++
+				if self < 0 {
+					self = len(skin.Joints)
+					skin.Joints = append(skin.Joints, n.node)
+					skin.InverseBind = append(skin.InverseBind, math3d.Mat4Identity())
+				}
+				merged, total = []ixInfluence{{joint: self, weight: 1}}, 1
+			}
+			var w [4]float32
+			for k, x := range merged {
+				ps.Joints[v][k] = uint16(x.joint)
+				w[k] = float32(x.weight / total)
+			}
+			ps.Weights[v] = math3d.Vec4{X: w[0], Y: w[1], Z: w[2], W: w[3]}
+		}
+		dr.Parts[pi].Skin = ps
+	}
+	if over > 0 {
+		bd.drop("skin_influences", sk.name, fmt.Sprintf("%d vertices weigh on more than %d joints; the %d strongest are kept, renormalised", over, maxInfluences, maxInfluences))
+	}
+	if unweighted > 0 {
+		bd.drop("skin_unweighted", sk.name, fmt.Sprintf("%d vertices no joint weighs on follow the mesh's own node", unweighted))
+	}
+	dr.Skin = skin
+	node := scene3d.NewNode(n.name + "_skin")
+	_ = bd.b.Layers["main"].AddChild(node)
+	dr.Node = node
+	bd.rep.Skins++
+	bd.rep.Joints += len(sk.joints)
+}
+
+// clip turns a clip of local matrices into translation, rotation and scale channels at its times.
+func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
+	a := scenemodel.GLBAnimation{Name: c.name}
+	for _, t := range c.times {
+		a.Times = append(a.Times, float32(t))
+	}
+	for _, ch := range c.channels {
+		if ch.node == nil || ch.node.node == nil || len(ch.matrices) != len(c.times) {
+			continue
+		}
+		tr := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathTranslation}
+		ro := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathRotation}
+		sc := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathScale}
+		for i, m := range ch.matrices {
+			t := bd.transform(m, ch.node.name)
+			if i > 0 && ro.Rotations[i-1].Dot(t.Rot) < 0 {
+				t.Rot = math3d.Quat{X: -t.Rot.X, Y: -t.Rot.Y, Z: -t.Rot.Z, W: -t.Rot.W}
+			}
+			tr.Translations = append(tr.Translations, t.Pos)
+			ro.Rotations = append(ro.Rotations, t.Rot)
+			sc.Scales = append(sc.Scales, t.Scale)
+		}
+		a.Channels = append(a.Channels, tr, ro, sc)
+	}
+	return a, len(a.Channels) > 0 && len(a.Times) > 0
+}
+
+// textures loads image files once each, by path in the file system, else by base name in the file's own directory.
+type textures struct {
+	fsys   fs.FS
+	dir    string
+	cache  map[string]*scenemodel.Texture
+	report *Report
+	drop   func(kind, target, detail string)
+}
+
+func (t *textures) load(file, user string) *scenemodel.Texture {
+	if tex, ok := t.cache[file]; ok {
+		return tex
+	}
+	t.cache[file] = nil
+	if t.fsys == nil {
+		t.drop("texture_file", user, file+" cannot be read: no directory was given to read it from")
+		return nil
+	}
+	var tried []string
+	var data []byte
+	name := ""
+	for _, p := range []string{file, path.Join(t.dir, path.Base(file))} {
+		p = path.Clean(p)
+		if !fs.ValidPath(p) || slices.Contains(tried, p) {
+			continue
+		}
+		tried = append(tried, p)
+		if d, err := fs.ReadFile(t.fsys, p); err == nil {
+			data, name = d, p
+			break
+		}
+	}
+	if data == nil {
+		t.drop("texture_file", user, fmt.Sprintf("%s was not found (tried %s)", file, strings.Join(tried, ", ")))
+		return nil
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.drop("texture_format", user, fmt.Sprintf("%s: not a PNG, JPEG, BMP, TIFF or WebP image the reader decodes", name))
+		return nil
+	}
+	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+	t.cache[file] = tex
+	t.report.Textures++
+	return tex
+}
+
+// smoothNormals returns m's area-weighted vertex normals, +Y for a vertex no face with area touches.
+func smoothNormals(m render3d.Mesh) []math3d.Vec3 {
+	out := make([]math3d.Vec3, len(m.Positions))
+	for i := 0; i+2 < len(m.Indices); i += 3 {
+		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		n := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
+		out[a], out[b], out[c] = out[a].Add(n), out[b].Add(n), out[c].Add(n)
+	}
+	for i, n := range out {
+		if n.Len() == 0 {
+			out[i] = math3d.Vec3{Y: 1}
+			continue
+		}
+		out[i] = n.Norm()
+	}
+	return out
+}
