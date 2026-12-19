@@ -8,6 +8,7 @@ var Commands = []*clikit.Command{
 	PagodaCommand,
 	PatisserieCommand,
 	PbrtexCommand,
+	PcacheCommand,
 	PharmacyCommand,
 	PickupCommand,
 	PlanetCommand,
