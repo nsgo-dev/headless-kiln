@@ -1,0 +1,1 @@
+return kiln_base_color.a * kiln_base_texture.Sample(kiln_base_textureSampler, kiln_uv).a >= kiln_alpha_cutoff ? 1.0 : 0.0;
