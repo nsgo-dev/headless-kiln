@@ -2784,6 +2784,20 @@ kiln uikit -style scifi -palette ff8a00,14161c -widgets button,panel,progress -s
 - `<name>.json` is TexturePacker JSON (Array) with each sprite's insets as an Aseprite nine-slice, which NSGo Game's `sprite.LoadAtlas` reads into `Atlas.Slices`; `meta.sprites` adds each sprite's padding (shadow and ring room past the widget), text padding and text colour. `<name>-preview.png` lays the kit out as a settings screen.
 - Godot gets a Theme (`.theme.tres`) whose expand margins keep the control's rectangle on the widget's body; Unity a sprite `.meta` per atlas for Image type Sliced, keeping the guid of an earlier one; Unreal one PNG per sprite with Slate brush margins and a script that creates SlateBrushAssets; NSGo Game one PNG per sprite with nine-slice import sidecars and a theme naming them from the project root (the directory with `game.yaml`). Godot has no hover pictures for check boxes, slider grabbers or line edits, and NSGo Game themes cannot picture slider, toggle, checkbox or scrollbar parts, which take the palette's colours there.
 
+### Tile maps
+
+`kiln tilemap` paints a level with a top-down tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
+
+```sh
+kiln tilemap -tileset tiles/ground.json -gen bsp -size 64x48 -seed 7 -layers ground,walls,decor -tmx maps/level.tmx -godot godot/level.tscn -nav -o level.scene.yaml
+```
+
+- `-gen bsp` and `-gen ascii` (`-map`) are `kiln dungeon`'s room-and-corridor layout and ASCII map; `-gen cave` is `kiln cave` cut at walking height and scaled to fit, so stalagmites show as rock. The map's border counts as more of the same terrain, so ground running off the edge gets no rim.
+- A Wang corner tile sits between four plan cells, so its map is one tile smaller each way than the plan, and its collision follows the terrain at each tile's corners in half-tile steps.
+- `ground` paints the open cells and `walls` the solid ones with the same tileset; `decor` lists the ASCII map's doors, pillars, stairs, chests, lights and player start as points. Collision always comes along: the solid cells merged into rectangles that cover them exactly.
+- Where several tiles fit a cell, `-seed` picks among them. `-flip` also lets every tile stand flipped or turned wherever that fits, which fills in a tileset that draws only some neighbourhoods; a lit 3D tile then shows its light from another side. Cells no tile fits stay empty and are counted in the JSON report.
+- The Tiled map names the `.tsx` when `-tileset` is one and embeds the sheet otherwise. The Godot scene paints with the TileSet `kiln tileset -godot` wrote (`-godot-tileset`, by default the tileset's name with `.tres`), and `-nav` adds a navigation region over the open cells. The NSGo Game scene writes a YAML tileset beside itself, and both name the sheet by its path from the scene's project root, so the sheet must sit inside that project.
+
 ### Parallax backgrounds
 
 `kiln parallax` turns a 3D scene into the layers of a side-scroller's parallax background: it renders the scene from the side in camera-distance bands, each a transparent PNG that wraps horizontally, tinted toward `-haze-color` more the farther it is, with the scroll factor that keeps it moving with its content. `-image` and `-depth` cut a painted backdrop into the same kind of set by a depth or layer mask image instead.
