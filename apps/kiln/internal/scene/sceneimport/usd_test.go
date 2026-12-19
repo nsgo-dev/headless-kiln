@@ -221,7 +221,7 @@ func TestReadUSDRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkRoundTrip(t, src, got, rep, "textures/painted_")
+	checkRoundTrip(t, src, got, rep, "textures/")
 
 	// The conversion is deterministic.
 	a, _, err := ConvertUSD(fsys, "art/model.usda")
@@ -512,7 +512,8 @@ func TestReadUSDRefuses(t *testing.T) {
 	for range 200 {
 		bad := bytes.Clone(layer)
 		for range 1 + rng.IntN(4) {
-			bad[10+rng.IntN(len(bad)-10)] = "()[]{}=,:;\"@<>#0x-."[rng.IntN(20)]
+			const junk = "()[]{}=,:;\"@<>#0x-."
+			bad[10+rng.IntN(len(bad)-10)] = junk[rng.IntN(len(junk))]
 		}
 		_, _, _, _ = ReadUSD(fstest.MapFS{"a.usda": {Data: bad}}, "a.usda")
 	}

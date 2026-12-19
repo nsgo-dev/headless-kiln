@@ -343,6 +343,8 @@ func (b *meshBuilder) primitive(r *reader, p *elem, stride int, c corners) error
 	if b.srcs == nil {
 		b.srcs = map[string]*source{}
 	}
+	b.pos = c.pos
+	var tris []uint32
 	ref := func(s *source, i int) (int, string) {
 		if s == nil {
 			return -1, ""
@@ -358,7 +360,6 @@ func (b *meshBuilder) primitive(r *reader, p *elem, stride int, c corners) error
 		return i, id
 	}
 	for _, poly := range polys {
-		b.polygons++
 		if len(poly) < 3 {
 			continue
 		}
@@ -380,14 +381,13 @@ func (b *meshBuilder) primitive(r *reader, p *elem, stride int, c corners) error
 			}
 			verts[k] = b.w.Vertex(key)
 		}
-		g := &b.m.Groups[gi]
 		for _, t := range polymesh.Triangulate(pts) {
-			g.Indices = append(g.Indices, verts[t[0]], verts[t[1]], verts[t[2]])
+			tris = append(tris, verts[t[0]], verts[t[1]], verts[t[2]])
 		}
 	}
-	if b.pos == nil {
-		b.pos = c.pos
-	}
+	// A primitive that fails part way adds none of its triangles.
+	b.m.Groups[gi].Indices = append(b.m.Groups[gi].Indices, tris...)
+	b.polygons += len(polys)
 	return nil
 }
 
