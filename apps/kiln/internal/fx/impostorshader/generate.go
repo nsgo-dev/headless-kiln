@@ -62,7 +62,7 @@ type File struct {
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-var templates = template.Must(template.New("").Option("missingkey=error").Funcs(template.FuncMap{"f": floatLiteral}).ParseFS(templateFS, "templates/*.tmpl"))
+var templates = template.Must(template.New("").Option("missingkey=error").Funcs(template.FuncMap{"f": floatLiteral, "wgslTex": AnimWGSLTexture, "mul": func(a, b int) int { return a * b }}).ParseFS(templateFS, "templates/*.tmpl"))
 
 // engine describes how a target's object space and textures differ from Kiln's bake space: FromEngine is the target-language expression of v (in engine object space) in Kiln's right-handed Y-up axes, which is its own inverse for every target, Scale is engine units per metre and FlipV says the engine samples textures with v growing upward.
 type engine struct {
