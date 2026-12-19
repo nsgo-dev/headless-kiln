@@ -9755,32 +9755,6 @@ kiln tileset [flags] <kit dir>
 | `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset |
 | `-view view` | `top` | camera view: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell) |
 
-## kiln tilemap
-
-Lay out a 2D tile map (BSP dungeon, cave or ASCII map) with a kiln tileset's blob or Wang autotile rules, with collision rectangles, as a Tiled map, a Godot 4 scene and an NSGo Game scene.
-
-```sh
-kiln tilemap [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-flip` |  | also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides |
-| `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height) or ascii (-map); default bsp, or ascii with -map |
-| `-godot file` |  | write a Godot 4.3+ scene file (.tscn) of TileMapLayer nodes, a StaticBody2D of collision rectangles and Marker2D decor |
-| `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layers layers` | `ground,decor` | comma-separated layers: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers) |
-| `-map file` |  | ASCII map file in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
-| `-nav` |  | add a NavigationRegion2D over the open cells to the Godot scene |
-| `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml); default out/tilemap.scene.yaml when no other output is named |
-| `-rooms N` | `6` | N rooms of a bsp plan, 1-64 |
-| `-seed seed` | `1` | random seed for the plan and for picking among tiles that fit a cell equally well |
-| `-size WxH` | `48x32` | map WxH in tiles, up to 1024 a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size |
-| `-style style` | `tunnel` | cave style of a cave plan: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
-| `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet, or a Tiled .tsx with a wangset (kiln tileset -tiled); top-down tilesets only |
-| `-tmx file` |  | write a Tiled map file (.tmx) with CSV tile layers and collision and decor object groups; it names a .tsx tileset, else embeds the sheet |
-
 ## kiln clothproxy
 
 Build a low-resolution, evenly triangulated cloth simulation mesh for a garment, skinned and masked, with a sidecar binding every garment vertex to it, for Chaos Cloth, Unity Cloth and XPBD solvers.
@@ -10034,6 +10008,32 @@ kiln uikit [flags]
 | `-states states` |  | comma-separated states (default all): normal, hover, pressed, disabled, focused; a part with no states, such as a panel, is always drawn |
 | `-style style` | `flat` | visual style: flat, bevel, fantasy, scifi |
 | `-widgets widgets` |  | comma-separated widgets (default all): button, panel, slider, checkbox, toggle, progress, scrollbar, tab, tooltip, textfield |
+
+## kiln tilemap
+
+Lay out a 2D tile map (BSP dungeon, cave or ASCII map) with a kiln tileset's blob or Wang autotile rules, with collision rectangles, as a Tiled map, a Godot 4 scene and an NSGo Game scene.
+
+```sh
+kiln tilemap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flip` |  | also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides |
+| `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height) or ascii (-map); default bsp, or ascii with -map |
+| `-godot file` |  | write a Godot 4.3+ scene file (.tscn) of TileMapLayer nodes, a StaticBody2D of collision rectangles and Marker2D decor |
+| `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layers layers` | `ground,decor` | comma-separated layers: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers) |
+| `-map file` |  | ASCII map file in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
+| `-nav` |  | add a NavigationRegion2D over the open cells to the Godot scene |
+| `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml); default out/tilemap.scene.yaml when no other output is named |
+| `-rooms N` | `6` | N rooms of a bsp plan, 1-64 |
+| `-seed seed` | `1` | random seed for the plan and for picking among tiles that fit a cell equally well |
+| `-size WxH` | `48x32` | map WxH in tiles, up to 1024 a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size |
+| `-style style` | `tunnel` | cave style of a cave plan: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
+| `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet, or a Tiled .tsx with a wangset (kiln tileset -tiled); top-down tilesets only |
+| `-tmx file` |  | write a Tiled map file (.tmx) with CSV tile layers and collision and decor object groups; it names a .tsx tileset, else embeds the sheet |
 
 ## kiln skill
 
