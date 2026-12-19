@@ -46,7 +46,7 @@ type TerrainTileOptions struct {
 
 	Name          string        // world name prefix (default "terrain")
 	Preset        TerrainPreset // procedural preset when Heightmap is nil (default mountains)
-	Heightmap     image.Image   // optional external 8/16-bit grayscale heightmap PNG
+	Heightmap     image.Image   // optional external heightmap image, or an elevation grid from LoadTerrainHeightmap
 	HeightmapPath string        // optional heightmap path recorded in manifest
 	TilesX        int           // tile count along X (default 2)
 	TilesZ        int           // tile count along Z (default 2)

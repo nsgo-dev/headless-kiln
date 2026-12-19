@@ -37,11 +37,14 @@ type TerrainTileResult struct {
 	SceneFile  string                              `json:"sceneFile,omitempty"`
 	TotalBytes int                                 `json:"totalBytes"`
 	Data       sceneterraingen.TerrainTileManifest `json:"tilesManifest"`
+	// HeightmapSource describes a -heightmap read as an elevation grid.
+	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 }
 
 func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
 		heightmapPath string
+		heightmapRes  string
 		preset        string
 		sizeStr       string
 		height        float64
@@ -58,7 +61,8 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 		asJSON        bool
 	)
 
-	fs.StringVar(&heightmapPath, "heightmap", "", "external 8-bit or 16-bit grayscale heightmap `.png` file (overrides procedural generation)")
+	fs.StringVar(&heightmapPath, "heightmap", "", terrainHeightmapUsage+" (overrides procedural generation)")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
 		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
 	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainTileSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 128 or 256x128)")
@@ -120,13 +124,15 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 			SkirtDepth:   skirt,
 		}
 
-		if heightmapPath != "" {
-			hm, err := sceneterraingen.LoadTerrainHeightmap(heightmapPath)
+		var heightSource *sceneterraingen.TerrainHeightSource
+		if heightmapPath != "" || heightmapRes != "" {
+			hm, src, err := loadTerrainHeightmap(fs, heightmapPath, heightmapRes, &opts.Height, &opts.SizeX, &opts.SizeZ)
 			if err != nil {
 				return err
 			}
 			opts.Heightmap = hm
 			opts.HeightmapPath = heightmapPath
+			heightSource = src
 		}
 
 		res, err := sceneterraingen.BuildTerrainTiles(opts)
@@ -210,12 +216,15 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 			SceneFile:  sceneOut,
 			TotalBytes: totalBytes,
 			Data:       res.Manifest,
+
+			HeightmapSource: heightSource,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "generated %dx%d %s terrain tiles (%d LODs/tile, res %d, %.1fx%.1fx%.1f m, skirt %.2f m, %d LOD0 tris) -> %s (%d bytes)\n",
 				res.Manifest.NX, res.Manifest.NZ, res.Manifest.Source, res.Manifest.LODCount, res.Manifest.TileRes,
 				res.Manifest.WorldSize[0], res.Manifest.WorldSize[1], res.Manifest.Height, res.Manifest.SkirtDepth,
 				res.Manifest.TotalTriangles, manifestPath, totalBytes)
+			printTerrainHeightSource(w, heightSource)
 			if sceneOut != "" {
 				fmt.Fprintf(w, "  scene -> %s\n", sceneOut)
 			}

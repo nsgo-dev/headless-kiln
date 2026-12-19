@@ -1810,7 +1810,8 @@ kiln terrain [flags]
 | `-flatten-blend metres` | `4` | smoothstep blend ring width in metres (>= 0) around each -flatten pad |
 | `-height metres` | `16` | maximum terrain elevation in metres (> 0) |
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
-| `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides -preset) |
+| `-heightmap file` |  | external heightmap file: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr (overrides -preset) |
+| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer-array` |  | with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers |
 | `-layer-biome preset` |  | export layers from this kiln splat biome preset instead of grass, rock, sand and snow: alpine, desert, volcanic, coastal, forest |
@@ -4132,7 +4133,8 @@ kiln terraintile [flags]
 | `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island has a radial coast): none, radial, square |
 | `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-height metres` | `24` | maximum terrain elevation in metres (> 0) |
-| `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides procedural generation) |
+| `-heightmap file` |  | external heightmap file: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr (overrides procedural generation) |
+| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods N` | `3` | halving-resolution LOD count per tile N (1-6) |
 | `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |
