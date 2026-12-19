@@ -52,6 +52,13 @@ type LipResult struct {
 	// AudioReport describes the -audio analysis.
 	AudioReport *authormorph.LipAudioReport `json:"audioReport,omitempty"`
 	CuesFile    string                      `json:"cuesFile,omitempty"`
+	// Lang is the dialogue language when it is not English; Subtitles is the -subtitles file the visemes were timed from.
+	Lang      string `json:"lang,omitempty"`
+	Subtitles string `json:"subtitles,omitempty"`
+	// SRTFile and VTTFile are the subtitle files written, with SubtitleCount cues each.
+	SRTFile       string `json:"srtFile,omitempty"`
+	VTTFile       string `json:"vttFile,omitempty"`
+	SubtitleCount int    `json:"subtitleCount,omitempty"`
 	// JawJoint is the jaw joint the clip turns about its signed local JawAxis, opening at most JawMax degrees.
 	JawJoint string  `json:"jawJoint,omitempty"`
 	JawAxis  string  `json:"jawAxis,omitempty"`
@@ -78,9 +85,17 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		jaw           string
 		jawMax        float64
 		jawAxis       string
+		lang          string
+		subtitlesPath string
+		srtPath       string
+		vttPath       string
 		asJSON        bool
 	)
-	fs.StringVar(&text, "text", "", "English dialogue `text` converted to timed visemes (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it")
+	fs.StringVar(&text, "text", "", "dialogue `text` converted to timed visemes, read in -lang (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it")
+	fs.StringVar(&lang, "lang", authormorph.LipLangEN, "`language` -text and -subtitles are read in: en (English spelling rules), ja (kana or Hepburn romaji; give kanji a reading as 漢字{かんじ}), ko (Hangul) or zh (pinyin with tone numbers, marks or none; give Hanzi a reading as 你好{ni3 hao3})")
+	fs.StringVar(&subtitlesPath, "subtitles", "", "timed dialogue `file` (.srt or .vtt): each cue's text, read in -lang, is spread over the cue's time span (mutually exclusive with -text, -cues and -audio)")
+	fs.StringVar(&srtPath, "srt", "", "also write the dialogue as SubRip subtitles to `file`, a cue per phrase timed from the visemes and split at pauses")
+	fs.StringVar(&vttPath, "vtt", "", "also write the dialogue as WebVTT subtitles to `file`, a cue per phrase timed from the visemes and split at pauses")
 	fs.Float64Var(&wpm, "wpm", authormorph.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text")
 	fs.StringVar(&cuesSpec, "cues", "", "explicit timed viseme `cues` (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes")
 	fs.StringVar(&audioPath, "audio", "", "voice-over `wav` (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order")
@@ -109,11 +124,32 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		hasText := strings.TrimSpace(text) != ""
 		hasCues := strings.TrimSpace(cuesSpec) != ""
 		hasAudio := audioPath != ""
+		hasSubs := subtitlesPath != ""
 		if hasCues && (hasText || hasAudio) {
 			return clicore.Usagef("-cues is mutually exclusive with -text and -audio")
 		}
-		if !hasText && !hasCues && !hasAudio {
-			return clicore.Usagef("specify -text, -cues or -audio")
+		if hasSubs && (hasText || hasCues || hasAudio) {
+			return clicore.Usagef("-subtitles is mutually exclusive with -text, -cues and -audio")
+		}
+		if !hasText && !hasCues && !hasAudio && !hasSubs {
+			return clicore.Usagef("specify -text, -cues, -subtitles or -audio")
+		}
+		if !slices.Contains(authormorph.LipLangs, lang) {
+			return clicore.Usagef("-lang %q: want %s", lang, strings.Join(authormorph.LipLangs, ", "))
+		}
+		if lang != authormorph.LipLangEN && !hasText && !hasSubs {
+			return clicore.Usagef("-lang reads -text or -subtitles; give one of them")
+		}
+		if hasSubs {
+			if ext := strings.ToLower(filepath.Ext(subtitlesPath)); ext != ".srt" && ext != ".vtt" {
+				return clicore.Usagef("-subtitles %q must end with .srt or .vtt", subtitlesPath)
+			}
+		}
+		if srtPath != "" && strings.ToLower(filepath.Ext(srtPath)) != ".srt" {
+			return clicore.Usagef("-srt %q must end with .srt", srtPath)
+		}
+		if vttPath != "" && strings.ToLower(filepath.Ext(vttPath)) != ".vtt" {
+			return clicore.Usagef("-vtt %q must end with .vtt", vttPath)
 		}
 		if math.IsNaN(smooth) || math.IsInf(smooth, 0) || smooth < 0 {
 			return clicore.Usagef("-smooth must be finite and >= 0, got %v", smooth)
@@ -126,7 +162,7 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if exportCues != "" && strings.ToLower(filepath.Ext(exportCues)) != ".json" {
 			return clicore.Usagef("-export-cues %q must end with .json", exportCues)
 		}
-		if hasText && (math.IsNaN(wpm) || math.IsInf(wpm, 0) || wpm <= 0) {
+		if (hasText || hasSubs) && (math.IsNaN(wpm) || math.IsInf(wpm, 0) || wpm <= 0) {
 			return clicore.Usagef("-wpm must be finite and > 0, got %v", wpm)
 		}
 		if fps < 1 || fps > authormorph.MaxLipSyncFPS {
@@ -188,6 +224,49 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "lip"},
 			Input:      inputPath,
 		}
+		if lang != authormorph.LipLangEN {
+			doc.Lang = lang
+		}
+		addUnread := func(warnings []string) {
+			for _, w := range warnings {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeLipUnreadText,
+					Stage:    diag.StageAnim,
+					Message:  w,
+					Fix:      "give the characters a reading in braces after them, or write the line in -lang's own script",
+				})
+			}
+		}
+		var subsText string
+		if hasSubs {
+			data, err := os.ReadFile(subtitlesPath)
+			if err != nil {
+				return err
+			}
+			subs, err := authormorph.ParseSubtitles(data, filepath.Ext(subtitlesPath))
+			if err != nil {
+				return clicore.Usagef("-subtitles %s: %v", subtitlesPath, err)
+			}
+			cues, warnings, err := authormorph.SubtitleVisemeCues(subs, lang, wpm)
+			addUnread(warnings)
+			if err != nil {
+				return clicore.Usagef("-subtitles %s: %v", subtitlesPath, err)
+			}
+			parsedCues = cues
+			texts := make([]string, len(subs))
+			for i, s := range subs {
+				texts[i] = strings.Join(strings.Fields(s.Text), " ")
+			}
+			subsText = strings.Join(texts, " ")
+			doc.Subtitles = subtitlesPath
+		} else if hasText && lang != authormorph.LipLangEN {
+			_, warnings, err := authormorph.TextToVisemesLang(text, lang, wpm)
+			addUnread(warnings)
+			if err != nil {
+				return clicore.Usagef("-text: %v", err)
+			}
+		}
 
 		if hasAudio {
 			data, err := os.ReadFile(audioPath)
@@ -198,7 +277,7 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			if err != nil {
 				return fmt.Errorf("-audio %s: %w", audioPath, err)
 			}
-			cues, rep, err := authormorph.LipAudioCues(pcm, authormorph.LipAudioOptions{Text: text, Smooth: smooth})
+			cues, rep, err := authormorph.LipAudioCues(pcm, authormorph.LipAudioOptions{Text: text, Lang: lang, Smooth: smooth})
 			if err != nil {
 				return fmt.Errorf("-audio %s: %w", audioPath, err)
 			}
@@ -213,6 +292,7 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		opts := authormorph.LipSyncOptions{
 			Text:          bakeText,
+			Lang:          lang,
 			WPM:           wpm,
 			Cues:          parsedCues,
 			FPS:           fps,
@@ -297,6 +377,17 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if hasAudio {
 			res.Timeline.Text = strings.TrimSpace(text)
 		}
+		if hasSubs {
+			res.Timeline.Text = subsText
+		}
+
+		var subtitles []authormorph.SubtitleCue
+		if srtPath != "" || vttPath != "" {
+			subtitles = authormorph.LipSubtitles(res.Timeline.Cues, res.Timeline.Duration, authormorph.DefaultLipSubtitlePause)
+			if len(subtitles) == 0 {
+				return clicore.Usagef("-srt and -vtt write the dialogue's words, and these visemes carry none: give -text or -subtitles, or -cues whose entries name their words")
+			}
+		}
 
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
@@ -339,6 +430,24 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			doc.CuesFile = exportCues
 		}
 
+		for _, sub := range []struct {
+			path   string
+			format func([]authormorph.SubtitleCue) []byte
+			field  *string
+		}{{srtPath, authormorph.FormatSRT, &doc.SRTFile}, {vttPath, authormorph.FormatVTT, &doc.VTTFile}} {
+			if sub.path == "" {
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(sub.path), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(sub.path, sub.format(subtitles)); err != nil {
+				return err
+			}
+			*sub.field = sub.path
+			doc.SubtitleCount = len(subtitles)
+		}
+
 		doc.File = out
 		doc.Bytes = len(res.GLB)
 		doc.ClipName = res.Timeline.ClipName
@@ -376,6 +485,11 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 			if exportCues != "" {
 				fmt.Fprintf(a.Stdout, "cues: %s\n", exportCues)
+			}
+			for _, f := range []string{doc.SRTFile, doc.VTTFile} {
+				if f != "" {
+					fmt.Fprintf(a.Stdout, "subtitles: %s (%d cues)\n", f, doc.SubtitleCount)
+				}
 			}
 		}
 
