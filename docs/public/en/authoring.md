@@ -3292,6 +3292,32 @@ kiln extrude -image sword.png -style smooth -tolerance 0.5 -depth 0.12 -bevel 0.
 - `-style smooth` extrudes the outline `kiln spritephysics` traces, holes and islands included, simplified within `-tolerance` pixels, with an optional quarter-circle `-bevel` that shrinks where the outline is too thin for it. Its texture has the sprite's colours bled a few pixels outward, so the simplified edge and the bevel never show the background.
 - A pixel is `-pixel-size` metres (a sixteenth by default, Minecraft's), or `-size` sets the image's longer side; the depth is one pixel unless `-depth` is set. `-pivot` puts the centre or bottom of the opaque pixels, or `x,y` fractions of the image, on the origin, and `-axis y` lays the item flat.
 
+### App icons
+
+`kiln appicon` renders an app's icon for every platform from a model, framed, lit, outlined and shadowed as `kiln icon` does, and prints the `icon:` section of NSGo's `nsgo.yaml` that names the files.
+
+```sh
+kiln appicon chest.glb -o assets/icons -bg '#2d6cdf,#163a7a' -outline 10 -shadow -yaml icon.yaml -preview sheet.png
+```
+
+| Key | File | Size and layout |
+| --- | --- | --- |
+| `png` | `icon.png` | 1024, the subject within the middle 80% so iOS and launcher corners never cut it; opaque unless `-bg none`. |
+| `apple` | `AppIcon.icns`, `macos.png` | 16 to 1024 PNG entries of the macOS grid's 824 px rounded tile on transparency. |
+| `watchos` | `watchos.png` | 1024 opaque, the subject within the middle 80% of the watch's circle. |
+| `windows` | `windows.png` | 256, the subject alone on transparency. |
+| `linux` | `linux.png` | 512, the macOS tile. |
+| `android.foreground` | `android/foreground.png` | 432 (108 dp at xxxhdpi) on transparency, the subject's bounding box inside the 264 px (66 dp) safe circle. |
+| `android.background` | `android/background.png` | 432, the `-bg` fill. |
+| `android.monochrome` | `android/monochrome.png` | 432, the foreground's silhouette in white for themed icons, without the shadow. |
+| `android.png` | `android/legacy.png` | 192, the layers' 72 dp viewport in a circle, for launchers without adaptive icons. |
+| `tvos` | `AppIconTV.brandassets` | Xcode's brand assets: the 400×240 and 1280×768 icons as a subject layer over a background layer, and the 1920×720 and 2320×720 top shelf images. |
+
+- `-bg` is `none`, a `#rrggbb` colour, `#top,#bottom` for a vertical gradient, or a PNG or JPEG cropped to cover. Layers a platform needs opaque (watchOS, the Android background, the Apple TV back layer) are white under `none`.
+- `-pad` adds a margin, as a fraction of each output's safe area, around the subject with its outline and shadow. `-outline` is in pixels at 1024 and scales with each output. The camera takes `kiln icon`'s `-yaw`, `-pitch`, `-roll`, `-fov` and studio flags, and `-render-size` sets the one render every file is scaled from.
+- The section is printed, or written with `-yaml file` with paths relative to that file's directory, for pasting into `nsgo.yaml`. Every path is a PNG, `.icns` or `.brandassets` folder NSGo reads as it is; Kiln writes no Icon Composer `.icon` or Windows `.ico`, which NSGo builds from the PNGs itself.
+- `-preview` draws a contact sheet: each output, the Android foreground with its viewport and safe circle, and the layers cut by the circle, squircle, rounded square and teardrop masks launchers use.
+
 ### 2D skeletal rigs
 
 `kiln rig2d` rigs a 2D character for mesh deformation, as Spine's weighted meshes, Godot's Skeleton2D with Polygon2D, Unity's 2D Animation and NSGo Game's skeletal meshes do: a triangle mesh per part traced from its alpha, a bone hierarchy and per-vertex bone weights, written for each engine on one atlas page.
