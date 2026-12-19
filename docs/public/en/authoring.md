@@ -781,6 +781,24 @@ What the mesh does not show, such as arms fused to the torso or a robe hiding th
 
 The output's skin is checked as `kiln check` checks any skin in a scene: vertices with no weight (`skin-vertex-unweighted`), vertices weighted to joints far apart in the hierarchy such as a hand and a foot (`skin-weight-bleed`), and joints outside the mesh they bend (`skin-joint-outside`).
 
+### Wrapping a template onto a scan
+
+`kiln wrap` fits a rigged template onto another mesh of the same kind of shape, such as a scan or a generated body, and keeps the template's topology, UVs, skin weights, skeleton and morph targets, so the result takes the template's clips and texture layout with the target's shape:
+
+```sh
+kiln wrap base.glb scan.glb -o fitted.glb -json
+kiln wrap base.glb scan.glb -landmarks scan.landmarks.yaml -auto-landmarks humanoid -bake-texture -o fitted.glb
+```
+
+- The template is first aligned to the target by its landmarks with a similarity transform, or without any by their principal axes followed by ICP; `-align` picks one. It is then deformed by optimal-step non-rigid ICP, stiff at first and looser at each of `-steps` steps between the two values of `-stiffness`, and finally projected onto the target with smoothing (`-project`, `-smooth`).
+- A match is dropped when the normals differ by more than `-max-angle` degrees, when it is farther than `-max-dist`, or when it falls on the edge of a hole in the target, so holes and open scans do not pull the surface in.
+- A `*.landmarks.yaml` pairs points of the two meshes, each a `vertex` index or a `point` in the model's frame (`kiln spec landmarks`). `-auto-landmarks humanoid` adds the humanoid joints `kiln rig` finds in both meshes, with a weight that fades during the fit.
+- The joints are moved with the surface around them, keeping their rotations, and the inverse bind matrices are recomputed, so the rest pose draws the fitted mesh and clips play on it; translation keys of the template's clips move with their joints. Morph targets follow the deformation, and normals and tangents turn with the surface. LODs are dropped.
+- `-bake-texture` bakes the target's base colour onto the template's UVs, as `kiln bakemaps -maps basecolor` does.
+- `-json` reports the landmark errors, the mean and maximum distance to the target both ways, flipped and degenerate triangles, the distribution of edge-length ratios and how far each joint moved. The output is the same on every run.
+
+The fit follows the surface, not the pose: a target whose arms or legs are posed far from the template's rest, or which lacks a part the template has, such as hands, is fitted poorly there, so pose the template or the target close to each other first.
+
 ### Exporting a VRM avatar
 
 `kiln vrm` writes a rigged humanoid as a VRM 1.0 avatar for VRChat-style and VTuber apps: `VRMC_vrm` with the humanoid bone map, its expressions and meta, the rig's own `VRMC_springBone`, the springs its clips were baked with, and every material as `VRMC_materials_mtoon`, toon-shaded with a thin outline.

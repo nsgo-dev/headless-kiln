@@ -108,6 +108,8 @@ kiln tripo balance
 
 Tripo 的密钥属于两个站点之一：国际站（`ov`，`openapi.tripo3d.ai`）或中国大陆站（`cn`，`openapi.tripo3d.com`）。`kiln tripo login` 把密钥连同其区域一起保存，`-region`、`KILN_TRIPO_REGION` 或 `TRIPO_REGION` 可覆盖该区域；kiln 从不猜测区域。`login` 默认通过浏览器登录：打印一个链接和一次性验证码，验证码获批后保存密钥；加 `-no-wait` 时立即返回，由下一次 `login` 完成。这种登录方式沿用 Tripo 官方 CLI 的协议，不属于 Tripo 公开的 API，因此在 Tripo 尚未开启它的地方，用 `kiln tripo login -key` 从终端或 stdin 读取在控制台 API 密钥页面创建的密钥。环境变量 `KILN_TRIPO_API_KEY` 或 `TRIPO_API_KEY` 优先，`kiln tripo logout` 会删除已保存的密钥。
 
+生成的身体也可以沿用已有的绑定，而不必重新绑定：`kiln wrap` 把绑定好的模板贴合到它上面，保留模板的拓扑、UV、蒙皮和动画片段（[把模板包裹到扫描模型上](authoring.md#wrapping-a-template-onto-a-scan)）。
+
 ## 密钥与端点
 
 ```sh
