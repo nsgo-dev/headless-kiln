@@ -6311,7 +6311,7 @@ kiln arcade [flags]
 
 ## kiln extrude
 
-Extrude and bevel 2D polygon contours or game-art emblem presets into 3D meshes.
+Extrude and bevel 2D polygon contours, game-art emblem presets or sprites into 3D meshes.
 
 ```sh
 kiln extrude [flags]
@@ -6319,21 +6319,28 @@ kiln extrude [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-alpha-cutoff f` | `0.5` | with -image, the alpha f in (0, 1\] at or above which a pixel is solid, also the material's cutout |
 | `-axis axis` | `z` | extrusion axis: z (upright emblem) or y (flat floor tile/coin) |
-| `-bevel metres` | `0.02` | front and back chamfer/bevel inset and height in metres (>= 0) |
+| `-bevel metres` | `0.02` | front and back chamfer/bevel inset and height in metres (>= 0); with -image, smooth style only and 0 unless set |
 | `-bevel-steps N` | `2` | quarter-circle bevel profile steps N when -bevel > 0 (clamped 1-8) |
-| `-color #RRGGBB` | `#d9a441` | sRGB hex material colour #RRGGBB |
-| `-depth metres` | `0.2` | extrusion thickness in metres (> 0) |
+| `-color #RRGGBB` | `#d9a441` | sRGB hex material colour #RRGGBB; with -image, multiplies the sprite (white unless set) |
+| `-depth metres` | `0.2` | extrusion thickness in metres (> 0); with -image, one pixel unless set |
 | `-emissive #RRGGBB` |  | optional sRGB hex emissive colour #RRGGBB |
 | `-ground` | `true` | snap minimum Y coordinate to y = 0 |
+| `-image image` |  | extrude a sprite image (PNG) into a textured item mesh instead of a contour; -preset, -points, -teeth, -scale and -ground do not apply |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-metallic f` | `0.7` | PBR metallic factor f in \[0, 1\] |
+| `-metallic f` | `0.7` | PBR metallic factor f in \[0, 1\]; with -image, 0 unless set |
 | `-o .glb` |  | output .glb file (required) |
+| `-pivot pivot` | `center` | with -image, the pivot placed on the origin: center or bottom of the opaque pixels, or x,y fractions of the image from its top left, y down |
+| `-pixel-size metres` | `0.0625` | with -image, the edge of one pixel in metres |
 | `-points x,y` |  | custom semicolon-separated closed 2D polygon x,y coordinates in metres (e.g. "0,0;1,0;1,1;0,1") |
 | `-preset preset` | `star` | built-in 2D emblem/prop preset (ignored when -points is set): star, shield, gear, heart, bolt, arrow, crown, key, hex-tile, cross |
-| `-roughness f` | `0.3` | PBR roughness factor f in \[0, 1\] |
+| `-roughness f` | `0.3` | PBR roughness factor f in \[0, 1\]; with -image, 0.8 unless set |
 | `-scale s` | `1` | uniform 2D contour scale factor s (> 0) |
+| `-size metres` |  | with -image, the image's longer side in metres, instead of -pixel-size |
+| `-style style` | `pixel` | with -image, style: pixel (a column per opaque pixel, merged) or smooth (the traced outline, optionally bevelled) |
 | `-teeth N` | `12` | gear tooth count N for -preset gear (clamped 4-48) |
+| `-tolerance pixels` | `1` | with -image -style smooth, the farthest in pixels the simplified outline may stray from the traced one |
 
 ## kiln edgesplit
 
