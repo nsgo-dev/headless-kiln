@@ -89,7 +89,7 @@ func pixellintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&paletteArg, "palette", "", "allowed colours: a palette `file`, .hex (one RRGGBB per line, as Lospec exports), GIMP .gpl, JASC .pal, or a .png of its colours")
 	fs.IntVar(&maxColors, "max-colors", pixellint.DefaultMaxColors, "without -palette, the most distinct colours a sprite may have; 0 for no limit")
-	fs.StringVar(&scaleArg, "scale", "auto", "size of one art pixel in image pixels, or auto to detect it from the run lengths")
+	fs.StringVar(&scaleArg, "scale", "auto", "size `N` of one art pixel in image pixels, or auto to detect it from the run lengths")
 	fs.StringVar(&rulesArg, "rules", "all", "comma-separated `rules` to run: palette, orphans, jaggies, doubles, mixels, aa-edges, banding, or all")
 	fs.StringVar(&cellArg, "cell", "", "split each PNG into a grid of `WxH` pixel frames, leaving out clear ones (an atlas .json lists its frames itself)")
 	fs.StringVar(&overlay, "overlay", "", "write a PNG `file` of the one input enlarged, each flagged pixel outlined in its rule's colour")

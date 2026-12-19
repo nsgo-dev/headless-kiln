@@ -490,7 +490,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |
 | `-outline #rrggbb` |  | -pixel-art 1px outline colour #rrggbb drawn around each sprite's opaque pixels |
 | `-oversample N` | `4` | internal render factor N (1-8) of -pixel-art |
-| `-palette N` |  | -pixel-art palette: a colour count N (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, or .png of its colours) |
+| `-palette N` |  | -pixel-art palette: a colour count N (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, GIMP .gpl, JASC .pal, or .png of its colours) |
 | `-pixel-art` |  | pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline |
 | `-points names` |  | comma-separated object ids or bone names projected into every frame as named points (meta.slices in the TexturePacker atlas, which sprite.LoadAtlas reads as Frame.Point) |
 | `-pot` |  | round the sheet's width and height up to powers of two |
@@ -10582,6 +10582,28 @@ kiln rotsprite [flags] <in.png>
 | `-o file` |  | output PNG file (default \<in>-rotsprite.png) |
 | `-pivot x,y` |  | centre of rotation as x,y pixels from the top left corner of the image (default its centre, w/2,h/2) |
 | `-tolerance int` |  | how far apart, per channel (0-255), two opaque colours may be and still match when the sprite is enlarged; 0 matches exactly |
+
+## kiln pixellint
+
+Lint pixel-art sprites for off-palette colours, orphan pixels, jaggies, doubles, mixels, anti-aliased edges and banding, with an overlay marking each and JUnit or SARIF reports for CI.
+
+```sh
+kiln pixellint [flags] <sprite.png|atlas.json|dir>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell WxH` |  | split each PNG into a grid of WxH pixel frames, leaving out clear ones (an atlas .json lists its frames itself) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-colors int` | `32` | without -palette, the most distinct colours a sprite may have; 0 for no limit |
+| `-overlay file` |  | write a PNG file of the one input enlarged, each flagged pixel outlined in its rule's colour |
+| `-palette file` |  | allowed colours: a palette file, .hex (one RRGGBB per line, as Lospec exports), GIMP .gpl, JASC .pal, or a .png of its colours |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-rules rules` | `all` | comma-separated rules to run: palette, orphans, jaggies, doubles, mixels, aa-edges, banding, or all |
+| `-scale N` | `auto` | size N of one art pixel in image pixels, or auto to detect it from the run lengths |
+| `-strict` |  | exit non-zero on warnings too, not only on errors |
+| `-zoom factor` |  | -overlay enlargement factor (default the largest of 2 to 16 that keeps it within 512 pixels) |
 
 ## kiln uikit
 
