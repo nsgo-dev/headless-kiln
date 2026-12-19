@@ -18,7 +18,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
@@ -38,6 +40,8 @@ type MbfxResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	// Notes are what an engine still needs done by hand.
 	Notes []string `json:"notes,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func mbfxDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -51,6 +55,7 @@ func mbfxDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		fps       int
 		engines   string
 		outDir    string
+		unity     clikit.UnityPackage
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `path` (required unless -check-only)")
@@ -62,6 +67,7 @@ func mbfxDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.IntVar(&fps, "fps", 30, "with -anim: samples per second `N` (1-240), besides every key time")
 	fs.StringVar(&engines, "engine", "", "with -anim: comma-separated `engines` to write the bounds for: godot (<stem>.bounds.gd setting custom_aabb, named in the model's .import), unreal (<stem>.bounds.unreal.py setting the Skeletal Mesh bounds extensions) or unity (<stem>.bounds.unity.json and KilnAnimBounds.cs setting SkinnedMeshRenderer.localBounds)")
 	fs.StringVar(&outDir, "out-dir", "", "with -engine: `directory` for the engine files (default the directory of -o); a Godot .import always sits beside the model")
+	unity.Define(fs, "-engine unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -77,13 +83,13 @@ func mbfxDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if animList == "" {
-			for _, name := range []string{"fps", "engine", "out-dir"} {
+			for _, name := range []string{"fps", "engine", "out-dir", "unitypackage", "unity-root"} {
 				if set[name] {
 					return clicore.Usagef("-%s needs -anim", name)
 				}
 			}
 		} else {
-			return mbfxRunAnim(a, args[0], outPath, animList, fps, pad, allAcc, checkOnly, engines, outDir, asJSON)
+			return mbfxRunAnim(a, args[0], outPath, animList, fps, pad, allAcc, checkOnly, engines, outDir, &unity, asJSON)
 		}
 
 		opts := authorbuild.DefaultMeshBoundsFixOptions()
@@ -158,7 +164,7 @@ func MbfxFmtVec(vals []float64) string {
 }
 
 // mbfxRunAnim is meshboundsfix -anim: exact bind-pose accessor bounds, the animated bounds in glTF extras, and each -engine's files.
-func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad float64, allAcc, checkOnly bool, engineList, outDir string, asJSON bool) error {
+func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad float64, allAcc, checkOnly bool, engineList, outDir string, unity *clikit.UnityPackage, asJSON bool) error {
 	if checkOnly {
 		return clicore.Usagef("-anim writes a model, so it does not take -check-only")
 	}
@@ -190,6 +196,9 @@ func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad
 	}
 	if outDir == "" {
 		outDir = filepath.Dir(outPath)
+	}
+	if err := unity.Check(slices.Contains(engines, "unity"), "-engine unity", "Assets/Kiln/"+strings.TrimSuffix(filepath.Base(outPath), filepath.Ext(outPath))); err != nil {
+		return err
 	}
 
 	doc := MbfxResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshboundsfix"}}
@@ -245,12 +254,20 @@ func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad
 			return fail(err)
 		}
 	}
+	var sources []unitypackage.Source
 	for _, f := range files {
 		p := filepath.Join(outDir, f.Name)
 		if err := mediaexr.WriteFile(p, f.Data); err != nil {
 			return fail(err)
 		}
 		doc.Sidecars = append(doc.Sidecars, p)
+		switch {
+		case strings.HasSuffix(f.Name, ".bounds.unity.json"):
+			sources = append(sources, unitypackage.Source{File: p, Path: f.Name})
+		case f.Name == authorbuild.AnimBoundsUnityScriptName:
+			// The script uses UnityEditor without an #if UNITY_EDITOR guard, so it goes in an Editor folder, where Unity leaves it out of player builds.
+			sources = append(sources, unitypackage.Source{File: p, Path: "Editor/" + f.Name})
+		}
 		if strings.HasSuffix(f.Name, ".bounds.gd") {
 			note, err := mbfxGodotImport(outPath, clibakemaps.GodotResPath(p))
 			if err != nil {
@@ -263,6 +280,12 @@ func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad
 		}
 	}
 
+	if unity.File != "" {
+		if err := unity.PackFiles(sources); err != nil {
+			return fail(fmt.Errorf("meshboundsfix: %w", err))
+		}
+		doc.UnityPackage = unity.File
+	}
 	if !asJSON {
 		mbfxPrintAnim(a, &doc)
 	}
@@ -305,5 +328,8 @@ func mbfxPrintAnim(a *cliassemble2.App, doc *MbfxResult) {
 	}
 	for _, n := range doc.Notes {
 		fmt.Fprintf(a.Stdout, "  note: %s\n", n)
+	}
+	if doc.UnityPackage != "" {
+		fmt.Fprintf(a.Stdout, "  wrote: %s\n", doc.UnityPackage)
 	}
 }

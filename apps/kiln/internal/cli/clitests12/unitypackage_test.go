@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -18,49 +17,6 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 )
-
-// readUnityPackage decodes a package into its assets by path and checks what every package holds: a folder asset for each folder above an asset, and a .meta with a guid on each.
-func readUnityPackage(t *testing.T, file, root string) map[string]unitypackage.Asset {
-	t.Helper()
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assets, err := unitypackage.Decode(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]unitypackage.Asset{}
-	for _, a := range assets {
-		out[a.Path] = a
-		if _, ok := unitypackage.MetaGUID(a.Meta); !ok {
-			t.Errorf("%s: .meta names no guid: %q", a.Path, a.Meta)
-		}
-	}
-	for p := range out {
-		if p != root && !strings.HasPrefix(p, root+"/") && !strings.HasPrefix(root, p+"/") {
-			t.Errorf("%s lies outside %s", p, root)
-		}
-		for dir := path.Dir(p); dir != "Assets"; dir = path.Dir(dir) {
-			if f, ok := out[dir]; !ok || !f.Folder {
-				t.Errorf("%s: no folder asset for %s", p, dir)
-			}
-		}
-	}
-	return out
-}
-
-// packageFiles are the files, not folders, of a package relative to root.
-func packageFiles(assets map[string]unitypackage.Asset, root string) []string {
-	var out []string
-	for p, a := range assets {
-		if !a.Folder {
-			out = append(out, strings.TrimPrefix(p, root+"/"))
-		}
-	}
-	slices.Sort(out)
-	return out
-}
 
 func TestExportLevelUnityPackage(t *testing.T) {
 	scenePath, _ := clitest3.WriteLevelScene(t)
@@ -84,7 +40,7 @@ func TestExportLevelUnityPackage(t *testing.T) {
 	}
 	out, pkg, rep := run("a")
 	root := "Assets/Kiln/" + strings.TrimSuffix(filepath.Base(scenePath), ".scene.yaml")
-	assets := readUnityPackage(t, pkg, root)
+	assets := clitest4.ReadUnityPackage(t, pkg, root)
 
 	var want []string
 	for _, p := range rep.Prototypes {
@@ -96,7 +52,7 @@ func TestExportLevelUnityPackage(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	if got := packageFiles(assets, root); !slices.Equal(got, want) {
+	if got := clitest4.UnityPackageFiles(assets, root); !slices.Equal(got, want) {
 		t.Fatalf("package files %v, want the prototypes and the Unity level %v", got, want)
 	}
 	for _, rel := range want {
@@ -132,7 +88,7 @@ func TestExportLevelUnityPackage(t *testing.T) {
 	}
 
 	_, custom, _ := run("c", "-unity-root", "Assets/Levels/Yard")
-	if got := packageFiles(readUnityPackage(t, custom, "Assets/Levels/Yard"), "Assets/Levels/Yard"); !slices.Equal(got, want) {
+	if got := clitest4.UnityPackageFiles(clitest4.ReadUnityPackage(t, custom, "Assets/Levels/Yard"), "Assets/Levels/Yard"); !slices.Equal(got, want) {
 		t.Errorf("-unity-root package files %v, want %v", got, want)
 	}
 }
@@ -177,7 +133,7 @@ func TestMaterialExportUnityPackage(t *testing.T) {
 		t.Fatalf("%v\n%s", err, stdout)
 	}
 	root := "Assets/Kiln/" + strings.TrimSuffix(filepath.Base(glb), ".glb")
-	assets := readUnityPackage(t, pkg, root)
+	assets := clitest4.ReadUnityPackage(t, pkg, root)
 	guids := map[string]bool{}
 	mats := 0
 	for _, m := range doc.Materials {
@@ -236,8 +192,8 @@ func TestUikitAndSurfacetypeUnityPackage(t *testing.T) {
 	if code, stdout, stderr := clitest1.RunApp(t, nil, "uikit", "-widgets", "button", "-scale", "1,2", "-engine", "unity", "-out-dir", ui, "-unitypackage", pkg, "-unity-root", "Assets/UI/Skin"); code != 0 {
 		t.Fatalf("uikit exit %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
-	assets := readUnityPackage(t, pkg, "Assets/UI/Skin")
-	got := packageFiles(assets, "Assets/UI/Skin")
+	assets := clitest4.ReadUnityPackage(t, pkg, "Assets/UI/Skin")
+	got := clitest4.UnityPackageFiles(assets, "Assets/UI/Skin")
 	if want := []string{"flat.png", "flat@2x.png"}; !slices.Equal(got, want) {
 		t.Errorf("uikit package files %v, want %v", got, want)
 	}
@@ -257,8 +213,8 @@ func TestUikitAndSurfacetypeUnityPackage(t *testing.T) {
 		t.Fatalf("surfacetype exit %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
 	root := "Assets/Kiln/props"
-	sassets := readUnityPackage(t, spkg, root)
-	files := packageFiles(sassets, root)
+	sassets := clitest4.ReadUnityPackage(t, spkg, root)
+	files := clitest4.UnityPackageFiles(sassets, root)
 	if !slices.Contains(files, "props_surfaces.json") || !slices.ContainsFunc(files, func(f string) bool {
 		return strings.HasPrefix(f, "PhysicMaterials/") && strings.HasSuffix(f, ".physicMaterial")
 	}) {

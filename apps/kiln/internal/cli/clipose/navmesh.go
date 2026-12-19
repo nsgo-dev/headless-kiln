@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -46,6 +47,8 @@ type NavmeshResult struct {
 	Materials []navarea.Material        `json:"materials,omitempty"`
 	Written   []string                  `json:"written,omitempty"`
 	NavMesh   *scenescatter.NavMeshData `json:"navmesh,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -65,6 +68,7 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		outDir      string
 		assetRoot   string
 		jsonOut     bool
+		unity       clikit.UnityPackage
 	)
 	fs.StringVar(&outPath, "o", "", "output navigation polygon and adjacency graph JSON `file`")
 	fs.StringVar(&glbPath, "glb", "", "export a translucent visual walkable NavMesh `.glb` lifted by 0.02 m")
@@ -80,6 +84,7 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write navigation for: godot (<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas) or unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas)")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for the -engine files (default: the -o file's directory)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
+	unity.Define(fs, "-engine unity: also pack the Unity navigation and its editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o or input name>)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -140,6 +145,9 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 
 		inPath := args[0]
+		if err := unity.Check(slices.Contains(engines, "unity"), "-engine unity", "Assets/Kiln/"+navmeshStem(inPath, outPath)); err != nil {
+			return err
+		}
 		var (
 			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
@@ -217,14 +225,9 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 
+		var unityFiles []string
 		if len(engines) > 0 {
-			stem := filepath.Base(inPath)
-			if outPath != "" {
-				stem = filepath.Base(outPath)
-			}
-			for _, ext := range []string{".json", ".glb", ".gltf", ".obj", ".stl", ".yaml", ".yml", ".scene"} {
-				stem = strings.TrimSuffix(stem, ext)
-			}
+			stem := navmeshStem(inPath, outPath)
 			agent := navarea.Agent{Radius: agentRadius, Height: agentHeight, MaxClimb: maxStep, MaxSlope: maxSlope}
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
@@ -240,8 +243,17 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 						return err
 					}
 					rep.Written = append(rep.Written, p)
+					if e == "unity" {
+						unityFiles = append(unityFiles, f.Name)
+					}
 				}
 			}
+		}
+		if unity.File != "" {
+			if err := unity.Pack(outDir, unityFiles); err != nil {
+				return fmt.Errorf("navmesh: %w", err)
+			}
+			rep.UnityPackage = unity.File
 		}
 
 		rep.Polys = len(nm.Polys)
@@ -272,6 +284,21 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			for _, p := range rep.Written {
 				fmt.Fprintf(w, "wrote %s\n", p)
 			}
+			if rep.UnityPackage != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.UnityPackage)
+			}
 		})
 	}
+}
+
+// navmeshStem names the -engine files: -o's file name, else the input's, without its extension.
+func navmeshStem(inPath, outPath string) string {
+	stem := filepath.Base(inPath)
+	if outPath != "" {
+		stem = filepath.Base(outPath)
+	}
+	for _, ext := range []string{".json", ".glb", ".gltf", ".obj", ".stl", ".yaml", ".yml", ".scene"} {
+		stem = strings.TrimSuffix(stem, ext)
+	}
+	return stem
 }

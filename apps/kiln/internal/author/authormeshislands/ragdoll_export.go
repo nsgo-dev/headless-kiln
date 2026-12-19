@@ -14,6 +14,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
 
+// RagdollUnityScriptName is the file name of the Unity editor script ExportRagdoll writes beside the Unity sidecar.
+const RagdollUnityScriptName = "KilnRagdollImporter.cs"
+
 // RagdollExportEngines lists the engines ExportRagdoll writes physics assets for.
 var RagdollExportEngines = []string{"unreal", "unity", "godot", "nsgo"}
 
@@ -156,7 +159,7 @@ func ExportRagdoll(name string, rag *collision.Ragdoll, rest map[string]RagdollB
 			case "unreal":
 				out = append(out, DestructExportFile{Name: name + "_ragdoll_unreal.py", Data: []byte(r.Replace(ragdollUnrealScript))})
 			case "unity":
-				out = append(out, DestructExportFile{Name: "KilnRagdollImporter.cs", Data: []byte(ragdollUnityScript)})
+				out = append(out, DestructExportFile{Name: RagdollUnityScriptName, Data: []byte(ragdollUnityScript)})
 			case "godot":
 				out = append(out, DestructExportFile{Name: name + "_ragdoll_godot.gd", Data: []byte(r.Replace(ragdollGodotScript))})
 			}

@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
@@ -52,6 +53,8 @@ type TexarrayResult struct {
 	Engines     []string        `json:"engines,omitempty"`
 	Written     []string        `json:"written,omitempty"`
 	Notes       []string        `json:"notes,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func defineTexArray(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -66,6 +69,7 @@ func defineTexArray(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		engines string
 		outDir  string
 		asJSON  bool
+		unity   clikit.UnityPackage
 	)
 	fs.Var(&ins, "in", "layer `png` or quoted glob such as 'layer*.png' (sorted by name); further layers follow as arguments, or repeat -in; layers keep the order given")
 	fs.StringVar(&out, "o", "", "output sheet `file`: .png (required); .ktx2 is refused because NSGo Game's KTX2 encoder and loader have no array layers")
@@ -76,6 +80,7 @@ func defineTexArray(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.BoolVar(&normal, "normal", false, "the layers are tangent-space normal maps (linear, in each engine's normal format)")
 	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write import settings for beside the sheet: unity (.meta), godot (.import), unreal (<sheet>_texarray.py building a Texture2DArray from the layer textures) or nsgo (.import.yaml, as one 2D texture)")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` to write the sheet and its settings into; -o is then a file name inside it")
+	unity.Define(fs, "-engine unity: also pack the sheet with its .meta into this .unitypackage `file`", "-unitypackage: project `folder` the sheet goes in (default Assets/Kiln/<-o file name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -104,6 +109,9 @@ func defineTexArray(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		engineList, err := parseTexArrayEngines(engines)
 		if err != nil {
+			return err
+		}
+		if err := unity.Check(slices.Contains(engineList, authorglb.TexEngineUnity), "-engine unity", "Assets/Kiln/"+strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))); err != nil {
 			return err
 		}
 		if len(ins) > 1 && len(args) > 0 {
@@ -174,6 +182,12 @@ func defineTexArray(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				doc.Notes = append(doc.Notes, e+": "+n)
 			}
 		}
+		if unity.File != "" {
+			if err := unity.Pack(filepath.Dir(out), []string{filepath.Base(out)}); err != nil {
+				return fmt.Errorf("texarray: %w", err)
+			}
+			doc.UnityPackage = unity.File
+		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "stacked %d %dx%d %s layers into a %dx%d sheet (%d columns x %d rows, %s) -> %s\n", len(paths), lw, lh, channels, doc.Width, doc.Height, cols, rows, role, out)
 			for _, l := range doc.Layers {
@@ -181,6 +195,9 @@ func defineTexArray(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 			for _, p := range doc.Written {
 				fmt.Fprintf(w, "  wrote %s\n", p)
+			}
+			if doc.UnityPackage != "" {
+				fmt.Fprintf(w, "  wrote %s\n", doc.UnityPackage)
 			}
 			for _, n := range doc.Notes {
 				fmt.Fprintf(w, "note: %s\n", n)
