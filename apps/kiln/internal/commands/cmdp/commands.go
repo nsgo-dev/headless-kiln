@@ -10,6 +10,7 @@ var Commands = []*clikit.Command{
 	PbrtexCommand,
 	PharmacyCommand,
 	PickupCommand,
+	PlanetCommand,
 	PlanetariumCommand,
 	PoliceCommand,
 	PostofficeCommand,
