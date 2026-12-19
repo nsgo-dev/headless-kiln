@@ -45,6 +45,8 @@ type MaterialExportOptions struct {
 	MtlxShader string
 	// ShadingMap assigns character shading roles by material name ahead of extras.kiln_shading and the roles names and extensions imply.
 	ShadingMap []ShadingMapRule
+	// Toon, when set, exports every material as a toon material of kiln's engine toon shaders instead of the engine's lit material; the targets must be ToonExportTargets.
+	Toon *ToonExportOptions
 }
 
 // MaterialExportReport is the summary ExportMaterials writes to materials.json; the paths of assets and textures in it are relative to OutDir.
@@ -57,6 +59,8 @@ type MaterialExportReport struct {
 	Written []string `json:"written"`
 	// Notes are what an engine cannot express of the source materials.
 	Notes []string `json:"notes,omitempty"`
+	// Toon is the toon mode's shared parameters and lookup textures, nil outside it.
+	Toon *ToonExportReport `json:"toon,omitempty"`
 }
 
 // MatExportMaterial is one glTF material and the assets written for it.
@@ -150,6 +154,8 @@ type matxMaterial struct {
 	hasIOR, hasStrength          bool
 	// shading is the character shading, nil for none.
 	shading *matxShading
+	// extras are the glTF material's extras, where a toon look rides (scenefbx.ToonExtrasKey).
+	extras json.RawMessage
 }
 
 func (m *matxMaterial) features() []string {
@@ -186,6 +192,8 @@ type matxExport struct {
 	// shadingMap is MaterialExportOptions.ShadingMap; profiles are the guids of the HDRP diffusion profiles written, by matxShading.profileKey.
 	shadingMap []ShadingMapRule
 	profiles   map[string]string
+	// toon is the toon mode's state, nil outside it.
+	toon *matxToon
 }
 
 // ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture. A material with a character shading role, from ShadingMap, extras.kiln_shading, a role word in its name or, for skin, diffuse transmission through a volume, takes each engine's skin, eye or hair shading instead of its standard lit model.
@@ -203,6 +211,13 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	}
 	if len(targets) == 0 {
 		return MaterialExportReport{}, fmt.Errorf("material export: no targets")
+	}
+	if opts.Toon != nil {
+		for _, t := range targets {
+			if !slices.Contains(ToonExportTargets, t) {
+				return MaterialExportReport{}, fmt.Errorf("material export: toon materials are written for %s, not %s", strings.Join(ToonExportTargets, ", "), t)
+			}
+		}
 	}
 	if opts.OutDir == "" {
 		return MaterialExportReport{}, fmt.Errorf("material export: no output directory")
@@ -224,6 +239,12 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 		return MaterialExportReport{}, err
 	}
 	rep := MaterialExportReport{Model: model, OutDir: opts.OutDir, Targets: targets, Materials: []MatExportMaterial{}}
+	if opts.Toon != nil {
+		if err := x.prepareToon(*opts.Toon); err != nil {
+			return MaterialExportReport{}, err
+		}
+		rep.Toon = &ToonExportReport{Parameters: x.toon.params, ToonRamp: x.rel(x.toon.ramp), RimLUT: x.rel(x.toon.rim)}
+	}
 	for _, m := range x.materials {
 		mm := MatExportMaterial{Index: m.index, Name: m.name, Mode: m.mode, DoubleSided: m.doubleSided, Unlit: m.unlit, Features: m.features()}
 		if m.shading != nil {
@@ -233,14 +254,20 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	}
 	for _, target := range targets {
 		var assets []MatExportAsset
-		switch target {
-		case MatExportUnityURP, MatExportUnityHDRP:
+		switch {
+		case x.toon != nil && target == MatExportUnityURP:
+			assets, err = x.writeToonUnity()
+		case x.toon != nil && target == MatExportGodot:
+			assets, err = x.writeToonGodot()
+		case x.toon != nil && target == MatExportUnreal:
+			assets, err = x.writeToonUnreal(model)
+		case target == MatExportUnityURP, target == MatExportUnityHDRP:
 			assets, err = x.writeUnity(target)
-		case MatExportGodot:
+		case target == MatExportGodot:
 			assets, err = x.writeGodot()
-		case MatExportUnreal:
+		case target == MatExportUnreal:
 			assets, err = x.writeUnreal(model)
-		case MatExportMtlx:
+		case target == MatExportMtlx:
 			assets, err = x.writeMtlx(opts.MtlxShader)
 		}
 		if err != nil {
@@ -576,6 +603,7 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 			}
 		}
 		m.shading = x.assignShading(m, src.Extras, dt)
+		m.extras = src.Extras
 		for _, t := range []*matxTex{m.baseTex, m.mrTex, m.normalTex, m.occTex, m.emissiveTex, m.ccTex, m.ccRoughTex, m.ccNormTex, m.transTex, m.thickTex} {
 			if t == nil {
 				continue

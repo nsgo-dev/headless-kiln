@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/toonshader"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
@@ -23,7 +25,7 @@ import (
 // shaderCommand synthesizes stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs and Fresnel rim LUTs).
 var ShaderCommand = &cliassemble2.Command{
 	Name:    "shader",
-	Summary: "Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs)",
+	Summary: "Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs) and the engine toon shaders that read them",
 	Define:  defineShader,
 }
 
@@ -50,6 +52,8 @@ type ShaderResult struct {
 	LitColor      string   `json:"litColor,omitempty"`
 	SpecularColor string   `json:"specularColor,omitempty"`
 	RimColor      string   `json:"rimColor,omitempty"`
+	// Engines are the engines -engine wrote toon shaders for, each in OutDir/<engine>.
+	Engines []string `json:"engines,omitempty"`
 }
 
 type ShaderPackManifest struct {
@@ -57,6 +61,8 @@ type ShaderPackManifest struct {
 	MatCap   shaderPackMatCapEntry `json:"matcap"`
 	TAM      shaderPackTAMEntry    `json:"tam"`
 	RimLUT   shaderPackRimEntry    `json:"rimLut"`
+	// Parameters are the toon shaders' material parameters, under the names every engine's shader declares, with the values the pack's textures were made with.
+	Parameters toonshader.Parameters `json:"parameters"`
 }
 
 type shaderPackToonEntry struct {
@@ -119,6 +125,9 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		power         float64
 		threshold     float64
 		rimColor      string
+		engineStr     string
+		outlineColor  string
+		outlineWidth  float64
 		asJSON        bool
 	)
 
@@ -145,6 +154,9 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&power, "power", mediatrimsheet.DefaultRimPower, "Fresnel rim exponent `N` (> 0)")
 	fs.Float64Var(&threshold, "threshold", mediatrimsheet.DefaultRimThreshold, "stylized rim-light cutoff `0..1` (0 = smooth Fresnel)")
 	fs.StringVar(&rimColor, "rim-color", mediatrimsheet.DefaultRimColor, "rim-lut highlight hex `#rrggbb`")
+	fs.StringVar(&engineStr, "engine", "", "pack: also write toon shaders that read the pack for the `engines` "+strings.Join(toonshader.Targets, ", ")+" (comma-separated), each in <out-dir>/<engine>")
+	fs.StringVar(&outlineColor, "outline-color", toonshader.DefaultOutlineColor, "pack: toon shader outline hex `#rrggbb` (kiln_outline_color in shader_pack.json)")
+	fs.Float64Var(&outlineWidth, "outline-width", toonshader.DefaultOutlineWidth, fmt.Sprintf("pack: toon shader outline width in `pixels` at the render target's height, 0-%g (kiln_outline_width)", toonshader.MaxOutlineWidth))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -157,6 +169,31 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > 1 {
 			return clicore.Usagef("-softness must be between 0 and 1, got %v", softness)
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if mode != mediatrimsheet.ShaderPack {
+			for _, f := range []string{"engine", "outline-color", "outline-width"} {
+				if set[f] {
+					return clicore.Usagef("-%s needs -type pack", f)
+				}
+			}
+		}
+		var engines []string
+		for e := range strings.SplitSeq(engineStr, ",") {
+			if e = strings.ToLower(strings.TrimSpace(e)); e == "" {
+				continue
+			}
+			if !slices.Contains(toonshader.Targets, e) {
+				return clicore.Usagef("-engine %q: want one of %s", e, strings.Join(toonshader.Targets, ", "))
+			}
+			if !slices.Contains(engines, e) {
+				engines = append(engines, e)
+			}
+		}
+		if set["engine"] && len(engines) == 0 {
+			return clicore.Usagef("-engine names no engines")
 		}
 
 		reqW, reqH, hasSize, err := parseShaderSize(sizeStr)
@@ -474,6 +511,11 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
+			params := toonshader.PackParameters(pack.ToonRamp.Bands, pack.ToonRamp.Softness, pack.ToonRamp.SpecularColor, outlineColor, outlineWidth)
+			if err := params.Validate(); err != nil {
+				return clicore.Usagef("%v", strings.TrimPrefix(err.Error(), "toonshader: "))
+			}
+
 			manifest := ShaderPackManifest{
 				ToonRamp: shaderPackToonEntry{
 					File:          "toon_ramp.png",
@@ -511,6 +553,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 					Softness:  pack.RimLUT.Softness,
 					RimColor:  pack.RimLUT.RimColor,
 				},
+				Parameters: params,
 			}
 			var buf bytes.Buffer
 			enc := json.NewEncoder(&buf)
@@ -524,6 +567,23 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 
 			files := []string{rampPath, matcapPath, tamPath, rimPath, manifestPath}
+			for _, e := range engines {
+				shaders, err := toonshader.PackFiles(e, params, "..")
+				if err != nil {
+					return err
+				}
+				dir := filepath.Join(outDir, e)
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					return fmt.Errorf("create output directory %s: %w", dir, err)
+				}
+				for _, f := range shaders {
+					p := filepath.Join(dir, f.Name)
+					if err := mediaexr.WriteFile(p, f.Data); err != nil {
+						return err
+					}
+					files = append(files, p)
+				}
+			}
 			doc := ShaderResult{
 				JSONResult:    clicore.JSONResult{Version: clicore.JsonVersion, Command: "shader", Diagnostics: []diag.Diagnostic{}},
 				Type:          string(mode),
@@ -544,10 +604,14 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				LitColor:      pack.ToonRamp.LitColor,
 				SpecularColor: pack.ToonRamp.SpecularColor,
 				RimColor:      pack.RimLUT.RimColor,
+				Engines:       engines,
 			}
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 				fmt.Fprintf(w, "generated stylized shader pack (preset=%s, pattern=%s, bands=%d) -> %s (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json)\n",
 					pack.MatCap.Preset, pack.Hatch.Pattern, pack.ToonRamp.Bands, outDir)
+				for _, e := range engines {
+					fmt.Fprintf(w, "wrote %s toon shaders -> %s\n", e, filepath.Join(outDir, e))
+				}
 			})
 		}
 

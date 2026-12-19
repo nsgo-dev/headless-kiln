@@ -70,18 +70,18 @@ func srgbColor(c [3]float64, alpha float64) [4]float64 {
 
 // writeUnity writes a .mat per material for URP or HDRP and the .meta of every texture the materials reference.
 func (x *matxExport) writeUnity(target string) ([]MatExportAsset, error) {
+	if target == MatExportUnityURP {
+		return x.writeUnityMats(target, x.urpMaterial)
+	}
+	return x.writeUnityMats(target, x.hdrpMaterial)
+}
+
+// writeUnityMats writes the .mat material makes of each material into the target's directory and the .meta of every texture they reference.
+func (x *matxExport) writeUnityMats(target string, material func(*matxMaterial) (*unityMat, error)) ([]MatExportAsset, error) {
 	dir := filepath.Join(x.outDir, target)
 	var assets []MatExportAsset
 	for _, m := range x.materials {
-		var (
-			u   *unityMat
-			err error
-		)
-		if target == MatExportUnityURP {
-			u, err = x.urpMaterial(m)
-		} else {
-			u, err = x.hdrpMaterial(m)
-		}
+		u, err := material(m)
 		if err != nil {
 			return nil, err
 		}
