@@ -1488,6 +1488,34 @@ kiln fracture [flags] <input.glb|.gltf|.obj|.stl>
 | `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before fracturing |
 | `-seed seed` | `1` | deterministic RNG seed for Voronoi point placement |
 
+## kiln chip
+
+Cut chipped and worn edges into a game prop's geometry: seeded stone chunks, wood splinters or metal nicks and dents along its convex edges, watertight, with UVs, a damage mask attribute and a triangle budget.
+
+```sh
+kiln chip [flags] <prop.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount share` | `0.5` | share in \[0, 1\] of the eligible edge length the chips cover |
+| `-angle degrees` | `40` | ridge turning angle in degrees (0-180) at and above which an edge is chipped: the dihedral angle of a sharp edge, or the turn of a rounded one across a chip's width |
+| `-chip-color colour` | `auto` | colour of the surface chips reveal, in a \<material>\_chip copy of each material: auto (the preset's fresh stone, wood or bare metal), #rrggbb, or none to keep the source material |
+| `-depth share` | `0.5` | how deep a chip bites as a share of its size, in \[0.05, 1\] |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-grain direction` | `auto` | wood grain direction splinters run along: auto (along each edge), x, y or z |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask name` |  | limit chips to part of the surface: material:name\[\|name...\], attr:\_NAME (a FLOAT vertex attribute), color (COLOR\_0 luminance) or texture:file.png (sampled through TEXCOORD\_0) |
+| `-mask-attr name` | `_DAMAGE` | FLOAT vertex attribute name written 1 on chip faces and 0 elsewhere, for dirt in the chips |
+| `-max-tris budget` |  | triangle budget of the result, met by dropping the lowest-priority chips (0 for none) |
+| `-noise-freq frequency` |  | spatial frequency in cycles per metre of the noise that clusters chips along the edges (default 3 over the bounds' diagonal) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-chip.glb) |
+| `-preset preset` | `stone` | damage preset: stone (angular chunks), wood (splinters along the grain) or metal (bevelled nicks and dents) |
+| `-protect faces` | `bottom` | comma-separated faces chips stay off so props still sit flat: bottom, top, +x, -x, +y, -y, +z, -z (faces within 30 degrees of the axis), material:name, or none |
+| `-roughness share` | `0.5` | how irregular each chip's outline is, a share in \[0, 1\] |
+| `-seed seed` | `1` | deterministic seed for chip placement and shapes |
+| `-size min,max` | `auto` | chip size range min,max in metres, or auto (2.5% to 8% of the bounds' diagonal) |
+
 ## kiln sculpt
 
 Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
