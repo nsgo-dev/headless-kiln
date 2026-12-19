@@ -2466,6 +2466,19 @@ kiln check out/cup.glb
 
 The cup above, 0.084 m³ of wall round a hollow: one hull adds 2.6 times its volume, 8 pieces about 70%, 16 pieces 15 to 20% and the default 32, which stops at about 20, under 10%, none of it more than 5 mm from the wall. Rounding differs between architectures, so the pieces and these figures do too, by a few points.
 
+### Lightmap seams and light leaks
+
+`kiln lightbake` bakes sun, sky and ambient occlusion into one lightmap over the meshes' `TEXCOORD_1`. Three flags clean up what bakes of game levels leave behind, as Unity's Stitch Seams and backface tolerance, Bakery's seam fixer and leak checks and Unreal Engine's lightmap density view do:
+
+```sh
+kiln lightbake level.glb -size 512 -stitch-seams -fix-leaks -leak-overlay out/level-leaks.png -o out/level-lightmap.png -json
+```
+
+- `-stitch-seams` finds the edges a smooth surface is cut along into two charts (the same positions in 3D, split vertices included, with vertex normals within about 25 degrees), samples points along each edge in both charts and solves the texels those lookups read by least squares, so both sides return the same lighting, then dilates the gutters again. It matches the texels as written, sRGB-encoded unless `-linear`, since that is the space an 8-bit texture filters in. `-json` gives the seam `edges` and the largest and RMS luminance difference along them before and after.
+- `-leaks` checks every texel: one whose hemisphere rays meet back faces more than 10% of the time within `-leak-distance` (10% of the scene's diagonal unless set) samples inside geometry, such as a floor under a wall standing through it; one whose footprint reaches an occluder its chart carries on past straddles it; two charts covering one texel overlap; and a chart below half of `-texels-per-unit` (the area-weighted median of the charts unless set) is under-sampled. `-json` reports them per mesh part and chart under `leaks`.
+- `-fix-leaks` moves the sample of each texel inside geometry along its surface out past the nearest back face before shading it, or, when no outside face is near, fills it from the valid texels around it. `-leak-overlay` draws the findings over the lightmap: overlapping magenta, inside red, fixed green, straddling orange, under-sampled blue and stitched seams cyan. Both imply `-leaks`.
+- Texels inside geometry, straddling texels and under-sampled charts are warnings (`lightmap-leak`, `lightmap-straddle`, `lightmap-undersampled`); overlapping charts are a `lightmap-uv-overlap` error, so the command exits 1.
+
 ### Baking high-poly detail to low-poly PBR maps
 
 `kiln bakemaps` projects any high-poly mesh (`*.cad.yaml`, `*.sculpt.yaml`, `*.scene.yaml`, `.glb`, `.gltf`, `.obj`, or `.stl`) onto a low-poly target mesh via a BVH-accelerated cage ray tracer, embedding the baked PBR textures into a `.glb` that keeps the input's skeleton and clips:
@@ -3471,9 +3484,12 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `texel-density-spread` | scene | error | The densest textured part has more than `-max-texel-spread` times the texels per metre of the sparsest, which the message names. |
 | `lightmap-uv-missing` | scene | error | With `-lightmap-res`, a model's mesh has no `TEXCOORD_1`; a warning for a scene's `lightmap: {static: true}` object, which `kiln bake` unwraps itself. |
 | `lightmap-uv-gutter` | scene | error | With `-lightmap-res`, the bilinear footprints of two lightmap charts are fewer than `-min-gutter-px` texels apart, so they bleed into each other; the fix names the smallest power-of-two resolution that separates them. |
-| `lightmap-uv-overlap` | scene | error | With `-lightmap-res`, two lightmap charts write the same texel. |
+| `lightmap-uv-overlap` | scene or bake | error | With `-lightmap-res`, or in `kiln lightbake -leaks`, two lightmap charts write the same texel. |
 | `lightmap-uv-outside` | scene | error | With `-lightmap-res`, a lightmap chart reaches outside `[0,1]`. |
 | `lightmap-uv-small-chart` | scene | warning | With `-lightmap-res`, a lightmap chart's bounding box is narrower than a texel. |
+| `lightmap-leak` | bake | warning | `kiln lightbake -leaks` found texels whose sample sits inside or behind geometry, left unfixed without `-fix-leaks`. |
+| `lightmap-straddle` | bake | warning | `kiln lightbake -leaks` found texels whose footprint crosses an occluder their chart passes under. |
+| `lightmap-undersampled` | bake | warning | `kiln lightbake -leaks` found a chart below half the target lightmap texel density. |
 | `pbr-albedo-range` | scene | warning | A material's mean base colour is darker than sRGB 30 or brighter than 240 (`-pbr-ranges`, on in every `-budget` preset). |
 | `pbr-metallic-range` | scene | warning | Over a quarter of a material's surface has metalness between 0.1 and 0.9 (`-pbr-ranges`). |
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
