@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func runSnow(t *testing.T, args ...string) (SnowResult, string) {
@@ -44,6 +45,15 @@ func loadModel(t *testing.T, path string) *sceneclothedit1.Scene {
 	return sc
 }
 
+// drawnNodes maps the name of each node that draws to its drawable.
+func drawnNodes(sc *sceneclothedit1.Scene) map[string]*scenemodel.Drawable {
+	out := map[string]*scenemodel.Drawable{}
+	for _, d := range sc.Built.Drawables {
+		out[d.Node.Name] = d
+	}
+	return out
+}
+
 func TestSnowCLIModel(t *testing.T) {
 	dir := t.TempDir()
 	in := mstkCLITestBoxGLB(t, dir, "crate.glb", 1, 0.5, 1, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
@@ -56,17 +66,17 @@ func TestSnowCLIModel(t *testing.T) {
 		t.Fatalf("stats %+v", doc.Stats)
 	}
 	sc := loadModel(t, out)
-	if sc.Built.Objects["snow"] == nil || sc.Built.Objects["box"] == nil {
-		t.Fatalf("objects %v", sc.Built.Objects)
-	}
-	for _, m := range sceneclothedit3.WorldMeshes(sc) {
-		if m.Object != "snow" {
-			continue
-		}
-		for _, v := range m.Verts {
-			if v[1] < 0.25-0.1*snowcover.DefaultThickness-snowcover.DefaultLip/2-1e-4 {
-				t.Fatalf("snow vertex %v below the crate's top", v)
+	if nodes := drawnNodes(sc); len(nodes) != 2 || nodes["snow"] == nil || nodes["box"] == nil {
+		t.Fatalf("nodes %v", nodes)
+	} else {
+		w := nodes["snow"].Node.WorldMatrix()
+		for _, p := range nodes["snow"].Parts[0].Mesh.Positions {
+			if q := w.TransformPoint(p); q.Y < 0.25-0.1*snowcover.DefaultThickness-snowcover.DefaultLip/2-1e-4 {
+				t.Fatalf("snow vertex %v below the crate's top", q)
 			}
+		}
+		if m := nodes["snow"].Parts[0].Material; m.Roughness != 0.7 || m.Metallic != 0 || m.Subsurface.Amount != 0.35 {
+			t.Fatalf("material %+v", m)
 		}
 	}
 
@@ -84,8 +94,8 @@ func TestSnowCLIModel(t *testing.T) {
 	if m.Material != "moss" || m.MaxThickness > 0.015*(1+snowcover.DefaultNoise) {
 		t.Fatalf("moss report %+v", m)
 	}
-	if sc := loadModel(t, only); sc.Built.Objects["moss"] == nil || sc.Built.Objects["box"] != nil {
-		t.Fatalf("-only objects %v", sc.Built.Objects)
+	if nodes := drawnNodes(loadModel(t, only)); len(nodes) != 1 || nodes["moss"] == nil {
+		t.Fatalf("-only nodes %v", nodes)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -158,19 +168,31 @@ layers:
 		t.Fatal(err)
 	}
 	children := map[string]string{}
+	var top []string
 	for _, o := range sdoc.Layers[0].Objects {
+		top = append(top, o.ID)
 		for _, ch := range o.Children {
 			children[o.ID] = ch.ID + " " + ch.Model
 		}
 	}
-	if len(children) != 2 || children["roof"] != "roof_snow yard-snow.roof.glb" || children["block"] != "block_snow yard-snow.block.glb" {
-		t.Fatalf("children %v", children)
+	// The block is scaled unevenly, so its shell is its sibling rather than a sheared child.
+	if len(children) != 1 || children["roof"] != "roof_snow yard-snow.roof.glb" || strings.Join(top, " ") != "crate roof block block_snow" || sdoc.Layers[0].Objects[3].Model != "yard-snow.block.glb" {
+		t.Fatalf("children %v, top level %v", children, top)
 	}
 
-	// The shells land on their objects in the written scene, scaled with them.
+	// The shells land on their objects in the written scene, and the written scene loads without warnings.
 	sc, ds, err := sceneclothedit1.Load(want, scenecore2.LoadOptions{})
-	if err != nil {
+	if err != nil || len(ds) != 0 {
 		t.Fatalf("%v %v", err, ds)
+	}
+	if m := sceneclothedit3.ObjectWorldMesh(sc, "roof_snow"); len(m.Verts) == 0 {
+		t.Fatal("roof_snow draws nothing")
+	} else {
+		for _, v := range m.Verts {
+			if v[1] < 1.55-0.1*snowcover.DefaultThickness-snowcover.DefaultLip/2-1e-4 {
+				t.Fatalf("roof_snow vertex %v is below the roof's top", v)
+			}
+		}
 	}
 	m := sceneclothedit3.ObjectWorldMesh(sc, "block_snow")
 	if len(m.Verts) == 0 {
