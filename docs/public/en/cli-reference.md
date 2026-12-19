@@ -3323,7 +3323,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|scene|material|animation|cutscene]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene]
 ```
 
 No flags.
@@ -3333,7 +3333,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|scene|material|animation|cutscene]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene]
 ```
 
 No flags.
@@ -10145,6 +10145,27 @@ kiln rig2d [flags]
 | `-tolerance pixels` | `2` | farthest pixels a mesh outline may stray from the traced one |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<name>) |
 | `-unitypackage file` |  | -engine unity: also pack the atlas page, the Unity sidecar and KilnRig2D.cs into this .unitypackage file |
+
+## kiln spriteshape
+
+Build 2D spline terrain from a \*.spriteshape.yaml: a world-tiled fill, edge sprites picked by normal angle and tiled along each segment, corner sprites and colliders, as a CPU preview, an NSGo Game scene, a Godot 4 scene and a Unity editor script.
+
+```sh
+kiln spriteshape [flags] <file.spriteshape.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-background colour` |  | preview background colour, #rrggbb (default transparent) |
+| `-engine files` | `nsgo,godot` | comma-separated engine files: nsgo (\<name>.scene.yaml, polygon2d objects and segment colliders), godot (\<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (\<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | name of the files and of the scenes' roots (default: the file's name without .spriteshape.yaml) |
+| `-o directory` |  | output directory (default out/\<name>-spriteshape); the sprites are copied into it so every engine file names them beside itself |
+| `-preview file` |  | preview PNG file (default \<o>/\<name>.preview.png) |
+| `-scale pixel` | `1` | preview pixels per sprite pixel |
+| `-show-collider` |  | draw the collision outlines over the preview |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<name>) |
+| `-unitypackage file` |  | -engine unity: also pack the sprites, the sidecar and KilnSpriteShape.cs into this .unitypackage file |
 
 ## kiln aseprite
 
