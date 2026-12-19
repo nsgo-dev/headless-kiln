@@ -96,7 +96,7 @@ func defineUikit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&scales, "scale", "1", "comma-separated pixel `scales` from 1 to 8, an atlas each, such as 1,2")
 	fs.StringVar(&engines, "engine", strings.Join(uikit.Engines, ","), "comma-separated engine `files` to write: godot (Theme .tres), unity (sprite .meta), unreal (Slate brushes and import script), nsgo (theme and nine-slice images); empty for none")
 	fs.StringVar(&name, "name", "", "file `name` of the atlas and theme files (default: the style)")
-	fs.StringVar(&outDir, "out-dir", filepath.Join("out", "uikit"), "output `directory`")
+	fs.StringVar(&outDir, "out-dir", "out/uikit", "output `directory`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
