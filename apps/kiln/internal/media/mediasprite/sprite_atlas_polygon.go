@@ -278,7 +278,7 @@ func polyUsedBounds(placed []polyPlaced) (int, int) {
 	return w, h
 }
 
-// packPolygonMinimal finds the smallest sheet within maxSize that holds every shape, trying sizes as packMinimalPow2 and packMinimalTight do.
+// packPolygonMinimal finds the smallest sheet within maxSize that holds every shape. Packing is cheap next to fitting outlines, so it tries two placement orders, shapes as given (largest footprint first) and tallest first, at every power-of-two size from the smallest with Pow2, or at about forty widths from the widest shape to twice the square root of the total footprint otherwise, measuring each by the area it uses.
 func packPolygonMinimal(shapes []*polyShape, maxSize int, opts SpriteAtlasOptions) (int, int, []polyPlaced, bool) {
 	minW, minH, total := 1, 1, 0
 	for _, s := range shapes {
@@ -294,6 +294,9 @@ func packPolygonMinimal(shapes []*polyShape, maxSize int, opts SpriteAtlasOption
 	if minW > maxSize || minH > maxSize {
 		return 0, 0, nil, false
 	}
+	tallest := slices.Clone(shapes)
+	slices.SortStableFunc(tallest, func(a, b *polyShape) int { return b.orients[0].h - a.orients[0].h })
+	orders := [][]*polyShape{shapes, tallest}
 	if opts.Pow2 {
 		type dim struct{ w, h int }
 		var cands []dim
@@ -314,37 +317,39 @@ func packPolygonMinimal(shapes []*polyShape, maxSize int, opts SpriteAtlasOption
 			return a.w - b.w
 		})
 		for _, c := range cands {
-			if placed, rest := polyFill(shapes, c.w, c.h, opts.Pad, false); len(rest) == 0 {
-				return c.w, c.h, placed, true
+			for _, order := range orders {
+				if placed, rest := polyFill(order, c.w, c.h, opts.Pad, false); len(rest) == 0 {
+					return c.w, c.h, placed, true
+				}
 			}
 		}
 		return 0, 0, nil, false
 	}
-	bestPlaced, rest := polyFill(shapes, maxSize, maxSize, opts.Pad, false)
-	if len(rest) > 0 {
-		return 0, 0, nil, false
-	}
-	bestW, bestH := polyUsedBounds(bestPlaced)
-	sq := int(math.Ceil(math.Sqrt(float64(total))))
-	widths := []int{minW, sq, int(math.Ceil(float64(sq) * 0.75)), int(math.Ceil(float64(sq) * 0.9)), int(math.Ceil(float64(sq) * 1.15)), int(math.Ceil(float64(sq) * 1.35)), int(math.Ceil(float64(sq) * 1.6)), mediatexpack.NextPowerOfTwo(sq), bestW}
-	tried := map[int]bool{}
-	for _, w := range widths {
-		w = min(max(w, minW), maxSize)
-		if tried[w] {
-			continue
-		}
-		tried[w] = true
-		placed, rest := polyFill(shapes, w, maxSize, opts.Pad, false)
+	var bestPlaced []polyPlaced
+	bestW, bestH := 0, 0
+	try := func(order []*polyShape, w int) {
+		placed, rest := polyFill(order, w, maxSize, opts.Pad, false)
 		if len(rest) > 0 {
-			continue
+			return
 		}
 		uw, uh := polyUsedBounds(placed)
 		uw, uh = max(uw, minW), max(uh, minH)
-		if isBetterDim(uw, uh, bestW, bestH) {
+		if bestPlaced == nil || isBetterDim(uw, uh, bestW, bestH) {
 			bestW, bestH, bestPlaced = uw, uh, placed
 		}
 	}
-	return bestW, bestH, bestPlaced, true
+	sq := int(math.Ceil(math.Sqrt(float64(total))))
+	lo, hi := minW, min(maxSize, max(2*sq, minW))
+	const steps = 40
+	for _, order := range orders {
+		try(order, maxSize)
+		for i := 0; i <= steps; i++ {
+			if w := lo + (hi-lo)*i/steps; w < maxSize {
+				try(order, w)
+			}
+		}
+	}
+	return bestW, bestH, bestPlaced, bestPlaced != nil
 }
 
 // drawPolygonPage draws placed shapes onto a w x h sheet and builds its entries. Each sheet pixel a shape claims shows the crop pixel it turns back to, clamped to the crop, so the extrude repeats the crop's edge as the rectangle packer's does.
