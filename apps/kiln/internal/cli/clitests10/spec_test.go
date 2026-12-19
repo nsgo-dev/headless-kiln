@@ -34,6 +34,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/soundscape/soundscaperules"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/tilemap3d/mapspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/localize"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/physprop/physjoints"
@@ -204,6 +205,10 @@ var kilnFormats = []struct {
 	}},
 	{"spriteshape", ".spriteshape.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := shapespec.Parse(d)
+		return errDiag(f, err)
+	}},
+	{"tilemap3d", ".tilemap3d.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := mapspec.Parse(d)
 		return errDiag(f, err)
 	}},
 }
@@ -434,7 +439,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "pattern":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "tilemap3d", "pattern":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {

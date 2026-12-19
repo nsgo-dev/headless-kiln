@@ -215,6 +215,7 @@ var (
 	TeahouseCommand     = cliassemble2.FromKit(cmdt.TeahouseCommand)
 	TempleCommand       = cliassemble2.FromKit(cmdt.TempleCommand)
 	theaterCommand      = cliassemble2.FromKit(cmdt.TheaterCommand)
+	Tilemap3dCommand    = cliassemble2.FromKit(cmdt.Tilemap3dCommand)
 	TollboothCommand    = cliassemble2.FromKit(cmdt.TollboothCommand)
 	ToyshopCommand      = cliassemble2.FromKit(cmdt.ToyshopCommand)
 	TrackCommand        = cliassemble2.FromKit(cmdt.TrackCommand)

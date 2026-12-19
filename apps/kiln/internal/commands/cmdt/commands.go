@@ -11,6 +11,7 @@ var Commands = []*clikit.Command{
 	TeahouseCommand,
 	TempleCommand,
 	TheaterCommand,
+	Tilemap3dCommand,
 	TollboothCommand,
 	ToyshopCommand,
 	TrackCommand,

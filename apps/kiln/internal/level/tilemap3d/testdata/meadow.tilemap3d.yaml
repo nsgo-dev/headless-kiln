@@ -1,0 +1,14 @@
+version: 1
+chunk: 4
+terrain: {layer: Height, step: 0.5}
+layers:
+  - {name: Walls, height: 1.5}
+rules:
+  - {name: ground, layer: Ground, extrude: {side: 1}}
+  - {name: wall, layer: Walls, intgrid: [1], extrude: {}}
+  - {name: rock, layer: Walls, intgrid: [2], extrude: {top: 15, side: 3, height: 1}}
+  - {name: hedge, layer: Hedges, intgrid: [1], kit: {kit: kit, autotile: {end: wall, straight: wall, corner: corner_outer, single: pillar}}}
+  - {name: flowers, layer: Decor, class: grass, cross: {height: 0.7}}
+objects:
+  - {type: PlayerStart, kind: spawn}
+  - {type: Lamp, kind: light, y: 1.2}

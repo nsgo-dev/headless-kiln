@@ -1,0 +1,19 @@
+version: 1
+tileSize: 1
+chunk: 8
+terrain: {layer: height, step: 0.5}
+layers:
+  - {name: ground}
+  - {name: walls, height: 2}
+rules:
+  - {name: wall, layer: walls, class: wall, extrude: {top: 15, side: 3}}
+  - {name: grass, layer: ground, tiles: [0], extrude: {side: 1}}
+  - {name: floor, layer: ground, tiles: [2, 12], extrude: {}}
+  - {name: ramp, class: ramp, slope: {side: 1}}
+  - {name: tufts, class: grass, cross: {height: 0.8}}
+  - {name: torch, tiles: [7], billboard: {height: 1}}
+  - {name: rail, layer: rails, kit: {kit: kit, piece: wall}}
+objects:
+  - {type: PlayerStart, kind: spawn}
+  - {type: Torch, kind: light, y: 1.6, light: {color: "#ffb060", intensity: 3, range: 5}}
+  - {type: Trigger, kind: trigger, height: 2.5}
