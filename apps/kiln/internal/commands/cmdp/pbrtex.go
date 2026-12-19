@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var PbrtexCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var PbrtexCommand = &clikit.Command{
 
 type pbrtexResult struct {
 	clikit.Result
-	media.PBRTileTexReport
+	mediasprite.PBRTileTexReport
 }
 
 func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,13 +36,13 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(media.DefaultPBRTilePreset), "material `preset`: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi")
-	fs.IntVar(&size, "size", media.DefaultPBRTileSize, fmt.Sprintf("square texture `pixels` (%d-%d)", media.MinPBRTileSize, media.MaxPBRTileSize))
-	fs.IntVar(&scale, "scale", media.DefaultPBRTileScale, fmt.Sprintf("integer pattern repeat `count` (%d-%d) preserving exact 2D periodicity", media.MinPBRTileScale, media.MaxPBRTileScale))
-	fs.Float64Var(&wear, "wear", media.DefaultPBRTileWear, "weathering, grime and edge-wear `amount` (0..1)")
+	fs.StringVar(&presetStr, "preset", string(mediasprite.DefaultPBRTilePreset), "material `preset`: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi")
+	fs.IntVar(&size, "size", mediasprite.DefaultPBRTileSize, fmt.Sprintf("square texture `pixels` (%d-%d)", mediasprite.MinPBRTileSize, mediasprite.MaxPBRTileSize))
+	fs.IntVar(&scale, "scale", mediasprite.DefaultPBRTileScale, fmt.Sprintf("integer pattern repeat `count` (%d-%d) preserving exact 2D periodicity", mediasprite.MinPBRTileScale, mediasprite.MaxPBRTileScale))
+	fs.Float64Var(&wear, "wear", mediasprite.DefaultPBRTileWear, "weathering, grime and edge-wear `amount` (0..1)")
 	fs.StringVar(&tint, "tint", "", "optional hex RGB albedo tint multiplier (`#RRGGBB` or `#RGB`)")
 	fs.BoolVar(&directX, "directx", false, "use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up)")
-	fs.Int64Var(&seed, "seed", media.DefaultPBRTileSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediasprite.DefaultPBRTileSeed, "deterministic RNG `seed`")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the 7 PNG maps (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -53,26 +53,26 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("pbrtex requires -out-dir <dir>")
 		}
-		preset, err := media.ParsePBRTilePreset(presetStr)
+		preset, err := mediasprite.ParsePBRTilePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if size < media.MinPBRTileSize || size > media.MaxPBRTileSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", media.MinPBRTileSize, media.MaxPBRTileSize, size)
+		if size < mediasprite.MinPBRTileSize || size > mediasprite.MaxPBRTileSize {
+			return clikit.Usagef("-size must be between %d and %d, got %d", mediasprite.MinPBRTileSize, mediasprite.MaxPBRTileSize, size)
 		}
-		if scale < media.MinPBRTileScale || scale > media.MaxPBRTileScale {
-			return clikit.Usagef("-scale must be between %d and %d, got %d", media.MinPBRTileScale, media.MaxPBRTileScale, scale)
+		if scale < mediasprite.MinPBRTileScale || scale > mediasprite.MaxPBRTileScale {
+			return clikit.Usagef("-scale must be between %d and %d, got %d", mediasprite.MinPBRTileScale, mediasprite.MaxPBRTileScale, scale)
 		}
 		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
 			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
 		}
 		if strings.TrimSpace(tint) != "" {
-			if _, _, err := media.ParsePBRTileHexRGB(tint); err != nil {
+			if _, _, err := mediasprite.ParsePBRTileHexRGB(tint); err != nil {
 				return clikit.Usagef("-tint: %v", err)
 			}
 		}
 
-		set, err := media.GeneratePBRTileTex(media.PBRTileTexOptions{
+		set, err := mediasprite.GeneratePBRTileTex(mediasprite.PBRTileTexOptions{
 			Preset:  preset,
 			Size:    size,
 			Scale:   scale,
@@ -86,7 +86,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		files, err := media.WritePBRTileTex(outDir, set)
+		files, err := mediasprite.WritePBRTileTex(outDir, set)
 		if err != nil {
 			return err
 		}
@@ -97,7 +97,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				Command:     "pbrtex",
 				Diagnostics: []diag.Diagnostic{},
 			},
-			PBRTileTexReport: media.PBRTileTexReport{
+			PBRTileTexReport: mediasprite.PBRTileTexReport{
 				Preset:  string(set.Preset),
 				Size:    set.Size,
 				Scale:   set.Scale,

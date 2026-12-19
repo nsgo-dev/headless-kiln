@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -131,7 +131,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("%s: %w", modelPath, err)
 			}
 			converted = modelPath + ".glb"
-			if err := media.WriteFile(converted, glb); err != nil {
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
 				return err
 			}
 			absModel += ".glb"
@@ -143,7 +143,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("%s: %w", modelPath, err)
 			}
 			converted = modelPath + ".glb"
-			if err := media.WriteFile(converted, glb); err != nil {
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
 				return err
 			}
 			absModel += ".glb"
@@ -155,7 +155,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("%s: %w", modelPath, err)
 			}
 			converted = modelPath + ".glb"
-			if err := media.WriteFile(converted, glb); err != nil {
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
 				return err
 			}
 			absModel += ".glb"
@@ -167,7 +167,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("%s: %w", modelPath, err)
 			}
 			converted = modelPath + ".glb"
-			if err := media.WriteFile(converted, glb); err != nil {
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
 				return err
 			}
 			absModel += ".glb"
@@ -378,7 +378,7 @@ layers:
 				continue
 			}
 			p := filepath.Join(filepath.Dir(out), mf.name)
-			if err := media.WriteFile(p, []byte(mf.body)); err != nil {
+			if err := mediaexr.WriteFile(p, []byte(mf.body)); err != nil {
 				return err
 			}
 			doc.MaterialFiles = append(doc.MaterialFiles, p)

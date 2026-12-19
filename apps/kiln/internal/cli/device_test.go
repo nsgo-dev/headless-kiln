@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
@@ -122,11 +122,11 @@ func TestFramesManifestRecordsDevice(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
 	}
-	m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+	m, err := mediacore.ReadManifest(filepath.Join(dir, mediacore.ManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Device != rendercore.DeviceCPU || m.DeviceBackend != rendercore.BackendSoftware || m.DeviceFallback == "" || m.Renderer != media.Renderer {
+	if m.Device != rendercore.DeviceCPU || m.DeviceBackend != rendercore.BackendSoftware || m.DeviceFallback == "" || m.Renderer != mediacore.Renderer {
 		t.Errorf("manifest renderer %q device %q backend %q fallback %q; want nsgo-software on the cpu with a reason", m.Renderer, m.Device, m.DeviceBackend, m.DeviceFallback)
 	}
 }

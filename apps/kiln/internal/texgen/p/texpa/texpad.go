@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpadCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexpadCommand = &clikit.Command{
 
 type tpadResult struct {
 	clikit.Result
-	media.TexPadReport
+	mediatexpixelscale.TexPadReport
 }
 
 func tpadDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func tpadDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.IntVar(&pixels, "pixels", 16, "dilation margin in `pixels` (>=0; 0 fills the entire empty gutter)")
-	fs.StringVar(&modeStr, "mode", media.TexPadModeDilate, "padding `mode`: dilate (iterative 8-neighbor RGB average) or voronoi (nearest valid pixel)")
+	fs.StringVar(&modeStr, "mode", mediatexpixelscale.TexPadModeDilate, "padding `mode`: dilate (iterative 8-neighbor RGB average) or voronoi (nearest valid pixel)")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha `threshold` in [0..254]: pixels with alpha > threshold are UV island foreground")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", false, "keep original gutter alpha while writing bled RGB (false sets padded pixels to A=255)")
 	fs.BoolVar(&wrap, "wrap", false, "wrap padding toroidally across opposite image borders")
@@ -54,7 +54,7 @@ func tpadDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if pixels < 0 {
 			return clikit.Usagef("-pixels must be >= 0, got %d", pixels)
 		}
-		mode, err := media.ParseTexPadMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexPadMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -62,14 +62,14 @@ func tpadDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-alpha-threshold must be between 0 and 254, got %d", alphaThreshold)
 		}
 
-		opts := media.DefaultTexPadOptions()
+		opts := mediatexpixelscale.DefaultTexPadOptions()
 		opts.Mode = mode
 		opts.Pixels = pixels
 		opts.AlphaThreshold = alphaThreshold
 		opts.PreserveAlpha = preserveAlpha
 		opts.Wrap = wrap
 
-		report, err := media.TexPadFile(inPath, outPath, opts)
+		report, err := mediatexpixelscale.TexPadFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -16,7 +16,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // The outfit's drawables: the opaque pieces in one, the sheer ones in another, as NSGo Game sorts transparent surfaces by object. Their materials are named garmentMaterial and the piece's material.
@@ -604,9 +604,9 @@ func outfitIoU(views []*conceptView, parts []mvPart, body *basebody.Body, covere
 			r.tri(t[0], t[1], t[2], rasterGarment)
 		}
 		r.drawBody(body, covered)
-		all, allRef := media.NewMask(cv.w, cv.h), media.NewMask(cv.w, cv.h)
+		all, allRef := mediacore.NewMask(cv.w, cv.h), mediacore.NewMask(cv.w, cv.h)
 		for _, bd := range bands {
-			model, ref := media.NewMask(cv.w, cv.h), media.NewMask(cv.w, cv.h)
+			model, ref := mediacore.NewMask(cv.w, cv.h), mediacore.NewMask(cv.w, cv.h)
 			for y := range cv.h {
 				if _, wy := cv.fr.world(0, float64(y)+0.5, 1); wy < bd.lo || wy >= bd.hi {
 					continue
@@ -623,11 +623,11 @@ func outfitIoU(views []*conceptView, parts []mvPart, body *basebody.Body, covere
 				}
 			}
 			v := out[bd.name]
-			v[vi] = round4Topo(media.CompareMasks(model, ref, 1).IoU)
+			v[vi] = round4Topo(mediacore.CompareMasks(model, ref, 1).IoU)
 			out[bd.name] = v
 		}
-		c := media.CompareMasks(all, allRef, 8)
-		over[vi] = media.DrawSilhouetteOverlay(cv.img, cv.img.Bounds(), all, allRef, c)
+		c := mediacore.CompareMasks(all, allRef, 8)
+		over[vi] = mediacore.DrawSilhouetteOverlay(cv.img, cv.img.Bounds(), all, allRef, c)
 	}
 	return out, over
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -271,7 +271,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := enc.Encode(pg); err != nil {
 				return fmt.Errorf("encode probes json: %w", err)
 			}
-			if err := media.WriteFile(outPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(outPath, buf.Bytes()); err != nil {
 				return err
 			}
 		}
@@ -281,7 +281,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := media.WriteFile(debugGLB, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(debugGLB, glbBytes); err != nil {
 				return err
 			}
 		}

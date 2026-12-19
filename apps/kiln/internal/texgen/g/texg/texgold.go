@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgoldCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgoldCommand = &clikit.Command{
 
 type tgldResult struct {
 	clikit.Result
-	media.TexGoldReport
+	mediatexheight2normal.TexGoldReport
 }
 
 func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexGoldWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexGoldDim, media.MaxTexGoldDim))
-	fs.IntVar(&height, "height", media.DefaultTexGoldHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexGoldDim, media.MaxTexGoldDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexGoldMode), "precious-metal synthesis `mode` ("+strings.Join(media.ListTexGoldModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexGoldPreset), "metal alloy color `preset` ("+strings.Join(media.ListTexGoldPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexGoldScale, fmt.Sprintf("integer periodic motif `scale` across the texture (%d..%d)", media.MinTexGoldScale, media.MaxTexGoldScale))
-	fs.Float64Var(&tarnish, "tarnish", media.DefaultTexGoldTarnish, fmt.Sprintf("antique oxidation and recess tarnish `amount` (%g..%g)", media.MinTexGoldTarnish, media.MaxTexGoldTarnish))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGoldWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGoldHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGoldMode), "precious-metal synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGoldModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGoldPreset), "metal alloy color `preset` ("+strings.Join(mediatexheight2normal.ListTexGoldPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGoldScale, fmt.Sprintf("integer periodic motif `scale` across the texture (%d..%d)", mediatexheight2normal.MinTexGoldScale, mediatexheight2normal.MaxTexGoldScale))
+	fs.Float64Var(&tarnish, "tarnish", mediatexheight2normal.DefaultTexGoldTarnish, fmt.Sprintf("antique oxidation and recess tarnish `amount` (%g..%g)", mediatexheight2normal.MinTexGoldTarnish, mediatexheight2normal.MaxTexGoldTarnish))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale relief heightmap instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexGoldSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGoldSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output gold texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,28 +54,28 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgold requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexGoldMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexGoldMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexGoldPreset(presetStr)
+		preset, err := mediatexheight2normal.ParseTexGoldPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tgldCheckIntRange("width", width, media.MinTexGoldDim, media.MaxTexGoldDim); err != nil {
+		if err := tgldCheckIntRange("width", width, mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim); err != nil {
 			return err
 		}
-		if err := tgldCheckIntRange("height", height, media.MinTexGoldDim, media.MaxTexGoldDim); err != nil {
+		if err := tgldCheckIntRange("height", height, mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim); err != nil {
 			return err
 		}
-		if err := tgldCheckIntRange("scale", scale, media.MinTexGoldScale, media.MaxTexGoldScale); err != nil {
+		if err := tgldCheckIntRange("scale", scale, mediatexheight2normal.MinTexGoldScale, mediatexheight2normal.MaxTexGoldScale); err != nil {
 			return err
 		}
-		if err := tgldCheckFloatRange("tarnish", tarnish, media.MinTexGoldTarnish, media.MaxTexGoldTarnish); err != nil {
+		if err := tgldCheckFloatRange("tarnish", tarnish, mediatexheight2normal.MinTexGoldTarnish, mediatexheight2normal.MaxTexGoldTarnish); err != nil {
 			return err
 		}
 
-		opts := media.TexGoldOptions{
+		opts := mediatexheight2normal.TexGoldOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -86,7 +86,7 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexGoldFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGoldFile(out, opts)
 		if err != nil {
 			return err
 		}

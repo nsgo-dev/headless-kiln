@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexlightningCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexlightningCommand = &clikit.Command{
 
 type tltnResult struct {
 	clikit.Result
-	media.TexLightningReport
+	mediatexmagic.TexLightningReport
 }
 
 func tltnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func tltnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexLightningWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", media.MinTexLightningDim, media.MaxTexLightningDim))
-	fs.IntVar(&height, "height", media.DefaultTexLightningHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", media.MinTexLightningDim, media.MaxTexLightningDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexLightningMode), "lightning VFX `mode` ("+strings.Join(media.ListTexLightningModes(), ", ")+")")
-	fs.IntVar(&bolts, "bolts", media.DefaultTexLightningBolts, fmt.Sprintf("number of main discharge `bolts` (%d..%d)", media.MinTexLightningBolts, media.MaxTexLightningBolts))
-	fs.IntVar(&branches, "branches", media.DefaultTexLightningBranches, fmt.Sprintf("number of forked secondary `branches` (%d..%d)", media.MinTexLightningBranches, media.MaxTexLightningBranches))
-	fs.Float64Var(&jaggedness, "jaggedness", media.DefaultTexLightningJaggedness, fmt.Sprintf("midpoint-displacement zigzag `amplitude` (%g..%g)", media.MinTexLightningJaggedness, media.MaxTexLightningJaggedness))
-	fs.Float64Var(&thickness, "thickness", media.DefaultTexLightningThickness, fmt.Sprintf("core white filament `width` in pixels (%g..%g)", media.MinTexLightningThickness, media.MaxTexLightningThickness))
-	fs.Float64Var(&glow, "glow", media.DefaultTexLightningGlow, fmt.Sprintf("exponential outer corona glow `radius` in pixels (%g..%g)", media.MinTexLightningGlow, media.MaxTexLightningGlow))
-	fs.StringVar(&color, "color", media.DefaultTexLightningColor, "corona glow `#RRGGBB` hex color")
-	fs.BoolVar(&alpha, "alpha", media.DefaultTexLightningAlpha, "write intensity to alpha channel (false outputs additive RGB on opaque black)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexLightningSeed, "deterministic RNG `seed` for arc displacement")
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLightningWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLightningHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLightningMode), "lightning VFX `mode` ("+strings.Join(mediatexmagic.ListTexLightningModes(), ", ")+")")
+	fs.IntVar(&bolts, "bolts", mediatexmagic.DefaultTexLightningBolts, fmt.Sprintf("number of main discharge `bolts` (%d..%d)", mediatexmagic.MinTexLightningBolts, mediatexmagic.MaxTexLightningBolts))
+	fs.IntVar(&branches, "branches", mediatexmagic.DefaultTexLightningBranches, fmt.Sprintf("number of forked secondary `branches` (%d..%d)", mediatexmagic.MinTexLightningBranches, mediatexmagic.MaxTexLightningBranches))
+	fs.Float64Var(&jaggedness, "jaggedness", mediatexmagic.DefaultTexLightningJaggedness, fmt.Sprintf("midpoint-displacement zigzag `amplitude` (%g..%g)", mediatexmagic.MinTexLightningJaggedness, mediatexmagic.MaxTexLightningJaggedness))
+	fs.Float64Var(&thickness, "thickness", mediatexmagic.DefaultTexLightningThickness, fmt.Sprintf("core white filament `width` in pixels (%g..%g)", mediatexmagic.MinTexLightningThickness, mediatexmagic.MaxTexLightningThickness))
+	fs.Float64Var(&glow, "glow", mediatexmagic.DefaultTexLightningGlow, fmt.Sprintf("exponential outer corona glow `radius` in pixels (%g..%g)", mediatexmagic.MinTexLightningGlow, mediatexmagic.MaxTexLightningGlow))
+	fs.StringVar(&color, "color", mediatexmagic.DefaultTexLightningColor, "corona glow `#RRGGBB` hex color")
+	fs.BoolVar(&alpha, "alpha", mediatexmagic.DefaultTexLightningAlpha, "write intensity to alpha channel (false outputs additive RGB on opaque black)")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexLightningSeed, "deterministic RNG `seed` for arc displacement")
 	fs.StringVar(&out, "o", "", "output lightning VFX sprite PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,33 +60,33 @@ func tltnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texlightning requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexLightningMode(modeStr)
+		mode, err := mediatexmagic.ParseTexLightningMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tltnCheckIntRange("width", width, media.MinTexLightningDim, media.MaxTexLightningDim); err != nil {
+		if err := tltnCheckIntRange("width", width, mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim); err != nil {
 			return err
 		}
-		if err := tltnCheckIntRange("height", height, media.MinTexLightningDim, media.MaxTexLightningDim); err != nil {
+		if err := tltnCheckIntRange("height", height, mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim); err != nil {
 			return err
 		}
-		if err := tltnCheckIntRange("bolts", bolts, media.MinTexLightningBolts, media.MaxTexLightningBolts); err != nil {
+		if err := tltnCheckIntRange("bolts", bolts, mediatexmagic.MinTexLightningBolts, mediatexmagic.MaxTexLightningBolts); err != nil {
 			return err
 		}
-		if err := tltnCheckIntRange("branches", branches, media.MinTexLightningBranches, media.MaxTexLightningBranches); err != nil {
+		if err := tltnCheckIntRange("branches", branches, mediatexmagic.MinTexLightningBranches, mediatexmagic.MaxTexLightningBranches); err != nil {
 			return err
 		}
-		if err := tltnCheckFloatRange("jaggedness", jaggedness, media.MinTexLightningJaggedness, media.MaxTexLightningJaggedness); err != nil {
+		if err := tltnCheckFloatRange("jaggedness", jaggedness, mediatexmagic.MinTexLightningJaggedness, mediatexmagic.MaxTexLightningJaggedness); err != nil {
 			return err
 		}
-		if err := tltnCheckFloatRange("thickness", thickness, media.MinTexLightningThickness, media.MaxTexLightningThickness); err != nil {
+		if err := tltnCheckFloatRange("thickness", thickness, mediatexmagic.MinTexLightningThickness, mediatexmagic.MaxTexLightningThickness); err != nil {
 			return err
 		}
-		if err := tltnCheckFloatRange("glow", glow, media.MinTexLightningGlow, media.MaxTexLightningGlow); err != nil {
+		if err := tltnCheckFloatRange("glow", glow, mediatexmagic.MinTexLightningGlow, mediatexmagic.MaxTexLightningGlow); err != nil {
 			return err
 		}
 
-		opts := media.TexLightningOptions{
+		opts := mediatexmagic.TexLightningOptions{
 			Width:      width,
 			Height:     height,
 			Mode:       mode,
@@ -100,7 +100,7 @@ func tltnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexLightningFile(out, opts)
+		report, err := mediatexmagic.GenerateTexLightningFile(out, opts)
 		if err != nil {
 			return err
 		}

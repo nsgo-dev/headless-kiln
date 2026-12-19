@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcobbleCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcobbleCommand = &clikit.Command{
 
 type tcblResult struct {
 	clikit.Result
-	media.TexCobbleReport
+	mediaexr.TexCobbleReport
 }
 
 func tcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCobbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCobbleDim, media.MaxTexCobbleDim))
-	fs.IntVar(&height, "height", media.DefaultTexCobbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCobbleDim, media.MaxTexCobbleDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexCobblePattern), "stone paving `pattern` ("+strings.Join(media.ListTexCobblePatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexCobblePreset), "stone color `preset` ("+strings.Join(media.ListTexCobblePresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexCobbleScale, fmt.Sprintf("periodic stone `count` across tile (%d..%d)", media.MinTexCobbleScale, media.MaxTexCobbleScale))
-	fs.Float64Var(&mortar, "mortar", media.DefaultTexCobbleMortar, fmt.Sprintf("mortar joint `width` (%g..%g)", media.MinTexCobbleMortar, media.MaxTexCobbleMortar))
-	fs.Float64Var(&moss, "moss", media.DefaultTexCobbleMoss, fmt.Sprintf("moss growth `amount` in mortar joints (%g..%g; preset mossy-ruin defaults to %g)", media.MinTexCobbleMoss, media.MaxTexCobbleMoss, media.DefaultTexCobbleMossyRuin))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCobbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCobbleDim, mediaexr.MaxTexCobbleDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCobbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCobbleDim, mediaexr.MaxTexCobbleDim))
+	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCobblePattern), "stone paving `pattern` ("+strings.Join(mediaexr.ListTexCobblePatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexCobblePreset), "stone color `preset` ("+strings.Join(mediaexr.ListTexCobblePresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCobbleScale, fmt.Sprintf("periodic stone `count` across tile (%d..%d)", mediaexr.MinTexCobbleScale, mediaexr.MaxTexCobbleScale))
+	fs.Float64Var(&mortar, "mortar", mediaexr.DefaultTexCobbleMortar, fmt.Sprintf("mortar joint `width` (%g..%g)", mediaexr.MinTexCobbleMortar, mediaexr.MaxTexCobbleMortar))
+	fs.Float64Var(&moss, "moss", mediaexr.DefaultTexCobbleMoss, fmt.Sprintf("moss growth `amount` in mortar joints (%g..%g; preset mossy-ruin defaults to %g)", mediaexr.MinTexCobbleMoss, mediaexr.MaxTexCobbleMoss, mediaexr.DefaultTexCobbleMossyRuin))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map with domed stones bright and mortar joints dark")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCobbleSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCobbleSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output cobblestone texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,27 +56,27 @@ func tcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcobble requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexCobblePattern(patternStr)
+		pattern, err := mediaexr.ParseTexCobblePattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexCobblePreset(presetStr)
+		preset, err := mediaexr.ParseTexCobblePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tcblCheckIntRange("width", width, media.MinTexCobbleDim, media.MaxTexCobbleDim); err != nil {
+		if err := tcblCheckIntRange("width", width, mediaexr.MinTexCobbleDim, mediaexr.MaxTexCobbleDim); err != nil {
 			return err
 		}
-		if err := tcblCheckIntRange("height", height, media.MinTexCobbleDim, media.MaxTexCobbleDim); err != nil {
+		if err := tcblCheckIntRange("height", height, mediaexr.MinTexCobbleDim, mediaexr.MaxTexCobbleDim); err != nil {
 			return err
 		}
-		if err := tcblCheckIntRange("scale", scale, media.MinTexCobbleScale, media.MaxTexCobbleScale); err != nil {
+		if err := tcblCheckIntRange("scale", scale, mediaexr.MinTexCobbleScale, mediaexr.MaxTexCobbleScale); err != nil {
 			return err
 		}
-		if err := tcblCheckFloatRange("mortar", mortar, media.MinTexCobbleMortar, media.MaxTexCobbleMortar); err != nil {
+		if err := tcblCheckFloatRange("mortar", mortar, mediaexr.MinTexCobbleMortar, mediaexr.MaxTexCobbleMortar); err != nil {
 			return err
 		}
-		if err := tcblCheckFloatRange("moss", moss, media.MinTexCobbleMoss, media.MaxTexCobbleMoss); err != nil {
+		if err := tcblCheckFloatRange("moss", moss, mediaexr.MinTexCobbleMoss, mediaexr.MaxTexCobbleMoss); err != nil {
 			return err
 		}
 
@@ -87,7 +87,7 @@ func tcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.TexCobbleOptions{
+		opts := mediaexr.TexCobbleOptions{
 			Width:     width,
 			Height:    height,
 			Pattern:   pattern,
@@ -100,7 +100,7 @@ func tcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexCobbleFile(out, opts)
+		report, err := mediaexr.GenerateTexCobbleFile(out, opts)
 		if err != nil {
 			return err
 		}

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gsplat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -184,7 +184,7 @@ func defineGsplat(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
-			if err := media.WriteFile(meshOut, glb); err != nil {
+			if err := mediaexr.WriteFile(meshOut, glb); err != nil {
 				return fail(err)
 			}
 			doc.Mesh = meshOut

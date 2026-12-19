@@ -20,7 +20,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -228,7 +228,7 @@ func defineTileset(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(metaPath, append(meta, '\n')); err != nil {
+		if err := mediaexr.WriteFile(metaPath, append(meta, '\n')); err != nil {
 			return err
 		}
 		doc.Metadata = metaPath
@@ -621,5 +621,5 @@ func writeTilesetFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return media.WriteFile(path, data)
+	return mediaexr.WriteFile(path, data)
 }

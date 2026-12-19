@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexsheetCommand = &clikit.Command{
@@ -21,13 +21,13 @@ var TexsheetCommand = &clikit.Command{
 type tshPackResult struct {
 	clikit.Result
 	Mode string `json:"mode"`
-	media.FlipbookPackReport
+	mediatexspecaa.FlipbookPackReport
 }
 
 type tshUnpackResult struct {
 	clikit.Result
 	Mode string `json:"mode"`
-	media.FlipbookUnpackReport
+	mediatexspecaa.FlipbookUnpackReport
 }
 
 func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -85,11 +85,11 @@ func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 					return clikit.Usagef("-cell-size: %v", err)
 				}
 			}
-			if _, err := media.ParseFlipbookBgColor(bg); err != nil {
+			if _, err := mediatexspecaa.ParseFlipbookBgColor(bg); err != nil {
 				return clikit.Usagef("-bg: %v", err)
 			}
 
-			report, err := media.PackFlipbookFiles(args, outPath, media.FlipbookPackOptions{
+			report, err := mediatexspecaa.PackFlipbookFiles(args, outPath, mediatexspecaa.FlipbookPackOptions{
 				Cols:       cols,
 				CellWidth:  cellW,
 				CellHeight: cellH,
@@ -136,7 +136,7 @@ func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return clikit.Usagef("-max-frames must be >= 0, got %d", maxFrames)
 			}
 
-			report, err := media.UnpackFlipbookFile(args[0], outDir, media.FlipbookUnpackOptions{
+			report, err := mediatexspecaa.UnpackFlipbookFile(args[0], outDir, mediatexspecaa.FlipbookUnpackOptions{
 				Cols:      cols,
 				Rows:      rows,
 				Padding:   padding,

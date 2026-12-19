@@ -12,7 +12,8 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // lensCommand generates 3D color-grading LUTs (.cube, 2D strip PNG, Hald-CLUT PNG) and applies them to PNG renders.
@@ -24,7 +25,7 @@ var lensCommand = &command{
 
 type lensListResult struct {
 	result
-	Presets []media.ColorLUTPresetInfo `json:"presets"`
+	Presets []mediatrimsheet.ColorLUTPresetInfo `json:"presets"`
 }
 
 type lensResult struct {
@@ -72,14 +73,14 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(media.DefaultColorLUTPreset),
-		fmt.Sprintf("color-grading `preset`: %s", strings.Join(media.ColorLUTPresetNames(), ", ")))
-	fs.StringVar(&formatStr, "format", string(media.DefaultColorLUTFormat),
-		fmt.Sprintf("LUT output `format`: %s", strings.Join(media.ColorLUTFormats(), ", ")))
-	fs.IntVar(&lutSize, "lut-size", media.DefaultColorLUTSize,
-		fmt.Sprintf("3D LUT lattice size `N` per axis (%d-%d; strip is (N*N)xN, cube has N^3 entries)", media.MinColorLUTSize, media.MaxColorLUTSize))
-	fs.IntVar(&haldLevel, "hald-level", media.DefaultHaldLevel,
-		fmt.Sprintf("Hald-CLUT `level` (%d-%d; image size is level^3 x level^3, e.g. 4=64x64, 8=512x512)", media.MinHaldLevel, media.MaxHaldLevel))
+	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultColorLUTPreset),
+		fmt.Sprintf("color-grading `preset`: %s", strings.Join(mediatrimsheet.ColorLUTPresetNames(), ", ")))
+	fs.StringVar(&formatStr, "format", string(mediatrimsheet.DefaultColorLUTFormat),
+		fmt.Sprintf("LUT output `format`: %s", strings.Join(mediatrimsheet.ColorLUTFormats(), ", ")))
+	fs.IntVar(&lutSize, "lut-size", mediatrimsheet.DefaultColorLUTSize,
+		fmt.Sprintf("3D LUT lattice size `N` per axis (%d-%d; strip is (N*N)xN, cube has N^3 entries)", mediatrimsheet.MinColorLUTSize, mediatrimsheet.MaxColorLUTSize))
+	fs.IntVar(&haldLevel, "hald-level", mediatrimsheet.DefaultHaldLevel,
+		fmt.Sprintf("Hald-CLUT `level` (%d-%d; image size is level^3 x level^3, e.g. 4=64x64, 8=512x512)", mediatrimsheet.MinHaldLevel, mediatrimsheet.MaxHaldLevel))
 	fs.StringVar(&title, "title", "", "optional TITLE header written to .cube output (defaults to \"Kiln <preset>\")")
 	fs.StringVar(&out, "o", "", "output `file` (.png for strip, hald or -apply; .cube for cube)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format all (writes <preset>.cube, <preset>_strip.png, <preset>_hald.png)")
@@ -100,7 +101,7 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("lens takes no positional arguments, got %d", len(args))
 		}
 		if list {
-			presets := media.ColorLUTPresets()
+			presets := mediatrimsheet.ColorLUTPresets()
 			doc := lensListResult{
 				result:  result{Version: jsonVersion, Command: "lens", Diagnostics: []diag.Diagnostic{}},
 				Presets: presets,
@@ -114,11 +115,11 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		preset, err := media.ParseColorLUTPreset(presetStr)
+		preset, err := mediatrimsheet.ParseColorLUTPreset(presetStr)
 		if err != nil {
 			return usagef("-preset: %v", err)
 		}
-		format, err := media.ParseColorLUTFormat(formatStr)
+		format, err := mediatrimsheet.ParseColorLUTFormat(formatStr)
 		if err != nil {
 			return usagef("-format: %v", err)
 		}
@@ -135,7 +136,7 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-gain: %v", err)
 		}
 
-		opts := media.ColorGradeOptions{
+		opts := mediatrimsheet.ColorGradeOptions{
 			Preset:      preset,
 			Size:        lutSize,
 			Title:       title,
@@ -157,7 +158,7 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 			if !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png when using -apply, got %q", out)
 			}
-			lut, err := media.GenerateColorLUT(opts)
+			lut, err := mediatrimsheet.GenerateColorLUT(opts)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -200,14 +201,14 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		switch format {
-		case media.LUTFormatStrip:
+		case mediatrimsheet.LUTFormatStrip:
 			if strings.TrimSpace(out) == "" {
 				return usagef("lens -format strip needs -o <lut_strip.png>")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png for -format strip, got %q", out)
 			}
-			lut, err := media.GenerateColorLUT(opts)
+			lut, err := mediatrimsheet.GenerateColorLUT(opts)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -239,21 +240,21 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 					preset, b.Dx(), b.Dy(), lut.Size, out)
 			})
 
-		case media.LUTFormatCube:
+		case mediatrimsheet.LUTFormatCube:
 			if strings.TrimSpace(out) == "" {
 				return usagef("lens -format cube needs -o <grade.cube>")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".cube") {
 				return usagef("-o must end in .cube for -format cube, got %q", out)
 			}
-			lut, err := media.GenerateColorLUT(opts)
+			lut, err := mediatrimsheet.GenerateColorLUT(opts)
 			if err != nil {
 				return usagef("%v", err)
 			}
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, lut.EncodeCube()); err != nil {
+			if err := mediaexr.WriteFile(out, lut.EncodeCube()); err != nil {
 				return err
 			}
 			doc := lensResult{
@@ -277,14 +278,14 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 					preset, lut.Size, len(lut.Data), out)
 			})
 
-		case media.LUTFormatHald:
+		case mediatrimsheet.LUTFormatHald:
 			if strings.TrimSpace(out) == "" {
 				return usagef("lens -format hald needs -o <hald.png>")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png for -format hald, got %q", out)
 			}
-			img, err := media.GenerateHaldImage(opts, haldLevel)
+			img, err := mediatrimsheet.GenerateHaldImage(opts, haldLevel)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -315,15 +316,15 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 					preset, haldLevel, b.Dx(), b.Dy(), out)
 			})
 
-		case media.LUTFormatAll:
+		case mediatrimsheet.LUTFormatAll:
 			if strings.TrimSpace(outDir) == "" {
 				return usagef("lens -format all needs -out-dir <dir>")
 			}
-			lut, err := media.GenerateColorLUT(opts)
+			lut, err := mediatrimsheet.GenerateColorLUT(opts)
 			if err != nil {
 				return usagef("%v", err)
 			}
-			haldImg, err := media.GenerateHaldImage(opts, haldLevel)
+			haldImg, err := mediatrimsheet.GenerateHaldImage(opts, haldLevel)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -335,13 +336,13 @@ func defineLens(a *app, fs *flag.FlagSet) func([]string) error {
 			stripPath := filepath.Join(outDir, stem+"_strip.png")
 			haldPath := filepath.Join(outDir, stem+"_hald.png")
 
-			if err := media.WriteFile(cubePath, lut.EncodeCube()); err != nil {
+			if err := mediaexr.WriteFile(cubePath, lut.EncodeCube()); err != nil {
 				return err
 			}
-			if err := media.WritePNG(stripPath, lut.StripImage()); err != nil {
+			if err := mediaexr.WritePNG(stripPath, lut.StripImage()); err != nil {
 				return err
 			}
-			if err := media.WritePNG(haldPath, haldImg); err != nil {
+			if err := mediaexr.WritePNG(haldPath, haldImg); err != nil {
 				return err
 			}
 			files := []string{cubePath, stripPath, haldPath}

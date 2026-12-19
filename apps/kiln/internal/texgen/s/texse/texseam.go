@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexseamCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexseamCommand = &clikit.Command{
 
 type tsmlResult struct {
 	clikit.Result
-	media.TexSeamReport
+	mediatexspecaa.TexSeamReport
 }
 
 func tsmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -31,7 +31,7 @@ func tsmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out     string
 		asJSON  bool
 	)
-	fs.StringVar(&modeStr, "mode", string(media.TexSeamBlend), "seamless synthesis `mode` (blend, mirror or edge)")
+	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.TexSeamBlend), "seamless synthesis `mode` (blend, mirror or edge)")
 	fs.Float64Var(&overlap, "overlap", 0.25, "border feathering overlap `fraction` (0.05..0.5)")
 	fs.StringVar(&axisStr, "axis", "xy", "tiling `axis` (xy, x or y)")
 	fs.BoolVar(&audit, "audit", false, "measure border seam error without writing an output image")
@@ -45,7 +45,7 @@ func tsmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !audit && strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texseam needs -o <output-image> unless -audit is set")
 		}
-		mode, err := media.ParseTexSeamMode(modeStr)
+		mode, err := mediatexspecaa.ParseTexSeamMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -57,13 +57,13 @@ func tsmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexSeamOptions()
+		opts := mediatexspecaa.DefaultTexSeamOptions()
 		opts.Mode = mode
 		opts.Overlap = overlap
 		opts.Axis = axis
 		opts.AuditOnly = audit
 
-		report, err := media.MakeSeamlessFile(args[0], out, opts)
+		report, err := mediatexspecaa.MakeSeamlessFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

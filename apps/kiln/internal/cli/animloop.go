@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var animloopCommand = &command{
@@ -100,7 +100,7 @@ func defineAnimLoop(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if !check {
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				return fail(err)
 			}
 			doc.Output = out

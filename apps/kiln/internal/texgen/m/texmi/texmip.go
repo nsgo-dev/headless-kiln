@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexmipCommand = &clikit.Command{
@@ -22,11 +23,11 @@ var TexmipCommand = &clikit.Command{
 
 type tmipResult struct {
 	clikit.Result
-	media.TexMipReport
+	mediacore.TexMipReport
 }
 
 func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexMipOptions()
+	defaults := mediacore.DefaultTexMipOptions()
 	var (
 		inPath      string
 		outDir      string
@@ -55,7 +56,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for generated mipmap PNG levels (required without -o or -dds)")
 	fs.StringVar(&ktx2Path, "o", "", "output .ktx2 `file` holding the chain in -format, or without one as Basis Universal UASTC, which needs the full chain (default -min-size and -max-levels); sRGB when -srgb applies")
 	fs.StringVar(&ddsPath, "dds", "", "output .dds `file` holding the chain in -format, a BC format; with a DX10 header for BC4, BC5, BC7 and sRGB")
-	fs.StringVar(&format, "format", "", "block `format` of -o and -dds: "+strings.Join(media.TexBlockFormats, ", ")+"; BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o)")
+	fs.StringVar(&format, "format", "", "block `format` of -o and -dds: "+strings.Join(mediacore.TexBlockFormats, ", ")+"; BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o)")
 	fs.StringVar(&role, "role", "", "texture `role` choosing -format for -target and the filtering: color (BC7 or ASTC 4x4, sRGB), normal (BC5 or EAC RG11, -normal-map), mask (BC4 or EAC R11, red, linear) or data (BC7 or ASTC 4x4, linear); flags given explicitly win")
 	fs.StringVar(&target, "target", "desktop", "`platform` of -role's format: desktop or mobile")
 	fs.StringVar(&filter, "filter", defaults.Filter, "downsampling `filter`: box, bilinear, or lanczos")
@@ -94,7 +95,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if target != "desktop" && target != "mobile" {
 				return clikit.Usagef("-target must be desktop or mobile, got %q", target)
 			}
-			preset, presetSRGB, err := media.TexCompressPreset(role, target == "mobile")
+			preset, presetSRGB, err := mediacore.TexCompressPreset(role, target == "mobile")
 			if err != nil {
 				return clikit.Usagef("-role must be color, normal, mask or data, got %q", role)
 			}
@@ -105,19 +106,19 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				srgb = presetSRGB
 			}
 			if !set["normal-map"] {
-				normalMap = role == media.TexRoleNormal
+				normalMap = role == mediacore.TexRoleNormal
 			}
 		} else if set["target"] {
 			return clikit.Usagef("-target picks the format of -role, which is not set")
 		}
 		if format != "" {
-			if !slices.Contains(media.TexBlockFormats, format) {
-				return clikit.Usagef("-format must be one of %s, got %q", strings.Join(media.TexBlockFormats, ", "), format)
+			if !slices.Contains(mediacore.TexBlockFormats, format) {
+				return clikit.Usagef("-format must be one of %s, got %q", strings.Join(mediacore.TexBlockFormats, ", "), format)
 			}
 			if ktx2Path == "" && ddsPath == "" {
 				return clikit.Usagef("-format %s needs -o <file.ktx2> or -dds <file.dds>", format)
 			}
-			if !media.TexFormatHasSRGB(format) && !normalMap {
+			if !mediacore.TexFormatHasSRGB(format) && !normalMap {
 				if set["srgb"] && srgb {
 					return clikit.Usagef("-format %s stores linear data only; drop -srgb", format)
 				}
@@ -128,7 +129,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if format == "" {
 				return clikit.Usagef("-dds needs -format or -role")
 			}
-			if !media.TexFormatInDDS(format) {
+			if !mediacore.TexFormatInDDS(format) {
 				return clikit.Usagef("DDS holds the BC formats only, not %s; write it with -o <file.ktx2>", format)
 			}
 		}
@@ -168,7 +169,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-prefix must be a non-empty filename prefix without path separators, got %q", prefix)
 		}
 
-		opts := media.TexMipOptions{
+		opts := mediacore.TexMipOptions{
 			Filter:      cleanFilter,
 			SRGB:        srgb,
 			NormalMap:   normalMap,
@@ -183,9 +184,9 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Format:      format,
 
 			RoughnessFromNormal: roughNormal,
-			Roughness:           media.SpecularAAOptions{Channel: ch, Smoothness: smoothness, Strength: strength},
+			Roughness:           mediacore.SpecularAAOptions{Channel: ch, Smoothness: smoothness, Strength: strength},
 		}
-		report, err := media.TexMipFile(inPath, outDir, opts)
+		report, err := mediatexspecaa.TexMipFile(inPath, outDir, opts)
 		if err != nil {
 			return err
 		}

@@ -3,12 +3,11 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"image"
 	"image/color"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestScopesModesCLI(t *testing.T) {
@@ -29,7 +28,7 @@ func TestScopesModesCLI(t *testing.T) {
 			}
 		}
 	}
-	if err := media.WritePNG(srcPath, src); err != nil {
+	if err := mediaexr.WritePNG(srcPath, src); err != nil {
 		t.Fatal(err)
 	}
 

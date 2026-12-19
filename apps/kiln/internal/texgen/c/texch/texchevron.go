@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexchevronCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexchevronCommand = &clikit.Command{
 
 type tchvResult struct {
 	clikit.Result
-	media.TexChevronReport
+	mediaexr.TexChevronReport
 }
 
 func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexChevronWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexChevronDim, media.MaxTexChevronDim))
-	fs.IntVar(&height, "height", media.DefaultTexChevronHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexChevronDim, media.MaxTexChevronDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexChevronPreset), "chevron material `preset` ("+strings.Join(media.ListTexChevronPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexChevronMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexChevronModes(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexChevronCols, fmt.Sprintf("number of chevron V-column pairs across U `count` (%d..%d)", media.MinTexChevronCols, media.MaxTexChevronCols))
-	fs.IntVar(&rows, "rows", media.DefaultTexChevronRows, fmt.Sprintf("number of chevron strips along V `count` (%d..%d)", media.MinTexChevronRows, media.MaxTexChevronRows))
-	fs.Float64Var(&angle, "angle", media.DefaultTexChevronAngle, fmt.Sprintf("chevron V-seam slant `degrees` (%g..%g)", media.MinTexChevronAngle, media.MaxTexChevronAngle))
-	fs.Float64Var(&bevelWidth, "bevel-width", media.DefaultTexChevronBevelWidth, fmt.Sprintf("seam and chamfer bevel `width` fraction (%g..%g)", media.MinTexChevronBevelWidth, media.MaxTexChevronBevelWidth))
-	fs.Float64Var(&wear, "wear", media.DefaultTexChevronWear, fmt.Sprintf("scuff, chipping, and aging wear `intensity` (%g..%g)", media.MinTexChevronWear, media.MaxTexChevronWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexChevronSeed, "deterministic integer `seed` for grain, veining, and wear variation")
+	fs.IntVar(&width, "width", mediaexr.DefaultTexChevronWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexChevronHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim))
+	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexChevronPreset), "chevron material `preset` ("+strings.Join(mediaexr.ListTexChevronPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexChevronMode), "primary output PBR channel `mode` ("+strings.Join(mediaexr.ListTexChevronModes(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediaexr.DefaultTexChevronCols, fmt.Sprintf("number of chevron V-column pairs across U `count` (%d..%d)", mediaexr.MinTexChevronCols, mediaexr.MaxTexChevronCols))
+	fs.IntVar(&rows, "rows", mediaexr.DefaultTexChevronRows, fmt.Sprintf("number of chevron strips along V `count` (%d..%d)", mediaexr.MinTexChevronRows, mediaexr.MaxTexChevronRows))
+	fs.Float64Var(&angle, "angle", mediaexr.DefaultTexChevronAngle, fmt.Sprintf("chevron V-seam slant `degrees` (%g..%g)", mediaexr.MinTexChevronAngle, mediaexr.MaxTexChevronAngle))
+	fs.Float64Var(&bevelWidth, "bevel-width", mediaexr.DefaultTexChevronBevelWidth, fmt.Sprintf("seam and chamfer bevel `width` fraction (%g..%g)", mediaexr.MinTexChevronBevelWidth, mediaexr.MaxTexChevronBevelWidth))
+	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexChevronWear, fmt.Sprintf("scuff, chipping, and aging wear `intensity` (%g..%g)", mediaexr.MinTexChevronWear, mediaexr.MaxTexChevronWear))
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexChevronSeed, "deterministic integer `seed` for grain, veining, and wear variation")
 	fs.StringVar(&out, "o", "", "primary output chevron PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texchevron requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexChevronPreset(presetStr)
+		preset, err := mediaexr.ParseTexChevronPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexChevronMode(modeStr)
+		mode, err := mediaexr.ParseTexChevronMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tchvCheckIntRange("width", width, media.MinTexChevronDim, media.MaxTexChevronDim); err != nil {
+		if err := tchvCheckIntRange("width", width, mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim); err != nil {
 			return err
 		}
-		if err := tchvCheckIntRange("height", height, media.MinTexChevronDim, media.MaxTexChevronDim); err != nil {
+		if err := tchvCheckIntRange("height", height, mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim); err != nil {
 			return err
 		}
-		if err := tchvCheckIntRange("cols", cols, media.MinTexChevronCols, media.MaxTexChevronCols); err != nil {
+		if err := tchvCheckIntRange("cols", cols, mediaexr.MinTexChevronCols, mediaexr.MaxTexChevronCols); err != nil {
 			return err
 		}
-		if err := tchvCheckIntRange("rows", rows, media.MinTexChevronRows, media.MaxTexChevronRows); err != nil {
+		if err := tchvCheckIntRange("rows", rows, mediaexr.MinTexChevronRows, mediaexr.MaxTexChevronRows); err != nil {
 			return err
 		}
-		if err := tchvCheckFloatRange("angle", angle, media.MinTexChevronAngle, media.MaxTexChevronAngle); err != nil {
+		if err := tchvCheckFloatRange("angle", angle, mediaexr.MinTexChevronAngle, mediaexr.MaxTexChevronAngle); err != nil {
 			return err
 		}
-		if err := tchvCheckFloatRange("bevel-width", bevelWidth, media.MinTexChevronBevelWidth, media.MaxTexChevronBevelWidth); err != nil {
+		if err := tchvCheckFloatRange("bevel-width", bevelWidth, mediaexr.MinTexChevronBevelWidth, mediaexr.MaxTexChevronBevelWidth); err != nil {
 			return err
 		}
-		if err := tchvCheckFloatRange("wear", wear, media.MinTexChevronWear, media.MaxTexChevronWear); err != nil {
+		if err := tchvCheckFloatRange("wear", wear, mediaexr.MinTexChevronWear, mediaexr.MaxTexChevronWear); err != nil {
 			return err
 		}
 
-		opts := media.TexChevronOptions{
+		opts := mediaexr.TexChevronOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateTexChevronFile(out, opts)
+		report, err := mediaexr.GenerateTexChevronFile(out, opts)
 		if err != nil {
 			return err
 		}

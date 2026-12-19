@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var NormdetailCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var NormdetailCommand = &clikit.Command{
 
 type nrmdResult struct {
 	clikit.Result
-	media.NormDetailReport
+	mediatexpack.NormDetailReport
 }
 
 func nrmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,7 +39,7 @@ func nrmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output combined tangent-space normal map PNG `file` (required)")
-	fs.StringVar(&modeStr, "mode", string(media.NormDetailRNM), "normal blend `mode` (rnm, whiteout, udn or linear)")
+	fs.StringVar(&modeStr, "mode", string(mediatexpack.NormDetailRNM), "normal blend `mode` (rnm, whiteout, udn or linear)")
 	fs.Float64Var(&strength, "strength", 1.0, "detail normal perturbation `strength` (>= 0)")
 	fs.Float64Var(&scale, "scale", 4.0, "uniform detail UV tiling `scale` (> 0)")
 	fs.Float64Var(&scaleX, "scale-x", 0, "horizontal detail UV tiling `scale` (> 0; defaults to -scale)")
@@ -59,7 +59,7 @@ func nrmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("normdetail needs -o <output.png>")
 		}
-		mode, err := media.ParseNormDetailBlendMode(modeStr)
+		mode, err := mediatexpack.ParseNormDetailBlendMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -100,7 +100,7 @@ func nrmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-offset-y must be finite, got %v", offsetY)
 		}
 
-		opts := media.DefaultNormDetailOptions()
+		opts := mediatexpack.DefaultNormDetailOptions()
 		opts.Mode = mode
 		opts.Strength = strength
 		opts.StrengthSet = true
@@ -113,7 +113,7 @@ func nrmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.DirectXDetail = directXDetail
 		opts.DirectXOut = directXOut
 
-		report, err := media.CombineDetailNormalFile(args[0], args[1], out, opts)
+		report, err := mediatexpack.CombineDetailNormalFile(args[0], args[1], out, opts)
 		if err != nil {
 			return err
 		}

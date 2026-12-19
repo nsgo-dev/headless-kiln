@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -30,11 +31,11 @@ type spritesliceResult struct {
 	CellWidth  int      `json:"cellWidth"`
 	CellHeight int      `json:"cellHeight"`
 	Clips      []string `json:"clips,omitempty"`
-	media.SpriteSliceReport
+	mediasprite.SpriteSliceReport
 }
 
 func defineSpriteslice(a *app, fs *flag.FlagSet) func(args []string) error {
-	d := media.DefaultSpriteSliceOptions()
+	d := mediasprite.DefaultSpriteSliceOptions()
 	opts := d
 	var (
 		in, out, sheet, overlay, atlasFormat, clipNames string
@@ -70,7 +71,7 @@ func defineSpriteslice(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			return usagef("spriteslice needs -o <atlas.json>")
 		}
-		if err := media.ValidateSpriteSliceOptions(opts); err != nil {
+		if err := mediasprite.ValidateSpriteSliceOptions(opts); err != nil {
 			return usagef("-%s", err)
 		}
 		if atlasFormat != spritesheet.FormatTexturePacker && atlasFormat != spritesheet.FormatKiln {
@@ -97,7 +98,7 @@ func defineSpriteslice(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		cleaned, rep, err := media.SliceSprites(src, opts)
+		cleaned, rep, err := mediasprite.SliceSprites(src, opts)
 		if err != nil {
 			return err
 		}
@@ -145,7 +146,7 @@ func defineSpriteslice(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.Image = imgPath
 		if overlay != "" {
-			if err := writePNGFile(overlay, media.SpriteSliceOverlay(cleaned, rep)); err != nil {
+			if err := writePNGFile(overlay, mediasprite.SpriteSliceOverlay(cleaned, rep)); err != nil {
 				return err
 			}
 		}
@@ -167,7 +168,7 @@ func defineSpriteslice(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, append(data, '\n')); err != nil {
+		if err := mediaexr.WriteFile(out, append(data, '\n')); err != nil {
 			return err
 		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {

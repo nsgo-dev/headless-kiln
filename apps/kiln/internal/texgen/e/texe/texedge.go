@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexedgeCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexedgeCommand = &clikit.Command{
 
 type tedgResult struct {
 	clikit.Result
-	media.TexEdgeReport
+	mediatexfoam.TexEdgeReport
 }
 
 func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,8 +39,8 @@ func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&method, "method", media.TexEdgeMethodSobel, "edge detection `method`: sobel, scharr, laplacian, or dog")
-	fs.StringVar(&style, "style", media.TexEdgeStyleMask, "output `style`: mask, ink, overlay, or alpha")
+	fs.StringVar(&method, "method", mediatexfoam.TexEdgeMethodSobel, "edge detection `method`: sobel, scharr, laplacian, or dog")
+	fs.StringVar(&style, "style", mediatexfoam.TexEdgeStyleMask, "output `style`: mask, ink, overlay, or alpha")
 	fs.Float64Var(&strength, "strength", 1.5, "edge gain `multiplier` (0.1..20.0)")
 	fs.Float64Var(&threshold, "threshold", 0.0, "soft-threshold noise `floor` below which weak gradients are suppressed (0..1)")
 	fs.Float64Var(&sigma, "sigma", 1.2, "base Gaussian `sigma` in pixels for dog mode (0.3..8.0)")
@@ -63,14 +63,14 @@ func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		methodNorm := strings.ToLower(strings.TrimSpace(method))
 		switch methodNorm {
-		case media.TexEdgeMethodSobel, media.TexEdgeMethodScharr, media.TexEdgeMethodLaplacian, media.TexEdgeMethodDoG:
+		case mediatexfoam.TexEdgeMethodSobel, mediatexfoam.TexEdgeMethodScharr, mediatexfoam.TexEdgeMethodLaplacian, mediatexfoam.TexEdgeMethodDoG:
 		default:
 			return clikit.Usagef("-method must be sobel, scharr, laplacian, or dog, got %q", method)
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
 		switch styleNorm {
-		case media.TexEdgeStyleMask, media.TexEdgeStyleInk, media.TexEdgeStyleOverlay, media.TexEdgeStyleAlpha:
+		case mediatexfoam.TexEdgeStyleMask, mediatexfoam.TexEdgeStyleInk, mediatexfoam.TexEdgeStyleOverlay, mediatexfoam.TexEdgeStyleAlpha:
 		default:
 			return clikit.Usagef("-style must be mask, ink, overlay, or alpha, got %q", style)
 		}
@@ -94,7 +94,7 @@ func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bg must be a #RRGGBB hex color, got %q", bgColor)
 		}
 
-		opts := media.DefaultTexEdgeOptions()
+		opts := mediatexfoam.DefaultTexEdgeOptions()
 		opts.Method = methodNorm
 		opts.Style = styleNorm
 		opts.Strength = strength
@@ -107,7 +107,7 @@ func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.EdgeColor = strings.TrimSpace(edgeColor)
 		opts.BgColor = strings.TrimSpace(bgColor)
 
-		report, err := media.ApplyTexEdgeFile(args[0], out, opts)
+		report, err := mediatexfoam.ApplyTexEdgeFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

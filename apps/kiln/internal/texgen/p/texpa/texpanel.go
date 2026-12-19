@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpanelCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexpanelCommand = &clikit.Command{
 
 type tpnlResult struct {
 	clikit.Result
-	media.TexPanelReport
+	mediatexpixelscale.TexPanelReport
 }
 
 func tpnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func tpnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexPanelWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPanelDim, media.MaxTexPanelDim))
-	fs.IntVar(&height, "height", media.DefaultTexPanelHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPanelDim, media.MaxTexPanelDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexPanelMode), "panel synthesis `mode` ("+strings.Join(media.ListTexPanelModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexPanelPreset), "sci-fi armor color `preset` ("+strings.Join(media.ListTexPanelPresets(), ", ")+")")
-	fs.IntVar(&grid, "grid", media.DefaultTexPanelGrid, fmt.Sprintf("base periodic tile subdivision `count` (%d..%d)", media.MinTexPanelGrid, media.MaxTexPanelGrid))
-	fs.Float64Var(&bevel, "bevel", media.DefaultTexPanelBevel, fmt.Sprintf("seam groove and panel bevel `width` (%g..%g)", media.MinTexPanelBevel, media.MaxTexPanelBevel))
-	fs.Float64Var(&wear, "wear", media.DefaultTexPanelWear, fmt.Sprintf("edge scuffing and seam grime `amount` (%g..%g)", media.MinTexPanelWear, media.MaxTexPanelWear))
-	fs.BoolVar(&lights, "lights", media.DefaultTexPanelLights, "include small emissive status LED strips and indicator dots on selected panels")
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPanelWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPanelDim, mediatexpixelscale.MaxTexPanelDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPanelHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPanelDim, mediatexpixelscale.MaxTexPanelDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPanelMode), "panel synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPanelModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPanelPreset), "sci-fi armor color `preset` ("+strings.Join(mediatexpixelscale.ListTexPanelPresets(), ", ")+")")
+	fs.IntVar(&grid, "grid", mediatexpixelscale.DefaultTexPanelGrid, fmt.Sprintf("base periodic tile subdivision `count` (%d..%d)", mediatexpixelscale.MinTexPanelGrid, mediatexpixelscale.MaxTexPanelGrid))
+	fs.Float64Var(&bevel, "bevel", mediatexpixelscale.DefaultTexPanelBevel, fmt.Sprintf("seam groove and panel bevel `width` (%g..%g)", mediatexpixelscale.MinTexPanelBevel, mediatexpixelscale.MaxTexPanelBevel))
+	fs.Float64Var(&wear, "wear", mediatexpixelscale.DefaultTexPanelWear, fmt.Sprintf("edge scuffing and seam grime `amount` (%g..%g)", mediatexpixelscale.MinTexPanelWear, mediatexpixelscale.MaxTexPanelWear))
+	fs.BoolVar(&lights, "lights", mediatexpixelscale.DefaultTexPanelLights, "include small emissive status LED strips and indicator dots on selected panels")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (raised beveled plates and bolts bright, seams and vents dark)")
 	fs.BoolVar(&emissiveOnly, "emissive", false, "output pure glowing LED emissive mask on black")
-	fs.Int64Var(&seed, "seed", media.DefaultTexPanelSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPanelSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output panel texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -63,31 +63,31 @@ func tpnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-heightmap and -emissive are mutually exclusive")
 		}
 
-		mode, err := media.ParseTexPanelMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexPanelMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexPanelPreset(presetStr)
+		preset, err := mediatexpixelscale.ParseTexPanelPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tpnlCheckIntRange("width", width, media.MinTexPanelDim, media.MaxTexPanelDim); err != nil {
+		if err := tpnlCheckIntRange("width", width, mediatexpixelscale.MinTexPanelDim, mediatexpixelscale.MaxTexPanelDim); err != nil {
 			return err
 		}
-		if err := tpnlCheckIntRange("height", height, media.MinTexPanelDim, media.MaxTexPanelDim); err != nil {
+		if err := tpnlCheckIntRange("height", height, mediatexpixelscale.MinTexPanelDim, mediatexpixelscale.MaxTexPanelDim); err != nil {
 			return err
 		}
-		if err := tpnlCheckIntRange("grid", grid, media.MinTexPanelGrid, media.MaxTexPanelGrid); err != nil {
+		if err := tpnlCheckIntRange("grid", grid, mediatexpixelscale.MinTexPanelGrid, mediatexpixelscale.MaxTexPanelGrid); err != nil {
 			return err
 		}
-		if err := tpnlCheckFloatRange("bevel", bevel, media.MinTexPanelBevel, media.MaxTexPanelBevel); err != nil {
+		if err := tpnlCheckFloatRange("bevel", bevel, mediatexpixelscale.MinTexPanelBevel, mediatexpixelscale.MaxTexPanelBevel); err != nil {
 			return err
 		}
-		if err := tpnlCheckFloatRange("wear", wear, media.MinTexPanelWear, media.MaxTexPanelWear); err != nil {
+		if err := tpnlCheckFloatRange("wear", wear, mediatexpixelscale.MinTexPanelWear, mediatexpixelscale.MaxTexPanelWear); err != nil {
 			return err
 		}
 
-		opts := media.TexPanelOptions{
+		opts := mediatexpixelscale.TexPanelOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -104,7 +104,7 @@ func tpnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeedSet:      true,
 		}
 
-		report, err := media.GenerateTexPanelFile(out, opts)
+		report, err := mediatexpixelscale.GenerateTexPanelFile(out, opts)
 		if err != nil {
 			return err
 		}

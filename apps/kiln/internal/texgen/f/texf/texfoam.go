@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexfoamCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexfoamCommand = &clikit.Command{
 
 type tfomResult struct {
 	clikit.Result
-	media.TexFoamReport
+	mediatexfoam.TexFoamReport
 }
 
 func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFoamWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexFoamDim, media.MaxTexFoamDim))
-	fs.IntVar(&height, "height", media.DefaultTexFoamHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexFoamDim, media.MaxTexFoamDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexFoamPreset), "foam material `preset` ("+strings.Join(media.ListTexFoamPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFoamMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexFoamModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexFoamScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", media.MinTexFoamScale, media.MaxTexFoamScale))
-	fs.Float64Var(&cellDensity, "cell-density", media.DefaultTexFoamCellDensity, fmt.Sprintf("bubble, bead, or pore `density` multiplier (%g..%g)", media.MinTexFoamCellDensity, media.MaxTexFoamCellDensity))
-	fs.IntVar(&ridgeCount, "ridge-count", media.DefaultTexFoamRidgeCount, fmt.Sprintf("acoustic wedge or EVA diamond tread `count` (%d..%d)", media.MinTexFoamRidgeCount, media.MaxTexFoamRidgeCount))
-	fs.Float64Var(&poreDepth, "pore-depth", media.DefaultTexFoamPoreDepth, fmt.Sprintf("pore, seam, or tread relief `depth` (%g..%g)", media.MinTexFoamPoreDepth, media.MaxTexFoamPoreDepth))
-	fs.Float64Var(&wear, "wear", media.DefaultTexFoamWear, fmt.Sprintf("surface scuffing, compression, and aging `wear` (%g..%g)", media.MinTexFoamWear, media.MaxTexFoamWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexFoamSeed, "deterministic integer `seed` for cellular and noise variation")
+	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFoamWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
+	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFoamHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFoamPreset), "foam material `preset` ("+strings.Join(mediatexfoam.ListTexFoamPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFoamMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFoamModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexFoamScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexfoam.MinTexFoamScale, mediatexfoam.MaxTexFoamScale))
+	fs.Float64Var(&cellDensity, "cell-density", mediatexfoam.DefaultTexFoamCellDensity, fmt.Sprintf("bubble, bead, or pore `density` multiplier (%g..%g)", mediatexfoam.MinTexFoamCellDensity, mediatexfoam.MaxTexFoamCellDensity))
+	fs.IntVar(&ridgeCount, "ridge-count", mediatexfoam.DefaultTexFoamRidgeCount, fmt.Sprintf("acoustic wedge or EVA diamond tread `count` (%d..%d)", mediatexfoam.MinTexFoamRidgeCount, mediatexfoam.MaxTexFoamRidgeCount))
+	fs.Float64Var(&poreDepth, "pore-depth", mediatexfoam.DefaultTexFoamPoreDepth, fmt.Sprintf("pore, seam, or tread relief `depth` (%g..%g)", mediatexfoam.MinTexFoamPoreDepth, mediatexfoam.MaxTexFoamPoreDepth))
+	fs.Float64Var(&wear, "wear", mediatexfoam.DefaultTexFoamWear, fmt.Sprintf("surface scuffing, compression, and aging `wear` (%g..%g)", mediatexfoam.MinTexFoamWear, mediatexfoam.MaxTexFoamWear))
+	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexFoamSeed, "deterministic integer `seed` for cellular and noise variation")
 	fs.StringVar(&out, "o", "", "primary output foam PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion seamless grayscale roughness PNG `file`")
@@ -66,37 +66,37 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfoam requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexFoamPreset(presetStr)
+		preset, err := mediatexfoam.ParseTexFoamPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexFoamMode(modeStr)
+		mode, err := mediatexfoam.ParseTexFoamMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tfomCheckIntRange("width", width, media.MinTexFoamDim, media.MaxTexFoamDim); err != nil {
+		if err := tfomCheckIntRange("width", width, mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim); err != nil {
 			return err
 		}
-		if err := tfomCheckIntRange("height", height, media.MinTexFoamDim, media.MaxTexFoamDim); err != nil {
+		if err := tfomCheckIntRange("height", height, mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim); err != nil {
 			return err
 		}
-		if err := tfomCheckFloatRange("scale", scale, media.MinTexFoamScale, media.MaxTexFoamScale); err != nil {
+		if err := tfomCheckFloatRange("scale", scale, mediatexfoam.MinTexFoamScale, mediatexfoam.MaxTexFoamScale); err != nil {
 			return err
 		}
-		if err := tfomCheckFloatRange("cell-density", cellDensity, media.MinTexFoamCellDensity, media.MaxTexFoamCellDensity); err != nil {
+		if err := tfomCheckFloatRange("cell-density", cellDensity, mediatexfoam.MinTexFoamCellDensity, mediatexfoam.MaxTexFoamCellDensity); err != nil {
 			return err
 		}
-		if err := tfomCheckIntRange("ridge-count", ridgeCount, media.MinTexFoamRidgeCount, media.MaxTexFoamRidgeCount); err != nil {
+		if err := tfomCheckIntRange("ridge-count", ridgeCount, mediatexfoam.MinTexFoamRidgeCount, mediatexfoam.MaxTexFoamRidgeCount); err != nil {
 			return err
 		}
-		if err := tfomCheckFloatRange("pore-depth", poreDepth, media.MinTexFoamPoreDepth, media.MaxTexFoamPoreDepth); err != nil {
+		if err := tfomCheckFloatRange("pore-depth", poreDepth, mediatexfoam.MinTexFoamPoreDepth, mediatexfoam.MaxTexFoamPoreDepth); err != nil {
 			return err
 		}
-		if err := tfomCheckFloatRange("wear", wear, media.MinTexFoamWear, media.MaxTexFoamWear); err != nil {
+		if err := tfomCheckFloatRange("wear", wear, mediatexfoam.MinTexFoamWear, mediatexfoam.MaxTexFoamWear); err != nil {
 			return err
 		}
 
-		opts := media.TexFoamOptions{
+		opts := mediatexfoam.TexFoamOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateTexFoamFile(out, opts)
+		report, err := mediatexfoam.GenerateTexFoamFile(out, opts)
 		if err != nil {
 			return err
 		}

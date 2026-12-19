@@ -13,7 +13,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // causticCommand bakes seamless tileable, time-looping underwater caustics and matching water surface normal-map flipbooks.
@@ -25,25 +26,25 @@ var CausticCommand = &clikit.Command{
 
 type causticResult struct {
 	clikit.Result
-	Style               media.CausticStyle `json:"style"`
-	Cols                int                `json:"cols"`
-	Rows                int                `json:"rows"`
-	Frames              int                `json:"frames"`
-	FrameSize           int                `json:"frameSize"`
-	Width               int                `json:"width"`
-	Height              int                `json:"height"`
-	FPS                 int                `json:"fps"`
-	Scale               int                `json:"scale"`
-	Seed                int64              `json:"seed"`
-	NormalStrength      float64            `json:"normalStrength"`
-	Tileable            bool               `json:"tileable"`
-	Loopable            bool               `json:"loopable"`
-	ChromaticDispersion float64            `json:"chromaticDispersion"`
-	OutDir              string             `json:"outDir"`
-	Caustics            string             `json:"caustics"`
-	WaterNormal         string             `json:"waterNormal"`
-	WaterHeight         string             `json:"waterHeight,omitempty"`
-	Manifest            string             `json:"manifest"`
+	Style               mediatrimsheet.CausticStyle `json:"style"`
+	Cols                int                         `json:"cols"`
+	Rows                int                         `json:"rows"`
+	Frames              int                         `json:"frames"`
+	FrameSize           int                         `json:"frameSize"`
+	Width               int                         `json:"width"`
+	Height              int                         `json:"height"`
+	FPS                 int                         `json:"fps"`
+	Scale               int                         `json:"scale"`
+	Seed                int64                       `json:"seed"`
+	NormalStrength      float64                     `json:"normalStrength"`
+	Tileable            bool                        `json:"tileable"`
+	Loopable            bool                        `json:"loopable"`
+	ChromaticDispersion float64                     `json:"chromaticDispersion"`
+	OutDir              string                      `json:"outDir"`
+	Caustics            string                      `json:"caustics"`
+	WaterNormal         string                      `json:"waterNormal"`
+	WaterHeight         string                      `json:"waterHeight,omitempty"`
+	Manifest            string                      `json:"manifest"`
 }
 
 func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -62,22 +63,22 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&styleRaw, "style", string(media.DefaultCausticStyle),
-		fmt.Sprintf("caustic and wave `style`: %s", strings.Join(media.CausticStyles(), ", ")))
-	fs.IntVar(&cols, "cols", media.DefaultCausticCols,
-		fmt.Sprintf("flipbook grid `columns` (%d-%d)", media.MinCausticGrid, media.MaxCausticGrid))
-	fs.IntVar(&rows, "rows", media.DefaultCausticRows,
-		fmt.Sprintf("flipbook grid `rows` (%d-%d)", media.MinCausticGrid, media.MaxCausticGrid))
-	fs.IntVar(&frameSize, "frame-size", media.DefaultCausticFrameSize,
-		fmt.Sprintf("square frame resolution in `pixels` (%d-%d)", media.MinCausticFrameSize, media.MaxCausticFrameSize))
-	fs.IntVar(&fps, "fps", media.DefaultCausticFPS, "playback frame rate `N` recorded in caustics.json (1-240)")
-	fs.IntVar(&scale, "scale", media.DefaultCausticScale,
-		fmt.Sprintf("integer spatial tiling frequency `multiplier` (%d-%d)", media.MinCausticScale, media.MaxCausticScale))
-	fs.Float64Var(&dispersion, "dispersion", media.DefaultCausticDispersion,
+	fs.StringVar(&styleRaw, "style", string(mediatrimsheet.DefaultCausticStyle),
+		fmt.Sprintf("caustic and wave `style`: %s", strings.Join(mediatrimsheet.CausticStyles(), ", ")))
+	fs.IntVar(&cols, "cols", mediatrimsheet.DefaultCausticCols,
+		fmt.Sprintf("flipbook grid `columns` (%d-%d)", mediatrimsheet.MinCausticGrid, mediatrimsheet.MaxCausticGrid))
+	fs.IntVar(&rows, "rows", mediatrimsheet.DefaultCausticRows,
+		fmt.Sprintf("flipbook grid `rows` (%d-%d)", mediatrimsheet.MinCausticGrid, mediatrimsheet.MaxCausticGrid))
+	fs.IntVar(&frameSize, "frame-size", mediatrimsheet.DefaultCausticFrameSize,
+		fmt.Sprintf("square frame resolution in `pixels` (%d-%d)", mediatrimsheet.MinCausticFrameSize, mediatrimsheet.MaxCausticFrameSize))
+	fs.IntVar(&fps, "fps", mediatrimsheet.DefaultCausticFPS, "playback frame rate `N` recorded in caustics.json (1-240)")
+	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultCausticScale,
+		fmt.Sprintf("integer spatial tiling frequency `multiplier` (%d-%d)", mediatrimsheet.MinCausticScale, mediatrimsheet.MaxCausticScale))
+	fs.Float64Var(&dispersion, "dispersion", mediatrimsheet.DefaultCausticDispersion,
 		"RGB chromatic dispersion `strength` for underwater prism edges (0-1)")
-	fs.Float64Var(&normalStrength, "normal-strength", media.DefaultCausticNormalStrength,
+	fs.Float64Var(&normalStrength, "normal-strength", mediatrimsheet.DefaultCausticNormalStrength,
 		"tangent-space normal slope `multiplier` for water_normal.png (> 0)")
-	fs.Int64Var(&seed, "seed", media.DefaultCausticSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultCausticSeed, "deterministic integer `seed`")
 	fs.BoolVar(&withHeight, "with-height", false, "also write grayscale wave height/foam flipbook water_height.png")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for caustics.png, water_normal.png, caustics.json and optional water_height.png (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -89,20 +90,20 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("caustic needs -out-dir <dir>")
 		}
-		if cols < media.MinCausticGrid || cols > media.MaxCausticGrid {
-			return clikit.Usagef("-cols must be between %d and %d, got %d", media.MinCausticGrid, media.MaxCausticGrid, cols)
+		if cols < mediatrimsheet.MinCausticGrid || cols > mediatrimsheet.MaxCausticGrid {
+			return clikit.Usagef("-cols must be between %d and %d, got %d", mediatrimsheet.MinCausticGrid, mediatrimsheet.MaxCausticGrid, cols)
 		}
-		if rows < media.MinCausticGrid || rows > media.MaxCausticGrid {
-			return clikit.Usagef("-rows must be between %d and %d, got %d", media.MinCausticGrid, media.MaxCausticGrid, rows)
+		if rows < mediatrimsheet.MinCausticGrid || rows > mediatrimsheet.MaxCausticGrid {
+			return clikit.Usagef("-rows must be between %d and %d, got %d", mediatrimsheet.MinCausticGrid, mediatrimsheet.MaxCausticGrid, rows)
 		}
-		if frameSize < media.MinCausticFrameSize || frameSize > media.MaxCausticFrameSize {
-			return clikit.Usagef("-frame-size must be between %d and %d, got %d", media.MinCausticFrameSize, media.MaxCausticFrameSize, frameSize)
+		if frameSize < mediatrimsheet.MinCausticFrameSize || frameSize > mediatrimsheet.MaxCausticFrameSize {
+			return clikit.Usagef("-frame-size must be between %d and %d, got %d", mediatrimsheet.MinCausticFrameSize, mediatrimsheet.MaxCausticFrameSize, frameSize)
 		}
 		if fps < 1 || fps > 240 {
 			return clikit.Usagef("-fps must be between 1 and 240, got %d", fps)
 		}
-		if scale < media.MinCausticScale || scale > media.MaxCausticScale {
-			return clikit.Usagef("-scale must be between %d and %d, got %d", media.MinCausticScale, media.MaxCausticScale, scale)
+		if scale < mediatrimsheet.MinCausticScale || scale > mediatrimsheet.MaxCausticScale {
+			return clikit.Usagef("-scale must be between %d and %d, got %d", mediatrimsheet.MinCausticScale, mediatrimsheet.MaxCausticScale, scale)
 		}
 		if math.IsNaN(dispersion) || math.IsInf(dispersion, 0) || dispersion < 0 || dispersion > 1 {
 			return clikit.Usagef("-dispersion must be between 0 and 1, got %v", dispersion)
@@ -111,12 +112,12 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-normal-strength must be > 0, got %v", normalStrength)
 		}
 
-		style, err := media.ParseCausticStyle(styleRaw)
+		style, err := mediatrimsheet.ParseCausticStyle(styleRaw)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
 
-		res, err := media.BakeCaustics(media.CausticOptions{
+		res, err := mediatrimsheet.BakeCaustics(mediatrimsheet.CausticOptions{
 			Style:          style,
 			Cols:           cols,
 			Rows:           rows,
@@ -139,10 +140,10 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		normalPath := filepath.Join(outDir, "water_normal.png")
 		manifestPath := filepath.Join(outDir, "caustics.json")
 
-		if err := media.WritePNG(causticsPath, res.Caustics); err != nil {
+		if err := mediaexr.WritePNG(causticsPath, res.Caustics); err != nil {
 			return err
 		}
-		if err := media.WritePNG(normalPath, res.WaterNormal); err != nil {
+		if err := mediaexr.WritePNG(normalPath, res.WaterNormal); err != nil {
 			return err
 		}
 
@@ -150,12 +151,12 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if withHeight && res.WaterHeight != nil {
 			heightName = "water_height.png"
 			heightPath = filepath.Join(outDir, heightName)
-			if err := media.WritePNG(heightPath, res.WaterHeight); err != nil {
+			if err := mediaexr.WritePNG(heightPath, res.WaterHeight); err != nil {
 				return err
 			}
 		}
 
-		manifest := media.CausticManifest{
+		manifest := mediatrimsheet.CausticManifest{
 			Style:               res.Style,
 			Cols:                res.Cols,
 			Rows:                res.Rows,
@@ -181,7 +182,7 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(manifest); err != nil {
 			return fmt.Errorf("encode caustics.json: %w", err)
 		}
-		if err := media.WriteFile(manifestPath, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 			return err
 		}
 

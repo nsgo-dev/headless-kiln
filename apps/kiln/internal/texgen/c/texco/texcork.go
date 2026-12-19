@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcorkCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcorkCommand = &clikit.Command{
 
 type tcrkResult struct {
 	clikit.Result
-	media.TexCorkReport
+	mediatexdelight.TexCorkReport
 }
 
 func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCorkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCorkDim, media.MaxTexCorkDim))
-	fs.IntVar(&height, "height", media.DefaultTexCorkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCorkDim, media.MaxTexCorkDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexCorkPreset), "cork material `preset` ("+strings.Join(media.ListTexCorkPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCorkMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexCorkModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexCorkScale, fmt.Sprintf("pattern tiling frequency `scale` (%g..%g)", media.MinTexCorkScale, media.MaxTexCorkScale))
-	fs.Float64Var(&grainSize, "grain-size", media.DefaultTexCorkGrainSize, fmt.Sprintf("cork granule or bark plate `size` multiplier (%g..%g)", media.MinTexCorkGrainSize, media.MaxTexCorkGrainSize))
-	fs.Float64Var(&poreDepth, "pore-depth", media.DefaultTexCorkPoreDepth, fmt.Sprintf("lenticel pore, binder crevice, and fissure `depth` (%g..%g)", media.MinTexCorkPoreDepth, media.MaxTexCorkPoreDepth))
-	fs.Float64Var(&colorVariation, "color-variation", media.DefaultTexCorkColorVariation, fmt.Sprintf("per-granule and per-tile tonal `variation` (%g..%g)", media.MinTexCorkColorVariation, media.MaxTexCorkColorVariation))
-	fs.Float64Var(&wear, "wear", media.DefaultTexCorkWear, fmt.Sprintf("pin-hole, scuff, lichen, and chamfer `wear` (%g..%g)", media.MinTexCorkWear, media.MaxTexCorkWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexCorkSeed, "deterministic integer `seed` for cork granule and pore layout")
+	fs.IntVar(&width, "width", mediatexdelight.DefaultTexCorkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
+	fs.IntVar(&height, "height", mediatexdelight.DefaultTexCorkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCorkPreset), "cork material `preset` ("+strings.Join(mediatexdelight.ListTexCorkPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexCorkMode), "primary output PBR channel `mode` ("+strings.Join(mediatexdelight.ListTexCorkModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexdelight.DefaultTexCorkScale, fmt.Sprintf("pattern tiling frequency `scale` (%g..%g)", mediatexdelight.MinTexCorkScale, mediatexdelight.MaxTexCorkScale))
+	fs.Float64Var(&grainSize, "grain-size", mediatexdelight.DefaultTexCorkGrainSize, fmt.Sprintf("cork granule or bark plate `size` multiplier (%g..%g)", mediatexdelight.MinTexCorkGrainSize, mediatexdelight.MaxTexCorkGrainSize))
+	fs.Float64Var(&poreDepth, "pore-depth", mediatexdelight.DefaultTexCorkPoreDepth, fmt.Sprintf("lenticel pore, binder crevice, and fissure `depth` (%g..%g)", mediatexdelight.MinTexCorkPoreDepth, mediatexdelight.MaxTexCorkPoreDepth))
+	fs.Float64Var(&colorVariation, "color-variation", mediatexdelight.DefaultTexCorkColorVariation, fmt.Sprintf("per-granule and per-tile tonal `variation` (%g..%g)", mediatexdelight.MinTexCorkColorVariation, mediatexdelight.MaxTexCorkColorVariation))
+	fs.Float64Var(&wear, "wear", mediatexdelight.DefaultTexCorkWear, fmt.Sprintf("pin-hole, scuff, lichen, and chamfer `wear` (%g..%g)", mediatexdelight.MinTexCorkWear, mediatexdelight.MaxTexCorkWear))
+	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexCorkSeed, "deterministic integer `seed` for cork granule and pore layout")
 	fs.StringVar(&out, "o", "", "output cork texture PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcork requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexCorkPreset(presetStr)
+		preset, err := mediatexdelight.ParseTexCorkPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexCorkMode(modeStr)
+		mode, err := mediatexdelight.ParseTexCorkMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tcrkCheckIntRange("width", width, media.MinTexCorkDim, media.MaxTexCorkDim); err != nil {
+		if err := tcrkCheckIntRange("width", width, mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim); err != nil {
 			return err
 		}
-		if err := tcrkCheckIntRange("height", height, media.MinTexCorkDim, media.MaxTexCorkDim); err != nil {
+		if err := tcrkCheckIntRange("height", height, mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim); err != nil {
 			return err
 		}
-		if err := tcrkCheckFloatRange("scale", scale, media.MinTexCorkScale, media.MaxTexCorkScale); err != nil {
+		if err := tcrkCheckFloatRange("scale", scale, mediatexdelight.MinTexCorkScale, mediatexdelight.MaxTexCorkScale); err != nil {
 			return err
 		}
-		if err := tcrkCheckFloatRange("grain-size", grainSize, media.MinTexCorkGrainSize, media.MaxTexCorkGrainSize); err != nil {
+		if err := tcrkCheckFloatRange("grain-size", grainSize, mediatexdelight.MinTexCorkGrainSize, mediatexdelight.MaxTexCorkGrainSize); err != nil {
 			return err
 		}
-		if err := tcrkCheckFloatRange("pore-depth", poreDepth, media.MinTexCorkPoreDepth, media.MaxTexCorkPoreDepth); err != nil {
+		if err := tcrkCheckFloatRange("pore-depth", poreDepth, mediatexdelight.MinTexCorkPoreDepth, mediatexdelight.MaxTexCorkPoreDepth); err != nil {
 			return err
 		}
-		if err := tcrkCheckFloatRange("color-variation", colorVariation, media.MinTexCorkColorVariation, media.MaxTexCorkColorVariation); err != nil {
+		if err := tcrkCheckFloatRange("color-variation", colorVariation, mediatexdelight.MinTexCorkColorVariation, mediatexdelight.MaxTexCorkColorVariation); err != nil {
 			return err
 		}
-		if err := tcrkCheckFloatRange("wear", wear, media.MinTexCorkWear, media.MaxTexCorkWear); err != nil {
+		if err := tcrkCheckFloatRange("wear", wear, mediatexdelight.MinTexCorkWear, mediatexdelight.MaxTexCorkWear); err != nil {
 			return err
 		}
 
-		opts := media.TexCorkOptions{
+		opts := mediatexdelight.TexCorkOptions{
 			Width:          width,
 			Height:         height,
 			Preset:         preset,
@@ -113,7 +113,7 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:          outAO,
 		}
 
-		report, err := media.GenerateCorkFile(out, opts)
+		report, err := mediatexdelight.GenerateCorkFile(out, opts)
 		if err != nil {
 			return err
 		}

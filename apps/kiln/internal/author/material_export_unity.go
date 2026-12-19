@@ -2,13 +2,13 @@ package author
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"image"
 	"math"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // ---- Unity ----
@@ -93,7 +93,7 @@ func (x *matxExport) writeUnity(target string) ([]MatExportAsset, error) {
 			if err != nil {
 				return nil, err
 			}
-			if err := media.WriteFile(meta, data); err != nil {
+			if err := mediaexr.WriteFile(meta, data); err != nil {
 				return nil, err
 			}
 			x.written = append(x.written, meta)
@@ -102,7 +102,7 @@ func (x *matxExport) writeUnity(target string) ([]MatExportAsset, error) {
 			bindings = append(bindings, MatExportBinding{Property: prop, File: x.rel(file), GUID: guids[prop]})
 		}
 		p := filepath.Join(dir, m.stem+".mat")
-		if err := media.WriteFile(p, u.yaml(guids)); err != nil {
+		if err := mediaexr.WriteFile(p, u.yaml(guids)); err != nil {
 			return nil, err
 		}
 		x.written = append(x.written, p)
@@ -150,7 +150,7 @@ func (x *matxExport) urpMaterial(m *matxMaterial) (*unityMat, error) {
 		// URP reads metallic from R and smoothness from A unscaled by _Metallic, and occlusion from G of _OcclusionMap, so both share one map with the factors baked in.
 		mr, rough := m.metallic, m.roughness
 		p, err := x.pack(m, "urp_metallicgloss", []string{"metallicRoughnessTexture", "occlusionTexture"}, [4]matxChannel{
-			texOr(m.mrTex, media.ChannelB, 1), texOr(m.occTex, media.ChannelR, 1), {constant: 0}, texOr(m.mrTex, media.ChannelG, 1),
+			texOr(m.mrTex, mediatexpack.ChannelB, 1), texOr(m.occTex, mediatexpack.ChannelR, 1), {constant: 0}, texOr(m.mrTex, mediatexpack.ChannelG, 1),
 		}, func(img *image.NRGBA) {
 			matxMap(img, 0, func(v float64) float64 { return v * mr })
 			matxMap(img, 3, func(v float64) float64 { return 1 - v*rough })
@@ -193,7 +193,7 @@ func (x *matxExport) urpMaterial(m *matxMaterial) (*unityMat, error) {
 		if m.ccTex != nil || m.ccRoughTex != nil {
 			rough := m.ccRough
 			p, err := x.pack(m, "urp_clearcoat", []string{"clearcoatTexture", "clearcoatRoughnessTexture"}, [4]matxChannel{
-				texOr(m.ccTex, media.ChannelR, 1), texOr(m.ccRoughTex, media.ChannelG, 1), {constant: 0}, {constant: 1},
+				texOr(m.ccTex, mediatexpack.ChannelR, 1), texOr(m.ccRoughTex, mediatexpack.ChannelG, 1), {constant: 0}, {constant: 1},
 			}, func(img *image.NRGBA) { matxMap(img, 1, func(v float64) float64 { return 1 - v*rough }) })
 			if err != nil {
 				return nil, err
@@ -325,7 +325,7 @@ func (x *matxExport) hdrpMaterial(m *matxMaterial) (*unityMat, error) {
 	u.keyword("_DISABLE_SSR_TRANSPARENT", true)
 	if m.mrTex != nil || m.occTex != nil {
 		p, err := x.pack(m, "hdrp_mask", []string{"metallicRoughnessTexture", "occlusionTexture"}, [4]matxChannel{
-			texOr(m.mrTex, media.ChannelB, 1), texOr(m.occTex, media.ChannelR, 1), {constant: 1}, func() matxChannel { c := texOr(m.mrTex, media.ChannelG, 1); c.invert = true; return c }(),
+			texOr(m.mrTex, mediatexpack.ChannelB, 1), texOr(m.occTex, mediatexpack.ChannelR, 1), {constant: 1}, func() matxChannel { c := texOr(m.mrTex, mediatexpack.ChannelG, 1); c.invert = true; return c }(),
 		}, nil)
 		if err != nil {
 			return nil, err
@@ -371,7 +371,7 @@ func (x *matxExport) hdrpMaterial(m *matxMaterial) (*unityMat, error) {
 	if m.volume {
 		u.floats["_Thickness"] = m.thickness
 		if m.thickTex != nil {
-			p, err := x.pack(m, "hdrp_thickness", []string{"thicknessTexture"}, [4]matxChannel{texOr(m.thickTex, media.ChannelG, 1), texOr(m.thickTex, media.ChannelG, 1), texOr(m.thickTex, media.ChannelG, 1), {constant: 1}}, nil)
+			p, err := x.pack(m, "hdrp_thickness", []string{"thicknessTexture"}, [4]matxChannel{texOr(m.thickTex, mediatexpack.ChannelG, 1), texOr(m.thickTex, mediatexpack.ChannelG, 1), texOr(m.thickTex, mediatexpack.ChannelG, 1), {constant: 1}}, nil)
 			if err != nil {
 				return nil, err
 			}

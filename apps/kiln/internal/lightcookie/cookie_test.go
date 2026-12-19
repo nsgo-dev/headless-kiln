@@ -2,13 +2,12 @@ package lightcookie
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"image"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func spotOpts(preset string, size int, seed int64) Options {
@@ -45,7 +44,7 @@ func pixels(c *Cookie) []byte {
 		return c.Spot.Pix
 	}
 	var out []byte
-	for _, n := range media.CubeFaceNames() {
+	for _, n := range mediatexdelight.CubeFaceNames() {
 		out = append(out, c.Faces[n].Pix...)
 	}
 	return out
@@ -114,7 +113,7 @@ func seamDiffs(faces map[string]*image.NRGBA, n int) (edge, inner float64) {
 	var edgeSum, innerSum float64
 	var edgeN, innerN int
 	step := 1 / float64(n)
-	for _, face := range media.CubeFaceNames() {
+	for _, face := range mediatexdelight.CubeFaceNames() {
 		for i := range n {
 			for side := range 4 {
 				x, y := i, 0
@@ -139,8 +138,8 @@ func seamDiffs(faces map[string]*image.NRGBA, n int) (edge, inner float64) {
 				case 3:
 					u += 2 * step
 				}
-				dx, dy, dz := media.CubeFaceDir(face, u, v)
-				other, ou, ov := media.CubeDirFace(dx, dy, dz)
+				dx, dy, dz := mediatexdelight.CubeFaceDir(face, u, v)
+				other, ou, ov := mediatexdelight.CubeDirFace(dx, dy, dz)
 				if other == face {
 					panic("step did not leave the face")
 				}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexdelightCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexdelightCommand = &clikit.Command{
 
 type tdltResult struct {
 	clikit.Result
-	media.TexDelightReport
+	mediatexdelight.TexDelightReport
 }
 
 func tdltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func tdltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&mode, "mode", media.TexDelightModeRatio, "de-lighting `mode`: ratio (multiplicative albedo recovery) or highpass (subtractive gradient removal)")
+	fs.StringVar(&mode, "mode", mediatexdelight.TexDelightModeRatio, "de-lighting `mode`: ratio (multiplicative albedo recovery) or highpass (subtractive gradient removal)")
 	fs.IntVar(&radius, "radius", 32, "low-pass Gaussian illumination blur `radius` in pixels (1..128)")
 	fs.Float64Var(&strength, "strength", 0.85, "de-lighting correction `strength` (0..1)")
 	fs.Float64Var(&shadowFloor, "shadow-floor", 0.08, "minimum low-pass luminance `floor` (0.01..0.5) to prevent dark shadow noise amplification")
@@ -56,10 +56,10 @@ func tdltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		delightMode := strings.ToLower(strings.TrimSpace(mode))
 		switch delightMode {
-		case media.TexDelightModeRatio, media.TexDelightModeHighpass:
+		case mediatexdelight.TexDelightModeRatio, mediatexdelight.TexDelightModeHighpass:
 		default:
 			return clikit.Usagef("-mode must be %q or %q, got %q",
-				media.TexDelightModeRatio, media.TexDelightModeHighpass, mode)
+				mediatexdelight.TexDelightModeRatio, mediatexdelight.TexDelightModeHighpass, mode)
 		}
 
 		if radius < 1 || radius > 128 {
@@ -78,7 +78,7 @@ func tdltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexDelightOptions()
+		opts := mediatexdelight.DefaultTexDelightOptions()
 		opts.Mode = delightMode
 		opts.Radius = radius
 		opts.Strength = strength
@@ -88,7 +88,7 @@ func tdltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.PreserveChroma = preserveChroma
 		opts.Tileable = tile
 
-		report, err := media.DelightTexFile(args[0], out, opts)
+		report, err := mediatexdelight.DelightTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

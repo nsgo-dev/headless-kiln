@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexstampCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexstampCommand = &clikit.Command{
 
 type tstpResult struct {
 	clikit.Result
-	media.TexStampReport
+	mediatexthatch.TexStampReport
 }
 
 func tstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -43,7 +43,7 @@ func tstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", 1.0, "uniform decal `scale` factor (> 0)")
 	fs.Float64Var(&rotateDeg, "rotate", 0, "clockwise rotation in `degrees` around stamp center")
 	fs.Float64Var(&opacity, "opacity", 1.0, "stamp `opacity` (0..1)")
-	fs.StringVar(&blendStr, "blend", string(media.TexStampBlendNormal), "blend `mode` (normal, multiply, screen, overlay or add)")
+	fs.StringVar(&blendStr, "blend", string(mediatexthatch.TexStampBlendNormal), "blend `mode` (normal, multiply, screen, overlay or add)")
 	fs.BoolVar(&tile, "tile", false, "wrap out-of-bounds stamp pixels toroidally across opposite texture edges")
 	fs.StringVar(&out, "o", "", "output image `file` (required; .png, .jpg or .jpeg)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -94,12 +94,12 @@ func tstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-opacity must be between 0 and 1, got %v", opacity)
 		}
 
-		blend, err := media.ParseTexStampBlend(blendStr)
+		blend, err := mediatexthatch.ParseTexStampBlend(blendStr)
 		if err != nil {
 			return clikit.Usagef("-blend: %v", err)
 		}
 
-		opts := media.DefaultTexStampOptions()
+		opts := mediatexthatch.DefaultTexStampOptions()
 		if xSet || ySet {
 			opts.UseUV = false
 			opts.X = x
@@ -116,7 +116,7 @@ func tstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Blend = blend
 		opts.Tile = tile
 
-		report, err := media.StampTextureFile(args[0], args[1], out, opts)
+		report, err := mediatexthatch.StampTextureFile(args[0], args[1], out, opts)
 		if err != nil {
 			return err
 		}

@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/navarea"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -195,7 +195,7 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := enc.Encode(nm); err != nil {
 				return fmt.Errorf("encode navmesh json: %w", err)
 			}
-			if err := media.WriteFile(outPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(outPath, buf.Bytes()); err != nil {
 				return err
 			}
 		}
@@ -205,7 +205,7 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := media.WriteFile(glbPath, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(glbPath, glbBytes); err != nil {
 				return err
 			}
 		}
@@ -229,7 +229,7 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				for _, f := range files {
 					p := filepath.Join(outDir, f.Name)
-					if err := media.WriteFile(p, f.Data); err != nil {
+					if err := mediaexr.WriteFile(p, f.Data); err != nil {
 						return err
 					}
 					rep.Written = append(rep.Written, p)

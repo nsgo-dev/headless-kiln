@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexplasterCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexplasterCommand = &clikit.Command{
 
 type tplsResult struct {
 	clikit.Result
-	media.TexPlasterReport
+	mediatexsandstone.TexPlasterReport
 }
 
 func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexPlasterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPlasterDim, media.MaxTexPlasterDim))
-	fs.IntVar(&height, "height", media.DefaultTexPlasterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPlasterDim, media.MaxTexPlasterDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexPlasterMode), "plaster synthesis `mode` ("+strings.Join(media.ListTexPlasterModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexPlasterPreset), "architectural plaster palette `preset` ("+strings.Join(media.ListTexPlasterPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexPlasterScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", media.MinTexPlasterScale, media.MaxTexPlasterScale))
-	fs.Float64Var(&roughness, "roughness", media.DefaultTexPlasterRoughness, fmt.Sprintf("surface troweling and grit bump `amplitude` (%g..%g)", media.MinTexPlasterRoughness, media.MaxTexPlasterRoughness))
-	fs.Float64Var(&damage, "damage", media.DefaultTexPlasterDamage, fmt.Sprintf("hairline cracks, water-stain mottling, and peeling `intensity` (%g..%g)", media.MinTexPlasterDamage, media.MaxTexPlasterDamage))
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexPlasterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexPlasterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexPlasterMode), "plaster synthesis `mode` ("+strings.Join(mediatexsandstone.ListTexPlasterModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexsandstone.DefaultTexPlasterPreset), "architectural plaster palette `preset` ("+strings.Join(mediatexsandstone.ListTexPlasterPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexsandstone.DefaultTexPlasterScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexsandstone.MinTexPlasterScale, mediatexsandstone.MaxTexPlasterScale))
+	fs.Float64Var(&roughness, "roughness", mediatexsandstone.DefaultTexPlasterRoughness, fmt.Sprintf("surface troweling and grit bump `amplitude` (%g..%g)", mediatexsandstone.MinTexPlasterRoughness, mediatexsandstone.MaxTexPlasterRoughness))
+	fs.Float64Var(&damage, "damage", mediatexsandstone.DefaultTexPlasterDamage, fmt.Sprintf("hairline cracks, water-stain mottling, and peeling `intensity` (%g..%g)", mediatexsandstone.MinTexPlasterDamage, mediatexsandstone.MaxTexPlasterDamage))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (trowel ridges bright, pits/cracks/peeled-undercoat dark)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexPlasterSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexPlasterSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output plaster texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texplaster requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexPlasterMode(modeStr)
+		mode, err := mediatexsandstone.ParseTexPlasterMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexPlasterPreset(presetStr)
+		preset, err := mediatexsandstone.ParseTexPlasterPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tplsCheckIntRange("width", width, media.MinTexPlasterDim, media.MaxTexPlasterDim); err != nil {
+		if err := tplsCheckIntRange("width", width, mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim); err != nil {
 			return err
 		}
-		if err := tplsCheckIntRange("height", height, media.MinTexPlasterDim, media.MaxTexPlasterDim); err != nil {
+		if err := tplsCheckIntRange("height", height, mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim); err != nil {
 			return err
 		}
-		if err := tplsCheckIntRange("scale", scale, media.MinTexPlasterScale, media.MaxTexPlasterScale); err != nil {
+		if err := tplsCheckIntRange("scale", scale, mediatexsandstone.MinTexPlasterScale, mediatexsandstone.MaxTexPlasterScale); err != nil {
 			return err
 		}
-		if err := tplsCheckFloatRange("roughness", roughness, media.MinTexPlasterRoughness, media.MaxTexPlasterRoughness); err != nil {
+		if err := tplsCheckFloatRange("roughness", roughness, mediatexsandstone.MinTexPlasterRoughness, mediatexsandstone.MaxTexPlasterRoughness); err != nil {
 			return err
 		}
-		if err := tplsCheckFloatRange("damage", damage, media.MinTexPlasterDamage, media.MaxTexPlasterDamage); err != nil {
+		if err := tplsCheckFloatRange("damage", damage, mediatexsandstone.MinTexPlasterDamage, mediatexsandstone.MaxTexPlasterDamage); err != nil {
 			return err
 		}
 
-		opts := media.TexPlasterOptions{
+		opts := mediatexsandstone.TexPlasterOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -94,7 +94,7 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexPlasterFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexPlasterFile(out, opts)
 		if err != nil {
 			return err
 		}

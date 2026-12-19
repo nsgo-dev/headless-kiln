@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -192,7 +192,7 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 	if err != nil {
 		return fail(err)
 	}
-	if err := media.WriteFile(out, outBytes); err != nil {
+	if err := mediaexr.WriteFile(out, outBytes); err != nil {
 		return fail(err)
 	}
 	doc.Output, doc.Replaced = out, replaced

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexfireCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexfireCommand = &clikit.Command{
 
 type tfirResult struct {
 	clikit.Result
-	media.TexFireReport
+	mediatexfoam.TexFireReport
 }
 
 func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFireWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", media.MinTexFireDim, media.MaxTexFireDim))
-	fs.IntVar(&height, "height", media.DefaultTexFireHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", media.MinTexFireDim, media.MaxTexFireDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFireMode), "fire VFX sprite `mode` ("+strings.Join(media.ListTexFireModes(), ", ")+")")
-	fs.StringVar(&paletteStr, "palette", string(media.DefaultTexFirePalette), "temperature color `palette` ("+strings.Join(media.ListTexFirePalettes(), ", ")+")")
-	fs.Float64Var(&intensity, "intensity", media.DefaultTexFireIntensity, fmt.Sprintf("brightness and core temperature `multiplier` (%g..%g)", media.MinTexFireIntensity, media.MaxTexFireIntensity))
-	fs.Float64Var(&turbulence, "turbulence", media.DefaultTexFireTurbulence, fmt.Sprintf("turbulent upward fBm curl `distortion` (%g..%g)", media.MinTexFireTurbulence, media.MaxTexFireTurbulence))
-	fs.Float64Var(&phase, "phase", media.DefaultTexFirePhase, "periodic rising turbulence `phase` in [0, 1) for seamless looping flipbooks")
-	fs.BoolVar(&alpha, "alpha", media.DefaultTexFireAlpha, "write density to alpha channel (false outputs additive RGB on opaque black)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexFireSeed, "deterministic RNG `seed` for turbulence synthesis")
+	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFireWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim))
+	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFireHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFireMode), "fire VFX sprite `mode` ("+strings.Join(mediatexfoam.ListTexFireModes(), ", ")+")")
+	fs.StringVar(&paletteStr, "palette", string(mediatexfoam.DefaultTexFirePalette), "temperature color `palette` ("+strings.Join(mediatexfoam.ListTexFirePalettes(), ", ")+")")
+	fs.Float64Var(&intensity, "intensity", mediatexfoam.DefaultTexFireIntensity, fmt.Sprintf("brightness and core temperature `multiplier` (%g..%g)", mediatexfoam.MinTexFireIntensity, mediatexfoam.MaxTexFireIntensity))
+	fs.Float64Var(&turbulence, "turbulence", mediatexfoam.DefaultTexFireTurbulence, fmt.Sprintf("turbulent upward fBm curl `distortion` (%g..%g)", mediatexfoam.MinTexFireTurbulence, mediatexfoam.MaxTexFireTurbulence))
+	fs.Float64Var(&phase, "phase", mediatexfoam.DefaultTexFirePhase, "periodic rising turbulence `phase` in [0, 1) for seamless looping flipbooks")
+	fs.BoolVar(&alpha, "alpha", mediatexfoam.DefaultTexFireAlpha, "write density to alpha channel (false outputs additive RGB on opaque black)")
+	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexFireSeed, "deterministic RNG `seed` for turbulence synthesis")
 	fs.StringVar(&out, "o", "", "output fire VFX sprite PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfire requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexFireMode(modeStr)
+		mode, err := mediatexfoam.ParseTexFireMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		palette, err := media.ParseTexFirePalette(paletteStr)
+		palette, err := mediatexfoam.ParseTexFirePalette(paletteStr)
 		if err != nil {
 			return clikit.Usagef("-palette: %v", err)
 		}
-		if err := tfirCheckIntRange("width", width, media.MinTexFireDim, media.MaxTexFireDim); err != nil {
+		if err := tfirCheckIntRange("width", width, mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim); err != nil {
 			return err
 		}
-		if err := tfirCheckIntRange("height", height, media.MinTexFireDim, media.MaxTexFireDim); err != nil {
+		if err := tfirCheckIntRange("height", height, mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim); err != nil {
 			return err
 		}
-		if err := tfirCheckFloatRange("intensity", intensity, media.MinTexFireIntensity, media.MaxTexFireIntensity); err != nil {
+		if err := tfirCheckFloatRange("intensity", intensity, mediatexfoam.MinTexFireIntensity, mediatexfoam.MaxTexFireIntensity); err != nil {
 			return err
 		}
-		if err := tfirCheckFloatRange("turbulence", turbulence, media.MinTexFireTurbulence, media.MaxTexFireTurbulence); err != nil {
+		if err := tfirCheckFloatRange("turbulence", turbulence, mediatexfoam.MinTexFireTurbulence, mediatexfoam.MaxTexFireTurbulence); err != nil {
 			return err
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
 
-		opts := media.TexFireOptions{
+		opts := mediatexfoam.TexFireOptions{
 			Width:      width,
 			Height:     height,
 			Mode:       mode,
@@ -92,7 +92,7 @@ func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexFireFile(out, opts)
+		report, err := mediatexfoam.GenerateTexFireFile(out, opts)
 		if err != nil {
 			return err
 		}

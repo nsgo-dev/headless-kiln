@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexnormalblendCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexnormalblendCommand = &clikit.Command{
 
 type tnblResult struct {
 	clikit.Result
-	media.TexNormalBlendReport
+	mediatexpixelscale.TexNormalBlendReport
 }
 
 func tnblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func tnblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&method, "method", media.TexNormalBlendMethodRNM, "blend `method` (rnm, whiteout, udn or linear)")
+	fs.StringVar(&method, "method", mediatexpixelscale.TexNormalBlendMethodRNM, "blend `method` (rnm, whiteout, udn or linear)")
 	fs.Float64Var(&baseStrength, "base-strength", 1.0, "base normal XY slope `strength` (0..4)")
 	fs.Float64Var(&detailStrength, "detail-strength", 1.0, "detail normal XY slope `strength` (0..4)")
 	fs.Float64Var(&detailTile, "detail-tile", 1.0, "detail UV `tiling` factor (>0)")
@@ -53,7 +53,7 @@ func tnblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texnormalblend needs -o <output.png>")
 		}
-		m, err := media.ParseTexNormalBlendMethod(method)
+		m, err := mediatexpixelscale.ParseTexNormalBlendMethod(method)
 		if err != nil {
 			return clikit.Usagef("-method: %v", err)
 		}
@@ -67,7 +67,7 @@ func tnblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-detail-tile must be > 0, got %v", detailTile)
 		}
 
-		opts := media.DefaultTexNormalBlendOptions()
+		opts := mediatexpixelscale.DefaultTexNormalBlendOptions()
 		opts.Method = m
 		opts.BaseStrength = baseStrength
 		opts.DetailStrength = detailStrength
@@ -77,7 +77,7 @@ func tnblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.FlipOutY = flipOutY
 		opts.MaskPath = strings.TrimSpace(maskPath)
 
-		report, err := media.BlendTexNormalsFile(args[0], args[1], out, opts)
+		report, err := mediatexpixelscale.BlendTexNormalsFile(args[0], args[1], out, opts)
 		if err != nil {
 			return err
 		}

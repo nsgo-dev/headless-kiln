@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -312,12 +312,12 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 					return err
 				}
 				lr.Model = filepath.ToSlash(filepath.Join(loc, name+".glb"))
-				if err := media.WriteFile(filepath.Join(out, lr.Model), glb); err != nil {
+				if err := mediaexr.WriteFile(filepath.Join(out, lr.Model), glb); err != nil {
 					return err
 				}
 				tex, lr.Boxes = base, []localize.BoxReport{rep}
 			}
-			if err := media.WritePNG(filepath.Join(out, lr.Texture), tex); err != nil {
+			if err := mediaexr.WritePNG(filepath.Join(out, lr.Texture), tex); err != nil {
 				return err
 			}
 			lr.OK = true
@@ -338,7 +338,7 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(manifestPath, append(data, '\n')); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, append(data, '\n')); err != nil {
 			return err
 		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {

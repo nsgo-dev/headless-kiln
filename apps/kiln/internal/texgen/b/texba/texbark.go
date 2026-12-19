@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexbarkCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexbarkCommand = &clikit.Command{
 
 type tbarkResult struct {
 	clikit.Result
-	media.TexBarkReport
+	mediaexr.TexBarkReport
 }
 
 func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexBarkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexBarkDim, media.MaxTexBarkDim))
-	fs.IntVar(&height, "height", media.DefaultTexBarkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexBarkDim, media.MaxTexBarkDim))
-	fs.StringVar(&speciesStr, "species", string(media.DefaultTexBarkSpecies), "tree bark `species` ("+strings.Join(media.ListTexBarkSpecies(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexBarkScale, fmt.Sprintf("integer periodic base `frequency` for seamless tiling (%d..%d)", media.MinTexBarkScale, media.MaxTexBarkScale))
-	fs.Float64Var(&depth, "depth", media.DefaultTexBarkDepth, fmt.Sprintf("furrow and fissure `depth` contrast (%g..%g)", media.MinTexBarkDepth, media.MaxTexBarkDepth))
-	fs.Float64Var(&moss, "moss", media.DefaultTexBarkMoss, fmt.Sprintf("organic forest `moss` and lichen coverage in crevices (%g..%g)", media.MinTexBarkMoss, media.MaxTexBarkMoss))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexBarkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexBarkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim))
+	fs.StringVar(&speciesStr, "species", string(mediaexr.DefaultTexBarkSpecies), "tree bark `species` ("+strings.Join(mediaexr.ListTexBarkSpecies(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexBarkScale, fmt.Sprintf("integer periodic base `frequency` for seamless tiling (%d..%d)", mediaexr.MinTexBarkScale, mediaexr.MaxTexBarkScale))
+	fs.Float64Var(&depth, "depth", mediaexr.DefaultTexBarkDepth, fmt.Sprintf("furrow and fissure `depth` contrast (%g..%g)", mediaexr.MinTexBarkDepth, mediaexr.MaxTexBarkDepth))
+	fs.Float64Var(&moss, "moss", mediaexr.DefaultTexBarkMoss, fmt.Sprintf("organic forest `moss` and lichen coverage in crevices (%g..%g)", mediaexr.MinTexBarkMoss, mediaexr.MaxTexBarkMoss))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexBarkSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexBarkSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output tree bark texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,27 +54,27 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texbark requires -o <output.png>")
 		}
 
-		species, err := media.ParseTexBarkSpecies(speciesStr)
+		species, err := mediaexr.ParseTexBarkSpecies(speciesStr)
 		if err != nil {
 			return clikit.Usagef("-species: %v", err)
 		}
-		if err := tbarkCheckIntRange("width", width, media.MinTexBarkDim, media.MaxTexBarkDim); err != nil {
+		if err := tbarkCheckIntRange("width", width, mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim); err != nil {
 			return err
 		}
-		if err := tbarkCheckIntRange("height", height, media.MinTexBarkDim, media.MaxTexBarkDim); err != nil {
+		if err := tbarkCheckIntRange("height", height, mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim); err != nil {
 			return err
 		}
-		if err := tbarkCheckIntRange("scale", scale, media.MinTexBarkScale, media.MaxTexBarkScale); err != nil {
+		if err := tbarkCheckIntRange("scale", scale, mediaexr.MinTexBarkScale, mediaexr.MaxTexBarkScale); err != nil {
 			return err
 		}
-		if err := tbarkCheckFloatRange("depth", depth, media.MinTexBarkDepth, media.MaxTexBarkDepth); err != nil {
+		if err := tbarkCheckFloatRange("depth", depth, mediaexr.MinTexBarkDepth, mediaexr.MaxTexBarkDepth); err != nil {
 			return err
 		}
-		if err := tbarkCheckFloatRange("moss", moss, media.MinTexBarkMoss, media.MaxTexBarkMoss); err != nil {
+		if err := tbarkCheckFloatRange("moss", moss, mediaexr.MinTexBarkMoss, mediaexr.MaxTexBarkMoss); err != nil {
 			return err
 		}
 
-		opts := media.TexBarkOptions{
+		opts := mediaexr.TexBarkOptions{
 			Width:     width,
 			Height:    height,
 			Species:   species,
@@ -85,7 +85,7 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexBarkFile(out, opts)
+		report, err := mediaexr.GenerateTexBarkFile(out, opts)
 		if err != nil {
 			return err
 		}

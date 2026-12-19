@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexcomicCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexcomicCommand = &clikit.Command{
 
 type tcmcResult struct {
 	clikit.Result
-	media.TexComicReport
+	mediatexpack.TexComicReport
 }
 
 func tcmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -64,7 +64,7 @@ func tcmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tcmcCheckFlagRange("edge-threshold", edgeThreshold, 0.05, 0.95); err != nil {
 			return err
 		}
-		if _, _, _, err := media.ParseTexComicInkColor(inkColor); err != nil {
+		if _, _, _, err := mediatexpack.ParseTexComicInkColor(inkColor); err != nil {
 			return clikit.Usagef("-ink-color: %v", err)
 		}
 		if math.IsNaN(halftoneSize) || math.IsInf(halftoneSize, 0) || (halftoneSize != 0 && (halftoneSize < 2.0 || halftoneSize > 32.0)) {
@@ -80,7 +80,7 @@ func tcmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexComicOptions()
+		opts := mediatexpack.DefaultTexComicOptions()
 		opts.Levels = levels
 		opts.EdgeStrength = edgeStrength
 		opts.EdgeThreshold = edgeThreshold
@@ -91,7 +91,7 @@ func tcmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Saturation = saturation
 		opts.PreserveAlpha = preserveAlpha
 
-		report, err := media.StylizeComicFile(args[0], out, opts)
+		report, err := mediatexpack.StylizeComicFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

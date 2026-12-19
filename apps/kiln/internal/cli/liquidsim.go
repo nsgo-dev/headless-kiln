@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -152,7 +152,7 @@ func defineLiquidsim(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, bake.GLB); err != nil {
+		if err := mediaexr.WriteFile(out, bake.GLB); err != nil {
 			return fail(err)
 		}
 		doc.File, doc.Bytes, doc.Stats = out, len(bake.GLB), &bake.Stats
@@ -165,7 +165,7 @@ func defineLiquidsim(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			for f, ps := range bake.Particles {
 				p := filepath.Join(particlesDir, fmt.Sprintf("%s_%03d.ply", stem, f))
-				if err := media.WriteFile(p, liquidPLY(ps)); err != nil {
+				if err := mediaexr.WriteFile(p, liquidPLY(ps)); err != nil {
 					return fail(err)
 				}
 				doc.ParticleFiles = append(doc.ParticleFiles, p)

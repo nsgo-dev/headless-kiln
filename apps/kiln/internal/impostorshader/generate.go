@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"math"
 	"strconv"
 	"strings"
 	"text/template"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Shader targets accepted by kiln billboard -shader.
@@ -38,7 +37,7 @@ type Params struct {
 }
 
 // ParamsFromManifest returns the Params of the impostor m describes, clipping alpha below alphaCutoff.
-func ParamsFromManifest(m media.ImpostorManifest, alphaCutoff float64) Params {
+func ParamsFromManifest(m mediatexdelight.ImpostorManifest, alphaCutoff float64) Params {
 	sp := m.ShaderParams
 	return Params{
 		Grid:        sp.GridSize,
@@ -95,13 +94,13 @@ func Generate(target string, p Params) ([]File, error) {
 	if !ok {
 		return nil, fmt.Errorf("impostorshader: unknown target %q (want %s)", target, strings.Join(Targets, ", "))
 	}
-	if p.Grid < media.ImpostorMinGrid || p.Grid > media.ImpostorMaxGrid {
-		return nil, fmt.Errorf("impostorshader: grid must be between %d and %d, got %d", media.ImpostorMinGrid, media.ImpostorMaxGrid, p.Grid)
+	if p.Grid < mediatexdelight.ImpostorMinGrid || p.Grid > mediatexdelight.ImpostorMaxGrid {
+		return nil, fmt.Errorf("impostorshader: grid must be between %d and %d, got %d", mediatexdelight.ImpostorMinGrid, mediatexdelight.ImpostorMaxGrid, p.Grid)
 	}
 	if !(p.Radius > 0) || !(p.DepthFar > p.DepthNear) {
 		return nil, fmt.Errorf("impostorshader: radius %v and depth range [%v, %v] must be positive", p.Radius, p.DepthNear, p.DepthFar)
 	}
-	data := templateData{Params: p, engine: eng, Tangent: p.NormalSpace != media.ImpostorNormalSpaceWorld}
+	data := templateData{Params: p, engine: eng, Tangent: p.NormalSpace != mediatexdelight.ImpostorNormalSpaceWorld}
 	type output struct{ template, name, hlslStruct string }
 	var outputs []output
 	switch target {

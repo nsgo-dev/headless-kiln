@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmosaicCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexmosaicCommand = &clikit.Command{
 
 type tmscResult struct {
 	clikit.Result
-	media.TexMosaicReport
+	mediatexnormal2height.TexMosaicReport
 }
 
 func tmscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,13 +38,13 @@ func tmscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.StringVar(&shape, "shape", media.TexMosaicShapeVoronoi, "mosaic cell `shape`: voronoi, hex, triangle, or diamond")
+	fs.StringVar(&shape, "shape", mediatexnormal2height.TexMosaicShapeVoronoi, "mosaic cell `shape`: voronoi, hex, triangle, or diamond")
 	fs.Float64Var(&cellSize, "cell-size", 16.0, "mosaic cell pitch in `pixels` (3..256)")
 	fs.Float64Var(&jitter, "jitter", 0.75, "Voronoi cell seed `jitter` (0..1; 0 is a square grid, 1 is full organic Voronoi)")
 	fs.Float64Var(&border, "border", 1.5, "stained-glass leading / grout `width` in pixels (0..16; 0 disables borders)")
 	fs.StringVar(&borderColor, "border-color", "#141418", "leading / grout `#RRGGBB` hex color")
 	fs.Float64Var(&bevel, "bevel", 0.2, "directional glass-facet shading `strength` across each cell (0..1)")
-	fs.StringVar(&sample, "sample", media.TexMosaicSampleAverage, "cell color sampling `mode`: average or center")
+	fs.StringVar(&sample, "sample", mediatexnormal2height.TexMosaicSampleAverage, "cell color sampling `mode`: average or center")
 	fs.BoolVar(&wrap, "wrap", false, "wrap cells periodically across image edges for seamless tileable textures")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` between original image and mosaic output (0..1)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic RNG `seed` for Voronoi jitter")
@@ -61,7 +61,7 @@ func tmscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		shapeNorm := strings.ToLower(strings.TrimSpace(shape))
 		switch shapeNorm {
-		case media.TexMosaicShapeVoronoi, media.TexMosaicShapeHex, media.TexMosaicShapeTriangle, media.TexMosaicShapeDiamond:
+		case mediatexnormal2height.TexMosaicShapeVoronoi, mediatexnormal2height.TexMosaicShapeHex, mediatexnormal2height.TexMosaicShapeTriangle, mediatexnormal2height.TexMosaicShapeDiamond:
 		default:
 			return clikit.Usagef("-shape must be voronoi, hex, triangle, or diamond, got %q", shape)
 		}
@@ -84,7 +84,7 @@ func tmscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		sampleNorm := strings.ToLower(strings.TrimSpace(sample))
 		switch sampleNorm {
-		case media.TexMosaicSampleAverage, media.TexMosaicSampleCenter:
+		case mediatexnormal2height.TexMosaicSampleAverage, mediatexnormal2height.TexMosaicSampleCenter:
 		default:
 			return clikit.Usagef("-sample must be average or center, got %q", sample)
 		}
@@ -93,7 +93,7 @@ func tmscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mix must be between 0 and 1, got %v", mix)
 		}
 
-		opts := media.DefaultTexMosaicOptions()
+		opts := mediatexnormal2height.DefaultTexMosaicOptions()
 		opts.Shape = shapeNorm
 		opts.CellSize = cellSize
 		opts.Jitter = jitter
@@ -105,7 +105,7 @@ func tmscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Mix = mix
 		opts.Seed = seed
 
-		report, err := media.ApplyTexMosaicFile(args[0], out, opts)
+		report, err := mediatexnormal2height.ApplyTexMosaicFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

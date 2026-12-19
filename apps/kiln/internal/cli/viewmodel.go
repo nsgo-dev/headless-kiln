@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var viewmodelCommand = &command{
@@ -101,7 +101,7 @@ func defineViewmodel(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, data); err != nil {
+		if err := mediaexr.WriteFile(out, data); err != nil {
 			return fail(err)
 		}
 		doc.Output, doc.Bytes, doc.ViewmodelReport = out, len(data), &rep

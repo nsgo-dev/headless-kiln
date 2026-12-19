@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexnebulaCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexnebulaCommand = &clikit.Command{
 
 type tnblNebResult struct {
 	clikit.Result
-	media.TexNebulaReport
+	mediatexnormal2height.TexNebulaReport
 }
 
 func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,13 +35,13 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "out", "", "output space skybox PNG `file` (required)")
-	fs.IntVar(&width, "width", media.DefaultTexNebulaWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", media.MinTexNebulaDim, media.MaxTexNebulaDim))
-	fs.IntVar(&height, "height", media.DefaultTexNebulaHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", media.MinTexNebulaDim, media.MaxTexNebulaDim))
-	fs.StringVar(&presetStr, "preset", media.DefaultTexNebulaPreset, "cosmic palette `preset` ("+strings.Join(media.ListTexNebulaPresets(), ", ")+")")
-	fs.Float64Var(&starDensity, "star-density", media.DefaultTexNebulaStarDensity, fmt.Sprintf("starfield density `multiplier` (%g..%g; 0 disables stars)", media.MinTexNebulaStarDensity, media.MaxTexNebulaStarDensity))
-	fs.Float64Var(&nebulaStrength, "nebula-strength", media.DefaultTexNebulaStrength, fmt.Sprintf("nebula cloud brightness `multiplier` (%g..%g; 0 disables nebula)", media.MinTexNebulaStrength, media.MaxTexNebulaStrength))
-	fs.BoolVar(&equirect, "equirect", media.DefaultTexNebulaEquirect, "evaluate 3D unit-sphere clouds for pinch-free 2:1 equirectangular skyboxes (false for periodic 2D tiling)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexNebulaSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNebulaWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNebulaHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
+	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexNebulaPreset, "cosmic palette `preset` ("+strings.Join(mediatexnormal2height.ListTexNebulaPresets(), ", ")+")")
+	fs.Float64Var(&starDensity, "star-density", mediatexnormal2height.DefaultTexNebulaStarDensity, fmt.Sprintf("starfield density `multiplier` (%g..%g; 0 disables stars)", mediatexnormal2height.MinTexNebulaStarDensity, mediatexnormal2height.MaxTexNebulaStarDensity))
+	fs.Float64Var(&nebulaStrength, "nebula-strength", mediatexnormal2height.DefaultTexNebulaStrength, fmt.Sprintf("nebula cloud brightness `multiplier` (%g..%g; 0 disables nebula)", mediatexnormal2height.MinTexNebulaStrength, mediatexnormal2height.MaxTexNebulaStrength))
+	fs.BoolVar(&equirect, "equirect", mediatexnormal2height.DefaultTexNebulaEquirect, "evaluate 3D unit-sphere clouds for pinch-free 2:1 equirectangular skyboxes (false for periodic 2D tiling)")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexNebulaSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -51,28 +51,28 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texnebula requires -out <output.png>")
 		}
-		if width < media.MinTexNebulaDim || width > media.MaxTexNebulaDim {
-			return clikit.Usagef("-width must be between %d and %d, got %d", media.MinTexNebulaDim, media.MaxTexNebulaDim, width)
+		if width < mediatexnormal2height.MinTexNebulaDim || width > mediatexnormal2height.MaxTexNebulaDim {
+			return clikit.Usagef("-width must be between %d and %d, got %d", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim, width)
 		}
-		if height < media.MinTexNebulaDim || height > media.MaxTexNebulaDim {
-			return clikit.Usagef("-height must be between %d and %d, got %d", media.MinTexNebulaDim, media.MaxTexNebulaDim, height)
+		if height < mediatexnormal2height.MinTexNebulaDim || height > mediatexnormal2height.MaxTexNebulaDim {
+			return clikit.Usagef("-height must be between %d and %d, got %d", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim, height)
 		}
-		preset, err := media.ParseTexNebulaPreset(presetStr)
+		preset, err := mediatexnormal2height.ParseTexNebulaPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
 		if math.IsNaN(starDensity) || math.IsInf(starDensity, 0) ||
-			starDensity < media.MinTexNebulaStarDensity || starDensity > media.MaxTexNebulaStarDensity {
+			starDensity < mediatexnormal2height.MinTexNebulaStarDensity || starDensity > mediatexnormal2height.MaxTexNebulaStarDensity {
 			return clikit.Usagef("-star-density must be between %g and %g, got %v",
-				media.MinTexNebulaStarDensity, media.MaxTexNebulaStarDensity, starDensity)
+				mediatexnormal2height.MinTexNebulaStarDensity, mediatexnormal2height.MaxTexNebulaStarDensity, starDensity)
 		}
 		if math.IsNaN(nebulaStrength) || math.IsInf(nebulaStrength, 0) ||
-			nebulaStrength < media.MinTexNebulaStrength || nebulaStrength > media.MaxTexNebulaStrength {
+			nebulaStrength < mediatexnormal2height.MinTexNebulaStrength || nebulaStrength > mediatexnormal2height.MaxTexNebulaStrength {
 			return clikit.Usagef("-nebula-strength must be between %g and %g, got %v",
-				media.MinTexNebulaStrength, media.MaxTexNebulaStrength, nebulaStrength)
+				mediatexnormal2height.MinTexNebulaStrength, mediatexnormal2height.MaxTexNebulaStrength, nebulaStrength)
 		}
 
-		opts := media.TexNebulaOptions{
+		opts := mediatexnormal2height.TexNebulaOptions{
 			Width:          width,
 			Height:         height,
 			Preset:         preset,
@@ -82,7 +82,7 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:           seed,
 		}
 
-		report, err := media.TexNebulaFile(outPath, opts)
+		report, err := mediatexnormal2height.TexNebulaFile(outPath, opts)
 		if err != nil {
 			return err
 		}

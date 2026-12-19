@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // checkEngine reports a usage error unless engine names one anim.Engines writes.
@@ -56,13 +56,13 @@ func writeEngineEvents(engine string, clips []animimport.EngineClip, o animimpor
 	if err != nil {
 		return nil, err
 	}
-	if err := media.WriteFile(out, raw); err != nil {
+	if err := mediaexr.WriteFile(out, raw); err != nil {
 		return nil, err
 	}
 	files := []string{out}
 	if engine == animimport.EngineUnreal {
 		script := strings.TrimSuffix(out, filepath.Ext(out)) + ".py"
-		if err := media.WriteFile(script, animimport.UnrealImportScript()); err != nil {
+		if err := mediaexr.WriteFile(script, animimport.UnrealImportScript()); err != nil {
 			return nil, err
 		}
 		files = append(files, script)

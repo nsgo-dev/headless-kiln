@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexthatchCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexthatchCommand = &clikit.Command{
 
 type tthcResult struct {
 	clikit.Result
-	media.TexThatchReport
+	mediatexthatch.TexThatchReport
 }
 
 func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -46,16 +46,16 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexThatchWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexThatchDim, media.MaxTexThatchDim))
-	fs.IntVar(&height, "height", media.DefaultTexThatchHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexThatchDim, media.MaxTexThatchDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexThatchPreset), "thatch material `preset` ("+strings.Join(media.ListTexThatchPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexThatchMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexThatchModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexThatchScale, fmt.Sprintf("tiling pattern `scale` multiplier (%g..%g)", media.MinTexThatchScale, media.MaxTexThatchScale))
-	fs.IntVar(&tiers, "tiers", media.DefaultTexThatchTiers, fmt.Sprintf("horizontal bundle courses or twine `tiers` across Y (%d..%d)", media.MinTexThatchTiers, media.MaxTexThatchTiers))
-	fs.Float64Var(&stalkDensity, "stalk-density", media.DefaultTexThatchStalkDensity, fmt.Sprintf("stalk, reed, or leaflet packing `density` (%g..%g)", media.MinTexThatchStalkDensity, media.MaxTexThatchStalkDensity))
-	fs.Float64Var(&weathering, "weathering", media.DefaultTexThatchWeathering, fmt.Sprintf("sun-bleaching and age `weathering` factor (%g..%g)", media.MinTexThatchWeathering, media.MaxTexThatchWeathering))
-	fs.Float64Var(&mossAmount, "moss-amount", media.DefaultTexThatchMossAmount, fmt.Sprintf("damp moss growth `amount` along seams (%g..%g)", media.MinTexThatchMossAmount, media.MaxTexThatchMossAmount))
-	fs.Int64Var(&seed, "seed", media.DefaultTexThatchSeed, "deterministic integer `seed` for stalk variation and weathering")
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexThatchWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexThatchHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexThatchPreset), "thatch material `preset` ("+strings.Join(mediatexthatch.ListTexThatchPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexThatchMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexThatchModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexThatchScale, fmt.Sprintf("tiling pattern `scale` multiplier (%g..%g)", mediatexthatch.MinTexThatchScale, mediatexthatch.MaxTexThatchScale))
+	fs.IntVar(&tiers, "tiers", mediatexthatch.DefaultTexThatchTiers, fmt.Sprintf("horizontal bundle courses or twine `tiers` across Y (%d..%d)", mediatexthatch.MinTexThatchTiers, mediatexthatch.MaxTexThatchTiers))
+	fs.Float64Var(&stalkDensity, "stalk-density", mediatexthatch.DefaultTexThatchStalkDensity, fmt.Sprintf("stalk, reed, or leaflet packing `density` (%g..%g)", mediatexthatch.MinTexThatchStalkDensity, mediatexthatch.MaxTexThatchStalkDensity))
+	fs.Float64Var(&weathering, "weathering", mediatexthatch.DefaultTexThatchWeathering, fmt.Sprintf("sun-bleaching and age `weathering` factor (%g..%g)", mediatexthatch.MinTexThatchWeathering, mediatexthatch.MaxTexThatchWeathering))
+	fs.Float64Var(&mossAmount, "moss-amount", mediatexthatch.DefaultTexThatchMossAmount, fmt.Sprintf("damp moss growth `amount` along seams (%g..%g)", mediatexthatch.MinTexThatchMossAmount, mediatexthatch.MaxTexThatchMossAmount))
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexThatchSeed, "deterministic integer `seed` for stalk variation and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -66,37 +66,37 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texthatch requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexThatchPreset(presetStr)
+		preset, err := mediatexthatch.ParseTexThatchPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexThatchMode(modeStr)
+		mode, err := mediatexthatch.ParseTexThatchMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tthcCheckIntRange("width", width, media.MinTexThatchDim, media.MaxTexThatchDim); err != nil {
+		if err := tthcCheckIntRange("width", width, mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim); err != nil {
 			return err
 		}
-		if err := tthcCheckIntRange("height", height, media.MinTexThatchDim, media.MaxTexThatchDim); err != nil {
+		if err := tthcCheckIntRange("height", height, mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim); err != nil {
 			return err
 		}
-		if err := tthcCheckFloatRange("scale", scale, media.MinTexThatchScale, media.MaxTexThatchScale); err != nil {
+		if err := tthcCheckFloatRange("scale", scale, mediatexthatch.MinTexThatchScale, mediatexthatch.MaxTexThatchScale); err != nil {
 			return err
 		}
-		if err := tthcCheckIntRange("tiers", tiers, media.MinTexThatchTiers, media.MaxTexThatchTiers); err != nil {
+		if err := tthcCheckIntRange("tiers", tiers, mediatexthatch.MinTexThatchTiers, mediatexthatch.MaxTexThatchTiers); err != nil {
 			return err
 		}
-		if err := tthcCheckFloatRange("stalk-density", stalkDensity, media.MinTexThatchStalkDensity, media.MaxTexThatchStalkDensity); err != nil {
+		if err := tthcCheckFloatRange("stalk-density", stalkDensity, mediatexthatch.MinTexThatchStalkDensity, mediatexthatch.MaxTexThatchStalkDensity); err != nil {
 			return err
 		}
-		if err := tthcCheckFloatRange("weathering", weathering, media.MinTexThatchWeathering, media.MaxTexThatchWeathering); err != nil {
+		if err := tthcCheckFloatRange("weathering", weathering, mediatexthatch.MinTexThatchWeathering, mediatexthatch.MaxTexThatchWeathering); err != nil {
 			return err
 		}
-		if err := tthcCheckFloatRange("moss-amount", mossAmount, media.MinTexThatchMossAmount, media.MaxTexThatchMossAmount); err != nil {
+		if err := tthcCheckFloatRange("moss-amount", mossAmount, mediatexthatch.MinTexThatchMossAmount, mediatexthatch.MaxTexThatchMossAmount); err != nil {
 			return err
 		}
 
-		opts := media.TexThatchOptions{
+		opts := mediatexthatch.TexThatchOptions{
 			Width:         width,
 			Height:        height,
 			Preset:        preset,
@@ -111,7 +111,7 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:          seed,
 		}
 
-		outputs := media.TexThatchOutputs{
+		outputs := mediatexthatch.TexThatchOutputs{
 			Primary:   out,
 			Normal:    outNormal,
 			Roughness: outRoughness,
@@ -119,7 +119,7 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:        outAO,
 		}
 
-		report, err := media.GenerateTexThatchFiles(outputs, opts)
+		report, err := mediatexthatch.GenerateTexThatchFiles(outputs, opts)
 		if err != nil {
 			return err
 		}

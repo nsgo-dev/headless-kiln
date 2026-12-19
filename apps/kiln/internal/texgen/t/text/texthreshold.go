@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexthresholdCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexthresholdCommand = &clikit.Command{
 
 type tthrResult struct {
 	clikit.Result
-	media.TexThresholdReport
+	mediatexwear.TexThresholdReport
 }
 
 func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,9 +40,9 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&method, "method", media.TexThresholdMethodFixed, "thresholding `method` (fixed, otsu, range, adaptive)")
-	fs.StringVar(&channel, "channel", media.TexThresholdChannelLuma, "source `channel` (luma, red, green, blue, alpha, saturation)")
-	fs.StringVar(&output, "output", media.TexThresholdOutputMask, "output `mode` (mask, cutout, duotone)")
+	fs.StringVar(&method, "method", mediatexwear.TexThresholdMethodFixed, "thresholding `method` (fixed, otsu, range, adaptive)")
+	fs.StringVar(&channel, "channel", mediatexwear.TexThresholdChannelLuma, "source `channel` (luma, red, green, blue, alpha, saturation)")
+	fs.StringVar(&output, "output", mediatexwear.TexThresholdOutputMask, "output `mode` (mask, cutout, duotone)")
 	fs.Float64Var(&cutoff, "cutoff", 0.5, "normalized threshold `cutoff` in [0, 1] for fixed mode")
 	fs.Float64Var(&low, "low", 0.25, "lower bandpass `bound` in [0, 1) for range mode")
 	fs.Float64Var(&high, "high", 0.75, "upper bandpass `bound` in (0, 1] for range mode")
@@ -63,20 +63,20 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texthreshold needs -o for the output file")
 		}
 		switch strings.ToLower(strings.TrimSpace(method)) {
-		case media.TexThresholdMethodFixed, media.TexThresholdMethodOtsu,
-			media.TexThresholdMethodRange, media.TexThresholdMethodAdaptive:
+		case mediatexwear.TexThresholdMethodFixed, mediatexwear.TexThresholdMethodOtsu,
+			mediatexwear.TexThresholdMethodRange, mediatexwear.TexThresholdMethodAdaptive:
 		default:
 			return clikit.Usagef("-method must be fixed, otsu, range, or adaptive, got %q", method)
 		}
 		switch strings.ToLower(strings.TrimSpace(channel)) {
-		case media.TexThresholdChannelLuma, media.TexThresholdChannelRed,
-			media.TexThresholdChannelGreen, media.TexThresholdChannelBlue,
-			media.TexThresholdChannelAlpha, media.TexThresholdChannelSaturation:
+		case mediatexwear.TexThresholdChannelLuma, mediatexwear.TexThresholdChannelRed,
+			mediatexwear.TexThresholdChannelGreen, mediatexwear.TexThresholdChannelBlue,
+			mediatexwear.TexThresholdChannelAlpha, mediatexwear.TexThresholdChannelSaturation:
 		default:
 			return clikit.Usagef("-channel must be luma, red, green, blue, alpha, or saturation, got %q", channel)
 		}
 		switch strings.ToLower(strings.TrimSpace(output)) {
-		case media.TexThresholdOutputMask, media.TexThresholdOutputCutout, media.TexThresholdOutputDuotone:
+		case mediatexwear.TexThresholdOutputMask, mediatexwear.TexThresholdOutputCutout, mediatexwear.TexThresholdOutputDuotone:
 		default:
 			return clikit.Usagef("-output must be mask, cutout, or duotone, got %q", output)
 		}
@@ -103,7 +103,7 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bg must be a #RRGGBB hex color, got %q", bg)
 		}
 
-		opts := media.DefaultTexThresholdOptions()
+		opts := mediatexwear.DefaultTexThresholdOptions()
 		opts.Method = method
 		opts.Channel = channel
 		opts.Output = output
@@ -117,7 +117,7 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.FgColor = fg
 		opts.BgColor = bg
 
-		report, err := media.TexThresholdFile(args[0], out, opts)
+		report, err := mediatexwear.TexThresholdFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

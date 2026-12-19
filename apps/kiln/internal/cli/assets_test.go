@@ -21,7 +21,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets/assetstest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/zalando/go-keyring"
 )
 
@@ -506,8 +506,8 @@ func TestAssetsThumb(t *testing.T) {
 func TestSkyForHDRI(t *testing.T) {
 	dir := t.TempDir()
 	good := filepath.Join(dir, "good.exr")
-	img := &media.LinearImage{Width: 4, Height: 2, Pix: make([]float32, 4*2*4)}
-	if err := media.WriteEXR(good, img); err != nil {
+	img := &mediaexr.LinearImage{Width: 4, Height: 2, Pix: make([]float32, 4*2*4)}
+	if err := mediaexr.WriteEXR(good, img); err != nil {
 		t.Fatal(err)
 	}
 	bad := filepath.Join(dir, "bad.exr")

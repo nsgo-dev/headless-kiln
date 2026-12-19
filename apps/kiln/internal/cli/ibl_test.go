@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func TestIBLCommandSkyPreset(t *testing.T) {
@@ -167,7 +167,7 @@ func TestIBLCommandFromHDRAndEXR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read brdf.exr: %v", err)
 	}
-	decodedLUT, err := media.DecodeEXR(bytes.NewReader(lutBytes))
+	decodedLUT, err := mediaexr.DecodeEXR(bytes.NewReader(lutBytes))
 	if err != nil {
 		t.Fatalf("DecodeEXR(brdf.exr): %v", err)
 	}

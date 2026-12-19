@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexscalesCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexscalesCommand = &clikit.Command{
 
 type tsclResult struct {
 	clikit.Result
-	media.TexScalesReport
+	mediasprite.TexScalesReport
 }
 
 func tsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func tsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexScalesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexScalesDim, media.MaxTexScalesDim))
-	fs.IntVar(&height, "height", media.DefaultTexScalesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexScalesDim, media.MaxTexScalesDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexScalesPattern), "overlapping scale `pattern` ("+strings.Join(media.ListTexScalesPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexScalesPreset), "material color `preset` ("+strings.Join(media.ListTexScalesPresets(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexScalesCols, fmt.Sprintf("scale `columns` across X (%d..%d)", media.MinTexScalesCols, media.MaxTexScalesCols))
-	fs.IntVar(&rows, "rows", media.DefaultTexScalesRows, fmt.Sprintf("scale `rows` across Y (%d..%d)", media.MinTexScalesRows, media.MaxTexScalesRows))
-	fs.Float64Var(&variation, "variation", media.DefaultTexScalesVariation, fmt.Sprintf("per-scale color and value `jitter` (%g..%g)", media.MinTexScalesVariation, media.MaxTexScalesVariation))
+	fs.IntVar(&width, "width", mediasprite.DefaultTexScalesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim))
+	fs.IntVar(&height, "height", mediasprite.DefaultTexScalesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim))
+	fs.StringVar(&patternStr, "pattern", string(mediasprite.DefaultTexScalesPattern), "overlapping scale `pattern` ("+strings.Join(mediasprite.ListTexScalesPatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediasprite.DefaultTexScalesPreset), "material color `preset` ("+strings.Join(mediasprite.ListTexScalesPresets(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediasprite.DefaultTexScalesCols, fmt.Sprintf("scale `columns` across X (%d..%d)", mediasprite.MinTexScalesCols, mediasprite.MaxTexScalesCols))
+	fs.IntVar(&rows, "rows", mediasprite.DefaultTexScalesRows, fmt.Sprintf("scale `rows` across Y (%d..%d)", mediasprite.MinTexScalesRows, mediasprite.MaxTexScalesRows))
+	fs.Float64Var(&variation, "variation", mediasprite.DefaultTexScalesVariation, fmt.Sprintf("per-scale color and value `jitter` (%g..%g)", mediasprite.MinTexScalesVariation, mediasprite.MaxTexScalesVariation))
 	fs.StringVar(&colorA, "color-a", "", "override scale center/highlight `#RRGGBB` color")
 	fs.StringVar(&colorB, "color-b", "", "override scale edge/shadow `#RRGGBB` color")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexScalesSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediasprite.DefaultTexScalesSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output scale texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,31 +60,31 @@ func tsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texscales requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexScalesPattern(patternStr)
+		pattern, err := mediasprite.ParseTexScalesPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexScalesPreset(presetStr)
+		preset, err := mediasprite.ParseTexScalesPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tsclCheckIntRange("width", width, media.MinTexScalesDim, media.MaxTexScalesDim); err != nil {
+		if err := tsclCheckIntRange("width", width, mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim); err != nil {
 			return err
 		}
-		if err := tsclCheckIntRange("height", height, media.MinTexScalesDim, media.MaxTexScalesDim); err != nil {
+		if err := tsclCheckIntRange("height", height, mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim); err != nil {
 			return err
 		}
-		if err := tsclCheckIntRange("cols", cols, media.MinTexScalesCols, media.MaxTexScalesCols); err != nil {
+		if err := tsclCheckIntRange("cols", cols, mediasprite.MinTexScalesCols, mediasprite.MaxTexScalesCols); err != nil {
 			return err
 		}
-		if err := tsclCheckIntRange("rows", rows, media.MinTexScalesRows, media.MaxTexScalesRows); err != nil {
+		if err := tsclCheckIntRange("rows", rows, mediasprite.MinTexScalesRows, mediasprite.MaxTexScalesRows); err != nil {
 			return err
 		}
-		if err := tsclCheckFloatRange("variation", variation, media.MinTexScalesVariation, media.MaxTexScalesVariation); err != nil {
+		if err := tsclCheckFloatRange("variation", variation, mediasprite.MinTexScalesVariation, mediasprite.MaxTexScalesVariation); err != nil {
 			return err
 		}
 
-		opts := media.TexScalesOptions{
+		opts := mediasprite.TexScalesOptions{
 			Width:     width,
 			Height:    height,
 			Pattern:   pattern,
@@ -98,7 +98,7 @@ func tsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexScalesFile(out, opts)
+		report, err := mediasprite.GenerateTexScalesFile(out, opts)
 		if err != nil {
 			return err
 		}

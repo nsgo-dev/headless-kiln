@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexperlinCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexperlinCommand = &clikit.Command{
 
 type tprlResult struct {
 	clikit.Result
-	media.TexPerlinReport
+	mediatexpixelscale.TexPerlinReport
 }
 
 func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,17 +39,17 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "out", "", "output Perlin noise PNG `file` (required)")
-	fs.IntVar(&width, "width", media.DefaultTexPerlinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPerlinDim, media.MaxTexPerlinDim))
-	fs.IntVar(&height, "height", media.DefaultTexPerlinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPerlinDim, media.MaxTexPerlinDim))
-	fs.StringVar(&modeStr, "mode", media.DefaultTexPerlinMode, "noise synthesis `mode` ("+strings.Join(media.ListTexPerlinModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexPerlinScale, fmt.Sprintf("base integer tiling `period` (%d..%d)", media.MinTexPerlinScale, media.MaxTexPerlinScale))
-	fs.IntVar(&octaves, "octaves", media.DefaultTexPerlinOctaves, fmt.Sprintf("fractal `octaves` count (%d..%d)", media.MinTexPerlinOctaves, media.MaxTexPerlinOctaves))
-	fs.Float64Var(&persistence, "persistence", media.DefaultTexPerlinPersistence, fmt.Sprintf("amplitude `gain` per octave (0..%g]", media.MaxTexPerlinPersistence))
-	fs.IntVar(&lacunarity, "lacunarity", media.DefaultTexPerlinLacunarity, fmt.Sprintf("integer frequency `multiplier` per octave (%d..%d)", media.MinTexPerlinLacunarity, media.MaxTexPerlinLacunarity))
-	fs.Float64Var(&warp, "warp", media.DefaultTexPerlinWarp, fmt.Sprintf("periodic domain warp `amplitude` (%g..%g)", media.MinTexPerlinWarp, media.MaxTexPerlinWarp))
-	fs.BoolVar(&normalize, "normalize", media.DefaultTexPerlinNormalize, "stretch output range cleanly to [0, 1]")
-	fs.BoolVar(&invert, "invert", media.DefaultTexPerlinInvert, "invert output values (1 - v)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexPerlinSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPerlinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPerlinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim))
+	fs.StringVar(&modeStr, "mode", mediatexpixelscale.DefaultTexPerlinMode, "noise synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPerlinModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPerlinScale, fmt.Sprintf("base integer tiling `period` (%d..%d)", mediatexpixelscale.MinTexPerlinScale, mediatexpixelscale.MaxTexPerlinScale))
+	fs.IntVar(&octaves, "octaves", mediatexpixelscale.DefaultTexPerlinOctaves, fmt.Sprintf("fractal `octaves` count (%d..%d)", mediatexpixelscale.MinTexPerlinOctaves, mediatexpixelscale.MaxTexPerlinOctaves))
+	fs.Float64Var(&persistence, "persistence", mediatexpixelscale.DefaultTexPerlinPersistence, fmt.Sprintf("amplitude `gain` per octave (0..%g]", mediatexpixelscale.MaxTexPerlinPersistence))
+	fs.IntVar(&lacunarity, "lacunarity", mediatexpixelscale.DefaultTexPerlinLacunarity, fmt.Sprintf("integer frequency `multiplier` per octave (%d..%d)", mediatexpixelscale.MinTexPerlinLacunarity, mediatexpixelscale.MaxTexPerlinLacunarity))
+	fs.Float64Var(&warp, "warp", mediatexpixelscale.DefaultTexPerlinWarp, fmt.Sprintf("periodic domain warp `amplitude` (%g..%g)", mediatexpixelscale.MinTexPerlinWarp, mediatexpixelscale.MaxTexPerlinWarp))
+	fs.BoolVar(&normalize, "normalize", mediatexpixelscale.DefaultTexPerlinNormalize, "stretch output range cleanly to [0, 1]")
+	fs.BoolVar(&invert, "invert", mediatexpixelscale.DefaultTexPerlinInvert, "invert output values (1 - v)")
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPerlinSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -59,33 +59,33 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texperlin requires -out <output.png>")
 		}
-		if err := tprlCheckIntRange("width", width, media.MinTexPerlinDim, media.MaxTexPerlinDim); err != nil {
+		if err := tprlCheckIntRange("width", width, mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim); err != nil {
 			return err
 		}
-		if err := tprlCheckIntRange("height", height, media.MinTexPerlinDim, media.MaxTexPerlinDim); err != nil {
+		if err := tprlCheckIntRange("height", height, mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim); err != nil {
 			return err
 		}
-		mode, err := media.ParseTexPerlinMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexPerlinMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tprlCheckIntRange("scale", scale, media.MinTexPerlinScale, media.MaxTexPerlinScale); err != nil {
+		if err := tprlCheckIntRange("scale", scale, mediatexpixelscale.MinTexPerlinScale, mediatexpixelscale.MaxTexPerlinScale); err != nil {
 			return err
 		}
-		if err := tprlCheckIntRange("octaves", octaves, media.MinTexPerlinOctaves, media.MaxTexPerlinOctaves); err != nil {
+		if err := tprlCheckIntRange("octaves", octaves, mediatexpixelscale.MinTexPerlinOctaves, mediatexpixelscale.MaxTexPerlinOctaves); err != nil {
 			return err
 		}
-		if math.IsNaN(persistence) || math.IsInf(persistence, 0) || persistence <= 0 || persistence > media.MaxTexPerlinPersistence {
-			return clikit.Usagef("-persistence must be in (0, %g], got %v", media.MaxTexPerlinPersistence, persistence)
+		if math.IsNaN(persistence) || math.IsInf(persistence, 0) || persistence <= 0 || persistence > mediatexpixelscale.MaxTexPerlinPersistence {
+			return clikit.Usagef("-persistence must be in (0, %g], got %v", mediatexpixelscale.MaxTexPerlinPersistence, persistence)
 		}
-		if err := tprlCheckIntRange("lacunarity", lacunarity, media.MinTexPerlinLacunarity, media.MaxTexPerlinLacunarity); err != nil {
+		if err := tprlCheckIntRange("lacunarity", lacunarity, mediatexpixelscale.MinTexPerlinLacunarity, mediatexpixelscale.MaxTexPerlinLacunarity); err != nil {
 			return err
 		}
-		if math.IsNaN(warp) || math.IsInf(warp, 0) || warp < media.MinTexPerlinWarp || warp > media.MaxTexPerlinWarp {
-			return clikit.Usagef("-warp must be between %g and %g, got %v", media.MinTexPerlinWarp, media.MaxTexPerlinWarp, warp)
+		if math.IsNaN(warp) || math.IsInf(warp, 0) || warp < mediatexpixelscale.MinTexPerlinWarp || warp > mediatexpixelscale.MaxTexPerlinWarp {
+			return clikit.Usagef("-warp must be between %g and %g, got %v", mediatexpixelscale.MinTexPerlinWarp, mediatexpixelscale.MaxTexPerlinWarp, warp)
 		}
 
-		opts := media.TexPerlinOptions{
+		opts := mediatexpixelscale.TexPerlinOptions{
 			Width:       width,
 			Height:      height,
 			Mode:        mode,
@@ -99,7 +99,7 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.TexPerlinFile(out, opts)
+		report, err := mediatexpixelscale.TexPerlinFile(out, opts)
 		if err != nil {
 			return err
 		}

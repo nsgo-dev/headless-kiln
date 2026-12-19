@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexormpackCommand = &clikit.Command{
@@ -19,12 +19,12 @@ var TexormpackCommand = &clikit.Command{
 
 type tormPackResult struct {
 	clikit.Result
-	media.TexORMPackReport
+	mediatexpixelscale.TexORMPackReport
 }
 
 type tormUnpackResult struct {
 	clikit.Result
-	media.TexORMUnpackReport
+	mediatexpixelscale.TexORMUnpackReport
 }
 
 func tormDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -46,8 +46,8 @@ func tormDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outDir          string
 		asJSON          bool
 	)
-	fs.StringVar(&mode, "mode", media.TexORMModePack, "operation `mode` (pack or unpack)")
-	fs.StringVar(&layout, "layout", media.TexORMLayoutORM, "channel `layout` (orm, mra or unity-mask)")
+	fs.StringVar(&mode, "mode", mediatexpixelscale.TexORMModePack, "operation `mode` (pack or unpack)")
+	fs.StringVar(&layout, "layout", mediatexpixelscale.TexORMLayoutORM, "channel `layout` (orm, mra or unity-mask)")
 	fs.StringVar(&aoPath, "ao", "", "ambient occlusion input PNG/JPEG `file` (for -mode pack)")
 	fs.StringVar(&roughnessPath, "roughness", "", "roughness input PNG/JPEG `file` (for -mode pack)")
 	fs.StringVar(&metallicPath, "metallic", "", "metallic input PNG/JPEG `file` (for -mode pack)")
@@ -64,17 +64,17 @@ func tormDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
-		resolvedMode, err := media.ParseTexORMMode(mode)
+		resolvedMode, err := mediatexpixelscale.ParseTexORMMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		resolvedLayout, err := media.ParseTexORMLayout(layout)
+		resolvedLayout, err := mediatexpixelscale.ParseTexORMLayout(layout)
 		if err != nil {
 			return clikit.Usagef("-layout: %v", err)
 		}
 
 		switch resolvedMode {
-		case media.TexORMModePack:
+		case mediatexpixelscale.TexORMModePack:
 			if len(args) != 0 {
 				return clikit.Usagef("texormpack -mode pack takes flags only, got %d positional arguments", len(args))
 			}
@@ -100,7 +100,7 @@ func tormDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return clikit.Usagef("-height-px must be >= 0, got %d", heightPx)
 			}
 
-			report, err := media.PackTexORMFile(media.TexORMPackFileOptions{
+			report, err := mediatexpixelscale.PackTexORMFile(mediatexpixelscale.TexORMPackFileOptions{
 				Layout:          resolvedLayout,
 				AOPath:          aoPath,
 				RoughnessPath:   roughnessPath,
@@ -134,7 +134,7 @@ func tormDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 			return a.Finish(asJSON, &doc, &doc.Result)
 
-		case media.TexORMModeUnpack:
+		case mediatexpixelscale.TexORMModeUnpack:
 			if len(args) != 1 {
 				return clikit.Usagef("texormpack -mode unpack takes one packed input image, got %d arguments", len(args))
 			}
@@ -142,7 +142,7 @@ func tormDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return clikit.Usagef("texormpack -mode unpack needs -out-dir <dir>")
 			}
 
-			report, err := media.UnpackTexORMFile(args[0], outDir, resolvedLayout, invertRoughness)
+			report, err := mediatexpixelscale.UnpackTexORMFile(args[0], outDir, resolvedLayout, invertRoughness)
 			if err != nil {
 				return err
 			}

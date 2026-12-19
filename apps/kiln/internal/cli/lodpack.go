@@ -19,7 +19,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -304,7 +305,7 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			fileName := fmt.Sprintf("mesh_lod%d.glb", i)
 			levelPath := filepath.Join(outDir, fileName)
-			if err := media.WriteFile(levelPath, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(levelPath, glbBytes); err != nil {
 				return err
 			}
 			lodEntries[i] = lodpackLODEntry{
@@ -351,7 +352,7 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("encode collider glb: %w", err)
 			}
 			colliderPath := filepath.Join(outDir, "collider.glb")
-			if err := media.WriteFile(colliderPath, colliderGLB); err != nil {
+			if err := mediaexr.WriteFile(colliderPath, colliderGLB); err != nil {
 				return err
 			}
 			colliderInfo = &lodpackColliderInfo{
@@ -382,11 +383,11 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 				json:     asJSON,
 				renders:  true,
 			}
-			iconOpts := media.IconOptions{
+			iconOpts := mediatexdelight.IconOptions{
 				Size:   iconSize,
 				Trim:   true,
 				Pad:    0.12,
-				Rarity: media.IconRarityNone,
+				Rarity: mediatexdelight.IconRarityNone,
 			}
 			entry, iconDS, _, err := a.bakeOneIcon(lod0Path, iconPath, c, "", nil, nil, scene.StudioPresetProduct, 0, 35, 20, 0, 35, iconOpts)
 			if err != nil {
@@ -432,7 +433,7 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("encode asset.json: %w", err)
 		}
 		manifestPath := filepath.Join(outDir, "asset.json")
-		if err := media.WriteFile(manifestPath, append(manifestBytes, '\n')); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, append(manifestBytes, '\n')); err != nil {
 			return err
 		}
 

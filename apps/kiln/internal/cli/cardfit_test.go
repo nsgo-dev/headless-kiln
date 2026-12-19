@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -189,7 +190,7 @@ func TestCardfitGLBRecutsCards(t *testing.T) {
 func TestCardfitSheetCLI(t *testing.T) {
 	dir := t.TempDir()
 	sheet := filepath.Join(dir, "fx.png")
-	if err := media.WritePNG(sheet, cardfitTexture()); err != nil {
+	if err := mediaexr.WritePNG(sheet, cardfitTexture()); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "cut.json")
@@ -211,7 +212,7 @@ func TestCardfitSheetCLI(t *testing.T) {
 			}
 		}
 	}
-	var cut media.CardfitSheet
+	var cut mediasprite.CardfitSheet
 	data, _ := os.ReadFile(out)
 	if err := json.Unmarshal(data, &cut); err != nil || len(cut.Frames) != 2 || cut.Frames[1].Name != "fx_1" {
 		t.Fatalf("cutout %v: %+v", err, cut)

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexfeatherCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexfeatherCommand = &clikit.Command{
 
 type tfthResult struct {
 	clikit.Result
-	media.TexFeatherReport
+	mediatexfoam.TexFeatherReport
 }
 
 func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexFeatherDim, media.MaxTexFeatherDim))
-	fs.IntVar(&height, "height", media.DefaultTexFeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexFeatherDim, media.MaxTexFeatherDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexFeatherPreset), "plumage species `preset` ("+strings.Join(media.ListTexFeatherPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFeatherMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexFeatherModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexFeatherRows, fmt.Sprintf("overlapping feather `rows` across the tile (%d..%d)", media.MinTexFeatherGrid, media.MaxTexFeatherGrid))
-	fs.IntVar(&cols, "cols", media.DefaultTexFeatherCols, fmt.Sprintf("overlapping feather `cols` across the tile (%d..%d)", media.MinTexFeatherGrid, media.MaxTexFeatherGrid))
-	fs.Float64Var(&barbDensity, "barb-density", media.DefaultTexFeatherBarbDensity, fmt.Sprintf("angled barb striation `density` (%g..%g)", media.MinTexFeatherBarbDensity, media.MaxTexFeatherBarbDensity))
-	fs.Float64Var(&overlap, "overlap", media.DefaultTexFeatherOverlap, fmt.Sprintf("imbricated feather `overlap` factor (%g..%g)", media.MinTexFeatherOverlap, media.MaxTexFeatherOverlap))
-	fs.Float64Var(&iridescence, "iridescence", media.DefaultTexFeatherIridescence, fmt.Sprintf("structural iridescence and sheen `strength` (%g..%g)", media.MinTexFeatherIridescence, media.MaxTexFeatherIridescence))
-	fs.Int64Var(&seed, "seed", media.DefaultTexFeatherSeed, "deterministic integer `seed` for feather jitter, barring, and barb variation")
+	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim))
+	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFeatherPreset), "plumage species `preset` ("+strings.Join(mediatexfoam.ListTexFeatherPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFeatherMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFeatherModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediatexfoam.DefaultTexFeatherRows, fmt.Sprintf("overlapping feather `rows` across the tile (%d..%d)", mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid))
+	fs.IntVar(&cols, "cols", mediatexfoam.DefaultTexFeatherCols, fmt.Sprintf("overlapping feather `cols` across the tile (%d..%d)", mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid))
+	fs.Float64Var(&barbDensity, "barb-density", mediatexfoam.DefaultTexFeatherBarbDensity, fmt.Sprintf("angled barb striation `density` (%g..%g)", mediatexfoam.MinTexFeatherBarbDensity, mediatexfoam.MaxTexFeatherBarbDensity))
+	fs.Float64Var(&overlap, "overlap", mediatexfoam.DefaultTexFeatherOverlap, fmt.Sprintf("imbricated feather `overlap` factor (%g..%g)", mediatexfoam.MinTexFeatherOverlap, mediatexfoam.MaxTexFeatherOverlap))
+	fs.Float64Var(&iridescence, "iridescence", mediatexfoam.DefaultTexFeatherIridescence, fmt.Sprintf("structural iridescence and sheen `strength` (%g..%g)", mediatexfoam.MinTexFeatherIridescence, mediatexfoam.MaxTexFeatherIridescence))
+	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexFeatherSeed, "deterministic integer `seed` for feather jitter, barring, and barb variation")
 	fs.StringVar(&out, "o", "", "primary output feather PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion seamless grayscale roughness PNG `file`")
@@ -66,37 +66,37 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfeather requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexFeatherPreset(presetStr)
+		preset, err := mediatexfoam.ParseTexFeatherPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexFeatherMode(modeStr)
+		mode, err := mediatexfoam.ParseTexFeatherMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tfthCheckIntRange("width", width, media.MinTexFeatherDim, media.MaxTexFeatherDim); err != nil {
+		if err := tfthCheckIntRange("width", width, mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim); err != nil {
 			return err
 		}
-		if err := tfthCheckIntRange("height", height, media.MinTexFeatherDim, media.MaxTexFeatherDim); err != nil {
+		if err := tfthCheckIntRange("height", height, mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim); err != nil {
 			return err
 		}
-		if err := tfthCheckIntRange("rows", rows, media.MinTexFeatherGrid, media.MaxTexFeatherGrid); err != nil {
+		if err := tfthCheckIntRange("rows", rows, mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid); err != nil {
 			return err
 		}
-		if err := tfthCheckIntRange("cols", cols, media.MinTexFeatherGrid, media.MaxTexFeatherGrid); err != nil {
+		if err := tfthCheckIntRange("cols", cols, mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid); err != nil {
 			return err
 		}
-		if err := tfthCheckFloatRange("barb-density", barbDensity, media.MinTexFeatherBarbDensity, media.MaxTexFeatherBarbDensity); err != nil {
+		if err := tfthCheckFloatRange("barb-density", barbDensity, mediatexfoam.MinTexFeatherBarbDensity, mediatexfoam.MaxTexFeatherBarbDensity); err != nil {
 			return err
 		}
-		if err := tfthCheckFloatRange("overlap", overlap, media.MinTexFeatherOverlap, media.MaxTexFeatherOverlap); err != nil {
+		if err := tfthCheckFloatRange("overlap", overlap, mediatexfoam.MinTexFeatherOverlap, mediatexfoam.MaxTexFeatherOverlap); err != nil {
 			return err
 		}
-		if err := tfthCheckFloatRange("iridescence", iridescence, media.MinTexFeatherIridescence, media.MaxTexFeatherIridescence); err != nil {
+		if err := tfthCheckFloatRange("iridescence", iridescence, mediatexfoam.MinTexFeatherIridescence, mediatexfoam.MaxTexFeatherIridescence); err != nil {
 			return err
 		}
 
-		opts := media.TexFeatherOptions{
+		opts := mediatexfoam.TexFeatherOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateTexFeatherFile(out, opts)
+		report, err := mediatexfoam.GenerateTexFeatherFile(out, opts)
 		if err != nil {
 			return err
 		}

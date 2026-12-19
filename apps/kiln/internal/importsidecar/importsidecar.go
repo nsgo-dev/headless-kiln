@@ -9,8 +9,7 @@ import (
 	"os"
 
 	"github.com/nsgo-dev/game/pkg/importsettings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // Path returns the sidecar path of the asset at the operating-system path asset.
@@ -39,7 +38,7 @@ func Update(asset string, edit func(f *importsettings.File)) (string, error) {
 	if bytes.Equal(data, old) {
 		return p, nil
 	}
-	return p, media.WriteFile(p, data)
+	return p, mediaexr.WriteFile(p, data)
 }
 
 // Read returns the sidecar of asset, or nil when there is none.

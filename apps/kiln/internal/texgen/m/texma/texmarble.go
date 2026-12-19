@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmarbleCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmarbleCommand = &clikit.Command{
 
 type tmrbResult struct {
 	clikit.Result
-	media.TexMarbleReport
+	mediatexnormal2height.TexMarbleReport
 }
 
 func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexMarbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMarbleDim, media.MaxTexMarbleDim))
-	fs.IntVar(&height, "height", media.DefaultTexMarbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMarbleDim, media.MaxTexMarbleDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexMarblePattern), "stone `pattern` ("+strings.Join(media.ListTexMarblePatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexMarblePreset), "stone color `preset` ("+strings.Join(media.ListTexMarblePresets(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexMarbleScale, fmt.Sprintf("periodic feature `frequency` (%g..%g; rounded to integer period for seamless tiling)", media.MinTexMarbleScale, media.MaxTexMarbleScale))
-	fs.Float64Var(&turbulence, "turbulence", media.DefaultTexMarbleTurbulence, fmt.Sprintf("domain-warp distortion `intensity` (%g..%g)", media.MinTexMarbleTurbulence, media.MaxTexMarbleTurbulence))
-	fs.Float64Var(&sharpness, "sharpness", media.DefaultTexMarbleVeinSharpness, fmt.Sprintf("vein and pore contrast `exponent` (%g..%g)", media.MinTexMarbleVeinSharpness, media.MaxTexMarbleVeinSharpness))
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMarbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMarbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMarblePattern), "stone `pattern` ("+strings.Join(mediatexnormal2height.ListTexMarblePatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMarblePreset), "stone color `preset` ("+strings.Join(mediatexnormal2height.ListTexMarblePresets(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexnormal2height.DefaultTexMarbleScale, fmt.Sprintf("periodic feature `frequency` (%g..%g; rounded to integer period for seamless tiling)", mediatexnormal2height.MinTexMarbleScale, mediatexnormal2height.MaxTexMarbleScale))
+	fs.Float64Var(&turbulence, "turbulence", mediatexnormal2height.DefaultTexMarbleTurbulence, fmt.Sprintf("domain-warp distortion `intensity` (%g..%g)", mediatexnormal2height.MinTexMarbleTurbulence, mediatexnormal2height.MaxTexMarbleTurbulence))
+	fs.Float64Var(&sharpness, "sharpness", mediatexnormal2height.DefaultTexMarbleVeinSharpness, fmt.Sprintf("vein and pore contrast `exponent` (%g..%g)", mediatexnormal2height.MinTexMarbleVeinSharpness, mediatexnormal2height.MaxTexMarbleVeinSharpness))
 	fs.StringVar(&baseColor, "base", "", "optional base stone `#RRGGBB` hex color override")
 	fs.StringVar(&veinColor, "vein", "", "optional vein or aggregate `#RRGGBB` hex color override")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/roughness map with recessed veins and pores")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMarbleSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMarbleSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output stone texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,31 +60,31 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmarble requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexMarblePattern(patternStr)
+		pattern, err := mediatexnormal2height.ParseTexMarblePattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexMarblePreset(presetStr)
+		preset, err := mediatexnormal2height.ParseTexMarblePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tmrbCheckIntRange("width", width, media.MinTexMarbleDim, media.MaxTexMarbleDim); err != nil {
+		if err := tmrbCheckIntRange("width", width, mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim); err != nil {
 			return err
 		}
-		if err := tmrbCheckIntRange("height", height, media.MinTexMarbleDim, media.MaxTexMarbleDim); err != nil {
+		if err := tmrbCheckIntRange("height", height, mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim); err != nil {
 			return err
 		}
-		if err := tmrbCheckFloatRange("scale", scale, media.MinTexMarbleScale, media.MaxTexMarbleScale); err != nil {
+		if err := tmrbCheckFloatRange("scale", scale, mediatexnormal2height.MinTexMarbleScale, mediatexnormal2height.MaxTexMarbleScale); err != nil {
 			return err
 		}
-		if err := tmrbCheckFloatRange("turbulence", turbulence, media.MinTexMarbleTurbulence, media.MaxTexMarbleTurbulence); err != nil {
+		if err := tmrbCheckFloatRange("turbulence", turbulence, mediatexnormal2height.MinTexMarbleTurbulence, mediatexnormal2height.MaxTexMarbleTurbulence); err != nil {
 			return err
 		}
-		if err := tmrbCheckFloatRange("sharpness", sharpness, media.MinTexMarbleVeinSharpness, media.MaxTexMarbleVeinSharpness); err != nil {
+		if err := tmrbCheckFloatRange("sharpness", sharpness, mediatexnormal2height.MinTexMarbleVeinSharpness, mediatexnormal2height.MaxTexMarbleVeinSharpness); err != nil {
 			return err
 		}
 
-		opts := media.TexMarbleOptions{
+		opts := mediatexnormal2height.TexMarbleOptions{
 			Width:         width,
 			Height:        height,
 			Pattern:       pattern,
@@ -99,7 +99,7 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:          seed,
 		}
 
-		report, err := media.GenerateTexMarbleFile(out, opts)
+		report, err := mediatexnormal2height.GenerateTexMarbleFile(out, opts)
 		if err != nil {
 			return err
 		}

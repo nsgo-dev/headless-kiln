@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var Tex9sliceCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var Tex9sliceCommand = &clikit.Command{
 
 type t9slResult struct {
 	clikit.Result
-	media.Tex9SliceReport
+	mediatexpack.Tex9SliceReport
 }
 
 func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -46,8 +46,8 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&right, "right", 0, "right slice inset in `pixels` (>=0)")
 	fs.IntVar(&top, "top", 0, "top slice inset in `pixels` (>=0)")
 	fs.IntVar(&bottom, "bottom", 0, "bottom slice inset in `pixels` (>=0)")
-	fs.StringVar(&fillModeStr, "fill-mode", media.Tex9SliceFillStretch, "edge and center fill `mode`: stretch or tile")
-	fs.StringVar(&filterStr, "filter", media.Tex9SliceFilterBilinear, "stretch resampling `filter`: bilinear or nearest")
+	fs.StringVar(&fillModeStr, "fill-mode", mediatexpack.Tex9SliceFillStretch, "edge and center fill `mode`: stretch or tile")
+	fs.StringVar(&filterStr, "filter", mediatexpack.Tex9SliceFilterBilinear, "stretch resampling `filter`: bilinear or nearest")
 	fs.IntVar(&cornerScale, "corner-scale", 1, "integer pixel-art magnification `factor` for corners and border thickness (1-8)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -73,11 +73,11 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if left < 0 || right < 0 || top < 0 || bottom < 0 {
 			return clikit.Usagef("-left, -right, -top, and -bottom must be >= 0")
 		}
-		fillMode, err := media.ParseTex9SliceFillMode(fillModeStr)
+		fillMode, err := mediatexpack.ParseTex9SliceFillMode(fillModeStr)
 		if err != nil {
 			return clikit.Usagef("-fill-mode: %v", err)
 		}
-		filter, err := media.ParseTex9SliceFilter(filterStr)
+		filter, err := mediatexpack.ParseTex9SliceFilter(filterStr)
 		if err != nil {
 			return clikit.Usagef("-filter: %v", err)
 		}
@@ -99,7 +99,7 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.DefaultTex9SliceOptions()
+		opts := mediatexpack.DefaultTex9SliceOptions()
 		opts.Width = width
 		opts.Height = height
 		opts.Border = border
@@ -116,7 +116,7 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.CornerScale = cornerScale
 		opts.CornerScaleSet = true
 
-		report, err := media.Tex9SliceFile(inPath, outPath, opts)
+		report, err := mediatexpack.Tex9SliceFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

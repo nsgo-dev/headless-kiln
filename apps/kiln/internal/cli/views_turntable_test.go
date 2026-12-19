@@ -2,12 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestViewFramingViewsAndTurntableCLI(t *testing.T) {
@@ -115,7 +114,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}

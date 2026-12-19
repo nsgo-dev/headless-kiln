@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -119,13 +119,13 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(path, data); err != nil {
+		if err := mediaexr.WriteFile(path, data); err != nil {
 			return err
 		}
 		rep.ReflectionProbes = append(rep.ReflectionProbes, bakedReflectionProbe{ReflectionProbePlacement: p, File: path, Size: run.size})
 		baked = append(baked, scene.BakedReflectionProbe{Placement: p, Size: run.size, Cubemap: cubeRef})
 	}
-	if err := media.WriteFile(gridPath, gridBytes); err != nil {
+	if err := mediaexr.WriteFile(gridPath, gridBytes); err != nil {
 		return err
 	}
 	rep.Reflection = mode
@@ -153,7 +153,7 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 	if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: inPath}); err != nil {
 		return fmt.Errorf("probes: the rewritten scene does not validate: %w", err)
 	}
-	if err := media.WriteFile(inPath, encoded); err != nil {
+	if err := mediaexr.WriteFile(inPath, encoded); err != nil {
 		return err
 	}
 	rep.Scene = inPath

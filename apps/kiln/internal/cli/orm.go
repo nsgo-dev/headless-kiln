@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var ormCommand = &command{
@@ -21,7 +21,7 @@ var ormCommand = &command{
 
 type ormResult struct {
 	result
-	media.ORMPackReport
+	mediasprite.ORMPackReport
 }
 
 func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,7 +47,7 @@ func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(media.ORMPresetGLTF), "packing `preset`: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom")
+	fs.StringVar(&presetStr, "preset", string(mediasprite.ORMPresetGLTF), "packing `preset`: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom")
 	fs.StringVar(&aoPath, "ao", "", "ambient occlusion grayscale PNG `file`")
 	fs.StringVar(&roughPath, "roughness", "", "roughness grayscale PNG `file` (auto-inverted to smoothness for unity-hdrp/unity-urp)")
 	fs.StringVar(&metalPath, "metallic", "", "metallic grayscale PNG `file`")
@@ -71,7 +71,7 @@ func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 0 {
 			return usagef("orm takes no positional arguments, got %d", len(args))
 		}
-		preset, err := media.ParseORMPreset(presetStr)
+		preset, err := mediasprite.ParseORMPreset(presetStr)
 		if err != nil {
 			return usagef("-preset: %v", err)
 		}
@@ -114,14 +114,14 @@ func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := media.ORMPackOptions{
+		opts := mediasprite.ORMPackOptions{
 			Preset: preset,
 			Width:  targetW,
 			Height: targetH,
 		}
 
 		hasImage := false
-		if preset == media.ORMPresetCustom {
+		if preset == mediasprite.ORMPresetCustom {
 			if !anyNonEmpty(rExpr, gExpr, bExpr, aExpr) {
 				return usagef("-preset custom requires at least one of -r, -g, -b or -a")
 			}
@@ -137,7 +137,7 @@ func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
 			if opts.CustomA, err = loadORMCustomChannel(aExpr); err != nil {
 				return fmt.Errorf("-a: %w", err)
 			}
-			for _, cc := range []*media.ORMCustomChannel{opts.CustomR, opts.CustomG, opts.CustomB, opts.CustomA} {
+			for _, cc := range []*mediasprite.ORMCustomChannel{opts.CustomR, opts.CustomG, opts.CustomB, opts.CustomA} {
 				if cc != nil && cc.Image != nil {
 					hasImage = true
 				}
@@ -189,7 +189,7 @@ func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("orm pack requires at least one input map or -size")
 		}
 
-		packed, rep, err := media.PackORM(opts)
+		packed, rep, err := mediasprite.PackORM(opts)
 		if err != nil {
 			return err
 		}
@@ -212,12 +212,12 @@ func defineORM(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func runORMUnpack(a *app, unpackPath, outDir string, preset media.ORMPreset, emitRoughness, asJSON bool) error {
+func runORMUnpack(a *app, unpackPath, outDir string, preset mediasprite.ORMPreset, emitRoughness, asJSON bool) error {
 	img, err := decodeTextureImage(unpackPath)
 	if err != nil {
 		return err
 	}
-	images, order, rep, err := media.UnpackORM(img, media.ORMUnpackOptions{
+	images, order, rep, err := mediasprite.UnpackORM(img, mediasprite.ORMUnpackOptions{
 		Preset:        preset,
 		EmitRoughness: emitRoughness,
 	})
@@ -252,16 +252,16 @@ func runORMUnpack(a *app, unpackPath, outDir string, preset media.ORMPreset, emi
 	})
 }
 
-func loadORMCustomChannel(expr string) (*media.ORMCustomChannel, error) {
+func loadORMCustomChannel(expr string) (*mediasprite.ORMCustomChannel, error) {
 	if strings.TrimSpace(expr) == "" {
 		return nil, nil
 	}
-	path, constant, isConst, invert, err := media.ParseORMCustomExpr(expr)
+	path, constant, isConst, invert, err := mediasprite.ParseORMCustomExpr(expr)
 	if err != nil {
 		return nil, usagef("%v", err)
 	}
 	if isConst {
-		return &media.ORMCustomChannel{
+		return &mediasprite.ORMCustomChannel{
 			Source:   strings.TrimSpace(expr),
 			Constant: constant,
 			Invert:   invert,
@@ -271,7 +271,7 @@ func loadORMCustomChannel(expr string) (*media.ORMCustomChannel, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &media.ORMCustomChannel{
+	return &mediasprite.ORMCustomChannel{
 		Source: strings.TrimSpace(expr),
 		Image:  img,
 		Invert: invert,

@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var clothbakeCommand = &command{
@@ -191,7 +191,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, data); err != nil {
+			if err := mediaexr.WriteFile(out, data); err != nil {
 				return err
 			}
 			statsCopy := res.Stats
@@ -205,7 +205,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(glbPath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(glbPath, res.GLB); err != nil {
+			if err := mediaexr.WriteFile(glbPath, res.GLB); err != nil {
 				return err
 			}
 			statsCopy := res.Stats
@@ -229,13 +229,13 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		normPath := filepath.Join(bundleDir, res.VATMetadata.NormTexture)
 		metaPath := filepath.Join(bundleDir, "clothbake.json")
 
-		if err := media.WritePNG(posPath, res.PositionImage); err != nil {
+		if err := mediaexr.WritePNG(posPath, res.PositionImage); err != nil {
 			return err
 		}
-		if err := media.WritePNG(normPath, res.NormalImage); err != nil {
+		if err := mediaexr.WritePNG(normPath, res.NormalImage); err != nil {
 			return err
 		}
-		if err := media.WriteFile(glbPath, res.GLB); err != nil {
+		if err := mediaexr.WriteFile(glbPath, res.GLB); err != nil {
 			return err
 		}
 		var metaBuf bytes.Buffer
@@ -245,7 +245,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(res.VATMetadata); err != nil {
 			return fmt.Errorf("encode clothbake metadata: %w", err)
 		}
-		if err := media.WriteFile(metaPath, metaBuf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(metaPath, metaBuf.Bytes()); err != nil {
 			return err
 		}
 

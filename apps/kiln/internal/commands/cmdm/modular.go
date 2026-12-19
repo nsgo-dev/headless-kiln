@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -158,7 +158,7 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			filePath := filepath.Join(outDir, piece.Manifest.File)
-			if err := media.WriteFile(filePath, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(filePath, glbBytes); err != nil {
 				return err
 			}
 			totalBytes += len(glbBytes)
@@ -184,7 +184,7 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		manifestBytes = append(manifestBytes, '\n')
 		manifestPath := filepath.Join(outDir, "kit.json")
-		if err := media.WriteFile(manifestPath, manifestBytes); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, manifestBytes); err != nil {
 			return err
 		}
 		totalBytes += len(manifestBytes)

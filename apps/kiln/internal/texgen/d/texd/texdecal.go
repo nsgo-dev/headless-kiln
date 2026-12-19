@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexdecalCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexdecalCommand = &clikit.Command{
 
 type tdclResult struct {
 	clikit.Result
-	media.TexDecalReport
+	mediatexdelight.TexDecalReport
 }
 
 func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexDecalWidth, fmt.Sprintf("output decal `width` in pixels (%d..%d)", media.MinTexDecalDim, media.MaxTexDecalDim))
-	fs.IntVar(&height, "height", media.DefaultTexDecalHeight, fmt.Sprintf("output decal `height` in pixels (%d..%d)", media.MinTexDecalDim, media.MaxTexDecalDim))
-	fs.StringVar(&typeStr, "type", string(media.DefaultTexDecalType), "game decal `type` ("+strings.Join(media.ListTexDecalTypes(), ", ")+")")
-	fs.Float64Var(&radius, "radius", media.DefaultTexDecalRadius, fmt.Sprintf("normalized outer decal `radius` (%g..%g)", media.MinTexDecalRadius, media.MaxTexDecalRadius))
-	fs.Float64Var(&intensity, "intensity", media.DefaultTexDecalIntensity, fmt.Sprintf("peak decal opacity `intensity` (%g..%g)", media.MinTexDecalIntensity, media.MaxTexDecalIntensity))
-	fs.IntVar(&detail, "detail", media.DefaultTexDecalDetail, fmt.Sprintf("count of radiating rays, crack arms, or satellite droplets (%d..%d)", media.MinTexDecalDetail, media.MaxTexDecalDetail))
+	fs.IntVar(&width, "width", mediatexdelight.DefaultTexDecalWidth, fmt.Sprintf("output decal `width` in pixels (%d..%d)", mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim))
+	fs.IntVar(&height, "height", mediatexdelight.DefaultTexDecalHeight, fmt.Sprintf("output decal `height` in pixels (%d..%d)", mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim))
+	fs.StringVar(&typeStr, "type", string(mediatexdelight.DefaultTexDecalType), "game decal `type` ("+strings.Join(mediatexdelight.ListTexDecalTypes(), ", ")+")")
+	fs.Float64Var(&radius, "radius", mediatexdelight.DefaultTexDecalRadius, fmt.Sprintf("normalized outer decal `radius` (%g..%g)", mediatexdelight.MinTexDecalRadius, mediatexdelight.MaxTexDecalRadius))
+	fs.Float64Var(&intensity, "intensity", mediatexdelight.DefaultTexDecalIntensity, fmt.Sprintf("peak decal opacity `intensity` (%g..%g)", mediatexdelight.MinTexDecalIntensity, mediatexdelight.MaxTexDecalIntensity))
+	fs.IntVar(&detail, "detail", mediatexdelight.DefaultTexDecalDetail, fmt.Sprintf("count of radiating rays, crack arms, or satellite droplets (%d..%d)", mediatexdelight.MinTexDecalDetail, mediatexdelight.MaxTexDecalDetail))
 	fs.StringVar(&colorHex, "color", "", "optional `#RRGGBB` hex color override (defaults per decal type)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexDecalSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexDecalSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output alpha-transparent decal PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,27 +54,27 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texdecal requires -o <output.png>")
 		}
 
-		decalType, err := media.ParseTexDecalType(typeStr)
+		decalType, err := mediatexdelight.ParseTexDecalType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
-		if err := tdclCheckIntRange("width", width, media.MinTexDecalDim, media.MaxTexDecalDim); err != nil {
+		if err := tdclCheckIntRange("width", width, mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim); err != nil {
 			return err
 		}
-		if err := tdclCheckIntRange("height", height, media.MinTexDecalDim, media.MaxTexDecalDim); err != nil {
+		if err := tdclCheckIntRange("height", height, mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim); err != nil {
 			return err
 		}
-		if err := tdclCheckFloatRange("radius", radius, media.MinTexDecalRadius, media.MaxTexDecalRadius); err != nil {
+		if err := tdclCheckFloatRange("radius", radius, mediatexdelight.MinTexDecalRadius, mediatexdelight.MaxTexDecalRadius); err != nil {
 			return err
 		}
-		if err := tdclCheckFloatRange("intensity", intensity, media.MinTexDecalIntensity, media.MaxTexDecalIntensity); err != nil {
+		if err := tdclCheckFloatRange("intensity", intensity, mediatexdelight.MinTexDecalIntensity, mediatexdelight.MaxTexDecalIntensity); err != nil {
 			return err
 		}
-		if err := tdclCheckIntRange("detail", detail, media.MinTexDecalDetail, media.MaxTexDecalDetail); err != nil {
+		if err := tdclCheckIntRange("detail", detail, mediatexdelight.MinTexDecalDetail, mediatexdelight.MaxTexDecalDetail); err != nil {
 			return err
 		}
 
-		opts := media.TexDecalOptions{
+		opts := mediatexdelight.TexDecalOptions{
 			Width:     width,
 			Height:    height,
 			Type:      decalType,
@@ -85,7 +85,7 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexDecalFile(out, opts)
+		report, err := mediatexdelight.GenerateTexDecalFile(out, opts)
 		if err != nil {
 			return err
 		}

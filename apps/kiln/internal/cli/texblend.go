@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var texblendCommand = &command{
@@ -19,7 +18,7 @@ var texblendCommand = &command{
 
 type texblendResult struct {
 	result
-	media.TexBlendReport
+	mediasprite.TexBlendReport
 }
 
 func defineTexBlend(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -33,7 +32,7 @@ func defineTexBlend(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(media.TexBlendMix), "blend `mode`: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm")
+	fs.StringVar(&modeStr, "mode", string(mediasprite.TexBlendMix), "blend `mode`: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm")
 	fs.Float64Var(&factor, "factor", 1.0, "global blend `strength` in [0, 1]")
 	fs.StringVar(&maskPath, "mask", "", "optional grayscale PNG `mask` modulating per-pixel blend factor")
 	fs.Float64Var(&tileLayer, "tile-layer", 1.0, "repeat tiling `factor` for the layer texture (> 0)")
@@ -48,7 +47,7 @@ func defineTexBlend(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return usagef("texblend needs -o <output.png>")
 		}
-		mode, err := media.ParseTexBlendMode(modeStr)
+		mode, err := mediasprite.ParseTexBlendMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -76,7 +75,7 @@ func defineTexBlend(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := media.TexBlendOptions{
+		opts := mediasprite.TexBlendOptions{
 			Mode:         mode,
 			Factor:       factor,
 			FactorSet:    true,
@@ -85,7 +84,7 @@ func defineTexBlend(a *app, fs *flag.FlagSet) func(args []string) error {
 			DirectX:      directX,
 			Mask:         maskImg,
 		}
-		blended, rep, err := media.BlendTextures(baseImg, layerImg, opts)
+		blended, rep, err := mediasprite.BlendTextures(baseImg, layerImg, opts)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 func TestSkyboxCLICubemapDefault(t *testing.T) {
@@ -35,7 +35,7 @@ func TestSkyboxCLICubemapDefault(t *testing.T) {
 		t.Fatalf("expected seamless 12-edge check, got %+v", doc.SeamContinuity)
 	}
 
-	for _, face := range media.CubemapFaces() {
+	for _, face := range mediatrimsheet.CubemapFaces() {
 		p := filepath.Join(dir, string(face)+".png")
 		f, err := os.Open(p)
 		if err != nil {
@@ -112,7 +112,7 @@ func TestSkyboxCLIBothWritesMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read skybox.json: %v", err)
 	}
-	var meta media.SkyboxMetadata
+	var meta mediatrimsheet.SkyboxMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		t.Fatalf("unmarshal skybox.json: %v", err)
 	}

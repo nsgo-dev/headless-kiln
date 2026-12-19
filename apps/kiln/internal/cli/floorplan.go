@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -121,7 +121,7 @@ func defineFloorplan(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(f.path, f.data); err != nil {
+			if err := mediaexr.WriteFile(f.path, f.data); err != nil {
 				return err
 			}
 		}

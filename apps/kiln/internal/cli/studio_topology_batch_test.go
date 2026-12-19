@@ -2,12 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestStudioLightingCLI(t *testing.T) {
@@ -131,7 +130,7 @@ layers:
 		t.Fatalf("open exr: %v", err)
 	}
 	defer f.Close()
-	w, h, chans, err := media.DecodeMultiLayerEXR(f)
+	w, h, chans, err := mediaexr.DecodeMultiLayerEXR(f)
 	if err != nil {
 		t.Fatalf("DecodeMultiLayerEXR: %v", err)
 	}

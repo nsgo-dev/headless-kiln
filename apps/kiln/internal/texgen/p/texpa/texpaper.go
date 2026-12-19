@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpaperCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexpaperCommand = &clikit.Command{
 
 type tpprResult struct {
 	clikit.Result
-	media.TexPaperReport
+	mediatexpixelscale.TexPaperReport
 }
 
 func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexPaperWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPaperDim, media.MaxTexPaperDim))
-	fs.IntVar(&height, "height", media.DefaultTexPaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPaperDim, media.MaxTexPaperDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexPaperMode), "paper synthesis `mode` ("+strings.Join(media.ListTexPaperModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexPaperPreset), "paper color `preset` ("+strings.Join(media.ListTexPaperPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexPaperScale, fmt.Sprintf("integer periodic crease, flute, or fiber `frequency` for seamless tiling (%d..%d)", media.MinTexPaperScale, media.MaxTexPaperScale))
-	fs.Float64Var(&aging, "aging", media.DefaultTexPaperAging, fmt.Sprintf("foxing spots, stain blotches, and yellowing wear `intensity` (%g..%g)", media.MinTexPaperAging, media.MaxTexPaperAging))
-	fs.Float64Var(&fibers, "fibers", media.DefaultTexPaperFibers, fmt.Sprintf("visible paper fiber strand `density` (%g..%g)", media.MinTexPaperFibers, media.MaxTexPaperFibers))
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPaperWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPaperMode), "paper synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPaperModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPaperPreset), "paper color `preset` ("+strings.Join(mediatexpixelscale.ListTexPaperPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPaperScale, fmt.Sprintf("integer periodic crease, flute, or fiber `frequency` for seamless tiling (%d..%d)", mediatexpixelscale.MinTexPaperScale, mediatexpixelscale.MaxTexPaperScale))
+	fs.Float64Var(&aging, "aging", mediatexpixelscale.DefaultTexPaperAging, fmt.Sprintf("foxing spots, stain blotches, and yellowing wear `intensity` (%g..%g)", mediatexpixelscale.MinTexPaperAging, mediatexpixelscale.MaxTexPaperAging))
+	fs.Float64Var(&fibers, "fibers", mediatexpixelscale.DefaultTexPaperFibers, fmt.Sprintf("visible paper fiber strand `density` (%g..%g)", mediatexpixelscale.MinTexPaperFibers, mediatexpixelscale.MaxTexPaperFibers))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (creases, flutes, and fibers crisp and measurable)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexPaperSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPaperSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output paper texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpaper requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexPaperMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexPaperMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexPaperPreset(presetStr)
+		preset, err := mediatexpixelscale.ParseTexPaperPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tpprCheckIntRange("width", width, media.MinTexPaperDim, media.MaxTexPaperDim); err != nil {
+		if err := tpprCheckIntRange("width", width, mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim); err != nil {
 			return err
 		}
-		if err := tpprCheckIntRange("height", height, media.MinTexPaperDim, media.MaxTexPaperDim); err != nil {
+		if err := tpprCheckIntRange("height", height, mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim); err != nil {
 			return err
 		}
-		if err := tpprCheckIntRange("scale", scale, media.MinTexPaperScale, media.MaxTexPaperScale); err != nil {
+		if err := tpprCheckIntRange("scale", scale, mediatexpixelscale.MinTexPaperScale, mediatexpixelscale.MaxTexPaperScale); err != nil {
 			return err
 		}
-		if err := tpprCheckFloatRange("aging", aging, media.MinTexPaperAging, media.MaxTexPaperAging); err != nil {
+		if err := tpprCheckFloatRange("aging", aging, mediatexpixelscale.MinTexPaperAging, mediatexpixelscale.MaxTexPaperAging); err != nil {
 			return err
 		}
-		if err := tpprCheckFloatRange("fibers", fibers, media.MinTexPaperFibers, media.MaxTexPaperFibers); err != nil {
+		if err := tpprCheckFloatRange("fibers", fibers, mediatexpixelscale.MinTexPaperFibers, mediatexpixelscale.MaxTexPaperFibers); err != nil {
 			return err
 		}
 
-		opts := media.TexPaperOptions{
+		opts := mediatexpixelscale.TexPaperOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -94,7 +94,7 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexPaperFile(out, opts)
+		report, err := mediatexpixelscale.GenerateTexPaperFile(out, opts)
 		if err != nil {
 			return err
 		}

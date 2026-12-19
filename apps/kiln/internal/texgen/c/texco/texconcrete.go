@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexconcreteCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexconcreteCommand = &clikit.Command{
 
 type tcncResult struct {
 	clikit.Result
-	media.TexConcreteReport
+	mediaexr.TexConcreteReport
 }
 
 func tcncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tcncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexConcreteWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexConcreteDim, media.MaxTexConcreteDim))
-	fs.IntVar(&height, "height", media.DefaultTexConcreteHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexConcreteDim, media.MaxTexConcreteDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexConcreteMode), "concrete surface `mode` ("+strings.Join(media.ListTexConcreteModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexConcretePreset), "material color `preset` ("+strings.Join(media.ListTexConcretePresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexConcreteScale, fmt.Sprintf("periodic panel/cell `frequency` (%d..%d)", media.MinTexConcreteScale, media.MaxTexConcreteScale))
-	fs.Float64Var(&cracks, "cracks", media.DefaultTexConcreteCracks, fmt.Sprintf("surface hairline crack and spalling `intensity` (%g..%g)", media.MinTexConcreteCracks, media.MaxTexConcreteCracks))
-	fs.Float64Var(&grime, "grime", media.DefaultTexConcreteGrime, fmt.Sprintf("water-stain, efflorescence, and surface mottling `dirt` (%g..%g)", media.MinTexConcreteGrime, media.MaxTexConcreteGrime))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexConcreteWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexConcreteHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim))
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexConcreteMode), "concrete surface `mode` ("+strings.Join(mediaexr.ListTexConcreteModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexConcretePreset), "material color `preset` ("+strings.Join(mediaexr.ListTexConcretePresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexConcreteScale, fmt.Sprintf("periodic panel/cell `frequency` (%d..%d)", mediaexr.MinTexConcreteScale, mediaexr.MaxTexConcreteScale))
+	fs.Float64Var(&cracks, "cracks", mediaexr.DefaultTexConcreteCracks, fmt.Sprintf("surface hairline crack and spalling `intensity` (%g..%g)", mediaexr.MinTexConcreteCracks, mediaexr.MaxTexConcreteCracks))
+	fs.Float64Var(&grime, "grime", mediaexr.DefaultTexConcreteGrime, fmt.Sprintf("water-stain, efflorescence, and surface mottling `dirt` (%g..%g)", mediaexr.MinTexConcreteGrime, mediaexr.MaxTexConcreteGrime))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map with dark pores, tie-rod holes, joints, and cracks")
-	fs.Int64Var(&seed, "seed", media.DefaultTexConcreteSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexConcreteSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output concrete texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tcncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texconcrete requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexConcreteMode(modeStr)
+		mode, err := mediaexr.ParseTexConcreteMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexConcretePreset(presetStr)
+		preset, err := mediaexr.ParseTexConcretePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tcncCheckIntRange("width", width, media.MinTexConcreteDim, media.MaxTexConcreteDim); err != nil {
+		if err := tcncCheckIntRange("width", width, mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim); err != nil {
 			return err
 		}
-		if err := tcncCheckIntRange("height", height, media.MinTexConcreteDim, media.MaxTexConcreteDim); err != nil {
+		if err := tcncCheckIntRange("height", height, mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim); err != nil {
 			return err
 		}
-		if err := tcncCheckIntRange("scale", scale, media.MinTexConcreteScale, media.MaxTexConcreteScale); err != nil {
+		if err := tcncCheckIntRange("scale", scale, mediaexr.MinTexConcreteScale, mediaexr.MaxTexConcreteScale); err != nil {
 			return err
 		}
-		if err := tcncCheckFloatRange("cracks", cracks, media.MinTexConcreteCracks, media.MaxTexConcreteCracks); err != nil {
+		if err := tcncCheckFloatRange("cracks", cracks, mediaexr.MinTexConcreteCracks, mediaexr.MaxTexConcreteCracks); err != nil {
 			return err
 		}
-		if err := tcncCheckFloatRange("grime", grime, media.MinTexConcreteGrime, media.MaxTexConcreteGrime); err != nil {
+		if err := tcncCheckFloatRange("grime", grime, mediaexr.MinTexConcreteGrime, mediaexr.MaxTexConcreteGrime); err != nil {
 			return err
 		}
 
-		opts := media.TexConcreteOptions{
+		opts := mediaexr.TexConcreteOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -94,7 +94,7 @@ func tcncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexConcreteFile(out, opts)
+		report, err := mediaexr.GenerateTexConcreteFile(out, opts)
 		if err != nil {
 			return err
 		}

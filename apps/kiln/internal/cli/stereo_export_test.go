@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestStereoCLI(t *testing.T) {
@@ -112,7 +111,7 @@ func TestStereoCLI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(manBytes, &man); err != nil {
 		t.Fatalf("decode manifest: %v", err)
 	}

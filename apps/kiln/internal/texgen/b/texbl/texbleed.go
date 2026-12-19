@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexbleedCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexbleedCommand = &clikit.Command{
 
 type tbldResult struct {
 	clikit.Result
-	media.TexBleedReport
+	mediatexpack.TexBleedReport
 }
 
 func tbldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -52,13 +52,13 @@ func tbldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-radius must be >= 0, got %d", radius)
 		}
 
-		opts := media.DefaultTexBleedOptions()
+		opts := mediatexpack.DefaultTexBleedOptions()
 		opts.AlphaCutoff = uint8(alphaCutoff)
 		opts.Radius = radius
 		opts.PreserveAlpha = preserveAlpha
 		opts.Tile = tile
 
-		report, err := media.BleedTextureAlphaFile(args[0], out, opts)
+		report, err := mediatexpack.BleedTextureAlphaFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

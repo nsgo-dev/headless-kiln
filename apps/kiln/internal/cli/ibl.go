@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
@@ -240,8 +240,8 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 			var hash string
 			switch lutExt {
 			case ".exr":
-				exrImg := &media.LinearImage{Width: lutImg.Width, Height: lutImg.Height, Pix: lutImg.Pix}
-				if err := media.WriteEXR(brdfLUTOut, exrImg); err != nil {
+				exrImg := &mediaexr.LinearImage{Width: lutImg.Width, Height: lutImg.Height, Pix: lutImg.Pix}
+				if err := mediaexr.WriteEXR(brdfLUTOut, exrImg); err != nil {
 					return err
 				}
 				hash = renderpasses.PixelHashLinear(lutImg)
@@ -250,7 +250,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err != nil {
 					return err
 				}
-				if err := media.WritePNG(brdfLUTOut, rgba); err != nil {
+				if err := mediaexr.WritePNG(brdfLUTOut, rgba); err != nil {
 					return err
 				}
 				hash = renderanime.PixelHashImage(rgba)
@@ -303,7 +303,7 @@ func loadIBLEnvironment(path string) (*renderpasses.LinearImage, error) {
 		return nil, err
 	}
 	if ext == ".exr" {
-		if exrImg, err := media.DecodeEXR(bytes.NewReader(data)); err == nil {
+		if exrImg, err := mediaexr.DecodeEXR(bytes.NewReader(data)); err == nil {
 			return &renderpasses.LinearImage{
 				Width:  exrImg.Width,
 				Height: exrImg.Height,
@@ -324,13 +324,13 @@ func writeIBLLinearOutput(outPath, format string, img *renderpasses.LinearImage,
 		if err := renderpasses.EncodeHDR(&buf, img); err != nil {
 			return "", err
 		}
-		if err := media.WriteFile(outPath, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(outPath, buf.Bytes()); err != nil {
 			return "", err
 		}
 		return renderpasses.PixelHashLinear(img), nil
 	case rendercore.FormatEXR:
-		exrImg := &media.LinearImage{Width: img.Width, Height: img.Height, Pix: img.Pix}
-		if err := media.WriteEXR(outPath, exrImg); err != nil {
+		exrImg := &mediaexr.LinearImage{Width: img.Width, Height: img.Height, Pix: img.Pix}
+		if err := mediaexr.WriteEXR(outPath, exrImg); err != nil {
 			return "", err
 		}
 		return renderpasses.PixelHashLinear(img), nil
@@ -339,7 +339,7 @@ func writeIBLLinearOutput(outPath, format string, img *renderpasses.LinearImage,
 		if err != nil {
 			return "", err
 		}
-		if err := media.WritePNG(outPath, rgba); err != nil {
+		if err := mediaexr.WritePNG(outPath, rgba); err != nil {
 			return "", err
 		}
 		return renderanime.PixelHashImage(rgba), nil

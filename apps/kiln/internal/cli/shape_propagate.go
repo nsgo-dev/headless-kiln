@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -81,7 +81,7 @@ func (a *app) propagateShapes(doc *shapeResult, asJSON bool, body *scenemodel.Bu
 		if err := os.MkdirAll(oDir, 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, data); err != nil {
+		if err := mediaexr.WriteFile(out, data); err != nil {
 			return err
 		}
 		rep.Outfits = append(rep.Outfits, shapePropagatedOutfit{Input: in, File: out, Bytes: len(data), PropagateShapeReport: pr})

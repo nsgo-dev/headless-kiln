@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexfeltCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexfeltCommand = &clikit.Command{
 
 type tfltResult struct {
 	clikit.Result
-	media.TexFeltReport
+	mediatexfoam.TexFeltReport
 }
 
 func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFeltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexFeltDim, media.MaxTexFeltDim))
-	fs.IntVar(&height, "height", media.DefaultTexFeltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexFeltDim, media.MaxTexFeltDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexFeltPreset), "felt material `preset` ("+strings.Join(media.ListTexFeltPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFeltMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexFeltModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexFeltScale, fmt.Sprintf("fiber and mottling tiling `scale` (%g..%g)", media.MinTexFeltScale, media.MaxTexFeltScale))
-	fs.Float64Var(&fiberDensity, "fiber-density", media.DefaultTexFeltFiberDensity, fmt.Sprintf("entangled wool fiber `density` (%g..%g)", media.MinTexFeltFiberDensity, media.MaxTexFeltFiberDensity))
-	fs.Float64Var(&fuzz, "fuzz", media.DefaultTexFeltFuzz, fmt.Sprintf("surface micro-nap and velvety `fuzz` (%g..%g)", media.MinTexFeltFuzz, media.MaxTexFeltFuzz))
-	fs.Float64Var(&pilling, "pilling", media.DefaultTexFeltPilling, fmt.Sprintf("raised wool nub and fiber clump `pilling` (%g..%g)", media.MinTexFeltPilling, media.MaxTexFeltPilling))
-	fs.Float64Var(&wear, "wear", media.DefaultTexFeltWear, fmt.Sprintf("chalk, ball-track, brushed sheen, or mottling `wear` (%g..%g)", media.MinTexFeltWear, media.MaxTexFeltWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexFeltSeed, "deterministic integer `seed` for fiber layout and wear variation")
+	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFeltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim))
+	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFeltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFeltPreset), "felt material `preset` ("+strings.Join(mediatexfoam.ListTexFeltPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFeltMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFeltModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexFeltScale, fmt.Sprintf("fiber and mottling tiling `scale` (%g..%g)", mediatexfoam.MinTexFeltScale, mediatexfoam.MaxTexFeltScale))
+	fs.Float64Var(&fiberDensity, "fiber-density", mediatexfoam.DefaultTexFeltFiberDensity, fmt.Sprintf("entangled wool fiber `density` (%g..%g)", mediatexfoam.MinTexFeltFiberDensity, mediatexfoam.MaxTexFeltFiberDensity))
+	fs.Float64Var(&fuzz, "fuzz", mediatexfoam.DefaultTexFeltFuzz, fmt.Sprintf("surface micro-nap and velvety `fuzz` (%g..%g)", mediatexfoam.MinTexFeltFuzz, mediatexfoam.MaxTexFeltFuzz))
+	fs.Float64Var(&pilling, "pilling", mediatexfoam.DefaultTexFeltPilling, fmt.Sprintf("raised wool nub and fiber clump `pilling` (%g..%g)", mediatexfoam.MinTexFeltPilling, mediatexfoam.MaxTexFeltPilling))
+	fs.Float64Var(&wear, "wear", mediatexfoam.DefaultTexFeltWear, fmt.Sprintf("chalk, ball-track, brushed sheen, or mottling `wear` (%g..%g)", mediatexfoam.MinTexFeltWear, mediatexfoam.MaxTexFeltWear))
+	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexFeltSeed, "deterministic integer `seed` for fiber layout and wear variation")
 	fs.StringVar(&out, "o", "", "output felt PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion seamless grayscale roughness PNG `file`")
@@ -66,37 +66,37 @@ func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfelt requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexFeltPreset(presetStr)
+		preset, err := mediatexfoam.ParseTexFeltPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexFeltMode(modeStr)
+		mode, err := mediatexfoam.ParseTexFeltMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tfltCheckIntRange("width", width, media.MinTexFeltDim, media.MaxTexFeltDim); err != nil {
+		if err := tfltCheckIntRange("width", width, mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim); err != nil {
 			return err
 		}
-		if err := tfltCheckIntRange("height", height, media.MinTexFeltDim, media.MaxTexFeltDim); err != nil {
+		if err := tfltCheckIntRange("height", height, mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim); err != nil {
 			return err
 		}
-		if err := tfltCheckFloatRange("scale", scale, media.MinTexFeltScale, media.MaxTexFeltScale); err != nil {
+		if err := tfltCheckFloatRange("scale", scale, mediatexfoam.MinTexFeltScale, mediatexfoam.MaxTexFeltScale); err != nil {
 			return err
 		}
-		if err := tfltCheckFloatRange("fiber-density", fiberDensity, media.MinTexFeltFiberDensity, media.MaxTexFeltFiberDensity); err != nil {
+		if err := tfltCheckFloatRange("fiber-density", fiberDensity, mediatexfoam.MinTexFeltFiberDensity, mediatexfoam.MaxTexFeltFiberDensity); err != nil {
 			return err
 		}
-		if err := tfltCheckFloatRange("fuzz", fuzz, media.MinTexFeltFuzz, media.MaxTexFeltFuzz); err != nil {
+		if err := tfltCheckFloatRange("fuzz", fuzz, mediatexfoam.MinTexFeltFuzz, mediatexfoam.MaxTexFeltFuzz); err != nil {
 			return err
 		}
-		if err := tfltCheckFloatRange("pilling", pilling, media.MinTexFeltPilling, media.MaxTexFeltPilling); err != nil {
+		if err := tfltCheckFloatRange("pilling", pilling, mediatexfoam.MinTexFeltPilling, mediatexfoam.MaxTexFeltPilling); err != nil {
 			return err
 		}
-		if err := tfltCheckFloatRange("wear", wear, media.MinTexFeltWear, media.MaxTexFeltWear); err != nil {
+		if err := tfltCheckFloatRange("wear", wear, mediatexfoam.MinTexFeltWear, mediatexfoam.MaxTexFeltWear); err != nil {
 			return err
 		}
 
-		opts := media.TexFeltOptions{
+		opts := mediatexfoam.TexFeltOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateTexFeltFile(out, opts)
+		report, err := mediatexfoam.GenerateTexFeltFile(out, opts)
 		if err != nil {
 			return err
 		}

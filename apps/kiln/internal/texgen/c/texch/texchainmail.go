@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexchainmailCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexchainmailCommand = &clikit.Command{
 
 type tchmResult struct {
 	clikit.Result
-	media.TexChainmailReport
+	mediaexr.TexChainmailReport
 }
 
 func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,19 +44,19 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexChainmailWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexChainmailDim, media.MaxTexChainmailDim))
-	fs.IntVar(&height, "height", media.DefaultTexChainmailHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexChainmailDim, media.MaxTexChainmailDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexChainmailPattern), "armor weave `pattern` ("+strings.Join(media.ListTexChainmailPatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexChainmailMode), "primary output PBR `mode` ("+strings.Join(media.ListTexChainmailModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexChainmailRows, fmt.Sprintf("ring or scale repeat `rows` (%d..%d)", media.MinTexChainmailGrid, media.MaxTexChainmailGrid))
-	fs.IntVar(&cols, "cols", media.DefaultTexChainmailCols, fmt.Sprintf("ring or scale repeat `columns` (%d..%d)", media.MinTexChainmailGrid, media.MaxTexChainmailGrid))
-	fs.Float64Var(&wire, "wire", media.DefaultTexChainmailWire, fmt.Sprintf("wire or ring thickness `ratio` (%g..%g)", media.MinTexChainmailWire, media.MaxTexChainmailWire))
-	fs.Float64Var(&rust, "rust", media.DefaultTexChainmailRust, fmt.Sprintf("rust and tarnish weathering `amount` (%g..%g)", media.MinTexChainmailRust, media.MaxTexChainmailRust))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexChainmailWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexChainmailHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim))
+	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexChainmailPattern), "armor weave `pattern` ("+strings.Join(mediaexr.ListTexChainmailPatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexChainmailMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexChainmailModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediaexr.DefaultTexChainmailRows, fmt.Sprintf("ring or scale repeat `rows` (%d..%d)", mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid))
+	fs.IntVar(&cols, "cols", mediaexr.DefaultTexChainmailCols, fmt.Sprintf("ring or scale repeat `columns` (%d..%d)", mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid))
+	fs.Float64Var(&wire, "wire", mediaexr.DefaultTexChainmailWire, fmt.Sprintf("wire or ring thickness `ratio` (%g..%g)", mediaexr.MinTexChainmailWire, mediaexr.MaxTexChainmailWire))
+	fs.Float64Var(&rust, "rust", mediaexr.DefaultTexChainmailRust, fmt.Sprintf("rust and tarnish weathering `amount` (%g..%g)", mediaexr.MinTexChainmailRust, mediaexr.MaxTexChainmailRust))
 	fs.BoolVar(&transparent, "transparent", false, "emit transparent alpha (A=0) in open gaps between rings for alpha-cutout armor")
-	fs.StringVar(&metalColor, "metal-color", media.DefaultTexChainmailMetalColor, "base metal hex RGB `color` (e.g. #B8C0C8)")
-	fs.StringVar(&bgColor, "bg-color", media.DefaultTexChainmailBgColor, "backing leather or cloth hex RGB `color` (e.g. #221D1A)")
-	fs.StringVar(&rustColor, "rust-color", media.DefaultTexChainmailRustColor, "rust and oxidation hex RGB `color` (e.g. #8B421E)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexChainmailSeed, "deterministic integer `seed`")
+	fs.StringVar(&metalColor, "metal-color", mediaexr.DefaultTexChainmailMetalColor, "base metal hex RGB `color` (e.g. #B8C0C8)")
+	fs.StringVar(&bgColor, "bg-color", mediaexr.DefaultTexChainmailBgColor, "backing leather or cloth hex RGB `color` (e.g. #221D1A)")
+	fs.StringVar(&rustColor, "rust-color", mediaexr.DefaultTexChainmailRustColor, "rust and oxidation hex RGB `color` (e.g. #8B421E)")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexChainmailSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output chainmail texture PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional auxiliary seamless heightmap PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional auxiliary metallic map PNG `file`")
@@ -72,34 +72,34 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texchainmail requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexChainmailPattern(patternStr)
+		pattern, err := mediaexr.ParseTexChainmailPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexChainmailMode(modeStr)
+		mode, err := mediaexr.ParseTexChainmailMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tchmCheckIntRange("width", width, media.MinTexChainmailDim, media.MaxTexChainmailDim); err != nil {
+		if err := tchmCheckIntRange("width", width, mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim); err != nil {
 			return err
 		}
-		if err := tchmCheckIntRange("height", height, media.MinTexChainmailDim, media.MaxTexChainmailDim); err != nil {
+		if err := tchmCheckIntRange("height", height, mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim); err != nil {
 			return err
 		}
-		if err := tchmCheckIntRange("rows", rows, media.MinTexChainmailGrid, media.MaxTexChainmailGrid); err != nil {
+		if err := tchmCheckIntRange("rows", rows, mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid); err != nil {
 			return err
 		}
-		if err := tchmCheckIntRange("cols", cols, media.MinTexChainmailGrid, media.MaxTexChainmailGrid); err != nil {
+		if err := tchmCheckIntRange("cols", cols, mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid); err != nil {
 			return err
 		}
-		if err := tchmCheckFloatRange("wire", wire, media.MinTexChainmailWire, media.MaxTexChainmailWire); err != nil {
+		if err := tchmCheckFloatRange("wire", wire, mediaexr.MinTexChainmailWire, mediaexr.MaxTexChainmailWire); err != nil {
 			return err
 		}
-		if err := tchmCheckFloatRange("rust", rust, media.MinTexChainmailRust, media.MaxTexChainmailRust); err != nil {
+		if err := tchmCheckFloatRange("rust", rust, mediaexr.MinTexChainmailRust, mediaexr.MaxTexChainmailRust); err != nil {
 			return err
 		}
 
-		opts := media.TexChainmailOptions{
+		opts := mediaexr.TexChainmailOptions{
 			Width:       width,
 			Height:      height,
 			Pattern:     pattern,
@@ -114,7 +114,7 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RustColor:   rustColor,
 			Seed:        seed,
 		}
-		paths := media.TexChainmailOutputPaths{
+		paths := mediaexr.TexChainmailOutputPaths{
 			Primary:   out,
 			Height:    outHeight,
 			Metallic:  outMetallic,
@@ -122,7 +122,7 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Mask:      outMask,
 		}
 
-		report, err := media.GenerateTexChainmailFiles(paths, opts)
+		report, err := mediaexr.GenerateTexChainmailFiles(paths, opts)
 		if err != nil {
 			return err
 		}

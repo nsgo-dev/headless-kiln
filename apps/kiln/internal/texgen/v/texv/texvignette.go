@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexvignetteCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexvignetteCommand = &clikit.Command{
 
 type tvigResult struct {
 	clikit.Result
-	media.TexVignetteReport
+	mediatexwear.TexVignetteReport
 }
 
 func tvigDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,8 +38,8 @@ func tvigDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&shape, "shape", media.TexVignetteShapeCircle, "falloff `shape`: circle (elliptical radial), box (rectangular Chebyshev), or superellipse (rounded-rect Lp norm)")
-	fs.StringVar(&mode, "mode", media.TexVignetteModeAlpha, "vignette `mode`: alpha (fade border alpha), darken (darken RGB toward black), or color (blend RGB toward -color)")
+	fs.StringVar(&shape, "shape", mediatexwear.TexVignetteShapeCircle, "falloff `shape`: circle (elliptical radial), box (rectangular Chebyshev), or superellipse (rounded-rect Lp norm)")
+	fs.StringVar(&mode, "mode", mediatexwear.TexVignetteModeAlpha, "vignette `mode`: alpha (fade border alpha), darken (darken RGB toward black), or color (blend RGB toward -color)")
 	fs.Float64Var(&radius, "radius", 0.65, "inner untouched `radius` in [0..1] before falloff begins")
 	fs.Float64Var(&softness, "softness", 0.35, "transition `width` in (0..1] from inner radius to full falloff")
 	fs.Float64Var(&strength, "strength", 1.0, "maximum falloff `strength` in [0..1]")
@@ -60,11 +60,11 @@ func tvigDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texvignette needs -o for the output file")
 		}
 
-		normShape, err := media.ParseTexVignetteShape(shape)
+		normShape, err := mediatexwear.ParseTexVignetteShape(shape)
 		if err != nil {
 			return clikit.Usagef("-shape must be circle, box, or superellipse, got %q", shape)
 		}
-		normMode, err := media.ParseTexVignetteMode(mode)
+		normMode, err := mediatexwear.ParseTexVignetteMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode must be alpha, darken, or color, got %q", mode)
 		}
@@ -89,12 +89,12 @@ func tvigDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(centerY) || math.IsInf(centerY, 0) || centerY < 0 || centerY > 1 {
 			return clikit.Usagef("-center-y must be in [0, 1], got %v", centerY)
 		}
-		normColor, err := media.ParseTexVignetteColor(colorHex)
+		normColor, err := mediatexwear.ParseTexVignetteColor(colorHex)
 		if err != nil {
 			return clikit.Usagef("-color must be a #RGB or #RRGGBB hex string, got %q", colorHex)
 		}
 
-		opts := media.DefaultTexVignetteOptions()
+		opts := mediatexwear.DefaultTexVignetteOptions()
 		opts.Shape = normShape
 		opts.Mode = normMode
 		opts.Radius = radius
@@ -107,7 +107,7 @@ func tvigDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Color = normColor
 		opts.Invert = invert
 
-		report, err := media.VignetteTexFile(args[0], out, opts)
+		report, err := mediatexwear.VignetteTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

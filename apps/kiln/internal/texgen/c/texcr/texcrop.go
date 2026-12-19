@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexcropCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexcropCommand = &clikit.Command{
 
 type tcrpResult struct {
 	clikit.Result
-	media.TexCropReport
+	mediatexpack.TexCropReport
 }
 
 func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,7 +40,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 	fs.BoolVar(&auto, "auto", true, "auto-trim empty margins (default true unless an explicit -x/-y/-width/-height crop rectangle is given)")
-	fs.StringVar(&trimBy, "trim-by", media.TexCropTrimByAlpha, "auto-trim `mode`: alpha (alpha > threshold) or corner (RGB distance from top-left pixel > threshold)")
+	fs.StringVar(&trimBy, "trim-by", mediatexpack.TexCropTrimByAlpha, "auto-trim `mode`: alpha (alpha > threshold) or corner (RGB distance from top-left pixel > threshold)")
 	fs.Float64Var(&threshold, "threshold", 0.01, "auto-trim `cutoff` in [0..1]")
 	fs.IntVar(&x, "x", 0, "explicit crop origin X in `pixels` (>=0)")
 	fs.IntVar(&y, "y", 0, "explicit crop origin Y in `pixels` (>=0)")
@@ -49,7 +49,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&pad, "pad", 0, "safety margin `pixels` added on each side of the cropped sprite (>=0)")
 	fs.BoolVar(&pot, "pot", false, "pad the output canvas to the next power-of-two dimensions")
 	fs.BoolVar(&square, "square", false, "pad the output canvas into a square (max(w, h) x max(w, h))")
-	fs.StringVar(&align, "align", media.TexCropAlignCenter, "sprite `alignment` inside padded canvas: center, top-left, or bottom-center")
+	fs.StringVar(&align, "align", mediatexpack.TexCropAlignCenter, "sprite `alignment` inside padded canvas: center, top-left, or bottom-center")
 	fs.StringVar(&bg, "bg", "transparent", "padded margin fill `color`: transparent, #RRGGBB, or #RRGGBBAA")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -86,7 +86,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		normTrimBy, err := media.ParseTexCropTrimBy(trimBy)
+		normTrimBy, err := mediatexpack.ParseTexCropTrimBy(trimBy)
 		if err != nil {
 			return clikit.Usagef("-trim-by must be alpha or corner, got %q", trimBy)
 		}
@@ -96,15 +96,15 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if pad < 0 {
 			return clikit.Usagef("-pad must be >= 0, got %d", pad)
 		}
-		normAlign, err := media.ParseTexCropAlign(align)
+		normAlign, err := mediatexpack.ParseTexCropAlign(align)
 		if err != nil {
 			return clikit.Usagef("-align must be center, top-left, or bottom-center, got %q", align)
 		}
-		if _, _, err := media.ParseTexCropBG(bg); err != nil {
+		if _, _, err := mediatexpack.ParseTexCropBG(bg); err != nil {
 			return clikit.Usagef("-bg must be transparent, #RRGGBB, or #RRGGBBAA, got %q", bg)
 		}
 
-		opts := media.DefaultTexCropOptions()
+		opts := mediatexpack.DefaultTexCropOptions()
 		opts.HasRect = hasRect
 		if hasRect {
 			opts.Auto = false
@@ -126,7 +126,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Align = normAlign
 		opts.BG = bg
 
-		report, err := media.CropTexFile(args[0], out, opts)
+		report, err := mediatexpack.CropTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

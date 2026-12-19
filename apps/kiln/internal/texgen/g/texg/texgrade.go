@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgradeCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexgradeCommand = &clikit.Command{
 
 type tgrdResult struct {
 	clikit.Result
-	media.GradeReport
+	mediatexheight2normal.GradeReport
 }
 
 func tgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -95,7 +95,7 @@ func tgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultGradeOptions()
+		opts := mediatexheight2normal.DefaultGradeOptions()
 		opts.Hue = hue
 		opts.Saturation = saturation
 		opts.Value = value
@@ -109,7 +109,7 @@ func tgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.LevelsInMax = inMax
 		opts.Invert = invert
 
-		report, err := media.GradeFile(args[0], out, opts)
+		report, err := mediatexheight2normal.GradeFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -168,7 +168,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 					return err
 				}
-				if err := media.WriteFile(outPath, data); err != nil {
+				if err := mediaexr.WriteFile(outPath, data); err != nil {
 					return err
 				}
 				rep.Output, rep.Node = outPath, node
@@ -198,7 +198,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := os.MkdirAll(outPath, 0o755); err != nil {
 					return err
 				}
-				if err := media.WriteFile(path, data); err != nil {
+				if err := mediaexr.WriteFile(path, data); err != nil {
 					return err
 				}
 				o.Model = path
@@ -218,7 +218,7 @@ func defineOccluder(a *app, fs *flag.FlagSet) func(args []string) error {
 			if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: inPath}); err != nil {
 				return fmt.Errorf("occluder: the rewritten scene does not validate: %w", err)
 			}
-			if err := media.WriteFile(inPath, encoded); err != nil {
+			if err := mediaexr.WriteFile(inPath, encoded); err != nil {
 				return err
 			}
 			rep.Scene = inPath

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexcolorizeCommand = &clikit.Command{
@@ -19,11 +19,11 @@ var TexcolorizeCommand = &clikit.Command{
 
 type tclrResult struct {
 	clikit.Result
-	media.TexColorizeReport
+	mediatexpack.TexColorizeReport
 }
 
 func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexColorizeOptions()
+	defaults := mediatexpack.DefaultTexColorizeOptions()
 	var (
 		inPath     string
 		outPath    string
@@ -69,7 +69,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcolorize needs -out <output.png>")
 		}
 		switch strings.ToLower(strings.TrimSpace(mode)) {
-		case media.TexColorizeModeHSV, media.TexColorizeModeColorize, media.TexColorizeModeDuotone, media.TexColorizeModeTritone:
+		case mediatexpack.TexColorizeModeHSV, mediatexpack.TexColorizeModeColorize, mediatexpack.TexColorizeModeDuotone, mediatexpack.TexColorizeModeTritone:
 		default:
 			return clikit.Usagef("-mode must be hsv, colorize, duotone, or tritone, got %q", mode)
 		}
@@ -107,7 +107,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexColorizeOptions{
+		opts := mediatexpack.TexColorizeOptions{
 			Mode:           mode,
 			HueShift:       hueShift,
 			TargetHue:      targetHue,
@@ -122,7 +122,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Mix:            mix,
 		}
 
-		report, err := media.TexColorizeFile(inPath, outPath, opts)
+		report, err := mediatexpack.TexColorizeFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

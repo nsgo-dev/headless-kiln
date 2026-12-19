@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexvoronoiCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexvoronoiCommand = &clikit.Command{
 
 type tvorResult struct {
 	clikit.Result
-	media.TexVoronoiReport
+	mediatexwear.TexVoronoiReport
 }
 
 func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&featureStr, "feature", string(media.DefaultTexVoronoiFeature), "Voronoi `feature` ("+strings.Join(media.ListTexVoronoiFeatures(), ", ")+")")
-	fs.StringVar(&metricStr, "metric", string(media.DefaultTexVoronoiMetric), "distance `metric` ("+strings.Join(media.ListTexVoronoiMetrics(), ", ")+")")
-	fs.Float64Var(&exponent, "exponent", media.DefaultTexVoronoiExponent, fmt.Sprintf("Minkowski distance `exponent` (%g..%g)", media.MinTexVoronoiExponent, media.MaxTexVoronoiExponent))
-	fs.IntVar(&size, "size", media.DefaultTexVoronoiSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", media.MinTexVoronoiDim, media.MaxTexVoronoiDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", media.MinTexVoronoiDim, media.MaxTexVoronoiDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", media.MinTexVoronoiDim, media.MaxTexVoronoiDim))
-	fs.IntVar(&scale, "scale", media.DefaultTexVoronoiScale, fmt.Sprintf("integer periodic cell grid `frequency` (%d..%d)", media.MinTexVoronoiScale, media.MaxTexVoronoiScale))
-	fs.Float64Var(&randomness, "randomness", media.DefaultTexVoronoiRandomness, fmt.Sprintf("cell point jitter `amount` (%g..%g)", media.MinTexVoronoiRandomness, media.MaxTexVoronoiRandomness))
-	fs.Float64Var(&smoothness, "smoothness", media.DefaultTexVoronoiSmoothness, fmt.Sprintf("polynomial smoothing `radius` for smooth-f1 (%g..%g)", media.MinTexVoronoiSmoothness, media.MaxTexVoronoiSmoothness))
-	fs.Int64Var(&seed, "seed", media.DefaultTexVoronoiSeed, "deterministic integer `seed`")
+	fs.StringVar(&featureStr, "feature", string(mediatexwear.DefaultTexVoronoiFeature), "Voronoi `feature` ("+strings.Join(mediatexwear.ListTexVoronoiFeatures(), ", ")+")")
+	fs.StringVar(&metricStr, "metric", string(mediatexwear.DefaultTexVoronoiMetric), "distance `metric` ("+strings.Join(mediatexwear.ListTexVoronoiMetrics(), ", ")+")")
+	fs.Float64Var(&exponent, "exponent", mediatexwear.DefaultTexVoronoiExponent, fmt.Sprintf("Minkowski distance `exponent` (%g..%g)", mediatexwear.MinTexVoronoiExponent, mediatexwear.MaxTexVoronoiExponent))
+	fs.IntVar(&size, "size", mediatexwear.DefaultTexVoronoiSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
+	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
+	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
+	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexVoronoiScale, fmt.Sprintf("integer periodic cell grid `frequency` (%d..%d)", mediatexwear.MinTexVoronoiScale, mediatexwear.MaxTexVoronoiScale))
+	fs.Float64Var(&randomness, "randomness", mediatexwear.DefaultTexVoronoiRandomness, fmt.Sprintf("cell point jitter `amount` (%g..%g)", mediatexwear.MinTexVoronoiRandomness, mediatexwear.MaxTexVoronoiRandomness))
+	fs.Float64Var(&smoothness, "smoothness", mediatexwear.DefaultTexVoronoiSmoothness, fmt.Sprintf("polynomial smoothing `radius` for smooth-f1 (%g..%g)", mediatexwear.MinTexVoronoiSmoothness, mediatexwear.MaxTexVoronoiSmoothness))
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexVoronoiSeed, "deterministic integer `seed`")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - v)")
-	fs.StringVar(&colorA, "color-a", media.DefaultTexVoronoiColorA, "low-value `#RRGGBB` hex tint for grayscale modes")
-	fs.StringVar(&colorB, "color-b", media.DefaultTexVoronoiColorB, "high-value `#RRGGBB` hex tint for grayscale modes")
+	fs.StringVar(&colorA, "color-a", mediatexwear.DefaultTexVoronoiColorA, "low-value `#RRGGBB` hex tint for grayscale modes")
+	fs.StringVar(&colorB, "color-b", mediatexwear.DefaultTexVoronoiColorB, "high-value `#RRGGBB` hex tint for grayscale modes")
 	fs.StringVar(&out, "o", "", "output Voronoi PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -63,11 +63,11 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texvoronoi requires -o <output.png>")
 		}
-		feature, err := media.ParseTexVoronoiFeature(featureStr)
+		feature, err := mediatexwear.ParseTexVoronoiFeature(featureStr)
 		if err != nil {
 			return clikit.Usagef("-feature: %v", err)
 		}
-		metric, err := media.ParseTexVoronoiMetric(metricStr)
+		metric, err := mediatexwear.ParseTexVoronoiMetric(metricStr)
 		if err != nil {
 			return clikit.Usagef("-metric: %v", err)
 		}
@@ -81,37 +81,37 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				heightSet = true
 			}
 		})
-		if err := tvorCheckIntRange("size", size, media.MinTexVoronoiDim, media.MaxTexVoronoiDim); err != nil {
+		if err := tvorCheckIntRange("size", size, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
 			return err
 		}
 		w := size
 		if widthSet {
-			if err := tvorCheckIntRange("width", width, media.MinTexVoronoiDim, media.MaxTexVoronoiDim); err != nil {
+			if err := tvorCheckIntRange("width", width, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
 				return err
 			}
 			w = width
 		}
 		h := size
 		if heightSet {
-			if err := tvorCheckIntRange("height", height, media.MinTexVoronoiDim, media.MaxTexVoronoiDim); err != nil {
+			if err := tvorCheckIntRange("height", height, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
 				return err
 			}
 			h = height
 		}
-		if err := tvorCheckIntRange("scale", scale, media.MinTexVoronoiScale, media.MaxTexVoronoiScale); err != nil {
+		if err := tvorCheckIntRange("scale", scale, mediatexwear.MinTexVoronoiScale, mediatexwear.MaxTexVoronoiScale); err != nil {
 			return err
 		}
-		if err := tvorCheckFloatRange("randomness", randomness, media.MinTexVoronoiRandomness, media.MaxTexVoronoiRandomness); err != nil {
+		if err := tvorCheckFloatRange("randomness", randomness, mediatexwear.MinTexVoronoiRandomness, mediatexwear.MaxTexVoronoiRandomness); err != nil {
 			return err
 		}
-		if err := tvorCheckFloatRange("smoothness", smoothness, media.MinTexVoronoiSmoothness, media.MaxTexVoronoiSmoothness); err != nil {
+		if err := tvorCheckFloatRange("smoothness", smoothness, mediatexwear.MinTexVoronoiSmoothness, mediatexwear.MaxTexVoronoiSmoothness); err != nil {
 			return err
 		}
-		if err := tvorCheckFloatRange("exponent", exponent, media.MinTexVoronoiExponent, media.MaxTexVoronoiExponent); err != nil {
+		if err := tvorCheckFloatRange("exponent", exponent, mediatexwear.MinTexVoronoiExponent, mediatexwear.MaxTexVoronoiExponent); err != nil {
 			return err
 		}
 
-		opts := media.TexVoronoiOptions{
+		opts := mediatexwear.TexVoronoiOptions{
 			Feature:    feature,
 			Metric:     metric,
 			Width:      w,
@@ -126,7 +126,7 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ColorB:     colorB,
 		}
 
-		report, err := media.GenerateTexVoronoiFile(out, opts)
+		report, err := mediatexwear.GenerateTexVoronoiFile(out, opts)
 		if err != nil {
 			return err
 		}

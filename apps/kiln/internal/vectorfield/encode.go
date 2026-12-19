@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"image"
 	"image/color"
 	"math"
 	"strconv"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // EncodeFGA writes g as Unreal's ASCII vector field: the cell counts, the box's min and max corners, then one velocity per cell with X varying fastest, every value followed by a comma. Unreal's FGA importer (UVectorFieldStaticFactory) reads the values in that order and ignores the line breaks. Pass a grid already In(Unreal).
@@ -65,7 +64,7 @@ func EncodeRaw(g *Grid, half bool) []byte {
 	for _, v := range g.Vel {
 		for _, c := range v {
 			if half {
-				b = binary.LittleEndian.AppendUint16(b, media.Float32ToHalf(c))
+				b = binary.LittleEndian.AppendUint16(b, mediaexr.Float32ToHalf(c))
 			} else {
 				b = binary.LittleEndian.AppendUint32(b, math.Float32bits(c))
 			}
@@ -102,7 +101,7 @@ func EncodeSlicesPNG(g *Grid, columns int, maxMag float64) ([]byte, error) {
 		}
 	}
 	var buf bytes.Buffer
-	if err := media.EncodePNG(&buf, img); err != nil {
+	if err := mediaexr.EncodePNG(&buf, img); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

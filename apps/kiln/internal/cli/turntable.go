@@ -17,7 +17,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -40,8 +41,8 @@ type turntableResult struct {
 	// Variant is the KHR_materials_variants variant the model was drawn with.
 	Variant string `json:"variant,omitempty"`
 	// Lights is how the lights moved: world, fixed while the camera orbits, or camera, turning with it.
-	Lights   string          `json:"lights"`
-	Manifest *media.Manifest `json:"manifest,omitempty"`
+	Lights   string              `json:"lights"`
+	Manifest *mediacore.Manifest `json:"manifest,omitempty"`
 }
 
 func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -327,8 +328,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer sess.Close()
 
-		m := media.NewManifest()
-		m.Scene, m.SceneSHA256 = scenePath, media.SHA256(sc.Data)
+		m := mediacore.NewManifest()
+		m.Scene, m.SceneSHA256 = scenePath, mediacore.SHA256(sc.Data)
 		m.FPS, m.Frames, m.Loop, m.Length = fps, frameCount, true, float64(frameCount)/float64(fps)
 		m.Width, m.Height, m.SS = sz.W, sz.H, ss
 		m.MSAA = sess.Options().MSAA
@@ -377,13 +378,13 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			if wireframe && !isLinear {
 				sf.img, sf.preview = applyWireframeOverlay(sf.img, sf.preview, sc, cam, sz.W, sz.H, image.Rectangle{}, wireCol)
 			}
-			name := strings.TrimSuffix(media.FrameName(n), ".png") + ext
+			name := strings.TrimSuffix(mediaexr.FrameName(n), ".png") + ext
 			pixHash, werr := writeSampledOutput(filepath.Join(out, name), format, sf)
 			if werr != nil {
 				return werr
 			}
 			ms := sf.stats.Elapsed.Milliseconds()
-			m.Rendered = append(m.Rendered, media.ManifestFrame{
+			m.Rendered = append(m.Rendered, mediacore.ManifestFrame{
 				Frame:       n,
 				T:           float64(i) / float64(fps),
 				File:        name,
@@ -409,17 +410,17 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
 		diag.Sort(doc.Diagnostics)
 		if sheet {
-			cs, err := media.ContactSheet(imgs, frameNums, sheetMaxEdge)
+			cs, err := mediacore.ContactSheet(imgs, frameNums, sheetMaxEdge)
 			if err != nil {
 				return err
 			}
-			if err := media.WritePNG(filepath.Join(out, contactName), cs); err != nil {
+			if err := mediaexr.WritePNG(filepath.Join(out, contactName), cs); err != nil {
 				return err
 			}
 			m.ContactSheet = contactName
 		}
 		if gif {
-			if err := media.WriteGIF(filepath.Join(out, gifName), imgs, fps, true, clearRGBA()); err != nil {
+			if err := mediacore.WriteGIF(filepath.Join(out, gifName), imgs, fps, true, clearRGBA()); err != nil {
 				return err
 			}
 			m.GIF = gifName
@@ -429,7 +430,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			if lookPath == nil {
 				lookPath = exec.LookPath
 			}
-			cmdline, err := media.EncodeMP4(context.Background(), lookPath, out, 1, fps, filepath.Join(out, mp4Name))
+			cmdline, err := mediaexr.EncodeMP4(context.Background(), lookPath, out, 1, fps, filepath.Join(out, mp4Name))
 			m.FFmpeg = cmdline
 			if err != nil {
 				doc.Error = err.Error()
@@ -437,7 +438,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 				m.MP4 = mp4Name
 			}
 		}
-		if err := m.Write(filepath.Join(out, media.ManifestName)); err != nil {
+		if err := m.Write(filepath.Join(out, mediacore.ManifestName)); err != nil {
 			return err
 		}
 		doc.Manifest = &m

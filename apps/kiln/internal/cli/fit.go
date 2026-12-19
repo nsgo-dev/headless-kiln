@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -137,7 +137,7 @@ type fitTarget struct {
 	w, h   int
 	mpp    float64
 	anchor [2]float64
-	ref    media.Mask
+	ref    mediacore.Mask
 	refDT  []float64
 	area   int
 }
@@ -631,7 +631,7 @@ func newFitTarget(rv referenceView, size int) fitTarget {
 	ref := rv.mask.Downsample(f)
 	a := rv.spec.Anchor.AnchorPixel()
 	t := fitTarget{rv: rv, w: ref.W, h: ref.H, mpp: rv.spec.MetresPerPixel * float64(f), anchor: [2]float64{a[0] / float64(f), a[1] / float64(f)}, ref: ref}
-	t.refDT = media.MaskEDT(ref.Bits, ref.W, ref.H)
+	t.refDT = mediacore.MaskEDT(ref.Bits, ref.W, ref.H)
 	t.area = ref.Count()
 	return t
 }
@@ -701,7 +701,7 @@ func (e *fitEval) fullIoU(values []float64) ([]float64, error) {
 			return nil, err
 		}
 		mask, _ := m.silhouette(cam, w, h)
-		out[i] = media.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
+		out[i] = mediacore.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
 	}
 	return out, nil
 }
@@ -765,7 +765,7 @@ func (e *cadFitEval) fullIoU(values []float64) ([]float64, error) {
 			return nil, err
 		}
 		mask, _ := m.silhouette(cam, w, h)
-		out[i] = media.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
+		out[i] = mediacore.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
 	}
 	return out, nil
 }
@@ -776,7 +776,7 @@ func (e *cadFitEval) splice(values []float64) ([]byte, error) {
 
 // fitCost is how far the model's mask is from the reference's, normalised by the reference's area: every model pixel outside the reference weighs its distance in pixels to the reference, and every reference pixel the model misses its distance to the model, so the cost still falls as a part outside the reference moves toward it, where IoU is flat. A model with no pixels in the view puts every reference pixel at the view's width plus height.
 func fitCost(model []bool, t fitTarget) float64 {
-	dt := media.MaskEDT(model, t.w, t.h)
+	dt := mediacore.MaskEDT(model, t.w, t.h)
 	far := float64(t.w + t.h)
 	sum := 0.0
 	for i, m := range model {

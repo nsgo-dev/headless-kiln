@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -115,7 +115,7 @@ func vbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(outPath, data); err != nil {
+		if err := mediaexr.WriteFile(outPath, data); err != nil {
 			return err
 		}
 		doc.Output, doc.VertexBakeReport = outPath, rep

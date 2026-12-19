@@ -12,7 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -29,7 +30,7 @@ const (
 )
 
 // texvolumeTypes are the noises -type takes, in the order the help lists them.
-var texvolumeTypes = append([]string{texvolumeNubis}, media.VolumeNoiseTypes...)
+var texvolumeTypes = append([]string{texvolumeNubis}, mediatrimsheet.VolumeNoiseTypes...)
 
 // texvolumeFormats are the encodings -format takes, in the order the help lists them.
 var texvolumeFormats = []string{"slices-png", "raw-half", "raw-float"}
@@ -90,7 +91,7 @@ type texvolumeResult struct {
 type texvolumePlan struct {
 	name     string
 	dims     [3]int
-	noises   []media.VolumeNoise
+	noises   []mediatrimsheet.VolumeNoise
 	meanings []string
 	freqs    []int
 }
@@ -140,7 +141,7 @@ func defineTexVolume(a *app, fs *flag.FlagSet) func(args []string) error {
 		if frequency < 1 {
 			return usagef("-frequency must be positive, got %d", frequency)
 		}
-		fixed := kind == texvolumeNubis || kind == media.VolumeCurl
+		fixed := kind == texvolumeNubis || kind == mediatrimsheet.VolumeCurl
 		if channels != 0 && fixed {
 			return usagef("-channels does not apply to -type %s, whose channels are fixed", kind)
 		}
@@ -180,7 +181,7 @@ func defineTexVolume(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			path := filepath.Join(out, tex.File)
-			if err := media.WriteFile(path, data); err != nil {
+			if err := mediaexr.WriteFile(path, data); err != nil {
 				return err
 			}
 			doc.Files = append(doc.Files, path)
@@ -192,7 +193,7 @@ func defineTexVolume(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
-			if err := media.WritePNG(weather, media.CloudWeatherMap(wsize, texvolumeWeatherFreq, octaves, seed)); err != nil {
+			if err := mediaexr.WritePNG(weather, mediatrimsheet.CloudWeatherMap(wsize, texvolumeWeatherFreq, octaves, seed)); err != nil {
 				return err
 			}
 			rel, err := filepath.Abs(weather)
@@ -215,7 +216,7 @@ func defineTexVolume(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.Meta = filepath.Join(out, "volume.json")
-		if err := media.WriteFile(doc.Meta, append(b, '\n')); err != nil {
+		if err := mediaexr.WriteFile(doc.Meta, append(b, '\n')); err != nil {
 			return err
 		}
 		doc.Dir = out
@@ -238,7 +239,7 @@ func texvolumePlans(kind string, dims [3]int, frequency, octaves, channels int, 
 	add := func(name string, d [3]int, types []string, freqs []int, meanings []string) error {
 		p := texvolumePlan{name: name, dims: d, meanings: meanings, freqs: freqs}
 		for c, t := range types {
-			n := media.VolumeNoise{Type: t, Octaves: media.VolumeOctaves(d, freqs[c], octaves), Seed: chSeed(len(plans), c)}
+			n := mediatrimsheet.VolumeNoise{Type: t, Octaves: mediatrimsheet.VolumeOctaves(d, freqs[c], octaves), Seed: chSeed(len(plans), c)}
 			if len(n.Octaves) == 0 {
 				return fmt.Errorf("-frequency is too fine for %s: %d cells across %d voxels leaves less than two voxels a cell (lower -frequency or raise -res)", name, freqs[c], max(d[0], d[1], d[2]))
 			}
@@ -255,11 +256,11 @@ func texvolumePlans(kind string, dims [3]int, frequency, octaves, channels int, 
 		df := max(1, f/4)
 		dd := [3]int{max(4, dims[0]/4), max(4, dims[1]/4), max(4, dims[2]/4)}
 		errs := []error{
-			add("shape", dims, []string{media.VolumePerlinWorley, media.VolumeWorley, media.VolumeWorley, media.VolumeWorley}, []int{f, f, 2 * f, 4 * f},
+			add("shape", dims, []string{mediatrimsheet.VolumePerlinWorley, mediatrimsheet.VolumeWorley, mediatrimsheet.VolumeWorley, mediatrimsheet.VolumeWorley}, []int{f, f, 2 * f, 4 * f},
 				[]string{"base shape: Perlin-Worley, the billowy low-frequency cloud", "Worley fBm, lowest of the three erosion bands", "Worley fBm, middle band", "Worley fBm, highest band"}),
-			add("detail", dd, []string{media.VolumeWorley, media.VolumeWorley, media.VolumeWorley}, []int{df, 2 * df, 4 * df},
+			add("detail", dd, []string{mediatrimsheet.VolumeWorley, mediatrimsheet.VolumeWorley, mediatrimsheet.VolumeWorley}, []int{df, 2 * df, 4 * df},
 				[]string{"Worley fBm edge detail, lowest band", "Worley fBm, middle band", "Worley fBm, highest band"}),
-			add("curl", [3]int{dims[0], dims[1], 1}, []string{media.VolumeCurl}, []int{max(1, f/2)}, nil),
+			add("curl", [3]int{dims[0], dims[1], 1}, []string{mediatrimsheet.VolumeCurl}, []int{max(1, f/2)}, nil),
 		}
 		for _, err := range errs {
 			if err != nil {
@@ -268,7 +269,7 @@ func texvolumePlans(kind string, dims [3]int, frequency, octaves, channels int, 
 		}
 		return plans, nil
 	}
-	if kind == media.VolumeCurl {
+	if kind == mediatrimsheet.VolumeCurl {
 		return plans, add("curl", dims, []string{kind}, []int{frequency}, nil)
 	}
 	types := make([]string, channels)
@@ -284,7 +285,7 @@ func encodeTexvolume(p texvolumePlan, format string) (texvolumeTexture, []byte, 
 	var vals [][]float32
 	var chans []texvolumeChannel
 	names := []string{"r", "g", "b", "a"}
-	curl := len(p.noises) == 1 && p.noises[0].Type == media.VolumeCurl
+	curl := len(p.noises) == 1 && p.noises[0].Type == mediatrimsheet.VolumeCurl
 	for c, n := range p.noises {
 		if err := n.Validate(); err != nil {
 			return texvolumeTexture{}, nil, err
@@ -375,7 +376,7 @@ func encodeTexvolumeRaw(vals [][]float32, half bool) []byte {
 	for i := range vals[0] {
 		for _, ch := range vals {
 			if half {
-				b = binary.LittleEndian.AppendUint16(b, media.Float32ToHalf(ch[i]))
+				b = binary.LittleEndian.AppendUint16(b, mediaexr.Float32ToHalf(ch[i]))
 			} else {
 				b = binary.LittleEndian.AppendUint32(b, math.Float32bits(ch[i]))
 			}

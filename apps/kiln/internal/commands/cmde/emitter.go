@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -147,7 +147,7 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, jsonBytes); err != nil {
+		if err := mediaexr.WriteFile(out, jsonBytes); err != nil {
 			return err
 		}
 
@@ -167,7 +167,7 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(meshOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(meshOut, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(meshOut, glbBytes); err != nil {
 				return err
 			}
 			meshBytes = len(glbBytes)

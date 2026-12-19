@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 const (
@@ -125,7 +125,7 @@ func TestDOFFocusTracksObject(t *testing.T) {
 		if code, _, stderr := runCapture(t, append(base, args...)...); code != ExitOK {
 			t.Fatalf("frames %v: exit %d\n%s", args, code, stderr)
 		}
-		return []*image.RGBA{readPNG(t, filepath.Join(dir, media.FrameName(1))), readPNG(t, filepath.Join(dir, media.FrameName(3)))}
+		return []*image.RGBA{readPNG(t, filepath.Join(dir, mediaexr.FrameName(1))), readPNG(t, filepath.Join(dir, mediaexr.FrameName(3)))}
 	}
 	sharp := frames()
 	tracked := frames("-dof-focus", "crate_box", "-dof-range", "0.5", "-dof-blur", "3")
@@ -253,7 +253,7 @@ func TestDOFTurntable(t *testing.T) {
 		if code, _, stderr := runCapture(t, append(base, args...)...); code != ExitOK {
 			t.Fatalf("turntable %v: exit %d\n%s", args, code, stderr)
 		}
-		return []*image.RGBA{readPNG(t, filepath.Join(dir, media.FrameName(1))), readPNG(t, filepath.Join(dir, media.FrameName(2)))}
+		return []*image.RGBA{readPNG(t, filepath.Join(dir, mediaexr.FrameName(1))), readPNG(t, filepath.Join(dir, mediaexr.FrameName(2)))}
 	}
 	sharp := turntable()
 	args := []string{"-dof-focus", "crate_box", "-dof-range", "0.5", "-dof-blur", "3"}

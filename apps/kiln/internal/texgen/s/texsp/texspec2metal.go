@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var Texspec2metalCommand = &clikit.Command{
@@ -19,11 +19,11 @@ var Texspec2metalCommand = &clikit.Command{
 
 type ts2mResult struct {
 	clikit.Result
-	media.TexSpec2MetalReport
+	mediatexthatch.TexSpec2MetalReport
 }
 
 func ts2mDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexSpec2MetalOptions()
+	defaults := mediatexthatch.DefaultTexSpec2MetalOptions()
 	var (
 		diffPath           string
 		specPath           string
@@ -71,14 +71,14 @@ func ts2mDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-prefix must not contain path separators or '..', got %q", prefix)
 		}
 
-		opts := media.DefaultTexSpec2MetalOptions()
+		opts := mediatexthatch.DefaultTexSpec2MetalOptions()
 		opts.Prefix = prefix
 		opts.DielectricF0 = f0
 		opts.GlossFromSpecAlpha = glossFromSpecAlpha
 		opts.DefaultGloss = defaultGloss
 		opts.PackORM = packORM
 
-		report, err := media.TexSpec2MetalFiles(diffPath, specPath, glossPath, outDir, opts)
+		report, err := mediatexthatch.TexSpec2MetalFiles(diffPath, specPath, glossPath, outDir, opts)
 		if err != nil {
 			return err
 		}

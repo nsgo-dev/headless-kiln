@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexbloomCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexbloomCommand = &clikit.Command{
 
 type tblmResult struct {
 	clikit.Result
-	media.TexBloomReport
+	mediatexpack.TexBloomReport
 }
 
 func tblmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,7 +37,7 @@ func tblmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&mode, "mode", media.TexBloomModeFogGlow, "bloom `mode` (fog-glow, streaks or star)")
+	fs.StringVar(&mode, "mode", mediatexpack.TexBloomModeFogGlow, "bloom `mode` (fog-glow, streaks or star)")
 	fs.Float64Var(&threshold, "threshold", 0.75, "luminance `threshold` above which pixels emit bloom (0..1)")
 	fs.Float64Var(&softKnee, "soft-knee", 0.25, "quadratic soft-knee `width` around threshold (0..1)")
 	fs.Float64Var(&radius, "radius", 8.0, "bloom spread `radius` in pixels (1..128)")
@@ -59,7 +59,7 @@ func tblmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexBloomModeFogGlow, media.TexBloomModeStreaks, media.TexBloomModeStar:
+		case mediatexpack.TexBloomModeFogGlow, mediatexpack.TexBloomModeStreaks, mediatexpack.TexBloomModeStar:
 		default:
 			return clikit.Usagef("-mode must be fog-glow, streaks or star, got %q", mode)
 		}
@@ -82,7 +82,7 @@ func tblmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-streaks must be between 1 and 8, got %d", streaks)
 		}
 
-		opts := media.DefaultTexBloomOptions()
+		opts := mediatexpack.DefaultTexBloomOptions()
 		opts.Mode = modeNorm
 		opts.Threshold = threshold
 		opts.SoftKnee = softKnee
@@ -94,7 +94,7 @@ func tblmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Wrap = wrap
 		opts.BloomOnly = bloomOnly
 
-		report, err := media.ApplyTexBloomFile(args[0], out, opts)
+		report, err := mediatexpack.ApplyTexBloomFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

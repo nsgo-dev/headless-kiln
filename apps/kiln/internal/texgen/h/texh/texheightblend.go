@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexheightblendCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexheightblendCommand = &clikit.Command{
 
 type thblResult struct {
 	clikit.Result
-	media.TexHeightBlendReport
+	mediasprite.TexHeightBlendReport
 }
 
 func thblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -72,7 +72,7 @@ func thblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexHeightBlendOptions()
+		opts := mediasprite.DefaultTexHeightBlendOptions()
 		opts.Factor = factor
 		opts.Contrast = contrast
 		opts.Offset = offset
@@ -82,7 +82,7 @@ func thblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.MaskPath = strings.TrimSpace(maskPath)
 		opts.MaskOut = strings.TrimSpace(maskOutPath)
 
-		report, err := media.TexHeightBlendFile(aPath, bPath, outPath, opts)
+		report, err := mediasprite.TexHeightBlendFile(aPath, bPath, outPath, opts)
 		if err != nil {
 			return err
 		}

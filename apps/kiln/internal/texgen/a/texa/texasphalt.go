@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexasphaltCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexasphaltCommand = &clikit.Command{
 
 type taspResult struct {
 	clikit.Result
-	media.TexAsphaltReport
+	mediatexdelight.TexAsphaltReport
 }
 
 func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,16 +44,16 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale paint-marking and puddle mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexAsphaltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexAsphaltDim, media.MaxTexAsphaltDim))
-	fs.IntVar(&height, "height", media.DefaultTexAsphaltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexAsphaltDim, media.MaxTexAsphaltDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(media.ListTexAsphaltStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexAsphaltMode), "primary output `mode` ("+strings.Join(media.ListTexAsphaltModes(), ", ")+")")
-	fs.Float64Var(&cracks, "cracks", media.DefaultTexAsphaltCracks, fmt.Sprintf("Voronoi fissure road crack `density` (%g..%g)", media.MinTexAsphaltCracks, media.MaxTexAsphaltCracks))
-	fs.Float64Var(&puddles, "puddles", media.DefaultTexAsphaltPuddles, fmt.Sprintf("rain puddle wet `coverage` (%g..%g)", media.MinTexAsphaltPuddles, media.MaxTexAsphaltPuddles))
-	fs.Float64Var(&wear, "wear", media.DefaultTexAsphaltWear, fmt.Sprintf("paint chipping and tire-track wear `intensity` (%g..%g)", media.MinTexAsphaltWear, media.MaxTexAsphaltWear))
-	fs.StringVar(&baseColor, "base-color", media.DefaultTexAsphaltBaseColor, "base asphalt `#RRGGBB` hex color")
-	fs.StringVar(&paintColor, "paint-color", media.DefaultTexAsphaltPaintColor, "road marking paint `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexAsphaltSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexdelight.DefaultTexAsphaltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
+	fs.IntVar(&height, "height", mediatexdelight.DefaultTexAsphaltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
+	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexAsphaltMode), "primary output `mode` ("+strings.Join(mediatexdelight.ListTexAsphaltModes(), ", ")+")")
+	fs.Float64Var(&cracks, "cracks", mediatexdelight.DefaultTexAsphaltCracks, fmt.Sprintf("Voronoi fissure road crack `density` (%g..%g)", mediatexdelight.MinTexAsphaltCracks, mediatexdelight.MaxTexAsphaltCracks))
+	fs.Float64Var(&puddles, "puddles", mediatexdelight.DefaultTexAsphaltPuddles, fmt.Sprintf("rain puddle wet `coverage` (%g..%g)", mediatexdelight.MinTexAsphaltPuddles, mediatexdelight.MaxTexAsphaltPuddles))
+	fs.Float64Var(&wear, "wear", mediatexdelight.DefaultTexAsphaltWear, fmt.Sprintf("paint chipping and tire-track wear `intensity` (%g..%g)", mediatexdelight.MinTexAsphaltWear, mediatexdelight.MaxTexAsphaltWear))
+	fs.StringVar(&baseColor, "base-color", mediatexdelight.DefaultTexAsphaltBaseColor, "base asphalt `#RRGGBB` hex color")
+	fs.StringVar(&paintColor, "paint-color", mediatexdelight.DefaultTexAsphaltPaintColor, "road marking paint `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexAsphaltSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -64,31 +64,31 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texasphalt requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexAsphaltStyle(styleStr)
+		style, err := mediatexdelight.ParseTexAsphaltStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexAsphaltMode(modeStr)
+		mode, err := mediatexdelight.ParseTexAsphaltMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := taspCheckIntRange("width", width, media.MinTexAsphaltDim, media.MaxTexAsphaltDim); err != nil {
+		if err := taspCheckIntRange("width", width, mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim); err != nil {
 			return err
 		}
-		if err := taspCheckIntRange("height", height, media.MinTexAsphaltDim, media.MaxTexAsphaltDim); err != nil {
+		if err := taspCheckIntRange("height", height, mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim); err != nil {
 			return err
 		}
-		if err := taspCheckFloatRange("cracks", cracks, media.MinTexAsphaltCracks, media.MaxTexAsphaltCracks); err != nil {
+		if err := taspCheckFloatRange("cracks", cracks, mediatexdelight.MinTexAsphaltCracks, mediatexdelight.MaxTexAsphaltCracks); err != nil {
 			return err
 		}
-		if err := taspCheckFloatRange("puddles", puddles, media.MinTexAsphaltPuddles, media.MaxTexAsphaltPuddles); err != nil {
+		if err := taspCheckFloatRange("puddles", puddles, mediatexdelight.MinTexAsphaltPuddles, mediatexdelight.MaxTexAsphaltPuddles); err != nil {
 			return err
 		}
-		if err := taspCheckFloatRange("wear", wear, media.MinTexAsphaltWear, media.MaxTexAsphaltWear); err != nil {
+		if err := taspCheckFloatRange("wear", wear, mediatexdelight.MinTexAsphaltWear, mediatexdelight.MaxTexAsphaltWear); err != nil {
 			return err
 		}
 
-		opts := media.TexAsphaltOptions{
+		opts := mediatexdelight.TexAsphaltOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -104,7 +104,7 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexAsphaltFile(out, opts)
+		report, err := mediatexdelight.GenerateTexAsphaltFile(out, opts)
 		if err != nil {
 			return err
 		}

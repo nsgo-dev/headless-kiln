@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var assetgraphCommand = &command{
@@ -91,7 +91,7 @@ func defineAssetgraph(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(dotPath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(dotPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(dotPath, buf.Bytes()); err != nil {
 				return err
 			}
 			doc.DOT = dotPath

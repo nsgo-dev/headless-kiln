@@ -10,8 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // Supported procedural game weather VFX asset types for BuildWeatherFX.
@@ -177,7 +176,7 @@ func BuildWeatherFX(spec WeatherFXSpec) (*Scene, WeatherFXStats, error) {
 		if norm.repeatUV {
 			sampler = defaultRepeatSampler()
 		}
-		baseImg, emissiveImg := media.GenerateWeatherTextures(norm.weatherType, norm.srgb, norm.seed, media.WeatherTextureSize)
+		baseImg, emissiveImg := mediacore.GenerateWeatherTextures(norm.weatherType, norm.srgb, norm.seed, mediacore.WeatherTextureSize)
 		mat.BaseColorTexture = &scenemodel.Texture{
 			Name:    norm.name + "_albedo.png",
 			Image:   baseImg,

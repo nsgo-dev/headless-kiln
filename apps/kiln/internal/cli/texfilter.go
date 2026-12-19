@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var texfilterCommand = &command{
@@ -60,7 +59,7 @@ func defineTexfilter(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(opStr) == "" {
 			return usagef("texfilter needs -op <operation>")
 		}
-		op, err := media.ParseTexFilterOp(opStr)
+		op, err := mediatexfoam.ParseTexFilterOp(opStr)
 		if err != nil {
 			return usagef("-op: %v", err)
 		}
@@ -100,7 +99,7 @@ func defineTexfilter(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexFilterOptions{
+		opts := mediatexfoam.TexFilterOptions{
 			Op:            op,
 			Strength:      strength,
 			StrengthSet:   strengthSet,
@@ -113,7 +112,7 @@ func defineTexfilter(a *app, fs *flag.FlagSet) func(args []string) error {
 			Amount:        amount,
 			AmountSet:     amountSet,
 		}
-		resultImg, err := media.FilterTexture(img, opts)
+		resultImg, err := mediatexfoam.FilterTexture(img, opts)
 		if err != nil {
 			return err
 		}

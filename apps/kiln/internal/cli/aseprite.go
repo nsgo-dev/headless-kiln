@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/aseprite"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -168,7 +168,7 @@ func defineAseprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, append(js, '\n')); err != nil {
+		if err := mediaexr.WriteFile(out, append(js, '\n')); err != nil {
 			return err
 		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
@@ -210,7 +210,7 @@ func asepriteExport(a *app, atlasPath, out, sheet string, asJSON bool) error {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
-	if err := media.WriteFile(out, enc); err != nil {
+	if err := mediaexr.WriteFile(out, enc); err != nil {
 		return err
 	}
 	doc := asepriteExportResult{result: result{Version: jsonVersion, Command: "aseprite"}, Operation: "export", Atlas: atlasPath, Sheet: sheet, Output: out, Bytes: len(enc), Width: f.Width, Height: f.Height, Frames: len(f.Frames)}

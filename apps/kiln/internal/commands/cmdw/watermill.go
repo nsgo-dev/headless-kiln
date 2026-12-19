@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -112,7 +112,7 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 
@@ -130,7 +130,7 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(sceneOut, sceneYAML); err != nil {
+			if err := mediaexr.WriteFile(sceneOut, sceneYAML); err != nil {
 				return err
 			}
 		}

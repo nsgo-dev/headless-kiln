@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // uvcheckerCommand synthesizes Blender-style UV diagnostic test grid and color grid textures.
@@ -20,12 +20,12 @@ var uvcheckerCommand = &command{
 
 type uvcheckerResult struct {
 	result
-	Type     media.UVCheckerType `json:"type"`
-	Size     int                 `json:"size"`
-	Tiles    int                 `json:"tiles"`
-	Subtiles int                 `json:"subtiles"`
-	Labels   bool                `json:"labels"`
-	Output   string              `json:"output"`
+	Type     mediacore.UVCheckerType `json:"type"`
+	Size     int                     `json:"size"`
+	Tiles    int                     `json:"tiles"`
+	Subtiles int                     `json:"subtiles"`
+	Labels   bool                    `json:"labels"`
+	Output   string                  `json:"output"`
 }
 
 func defineUVChecker(a *app, fs *flag.FlagSet) func([]string) error {
@@ -39,14 +39,14 @@ func defineUVChecker(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&gridType, "type", string(media.DefaultUVCheckerType),
-		fmt.Sprintf("UV diagnostic grid `style`: %s", strings.Join(media.UVCheckerTypes(), ", ")))
-	fs.IntVar(&size, "size", media.DefaultUVCheckerSize,
-		fmt.Sprintf("square PNG width and height in `pixels` (%d-%d)", media.MinUVCheckerSize, media.MaxUVCheckerSize))
-	fs.IntVar(&tiles, "tiles", media.DefaultUVCheckerTiles,
-		fmt.Sprintf("macro grid tiles per axis `N` (%d-%d)", media.MinUVCheckerTiles, media.MaxUVCheckerTiles))
-	fs.IntVar(&subtiles, "subtiles", media.DefaultUVCheckerSubtiles,
-		fmt.Sprintf("fine sub-checker divisions per macro tile `N` (%d-%d)", media.MinUVCheckerSubtiles, media.MaxUVCheckerSubtiles))
+	fs.StringVar(&gridType, "type", string(mediacore.DefaultUVCheckerType),
+		fmt.Sprintf("UV diagnostic grid `style`: %s", strings.Join(mediacore.UVCheckerTypes(), ", ")))
+	fs.IntVar(&size, "size", mediacore.DefaultUVCheckerSize,
+		fmt.Sprintf("square PNG width and height in `pixels` (%d-%d)", mediacore.MinUVCheckerSize, mediacore.MaxUVCheckerSize))
+	fs.IntVar(&tiles, "tiles", mediacore.DefaultUVCheckerTiles,
+		fmt.Sprintf("macro grid tiles per axis `N` (%d-%d)", mediacore.MinUVCheckerTiles, mediacore.MaxUVCheckerTiles))
+	fs.IntVar(&subtiles, "subtiles", mediacore.DefaultUVCheckerSubtiles,
+		fmt.Sprintf("fine sub-checker divisions per macro tile `N` (%d-%d)", mediacore.MinUVCheckerSubtiles, mediacore.MaxUVCheckerSubtiles))
 	fs.BoolVar(&labels, "labels", true, "draw crisp alphanumeric tile coordinate labels (A1, B1, ...) in color-grid and uv-grid")
 	fs.StringVar(&out, "o", "", "output `.png` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -61,22 +61,22 @@ func defineUVChecker(a *app, fs *flag.FlagSet) func([]string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".png") {
 			return usagef("-o must end in .png, got %q", out)
 		}
-		if size < media.MinUVCheckerSize || size > media.MaxUVCheckerSize {
-			return usagef("-size must be between %d and %d, got %d", media.MinUVCheckerSize, media.MaxUVCheckerSize, size)
+		if size < mediacore.MinUVCheckerSize || size > mediacore.MaxUVCheckerSize {
+			return usagef("-size must be between %d and %d, got %d", mediacore.MinUVCheckerSize, mediacore.MaxUVCheckerSize, size)
 		}
-		if tiles < media.MinUVCheckerTiles || tiles > media.MaxUVCheckerTiles {
-			return usagef("-tiles must be between %d and %d, got %d", media.MinUVCheckerTiles, media.MaxUVCheckerTiles, tiles)
+		if tiles < mediacore.MinUVCheckerTiles || tiles > mediacore.MaxUVCheckerTiles {
+			return usagef("-tiles must be between %d and %d, got %d", mediacore.MinUVCheckerTiles, mediacore.MaxUVCheckerTiles, tiles)
 		}
-		if subtiles < media.MinUVCheckerSubtiles || subtiles > media.MaxUVCheckerSubtiles {
-			return usagef("-subtiles must be between %d and %d, got %d", media.MinUVCheckerSubtiles, media.MaxUVCheckerSubtiles, subtiles)
+		if subtiles < mediacore.MinUVCheckerSubtiles || subtiles > mediacore.MaxUVCheckerSubtiles {
+			return usagef("-subtiles must be between %d and %d, got %d", mediacore.MinUVCheckerSubtiles, mediacore.MaxUVCheckerSubtiles, subtiles)
 		}
 
-		parsedType, err := media.ParseUVCheckerType(gridType)
+		parsedType, err := mediacore.ParseUVCheckerType(gridType)
 		if err != nil {
 			return usagef("-type: %v", err)
 		}
 
-		res, err := media.GenerateUVChecker(media.UVCheckerOptions{
+		res, err := mediacore.GenerateUVChecker(mediacore.UVCheckerOptions{
 			Type:     parsedType,
 			Size:     size,
 			Tiles:    tiles,

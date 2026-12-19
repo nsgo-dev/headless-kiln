@@ -18,7 +18,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -876,7 +876,7 @@ func writePNGFile(path string, img image.Image) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return media.WritePNG(path, img)
+	return mediaexr.WritePNG(path, img)
 }
 
 // sceneBase is the scene or model file's name without its .yaml (or .yml) and .scene, .cad, .sculpt or .assembly extensions, or a model's .glb, .gltf, .obj or .stl, which names default outputs: pelican.scene.yaml gives pelican, bracket.cad.yaml bracket.

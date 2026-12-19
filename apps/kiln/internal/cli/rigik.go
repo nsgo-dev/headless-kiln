@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -145,7 +145,7 @@ func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, outBytes); err != nil {
+		if err := mediaexr.WriteFile(out, outBytes); err != nil {
 			return fail(err)
 		}
 

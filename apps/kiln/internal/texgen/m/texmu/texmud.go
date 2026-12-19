@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmudCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmudCommand = &clikit.Command{
 
 type tmudResult struct {
 	clikit.Result
-	media.TexMudReport
+	mediatexnormal2height.TexMudReport
 }
 
 func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexMudWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMudDim, media.MaxTexMudDim))
-	fs.IntVar(&height, "height", media.DefaultTexMudHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMudDim, media.MaxTexMudDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexMudMode), "mud terrain synthesis `mode` ("+strings.Join(media.ListTexMudModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexMudPreset), "soil color `preset` ("+strings.Join(media.ListTexMudPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexMudScale, fmt.Sprintf("integer periodic lump or rut `frequency` for seamless tiling (%d..%d)", media.MinTexMudScale, media.MaxTexMudScale))
-	fs.Float64Var(&wetness, "wetness", media.DefaultTexMudWetness, fmt.Sprintf("water puddle flood `level` (%g..%g)", media.MinTexMudWetness, media.MaxTexMudWetness))
-	fs.Float64Var(&pebbles, "pebbles", media.DefaultTexMudPebbles, fmt.Sprintf("embedded stone and grit `density` (%g..%g)", media.MinTexMudPebbles, media.MaxTexMudPebbles))
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMudWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMudHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMudMode), "mud terrain synthesis `mode` ("+strings.Join(mediatexnormal2height.ListTexMudModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMudPreset), "soil color `preset` ("+strings.Join(mediatexnormal2height.ListTexMudPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMudScale, fmt.Sprintf("integer periodic lump or rut `frequency` for seamless tiling (%d..%d)", mediatexnormal2height.MinTexMudScale, mediatexnormal2height.MaxTexMudScale))
+	fs.Float64Var(&wetness, "wetness", mediatexnormal2height.DefaultTexMudWetness, fmt.Sprintf("water puddle flood `level` (%g..%g)", mediatexnormal2height.MinTexMudWetness, mediatexnormal2height.MaxTexMudWetness))
+	fs.Float64Var(&pebbles, "pebbles", mediatexnormal2height.DefaultTexMudPebbles, fmt.Sprintf("embedded stone and grit `density` (%g..%g)", mediatexnormal2height.MinTexMudPebbles, mediatexnormal2height.MaxTexMudPebbles))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (puddle basins flat-dark, mud ridges bright)")
 	fs.BoolVar(&roughnessMap, "roughness-map", false, "output grayscale PBR roughness map (water puddles smooth/dark, dry soil rough/bright)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMudSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMudSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output mud texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,31 +61,31 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-heightmap and -roughness-map are mutually exclusive")
 		}
 
-		mode, err := media.ParseTexMudMode(modeStr)
+		mode, err := mediatexnormal2height.ParseTexMudMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexMudPreset(presetStr)
+		preset, err := mediatexnormal2height.ParseTexMudPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tmudCheckIntRange("width", width, media.MinTexMudDim, media.MaxTexMudDim); err != nil {
+		if err := tmudCheckIntRange("width", width, mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim); err != nil {
 			return err
 		}
-		if err := tmudCheckIntRange("height", height, media.MinTexMudDim, media.MaxTexMudDim); err != nil {
+		if err := tmudCheckIntRange("height", height, mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim); err != nil {
 			return err
 		}
-		if err := tmudCheckIntRange("scale", scale, media.MinTexMudScale, media.MaxTexMudScale); err != nil {
+		if err := tmudCheckIntRange("scale", scale, mediatexnormal2height.MinTexMudScale, mediatexnormal2height.MaxTexMudScale); err != nil {
 			return err
 		}
-		if err := tmudCheckFloatRange("wetness", wetness, media.MinTexMudWetness, media.MaxTexMudWetness); err != nil {
+		if err := tmudCheckFloatRange("wetness", wetness, mediatexnormal2height.MinTexMudWetness, mediatexnormal2height.MaxTexMudWetness); err != nil {
 			return err
 		}
-		if err := tmudCheckFloatRange("pebbles", pebbles, media.MinTexMudPebbles, media.MaxTexMudPebbles); err != nil {
+		if err := tmudCheckFloatRange("pebbles", pebbles, mediatexnormal2height.MinTexMudPebbles, mediatexnormal2height.MaxTexMudPebbles); err != nil {
 			return err
 		}
 
-		opts := media.TexMudOptions{
+		opts := mediatexnormal2height.TexMudOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -100,7 +100,7 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexMudFile(out, opts)
+		report, err := mediatexnormal2height.GenerateTexMudFile(out, opts)
 		if err != nil {
 			return err
 		}

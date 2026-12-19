@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmatcapCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmatcapCommand = &clikit.Command{
 
 type tmcpResult struct {
 	clikit.Result
-	media.TexMatcapReport
+	mediatexnormal2height.TexMatcapReport
 }
 
 func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,16 +38,16 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "out", "", "output MatCap texture PNG `file` (required)")
-	fs.IntVar(&size, "size", media.DefaultTexMatcapSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", media.MinTexMatcapSize, media.MaxTexMatcapSize))
-	fs.StringVar(&presetStr, "preset", media.DefaultTexMatcapPreset, "MatCap shading `preset` ("+strings.Join(media.ListTexMatcapPresets(), ", ")+")")
+	fs.IntVar(&size, "size", mediatexnormal2height.DefaultTexMatcapSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize))
+	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexMatcapPreset, "MatCap shading `preset` ("+strings.Join(mediatexnormal2height.ListTexMatcapPresets(), ", ")+")")
 	fs.StringVar(&baseColor, "base-color", "", "optional `#RRGGBB` base color override")
 	fs.StringVar(&rimColor, "rim-color", "", "optional `#RRGGBB` Fresnel rim color override")
-	fs.Float64Var(&rimStrength, "rim-strength", -1, fmt.Sprintf("Fresnel rim light `strength` (%g..%g, -1 uses preset default)", media.MinTexMatcapRimStrength, media.MaxTexMatcapRimStrength))
-	fs.Float64Var(&roughness, "roughness", -1, fmt.Sprintf("specular surface `roughness` (%g..%g, -1 uses preset default)", media.MinTexMatcapRoughness, media.MaxTexMatcapRoughness))
-	fs.Float64Var(&metallic, "metallic", -1, fmt.Sprintf("metallic reflection `factor` (%g..%g, -1 uses preset default)", media.MinTexMatcapMetallic, media.MaxTexMatcapMetallic))
-	fs.Float64Var(&keyAzimuth, "key-azimuth", media.DefaultTexMatcapKeyAzimuth, "key light horizontal `degrees`")
-	fs.Float64Var(&keyElevation, "key-elevation", media.DefaultTexMatcapKeyElevation, "key light vertical `degrees`")
-	fs.IntVar(&toonSteps, "toon-steps", 0, fmt.Sprintf("cel-shading quantization `bands` (0 = preset default/smooth, %d..%d = quantized)", media.MinTexMatcapToonSteps, media.MaxTexMatcapToonSteps))
+	fs.Float64Var(&rimStrength, "rim-strength", -1, fmt.Sprintf("Fresnel rim light `strength` (%g..%g, -1 uses preset default)", mediatexnormal2height.MinTexMatcapRimStrength, mediatexnormal2height.MaxTexMatcapRimStrength))
+	fs.Float64Var(&roughness, "roughness", -1, fmt.Sprintf("specular surface `roughness` (%g..%g, -1 uses preset default)", mediatexnormal2height.MinTexMatcapRoughness, mediatexnormal2height.MaxTexMatcapRoughness))
+	fs.Float64Var(&metallic, "metallic", -1, fmt.Sprintf("metallic reflection `factor` (%g..%g, -1 uses preset default)", mediatexnormal2height.MinTexMatcapMetallic, mediatexnormal2height.MaxTexMatcapMetallic))
+	fs.Float64Var(&keyAzimuth, "key-azimuth", mediatexnormal2height.DefaultTexMatcapKeyAzimuth, "key light horizontal `degrees`")
+	fs.Float64Var(&keyElevation, "key-elevation", mediatexnormal2height.DefaultTexMatcapKeyElevation, "key light vertical `degrees`")
+	fs.IntVar(&toonSteps, "toon-steps", 0, fmt.Sprintf("cel-shading quantization `bands` (0 = preset default/smooth, %d..%d = quantized)", mediatexnormal2height.MinTexMatcapToonSteps, mediatexnormal2height.MaxTexMatcapToonSteps))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -57,25 +57,25 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texmatcap requires -out <output.png>")
 		}
-		if size < media.MinTexMatcapSize || size > media.MaxTexMatcapSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", media.MinTexMatcapSize, media.MaxTexMatcapSize, size)
+		if size < mediatexnormal2height.MinTexMatcapSize || size > mediatexnormal2height.MaxTexMatcapSize {
+			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize, size)
 		}
-		preset, err := media.ParseTexMatcapPreset(presetStr)
+		preset, err := mediatexnormal2height.ParseTexMatcapPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
 		if rimStrength != -1 {
-			if err := tmcpCheckFloatRange("rim-strength", rimStrength, media.MinTexMatcapRimStrength, media.MaxTexMatcapRimStrength); err != nil {
+			if err := tmcpCheckFloatRange("rim-strength", rimStrength, mediatexnormal2height.MinTexMatcapRimStrength, mediatexnormal2height.MaxTexMatcapRimStrength); err != nil {
 				return err
 			}
 		}
 		if roughness != -1 {
-			if err := tmcpCheckFloatRange("roughness", roughness, media.MinTexMatcapRoughness, media.MaxTexMatcapRoughness); err != nil {
+			if err := tmcpCheckFloatRange("roughness", roughness, mediatexnormal2height.MinTexMatcapRoughness, mediatexnormal2height.MaxTexMatcapRoughness); err != nil {
 				return err
 			}
 		}
 		if metallic != -1 {
-			if err := tmcpCheckFloatRange("metallic", metallic, media.MinTexMatcapMetallic, media.MaxTexMatcapMetallic); err != nil {
+			if err := tmcpCheckFloatRange("metallic", metallic, mediatexnormal2height.MinTexMatcapMetallic, mediatexnormal2height.MaxTexMatcapMetallic); err != nil {
 				return err
 			}
 		}
@@ -85,11 +85,11 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(keyElevation) || math.IsInf(keyElevation, 0) {
 			return clikit.Usagef("-key-elevation must be finite, got %v", keyElevation)
 		}
-		if toonSteps != 0 && (toonSteps < media.MinTexMatcapToonSteps || toonSteps > media.MaxTexMatcapToonSteps) {
-			return clikit.Usagef("-toon-steps must be 0 or between %d and %d, got %d", media.MinTexMatcapToonSteps, media.MaxTexMatcapToonSteps, toonSteps)
+		if toonSteps != 0 && (toonSteps < mediatexnormal2height.MinTexMatcapToonSteps || toonSteps > mediatexnormal2height.MaxTexMatcapToonSteps) {
+			return clikit.Usagef("-toon-steps must be 0 or between %d and %d, got %d", mediatexnormal2height.MinTexMatcapToonSteps, mediatexnormal2height.MaxTexMatcapToonSteps, toonSteps)
 		}
 
-		opts := media.TexMatcapOptions{
+		opts := mediatexnormal2height.TexMatcapOptions{
 			Size:         size,
 			Preset:       preset,
 			BaseColor:    strings.TrimSpace(baseColor),
@@ -102,7 +102,7 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ToonSteps:    toonSteps,
 		}
 
-		report, err := media.TexMatcapFile(out, opts)
+		report, err := mediatexnormal2height.TexMatcapFile(out, opts)
 		if err != nil {
 			return err
 		}

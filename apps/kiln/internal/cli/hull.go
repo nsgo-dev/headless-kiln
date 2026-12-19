@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var hullCommand = &command{
@@ -120,7 +120,7 @@ func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(outPath, glb); err != nil {
+		if err := mediaexr.WriteFile(outPath, glb); err != nil {
 			return err
 		}
 
@@ -133,7 +133,7 @@ func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(manifestPath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(manifestPath, data); err != nil {
+			if err := mediaexr.WriteFile(manifestPath, data); err != nil {
 				return err
 			}
 		}

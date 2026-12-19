@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -192,7 +192,7 @@ func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, res.SceneYAML); err != nil {
+		if err := mediaexr.WriteFile(out, res.SceneYAML); err != nil {
 			return err
 		}
 
@@ -208,7 +208,7 @@ func definePathPlace(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := enc.Encode(res.Manifest); err != nil {
 				return err
 			}
-			if err := media.WriteFile(manifestOut, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(manifestOut, buf.Bytes()); err != nil {
 				return err
 			}
 		}

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexfoliageCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexfoliageCommand = &clikit.Command{
 
 type tflgResult struct {
 	clikit.Result
-	media.TexFoliageReport
+	mediatrimsheet.TexFoliageReport
 }
 
 func tflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,13 +33,13 @@ func tflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFoliageWidth, fmt.Sprintf("output foliage card `width` in pixels (%d..%d)", media.MinTexFoliageDim, media.MaxTexFoliageDim))
-	fs.IntVar(&height, "height", media.DefaultTexFoliageHeight, fmt.Sprintf("output foliage card `height` in pixels (%d..%d)", media.MinTexFoliageDim, media.MaxTexFoliageDim))
-	fs.StringVar(&typeStr, "type", string(media.DefaultTexFoliageType), "foliage card `type` ("+strings.Join(media.ListTexFoliageTypes(), ", ")+")")
-	fs.StringVar(&seasonStr, "season", string(media.DefaultTexFoliageSeason), "seasonal color `palette` ("+strings.Join(media.ListTexFoliageSeasons(), ", ")+")")
-	fs.IntVar(&density, "density", media.DefaultTexFoliageDensity, fmt.Sprintf("number of leaves, blades, or leaflet pairs `N` (%d..%d)", media.MinTexFoliageDensity, media.MaxTexFoliageDensity))
-	fs.BoolVar(&alphaMask, "alpha-mask", media.DefaultTexFoliageAlphaMask, "output opaque grayscale opacity cutout mask (R=G=B=alpha, A=255)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexFoliageSeed, "deterministic RNG `seed`")
+	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexFoliageWidth, fmt.Sprintf("output foliage card `width` in pixels (%d..%d)", mediatrimsheet.MinTexFoliageDim, mediatrimsheet.MaxTexFoliageDim))
+	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexFoliageHeight, fmt.Sprintf("output foliage card `height` in pixels (%d..%d)", mediatrimsheet.MinTexFoliageDim, mediatrimsheet.MaxTexFoliageDim))
+	fs.StringVar(&typeStr, "type", string(mediatrimsheet.DefaultTexFoliageType), "foliage card `type` ("+strings.Join(mediatrimsheet.ListTexFoliageTypes(), ", ")+")")
+	fs.StringVar(&seasonStr, "season", string(mediatrimsheet.DefaultTexFoliageSeason), "seasonal color `palette` ("+strings.Join(mediatrimsheet.ListTexFoliageSeasons(), ", ")+")")
+	fs.IntVar(&density, "density", mediatrimsheet.DefaultTexFoliageDensity, fmt.Sprintf("number of leaves, blades, or leaflet pairs `N` (%d..%d)", mediatrimsheet.MinTexFoliageDensity, mediatrimsheet.MaxTexFoliageDensity))
+	fs.BoolVar(&alphaMask, "alpha-mask", mediatrimsheet.DefaultTexFoliageAlphaMask, "output opaque grayscale opacity cutout mask (R=G=B=alpha, A=255)")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexFoliageSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output foliage card PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -51,25 +51,25 @@ func tflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfoliage requires -o <output.png>")
 		}
 
-		if err := tflgCheckIntRange("width", width, media.MinTexFoliageDim, media.MaxTexFoliageDim); err != nil {
+		if err := tflgCheckIntRange("width", width, mediatrimsheet.MinTexFoliageDim, mediatrimsheet.MaxTexFoliageDim); err != nil {
 			return err
 		}
-		if err := tflgCheckIntRange("height", height, media.MinTexFoliageDim, media.MaxTexFoliageDim); err != nil {
+		if err := tflgCheckIntRange("height", height, mediatrimsheet.MinTexFoliageDim, mediatrimsheet.MaxTexFoliageDim); err != nil {
 			return err
 		}
-		ftype, err := media.ParseTexFoliageType(typeStr)
+		ftype, err := mediatrimsheet.ParseTexFoliageType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
-		season, err := media.ParseTexFoliageSeason(seasonStr)
+		season, err := mediatrimsheet.ParseTexFoliageSeason(seasonStr)
 		if err != nil {
 			return clikit.Usagef("-season: %v", err)
 		}
-		if err := tflgCheckIntRange("density", density, media.MinTexFoliageDensity, media.MaxTexFoliageDensity); err != nil {
+		if err := tflgCheckIntRange("density", density, mediatrimsheet.MinTexFoliageDensity, mediatrimsheet.MaxTexFoliageDensity); err != nil {
 			return err
 		}
 
-		opts := media.TexFoliageOptions{
+		opts := mediatrimsheet.TexFoliageOptions{
 			Width:     width,
 			Height:    height,
 			Type:      ftype,
@@ -79,7 +79,7 @@ func tflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexFoliageFile(out, opts)
+		report, err := mediatrimsheet.GenerateTexFoliageFile(out, opts)
 		if err != nil {
 			return err
 		}

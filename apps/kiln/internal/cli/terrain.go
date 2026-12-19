@@ -10,7 +10,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -89,7 +90,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required unless -export is set)")
 	fs.StringVar(&exportFormat, "export", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(scene.TerrainExportFormats(), ", ")))
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export files")
-	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(media.SplatBiomes(), ", ")))
+	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
 	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
 	fs.BoolVar(&weightMaps, "weightmaps", false, "with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
 	fs.BoolVar(&layerArray, "layer-array", false, "with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers")
@@ -184,7 +185,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 				return err
 			}
 		}
@@ -201,7 +202,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(splatmapOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WritePNG(splatmapOut, res.Splatmap); err != nil {
+			if err := mediaexr.WritePNG(splatmapOut, res.Splatmap); err != nil {
 				return err
 			}
 		}
@@ -209,7 +210,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(heightOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WritePNG(heightOut, res.HeightImage); err != nil {
+			if err := mediaexr.WritePNG(heightOut, res.HeightImage); err != nil {
 				return err
 			}
 		}

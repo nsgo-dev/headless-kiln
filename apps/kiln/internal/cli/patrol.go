@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -127,7 +127,7 @@ func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := enc.Encode(data); err != nil {
 				return fmt.Errorf("encode patrol json: %w", err)
 			}
-			if err := media.WriteFile(outPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(outPath, buf.Bytes()); err != nil {
 				return err
 			}
 		}
@@ -137,7 +137,7 @@ func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := media.WriteFile(debugMeshPath, dbgBytes); err != nil {
+			if err := mediaexr.WriteFile(debugMeshPath, dbgBytes); err != nil {
 				return err
 			}
 		}

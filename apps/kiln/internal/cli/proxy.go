@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var proxyCommand = &command{
@@ -115,7 +115,7 @@ func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := media.WriteFile(outPath, glb); err != nil {
+			if err := mediaexr.WriteFile(outPath, glb); err != nil {
 				return err
 			}
 		}
@@ -126,7 +126,7 @@ func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("encode proxy manifest json: %w", err)
 			}
 			data = append(data, '\n')
-			if err := media.WriteFile(manifestPath, data); err != nil {
+			if err := mediaexr.WriteFile(manifestPath, data); err != nil {
 				return err
 			}
 		}

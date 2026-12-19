@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexroughCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexroughCommand = &clikit.Command{
 
 type trghResult struct {
 	clikit.Result
-	media.TexRoughReport
+	mediatexsandstone.TexRoughReport
 }
 
 func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -82,7 +82,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-gamma must be greater than 0, got %v", gamma)
 		}
 
-		opts := media.DefaultTexRoughOptions()
+		opts := mediatexsandstone.DefaultTexRoughOptions()
 		opts.Min = minRough
 		opts.Max = maxRough
 		opts.InvertLuma = invertLuma
@@ -94,7 +94,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Gloss = gloss
 		opts.Tileable = tile
 
-		report, err := media.SynthesizeTexRoughFile(args[0], out, opts)
+		report, err := mediatexsandstone.SynthesizeTexRoughFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

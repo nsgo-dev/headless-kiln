@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcloudsCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcloudsCommand = &clikit.Command{
 
 type tcldResult struct {
 	clikit.Result
-	media.TexCloudsReport
+	mediaexr.TexCloudsReport
 }
 
 func tcldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func tcldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCloudsWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCloudsDim, media.MaxTexCloudsDim))
-	fs.IntVar(&height, "height", media.DefaultTexCloudsHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCloudsDim, media.MaxTexCloudsDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCloudsMode), "cloud synthesis `mode` ("+strings.Join(media.ListTexCloudsModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexCloudsScale, fmt.Sprintf("base periodic cell `frequency` for seamless tiling (%d..%d)", media.MinTexCloudsScale, media.MaxTexCloudsScale))
-	fs.IntVar(&octaves, "octaves", media.DefaultTexCloudsOctaves, fmt.Sprintf("fBm detail `octaves` (%d..%d)", media.MinTexCloudsOctaves, media.MaxTexCloudsOctaves))
-	fs.Float64Var(&coverage, "coverage", media.DefaultTexCloudsCoverage, fmt.Sprintf("cloud density `coverage` bias (%g..%g)", media.MinTexCloudsCoverage, media.MaxTexCloudsCoverage))
-	fs.Float64Var(&softness, "softness", media.DefaultTexCloudsSoftness, fmt.Sprintf("cloud edge transition `softness` (%g..%g)", media.MinTexCloudsSoftness, media.MaxTexCloudsSoftness))
-	fs.Float64Var(&warp, "warp", media.DefaultTexCloudsWarp, fmt.Sprintf("domain-warp turbulence `strength` (%g..%g)", media.MinTexCloudsWarp, media.MaxTexCloudsWarp))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCloudsWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCloudsHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim))
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCloudsMode), "cloud synthesis `mode` ("+strings.Join(mediaexr.ListTexCloudsModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCloudsScale, fmt.Sprintf("base periodic cell `frequency` for seamless tiling (%d..%d)", mediaexr.MinTexCloudsScale, mediaexr.MaxTexCloudsScale))
+	fs.IntVar(&octaves, "octaves", mediaexr.DefaultTexCloudsOctaves, fmt.Sprintf("fBm detail `octaves` (%d..%d)", mediaexr.MinTexCloudsOctaves, mediaexr.MaxTexCloudsOctaves))
+	fs.Float64Var(&coverage, "coverage", mediaexr.DefaultTexCloudsCoverage, fmt.Sprintf("cloud density `coverage` bias (%g..%g)", mediaexr.MinTexCloudsCoverage, mediaexr.MaxTexCloudsCoverage))
+	fs.Float64Var(&softness, "softness", mediaexr.DefaultTexCloudsSoftness, fmt.Sprintf("cloud edge transition `softness` (%g..%g)", mediaexr.MinTexCloudsSoftness, mediaexr.MaxTexCloudsSoftness))
+	fs.Float64Var(&warp, "warp", mediaexr.DefaultTexCloudsWarp, fmt.Sprintf("domain-warp turbulence `strength` (%g..%g)", mediaexr.MinTexCloudsWarp, mediaexr.MaxTexCloudsWarp))
 	fs.StringVar(&skyColor, "sky", "", "background sky `#RRGGBB` hex color (defaults to mode palette)")
 	fs.StringVar(&cloudColor, "cloud", "", "lit cloud/plasma `#RRGGBB` hex color (defaults to mode palette)")
 	fs.StringVar(&shadowColor, "shadow", "", "cloud underside/secondary `#RRGGBB` hex color (defaults to mode palette)")
 	fs.BoolVar(&alphaMask, "alpha-mask", false, "output transparent-background PNG where cloud density drives alpha")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCloudsSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCloudsSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output clouds texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,33 +64,33 @@ func tcldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texclouds requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexCloudsMode(modeStr)
+		mode, err := mediaexr.ParseTexCloudsMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tcldCheckIntRange("width", width, media.MinTexCloudsDim, media.MaxTexCloudsDim); err != nil {
+		if err := tcldCheckIntRange("width", width, mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim); err != nil {
 			return err
 		}
-		if err := tcldCheckIntRange("height", height, media.MinTexCloudsDim, media.MaxTexCloudsDim); err != nil {
+		if err := tcldCheckIntRange("height", height, mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim); err != nil {
 			return err
 		}
-		if err := tcldCheckIntRange("scale", scale, media.MinTexCloudsScale, media.MaxTexCloudsScale); err != nil {
+		if err := tcldCheckIntRange("scale", scale, mediaexr.MinTexCloudsScale, mediaexr.MaxTexCloudsScale); err != nil {
 			return err
 		}
-		if err := tcldCheckIntRange("octaves", octaves, media.MinTexCloudsOctaves, media.MaxTexCloudsOctaves); err != nil {
+		if err := tcldCheckIntRange("octaves", octaves, mediaexr.MinTexCloudsOctaves, mediaexr.MaxTexCloudsOctaves); err != nil {
 			return err
 		}
-		if err := tcldCheckFloatRange("coverage", coverage, media.MinTexCloudsCoverage, media.MaxTexCloudsCoverage); err != nil {
+		if err := tcldCheckFloatRange("coverage", coverage, mediaexr.MinTexCloudsCoverage, mediaexr.MaxTexCloudsCoverage); err != nil {
 			return err
 		}
-		if err := tcldCheckFloatRange("softness", softness, media.MinTexCloudsSoftness, media.MaxTexCloudsSoftness); err != nil {
+		if err := tcldCheckFloatRange("softness", softness, mediaexr.MinTexCloudsSoftness, mediaexr.MaxTexCloudsSoftness); err != nil {
 			return err
 		}
-		if err := tcldCheckFloatRange("warp", warp, media.MinTexCloudsWarp, media.MaxTexCloudsWarp); err != nil {
+		if err := tcldCheckFloatRange("warp", warp, mediaexr.MinTexCloudsWarp, mediaexr.MaxTexCloudsWarp); err != nil {
 			return err
 		}
 
-		opts := media.TexCloudsOptions{
+		opts := mediaexr.TexCloudsOptions{
 			Width:       width,
 			Height:      height,
 			Mode:        mode,
@@ -107,7 +107,7 @@ func tcldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexCloudsFile(out, opts)
+		report, err := mediaexr.GenerateTexCloudsFile(out, opts)
 		if err != nil {
 			return err
 		}

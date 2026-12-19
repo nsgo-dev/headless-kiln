@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexweatherCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexweatherCommand = &clikit.Command{
 
 type twthResult struct {
 	clikit.Result
-	media.TexWeatherReport
+	mediatrimsheet.TexWeatherReport
 }
 
 func twthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,7 +32,7 @@ func twthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out     string
 		asJSON  bool
 	)
-	fs.StringVar(&modeStr, "mode", string(media.TexWeatherRust), "weathering `mode` (rust, moss, grime, dust or scratches)")
+	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.TexWeatherRust), "weathering `mode` (rust, moss, grime, dust or scratches)")
 	fs.Float64Var(&amount, "amount", 0.5, "weathering `amount` (0..1)")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `scale` (>0)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic noise `seed`")
@@ -47,7 +47,7 @@ func twthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texweather needs -o for the output file")
 		}
-		mode, err := media.ParseTexWeatherMode(modeStr)
+		mode, err := mediatrimsheet.ParseTexWeatherMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -58,14 +58,14 @@ func twthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be greater than 0, got %v", scale)
 		}
 
-		opts := media.DefaultTexWeatherOptions()
+		opts := mediatrimsheet.DefaultTexWeatherOptions()
 		opts.Mode = mode
 		opts.Amount = amount
 		opts.Scale = scale
 		opts.Seed = seed
 		opts.Tileable = tile
 
-		report, err := media.ApplyTexWeatherFile(args[0], out, opts)
+		report, err := mediatrimsheet.ApplyTexWeatherFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

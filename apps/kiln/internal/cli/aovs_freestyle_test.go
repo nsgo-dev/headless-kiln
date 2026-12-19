@@ -3,11 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
@@ -51,7 +51,7 @@ func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
 		t.Fatalf("open exr: %v", err)
 	}
 	defer f.Close()
-	_, _, chans, err := media.DecodeMultiLayerEXR(f)
+	_, _, chans, err := mediaexr.DecodeMultiLayerEXR(f)
 	if err != nil {
 		t.Fatalf("DecodeMultiLayerEXR: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
 		t.Fatalf("open vel exr: %v", err)
 	}
 	defer vf.Close()
-	_, _, vchans, err := media.DecodeMultiLayerEXR(vf)
+	_, _, vchans, err := mediaexr.DecodeMultiLayerEXR(vf)
 	if err != nil {
 		t.Fatalf("DecodeMultiLayerEXR vel: %v", err)
 	}
@@ -211,7 +211,7 @@ func TestRenderCavityFreestyleOnionSkinCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}

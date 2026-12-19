@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var meshcacheCommand = &command{
@@ -165,7 +165,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return fail(err)
 			}
-			if err := media.WriteFile(out, data); err != nil {
+			if err := mediaexr.WriteFile(out, data); err != nil {
 				return fail(err)
 			}
 			doc.File, doc.Bytes, doc.Alembic = out, len(data), &rep
@@ -193,7 +193,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return fail(err)
 			}
-			if err := media.WriteFile(out, data); err != nil {
+			if err := mediaexr.WriteFile(out, data); err != nil {
 				return fail(err)
 			}
 			doc.File, doc.Bytes, doc.Export = out, len(data), &rep
@@ -226,7 +226,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, glb); err != nil {
+		if err := mediaexr.WriteFile(out, glb); err != nil {
 			return fail(err)
 		}
 		doc.File, doc.Bytes, doc.Apply = out, len(glb), &rep

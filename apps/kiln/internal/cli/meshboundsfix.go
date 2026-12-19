@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var meshboundsfixCommand = &command{
@@ -227,7 +227,7 @@ func mbfxRunAnim(a *app, in, outPath, animList string, fps int, pad float64, all
 			return fail(err)
 		}
 	}
-	if err := media.WriteFile(outPath, glb); err != nil {
+	if err := mediaexr.WriteFile(outPath, glb); err != nil {
 		return fail(err)
 	}
 	doc.Output = outPath
@@ -243,7 +243,7 @@ func mbfxRunAnim(a *app, in, outPath, animList string, fps int, pad float64, all
 	}
 	for _, f := range files {
 		p := filepath.Join(outDir, f.Name)
-		if err := media.WriteFile(p, f.Data); err != nil {
+		if err := mediaexr.WriteFile(p, f.Data); err != nil {
 			return fail(err)
 		}
 		doc.Sidecars = append(doc.Sidecars, p)
@@ -276,7 +276,7 @@ func mbfxGodotImport(model, script string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", p, err)
 	}
-	if err := media.WriteFile(p, raw); err != nil {
+	if err := mediaexr.WriteFile(p, raw); err != nil {
 		return "", err
 	}
 	if !strings.Contains(string(raw), fmt.Sprintf("import_script/path=%q", script)) {

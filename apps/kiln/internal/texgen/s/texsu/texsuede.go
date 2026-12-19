@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexsuedeCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexsuedeCommand = &clikit.Command{
 
 type tsudResult struct {
 	clikit.Result
-	media.TexSuedeReport
+	mediatexthatch.TexSuedeReport
 }
 
 func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexSuedeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexSuedeDim, media.MaxTexSuedeDim))
-	fs.IntVar(&height, "height", media.DefaultTexSuedeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexSuedeDim, media.MaxTexSuedeDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexSuedePreset), "suede material `preset` ("+strings.Join(media.ListTexSuedePresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSuedeMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexSuedeModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexSuedeScale, fmt.Sprintf("directional nap cloud and panel repeat `scale` (%g..%g)", media.MinTexSuedeScale, media.MaxTexSuedeScale))
-	fs.Float64Var(&napStrength, "nap-strength", media.DefaultTexSuedeNapStrength, fmt.Sprintf("brushed directional nap cloud `strength` (%g..%g)", media.MinTexSuedeNapStrength, media.MaxTexSuedeNapStrength))
-	fs.Float64Var(&grainScale, "grain-scale", media.DefaultTexSuedeGrainScale, fmt.Sprintf("micro-fiber suede grain frequency `scale` (%g..%g)", media.MinTexSuedeGrainScale, media.MaxTexSuedeGrainScale))
-	fs.Float64Var(&scuffAmount, "scuff-amount", media.DefaultTexSuedeScuffAmount, fmt.Sprintf("scuff streak and burnished wear `amount` (%g..%g)", media.MinTexSuedeScuffAmount, media.MaxTexSuedeScuffAmount))
-	fs.Float64Var(&stitching, "stitching", media.DefaultTexSuedeStitching, fmt.Sprintf("recessed seam and saddle-stitching `intensity` (%g..%g)", media.MinTexSuedeStitching, media.MaxTexSuedeStitching))
-	fs.Int64Var(&seed, "seed", media.DefaultTexSuedeSeed, "deterministic integer `seed` for nap, scuff, and panel variation")
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexSuedeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexSuedeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexSuedePreset), "suede material `preset` ("+strings.Join(mediatexthatch.ListTexSuedePresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexSuedeMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexSuedeModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexSuedeScale, fmt.Sprintf("directional nap cloud and panel repeat `scale` (%g..%g)", mediatexthatch.MinTexSuedeScale, mediatexthatch.MaxTexSuedeScale))
+	fs.Float64Var(&napStrength, "nap-strength", mediatexthatch.DefaultTexSuedeNapStrength, fmt.Sprintf("brushed directional nap cloud `strength` (%g..%g)", mediatexthatch.MinTexSuedeNapStrength, mediatexthatch.MaxTexSuedeNapStrength))
+	fs.Float64Var(&grainScale, "grain-scale", mediatexthatch.DefaultTexSuedeGrainScale, fmt.Sprintf("micro-fiber suede grain frequency `scale` (%g..%g)", mediatexthatch.MinTexSuedeGrainScale, mediatexthatch.MaxTexSuedeGrainScale))
+	fs.Float64Var(&scuffAmount, "scuff-amount", mediatexthatch.DefaultTexSuedeScuffAmount, fmt.Sprintf("scuff streak and burnished wear `amount` (%g..%g)", mediatexthatch.MinTexSuedeScuffAmount, mediatexthatch.MaxTexSuedeScuffAmount))
+	fs.Float64Var(&stitching, "stitching", mediatexthatch.DefaultTexSuedeStitching, fmt.Sprintf("recessed seam and saddle-stitching `intensity` (%g..%g)", mediatexthatch.MinTexSuedeStitching, mediatexthatch.MaxTexSuedeStitching))
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexSuedeSeed, "deterministic integer `seed` for nap, scuff, and panel variation")
 	fs.StringVar(&out, "o", "", "primary output suede PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texsuede requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexSuedePreset(presetStr)
+		preset, err := mediatexthatch.ParseTexSuedePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexSuedeMode(modeStr)
+		mode, err := mediatexthatch.ParseTexSuedeMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tsudCheckIntRange("width", width, media.MinTexSuedeDim, media.MaxTexSuedeDim); err != nil {
+		if err := tsudCheckIntRange("width", width, mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim); err != nil {
 			return err
 		}
-		if err := tsudCheckIntRange("height", height, media.MinTexSuedeDim, media.MaxTexSuedeDim); err != nil {
+		if err := tsudCheckIntRange("height", height, mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim); err != nil {
 			return err
 		}
-		if err := tsudCheckFloatRange("scale", scale, media.MinTexSuedeScale, media.MaxTexSuedeScale); err != nil {
+		if err := tsudCheckFloatRange("scale", scale, mediatexthatch.MinTexSuedeScale, mediatexthatch.MaxTexSuedeScale); err != nil {
 			return err
 		}
-		if err := tsudCheckFloatRange("nap-strength", napStrength, media.MinTexSuedeNapStrength, media.MaxTexSuedeNapStrength); err != nil {
+		if err := tsudCheckFloatRange("nap-strength", napStrength, mediatexthatch.MinTexSuedeNapStrength, mediatexthatch.MaxTexSuedeNapStrength); err != nil {
 			return err
 		}
-		if err := tsudCheckFloatRange("grain-scale", grainScale, media.MinTexSuedeGrainScale, media.MaxTexSuedeGrainScale); err != nil {
+		if err := tsudCheckFloatRange("grain-scale", grainScale, mediatexthatch.MinTexSuedeGrainScale, mediatexthatch.MaxTexSuedeGrainScale); err != nil {
 			return err
 		}
-		if err := tsudCheckFloatRange("scuff-amount", scuffAmount, media.MinTexSuedeScuffAmount, media.MaxTexSuedeScuffAmount); err != nil {
+		if err := tsudCheckFloatRange("scuff-amount", scuffAmount, mediatexthatch.MinTexSuedeScuffAmount, mediatexthatch.MaxTexSuedeScuffAmount); err != nil {
 			return err
 		}
-		if err := tsudCheckFloatRange("stitching", stitching, media.MinTexSuedeStitching, media.MaxTexSuedeStitching); err != nil {
+		if err := tsudCheckFloatRange("stitching", stitching, mediatexthatch.MinTexSuedeStitching, mediatexthatch.MaxTexSuedeStitching); err != nil {
 			return err
 		}
 
-		opts := media.TexSuedeOptions{
+		opts := mediatexthatch.TexSuedeOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateSuedeFiles(out, opts)
+		report, err := mediatexthatch.GenerateSuedeFiles(out, opts)
 		if err != nil {
 			return err
 		}

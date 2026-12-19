@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sound"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var soundbakeCommand = &command{
@@ -171,7 +171,7 @@ func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			err = os.MkdirAll(filepath.Dir(out), 0o755)
 		}
 		if err == nil {
-			err = media.WriteFile(out, res)
+			err = mediaexr.WriteFile(out, res)
 		}
 		if err != nil {
 			doc.Error = err.Error()

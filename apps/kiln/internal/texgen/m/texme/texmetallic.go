@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 var TexmetallicCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexmetallicCommand = &clikit.Command{
 
 type tmetResult struct {
 	clikit.Result
-	media.TexMetallicReport
+	mediacore.TexMetallicReport
 }
 
 func tmetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,7 +39,7 @@ func tmetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&modeStr, "mode", string(media.TexMetallicLumaSat), "synthesis `mode` (luma-sat, edge-wear, painted or threshold)")
+	fs.StringVar(&modeStr, "mode", string(mediacore.TexMetallicLumaSat), "synthesis `mode` (luma-sat, edge-wear, painted or threshold)")
 	fs.Float64Var(&threshold, "threshold", 0.5, "luminance `threshold` for threshold mode (0..1)")
 	fs.Float64Var(&softness, "softness", 0.1, "smoothstep transition `softness` (0..1)")
 	fs.Float64Var(&lumaMin, "luma-min", 0.35, "minimum luminance `floor` for metallic classification (0..1)")
@@ -61,7 +61,7 @@ func tmetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texmetallic needs -o for the output file")
 		}
-		mode, err := media.ParseTexMetallicMode(modeStr)
+		mode, err := mediacore.ParseTexMetallicMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -87,7 +87,7 @@ func tmetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be greater than 0, got %v", scale)
 		}
 
-		opts := media.DefaultTexMetallicOptions()
+		opts := mediacore.DefaultTexMetallicOptions()
 		opts.Mode = mode
 		opts.Threshold = threshold
 		opts.Softness = softness
@@ -101,7 +101,7 @@ func tmetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Tileable = tile
 		opts.Seed = seed
 
-		report, err := media.SynthesizeTexMetallicFile(args[0], out, opts)
+		report, err := mediacore.SynthesizeTexMetallicFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

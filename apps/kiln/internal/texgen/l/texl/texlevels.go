@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexlevelsCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexlevelsCommand = &clikit.Command{
 
 type tlvlResult struct {
 	clikit.Result
-	media.TexLevelsReport
+	mediatexmagic.TexLevelsReport
 }
 
 func tlvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,7 +42,7 @@ func tlvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&outWhite, "out-white", 1.0, "output white point in `[0..1]`")
 	fs.BoolVar(&auto, "auto", false, "compute input black and white points from histogram percentiles")
 	fs.Float64Var(&autoClip, "auto-clip", 0.01, "tail percentile `fraction` clipped on each end with -auto (0..0.25)")
-	fs.StringVar(&channel, "channel", media.TexLevelsChannelRGB, "target `channel` (rgb, r, g, b, a or rgba)")
+	fs.StringVar(&channel, "channel", mediatexmagic.TexLevelsChannelRGB, "target `channel` (rgb, r, g, b, a or rgba)")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -74,12 +74,12 @@ func tlvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tlvlCheckFlagRange("auto-clip", autoClip, 0.0, 0.25); err != nil {
 			return err
 		}
-		ch, err := media.ParseTexLevelsChannel(channel)
+		ch, err := mediatexmagic.ParseTexLevelsChannel(channel)
 		if err != nil {
 			return clikit.Usagef("-channel: %v", err)
 		}
 
-		opts := media.DefaultTexLevelsOptions()
+		opts := mediatexmagic.DefaultTexLevelsOptions()
 		opts.InBlack = inBlack
 		opts.InWhite = inWhite
 		opts.Gamma = gamma
@@ -89,7 +89,7 @@ func tlvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.AutoClip = autoClip
 		opts.Channel = ch
 
-		report, err := media.ApplyTexLevelsFile(args[0], out, opts)
+		report, err := mediatexmagic.ApplyTexLevelsFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

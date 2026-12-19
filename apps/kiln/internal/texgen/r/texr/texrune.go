@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexruneCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexruneCommand = &clikit.Command{
 
 type trunResult struct {
 	clikit.Result
-	media.TexRuneReport
+	mediatexsandstone.TexRuneReport
 }
 
 func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexRuneWidth, fmt.Sprintf("output decal `width` in pixels (%d..%d)", media.MinTexRuneDim, media.MaxTexRuneDim))
-	fs.IntVar(&height, "height", media.DefaultTexRuneHeight, fmt.Sprintf("output decal `height` in pixels (%d..%d)", media.MinTexRuneDim, media.MaxTexRuneDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexRuneStyle), "rune decal `style` ("+strings.Join(media.ListTexRuneStyles(), ", ")+")")
-	fs.IntVar(&points, "points", media.DefaultTexRunePoints, fmt.Sprintf("inscribed star/polygon symmetry `order` (%d..%d)", media.MinTexRunePoints, media.MaxTexRunePoints))
-	fs.Float64Var(&lineWidth, "line-width", media.DefaultTexRuneLineWidth, fmt.Sprintf("primary stroke `thickness` in pixels (%g..%g)", media.MinTexRuneLineWidth, media.MaxTexRuneLineWidth))
-	fs.Float64Var(&glow, "glow", media.DefaultTexRuneGlow, fmt.Sprintf("soft outer emissive glow halo `radius` in pixels (%g..%g)", media.MinTexRuneGlow, media.MaxTexRuneGlow))
-	fs.StringVar(&colorHex, "color", media.DefaultTexRuneColor, "emissive rune `#RRGGBB` hex color (hot white core with tinted glow)")
-	fs.StringVar(&bgHex, "bg", media.DefaultTexRuneBgColor, "background `#RRGGBB` hex color used when -transparent=false")
-	fs.BoolVar(&transparent, "transparent", media.DefaultTexRuneTransparent, "transparent alpha background for floor decals (false renders opaque background for additive blending)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexRuneSeed, "deterministic RNG `seed` for procedural rune glyphs and arc gaps")
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRuneWidth, fmt.Sprintf("output decal `width` in pixels (%d..%d)", mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRuneHeight, fmt.Sprintf("output decal `height` in pixels (%d..%d)", mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim))
+	fs.StringVar(&styleStr, "style", string(mediatexsandstone.DefaultTexRuneStyle), "rune decal `style` ("+strings.Join(mediatexsandstone.ListTexRuneStyles(), ", ")+")")
+	fs.IntVar(&points, "points", mediatexsandstone.DefaultTexRunePoints, fmt.Sprintf("inscribed star/polygon symmetry `order` (%d..%d)", mediatexsandstone.MinTexRunePoints, mediatexsandstone.MaxTexRunePoints))
+	fs.Float64Var(&lineWidth, "line-width", mediatexsandstone.DefaultTexRuneLineWidth, fmt.Sprintf("primary stroke `thickness` in pixels (%g..%g)", mediatexsandstone.MinTexRuneLineWidth, mediatexsandstone.MaxTexRuneLineWidth))
+	fs.Float64Var(&glow, "glow", mediatexsandstone.DefaultTexRuneGlow, fmt.Sprintf("soft outer emissive glow halo `radius` in pixels (%g..%g)", mediatexsandstone.MinTexRuneGlow, mediatexsandstone.MaxTexRuneGlow))
+	fs.StringVar(&colorHex, "color", mediatexsandstone.DefaultTexRuneColor, "emissive rune `#RRGGBB` hex color (hot white core with tinted glow)")
+	fs.StringVar(&bgHex, "bg", mediatexsandstone.DefaultTexRuneBgColor, "background `#RRGGBB` hex color used when -transparent=false")
+	fs.BoolVar(&transparent, "transparent", mediatexsandstone.DefaultTexRuneTransparent, "transparent alpha background for floor decals (false renders opaque background for additive blending)")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRuneSeed, "deterministic RNG `seed` for procedural rune glyphs and arc gaps")
 	fs.StringVar(&out, "o", "", "output rune decal PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,27 +58,27 @@ func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texrune requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexRuneStyle(styleStr)
+		style, err := mediatexsandstone.ParseTexRuneStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := trunCheckIntRange("width", width, media.MinTexRuneDim, media.MaxTexRuneDim); err != nil {
+		if err := trunCheckIntRange("width", width, mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim); err != nil {
 			return err
 		}
-		if err := trunCheckIntRange("height", height, media.MinTexRuneDim, media.MaxTexRuneDim); err != nil {
+		if err := trunCheckIntRange("height", height, mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim); err != nil {
 			return err
 		}
-		if err := trunCheckIntRange("points", points, media.MinTexRunePoints, media.MaxTexRunePoints); err != nil {
+		if err := trunCheckIntRange("points", points, mediatexsandstone.MinTexRunePoints, mediatexsandstone.MaxTexRunePoints); err != nil {
 			return err
 		}
-		if err := trunCheckFloatRange("line-width", lineWidth, media.MinTexRuneLineWidth, media.MaxTexRuneLineWidth); err != nil {
+		if err := trunCheckFloatRange("line-width", lineWidth, mediatexsandstone.MinTexRuneLineWidth, mediatexsandstone.MaxTexRuneLineWidth); err != nil {
 			return err
 		}
-		if err := trunCheckFloatRange("glow", glow, media.MinTexRuneGlow, media.MaxTexRuneGlow); err != nil {
+		if err := trunCheckFloatRange("glow", glow, mediatexsandstone.MinTexRuneGlow, mediatexsandstone.MaxTexRuneGlow); err != nil {
 			return err
 		}
 
-		opts := media.TexRuneOptions{
+		opts := mediatexsandstone.TexRuneOptions{
 			Width:       width,
 			Height:      height,
 			Style:       style,
@@ -91,7 +91,7 @@ func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexRuneFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexRuneFile(out, opts)
 		if err != nil {
 			return err
 		}

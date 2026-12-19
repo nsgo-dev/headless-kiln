@@ -5,12 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"image"
 	"image/color"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // vatGrid holds raw RGBA texel values, row-major and top-down, before they are encoded as PNG or EXR.
@@ -29,8 +28,8 @@ func newVATGrid(w, h int, fill [4]float64) *vatGrid {
 
 func (g *vatGrid) set(x, y int, v [4]float64) { g.pix[y*g.w+x] = v }
 
-func (g *vatGrid) linear() *media.LinearImage {
-	img := media.NewLinearImage(g.w, g.h)
+func (g *vatGrid) linear() *mediaexr.LinearImage {
+	img := mediaexr.NewLinearImage(g.w, g.h)
 	for i, v := range g.pix {
 		img.Pix[4*i], img.Pix[4*i+1], img.Pix[4*i+2], img.Pix[4*i+3] = float32(v[0]), float32(v[1]), float32(v[2]), float32(v[3])
 	}

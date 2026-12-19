@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcircuitryCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcircuitryCommand = &clikit.Command{
 
 type tcrcyResult struct {
 	clikit.Result
-	media.TexCircuitryReport
+	mediaexr.TexCircuitryReport
 }
 
 func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,17 +42,17 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output circuitry texture PNG `file` for -mode (required)")
-	fs.IntVar(&width, "width", media.DefaultTexCircuitryWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCircuitryDim, media.MaxTexCircuitryDim))
-	fs.IntVar(&height, "height", media.DefaultTexCircuitryHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCircuitryDim, media.MaxTexCircuitryDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexCircuitryStyle), "circuitry visual `style` ("+strings.Join(media.ListTexCircuitryStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCircuitryMode), "primary output PBR `mode` ("+strings.Join(media.ListTexCircuitryModes(), ", ")+")")
-	fs.IntVar(&grid, "grid", media.DefaultTexCircuitryGrid, fmt.Sprintf("routing grid cell `count` (%d..%d)", media.MinTexCircuitryGrid, media.MaxTexCircuitryGrid))
-	fs.Float64Var(&density, "density", media.DefaultTexCircuitryDensity, fmt.Sprintf("trace fill `density` (%g..%g)", media.MinTexCircuitryDensity, media.MaxTexCircuitryDensity))
-	fs.IntVar(&chips, "chips", media.DefaultTexCircuitryChips, fmt.Sprintf("number of IC chip `packages` (%d..%d)", media.MinTexCircuitryChips, media.MaxTexCircuitryChips))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCircuitryWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCircuitryHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim))
+	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCircuitryStyle), "circuitry visual `style` ("+strings.Join(mediaexr.ListTexCircuitryStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCircuitryMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexCircuitryModes(), ", ")+")")
+	fs.IntVar(&grid, "grid", mediaexr.DefaultTexCircuitryGrid, fmt.Sprintf("routing grid cell `count` (%d..%d)", mediaexr.MinTexCircuitryGrid, mediaexr.MaxTexCircuitryGrid))
+	fs.Float64Var(&density, "density", mediaexr.DefaultTexCircuitryDensity, fmt.Sprintf("trace fill `density` (%g..%g)", mediaexr.MinTexCircuitryDensity, mediaexr.MaxTexCircuitryDensity))
+	fs.IntVar(&chips, "chips", mediaexr.DefaultTexCircuitryChips, fmt.Sprintf("number of IC chip `packages` (%d..%d)", mediaexr.MinTexCircuitryChips, mediaexr.MaxTexCircuitryChips))
 	fs.StringVar(&bgColor, "bg-color", "", "optional substrate `#RRGGBB` hex color override")
 	fs.StringVar(&traceColor, "trace-color", "", "optional conductive trace `#RRGGBB` hex color override")
 	fs.StringVar(&padColor, "pad-color", "", "optional via pad `#RRGGBB` hex color override")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCircuitrySeed, "deterministic routing and chip layout `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCircuitrySeed, "deterministic routing and chip layout `seed`")
 	fs.StringVar(&outEmissive, "out-emissive", "", "optional companion emissive mask PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion heightmap PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional companion metallic mask PNG `file`")
@@ -65,28 +65,28 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texcircuitry requires -o <output.png>")
 		}
-		if width < media.MinTexCircuitryDim || width > media.MaxTexCircuitryDim {
-			return clikit.Usagef("-width must be between %d and %d, got %d", media.MinTexCircuitryDim, media.MaxTexCircuitryDim, width)
+		if width < mediaexr.MinTexCircuitryDim || width > mediaexr.MaxTexCircuitryDim {
+			return clikit.Usagef("-width must be between %d and %d, got %d", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim, width)
 		}
-		if height < media.MinTexCircuitryDim || height > media.MaxTexCircuitryDim {
-			return clikit.Usagef("-height must be between %d and %d, got %d", media.MinTexCircuitryDim, media.MaxTexCircuitryDim, height)
+		if height < mediaexr.MinTexCircuitryDim || height > mediaexr.MaxTexCircuitryDim {
+			return clikit.Usagef("-height must be between %d and %d, got %d", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim, height)
 		}
-		style, err := media.ParseTexCircuitryStyle(styleStr)
+		style, err := mediaexr.ParseTexCircuitryStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexCircuitryMode(modeStr)
+		mode, err := mediaexr.ParseTexCircuitryMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if grid < media.MinTexCircuitryGrid || grid > media.MaxTexCircuitryGrid {
-			return clikit.Usagef("-grid must be between %d and %d, got %d", media.MinTexCircuitryGrid, media.MaxTexCircuitryGrid, grid)
+		if grid < mediaexr.MinTexCircuitryGrid || grid > mediaexr.MaxTexCircuitryGrid {
+			return clikit.Usagef("-grid must be between %d and %d, got %d", mediaexr.MinTexCircuitryGrid, mediaexr.MaxTexCircuitryGrid, grid)
 		}
-		if math.IsNaN(density) || math.IsInf(density, 0) || density < media.MinTexCircuitryDensity || density > media.MaxTexCircuitryDensity {
-			return clikit.Usagef("-density must be between %g and %g, got %v", media.MinTexCircuitryDensity, media.MaxTexCircuitryDensity, density)
+		if math.IsNaN(density) || math.IsInf(density, 0) || density < mediaexr.MinTexCircuitryDensity || density > mediaexr.MaxTexCircuitryDensity {
+			return clikit.Usagef("-density must be between %g and %g, got %v", mediaexr.MinTexCircuitryDensity, mediaexr.MaxTexCircuitryDensity, density)
 		}
-		if chips < media.MinTexCircuitryChips || chips > media.MaxTexCircuitryChips {
-			return clikit.Usagef("-chips must be between %d and %d, got %d", media.MinTexCircuitryChips, media.MaxTexCircuitryChips, chips)
+		if chips < mediaexr.MinTexCircuitryChips || chips > mediaexr.MaxTexCircuitryChips {
+			return clikit.Usagef("-chips must be between %d and %d, got %d", mediaexr.MinTexCircuitryChips, mediaexr.MaxTexCircuitryChips, chips)
 		}
 		if err := tcrcyCheckHex("bg-color", bgColor); err != nil {
 			return err
@@ -98,7 +98,7 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexCircuitryOptions{
+		opts := mediaexr.TexCircuitryOptions{
 			Width:      width,
 			Height:     height,
 			Style:      style,
@@ -111,14 +111,14 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			PadColor:   strings.TrimSpace(padColor),
 			Seed:       seed,
 		}
-		outs := media.TexCircuitryOutputs{
+		outs := mediaexr.TexCircuitryOutputs{
 			Primary:  strings.TrimSpace(out),
 			Emissive: strings.TrimSpace(outEmissive),
 			Height:   strings.TrimSpace(outHeight),
 			Metallic: strings.TrimSpace(outMetallic),
 		}
 
-		report, err := media.TexCircuitryFiles(outs, opts)
+		report, err := mediaexr.TexCircuitryFiles(outs, opts)
 		if err != nil {
 			return err
 		}

@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/vectorfield"
 )
@@ -252,7 +252,7 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		write := func(name string, data []byte) error {
 			p := filepath.Join(out, name)
-			if err := media.WriteFile(p, data); err != nil {
+			if err := mediaexr.WriteFile(p, data); err != nil {
 				return err
 			}
 			doc.Files = append(doc.Files, p)
@@ -274,7 +274,7 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Preview = filepath.Join(out, "preview.png")
-			if err := media.WritePNG(doc.Preview, img); err != nil {
+			if err := mediaexr.WritePNG(doc.Preview, img); err != nil {
 				return err
 			}
 		}
@@ -283,7 +283,7 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.Meta = filepath.Join(out, "field.json")
-		if err := media.WriteFile(doc.Meta, append(metaBytes, '\n')); err != nil {
+		if err := mediaexr.WriteFile(doc.Meta, append(metaBytes, '\n')); err != nil {
 			return err
 		}
 		doc.Dir, doc.Resolution, doc.Bounds, doc.MaxMagnitude = out, dims, meta.Bounds, meta.MaxMagnitude

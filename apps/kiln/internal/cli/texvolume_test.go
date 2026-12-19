@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image"
 	"image/color"
 	"image/png"
@@ -12,8 +13,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func runTexvolume(t *testing.T, args ...string) texvolumeResult {
@@ -105,7 +104,7 @@ func TestTexvolumeNubis(t *testing.T) {
 		var want [][]float32
 		for i := 0; i < len(tex.Channels); {
 			ch := tex.Channels[i]
-			n := media.VolumeNoise{Type: ch.Noise, Octaves: ch.Octaves, Seed: ch.Seed}
+			n := mediatrimsheet.VolumeNoise{Type: ch.Noise, Octaves: ch.Octaves, Seed: ch.Seed}
 			v := n.Fill(tex.Resolution)
 			want = append(want, v...)
 			i += len(v)
@@ -162,7 +161,7 @@ func TestTexvolumeRawAndChannels(t *testing.T) {
 	if len(data) != 4*2*16*16*8 {
 		t.Fatalf("raw holds %d bytes", len(data))
 	}
-	g := media.VolumeNoise{Type: "worley", Octaves: tex.Channels[1].Octaves, Seed: tex.Channels[1].Seed}.Fill(tex.Resolution)[0]
+	g := mediatrimsheet.VolumeNoise{Type: "worley", Octaves: tex.Channels[1].Octaves, Seed: tex.Channels[1].Seed}.Fill(tex.Resolution)[0]
 	// Voxel 37's second component.
 	if got := math.Float32frombits(binary.LittleEndian.Uint32(data[4*(2*37+1):])); got != g[37] {
 		t.Fatalf("raw voxel 37 G = %v, want %v", got, g[37])

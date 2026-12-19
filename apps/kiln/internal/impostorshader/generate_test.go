@@ -10,18 +10,17 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/nsgo/gpu"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // variants covers every template branch: hemisphere and full sphere, tangent, world and no normals, and with and without depth.
 func variants() []Params {
-	base := Params{Grid: 8, Hemi: true, Center: [3]float64{0.125, 1.5, -0.25}, Radius: 1.75, DepthNear: 4.125, DepthFar: 7.625, HasNormal: true, NormalSpace: media.ImpostorNormalSpaceTangent, HasDepth: true, AlphaCutoff: 0.5}
+	base := Params{Grid: 8, Hemi: true, Center: [3]float64{0.125, 1.5, -0.25}, Radius: 1.75, DepthNear: 4.125, DepthFar: 7.625, HasNormal: true, NormalSpace: mediatexdelight.ImpostorNormalSpaceTangent, HasDepth: true, AlphaCutoff: 0.5}
 	full := base
 	full.Hemi, full.Grid = false, 12
 	world := base
-	world.NormalSpace = media.ImpostorNormalSpaceWorld
+	world.NormalSpace = mediatexdelight.ImpostorNormalSpaceWorld
 	bare := full
 	bare.HasNormal, bare.NormalSpace, bare.HasDepth = false, "", false
 	depthOnly := base

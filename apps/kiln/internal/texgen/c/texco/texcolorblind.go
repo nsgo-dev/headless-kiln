@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexcolorblindCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcolorblindCommand = &clikit.Command{
 
 type tcbdResult struct {
 	clikit.Result
-	media.TexColorBlindReport
+	mediatexpack.TexColorBlindReport
 }
 
 func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,8 +32,8 @@ func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&cvdType, "type", media.TexColorBlindTypeDeuteranopia, "deficiency `type`: protanopia, deuteranopia, tritanopia, or achromatopsia")
-	fs.StringVar(&mode, "mode", media.TexColorBlindModeSimulate, "processing `mode`: simulate (CVD preview) or daltonize (error-redistribution correction)")
+	fs.StringVar(&cvdType, "type", mediatexpack.TexColorBlindTypeDeuteranopia, "deficiency `type`: protanopia, deuteranopia, tritanopia, or achromatopsia")
+	fs.StringVar(&mode, "mode", mediatexpack.TexColorBlindModeSimulate, "processing `mode`: simulate (CVD preview) or daltonize (error-redistribution correction)")
 	fs.Float64Var(&severity, "severity", 1.0, "deficiency or correction `severity` in [0..1]")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -48,11 +48,11 @@ func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcolorblind needs -out for the output PNG file")
 		}
 
-		normType, err := media.ParseTexColorBlindType(cvdType)
+		normType, err := mediatexpack.ParseTexColorBlindType(cvdType)
 		if err != nil {
 			return clikit.Usagef("-type must be protanopia, deuteranopia, tritanopia, or achromatopsia, got %q", cvdType)
 		}
-		normMode, err := media.ParseTexColorBlindMode(mode)
+		normMode, err := mediatexpack.ParseTexColorBlindMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode must be simulate or daltonize, got %q", mode)
 		}
@@ -60,12 +60,12 @@ func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-severity must be between 0 and 1, got %v", severity)
 		}
 
-		opts := media.DefaultTexColorBlindOptions()
+		opts := mediatexpack.DefaultTexColorBlindOptions()
 		opts.Type = normType
 		opts.Mode = normMode
 		opts.Severity = severity
 
-		report, err := media.TexColorBlindFile(inPath, outPath, opts)
+		report, err := mediatexpack.TexColorBlindFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

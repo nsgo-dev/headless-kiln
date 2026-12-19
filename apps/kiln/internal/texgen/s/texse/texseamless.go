@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexseamlessCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexseamlessCommand = &clikit.Command{
 
 type tsmlsResult struct {
 	clikit.Result
-	media.TexSeamlessReport
+	mediatexspecaa.TexSeamlessReport
 }
 
 func tsmlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -68,14 +68,14 @@ func tsmlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-high-pass must be >= 0, got %v", highPass)
 		}
 
-		opts := media.TexSeamlessOptions{
+		opts := mediatexspecaa.TexSeamlessOptions{
 			Mode:       normMode,
 			Feather:    feather,
 			Sharpness:  sharpness,
 			HighPass:   highPass,
 			DoubleSize: doubleSize,
 		}
-		report, err := media.TexSeamlessFile(inPath, outPath, opts)
+		report, err := mediatexspecaa.TexSeamlessFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

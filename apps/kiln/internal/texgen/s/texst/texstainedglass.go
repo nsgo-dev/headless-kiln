@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexstainedglassCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexstainedglassCommand = &clikit.Command{
 
 type tsglResult struct {
 	clikit.Result
-	media.TexStainedGlassReport
+	mediatexthatch.TexStainedGlassReport
 }
 
 func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,16 +40,16 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexStainedGlassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexStainedGlassDim, media.MaxTexStainedGlassDim))
-	fs.IntVar(&height, "height", media.DefaultTexStainedGlassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexStainedGlassDim, media.MaxTexStainedGlassDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexStainedGlassPattern), "stained-glass layout `pattern` ("+strings.Join(media.ListTexStainedGlassPatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexStainedGlassMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexStainedGlassModes(), ", ")+")")
-	fs.StringVar(&paletteStr, "palette", string(media.DefaultTexStainedGlassPalette), "jewel-tone glass color `palette` ("+strings.Join(media.ListTexStainedGlassPalettes(), ", ")+")")
-	fs.IntVar(&petals, "petals", media.DefaultTexStainedGlassPetals, fmt.Sprintf("radial symmetry `petals` for rose and arcane (%d..%d)", media.MinTexStainedGlassPetals, media.MaxTexStainedGlassPetals))
-	fs.IntVar(&scale, "scale", media.DefaultTexStainedGlassScale, fmt.Sprintf("cell grid density `scale` for diamond and mosaic (%d..%d)", media.MinTexStainedGlassScale, media.MaxTexStainedGlassScale))
-	fs.Float64Var(&lead, "lead", media.DefaultTexStainedGlassLead, fmt.Sprintf("lead came line `thickness` (%g..%g)", media.MinTexStainedGlassLead, media.MaxTexStainedGlassLead))
-	fs.StringVar(&leadColor, "lead-color", media.DefaultTexStainedGlassLeadColor, "hex RGB `color` for lead cames (e.g. #1c1e22)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexStainedGlassSeed, "deterministic integer `seed` for pane colors and glass mottle")
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStainedGlassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStainedGlassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexthatch.DefaultTexStainedGlassPattern), "stained-glass layout `pattern` ("+strings.Join(mediatexthatch.ListTexStainedGlassPatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStainedGlassMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexStainedGlassModes(), ", ")+")")
+	fs.StringVar(&paletteStr, "palette", string(mediatexthatch.DefaultTexStainedGlassPalette), "jewel-tone glass color `palette` ("+strings.Join(mediatexthatch.ListTexStainedGlassPalettes(), ", ")+")")
+	fs.IntVar(&petals, "petals", mediatexthatch.DefaultTexStainedGlassPetals, fmt.Sprintf("radial symmetry `petals` for rose and arcane (%d..%d)", mediatexthatch.MinTexStainedGlassPetals, mediatexthatch.MaxTexStainedGlassPetals))
+	fs.IntVar(&scale, "scale", mediatexthatch.DefaultTexStainedGlassScale, fmt.Sprintf("cell grid density `scale` for diamond and mosaic (%d..%d)", mediatexthatch.MinTexStainedGlassScale, mediatexthatch.MaxTexStainedGlassScale))
+	fs.Float64Var(&lead, "lead", mediatexthatch.DefaultTexStainedGlassLead, fmt.Sprintf("lead came line `thickness` (%g..%g)", mediatexthatch.MinTexStainedGlassLead, mediatexthatch.MaxTexStainedGlassLead))
+	fs.StringVar(&leadColor, "lead-color", mediatexthatch.DefaultTexStainedGlassLeadColor, "hex RGB `color` for lead cames (e.g. #1c1e22)")
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexStainedGlassSeed, "deterministic integer `seed` for pane colors and glass mottle")
 	fs.StringVar(&out, "o", "", "output stained-glass PNG `file` (required)")
 	fs.StringVar(&outEmissive, "out-emissive", "", "optional companion backlit emissive PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
@@ -64,38 +64,38 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texstainedglass requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexStainedGlassPattern(patternStr)
+		pattern, err := mediatexthatch.ParseTexStainedGlassPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexStainedGlassMode(modeStr)
+		mode, err := mediatexthatch.ParseTexStainedGlassMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		palette, err := media.ParseTexStainedGlassPalette(paletteStr)
+		palette, err := mediatexthatch.ParseTexStainedGlassPalette(paletteStr)
 		if err != nil {
 			return clikit.Usagef("-palette: %v", err)
 		}
-		if err := tsglCheckIntRange("width", width, media.MinTexStainedGlassDim, media.MaxTexStainedGlassDim); err != nil {
+		if err := tsglCheckIntRange("width", width, mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim); err != nil {
 			return err
 		}
-		if err := tsglCheckIntRange("height", height, media.MinTexStainedGlassDim, media.MaxTexStainedGlassDim); err != nil {
+		if err := tsglCheckIntRange("height", height, mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim); err != nil {
 			return err
 		}
-		if err := tsglCheckIntRange("petals", petals, media.MinTexStainedGlassPetals, media.MaxTexStainedGlassPetals); err != nil {
+		if err := tsglCheckIntRange("petals", petals, mediatexthatch.MinTexStainedGlassPetals, mediatexthatch.MaxTexStainedGlassPetals); err != nil {
 			return err
 		}
-		if err := tsglCheckIntRange("scale", scale, media.MinTexStainedGlassScale, media.MaxTexStainedGlassScale); err != nil {
+		if err := tsglCheckIntRange("scale", scale, mediatexthatch.MinTexStainedGlassScale, mediatexthatch.MaxTexStainedGlassScale); err != nil {
 			return err
 		}
-		if err := tsglCheckFloatRange("lead", lead, media.MinTexStainedGlassLead, media.MaxTexStainedGlassLead); err != nil {
+		if err := tsglCheckFloatRange("lead", lead, mediatexthatch.MinTexStainedGlassLead, mediatexthatch.MaxTexStainedGlassLead); err != nil {
 			return err
 		}
 		if strings.TrimSpace(leadColor) == "" {
 			return clikit.Usagef("-lead-color must be a hex RGB color like #1c1e22")
 		}
 
-		opts := media.TexStainedGlassOptions{
+		opts := mediatexthatch.TexStainedGlassOptions{
 			Width:        width,
 			Height:       height,
 			Pattern:      pattern,
@@ -111,7 +111,7 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexStainedGlassFile(out, opts)
+		report, err := mediatexthatch.GenerateTexStainedGlassFile(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid lead color") {
 				return clikit.Usagef("-lead-color: %v", err)

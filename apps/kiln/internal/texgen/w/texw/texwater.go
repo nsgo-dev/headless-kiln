@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwaterCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexwaterCommand = &clikit.Command{
 
 type twtrResult struct {
 	clikit.Result
-	media.TexWaterReport
+	mediatexwear.TexWaterReport
 }
 
 func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,18 +39,18 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexWaterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexWaterDim, media.MaxTexWaterDim))
-	fs.IntVar(&height, "height", media.DefaultTexWaterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexWaterDim, media.MaxTexWaterDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexWaterMode), "water surface synthesis `mode` ("+strings.Join(media.ListTexWaterModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexWaterScale, fmt.Sprintf("periodic integer wave `frequency` for seamless tiling (%d..%d)", media.MinTexWaterScale, media.MaxTexWaterScale))
-	fs.Float64Var(&phase, "phase", media.DefaultTexWaterPhase, "periodic animation `phase` in [0, 1) where 0 and 1 match identically")
-	fs.Float64Var(&choppiness, "choppiness", media.DefaultTexWaterChoppiness, fmt.Sprintf("wave crest steepness and ridge `sharpness` (%g..%g)", media.MinTexWaterChoppiness, media.MaxTexWaterChoppiness))
-	fs.Float64Var(&foam, "foam", media.DefaultTexWaterFoam, fmt.Sprintf("whitecap and stylized foam `coverage` (%g..%g)", media.MinTexWaterFoam, media.MaxTexWaterFoam))
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexWaterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexWaterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexWaterMode), "water surface synthesis `mode` ("+strings.Join(mediatexwear.ListTexWaterModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexWaterScale, fmt.Sprintf("periodic integer wave `frequency` for seamless tiling (%d..%d)", mediatexwear.MinTexWaterScale, mediatexwear.MaxTexWaterScale))
+	fs.Float64Var(&phase, "phase", mediatexwear.DefaultTexWaterPhase, "periodic animation `phase` in [0, 1) where 0 and 1 match identically")
+	fs.Float64Var(&choppiness, "choppiness", mediatexwear.DefaultTexWaterChoppiness, fmt.Sprintf("wave crest steepness and ridge `sharpness` (%g..%g)", mediatexwear.MinTexWaterChoppiness, mediatexwear.MaxTexWaterChoppiness))
+	fs.Float64Var(&foam, "foam", mediatexwear.DefaultTexWaterFoam, fmt.Sprintf("whitecap and stylized foam `coverage` (%g..%g)", mediatexwear.MinTexWaterFoam, mediatexwear.MaxTexWaterFoam))
 	fs.BoolVar(&normalMap, "normal-map", false, "output tangent-space RGB normal map derived from the periodic wave heightfield")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale wave heightfield instead of shaded albedo")
 	fs.StringVar(&deepColor, "deep-color", "", "optional deep water `#RRGGBB` hex override")
 	fs.StringVar(&shallowColor, "shallow-color", "", "optional shallow water `#RRGGBB` hex override")
-	fs.Int64Var(&seed, "seed", media.DefaultTexWaterSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWaterSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output water texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -65,30 +65,30 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwater cannot use -normal-map and -heightmap together")
 		}
 
-		mode, err := media.ParseTexWaterMode(modeStr)
+		mode, err := mediatexwear.ParseTexWaterMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := twtrCheckIntRange("width", width, media.MinTexWaterDim, media.MaxTexWaterDim); err != nil {
+		if err := twtrCheckIntRange("width", width, mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim); err != nil {
 			return err
 		}
-		if err := twtrCheckIntRange("height", height, media.MinTexWaterDim, media.MaxTexWaterDim); err != nil {
+		if err := twtrCheckIntRange("height", height, mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim); err != nil {
 			return err
 		}
-		if err := twtrCheckIntRange("scale", scale, media.MinTexWaterScale, media.MaxTexWaterScale); err != nil {
+		if err := twtrCheckIntRange("scale", scale, mediatexwear.MinTexWaterScale, mediatexwear.MaxTexWaterScale); err != nil {
 			return err
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
-		if err := twtrCheckFloatRange("choppiness", choppiness, media.MinTexWaterChoppiness, media.MaxTexWaterChoppiness); err != nil {
+		if err := twtrCheckFloatRange("choppiness", choppiness, mediatexwear.MinTexWaterChoppiness, mediatexwear.MaxTexWaterChoppiness); err != nil {
 			return err
 		}
-		if err := twtrCheckFloatRange("foam", foam, media.MinTexWaterFoam, media.MaxTexWaterFoam); err != nil {
+		if err := twtrCheckFloatRange("foam", foam, mediatexwear.MinTexWaterFoam, mediatexwear.MaxTexWaterFoam); err != nil {
 			return err
 		}
 
-		opts := media.TexWaterOptions{
+		opts := mediatexwear.TexWaterOptions{
 			Width:         width,
 			Height:        height,
 			Mode:          mode,
@@ -105,7 +105,7 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:          seed,
 		}
 
-		report, err := media.GenerateTexWaterFile(out, opts)
+		report, err := mediatexwear.GenerateTexWaterFile(out, opts)
 		if err != nil {
 			return err
 		}

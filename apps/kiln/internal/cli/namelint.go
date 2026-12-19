@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var namelintCommand = &command{
@@ -102,7 +102,7 @@ func defineNamelint(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := copyNamelintImages(in, fixed, renames); err != nil {
 					return err
 				}
-				if err := media.WriteFile(in.out, fixed); err != nil {
+				if err := mediaexr.WriteFile(in.out, fixed); err != nil {
 					return err
 				}
 				fr.Output, fr.Renames = in.out, renames
@@ -245,7 +245,7 @@ func copyNamelintImages(in namelintInput, fixed []byte, renames []author.NameRen
 		if err := os.MkdirAll(filepath.Dir(dstPath), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(dstPath, data); err != nil {
+		if err := mediaexr.WriteFile(dstPath, data); err != nil {
 			return err
 		}
 	}

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 func TestTexBakeCLIList(t *testing.T) {
@@ -34,7 +34,7 @@ func TestTexBakeCLIList(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("texbake -list exit %d; stderr:\n%s", code, stderr.String())
 	}
-	for _, name := range media.PBRMaterials() {
+	for _, name := range mediasprite.PBRMaterials() {
 		if !strings.Contains(stdout.String(), name) {
 			t.Fatalf("expected %q in -list output:\n%s", name, stdout.String())
 		}
@@ -42,7 +42,7 @@ func TestTexBakeCLIList(t *testing.T) {
 }
 
 func TestTexBakeCLIAll16Materials(t *testing.T) {
-	for _, mat := range media.PBRMaterials() {
+	for _, mat := range mediasprite.PBRMaterials() {
 		t.Run(mat, func(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), mat)
 			var stdout, stderr bytes.Buffer
@@ -81,7 +81,7 @@ func TestTexBakeCLIAll16Materials(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read material.json: %v", err)
 			}
-			var manifest media.PBRMaterialManifest
+			var manifest mediasprite.PBRMaterialManifest
 			if err := json.Unmarshal(raw, &manifest); err != nil {
 				t.Fatalf("unmarshal material.json: %v", err)
 			}

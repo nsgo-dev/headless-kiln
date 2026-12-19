@@ -3,7 +3,7 @@ package author
 import (
 	"path/filepath"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -89,7 +89,7 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 			return nil, err
 		}
 		p := filepath.Join(dir, m.stem+".mtlx")
-		if err := media.WriteFile(p, data); err != nil {
+		if err := mediaexr.WriteFile(p, data); err != nil {
 			return nil, err
 		}
 		x.written = append(x.written, p)

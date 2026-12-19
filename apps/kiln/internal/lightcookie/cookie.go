@@ -5,11 +5,10 @@ package lightcookie
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"image"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Light kinds a cookie is drawn for.
@@ -207,7 +206,7 @@ func cubeFaces(size int, linear bool, st *stats, f func(dx, dy, dz float64) rgb)
 	if st == nil {
 		st = &stats{}
 	}
-	for _, name := range media.CubeFaceNames() {
+	for _, name := range mediatexdelight.CubeFaceNames() {
 		img := image.NewNRGBA(image.Rect(0, 0, size, size))
 		for j := range size {
 			for i := range size {
@@ -215,7 +214,7 @@ func cubeFaces(size int, linear bool, st *stats, f func(dx, dy, dz float64) rgb)
 				for s := range 4 {
 					u := (float64(i)+0.25+0.5*float64(s&1))*inv*2 - 1
 					w := (float64(j)+0.25+0.5*float64(s>>1))*inv*2 - 1
-					dx, dy, dz := media.CubeFaceDir(name, u, w)
+					dx, dy, dz := mediatexdelight.CubeFaceDir(name, u, w)
 					l := 1 / math.Sqrt(dx*dx+dy*dy+dz*dz)
 					v = v.add(f(dx*l, dy*l, dz*l))
 				}

@@ -3,13 +3,12 @@ package texst
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"image"
 	"image/color"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func tstsWriteTestPNG(t *testing.T, dir, name string, w, h int, fn func(x, y int) color.NRGBA) string {
@@ -21,7 +20,7 @@ func tstsWriteTestPNG(t *testing.T, dir, name string, w, h int, fn func(x, y int
 		}
 	}
 	p := filepath.Join(dir, name)
-	if err := media.WritePNG(p, img); err != nil {
+	if err := mediaexr.WritePNG(p, img); err != nil {
 		t.Fatalf("WritePNG(%s): %v", p, err)
 	}
 	return p

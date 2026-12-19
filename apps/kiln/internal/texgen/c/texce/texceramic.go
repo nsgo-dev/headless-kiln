@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexceramicCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexceramicCommand = &clikit.Command{
 
 type tcrmResult struct {
 	clikit.Result
-	media.TexCeramicReport
+	mediaexr.TexCeramicReport
 }
 
 func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,18 +42,18 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCeramicWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCeramicDim, media.MaxTexCeramicDim))
-	fs.IntVar(&height, "height", media.DefaultTexCeramicHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCeramicDim, media.MaxTexCeramicDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexCeramicStyle), "ceramic tile `style` ("+strings.Join(media.ListTexCeramicStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCeramicMode), "primary PBR output `mode` ("+strings.Join(media.ListTexCeramicModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexCeramicRows, fmt.Sprintf("tile grid `rows` across Y (%d..%d)", media.MinTexCeramicRows, media.MaxTexCeramicRows))
-	fs.IntVar(&cols, "cols", media.DefaultTexCeramicCols, fmt.Sprintf("tile grid `cols` across X (%d..%d)", media.MinTexCeramicCols, media.MaxTexCeramicCols))
-	fs.Float64Var(&grout, "grout", media.DefaultTexCeramicGrout, fmt.Sprintf("grout seam `width` (%g..%g)", media.MinTexCeramicGrout, media.MaxTexCeramicGrout))
-	fs.Float64Var(&wear, "wear", media.DefaultTexCeramicWear, fmt.Sprintf("grout grime and glaze crazing `wear` (%g..%g)", media.MinTexCeramicWear, media.MaxTexCeramicWear))
-	fs.StringVar(&color1, "color1", media.DefaultTexCeramicColor1, "primary glazed ceramic `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexCeramicColor2, "secondary ceramic glaze or motif `#RRGGBB` hex color")
-	fs.StringVar(&groutColor, "grout-color", media.DefaultTexCeramicGroutColor, "recessed grout `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCeramicSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCeramicWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCeramicHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim))
+	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCeramicStyle), "ceramic tile `style` ("+strings.Join(mediaexr.ListTexCeramicStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCeramicMode), "primary PBR output `mode` ("+strings.Join(mediaexr.ListTexCeramicModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediaexr.DefaultTexCeramicRows, fmt.Sprintf("tile grid `rows` across Y (%d..%d)", mediaexr.MinTexCeramicRows, mediaexr.MaxTexCeramicRows))
+	fs.IntVar(&cols, "cols", mediaexr.DefaultTexCeramicCols, fmt.Sprintf("tile grid `cols` across X (%d..%d)", mediaexr.MinTexCeramicCols, mediaexr.MaxTexCeramicCols))
+	fs.Float64Var(&grout, "grout", mediaexr.DefaultTexCeramicGrout, fmt.Sprintf("grout seam `width` (%g..%g)", mediaexr.MinTexCeramicGrout, mediaexr.MaxTexCeramicGrout))
+	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexCeramicWear, fmt.Sprintf("grout grime and glaze crazing `wear` (%g..%g)", mediaexr.MinTexCeramicWear, mediaexr.MaxTexCeramicWear))
+	fs.StringVar(&color1, "color1", mediaexr.DefaultTexCeramicColor1, "primary glazed ceramic `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediaexr.DefaultTexCeramicColor2, "secondary ceramic glaze or motif `#RRGGBB` hex color")
+	fs.StringVar(&groutColor, "grout-color", mediaexr.DefaultTexCeramicGroutColor, "recessed grout `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCeramicSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
@@ -68,34 +68,34 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texceramic requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexCeramicStyle(styleStr)
+		style, err := mediaexr.ParseTexCeramicStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexCeramicMode(modeStr)
+		mode, err := mediaexr.ParseTexCeramicMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tcrmCheckIntRange("width", width, media.MinTexCeramicDim, media.MaxTexCeramicDim); err != nil {
+		if err := tcrmCheckIntRange("width", width, mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim); err != nil {
 			return err
 		}
-		if err := tcrmCheckIntRange("height", height, media.MinTexCeramicDim, media.MaxTexCeramicDim); err != nil {
+		if err := tcrmCheckIntRange("height", height, mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim); err != nil {
 			return err
 		}
-		if err := tcrmCheckIntRange("rows", rows, media.MinTexCeramicRows, media.MaxTexCeramicRows); err != nil {
+		if err := tcrmCheckIntRange("rows", rows, mediaexr.MinTexCeramicRows, mediaexr.MaxTexCeramicRows); err != nil {
 			return err
 		}
-		if err := tcrmCheckIntRange("cols", cols, media.MinTexCeramicCols, media.MaxTexCeramicCols); err != nil {
+		if err := tcrmCheckIntRange("cols", cols, mediaexr.MinTexCeramicCols, mediaexr.MaxTexCeramicCols); err != nil {
 			return err
 		}
-		if err := tcrmCheckFloatRange("grout", grout, media.MinTexCeramicGrout, media.MaxTexCeramicGrout); err != nil {
+		if err := tcrmCheckFloatRange("grout", grout, mediaexr.MinTexCeramicGrout, mediaexr.MaxTexCeramicGrout); err != nil {
 			return err
 		}
-		if err := tcrmCheckFloatRange("wear", wear, media.MinTexCeramicWear, media.MaxTexCeramicWear); err != nil {
+		if err := tcrmCheckFloatRange("wear", wear, mediaexr.MinTexCeramicWear, mediaexr.MaxTexCeramicWear); err != nil {
 			return err
 		}
 
-		opts := media.TexCeramicOptions{
+		opts := mediaexr.TexCeramicOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -113,7 +113,7 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexCeramicFiles(out, opts)
+		report, err := mediaexr.GenerateTexCeramicFiles(out, opts)
 		if err != nil {
 			return err
 		}

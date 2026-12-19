@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexembossCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexembossCommand = &clikit.Command{
 
 type tembResult struct {
 	clikit.Result
-	media.TexEmbossReport
+	mediatexfoam.TexEmbossReport
 }
 
 func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,7 +42,7 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&strength, "strength", 2.0, "relief normal gradient `strength` multiplier (>0)")
 	fs.Float64Var(&ambient, "ambient", 0.35, "ambient fill light `level` (0..1)")
 	fs.Float64Var(&specular, "specular", 0.0, "Blinn-Phong specular highlight `intensity` (0..1)")
-	fs.StringVar(&blend, "blend", media.TexEmbossBlendReplace, "relief blend `mode`: replace (shaded relief), overlay (albedo relief pop), or multiply")
+	fs.StringVar(&blend, "blend", mediatexfoam.TexEmbossBlendReplace, "relief blend `mode`: replace (shaded relief), overlay (albedo relief pop), or multiply")
 	fs.StringVar(&lightColor, "light-color", "#ffffff", "highlight tint `#RRGGBB` or `#RGB` hex color")
 	fs.StringVar(&shadowColor, "shadow-color", "#000000", "shadow tint `#RRGGBB` or `#RGB` hex color")
 	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for seamless tileable textures")
@@ -74,10 +74,10 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		blendMode := strings.ToLower(strings.TrimSpace(blend))
 		switch blendMode {
-		case media.TexEmbossBlendReplace, media.TexEmbossBlendOverlay, media.TexEmbossBlendMultiply:
+		case mediatexfoam.TexEmbossBlendReplace, mediatexfoam.TexEmbossBlendOverlay, mediatexfoam.TexEmbossBlendMultiply:
 		default:
 			return clikit.Usagef("-blend must be %q, %q, or %q, got %q",
-				media.TexEmbossBlendReplace, media.TexEmbossBlendOverlay, media.TexEmbossBlendMultiply, blend)
+				mediatexfoam.TexEmbossBlendReplace, mediatexfoam.TexEmbossBlendOverlay, mediatexfoam.TexEmbossBlendMultiply, blend)
 		}
 
 		if err := tembValidateHexColor("light-color", lightColor); err != nil {
@@ -87,7 +87,7 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexEmbossOptions()
+		opts := mediatexfoam.DefaultTexEmbossOptions()
 		opts.Angle = angle
 		opts.Elevation = elevation
 		opts.Strength = strength
@@ -98,7 +98,7 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.ShadowColor = shadowColor
 		opts.Tileable = tile
 
-		report, err := media.EmbossTexFile(args[0], out, opts)
+		report, err := mediatexfoam.EmbossTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

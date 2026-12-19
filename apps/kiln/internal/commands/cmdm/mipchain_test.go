@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func TestMipChainCLIJSONAndStrip(t *testing.T) {
@@ -33,7 +33,7 @@ func TestMipChainCLIJSONAndStrip(t *testing.T) {
 			src.SetNRGBA(x, y, color.NRGBA{R: 50, G: 180, B: 60, A: a})
 		}
 	}
-	if err := media.WritePNG(inPath, src); err != nil {
+	if err := mediaexr.WritePNG(inPath, src); err != nil {
 		t.Fatalf("WritePNG: %v", err)
 	}
 
@@ -99,7 +99,7 @@ func TestMipChainCLIHumanOutput(t *testing.T) {
 			src.SetNRGBA(x, y, color.NRGBA{R: 128, G: 128, B: 255, A: 255})
 		}
 	}
-	if err := media.WritePNG(inPath, src); err != nil {
+	if err := mediaexr.WritePNG(inPath, src); err != nil {
 		t.Fatalf("WritePNG: %v", err)
 	}
 

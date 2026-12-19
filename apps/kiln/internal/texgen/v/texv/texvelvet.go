@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexvelvetCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexvelvetCommand = &clikit.Command{
 
 type tvlvResult struct {
 	clikit.Result
-	media.TexVelvetReport
+	mediatexwear.TexVelvetReport
 }
 
 func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexVelvetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexVelvetDim, media.MaxTexVelvetDim))
-	fs.IntVar(&height, "height", media.DefaultTexVelvetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexVelvetDim, media.MaxTexVelvetDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexVelvetPreset), "velvet fabric `preset` ("+strings.Join(media.ListTexVelvetPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexVelvetMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexVelvetModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexVelvetScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", media.MinTexVelvetScale, media.MaxTexVelvetScale))
-	fs.Float64Var(&pileStrength, "pile-strength", media.DefaultTexVelvetPileStrength, fmt.Sprintf("velvet pile depth and micro-fuzz `strength` (%g..%g)", media.MinTexVelvetPileStrength, media.MaxTexVelvetPileStrength))
-	fs.Float64Var(&sheen, "sheen", media.DefaultTexVelvetSheen, fmt.Sprintf("grazing anisotropic velvet `sheen` intensity (%g..%g)", media.MinTexVelvetSheen, media.MaxTexVelvetSheen))
-	fs.Float64Var(&crushAmount, "crush-amount", media.DefaultTexVelvetCrushAmount, fmt.Sprintf("swirling crushed nap patch `amount` (%g..%g)", media.MinTexVelvetCrushAmount, media.MaxTexVelvetCrushAmount))
-	fs.IntVar(&tuftCount, "tuft-count", media.DefaultTexVelvetTuftCount, fmt.Sprintf("diamond tuft button grid repeat `count` (%d..%d)", media.MinTexVelvetTuftCount, media.MaxTexVelvetTuftCount))
-	fs.Int64Var(&seed, "seed", media.DefaultTexVelvetSeed, "deterministic integer `seed` for nap and fiber variation")
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexVelvetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexVelvetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexwear.DefaultTexVelvetPreset), "velvet fabric `preset` ("+strings.Join(mediatexwear.ListTexVelvetPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexVelvetMode), "primary output PBR channel `mode` ("+strings.Join(mediatexwear.ListTexVelvetModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexwear.DefaultTexVelvetScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexwear.MinTexVelvetScale, mediatexwear.MaxTexVelvetScale))
+	fs.Float64Var(&pileStrength, "pile-strength", mediatexwear.DefaultTexVelvetPileStrength, fmt.Sprintf("velvet pile depth and micro-fuzz `strength` (%g..%g)", mediatexwear.MinTexVelvetPileStrength, mediatexwear.MaxTexVelvetPileStrength))
+	fs.Float64Var(&sheen, "sheen", mediatexwear.DefaultTexVelvetSheen, fmt.Sprintf("grazing anisotropic velvet `sheen` intensity (%g..%g)", mediatexwear.MinTexVelvetSheen, mediatexwear.MaxTexVelvetSheen))
+	fs.Float64Var(&crushAmount, "crush-amount", mediatexwear.DefaultTexVelvetCrushAmount, fmt.Sprintf("swirling crushed nap patch `amount` (%g..%g)", mediatexwear.MinTexVelvetCrushAmount, mediatexwear.MaxTexVelvetCrushAmount))
+	fs.IntVar(&tuftCount, "tuft-count", mediatexwear.DefaultTexVelvetTuftCount, fmt.Sprintf("diamond tuft button grid repeat `count` (%d..%d)", mediatexwear.MinTexVelvetTuftCount, mediatexwear.MaxTexVelvetTuftCount))
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexVelvetSeed, "deterministic integer `seed` for nap and fiber variation")
 	fs.StringVar(&out, "o", "", "output primary velvet PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
@@ -66,37 +66,37 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texvelvet requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexVelvetPreset(presetStr)
+		preset, err := mediatexwear.ParseTexVelvetPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexVelvetMode(modeStr)
+		mode, err := mediatexwear.ParseTexVelvetMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tvlvCheckIntRange("width", width, media.MinTexVelvetDim, media.MaxTexVelvetDim); err != nil {
+		if err := tvlvCheckIntRange("width", width, mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim); err != nil {
 			return err
 		}
-		if err := tvlvCheckIntRange("height", height, media.MinTexVelvetDim, media.MaxTexVelvetDim); err != nil {
+		if err := tvlvCheckIntRange("height", height, mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim); err != nil {
 			return err
 		}
-		if err := tvlvCheckFloatRange("scale", scale, media.MinTexVelvetScale, media.MaxTexVelvetScale); err != nil {
+		if err := tvlvCheckFloatRange("scale", scale, mediatexwear.MinTexVelvetScale, mediatexwear.MaxTexVelvetScale); err != nil {
 			return err
 		}
-		if err := tvlvCheckFloatRange("pile-strength", pileStrength, media.MinTexVelvetPileStrength, media.MaxTexVelvetPileStrength); err != nil {
+		if err := tvlvCheckFloatRange("pile-strength", pileStrength, mediatexwear.MinTexVelvetPileStrength, mediatexwear.MaxTexVelvetPileStrength); err != nil {
 			return err
 		}
-		if err := tvlvCheckFloatRange("sheen", sheen, media.MinTexVelvetSheen, media.MaxTexVelvetSheen); err != nil {
+		if err := tvlvCheckFloatRange("sheen", sheen, mediatexwear.MinTexVelvetSheen, mediatexwear.MaxTexVelvetSheen); err != nil {
 			return err
 		}
-		if err := tvlvCheckFloatRange("crush-amount", crushAmount, media.MinTexVelvetCrushAmount, media.MaxTexVelvetCrushAmount); err != nil {
+		if err := tvlvCheckFloatRange("crush-amount", crushAmount, mediatexwear.MinTexVelvetCrushAmount, mediatexwear.MaxTexVelvetCrushAmount); err != nil {
 			return err
 		}
-		if err := tvlvCheckIntRange("tuft-count", tuftCount, media.MinTexVelvetTuftCount, media.MaxTexVelvetTuftCount); err != nil {
+		if err := tvlvCheckIntRange("tuft-count", tuftCount, mediatexwear.MinTexVelvetTuftCount, mediatexwear.MaxTexVelvetTuftCount); err != nil {
 			return err
 		}
 
-		opts := media.TexVelvetOptions{
+		opts := mediatexwear.TexVelvetOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateVelvetFile(out, opts)
+		report, err := mediatexwear.GenerateVelvetFile(out, opts)
 		if err != nil {
 			return err
 		}

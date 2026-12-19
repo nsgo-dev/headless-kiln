@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -606,7 +606,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
-		if err := media.WriteFile(out, data); err != nil {
+		if err := mediaexr.WriteFile(out, data); err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
@@ -618,7 +618,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			data, err := anim3d.EncodeBoneMap(rigBoneMap(template, doc.Bones))
 			if err == nil {
-				err = media.WriteFile(mapOut, data)
+				err = mediaexr.WriteFile(mapOut, data)
 			}
 			if err != nil {
 				doc.Error = err.Error()

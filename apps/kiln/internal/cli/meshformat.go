@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -233,7 +233,7 @@ func writeMeshFiles(out string, files []scene.MeshFile) ([]string, error) {
 	var paths []string
 	for _, f := range files {
 		p := filepath.Join(filepath.Dir(out), f.Name)
-		if err := media.WriteFile(p, f.Data); err != nil {
+		if err := mediaexr.WriteFile(p, f.Data); err != nil {
 			return nil, err
 		}
 		paths = append(paths, p)

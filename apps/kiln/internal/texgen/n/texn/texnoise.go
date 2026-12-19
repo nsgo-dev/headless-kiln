@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexnoiseCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexnoiseCommand = &clikit.Command{
 
 type tnoiResult struct {
 	clikit.Result
-	media.TexNoiseReport
+	mediasprite.TexNoiseReport
 }
 
 func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,18 +39,18 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&typeStr, "type", string(media.DefaultTexNoiseType), "noise `type` (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings)")
-	fs.IntVar(&width, "width", media.DefaultTexNoiseWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", media.MinTexNoiseDim, media.MaxTexNoiseDim))
-	fs.IntVar(&height, "height", media.DefaultTexNoiseHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", media.MinTexNoiseDim, media.MaxTexNoiseDim))
-	fs.IntVar(&scale, "scale", media.DefaultTexNoiseScale, fmt.Sprintf("integer periodic cell `frequency` (%d..%d)", media.MinTexNoiseScale, media.MaxTexNoiseScale))
-	fs.IntVar(&octaves, "octaves", media.DefaultTexNoiseOctaves, fmt.Sprintf("fractal `octaves` (%d..%d)", media.MinTexNoiseOctaves, media.MaxTexNoiseOctaves))
-	fs.IntVar(&lacunarity, "lacunarity", media.DefaultTexNoiseLacunarity, fmt.Sprintf("integer frequency `multiplier` per octave (%d..%d)", media.MinTexNoiseLacunarity, media.MaxTexNoiseLacunarity))
-	fs.Float64Var(&gain, "gain", media.DefaultTexNoiseGain, fmt.Sprintf("amplitude `persistence` per octave (%g..%g)", media.MinTexNoiseGain, media.MaxTexNoiseGain))
-	fs.Float64Var(&contrast, "contrast", media.DefaultTexNoiseContrast, fmt.Sprintf("contrast `multiplier` around 0.5 (%g..%g)", media.MinTexNoiseContrast, media.MaxTexNoiseContrast))
+	fs.StringVar(&typeStr, "type", string(mediasprite.DefaultTexNoiseType), "noise `type` (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings)")
+	fs.IntVar(&width, "width", mediasprite.DefaultTexNoiseWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim))
+	fs.IntVar(&height, "height", mediasprite.DefaultTexNoiseHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim))
+	fs.IntVar(&scale, "scale", mediasprite.DefaultTexNoiseScale, fmt.Sprintf("integer periodic cell `frequency` (%d..%d)", mediasprite.MinTexNoiseScale, mediasprite.MaxTexNoiseScale))
+	fs.IntVar(&octaves, "octaves", mediasprite.DefaultTexNoiseOctaves, fmt.Sprintf("fractal `octaves` (%d..%d)", mediasprite.MinTexNoiseOctaves, mediasprite.MaxTexNoiseOctaves))
+	fs.IntVar(&lacunarity, "lacunarity", mediasprite.DefaultTexNoiseLacunarity, fmt.Sprintf("integer frequency `multiplier` per octave (%d..%d)", mediasprite.MinTexNoiseLacunarity, mediasprite.MaxTexNoiseLacunarity))
+	fs.Float64Var(&gain, "gain", mediasprite.DefaultTexNoiseGain, fmt.Sprintf("amplitude `persistence` per octave (%g..%g)", mediasprite.MinTexNoiseGain, mediasprite.MaxTexNoiseGain))
+	fs.Float64Var(&contrast, "contrast", mediasprite.DefaultTexNoiseContrast, fmt.Sprintf("contrast `multiplier` around 0.5 (%g..%g)", mediasprite.MinTexNoiseContrast, mediasprite.MaxTexNoiseContrast))
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - x)")
-	fs.StringVar(&colorA, "color-a", media.DefaultTexNoiseColorA, "low-value hex `color` (#RRGGBB)")
-	fs.StringVar(&colorB, "color-b", media.DefaultTexNoiseColorB, "high-value hex `color` (#RRGGBB)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexNoiseSeed, "deterministic RNG `seed`")
+	fs.StringVar(&colorA, "color-a", mediasprite.DefaultTexNoiseColorA, "low-value hex `color` (#RRGGBB)")
+	fs.StringVar(&colorB, "color-b", mediasprite.DefaultTexNoiseColorB, "high-value hex `color` (#RRGGBB)")
+	fs.Int64Var(&seed, "seed", mediasprite.DefaultTexNoiseSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,29 +61,29 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texnoise needs -o <output-png>")
 		}
-		noiseType, err := media.ParseTexNoiseType(typeStr)
+		noiseType, err := mediasprite.ParseTexNoiseType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
-		if err := tnoiCheckIntRange("width", width, media.MinTexNoiseDim, media.MaxTexNoiseDim); err != nil {
+		if err := tnoiCheckIntRange("width", width, mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim); err != nil {
 			return err
 		}
-		if err := tnoiCheckIntRange("height", height, media.MinTexNoiseDim, media.MaxTexNoiseDim); err != nil {
+		if err := tnoiCheckIntRange("height", height, mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim); err != nil {
 			return err
 		}
-		if err := tnoiCheckIntRange("scale", scale, media.MinTexNoiseScale, media.MaxTexNoiseScale); err != nil {
+		if err := tnoiCheckIntRange("scale", scale, mediasprite.MinTexNoiseScale, mediasprite.MaxTexNoiseScale); err != nil {
 			return err
 		}
-		if err := tnoiCheckIntRange("octaves", octaves, media.MinTexNoiseOctaves, media.MaxTexNoiseOctaves); err != nil {
+		if err := tnoiCheckIntRange("octaves", octaves, mediasprite.MinTexNoiseOctaves, mediasprite.MaxTexNoiseOctaves); err != nil {
 			return err
 		}
-		if err := tnoiCheckIntRange("lacunarity", lacunarity, media.MinTexNoiseLacunarity, media.MaxTexNoiseLacunarity); err != nil {
+		if err := tnoiCheckIntRange("lacunarity", lacunarity, mediasprite.MinTexNoiseLacunarity, mediasprite.MaxTexNoiseLacunarity); err != nil {
 			return err
 		}
-		if err := tnoiCheckFloatRange("gain", gain, media.MinTexNoiseGain, media.MaxTexNoiseGain); err != nil {
+		if err := tnoiCheckFloatRange("gain", gain, mediasprite.MinTexNoiseGain, mediasprite.MaxTexNoiseGain); err != nil {
 			return err
 		}
-		if err := tnoiCheckFloatRange("contrast", contrast, media.MinTexNoiseContrast, media.MaxTexNoiseContrast); err != nil {
+		if err := tnoiCheckFloatRange("contrast", contrast, mediasprite.MinTexNoiseContrast, mediasprite.MaxTexNoiseContrast); err != nil {
 			return err
 		}
 		if err := tnoiCheckHex("color-a", colorA); err != nil {
@@ -93,7 +93,7 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexNoiseOptions{
+		opts := mediasprite.TexNoiseOptions{
 			Type:       noiseType,
 			Width:      width,
 			Height:     height,
@@ -108,7 +108,7 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexNoiseFile(out, opts)
+		report, err := mediasprite.GenerateTexNoiseFile(out, opts)
 		if err != nil {
 			return err
 		}

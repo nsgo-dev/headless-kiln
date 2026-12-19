@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -242,8 +242,8 @@ func TestFitUsage(t *testing.T) {
 
 func TestFitCost(t *testing.T) {
 	// A 4x1 reference covering pixels 0 and 1; the model covers 1 and 3. Pixel 3 lies 2 px from the reference, and the missed pixel 0 lies 1 px from the model.
-	ref := media.Mask{W: 4, H: 1, Bits: []bool{true, true, false, false}}
-	tg := fitTarget{w: 4, h: 1, ref: ref, refDT: media.MaskEDT(ref.Bits, 4, 1), area: 2}
+	ref := mediacore.Mask{W: 4, H: 1, Bits: []bool{true, true, false, false}}
+	tg := fitTarget{w: 4, h: 1, ref: ref, refDT: mediacore.MaskEDT(ref.Bits, 4, 1), area: 2}
 	if got := fitCost([]bool{false, true, false, true}, tg); got != (2.0+1.0)/2 {
 		t.Errorf("cost %v, want 1.5", got)
 	}

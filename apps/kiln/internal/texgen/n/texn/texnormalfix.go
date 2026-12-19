@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexnormalfixCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexnormalfixCommand = &clikit.Command{
 
 type tnfxResult struct {
 	clikit.Result
-	media.TexNormalFixReport
+	mediatexpixelscale.TexNormalFixReport
 }
 
 func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexNormalFixOptions()
+	defaults := mediatexpixelscale.DefaultTexNormalFixOptions()
 	var (
 		inPath       string
 		outPath      string
@@ -64,7 +64,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-clamp-z must be finite and between 0 and 1, got %v", clampZ)
 		}
 
-		opts := media.TexNormalFixOptions{
+		opts := mediatexpixelscale.TexNormalFixOptions{
 			Strength:     strength,
 			FlipX:        flipX,
 			FlipY:        flipY,
@@ -74,7 +74,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Renormalize:  renormalize,
 		}
 
-		report, err := media.TexNormalFixFile(inPath, outPath, opts)
+		report, err := mediatexpixelscale.TexNormalFixFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

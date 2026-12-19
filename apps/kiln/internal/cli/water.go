@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -138,7 +138,7 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 				return err
 			}
 			doc.Bytes = len(glbBytes)
@@ -175,7 +175,7 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 				if err := os.MkdirAll(filepath.Dir(normalOut), 0o755); err != nil {
 					return err
 				}
-				if err := media.WritePNG(normalOut, mapsRes.NormalMap); err != nil {
+				if err := mediaexr.WritePNG(normalOut, mapsRes.NormalMap); err != nil {
 					return err
 				}
 			}
@@ -183,7 +183,7 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 				if err := os.MkdirAll(filepath.Dir(causticsOut), 0o755); err != nil {
 					return err
 				}
-				if err := media.WritePNG(causticsOut, mapsRes.CausticsMap); err != nil {
+				if err := mediaexr.WritePNG(causticsOut, mapsRes.CausticsMap); err != nil {
 					return err
 				}
 			}
@@ -191,7 +191,7 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 				if err := os.MkdirAll(filepath.Dir(flowmapOut), 0o755); err != nil {
 					return err
 				}
-				if err := media.WritePNG(flowmapOut, mapsRes.FlowMap); err != nil {
+				if err := mediaexr.WritePNG(flowmapOut, mapsRes.FlowMap); err != nil {
 					return err
 				}
 			}

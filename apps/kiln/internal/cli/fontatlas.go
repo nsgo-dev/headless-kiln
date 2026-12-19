@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fontatlas"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 // fontatlasCommand bakes a game UI font atlas from a TrueType or OpenType font.
@@ -64,7 +65,7 @@ func defineFontAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&emSize, "em-size", fontatlas.DefaultEmSize, "glyph scale in `pixels` per em")
 	fs.Float64Var(&pxRange, "px-range", fontatlas.DefaultPxRange, "distance field range in `pixels`, across both sides of the outline; the shader needs it")
 	fs.IntVar(&padding, "padding", fontatlas.DefaultPadding, "empty `pixels` between packed glyphs")
-	fs.IntVar(&maxSize, "max-size", fontatlas.DefaultMaxSize, fmt.Sprintf("maximum atlas width and height in `pixels` (%d-%d)", media.MinSpriteAtlasMaxSize, media.MaxSpriteAtlasMaxSize))
+	fs.IntVar(&maxSize, "max-size", fontatlas.DefaultMaxSize, fmt.Sprintf("maximum atlas width and height in `pixels` (%d-%d)", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize))
 	fs.BoolVar(&pow2, "pow2", false, "round the atlas up to power-of-two sides")
 	fs.StringVar(&preview, "preview", "", "also write <name>_preview.png, this `text` drawn from the atlas at four times the em size")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -89,8 +90,8 @@ func defineFontAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 		if padding < 0 {
 			return usagef("-padding must be >= 0, got %d", padding)
 		}
-		if maxSize < media.MinSpriteAtlasMaxSize || maxSize > media.MaxSpriteAtlasMaxSize {
-			return usagef("-max-size must be between %d and %d, got %d", media.MinSpriteAtlasMaxSize, media.MaxSpriteAtlasMaxSize, maxSize)
+		if maxSize < mediasprite.MinSpriteAtlasMaxSize || maxSize > mediasprite.MaxSpriteAtlasMaxSize {
+			return usagef("-max-size must be between %d and %d, got %d", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize, maxSize)
 		}
 		fontPath := args[0]
 		if name == "" {
@@ -147,22 +148,22 @@ func defineFontAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 		for _, r := range atlas.Missing {
 			doc.Missing = append(doc.Missing, fmt.Sprintf("U+%04X", r))
 		}
-		if err := media.WritePNG(doc.Image, atlas.Image); err != nil {
+		if err := mediaexr.WritePNG(doc.Image, atlas.Image); err != nil {
 			return err
 		}
-		if err := media.WriteFile(doc.BMFont, atlas.BMFont(imageBase)); err != nil {
+		if err := mediaexr.WriteFile(doc.BMFont, atlas.BMFont(imageBase)); err != nil {
 			return err
 		}
 		layout, err := atlas.JSON()
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(doc.Layout, layout); err != nil {
+		if err := mediaexr.WriteFile(doc.Layout, layout); err != nil {
 			return err
 		}
 		if preview != "" {
 			doc.Preview = filepath.Join(outDir, name+"_preview.png")
-			if err := media.WritePNG(doc.Preview, atlas.RenderText(preview, 4*emSize)); err != nil {
+			if err := mediaexr.WritePNG(doc.Preview, atlas.RenderText(preview, 4*emSize)); err != nil {
 				return err
 			}
 		}

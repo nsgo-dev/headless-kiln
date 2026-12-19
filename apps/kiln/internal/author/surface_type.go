@@ -18,8 +18,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // SurfaceExtrasKey is the extras key that carries a material's or collision node's surface type in the glTF.
@@ -427,7 +426,7 @@ func SurfaceTypeGLB(inPath, outPath string, opts SurfaceTypeOptions) (SurfaceTyp
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return rep, err
 	}
-	if err := media.WriteFile(outPath, out); err != nil {
+	if err := mediaexr.WriteFile(outPath, out); err != nil {
 		return rep, err
 	}
 	if err := writeSurfaceEngines(&rep, types, opts); err != nil {

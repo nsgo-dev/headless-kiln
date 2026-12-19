@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpaisleyCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexpaisleyCommand = &clikit.Command{
 
 type tpsyResult struct {
 	clikit.Result
-	media.TexPaisleyReport
+	mediatexpixelscale.TexPaisleyReport
 }
 
 func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexPaisleyWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPaisleyDim, media.MaxTexPaisleyDim))
-	fs.IntVar(&height, "height", media.DefaultTexPaisleyHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPaisleyDim, media.MaxTexPaisleyDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexPaisleyPreset), "paisley textile `preset` ("+strings.Join(media.ListTexPaisleyPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexPaisleyMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexPaisleyModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexPaisleyScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", media.MinTexPaisleyScale, media.MaxTexPaisleyScale))
-	fs.Float64Var(&motifDensity, "motif-density", media.DefaultTexPaisleyMotifDensity, fmt.Sprintf("paisley boteh and floral filler `density` (%g..%g)", media.MinTexPaisleyMotifDensity, media.MaxTexPaisleyMotifDensity))
-	fs.Float64Var(&weaveDepth, "weave-depth", media.DefaultTexPaisleyWeaveDepth, fmt.Sprintf("textile weave and nap relief `depth` (%g..%g)", media.MinTexPaisleyWeaveDepth, media.MaxTexPaisleyWeaveDepth))
-	fs.Float64Var(&metallicAccent, "metallic-accent", media.DefaultTexPaisleyMetallicAccent, fmt.Sprintf("metallic gold thread sheen `intensity` (%g..%g)", media.MinTexPaisleyMetallicAccent, media.MaxTexPaisleyMetallicAccent))
-	fs.Float64Var(&wear, "wear", media.DefaultTexPaisleyWear, fmt.Sprintf("fabric fading and fiber wear `intensity` (%g..%g)", media.MinTexPaisleyWear, media.MaxTexPaisleyWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexPaisleySeed, "deterministic integer `seed` for paisley motif placement and variation")
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPaisleyWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPaisleyHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPaisleyPreset), "paisley textile `preset` ("+strings.Join(mediatexpixelscale.ListTexPaisleyPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPaisleyMode), "primary output PBR channel `mode` ("+strings.Join(mediatexpixelscale.ListTexPaisleyModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexpixelscale.DefaultTexPaisleyScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexpixelscale.MinTexPaisleyScale, mediatexpixelscale.MaxTexPaisleyScale))
+	fs.Float64Var(&motifDensity, "motif-density", mediatexpixelscale.DefaultTexPaisleyMotifDensity, fmt.Sprintf("paisley boteh and floral filler `density` (%g..%g)", mediatexpixelscale.MinTexPaisleyMotifDensity, mediatexpixelscale.MaxTexPaisleyMotifDensity))
+	fs.Float64Var(&weaveDepth, "weave-depth", mediatexpixelscale.DefaultTexPaisleyWeaveDepth, fmt.Sprintf("textile weave and nap relief `depth` (%g..%g)", mediatexpixelscale.MinTexPaisleyWeaveDepth, mediatexpixelscale.MaxTexPaisleyWeaveDepth))
+	fs.Float64Var(&metallicAccent, "metallic-accent", mediatexpixelscale.DefaultTexPaisleyMetallicAccent, fmt.Sprintf("metallic gold thread sheen `intensity` (%g..%g)", mediatexpixelscale.MinTexPaisleyMetallicAccent, mediatexpixelscale.MaxTexPaisleyMetallicAccent))
+	fs.Float64Var(&wear, "wear", mediatexpixelscale.DefaultTexPaisleyWear, fmt.Sprintf("fabric fading and fiber wear `intensity` (%g..%g)", mediatexpixelscale.MinTexPaisleyWear, mediatexpixelscale.MaxTexPaisleyWear))
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPaisleySeed, "deterministic integer `seed` for paisley motif placement and variation")
 	fs.StringVar(&out, "o", "", "output primary paisley PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpaisley requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexPaisleyPreset(presetStr)
+		preset, err := mediatexpixelscale.ParseTexPaisleyPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexPaisleyMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexPaisleyMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tpsyCheckIntRange("width", width, media.MinTexPaisleyDim, media.MaxTexPaisleyDim); err != nil {
+		if err := tpsyCheckIntRange("width", width, mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim); err != nil {
 			return err
 		}
-		if err := tpsyCheckIntRange("height", height, media.MinTexPaisleyDim, media.MaxTexPaisleyDim); err != nil {
+		if err := tpsyCheckIntRange("height", height, mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim); err != nil {
 			return err
 		}
-		if err := tpsyCheckFloatRange("scale", scale, media.MinTexPaisleyScale, media.MaxTexPaisleyScale); err != nil {
+		if err := tpsyCheckFloatRange("scale", scale, mediatexpixelscale.MinTexPaisleyScale, mediatexpixelscale.MaxTexPaisleyScale); err != nil {
 			return err
 		}
-		if err := tpsyCheckFloatRange("motif-density", motifDensity, media.MinTexPaisleyMotifDensity, media.MaxTexPaisleyMotifDensity); err != nil {
+		if err := tpsyCheckFloatRange("motif-density", motifDensity, mediatexpixelscale.MinTexPaisleyMotifDensity, mediatexpixelscale.MaxTexPaisleyMotifDensity); err != nil {
 			return err
 		}
-		if err := tpsyCheckFloatRange("weave-depth", weaveDepth, media.MinTexPaisleyWeaveDepth, media.MaxTexPaisleyWeaveDepth); err != nil {
+		if err := tpsyCheckFloatRange("weave-depth", weaveDepth, mediatexpixelscale.MinTexPaisleyWeaveDepth, mediatexpixelscale.MaxTexPaisleyWeaveDepth); err != nil {
 			return err
 		}
-		if err := tpsyCheckFloatRange("metallic-accent", metallicAccent, media.MinTexPaisleyMetallicAccent, media.MaxTexPaisleyMetallicAccent); err != nil {
+		if err := tpsyCheckFloatRange("metallic-accent", metallicAccent, mediatexpixelscale.MinTexPaisleyMetallicAccent, mediatexpixelscale.MaxTexPaisleyMetallicAccent); err != nil {
 			return err
 		}
-		if err := tpsyCheckFloatRange("wear", wear, media.MinTexPaisleyWear, media.MaxTexPaisleyWear); err != nil {
+		if err := tpsyCheckFloatRange("wear", wear, mediatexpixelscale.MinTexPaisleyWear, mediatexpixelscale.MaxTexPaisleyWear); err != nil {
 			return err
 		}
 
-		opts := media.TexPaisleyOptions{
+		opts := mediatexpixelscale.TexPaisleyOptions{
 			Width:          width,
 			Height:         height,
 			Preset:         preset,
@@ -113,7 +113,7 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:          outAO,
 		}
 
-		report, err := media.GenerateTexPaisleyFile(out, opts)
+		report, err := mediatexpixelscale.GenerateTexPaisleyFile(out, opts)
 		if err != nil {
 			return err
 		}

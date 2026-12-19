@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -144,7 +144,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 					return fmt.Errorf("terraintile export %s: %w", lod.Info.File, err)
 				}
 				dest := filepath.Join(outDir, lod.Info.File)
-				if err := media.WriteFile(dest, glbBytes); err != nil {
+				if err := mediaexr.WriteFile(dest, glbBytes); err != nil {
 					return err
 				}
 				lod.Info.Bytes = len(glbBytes)
@@ -162,7 +162,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(res.Manifest); err != nil {
 			return err
 		}
-		if err := media.WriteFile(manifestPath, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 			return err
 		}
 
@@ -191,7 +191,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 			stem := strings.TrimSuffix(filepath.Base(sceneOut), ".scene.yaml")
 			stem = strings.TrimSuffix(stem, ".yaml")
 			sceneYAML := scene.BuildTerrainTilesSceneYAML(stem, res.Manifest, relPaths)
-			if err := media.WriteFile(sceneOut, []byte(sceneYAML)); err != nil {
+			if err := mediaexr.WriteFile(sceneOut, []byte(sceneYAML)); err != nil {
 				return err
 			}
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexglitchCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexglitchCommand = &clikit.Command{
 
 type tgltResult struct {
 	clikit.Result
-	media.TexGlitchReport
+	mediatexheight2normal.TexGlitchReport
 }
 
 func tgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +36,7 @@ func tgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&mode, "mode", media.TexGlitchModeCyber, "glitch `mode`: cyber, vhs, datamosh, or crt")
+	fs.StringVar(&mode, "mode", mediatexheight2normal.TexGlitchModeCyber, "glitch `mode`: cyber, vhs, datamosh, or crt")
 	fs.Float64Var(&intensity, "intensity", 0.5, "overall glitch `strength` (0..1)")
 	fs.IntVar(&slices, "slices", 12, "number of torn horizontal displacement `bands` (0..128)")
 	fs.Float64Var(&shiftPx, "shift", 12.0, "maximum horizontal tear `shift` in pixels (0..256)")
@@ -58,7 +58,7 @@ func tgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexGlitchModeCyber, media.TexGlitchModeVHS, media.TexGlitchModeDatamosh, media.TexGlitchModeCRT:
+		case mediatexheight2normal.TexGlitchModeCyber, mediatexheight2normal.TexGlitchModeVHS, mediatexheight2normal.TexGlitchModeDatamosh, mediatexheight2normal.TexGlitchModeCRT:
 		default:
 			return clikit.Usagef("-mode must be cyber, vhs, datamosh, or crt, got %q", mode)
 		}
@@ -85,7 +85,7 @@ func tgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mix must be between 0 and 1, got %v", mix)
 		}
 
-		opts := media.DefaultTexGlitchOptions()
+		opts := mediatexheight2normal.DefaultTexGlitchOptions()
 		opts.Mode = modeNorm
 		opts.Intensity = intensity
 		opts.Slices = slices
@@ -96,7 +96,7 @@ func tgltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Seed = seed
 		opts.Mix = mix
 
-		report, err := media.ApplyTexGlitchFile(args[0], out, opts)
+		report, err := mediatexheight2normal.ApplyTexGlitchFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

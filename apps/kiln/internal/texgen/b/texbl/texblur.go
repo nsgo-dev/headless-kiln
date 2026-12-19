@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexblurCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexblurCommand = &clikit.Command{
 
 type tblrResult struct {
 	clikit.Result
-	media.TexBlurReport
+	mediatexpack.TexBlurReport
 }
 
 func tblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func tblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&modeStr, "mode", string(media.TexBlurGaussian), "blur `mode` (gaussian, box, bilateral, directional or unsharp)")
+	fs.StringVar(&modeStr, "mode", string(mediatexpack.TexBlurGaussian), "blur `mode` (gaussian, box, bilateral, directional or unsharp)")
 	fs.Float64Var(&radius, "radius", 2.0, "filter radius in `pixels` (0.5..64)")
 	fs.Float64Var(&sigmaColor, "sigma-color", 0.15, "range sigma `value` for bilateral mode (0.01..1.0)")
 	fs.Float64Var(&angle, "angle", 0.0, "motion blur direction in `degrees` for directional mode")
@@ -53,7 +53,7 @@ func tblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texblur needs -o <output-image>")
 		}
-		mode, err := media.ParseTexBlurMode(modeStr)
+		mode, err := mediatexpack.ParseTexBlurMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -73,7 +73,7 @@ func tblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexBlurOptions()
+		opts := mediatexpack.DefaultTexBlurOptions()
 		opts.Mode = mode
 		opts.Radius = radius
 		opts.SigmaColor = sigmaColor
@@ -83,7 +83,7 @@ func tblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Tile = tile
 		opts.PreserveAlpha = preserveAlpha
 
-		report, err := media.BlurTextureFile(args[0], out, opts)
+		report, err := mediatexpack.BlurTextureFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // PixelArtOptions are the -pixel-art settings: each cell renders Oversample times larger and shrinks with Filter (area or nearest) to fully opaque or fully transparent pixels, which map to a palette of Colors chosen by median cut over the sheet or to the fixed Palette, optionally Dithered, with an Outline drawn around each sprite.
@@ -39,8 +39,8 @@ func (pa *PixelArtOptions) validate() error {
 		return usagef("-oversample must be between 1 and 8, got %d", pa.Oversample)
 	case pa.Filter != "area" && pa.Filter != "nearest":
 		return usagef("-filter must be area or nearest, got %q", pa.Filter)
-	case pa.Colors != 0 && (pa.Colors < 2 || pa.Colors > media.MaxPalette):
-		return usagef("-palette must be a colour count from 2 to %d or a .hex or .png file, got %d", media.MaxPalette, pa.Colors)
+	case pa.Colors != 0 && (pa.Colors < 2 || pa.Colors > mediacore.MaxPalette):
+		return usagef("-palette must be a colour count from 2 to %d or a .hex or .png file, got %d", mediacore.MaxPalette, pa.Colors)
 	case pa.Colors != 0 && pa.Palette != nil:
 		return usagef("-palette is either a colour count or a palette file, not both")
 	case pa.Dither && pa.Colors == 0 && pa.Palette == nil:
@@ -54,21 +54,21 @@ func (pa *PixelArtOptions) apply(grid *image.RGBA, w, h int) *PixelArt {
 	rec := &PixelArt{Oversample: pa.Oversample, Filter: pa.Filter, Dither: pa.Dither}
 	pal := pa.Palette
 	if pa.Colors > 0 {
-		pal = media.MedianCut(grid, pa.Colors)
+		pal = mediacore.MedianCut(grid, pa.Colors)
 	}
 	if len(pal) > 0 {
-		media.Quantize(grid, pal, pa.Dither)
+		mediacore.Quantize(grid, pal, pa.Dither)
 		for _, c := range pal {
-			rec.Palette = append(rec.Palette, media.HexColor(c))
+			rec.Palette = append(rec.Palette, mediacore.HexColor(c))
 		}
 	}
 	if pa.Outline != nil {
 		for y := 0; y < grid.Rect.Dy(); y += h {
 			for x := 0; x < grid.Rect.Dx(); x += w {
-				media.Outline(grid, image.Rect(x, y, x+w, y+h), *pa.Outline)
+				mediacore.Outline(grid, image.Rect(x, y, x+w, y+h), *pa.Outline)
 			}
 		}
-		rec.Outline = media.HexColor(*pa.Outline)
+		rec.Outline = mediacore.HexColor(*pa.Outline)
 	}
 	return rec
 }

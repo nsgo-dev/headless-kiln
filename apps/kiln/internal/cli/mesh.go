@@ -22,7 +22,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -958,7 +958,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					diag.Sort(doc.Diagnostics)
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				if err := media.WriteFile(lodPath, outBytes); err != nil {
+				if err := mediaexr.WriteFile(lodPath, outBytes); err != nil {
 					return err
 				}
 				sidecars, err := writeMeshFiles(lodPath, encodedFiles)
@@ -1045,7 +1045,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, outBytes); err != nil {
+		if err := mediaexr.WriteFile(out, outBytes); err != nil {
 			return err
 		}
 		if doc.Sidecars, err = writeMeshFiles(out, encodedFiles); err != nil {
@@ -1512,7 +1512,7 @@ func writeHairOverlays(out string, hp *scene.HairPartsReport) error {
 		if hp.Overlays[k] == nil {
 			continue
 		}
-		if err := media.WritePNG(stem+"-hair-"+name+".png", hp.Overlays[k]); err != nil {
+		if err := mediaexr.WritePNG(stem+"-hair-"+name+".png", hp.Overlays[k]); err != nil {
 			return err
 		}
 	}

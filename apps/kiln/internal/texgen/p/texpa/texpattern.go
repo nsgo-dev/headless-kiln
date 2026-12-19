@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpatternCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexpatternCommand = &clikit.Command{
 
 type tpatResult struct {
 	clikit.Result
-	media.TexPatternReport
+	mediatexpixelscale.TexPatternReport
 }
 
 func tpatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,16 +38,16 @@ func tpatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&typeStr, "type", string(media.DefaultTexPatternType), "geometric pattern `type` ("+strings.Join(media.ListTexPatternTypes(), ", ")+")")
-	fs.IntVar(&width, "width", media.DefaultTexPatternWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPatternDim, media.MaxTexPatternDim))
-	fs.IntVar(&height, "height", media.DefaultTexPatternHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPatternDim, media.MaxTexPatternDim))
-	fs.IntVar(&scale, "scale", media.DefaultTexPatternScale, fmt.Sprintf("integer periodic repeat `count` (%d..%d)", media.MinTexPatternScale, media.MaxTexPatternScale))
-	fs.Float64Var(&grout, "grout", media.DefaultTexPatternGrout, fmt.Sprintf("mortar or border thickness `fraction` (%g..%g)", media.MinTexPatternGrout, media.MaxTexPatternGrout))
-	fs.StringVar(&colorA, "color-a", media.DefaultTexPatternColorA, "primary tile `#RRGGBB` hex color")
-	fs.StringVar(&colorB, "color-b", media.DefaultTexPatternColorB, "secondary alternating tile `#RRGGBB` hex color")
-	fs.StringVar(&groutColor, "grout-color", media.DefaultTexPatternGroutColor, "grout or background `#RRGGBB` hex color")
-	fs.Float64Var(&variation, "variation", media.DefaultTexPatternVariation, fmt.Sprintf("per-tile tonal variation `amount` (%g..%g)", media.MinTexPatternVariation, media.MaxTexPatternVariation))
-	fs.Int64Var(&seed, "seed", media.DefaultTexPatternSeed, "deterministic `seed` for per-tile tonal variation")
+	fs.StringVar(&typeStr, "type", string(mediatexpixelscale.DefaultTexPatternType), "geometric pattern `type` ("+strings.Join(mediatexpixelscale.ListTexPatternTypes(), ", ")+")")
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPatternWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPatternHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim))
+	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPatternScale, fmt.Sprintf("integer periodic repeat `count` (%d..%d)", mediatexpixelscale.MinTexPatternScale, mediatexpixelscale.MaxTexPatternScale))
+	fs.Float64Var(&grout, "grout", mediatexpixelscale.DefaultTexPatternGrout, fmt.Sprintf("mortar or border thickness `fraction` (%g..%g)", mediatexpixelscale.MinTexPatternGrout, mediatexpixelscale.MaxTexPatternGrout))
+	fs.StringVar(&colorA, "color-a", mediatexpixelscale.DefaultTexPatternColorA, "primary tile `#RRGGBB` hex color")
+	fs.StringVar(&colorB, "color-b", mediatexpixelscale.DefaultTexPatternColorB, "secondary alternating tile `#RRGGBB` hex color")
+	fs.StringVar(&groutColor, "grout-color", mediatexpixelscale.DefaultTexPatternGroutColor, "grout or background `#RRGGBB` hex color")
+	fs.Float64Var(&variation, "variation", mediatexpixelscale.DefaultTexPatternVariation, fmt.Sprintf("per-tile tonal variation `amount` (%g..%g)", mediatexpixelscale.MinTexPatternVariation, mediatexpixelscale.MaxTexPatternVariation))
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPatternSeed, "deterministic `seed` for per-tile tonal variation")
 	fs.StringVar(&out, "o", "", "output pattern PNG `file` (required)")
 	fs.StringVar(&heightOut, "height-out", "", "optional grayscale heightmap PNG `file` for bump or normal baking")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -59,27 +59,27 @@ func tpatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texpattern requires -o <output.png>")
 		}
-		patType, err := media.ParseTexPatternType(typeStr)
+		patType, err := mediatexpixelscale.ParseTexPatternType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
-		if err := tpatCheckIntRange("width", width, media.MinTexPatternDim, media.MaxTexPatternDim); err != nil {
+		if err := tpatCheckIntRange("width", width, mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim); err != nil {
 			return err
 		}
-		if err := tpatCheckIntRange("height", height, media.MinTexPatternDim, media.MaxTexPatternDim); err != nil {
+		if err := tpatCheckIntRange("height", height, mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim); err != nil {
 			return err
 		}
-		if err := tpatCheckIntRange("scale", scale, media.MinTexPatternScale, media.MaxTexPatternScale); err != nil {
+		if err := tpatCheckIntRange("scale", scale, mediatexpixelscale.MinTexPatternScale, mediatexpixelscale.MaxTexPatternScale); err != nil {
 			return err
 		}
-		if err := tpatCheckFloatRange("grout", grout, media.MinTexPatternGrout, media.MaxTexPatternGrout); err != nil {
+		if err := tpatCheckFloatRange("grout", grout, mediatexpixelscale.MinTexPatternGrout, mediatexpixelscale.MaxTexPatternGrout); err != nil {
 			return err
 		}
-		if err := tpatCheckFloatRange("variation", variation, media.MinTexPatternVariation, media.MaxTexPatternVariation); err != nil {
+		if err := tpatCheckFloatRange("variation", variation, mediatexpixelscale.MinTexPatternVariation, mediatexpixelscale.MaxTexPatternVariation); err != nil {
 			return err
 		}
 
-		opts := media.TexPatternOptions{
+		opts := mediatexpixelscale.TexPatternOptions{
 			Type:       patType,
 			Width:      width,
 			Height:     height,
@@ -92,7 +92,7 @@ func tpatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Variation:  variation,
 		}
 
-		report, err := media.GenerateTexPatternFile(out, heightOut, opts)
+		report, err := mediatexpixelscale.GenerateTexPatternFile(out, heightOut, opts)
 		if err != nil {
 			return err
 		}

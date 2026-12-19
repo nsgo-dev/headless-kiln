@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexboundsCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexboundsCommand = &clikit.Command{
 
 type tbndResult struct {
 	clikit.Result
-	media.TexBoundsReport
+	mediatexpack.TexBoundsReport
 }
 
 func tbndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -48,14 +48,14 @@ func tbndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-margin must be between 0 and 256, got %d", margin)
 		}
 
-		opts := media.TexBoundsOptions{
+		opts := mediatexpack.TexBoundsOptions{
 			AlphaThreshold: uint8(alphaThreshold),
 			Margin:         margin,
 			Pow2:           pow2,
 			Square:         square,
 		}
 
-		report, err := media.AnalyzeTextureBoundsFile(args[0], strings.TrimSpace(out), opts)
+		report, err := mediatexpack.AnalyzeTextureBoundsFile(args[0], strings.TrimSpace(out), opts)
 		if err != nil {
 			return err
 		}

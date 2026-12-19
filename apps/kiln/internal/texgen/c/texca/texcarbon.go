@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcarbonCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcarbonCommand = &clikit.Command{
 
 type tcrbResult struct {
 	clikit.Result
-	media.TexCarbonReport
+	mediaexr.TexCarbonReport
 }
 
 func tcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,15 +39,15 @@ func tcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCarbonWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCarbonDim, media.MaxTexCarbonDim))
-	fs.IntVar(&height, "height", media.DefaultTexCarbonHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCarbonDim, media.MaxTexCarbonDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexCarbonStyle), "carbon composite `style` ("+strings.Join(media.ListTexCarbonStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCarbonMode), "primary output PBR `mode` ("+strings.Join(media.ListTexCarbonModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexCarbonScale, fmt.Sprintf("weave or flake repeat `scale` (%d..%d)", media.MinTexCarbonScale, media.MaxTexCarbonScale))
-	fs.Float64Var(&clearcoat, "clearcoat", media.DefaultTexCarbonClearcoat, fmt.Sprintf("glossy resin clearcoat `level` (%g..%g)", media.MinTexCarbonClearcoat, media.MaxTexCarbonClearcoat))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCarbonWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCarbonHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim))
+	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCarbonStyle), "carbon composite `style` ("+strings.Join(mediaexr.ListTexCarbonStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCarbonMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexCarbonModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCarbonScale, fmt.Sprintf("weave or flake repeat `scale` (%d..%d)", mediaexr.MinTexCarbonScale, mediaexr.MaxTexCarbonScale))
+	fs.Float64Var(&clearcoat, "clearcoat", mediaexr.DefaultTexCarbonClearcoat, fmt.Sprintf("glossy resin clearcoat `level` (%g..%g)", mediaexr.MinTexCarbonClearcoat, mediaexr.MaxTexCarbonClearcoat))
 	fs.StringVar(&color1, "color1", "", "optional primary carbon tow hex RGB `color` override (default #1A1D22)")
 	fs.StringVar(&color2, "color2", "", "optional secondary sheen or Kevlar accent hex RGB `color` override")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCarbonSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCarbonSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output carbon texture PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional auxiliary seamless heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional auxiliary roughness map PNG `file`")
@@ -62,28 +62,28 @@ func tcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcarbon requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexCarbonStyle(styleStr)
+		style, err := mediaexr.ParseTexCarbonStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexCarbonMode(modeStr)
+		mode, err := mediaexr.ParseTexCarbonMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tcrbCheckIntRange("width", width, media.MinTexCarbonDim, media.MaxTexCarbonDim); err != nil {
+		if err := tcrbCheckIntRange("width", width, mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim); err != nil {
 			return err
 		}
-		if err := tcrbCheckIntRange("height", height, media.MinTexCarbonDim, media.MaxTexCarbonDim); err != nil {
+		if err := tcrbCheckIntRange("height", height, mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim); err != nil {
 			return err
 		}
-		if err := tcrbCheckIntRange("scale", scale, media.MinTexCarbonScale, media.MaxTexCarbonScale); err != nil {
+		if err := tcrbCheckIntRange("scale", scale, mediaexr.MinTexCarbonScale, mediaexr.MaxTexCarbonScale); err != nil {
 			return err
 		}
-		if err := tcrbCheckFloatRange("clearcoat", clearcoat, media.MinTexCarbonClearcoat, media.MaxTexCarbonClearcoat); err != nil {
+		if err := tcrbCheckFloatRange("clearcoat", clearcoat, mediaexr.MinTexCarbonClearcoat, mediaexr.MaxTexCarbonClearcoat); err != nil {
 			return err
 		}
 
-		opts := media.TexCarbonOptions{
+		opts := mediaexr.TexCarbonOptions{
 			Width:     width,
 			Height:    height,
 			Style:     style,
@@ -94,14 +94,14 @@ func tcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Color2:    color2,
 			Seed:      seed,
 		}
-		paths := media.TexCarbonOutputPaths{
+		paths := mediaexr.TexCarbonOutputPaths{
 			Primary:    out,
 			Height:     outHeight,
 			Roughness:  outRoughness,
 			Anisotropy: outAnisotropy,
 		}
 
-		report, err := media.GenerateTexCarbonFiles(paths, opts)
+		report, err := mediaexr.GenerateTexCarbonFiles(paths, opts)
 		if err != nil {
 			return err
 		}

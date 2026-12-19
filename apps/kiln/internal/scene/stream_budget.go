@@ -12,8 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 // Defaults of StreamBudgetOptions.
@@ -39,7 +38,7 @@ type StreamBudgetOptions struct {
 	// FOVDeg is the vertical field of view; 0 is DefaultStreamFOVDeg.
 	FOVDeg float64
 	// Format is the GPU texture format; empty is StreamTextureFormat(Target).
-	Format media.TextureFormat
+	Format mediatexpack.TextureFormat
 	// Target picks the platform budget preset of PerfTargetBudget.
 	Target PerfTarget
 	// MaxVRAMMB overrides the preset's VRAM budget when above 0.
@@ -80,19 +79,19 @@ type StreamTexture struct {
 
 // StreamBudgetReport is the worst-case resident memory of a partitioned level along sampled player positions.
 type StreamBudgetReport struct {
-	Target         PerfTarget          `json:"target"`
-	Format         media.TextureFormat `json:"format"`
-	Mode           string              `json:"mode"`
-	Radius         float64             `json:"radius"`
-	Resolution     [2]int              `json:"resolution"`
-	FOVDeg         float64             `json:"fovDeg"`
-	EyeHeight      float64             `json:"eyeHeight"`
-	BudgetMB       float64             `json:"budgetMB"`
-	Status         PerfStatus          `json:"status"`
-	Passed         bool                `json:"passed"`
-	Chunks         int                 `json:"chunks"`
-	UniqueMeshes   int                 `json:"uniqueMeshes"`
-	UniqueTextures int                 `json:"uniqueTextures"`
+	Target         PerfTarget                 `json:"target"`
+	Format         mediatexpack.TextureFormat `json:"format"`
+	Mode           string                     `json:"mode"`
+	Radius         float64                    `json:"radius"`
+	Resolution     [2]int                     `json:"resolution"`
+	FOVDeg         float64                    `json:"fovDeg"`
+	EyeHeight      float64                    `json:"eyeHeight"`
+	BudgetMB       float64                    `json:"budgetMB"`
+	Status         PerfStatus                 `json:"status"`
+	Passed         bool                       `json:"passed"`
+	Chunks         int                        `json:"chunks"`
+	UniqueMeshes   int                        `json:"uniqueMeshes"`
+	UniqueTextures int                        `json:"uniqueTextures"`
 	// LevelFullMB is the whole level resident at once at full resolution, what streaming saves against.
 	LevelFullMB    float64         `json:"levelFullMB"`
 	PeakStreamedMB float64         `json:"peakStreamedMB"`
@@ -106,12 +105,12 @@ type StreamBudgetReport struct {
 }
 
 // StreamTextureFormat is the texture format kiln texsettings defaults to for target's platform group: ASTC 4x4 on mobile and VR headsets, BC7 elsewhere.
-func StreamTextureFormat(target PerfTarget) media.TextureFormat {
+func StreamTextureFormat(target PerfTarget) mediatexpack.TextureFormat {
 	switch target {
 	case PerfTargetMobile, PerfTargetVR:
-		return media.TextureFormatASTC4
+		return mediatexpack.TextureFormatASTC4
 	default:
-		return media.TextureFormatBC7
+		return mediatexpack.TextureFormatBC7
 	}
 }
 
@@ -243,7 +242,7 @@ func StreamBudget(chunks []PartitionChunk, opts StreamBudgetOptions) (StreamBudg
 					if !ok {
 						ti = len(texs)
 						texByHash[hash] = ti
-						texs = append(texs, streamTex{hash: hash, name: t.Name, w: w, h: h, fullBytes: media.EstimateVRAMBytes(w, h, format, true)})
+						texs = append(texs, streamTex{hash: hash, name: t.Name, w: w, h: h, fullBytes: mediatexpack.EstimateVRAMBytes(w, h, format, true)})
 					}
 					sc.uses = append(sc.uses, streamUse{tex: ti, bounds: partBounds, uvPerMeter: uvPerMeter})
 				}
@@ -427,8 +426,8 @@ func streamRequiredMip(w, h int, uvPerMeter, dist, pxAt1m float64) int {
 	return min(int(math.Floor(math.Log2(ratio))), maxMip)
 }
 
-func streamMipBytes(t streamTex, mip int, format media.TextureFormat) int64 {
-	return media.EstimateVRAMBytes(max(1, t.w>>mip), max(1, t.h>>mip), format, true)
+func streamMipBytes(t streamTex, mip int, format mediatexpack.TextureFormat) int64 {
+	return mediatexpack.EstimateVRAMBytes(max(1, t.w>>mip), max(1, t.h>>mip), format, true)
 }
 
 // streamDistance is the distance from p to the box b, in XZ for 2d and XYZ for 3d.

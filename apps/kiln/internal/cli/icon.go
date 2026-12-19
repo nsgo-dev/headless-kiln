@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -108,7 +109,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&outline, "outline", 0, fmt.Sprintf("silhouette ink outline thickness in `pixels` (0-%d, 0 disables)", iconMaxOutline))
 	fs.StringVar(&outlineColorStr, "outline-color", "#000000", "hex `#rrggbb` silhouette outline colour")
 	fs.BoolVar(&dropShadow, "drop-shadow", false, "add a soft offset drop shadow behind the item")
-	fs.StringVar(&rarityStr, "rarity", media.IconRarityNone, "optional RPG rarity backdrop and rounded border `tier`: none, common, uncommon, rare, epic or legendary")
+	fs.StringVar(&rarityStr, "rarity", mediatexdelight.IconRarityNone, "optional RPG rarity backdrop and rounded border `tier`: none, common, uncommon, rare, epic or legendary")
 	fs.StringVar(&studioPreset, "studio-preset", scene.StudioPresetProduct, "studio lighting `preset`: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.Float64Var(&fov, "fov", 35, "vertical field of view in `degrees` (10-90)")
@@ -161,7 +162,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		rarity, err := media.ParseIconRarity(rarityStr)
+		rarity, err := mediatexdelight.ParseIconRarity(rarityStr)
 		if err != nil {
 			return usagef("-rarity %v", err)
 		}
@@ -194,7 +195,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 			renders:   true,
 			vars:      vars,
 		}
-		iconOpts := media.IconOptions{
+		iconOpts := mediatexdelight.IconOptions{
 			Size:         iconSize,
 			Trim:         trim,
 			Pad:          pad,
@@ -221,7 +222,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 			GOARCH:       runtime.GOARCH,
 		}
 		if outline > 0 {
-			doc.OutlineColor = media.HexColor(outlineCol)
+			doc.OutlineColor = mediacore.HexColor(outlineCol)
 		}
 
 		info, statErr := os.Stat(inputPath)
@@ -330,7 +331,7 @@ func (a *app) bakeOneIcon(
 	isoIDs, hideIDs []string,
 	preset string,
 	studioRotate, yaw, pitch, roll, fov float64,
-	iconOpts media.IconOptions,
+	iconOpts mediatexdelight.IconOptions,
 ) (iconEntry, []diag.Diagnostic, buildCacheUse, error) {
 	in, err := loadRenderInputs(srcPath, c)
 	if err != nil {
@@ -386,7 +387,7 @@ func (a *app) bakeOneIcon(
 		return iconEntry{}, nil, in.buildCache, fmt.Errorf("icon render %s: %w", srcPath, ferr)
 	}
 
-	composed, stats := media.ComposeIcon(raw, iconOpts)
+	composed, stats := mediatexdelight.ComposeIcon(raw, iconOpts)
 	if err := writePNGFile(outPath, composed); err != nil {
 		return iconEntry{}, nil, in.buildCache, err
 	}

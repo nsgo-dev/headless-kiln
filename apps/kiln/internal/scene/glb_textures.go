@@ -16,9 +16,9 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/game/pkg/ktx2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 	"golang.org/x/image/draw"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Texture formats CompactGLBTextures can write.
@@ -284,7 +284,7 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 				if pair, ok := aaPairs[j.image]; ok {
 					data, err = specularAAKTX2(dst, srgb[j.image], pair, decodeImage, &j.aa, &j.aaSkip)
 				} else {
-					data, err = media.EncodeBasisKTX2(dst, srgb[j.image], opts.KTX2Mipmaps)
+					data, err = mediacore.EncodeBasisKTX2(dst, srgb[j.image], opts.KTX2Mipmaps)
 				}
 				if err != nil {
 					j.skip = err.Error()
@@ -618,12 +618,12 @@ func specularAAKTX2(mr *image.NRGBA, srgb bool, pair SpecularAAPair, decode func
 	normal, reason := decode(pair.Normal)
 	if normal == nil {
 		*skip = reason
-		return media.EncodeBasisKTX2(mr, srgb, true)
+		return mediacore.EncodeBasisKTX2(mr, srgb, true)
 	}
 	levels := ktx2.GenerateMipmaps(mr, srgb)
-	if _, err := media.ApplySpecularAA(levels, normal, media.SpecularAAOptions{Channel: 1, Strength: 1, NormalScale: pair.Scale, Wrap: true}); err != nil {
+	if _, err := mediatexspecaa.ApplySpecularAA(levels, normal, mediacore.SpecularAAOptions{Channel: 1, Strength: 1, NormalScale: pair.Scale, Wrap: true}); err != nil {
 		return nil, err
 	}
 	*applied = true
-	return media.EncodeBasisKTX2Levels(levels, srgb)
+	return mediacore.EncodeBasisKTX2Levels(levels, srgb)
 }

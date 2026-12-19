@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -79,7 +79,7 @@ func defineSimBones(a *app, fs *flag.FlagSet) func([]string) error {
 		if out == "" {
 			out = filepath.Join("out", sanitizeFilePart(stem)+"-simbones.glb")
 		}
-		if err := media.WriteFile(out, res.GLB); err != nil {
+		if err := mediaexr.WriteFile(out, res.GLB); err != nil {
 			return fail(err)
 		}
 		r := res.Report

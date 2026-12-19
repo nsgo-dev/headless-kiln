@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var animmirrorCommand = &command{
@@ -84,7 +84,7 @@ func defineAnimMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, outGLB); err != nil {
+		if err := mediaexr.WriteFile(out, outGLB); err != nil {
 			return fail(err)
 		}
 

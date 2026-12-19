@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexfurCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexfurCommand = &clikit.Command{
 
 type tfurResult struct {
 	clikit.Result
-	media.TexFurReport
+	mediatexheight2normal.TexFurReport
 }
 
 func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFurWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexFurDim, media.MaxTexFurDim))
-	fs.IntVar(&height, "height", media.DefaultTexFurHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexFurDim, media.MaxTexFurDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFurMode), "fur or wool synthesis `mode` ("+strings.Join(media.ListTexFurModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexFurPreset), "coat color palette `preset` ("+strings.Join(media.ListTexFurPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexFurScale, fmt.Sprintf("integer periodic clump/pattern `frequency` for seamless tiling (%d..%d)", media.MinTexFurScale, media.MaxTexFurScale))
-	fs.Float64Var(&density, "density", media.DefaultTexFurDensity, fmt.Sprintf("fur strand thickness and layering `density` (%g..%g)", media.MinTexFurDensity, media.MaxTexFurDensity))
-	fs.Float64Var(&wave, "wave", media.DefaultTexFurWave, fmt.Sprintf("natural strand curl and `waviness` (%g..%g)", media.MinTexFurWave, media.MaxTexFurWave))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexFurWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexFurHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexFurMode), "fur or wool synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexFurModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexFurPreset), "coat color palette `preset` ("+strings.Join(mediatexheight2normal.ListTexFurPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexFurScale, fmt.Sprintf("integer periodic clump/pattern `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexFurScale, mediatexheight2normal.MaxTexFurScale))
+	fs.Float64Var(&density, "density", mediatexheight2normal.DefaultTexFurDensity, fmt.Sprintf("fur strand thickness and layering `density` (%g..%g)", mediatexheight2normal.MinTexFurDensity, mediatexheight2normal.MaxTexFurDensity))
+	fs.Float64Var(&wave, "wave", mediatexheight2normal.DefaultTexFurWave, fmt.Sprintf("natural strand curl and `waviness` (%g..%g)", mediatexheight2normal.MinTexFurWave, mediatexheight2normal.MaxTexFurWave))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale fur-strand height/bump map (overlapping hair tips bright, undercoat dark)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexFurSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexFurSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output fur texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfur requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexFurMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexFurMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexFurPreset(presetStr)
+		preset, err := mediatexheight2normal.ParseTexFurPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tfurCheckIntRange("width", width, media.MinTexFurDim, media.MaxTexFurDim); err != nil {
+		if err := tfurCheckIntRange("width", width, mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim); err != nil {
 			return err
 		}
-		if err := tfurCheckIntRange("height", height, media.MinTexFurDim, media.MaxTexFurDim); err != nil {
+		if err := tfurCheckIntRange("height", height, mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim); err != nil {
 			return err
 		}
-		if err := tfurCheckIntRange("scale", scale, media.MinTexFurScale, media.MaxTexFurScale); err != nil {
+		if err := tfurCheckIntRange("scale", scale, mediatexheight2normal.MinTexFurScale, mediatexheight2normal.MaxTexFurScale); err != nil {
 			return err
 		}
-		if err := tfurCheckFloatRange("density", density, media.MinTexFurDensity, media.MaxTexFurDensity); err != nil {
+		if err := tfurCheckFloatRange("density", density, mediatexheight2normal.MinTexFurDensity, mediatexheight2normal.MaxTexFurDensity); err != nil {
 			return err
 		}
-		if err := tfurCheckFloatRange("wave", wave, media.MinTexFurWave, media.MaxTexFurWave); err != nil {
+		if err := tfurCheckFloatRange("wave", wave, mediatexheight2normal.MinTexFurWave, mediatexheight2normal.MaxTexFurWave); err != nil {
 			return err
 		}
 
-		opts := media.TexFurOptions{
+		opts := mediatexheight2normal.TexFurOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -92,7 +92,7 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexFurFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexFurFile(out, opts)
 		if err != nil {
 			return err
 		}

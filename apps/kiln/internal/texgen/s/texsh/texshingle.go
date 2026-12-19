@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexshingleCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexshingleCommand = &clikit.Command{
 
 type tshgResult struct {
 	clikit.Result
-	media.TexShingleReport
+	mediatexspecaa.TexShingleReport
 }
 
 func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -49,17 +49,17 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexShingleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexShingleDim, media.MaxTexShingleDim))
-	fs.IntVar(&height, "height", media.DefaultTexShingleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexShingleDim, media.MaxTexShingleDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexShinglePreset), "shingle material and geometry `preset` ("+strings.Join(media.ListTexShinglePresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexShingleMode), "primary output channel `mode` ("+strings.Join(media.ListTexShingleModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexShingleRows, fmt.Sprintf("shingle course `rows` across Y (%d..%d)", media.MinTexShingleRows, media.MaxTexShingleRows))
-	fs.IntVar(&cols, "cols", media.DefaultTexShingleCols, fmt.Sprintf("shingle `columns` across X (%d..%d)", media.MinTexShingleCols, media.MaxTexShingleCols))
-	fs.Float64Var(&overlap, "overlap", media.DefaultTexShingleOverlap, fmt.Sprintf("course overhang `overlap` fraction (%g..%g)", media.MinTexShingleOverlap, media.MaxTexShingleOverlap))
-	fs.Float64Var(&grainStrength, "grain-strength", media.DefaultTexShingleGrainStrength, fmt.Sprintf("wood grain, mineral grit, or slate cleavage `intensity` (%g..%g)", media.MinTexShingleGrainStrength, media.MaxTexShingleGrainStrength))
-	fs.Float64Var(&weathering, "weathering", media.DefaultTexShingleWeathering, fmt.Sprintf("surface aging, fading, and edge wear `amount` (%g..%g)", media.MinTexShingleWeathering, media.MaxTexShingleWeathering))
-	fs.Float64Var(&mossAmount, "moss-amount", media.DefaultTexShingleMossAmount, fmt.Sprintf("damp moss and lichen growth `amount` under overhangs (%g..%g)", media.MinTexShingleMossAmount, media.MaxTexShingleMossAmount))
-	fs.Int64Var(&seed, "seed", media.DefaultTexShingleSeed, "deterministic integer `seed` for shingle variation")
+	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexShingleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim))
+	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexShingleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexShinglePreset), "shingle material and geometry `preset` ("+strings.Join(mediatexspecaa.ListTexShinglePresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexShingleMode), "primary output channel `mode` ("+strings.Join(mediatexspecaa.ListTexShingleModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediatexspecaa.DefaultTexShingleRows, fmt.Sprintf("shingle course `rows` across Y (%d..%d)", mediatexspecaa.MinTexShingleRows, mediatexspecaa.MaxTexShingleRows))
+	fs.IntVar(&cols, "cols", mediatexspecaa.DefaultTexShingleCols, fmt.Sprintf("shingle `columns` across X (%d..%d)", mediatexspecaa.MinTexShingleCols, mediatexspecaa.MaxTexShingleCols))
+	fs.Float64Var(&overlap, "overlap", mediatexspecaa.DefaultTexShingleOverlap, fmt.Sprintf("course overhang `overlap` fraction (%g..%g)", mediatexspecaa.MinTexShingleOverlap, mediatexspecaa.MaxTexShingleOverlap))
+	fs.Float64Var(&grainStrength, "grain-strength", mediatexspecaa.DefaultTexShingleGrainStrength, fmt.Sprintf("wood grain, mineral grit, or slate cleavage `intensity` (%g..%g)", mediatexspecaa.MinTexShingleGrainStrength, mediatexspecaa.MaxTexShingleGrainStrength))
+	fs.Float64Var(&weathering, "weathering", mediatexspecaa.DefaultTexShingleWeathering, fmt.Sprintf("surface aging, fading, and edge wear `amount` (%g..%g)", mediatexspecaa.MinTexShingleWeathering, mediatexspecaa.MaxTexShingleWeathering))
+	fs.Float64Var(&mossAmount, "moss-amount", mediatexspecaa.DefaultTexShingleMossAmount, fmt.Sprintf("damp moss and lichen growth `amount` under overhangs (%g..%g)", mediatexspecaa.MinTexShingleMossAmount, mediatexspecaa.MaxTexShingleMossAmount))
+	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexShingleSeed, "deterministic integer `seed` for shingle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,40 +70,40 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texshingle requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexShinglePreset(presetStr)
+		preset, err := mediatexspecaa.ParseTexShinglePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexShingleMode(modeStr)
+		mode, err := mediatexspecaa.ParseTexShingleMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tshgCheckIntRange("width", width, media.MinTexShingleDim, media.MaxTexShingleDim); err != nil {
+		if err := tshgCheckIntRange("width", width, mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim); err != nil {
 			return err
 		}
-		if err := tshgCheckIntRange("height", height, media.MinTexShingleDim, media.MaxTexShingleDim); err != nil {
+		if err := tshgCheckIntRange("height", height, mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim); err != nil {
 			return err
 		}
-		if err := tshgCheckIntRange("rows", rows, media.MinTexShingleRows, media.MaxTexShingleRows); err != nil {
+		if err := tshgCheckIntRange("rows", rows, mediatexspecaa.MinTexShingleRows, mediatexspecaa.MaxTexShingleRows); err != nil {
 			return err
 		}
-		if err := tshgCheckIntRange("cols", cols, media.MinTexShingleCols, media.MaxTexShingleCols); err != nil {
+		if err := tshgCheckIntRange("cols", cols, mediatexspecaa.MinTexShingleCols, mediatexspecaa.MaxTexShingleCols); err != nil {
 			return err
 		}
-		if err := tshgCheckFloatRange("overlap", overlap, media.MinTexShingleOverlap, media.MaxTexShingleOverlap); err != nil {
+		if err := tshgCheckFloatRange("overlap", overlap, mediatexspecaa.MinTexShingleOverlap, mediatexspecaa.MaxTexShingleOverlap); err != nil {
 			return err
 		}
-		if err := tshgCheckFloatRange("grain-strength", grainStrength, media.MinTexShingleGrainStrength, media.MaxTexShingleGrainStrength); err != nil {
+		if err := tshgCheckFloatRange("grain-strength", grainStrength, mediatexspecaa.MinTexShingleGrainStrength, mediatexspecaa.MaxTexShingleGrainStrength); err != nil {
 			return err
 		}
-		if err := tshgCheckFloatRange("weathering", weathering, media.MinTexShingleWeathering, media.MaxTexShingleWeathering); err != nil {
+		if err := tshgCheckFloatRange("weathering", weathering, mediatexspecaa.MinTexShingleWeathering, mediatexspecaa.MaxTexShingleWeathering); err != nil {
 			return err
 		}
-		if err := tshgCheckFloatRange("moss-amount", mossAmount, media.MinTexShingleMossAmount, media.MaxTexShingleMossAmount); err != nil {
+		if err := tshgCheckFloatRange("moss-amount", mossAmount, mediatexspecaa.MinTexShingleMossAmount, mediatexspecaa.MaxTexShingleMossAmount); err != nil {
 			return err
 		}
 
-		opts := media.TexShingleOptions{
+		opts := mediatexspecaa.TexShingleOptions{
 			Width:            width,
 			Height:           height,
 			Preset:           preset,
@@ -119,7 +119,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MossAmountSet:    true,
 			Seed:             seed,
 		}
-		outputs := media.TexShingleOutputs{
+		outputs := mediatexspecaa.TexShingleOutputs{
 			Primary:   out,
 			Albedo:    outAlbedo,
 			Normal:    outNormal,
@@ -128,7 +128,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:        outAO,
 		}
 
-		report, err := media.GenerateTexShingleFiles(outputs, opts)
+		report, err := mediatexspecaa.GenerateTexShingleFiles(outputs, opts)
 		if err != nil {
 			return err
 		}

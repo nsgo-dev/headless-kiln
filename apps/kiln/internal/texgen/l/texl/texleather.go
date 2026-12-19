@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexleatherCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexleatherCommand = &clikit.Command{
 
 type tltrResult struct {
 	clikit.Result
-	media.TexLeatherReport
+	mediatexmagic.TexLeatherReport
 }
 
 func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexLeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexLeatherDim, media.MaxTexLeatherDim))
-	fs.IntVar(&height, "height", media.DefaultTexLeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexLeatherDim, media.MaxTexLeatherDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexLeatherMode), "leather surface `mode` ("+strings.Join(media.ListTexLeatherModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexLeatherPreset), "color palette `preset` ("+strings.Join(media.ListTexLeatherPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexLeatherScale, fmt.Sprintf("periodic cell or panel repeat `scale` across the tile (%d..%d)", media.MinTexLeatherScale, media.MaxTexLeatherScale))
-	fs.Float64Var(&wear, "wear", media.DefaultTexLeatherWear, fmt.Sprintf("distress creases, scuff lightening, and patina `wear` (%g..%g)", media.MinTexLeatherWear, media.MaxTexLeatherWear))
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLeatherMode), "leather surface `mode` ("+strings.Join(mediatexmagic.ListTexLeatherModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexLeatherPreset), "color palette `preset` ("+strings.Join(mediatexmagic.ListTexLeatherPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexLeatherScale, fmt.Sprintf("periodic cell or panel repeat `scale` across the tile (%d..%d)", mediatexmagic.MinTexLeatherScale, mediatexmagic.MaxTexLeatherScale))
+	fs.Float64Var(&wear, "wear", mediatexmagic.DefaultTexLeatherWear, fmt.Sprintf("distress creases, scuff lightening, and patina `wear` (%g..%g)", mediatexmagic.MinTexLeatherWear, mediatexmagic.MaxTexLeatherWear))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of color albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexLeatherSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexLeatherSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output leather texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,28 +54,28 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texleather requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexLeatherMode(modeStr)
+		mode, err := mediatexmagic.ParseTexLeatherMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexLeatherPreset(presetStr)
+		preset, err := mediatexmagic.ParseTexLeatherPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tltrCheckIntRange("width", width, media.MinTexLeatherDim, media.MaxTexLeatherDim); err != nil {
+		if err := tltrCheckIntRange("width", width, mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim); err != nil {
 			return err
 		}
-		if err := tltrCheckIntRange("height", height, media.MinTexLeatherDim, media.MaxTexLeatherDim); err != nil {
+		if err := tltrCheckIntRange("height", height, mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim); err != nil {
 			return err
 		}
-		if err := tltrCheckIntRange("scale", scale, media.MinTexLeatherScale, media.MaxTexLeatherScale); err != nil {
+		if err := tltrCheckIntRange("scale", scale, mediatexmagic.MinTexLeatherScale, mediatexmagic.MaxTexLeatherScale); err != nil {
 			return err
 		}
-		if err := tltrCheckFloatRange("wear", wear, media.MinTexLeatherWear, media.MaxTexLeatherWear); err != nil {
+		if err := tltrCheckFloatRange("wear", wear, mediatexmagic.MinTexLeatherWear, mediatexmagic.MaxTexLeatherWear); err != nil {
 			return err
 		}
 
-		opts := media.TexLeatherOptions{
+		opts := mediatexmagic.TexLeatherOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -86,7 +86,7 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexLeatherFile(out, opts)
+		report, err := mediatexmagic.GenerateTexLeatherFile(out, opts)
 		if err != nil {
 			return err
 		}

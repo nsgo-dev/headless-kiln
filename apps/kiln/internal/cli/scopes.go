@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var scopesCommand = &command{
@@ -27,7 +27,7 @@ type scopesResult struct {
 	File  string `json:"file"`
 	Chart string `json:"chart,omitempty"`
 	Mode  string `json:"mode,omitempty"`
-	media.ScopesReport
+	mediacore.ScopesReport
 }
 
 func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,13 +37,13 @@ func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 	fs.StringVar(&out, "o", "", "optional visual scope chart PNG `file`")
-	fs.StringVar(&mode, "mode", media.ScopeModeHistogram, "visual scope chart `mode`: histogram, waveform, parade, vectorscope or all")
+	fs.StringVar(&mode, "mode", mediacore.ScopeModeHistogram, "visual scope chart `mode`: histogram, waveform, parade, vectorscope or all")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("scopes takes one image file (.png, .exr or .hdr), got %d arguments", len(args))
 		}
-		scopeMode, err := media.ValidateScopeMode(mode)
+		scopeMode, err := mediacore.ValidateScopeMode(mode)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -56,9 +56,9 @@ func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		ext := strings.ToLower(filepath.Ext(imgPath))
 		var (
-			rep                        media.ScopesReport
+			rep                        mediacore.ScopesReport
 			lHist, rHist, gHist, bHist [256]int
-			linImg                     *media.LinearImage
+			linImg                     *mediaexr.LinearImage
 			ldrImg                     image.Image
 		)
 		switch ext {
@@ -71,19 +71,19 @@ func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
 			if derr != nil {
 				return fmt.Errorf("decode %s: %w", imgPath, derr)
 			}
-			lin := media.NewLinearImage(hdrImg.Width, hdrImg.Height)
+			lin := mediaexr.NewLinearImage(hdrImg.Width, hdrImg.Height)
 			for i, rgb := range hdrImg.RGB {
 				lin.Pix[i*4+0], lin.Pix[i*4+1], lin.Pix[i*4+2], lin.Pix[i*4+3] = rgb[0], rgb[1], rgb[2], 1
 			}
 			linImg = lin
-			rep, lHist, rHist, gHist, bHist = media.AnalyzeLinearScopes(lin)
+			rep, lHist, rHist, gHist, bHist = mediacore.AnalyzeLinearScopes(lin)
 		default:
 			img, _, derr := image.Decode(f)
 			if derr != nil {
 				return fmt.Errorf("decode %s: %w", imgPath, derr)
 			}
 			ldrImg = img
-			rep, lHist, rHist, gHist, bHist = media.AnalyzeImageScopes(img)
+			rep, lHist, rHist, gHist, bHist = mediacore.AnalyzeImageScopes(img)
 		}
 
 		doc := scopesResult{
@@ -93,12 +93,12 @@ func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if out != "" {
 			var chart *image.RGBA
-			if scopeMode == media.ScopeModeHistogram {
-				chart = media.RenderScopesChart(lHist, rHist, gHist, bHist)
+			if scopeMode == mediacore.ScopeModeHistogram {
+				chart = mediacore.RenderScopesChart(lHist, rHist, gHist, bHist)
 			} else if linImg != nil {
-				chart, err = media.RenderLinearScopeChart(linImg, scopeMode)
+				chart, err = mediacore.RenderLinearScopeChart(linImg, scopeMode)
 			} else {
-				chart, err = media.RenderScopeChart(ldrImg, scopeMode)
+				chart, err = mediacore.RenderScopeChart(ldrImg, scopeMode)
 			}
 			if err != nil {
 				return err

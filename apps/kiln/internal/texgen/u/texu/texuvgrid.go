@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexuvgridCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexuvgridCommand = &clikit.Command{
 
 type tuvgResult struct {
 	clikit.Result
-	media.TexUVGridReport
+	mediatexwear.TexUVGridReport
 }
 
 func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,10 +34,10 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "out", "", "output UV calibration grid PNG `file` (required)")
-	fs.IntVar(&size, "size", media.DefaultTexUVGridSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", media.MinTexUVGridSize, media.MaxTexUVGridSize))
-	fs.IntVar(&tiles, "tiles", media.DefaultTexUVGridTiles, fmt.Sprintf("major grid `divisions` per axis (%d..%d; e.g. 8 gives A1..H8)", media.MinTexUVGridTiles, media.MaxTexUVGridTiles))
-	fs.IntVar(&subDiv, "subdiv", media.DefaultTexUVGridSubDiv, fmt.Sprintf("sub-checker `divisions` per major tile (%d..%d)", media.MinTexUVGridSubDiv, media.MaxTexUVGridSubDiv))
-	fs.StringVar(&styleStr, "style", media.DefaultTexUVGridStyle, "grid visual `style` ("+strings.Join(media.ListTexUVGridStyles(), ", ")+")")
+	fs.IntVar(&size, "size", mediatexwear.DefaultTexUVGridSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize))
+	fs.IntVar(&tiles, "tiles", mediatexwear.DefaultTexUVGridTiles, fmt.Sprintf("major grid `divisions` per axis (%d..%d; e.g. 8 gives A1..H8)", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles))
+	fs.IntVar(&subDiv, "subdiv", mediatexwear.DefaultTexUVGridSubDiv, fmt.Sprintf("sub-checker `divisions` per major tile (%d..%d)", mediatexwear.MinTexUVGridSubDiv, mediatexwear.MaxTexUVGridSubDiv))
+	fs.StringVar(&styleStr, "style", mediatexwear.DefaultTexUVGridStyle, "grid visual `style` ("+strings.Join(mediatexwear.ListTexUVGridStyles(), ", ")+")")
 	fs.BoolVar(&labels, "labels", true, "draw 5x7 bitmap coordinate labels (A1..H8) in each tile")
 	fs.BoolVar(&circles, "circles", true, "draw anti-aliased stretch-detection circles inside each tile")
 	fs.BoolVar(&arrows, "arrows", true, "draw upward +V orientation chevrons inside each tile")
@@ -50,21 +50,21 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texuvgrid requires -out <output.png>")
 		}
-		if size < media.MinTexUVGridSize || size > media.MaxTexUVGridSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", media.MinTexUVGridSize, media.MaxTexUVGridSize, size)
+		if size < mediatexwear.MinTexUVGridSize || size > mediatexwear.MaxTexUVGridSize {
+			return clikit.Usagef("-size must be between %d and %d, got %d", mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize, size)
 		}
-		if tiles < media.MinTexUVGridTiles || tiles > media.MaxTexUVGridTiles {
-			return clikit.Usagef("-tiles must be between %d and %d, got %d", media.MinTexUVGridTiles, media.MaxTexUVGridTiles, tiles)
+		if tiles < mediatexwear.MinTexUVGridTiles || tiles > mediatexwear.MaxTexUVGridTiles {
+			return clikit.Usagef("-tiles must be between %d and %d, got %d", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles, tiles)
 		}
-		if subDiv < media.MinTexUVGridSubDiv || subDiv > media.MaxTexUVGridSubDiv {
-			return clikit.Usagef("-subdiv must be between %d and %d, got %d", media.MinTexUVGridSubDiv, media.MaxTexUVGridSubDiv, subDiv)
+		if subDiv < mediatexwear.MinTexUVGridSubDiv || subDiv > mediatexwear.MaxTexUVGridSubDiv {
+			return clikit.Usagef("-subdiv must be between %d and %d, got %d", mediatexwear.MinTexUVGridSubDiv, mediatexwear.MaxTexUVGridSubDiv, subDiv)
 		}
-		style, err := media.ParseTexUVGridStyle(styleStr)
+		style, err := mediatexwear.ParseTexUVGridStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
 
-		opts := media.TexUVGridOptions{
+		opts := mediatexwear.TexUVGridOptions{
 			Size:    size,
 			Tiles:   tiles,
 			SubDiv:  subDiv,
@@ -74,7 +74,7 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Arrows:  arrows,
 		}
 
-		report, err := media.TexUVGridFile(out, opts)
+		report, err := mediatexwear.TexUVGridFile(out, opts)
 		if err != nil {
 			return err
 		}

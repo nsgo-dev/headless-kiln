@@ -1,15 +1,14 @@
 package hairgen
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"image"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // silhouette is what a view sees of the hair: drawn orthographically at the view's own pixels with the scalp and the body in front of it where they are nearer, the hair's pixels left showing.
-func (h *Hair) silhouette(sp Spec, back bool) media.Mask {
+func (h *Hair) silhouette(sp Spec, back bool) mediacore.Mask {
 	v := h.front
 	if back {
 		v = h.back
@@ -68,7 +67,7 @@ func (h *Hair) silhouette(sp Spec, back bool) media.Mask {
 			draw(Tri{m.Pos[t[0]], m.Pos[t[1]], m.Pos[t[2]]}, true)
 		}
 	}
-	return media.Mask{W: w, H: hh, Bits: isHair}
+	return mediacore.Mask{W: w, H: hh, Bits: isHair}
 }
 
 // meshes are every hair mesh, the pin's included.
@@ -84,7 +83,7 @@ func (h *Hair) meshes() []*Mesh {
 func (h *Hair) Score(sp Spec) {
 	for k, v := range []*view{h.front, h.back} {
 		got := h.silhouette(sp, k == 1)
-		c := media.CompareMasks(got, media.Mask{W: v.w, H: v.h, Bits: v.hair}, 0)
+		c := mediacore.CompareMasks(got, mediacore.Mask{W: v.w, H: v.h, Bits: v.hair}, 0)
 		if k == 0 {
 			h.Report.FrontIoU = round4(c.IoU)
 		} else {
@@ -191,9 +190,9 @@ func (h *Hair) Overlays(sp Spec) (front, back *image.RGBA) {
 			v = h.back
 		}
 		got := h.silhouette(sp, k == 1)
-		ref := media.Mask{W: v.w, H: v.h, Bits: v.hair}
-		c := media.CompareMasks(got, ref, 8)
-		out[k] = media.DrawSilhouetteOverlay(img, img.Bounds(), got, ref, c)
+		ref := mediacore.Mask{W: v.w, H: v.h, Bits: v.hair}
+		c := mediacore.CompareMasks(got, ref, 8)
+		out[k] = mediacore.DrawSilhouetteOverlay(img, img.Bounds(), got, ref, c)
 	}
 	return out[0], out[1]
 }

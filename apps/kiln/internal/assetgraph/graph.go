@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/tooling/refs"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 // Fields kiln adds to NSGo Game's (refs.Field*) in Edge.Field and Missing.Field.
@@ -383,7 +383,7 @@ type gltfDoc struct {
 	} `json:"textures"`
 	Materials []map[string]json.RawMessage `json:"materials"`
 	// embedded are the images the file embeds, decoded, by image index.
-	embedded map[int]media.EmbeddedImage
+	embedded map[int]mediatexpack.EmbeddedImage
 }
 
 func (g *graph) scanGLB(p string) {
@@ -392,17 +392,17 @@ func (g *graph) scanGLB(p string) {
 		g.warn(p, diag.CodeParse, err.Error())
 		return
 	}
-	js, _, err := media.SplitGLB(p, data)
+	js, _, err := mediatexpack.SplitGLB(p, data)
 	if err != nil {
 		g.warn(p, diag.CodeParse, err.Error())
 		return
 	}
-	doc := &gltfDoc{embedded: map[int]media.EmbeddedImage{}}
+	doc := &gltfDoc{embedded: map[int]mediatexpack.EmbeddedImage{}}
 	if err := json.Unmarshal(js, doc); err != nil {
 		g.warn(p, diag.CodeParse, fmt.Sprintf("%s: glTF JSON: %v", p, err))
 		return
 	}
-	imgs, err := media.GLBImages(p, data)
+	imgs, err := mediatexpack.GLBImages(p, data)
 	if err != nil {
 		g.warn(p, diag.CodeParse, err.Error())
 	}
@@ -420,7 +420,7 @@ func (g *graph) scanGLTF(p string) {
 		g.warn(p, diag.CodeParse, err.Error())
 		return
 	}
-	doc := &gltfDoc{embedded: map[int]media.EmbeddedImage{}}
+	doc := &gltfDoc{embedded: map[int]mediatexpack.EmbeddedImage{}}
 	if json.Unmarshal(data, doc) != nil {
 		return
 	}

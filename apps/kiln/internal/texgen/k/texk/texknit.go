@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexknitCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexknitCommand = &clikit.Command{
 
 type tkntResult struct {
 	clikit.Result
-	media.TexKnitReport
+	mediatexmagic.TexKnitReport
 }
 
 func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,16 +40,16 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexKnitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexKnitDim, media.MaxTexKnitDim))
-	fs.IntVar(&height, "height", media.DefaultTexKnitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexKnitDim, media.MaxTexKnitDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(media.ListTexKnitStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexKnitMode), "primary output channel `mode` ("+strings.Join(media.ListTexKnitModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexKnitRows, fmt.Sprintf("vertical stitch repeat `rows` across the tile (%d..%d)", media.MinTexKnitGrid, media.MaxTexKnitGrid))
-	fs.IntVar(&cols, "cols", media.DefaultTexKnitCols, fmt.Sprintf("horizontal stitch repeat `cols` across the tile (%d..%d)", media.MinTexKnitGrid, media.MaxTexKnitGrid))
-	fs.Float64Var(&fuzz, "fuzz", media.DefaultTexKnitFuzz, fmt.Sprintf("yarn micro-fiber fuzz and ply twist `amount` (%g..%g)", media.MinTexKnitFuzz, media.MaxTexKnitFuzz))
-	fs.StringVar(&color1, "color1", media.DefaultTexKnitColor1, "primary yarn or reed hex RGB `color` (e.g. #9e382e)")
-	fs.StringVar(&color2, "color2", media.DefaultTexKnitColor2, "secondary/accent yarn or weft hex RGB `color` (e.g. #efe6d5)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexKnitSeed, "deterministic integer `seed` for yarn fuzz and dye variation")
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
+	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexKnitMode), "primary output channel `mode` ("+strings.Join(mediatexmagic.ListTexKnitModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexKnitRows, fmt.Sprintf("vertical stitch repeat `rows` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
+	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexKnitCols, fmt.Sprintf("horizontal stitch repeat `cols` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
+	fs.Float64Var(&fuzz, "fuzz", mediatexmagic.DefaultTexKnitFuzz, fmt.Sprintf("yarn micro-fiber fuzz and ply twist `amount` (%g..%g)", mediatexmagic.MinTexKnitFuzz, mediatexmagic.MaxTexKnitFuzz))
+	fs.StringVar(&color1, "color1", mediatexmagic.DefaultTexKnitColor1, "primary yarn or reed hex RGB `color` (e.g. #9e382e)")
+	fs.StringVar(&color2, "color2", mediatexmagic.DefaultTexKnitColor2, "secondary/accent yarn or weft hex RGB `color` (e.g. #efe6d5)")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexKnitSeed, "deterministic integer `seed` for yarn fuzz and dye variation")
 	fs.StringVar(&out, "o", "", "primary output PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
@@ -64,31 +64,31 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texknit requires -o <output.png>")
 		}
 
-		if err := tkntCheckIntRange("width", width, media.MinTexKnitDim, media.MaxTexKnitDim); err != nil {
+		if err := tkntCheckIntRange("width", width, mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim); err != nil {
 			return err
 		}
-		if err := tkntCheckIntRange("height", height, media.MinTexKnitDim, media.MaxTexKnitDim); err != nil {
+		if err := tkntCheckIntRange("height", height, mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim); err != nil {
 			return err
 		}
-		style, err := media.ParseTexKnitStyle(styleStr)
+		style, err := mediatexmagic.ParseTexKnitStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexKnitMode(modeStr)
+		mode, err := mediatexmagic.ParseTexKnitMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tkntCheckIntRange("rows", rows, media.MinTexKnitGrid, media.MaxTexKnitGrid); err != nil {
+		if err := tkntCheckIntRange("rows", rows, mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid); err != nil {
 			return err
 		}
-		if err := tkntCheckIntRange("cols", cols, media.MinTexKnitGrid, media.MaxTexKnitGrid); err != nil {
+		if err := tkntCheckIntRange("cols", cols, mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid); err != nil {
 			return err
 		}
-		if err := tkntCheckFloatRange("fuzz", fuzz, media.MinTexKnitFuzz, media.MaxTexKnitFuzz); err != nil {
+		if err := tkntCheckFloatRange("fuzz", fuzz, mediatexmagic.MinTexKnitFuzz, mediatexmagic.MaxTexKnitFuzz); err != nil {
 			return err
 		}
 
-		opts := media.TexKnitOptions{
+		opts := mediatexmagic.TexKnitOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -104,7 +104,7 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexKnitFile(out, opts)
+		report, err := mediatexmagic.GenerateTexKnitFile(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid hex color") {
 				return clikit.Usagef("%v", err)

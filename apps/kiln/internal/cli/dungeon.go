@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -153,7 +153,7 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 
@@ -166,7 +166,7 @@ func defineDungeon(a *app, fs *flag.FlagSet) func([]string) error {
 				relGLB = out
 			}
 			yamlStr := scene.BuildDungeonSceneYAML(filepath.ToSlash(relGLB), meta)
-			if err := media.WriteFile(sceneOut, []byte(yamlStr)); err != nil {
+			if err := mediaexr.WriteFile(sceneOut, []byte(yamlStr)); err != nil {
 				return err
 			}
 		}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var hitboxCommand = &command{
@@ -94,7 +94,7 @@ func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("encode hitbox json: %w", err)
 			}
 			data = append(data, '\n')
-			if err := media.WriteFile(outPath, data); err != nil {
+			if err := mediaexr.WriteFile(outPath, data); err != nil {
 				return err
 			}
 		}
@@ -104,7 +104,7 @@ func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := media.WriteFile(meshOut, glb); err != nil {
+			if err := mediaexr.WriteFile(meshOut, glb); err != nil {
 				return err
 			}
 		}

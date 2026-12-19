@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -87,7 +87,7 @@ func runDepenetrate(a *app, fs *flag.FlagSet, in, out, mapFile, clips string, ma
 		}
 		doc.Replaced = replaced
 	}
-	if err := media.WriteFile(out, glb); err != nil {
+	if err := mediaexr.WriteFile(out, glb); err != nil {
 		return fail(err)
 	}
 	doc.Output, doc.Depenetrate = out, &rep

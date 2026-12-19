@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexbilateralCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexbilateralCommand = &clikit.Command{
 
 type tbltResult struct {
 	clikit.Result
-	media.TexBilateralReport
+	mediatexpack.TexBilateralReport
 }
 
 func tbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -62,7 +62,7 @@ func tbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-iterations must be between 1 and 8, got %d", iterations)
 		}
 
-		opts := media.DefaultTexBilateralOptions()
+		opts := mediatexpack.DefaultTexBilateralOptions()
 		opts.Radius = radius
 		opts.SigmaSpace = sigmaSpace
 		opts.SigmaColor = sigmaColor
@@ -70,7 +70,7 @@ func tbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Tileable = tile
 		opts.PreserveAlpha = preserveAlpha
 
-		report, err := media.BilateralTexFile(args[0], out, opts)
+		report, err := mediatexpack.BilateralTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

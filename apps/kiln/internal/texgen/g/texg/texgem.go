@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgemCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgemCommand = &clikit.Command{
 
 type tgemResult struct {
 	clikit.Result
-	media.TexGemReport
+	mediatexheight2normal.TexGemReport
 }
 
 func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexGemWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexGemDim, media.MaxTexGemDim))
-	fs.IntVar(&height, "height", media.DefaultTexGemHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexGemDim, media.MaxTexGemDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexGemMode), "crystal synthesis `mode` ("+strings.Join(media.ListTexGemModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexGemPreset), "gemstone palette `preset` ("+strings.Join(media.ListTexGemPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexGemScale, fmt.Sprintf("integer periodic crystal facet `frequency` for seamless tiling (%d..%d)", media.MinTexGemScale, media.MaxTexGemScale))
-	fs.Float64Var(&sparkle, "sparkle", media.DefaultTexGemSparkle, fmt.Sprintf("specular facet highlight glint `intensity` (%g..%g)", media.MinTexGemSparkle, media.MaxTexGemSparkle))
-	fs.Float64Var(&edgeGlow, "edge-glow", media.DefaultTexGemEdgeGlow, fmt.Sprintf("bright crystal ridge and bevel edge `accent` (%g..%g)", media.MinTexGemEdgeGlow, media.MaxTexGemEdgeGlow))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGemWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGemHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGemMode), "crystal synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGemModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGemPreset), "gemstone palette `preset` ("+strings.Join(mediatexheight2normal.ListTexGemPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGemScale, fmt.Sprintf("integer periodic crystal facet `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexGemScale, mediatexheight2normal.MaxTexGemScale))
+	fs.Float64Var(&sparkle, "sparkle", mediatexheight2normal.DefaultTexGemSparkle, fmt.Sprintf("specular facet highlight glint `intensity` (%g..%g)", mediatexheight2normal.MinTexGemSparkle, mediatexheight2normal.MaxTexGemSparkle))
+	fs.Float64Var(&edgeGlow, "edge-glow", mediatexheight2normal.DefaultTexGemEdgeGlow, fmt.Sprintf("bright crystal ridge and bevel edge `accent` (%g..%g)", mediatexheight2normal.MinTexGemEdgeGlow, mediatexheight2normal.MaxTexGemEdgeGlow))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of albedo RGB")
-	fs.Int64Var(&seed, "seed", media.DefaultTexGemSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGemSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output crystal gem texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgem requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexGemMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexGemMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexGemPreset(presetStr)
+		preset, err := mediatexheight2normal.ParseTexGemPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tgemCheckIntRange("width", width, media.MinTexGemDim, media.MaxTexGemDim); err != nil {
+		if err := tgemCheckIntRange("width", width, mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim); err != nil {
 			return err
 		}
-		if err := tgemCheckIntRange("height", height, media.MinTexGemDim, media.MaxTexGemDim); err != nil {
+		if err := tgemCheckIntRange("height", height, mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim); err != nil {
 			return err
 		}
-		if err := tgemCheckIntRange("scale", scale, media.MinTexGemScale, media.MaxTexGemScale); err != nil {
+		if err := tgemCheckIntRange("scale", scale, mediatexheight2normal.MinTexGemScale, mediatexheight2normal.MaxTexGemScale); err != nil {
 			return err
 		}
-		if err := tgemCheckFloatRange("sparkle", sparkle, media.MinTexGemSparkle, media.MaxTexGemSparkle); err != nil {
+		if err := tgemCheckFloatRange("sparkle", sparkle, mediatexheight2normal.MinTexGemSparkle, mediatexheight2normal.MaxTexGemSparkle); err != nil {
 			return err
 		}
-		if err := tgemCheckFloatRange("edge-glow", edgeGlow, media.MinTexGemEdgeGlow, media.MaxTexGemEdgeGlow); err != nil {
+		if err := tgemCheckFloatRange("edge-glow", edgeGlow, mediatexheight2normal.MinTexGemEdgeGlow, mediatexheight2normal.MaxTexGemEdgeGlow); err != nil {
 			return err
 		}
 
-		opts := media.TexGemOptions{
+		opts := mediatexheight2normal.TexGemOptions{
 			Width:       width,
 			Height:      height,
 			Mode:        mode,
@@ -94,7 +94,7 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexGemFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGemFile(out, opts)
 		if err != nil {
 			return err
 		}

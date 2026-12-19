@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // facePartsName names the drawable AddFaceParts adds, and prefixes its materials.
@@ -260,8 +260,8 @@ func frontParts(r *faceRaster, hf headFrame) (face, hair int) {
 
 // registerConceptHead lines the concept's head, its figure from the top down to its chin, up with the model's seen from the front, and returns the map from concept pixels to the world.
 func registerConceptHead(r, rf *faceRaster, concept image.Image, cf *faceart.Face, hf headFrame) (faceart.Frame, float64, error) {
-	mask, _ := media.KeyMask(concept, concept.Bounds(), media.KeyAuto, nil, media.ReferenceBackgroundTolerance)
-	media.DropSmallParts(mask, 0.05)
+	mask, _ := mediacore.KeyMask(concept, concept.Bounds(), mediacore.KeyAuto, nil, mediacore.ReferenceBackgroundTolerance)
+	mediacore.DropSmallParts(mask, 0.05)
 	cb := concept.Bounds()
 	cw, ch := cb.Dx(), cb.Dy()
 	// The model's chin: down the centre line, where the face's surface steps back to the neck below it.

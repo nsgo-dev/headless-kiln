@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexflipCommand = &clikit.Command{
@@ -17,11 +17,11 @@ var TexflipCommand = &clikit.Command{
 
 type tflpResult struct {
 	clikit.Result
-	media.TexFlipReport
+	mediatexfoam.TexFlipReport
 }
 
 func tflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexFlipOptions()
+	defaults := mediatexfoam.DefaultTexFlipOptions()
 	var (
 		inPath      string
 		outPath     string
@@ -62,7 +62,7 @@ func tflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-rotate must be a multiple of 90 degrees (0, 90, 180 or 270), got %d", rotate)
 		}
 
-		opts := media.TexFlipOptions{
+		opts := mediatexfoam.TexFlipOptions{
 			Horizontal:  horizontal,
 			Vertical:    vertical,
 			Rotate:      rotate,
@@ -72,7 +72,7 @@ func tflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SwapNormalY: swapNormalY,
 		}
 
-		report, err := media.TexFlipFile(inPath, outPath, opts)
+		report, err := mediatexfoam.TexFlipFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

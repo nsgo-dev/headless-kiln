@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexlavaCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexlavaCommand = &clikit.Command{
 
 type tlvaResult struct {
 	clikit.Result
-	media.TexLavaReport
+	mediatexmagic.TexLavaReport
 }
 
 func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexLavaWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexLavaDim, media.MaxTexLavaDim))
-	fs.IntVar(&height, "height", media.DefaultTexLavaHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexLavaDim, media.MaxTexLavaDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexLavaMode), "lava synthesis `mode` ("+strings.Join(media.ListTexLavaModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexLavaScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", media.MinTexLavaScale, media.MaxTexLavaScale))
-	fs.Float64Var(&heat, "heat", media.DefaultTexLavaHeat, fmt.Sprintf("molten glow fraction and blackbody temperature `intensity` (%g..%g)", media.MinTexLavaHeat, media.MaxTexLavaHeat))
-	fs.Float64Var(&warp, "warp", media.DefaultTexLavaWarp, fmt.Sprintf("organic domain-warp `turbulence` distorting crust plates (%g..%g)", media.MinTexLavaWarp, media.MaxTexLavaWarp))
-	fs.Float64Var(&crust, "crust", media.DefaultTexLavaCrustWidth, fmt.Sprintf("cooled dark basalt crust `thickness` (%g..%g)", media.MinTexLavaCrustWidth, media.MaxTexLavaCrustWidth))
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLavaWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLavaHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLavaMode), "lava synthesis `mode` ("+strings.Join(mediatexmagic.ListTexLavaModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexLavaScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexmagic.MinTexLavaScale, mediatexmagic.MaxTexLavaScale))
+	fs.Float64Var(&heat, "heat", mediatexmagic.DefaultTexLavaHeat, fmt.Sprintf("molten glow fraction and blackbody temperature `intensity` (%g..%g)", mediatexmagic.MinTexLavaHeat, mediatexmagic.MaxTexLavaHeat))
+	fs.Float64Var(&warp, "warp", mediatexmagic.DefaultTexLavaWarp, fmt.Sprintf("organic domain-warp `turbulence` distorting crust plates (%g..%g)", mediatexmagic.MinTexLavaWarp, mediatexmagic.MaxTexLavaWarp))
+	fs.Float64Var(&crust, "crust", mediatexmagic.DefaultTexLavaCrustWidth, fmt.Sprintf("cooled dark basalt crust `thickness` (%g..%g)", mediatexmagic.MinTexLavaCrustWidth, mediatexmagic.MaxTexLavaCrustWidth))
 	fs.BoolVar(&emissiveOnly, "emissive", false, "output pure emissive map (black cooled crust, vivid glowing magma veins)")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale heightmap (raised basalt plates, recessed molten fissures)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexLavaSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexLavaSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output lava texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,30 +61,30 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-emissive and -heightmap are mutually exclusive")
 		}
 
-		mode, err := media.ParseTexLavaMode(modeStr)
+		mode, err := mediatexmagic.ParseTexLavaMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tlvaCheckIntRange("width", width, media.MinTexLavaDim, media.MaxTexLavaDim); err != nil {
+		if err := tlvaCheckIntRange("width", width, mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim); err != nil {
 			return err
 		}
-		if err := tlvaCheckIntRange("height", height, media.MinTexLavaDim, media.MaxTexLavaDim); err != nil {
+		if err := tlvaCheckIntRange("height", height, mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim); err != nil {
 			return err
 		}
-		if err := tlvaCheckIntRange("scale", scale, media.MinTexLavaScale, media.MaxTexLavaScale); err != nil {
+		if err := tlvaCheckIntRange("scale", scale, mediatexmagic.MinTexLavaScale, mediatexmagic.MaxTexLavaScale); err != nil {
 			return err
 		}
-		if err := tlvaCheckFloatRange("heat", heat, media.MinTexLavaHeat, media.MaxTexLavaHeat); err != nil {
+		if err := tlvaCheckFloatRange("heat", heat, mediatexmagic.MinTexLavaHeat, mediatexmagic.MaxTexLavaHeat); err != nil {
 			return err
 		}
-		if err := tlvaCheckFloatRange("warp", warp, media.MinTexLavaWarp, media.MaxTexLavaWarp); err != nil {
+		if err := tlvaCheckFloatRange("warp", warp, mediatexmagic.MinTexLavaWarp, mediatexmagic.MaxTexLavaWarp); err != nil {
 			return err
 		}
-		if err := tlvaCheckFloatRange("crust", crust, media.MinTexLavaCrustWidth, media.MaxTexLavaCrustWidth); err != nil {
+		if err := tlvaCheckFloatRange("crust", crust, mediatexmagic.MinTexLavaCrustWidth, mediatexmagic.MaxTexLavaCrustWidth); err != nil {
 			return err
 		}
 
-		opts := media.TexLavaOptions{
+		opts := mediatexmagic.TexLavaOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -98,7 +98,7 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexLavaFile(out, opts)
+		report, err := mediatexmagic.GenerateTexLavaFile(out, opts)
 		if err != nil {
 			return err
 		}

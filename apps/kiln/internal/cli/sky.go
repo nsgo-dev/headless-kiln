@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
@@ -184,13 +184,13 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := renderpasses.EncodeHDR(&buf, res.Image); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(out, buf.Bytes()); err != nil {
 				return err
 			}
 			hash = renderpasses.PixelHashLinear(res.Image)
 		case rendercore.FormatEXR:
-			exrImg := &media.LinearImage{Width: res.Image.Width, Height: res.Image.Height, Pix: res.Image.Pix}
-			if err := media.WriteEXR(out, exrImg); err != nil {
+			exrImg := &mediaexr.LinearImage{Width: res.Image.Width, Height: res.Image.Height, Pix: res.Image.Pix}
+			if err := mediaexr.WriteEXR(out, exrImg); err != nil {
 				return err
 			}
 			hash = renderpasses.PixelHashLinear(res.Image)
@@ -199,7 +199,7 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			if err := media.WritePNG(out, rgba); err != nil {
+			if err := mediaexr.WritePNG(out, rgba); err != nil {
 				return err
 			}
 			hash = renderanime.PixelHashImage(rgba)

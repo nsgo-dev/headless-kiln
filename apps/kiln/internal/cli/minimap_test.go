@@ -3,14 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestMinimapCLIGLBAllStylesAndOutputs(t *testing.T) {
@@ -92,7 +91,7 @@ func TestMinimapCLIGLBAllStylesAndOutputs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", metaJSON, err)
 		}
-		var meta media.MinimapMeta
+		var meta mediatexdelight.MinimapMeta
 		if err := json.Unmarshal(rawMeta, &meta); err != nil {
 			t.Fatalf("unmarshal %s: %v", metaJSON, err)
 		}

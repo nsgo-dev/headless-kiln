@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexbevelCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexbevelCommand = &clikit.Command{
 
 type tbvlResult struct {
 	clikit.Result
-	media.TexBevelReport
+	mediatexpack.TexBevelReport
 }
 
 func tbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,7 +37,7 @@ func tbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		heightOut      string
 		asJSON         bool
 	)
-	fs.StringVar(&profileStr, "profile", string(media.TexBevelSmooth), "bevel `profile` (linear, smooth, round or chisel)")
+	fs.StringVar(&profileStr, "profile", string(mediatexpack.TexBevelSmooth), "bevel `profile` (linear, smooth, round or chisel)")
 	fs.Float64Var(&width, "width", 8.0, "bevel inset width in `pixels` (1..128)")
 	fs.StringVar(&sourceStr, "source", "alpha", "mask channel `source` (alpha or luma)")
 	fs.Float64Var(&cutoff, "cutoff", 0.5, "foreground mask `threshold` (0..1)")
@@ -57,11 +57,11 @@ func tbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" && strings.TrimSpace(normalOut) == "" && strings.TrimSpace(heightOut) == "" {
 			return clikit.Usagef("texbevel needs at least one of -o, -normal-out or -height-out")
 		}
-		profile, err := media.ParseTexBevelProfile(profileStr)
+		profile, err := mediatexpack.ParseTexBevelProfile(profileStr)
 		if err != nil {
 			return clikit.Usagef("-profile: %v", err)
 		}
-		source, err := media.ParseTexBevelSource(sourceStr)
+		source, err := mediatexpack.ParseTexBevelSource(sourceStr)
 		if err != nil {
 			return clikit.Usagef("-source: %v", err)
 		}
@@ -81,7 +81,7 @@ func tbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexBevelOptions()
+		opts := mediatexpack.DefaultTexBevelOptions()
 		opts.Profile = profile
 		opts.Width = width
 		opts.Source = source
@@ -91,7 +91,7 @@ func tbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.LightAzimuthDeg = lightAngle
 		opts.LightElevationDeg = lightElevation
 
-		report, err := media.GenerateTextureBevelFile(args[0], out, normalOut, heightOut, opts)
+		report, err := mediatexpack.GenerateTextureBevelFile(args[0], out, normalOut, heightOut, opts)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TextartanCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TextartanCommand = &clikit.Command{
 
 type ttrtResult struct {
 	clikit.Result
-	media.TexTartanReport
+	mediatexthatch.TexTartanReport
 }
 
 func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexTartanWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexTartanDim, media.MaxTexTartanDim))
-	fs.IntVar(&height, "height", media.DefaultTexTartanHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexTartanDim, media.MaxTexTartanDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexTartanPreset), "tartan plaid `preset` ("+strings.Join(media.ListTexTartanPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexTartanMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexTartanModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexTartanScale, fmt.Sprintf("full sett repeat `count` across the tile (%d..%d)", media.MinTexTartanScale, media.MaxTexTartanScale))
-	fs.IntVar(&threadCount, "thread-count", media.DefaultTexTartanThreadCount, fmt.Sprintf("warp and weft threads per sett `repeat` (%d..%d)", media.MinTexTartanThreadCount, media.MaxTexTartanThreadCount))
-	fs.Float64Var(&weaveDepth, "weave-depth", media.DefaultTexTartanWeaveDepth, fmt.Sprintf("twill or plain-weave micro-relief `depth` (%g..%g)", media.MinTexTartanWeaveDepth, media.MaxTexTartanWeaveDepth))
-	fs.Float64Var(&fuzz, "fuzz", media.DefaultTexTartanFuzz, fmt.Sprintf("brushed wool nap and fiber fuzz `intensity` (%g..%g)", media.MinTexTartanFuzz, media.MaxTexTartanFuzz))
-	fs.Float64Var(&wear, "wear", media.DefaultTexTartanWear, fmt.Sprintf("surface abrasion and dye fade `amount` (%g..%g)", media.MinTexTartanWear, media.MaxTexTartanWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexTartanSeed, "deterministic integer `seed` for yarn slub, nap, and wear variation")
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexTartanWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexTartanHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexTartanPreset), "tartan plaid `preset` ("+strings.Join(mediatexthatch.ListTexTartanPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexTartanMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexTartanModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexthatch.DefaultTexTartanScale, fmt.Sprintf("full sett repeat `count` across the tile (%d..%d)", mediatexthatch.MinTexTartanScale, mediatexthatch.MaxTexTartanScale))
+	fs.IntVar(&threadCount, "thread-count", mediatexthatch.DefaultTexTartanThreadCount, fmt.Sprintf("warp and weft threads per sett `repeat` (%d..%d)", mediatexthatch.MinTexTartanThreadCount, mediatexthatch.MaxTexTartanThreadCount))
+	fs.Float64Var(&weaveDepth, "weave-depth", mediatexthatch.DefaultTexTartanWeaveDepth, fmt.Sprintf("twill or plain-weave micro-relief `depth` (%g..%g)", mediatexthatch.MinTexTartanWeaveDepth, mediatexthatch.MaxTexTartanWeaveDepth))
+	fs.Float64Var(&fuzz, "fuzz", mediatexthatch.DefaultTexTartanFuzz, fmt.Sprintf("brushed wool nap and fiber fuzz `intensity` (%g..%g)", mediatexthatch.MinTexTartanFuzz, mediatexthatch.MaxTexTartanFuzz))
+	fs.Float64Var(&wear, "wear", mediatexthatch.DefaultTexTartanWear, fmt.Sprintf("surface abrasion and dye fade `amount` (%g..%g)", mediatexthatch.MinTexTartanWear, mediatexthatch.MaxTexTartanWear))
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexTartanSeed, "deterministic integer `seed` for yarn slub, nap, and wear variation")
 	fs.StringVar(&out, "o", "", "primary output tartan PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion seamless grayscale roughness PNG `file`")
@@ -66,37 +66,37 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("textartan requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexTartanPreset(presetStr)
+		preset, err := mediatexthatch.ParseTexTartanPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexTartanMode(modeStr)
+		mode, err := mediatexthatch.ParseTexTartanMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := ttrtCheckIntRange("width", width, media.MinTexTartanDim, media.MaxTexTartanDim); err != nil {
+		if err := ttrtCheckIntRange("width", width, mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim); err != nil {
 			return err
 		}
-		if err := ttrtCheckIntRange("height", height, media.MinTexTartanDim, media.MaxTexTartanDim); err != nil {
+		if err := ttrtCheckIntRange("height", height, mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim); err != nil {
 			return err
 		}
-		if err := ttrtCheckIntRange("scale", scale, media.MinTexTartanScale, media.MaxTexTartanScale); err != nil {
+		if err := ttrtCheckIntRange("scale", scale, mediatexthatch.MinTexTartanScale, mediatexthatch.MaxTexTartanScale); err != nil {
 			return err
 		}
-		if err := ttrtCheckIntRange("thread-count", threadCount, media.MinTexTartanThreadCount, media.MaxTexTartanThreadCount); err != nil {
+		if err := ttrtCheckIntRange("thread-count", threadCount, mediatexthatch.MinTexTartanThreadCount, mediatexthatch.MaxTexTartanThreadCount); err != nil {
 			return err
 		}
-		if err := ttrtCheckFloatRange("weave-depth", weaveDepth, media.MinTexTartanWeaveDepth, media.MaxTexTartanWeaveDepth); err != nil {
+		if err := ttrtCheckFloatRange("weave-depth", weaveDepth, mediatexthatch.MinTexTartanWeaveDepth, mediatexthatch.MaxTexTartanWeaveDepth); err != nil {
 			return err
 		}
-		if err := ttrtCheckFloatRange("fuzz", fuzz, media.MinTexTartanFuzz, media.MaxTexTartanFuzz); err != nil {
+		if err := ttrtCheckFloatRange("fuzz", fuzz, mediatexthatch.MinTexTartanFuzz, mediatexthatch.MaxTexTartanFuzz); err != nil {
 			return err
 		}
-		if err := ttrtCheckFloatRange("wear", wear, media.MinTexTartanWear, media.MaxTexTartanWear); err != nil {
+		if err := ttrtCheckFloatRange("wear", wear, mediatexthatch.MinTexTartanWear, mediatexthatch.MaxTexTartanWear); err != nil {
 			return err
 		}
 
-		opts := media.TexTartanOptions{
+		opts := mediatexthatch.TexTartanOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateTexTartanFile(out, opts)
+		report, err := mediatexthatch.GenerateTexTartanFile(out, opts)
 		if err != nil {
 			return err
 		}

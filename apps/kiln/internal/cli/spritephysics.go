@@ -10,7 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritephysics"
 )
 
@@ -131,7 +132,7 @@ func defineSpritephysics(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			af, err := media.SpriteAtlasFrames(data, w, h)
+			af, err := mediasprite.SpriteAtlasFrames(data, w, h)
 			if err != nil {
 				return usagef("-atlas %s: %v", atlasPath, err)
 			}
@@ -156,7 +157,7 @@ func defineSpritephysics(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, append(body2, '\n')); err != nil {
+		if err := mediaexr.WriteFile(out, append(body2, '\n')); err != nil {
 			return err
 		}
 		doc := spritephysicsResult{result: result{Version: jsonVersion, Command: "spritephysics"}, Input: in, Atlas: atlasPath, Output: out}
@@ -167,7 +168,7 @@ func defineSpritephysics(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Engine = append(doc.Engine, path)
-			return media.WriteFile(path, data)
+			return mediaexr.WriteFile(path, data)
 		}
 		for _, e := range engineList {
 			switch e {
@@ -194,7 +195,7 @@ func defineSpritephysics(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(overlay), 0o755); err != nil {
 				return err
 			}
-			if err := media.WritePNG(overlay, spritephysics.Overlay(img, sheet)); err != nil {
+			if err := mediaexr.WritePNG(overlay, spritephysics.Overlay(img, sheet)); err != nil {
 				return err
 			}
 			doc.Overlay = overlay

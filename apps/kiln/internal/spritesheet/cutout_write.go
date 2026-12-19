@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/skeletal"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 // SpineVersion is the Spine editor version the skeleton JSON declares; Spine 4.x runtimes read it.
@@ -43,7 +43,7 @@ func (r *CutoutResult) Write(png string) (CutoutFiles, error) {
 	if err := os.MkdirAll(filepath.Dir(png), 0o755); err != nil {
 		return f, err
 	}
-	if err := media.WritePNG(png, r.Sheet); err != nil {
+	if err := mediaexr.WritePNG(png, r.Sheet); err != nil {
 		return f, err
 	}
 	spine, err := r.Rig.SpineJSON()
@@ -62,7 +62,7 @@ func (r *CutoutResult) Write(png string) (CutoutFiles, error) {
 		path string
 		data []byte
 	}{{f.Spine, spine}, {f.SpineAtlas, r.Rig.SpineAtlas()}, {f.Skel, skel}, {f.Atlas, tp}} {
-		if err := media.WriteFile(out.path, out.data); err != nil {
+		if err := mediaexr.WriteFile(out.path, out.data); err != nil {
 			return f, err
 		}
 	}
@@ -71,11 +71,11 @@ func (r *CutoutResult) Write(png string) (CutoutFiles, error) {
 
 // SpineAtlas returns the libGDX text atlas Spine 4 runtimes read: the page, then each part's region by its bounds on the page.
 func (r *CutoutRig) SpineAtlas() []byte {
-	page := media.LibGDXAtlasPage{Image: r.Image, Width: r.Width, Height: r.Height}
+	page := mediasprite.LibGDXAtlasPage{Image: r.Image, Width: r.Width, Height: r.Height}
 	for _, p := range r.Parts {
-		page.Regions = append(page.Regions, media.LibGDXAtlasRegion{Name: p.Name, Bounds: p.Region})
+		page.Regions = append(page.Regions, mediasprite.LibGDXAtlasRegion{Name: p.Name, Bounds: p.Region})
 	}
-	return media.EncodeLibGDXAtlas([]media.LibGDXAtlasPage{page})
+	return mediasprite.EncodeLibGDXAtlas([]mediasprite.LibGDXAtlasPage{page})
 }
 
 // SpineJSON returns the Spine 4 skeleton: bones in setup pose, one slot per part in draw order with its region attachment, and each clip's rotate and translate timelines.

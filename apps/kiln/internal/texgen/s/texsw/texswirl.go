@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexswirlCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexswirlCommand = &clikit.Command{
 
 type tswrResult struct {
 	clikit.Result
-	media.TexSwirlReport
+	mediatexthatch.TexSwirlReport
 }
 
 func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,7 +37,7 @@ func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&mode, "mode", media.TexSwirlModeSwirl, "distortion `mode`: swirl, bulge, ripple, or barrel")
+	fs.StringVar(&mode, "mode", mediatexthatch.TexSwirlModeSwirl, "distortion `mode`: swirl, bulge, ripple, or barrel")
 	fs.Float64Var(&angle, "angle", 180.0, "peak vortex twist `angle` in degrees for swirl mode (-1440..1440)")
 	fs.Float64Var(&strength, "strength", 0.5, "warp `intensity` for bulge/pinch, ripple, or barrel/pincushion mode (-2..2)")
 	fs.Float64Var(&radius, "radius", 0.5, "normalized effect `radius` for swirl and bulge modes (0.05..2)")
@@ -45,7 +45,7 @@ func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&phase, "phase", 0.0, "periodic wave `phase` in [0, 1) for ripple mode")
 	fs.Float64Var(&cx, "cx", 0.5, "normalized horizontal warp `center`")
 	fs.Float64Var(&cy, "cy", 0.5, "normalized vertical warp `center`")
-	fs.StringVar(&edge, "edge", media.TexSwirlEdgeClamp, "out-of-bounds `edge` sampling mode: clamp, wrap, or transparent")
+	fs.StringVar(&edge, "edge", mediatexthatch.TexSwirlEdgeClamp, "out-of-bounds `edge` sampling mode: clamp, wrap, or transparent")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` with the original image (0..1)")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -60,7 +60,7 @@ func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexSwirlModeSwirl, media.TexSwirlModeBulge, media.TexSwirlModeRipple, media.TexSwirlModeBarrel:
+		case mediatexthatch.TexSwirlModeSwirl, mediatexthatch.TexSwirlModeBulge, mediatexthatch.TexSwirlModeRipple, mediatexthatch.TexSwirlModeBarrel:
 		default:
 			return clikit.Usagef("-mode must be swirl, bulge, ripple, or barrel, got %q", mode)
 		}
@@ -89,7 +89,7 @@ func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		edgeNorm := strings.ToLower(strings.TrimSpace(edge))
 		switch edgeNorm {
-		case media.TexSwirlEdgeClamp, media.TexSwirlEdgeWrap, media.TexSwirlEdgeTransparent:
+		case mediatexthatch.TexSwirlEdgeClamp, mediatexthatch.TexSwirlEdgeWrap, mediatexthatch.TexSwirlEdgeTransparent:
 		default:
 			return clikit.Usagef("-edge must be clamp, wrap, or transparent, got %q", edge)
 		}
@@ -98,7 +98,7 @@ func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mix must be between 0 and 1, got %v", mix)
 		}
 
-		opts := media.DefaultTexSwirlOptions()
+		opts := mediatexthatch.DefaultTexSwirlOptions()
 		opts.Mode = modeNorm
 		opts.Angle = angle
 		opts.Strength = strength
@@ -110,7 +110,7 @@ func tswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Edge = edgeNorm
 		opts.Mix = mix
 
-		report, err := media.ApplyTexSwirlFile(args[0], out, opts)
+		report, err := mediatexthatch.ApplyTexSwirlFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

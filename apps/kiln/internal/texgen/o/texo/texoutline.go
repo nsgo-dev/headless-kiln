@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexoutlineCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexoutlineCommand = &clikit.Command{
 
 type toutResult struct {
 	clikit.Result
-	media.TexOutlineReport
+	mediatexpixelscale.TexOutlineReport
 }
 
 func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -67,13 +67,13 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := toutCheckFlagRange("outline-width", outlineWidth, 0.0, 64.0); err != nil {
 			return err
 		}
-		if _, err := media.ParseTexOutlineColor(outlineColor); err != nil {
+		if _, err := mediatexpixelscale.ParseTexOutlineColor(outlineColor); err != nil {
 			return clikit.Usagef("-outline-color: %v", err)
 		}
 		if err := toutCheckFlagRange("glow-radius", glowRadius, 0.0, 64.0); err != nil {
 			return err
 		}
-		if _, err := media.ParseTexOutlineColor(glowColor); err != nil {
+		if _, err := mediatexpixelscale.ParseTexOutlineColor(glowColor); err != nil {
 			return clikit.Usagef("-glow-color: %v", err)
 		}
 		if err := toutCheckFlagRange("glow-intensity", glowIntensity, 0.0, 2.0); err != nil {
@@ -82,14 +82,14 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := toutCheckFlagRange("shadow-blur", shadowBlur, 0.0, 32.0); err != nil {
 			return err
 		}
-		if _, err := media.ParseTexOutlineColor(shadowColor); err != nil {
+		if _, err := mediatexpixelscale.ParseTexOutlineColor(shadowColor); err != nil {
 			return clikit.Usagef("-shadow-color: %v", err)
 		}
 		if err := toutCheckFlagRange("shadow-opacity", shadowOpacity, 0.0, 1.0); err != nil {
 			return err
 		}
 
-		opts := media.DefaultTexOutlineOptions()
+		opts := mediatexpixelscale.DefaultTexOutlineOptions()
 		opts.AlphaCutoff = uint8(alphaCutoff)
 		opts.OutlineWidth = outlineWidth
 		opts.OutlineColor = outlineColor
@@ -103,7 +103,7 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.ShadowOpacity = shadowOpacity
 		opts.Expand = expand
 
-		report, err := media.ApplyTextureOutlineFile(args[0], out, opts)
+		report, err := mediatexpixelscale.ApplyTextureOutlineFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexsharpenCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexsharpenCommand = &clikit.Command{
 
 type tshpResult struct {
 	clikit.Result
-	media.TexSharpenReport
+	mediatexspecaa.TexSharpenReport
 }
 
 func tshpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,7 +33,7 @@ func tshpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&mode, "mode", media.TexSharpenModeUnsharp, "sharpening `mode`: unsharp (Gaussian unsharp mask), highpass (0.5-centered detail layer), or laplacian (3x3 8-neighbor kernel)")
+	fs.StringVar(&mode, "mode", mediatexspecaa.TexSharpenModeUnsharp, "sharpening `mode`: unsharp (Gaussian unsharp mask), highpass (0.5-centered detail layer), or laplacian (3x3 8-neighbor kernel)")
 	fs.IntVar(&radius, "radius", 2, "Gaussian blur `radius` in pixels for unsharp and highpass modes (1..32)")
 	fs.Float64Var(&amount, "amount", 1.0, "sharpening `amount` multiplier (>=0)")
 	fs.Float64Var(&threshold, "threshold", 0.0, "minimum detail difference `threshold` before sharpening (0..1)")
@@ -52,10 +52,10 @@ func tshpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexSharpenModeUnsharp, media.TexSharpenModeHighPass, media.TexSharpenModeLaplacian:
+		case mediatexspecaa.TexSharpenModeUnsharp, mediatexspecaa.TexSharpenModeHighPass, mediatexspecaa.TexSharpenModeLaplacian:
 		default:
 			return clikit.Usagef("-mode must be %q, %q, or %q, got %q",
-				media.TexSharpenModeUnsharp, media.TexSharpenModeHighPass, media.TexSharpenModeLaplacian, mode)
+				mediatexspecaa.TexSharpenModeUnsharp, mediatexspecaa.TexSharpenModeHighPass, mediatexspecaa.TexSharpenModeLaplacian, mode)
 		}
 
 		if radius < 1 || radius > 32 {
@@ -68,7 +68,7 @@ func tshpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-threshold must be between 0 and 1, got %v", threshold)
 		}
 
-		opts := media.DefaultTexSharpenOptions()
+		opts := mediatexspecaa.DefaultTexSharpenOptions()
 		opts.Mode = modeNorm
 		opts.Radius = radius
 		opts.Amount = amount
@@ -76,7 +76,7 @@ func tshpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.LumaOnly = lumaOnly
 		opts.Tileable = tile
 
-		report, err := media.SharpenTexFile(args[0], out, opts)
+		report, err := mediatexspecaa.SharpenTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

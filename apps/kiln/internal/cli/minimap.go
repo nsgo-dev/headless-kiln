@@ -11,7 +11,8 @@ import (
 	"path/filepath"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -25,18 +26,18 @@ var minimapCommand = &command{
 
 type minimapResult struct {
 	result
-	Input           string            `json:"input"`
-	Output          string            `json:"output,omitempty"`
-	WalkableMask    string            `json:"walkableMask,omitempty"`
-	MetaOutput      string            `json:"metaOutput,omitempty"`
-	Style           string            `json:"style"`
-	Size            int               `json:"size"`
-	Padding         float64           `json:"padding"`
-	MaxSlope        float64           `json:"maxSlope"`
-	ContourInterval float64           `json:"contourInterval,omitempty"`
-	Triangles       int               `json:"triangles"`
-	PixelHash       string            `json:"pixelHash,omitempty"`
-	Meta            media.MinimapMeta `json:"meta"`
+	Input           string                      `json:"input"`
+	Output          string                      `json:"output,omitempty"`
+	WalkableMask    string                      `json:"walkableMask,omitempty"`
+	MetaOutput      string                      `json:"metaOutput,omitempty"`
+	Style           string                      `json:"style"`
+	Size            int                         `json:"size"`
+	Padding         float64                     `json:"padding"`
+	MaxSlope        float64                     `json:"maxSlope"`
+	ContourInterval float64                     `json:"contourInterval,omitempty"`
+	Triangles       int                         `json:"triangles"`
+	PixelHash       string                      `json:"pixelHash,omitempty"`
+	Meta            mediatexdelight.MinimapMeta `json:"meta"`
 }
 
 func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -56,11 +57,11 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output styled minimap PNG `file` (default out/<name>-minimap.png when no other output is set)")
 	fs.StringVar(&maskPath, "walkable-mask", "", "optional binary walkable floor vs impassable wall/void mask PNG `file`")
 	fs.StringVar(&metaPath, "meta", "", "optional world-to-pixel and pixel-to-world affine transform metadata JSON `file`")
-	fs.IntVar(&mapSize, "size", media.DefaultMinimapSize, fmt.Sprintf("square output width and height in `pixels` (%d-%d)", media.MinimapMinSize, media.MinimapMaxSize))
-	fs.Float64Var(&padding, "padding", media.DefaultMinimapPadding, "fractional margin on each side of the framed level (0-0.45)")
-	fs.StringVar(&styleStr, "style", media.MinimapStyleTactical, "minimap visual `style`: tactical, topo, radar or height")
-	fs.Float64Var(&maxSlope, "max-slope", media.DefaultMinimapMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
-	fs.Float64Var(&contourInterval, "contour-interval", media.DefaultMinimapContourInterval, "elevation spacing between iso-contour lines in `metres` for topo style (0 auto-scales)")
+	fs.IntVar(&mapSize, "size", mediatexdelight.DefaultMinimapSize, fmt.Sprintf("square output width and height in `pixels` (%d-%d)", mediatexdelight.MinimapMinSize, mediatexdelight.MinimapMaxSize))
+	fs.Float64Var(&padding, "padding", mediatexdelight.DefaultMinimapPadding, "fractional margin on each side of the framed level (0-0.45)")
+	fs.StringVar(&styleStr, "style", mediatexdelight.MinimapStyleTactical, "minimap visual `style`: tactical, topo, radar or height")
+	fs.Float64Var(&maxSlope, "max-slope", mediatexdelight.DefaultMinimapMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
+	fs.Float64Var(&contourInterval, "contour-interval", mediatexdelight.DefaultMinimapContourInterval, "elevation spacing between iso-contour lines in `metres` for topo style (0 auto-scales)")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -68,13 +69,13 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("expected one level or model path, got %d", len(args))
 		}
-		if mapSize < media.MinimapMinSize || mapSize > media.MinimapMaxSize {
-			return usagef("-size must be between %d and %d, got %d", media.MinimapMinSize, media.MinimapMaxSize, mapSize)
+		if mapSize < mediatexdelight.MinimapMinSize || mapSize > mediatexdelight.MinimapMaxSize {
+			return usagef("-size must be between %d and %d, got %d", mediatexdelight.MinimapMinSize, mediatexdelight.MinimapMaxSize, mapSize)
 		}
 		if math.IsNaN(padding) || math.IsInf(padding, 0) || padding < 0 || padding > 0.45 {
 			return usagef("-padding must be in [0, 0.45], got %v", padding)
 		}
-		style, err := media.ParseMinimapStyle(styleStr)
+		style, err := mediatexdelight.ParseMinimapStyle(styleStr)
 		if err != nil {
 			return usagef("-style: %v", err)
 		}
@@ -117,7 +118,7 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 			Padding:      padding,
 			MaxSlope:     maxSlope,
 		}
-		if style == media.MinimapStyleTopo {
+		if style == mediatexdelight.MinimapStyleTopo {
 			rep.ContourInterval = contourInterval
 		}
 		if diag.HasErrors(ds) {
@@ -129,13 +130,13 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, m := range meshes {
 			totalTris += len(m.Tris)
 		}
-		tris := make([]media.MinimapTriangle, 0, totalTris)
+		tris := make([]mediatexdelight.MinimapTriangle, 0, totalTris)
 		for _, m := range meshes {
 			for _, t := range m.Tris {
 				if int(t[0]) >= len(m.Verts) || int(t[1]) >= len(m.Verts) || int(t[2]) >= len(m.Verts) {
 					continue
 				}
-				tris = append(tris, media.MinimapTriangle{
+				tris = append(tris, mediatexdelight.MinimapTriangle{
 					A: m.Verts[t[0]],
 					B: m.Verts[t[1]],
 					C: m.Verts[t[2]],
@@ -143,7 +144,7 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		res, err := media.BakeMinimap(tris, media.MinimapOptions{
+		res, err := mediatexdelight.BakeMinimap(tris, mediatexdelight.MinimapOptions{
 			Size:            mapSize,
 			Padding:         padding,
 			Style:           style,
@@ -175,7 +176,7 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := enc.Encode(res.Meta); err != nil {
 				return fmt.Errorf("encode minimap meta json: %w", err)
 			}
-			if err := media.WriteFile(metaPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(metaPath, buf.Bytes()); err != nil {
 				return err
 			}
 		}

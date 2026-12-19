@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -80,7 +80,7 @@ func (r *rectList) Set(s string) error {
 type refSheetView1 struct {
 	view string
 	rect image.Rectangle
-	mask media.Mask
+	mask mediacore.Mask
 	drop int
 }
 
@@ -98,7 +98,7 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&views, "views", "front", "the `views` the image shows, comma-separated, left to right: front, back, right, left, top or bottom")
 	fs.Var(&rects, "rect", "a view's rectangle in the image, as `VIEW=X,Y,W,H` in pixels from the top-left corner, instead of finding it; repeatable, for every view or none")
 	fs.StringVar(&bg, "bg", "auto", "how the background is keyed: `auto` (alpha when any pixel is not opaque, else the top-left pixel's colour), alpha, corner (the top-left pixel's colour), or a '#rrggbb' colour")
-	fs.IntVar(&tol, "tol", media.ReferenceBackgroundTolerance, "largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour")
+	fs.IntVar(&tol, "tol", mediacore.ReferenceBackgroundTolerance, "largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour")
 	fs.Float64Var(&height, "height", 0, "the subject's real height in `metres`, measured as the tallest front, back, right or left view's subject (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -125,19 +125,19 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !slices.ContainsFunc(names, func(v string) bool { return v != "top" && v != "bottom" }) {
 			return usagef("-views needs a front, back, right or left view, whose subject -height measures")
 		}
-		mode, key := media.KeyAuto, (*color.RGBA)(nil)
+		mode, key := mediacore.KeyAuto, (*color.RGBA)(nil)
 		switch strings.ToLower(bg) {
 		case "auto":
 		case "alpha":
-			mode = media.KeyAlpha
+			mode = mediacore.KeyAlpha
 		case "corner":
-			mode = media.KeyColor
+			mode = mediacore.KeyColor
 		default:
 			c, err := parseHexColor(bg)
 			if err != nil {
 				return usagef("-bg must be auto, alpha, corner or a '#rrggbb' colour: %v", err)
 			}
-			mode, key = media.KeyColor, &c
+			mode, key = mediacore.KeyColor, &c
 		}
 		explicit := map[string]image.Rectangle{}
 		for _, r := range rects {
@@ -195,13 +195,13 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 				if !r.In(b) {
 					return usagef("-rect %s=%d,%d,%d,%d reaches outside the %dx%d image", name, r.Min.X-b.Min.X, r.Min.Y-b.Min.Y, r.Dx(), r.Dy(), b.Dx(), b.Dy())
 				}
-				m, al := media.KeyMask(img, r, mode, key, tol)
+				m, al := mediacore.KeyMask(img, r, mode, key, tol)
 				alpha = al
 				vs = append(vs, refSheetView1{view: name, rect: r, mask: m})
 			}
 			corner = vs[0].rect.Min
 		} else {
-			m, al := media.KeyMask(img, b, mode, key, tol)
+			m, al := mediacore.KeyMask(img, b, mode, key, tol)
 			alpha = al
 			found, err := splitSheet(m, b.Min, len(names))
 			if err != nil {
@@ -226,7 +226,7 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 		tallest := 0
 		boxes := make([]image.Rectangle, len(vs))
 		for k := range vs {
-			vs[k].drop = media.DropSmallParts(vs[k].mask, refSheetMinPart)
+			vs[k].drop = mediacore.DropSmallParts(vs[k].mask, refSheetMinPart)
 			x0, y0, x1, y1, ok := maskBounds(vs[k].mask)
 			box := image.Rect(x0, y0, x1, y1)
 			if !ok {
@@ -296,7 +296,7 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // splitSheet finds n views side by side in the sheet's mask m, whose top-left pixel is at origin in the image: the runs of columns holding foreground, separated by at least one empty column, less those with under 1% of the foreground, left to right. Each view's rectangle is its run's columns and its foreground's rows, padded by up to 8 pixels but not past half the gap to a neighbour, and its mask keeps only its run's columns.
-func splitSheet(m media.Mask, origin image.Point, n int) ([]refSheetView1, error) {
+func splitSheet(m mediacore.Mask, origin image.Point, n int) ([]refSheetView1, error) {
 	cols := make([]int, m.W)
 	total := 0
 	for y := range m.H {
@@ -354,7 +354,7 @@ func splitSheet(m media.Mask, origin image.Point, n int) ([]refSheetView1, error
 			right = (r.x1 + runs[k+1].x0) / 2
 		}
 		rect := image.Rect(max(r.x0-refSheetPad, left), max(y0-refSheetPad, 0), min(r.x1+refSheetPad, right), min(y1+refSheetPad, m.H))
-		mask := media.NewMask(rect.Dx(), rect.Dy())
+		mask := mediacore.NewMask(rect.Dx(), rect.Dy())
 		for y := rect.Min.Y; y < rect.Max.Y; y++ {
 			for x := max(rect.Min.X, r.x0); x < min(rect.Max.X, r.x1); x++ {
 				mask.Bits[(y-rect.Min.Y)*mask.W+x-rect.Min.X] = m.Bits[y*m.W+x]
@@ -366,7 +366,7 @@ func splitSheet(m media.Mask, origin image.Point, n int) ([]refSheetView1, error
 }
 
 // maskImage is m as an image kiln compare keys by alpha: the subject opaque black, the background transparent.
-func maskImage(m media.Mask) *image.NRGBA {
+func maskImage(m mediacore.Mask) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, m.W, m.H))
 	for i, b := range m.Bits {
 		if b {
@@ -377,7 +377,7 @@ func maskImage(m media.Mask) *image.NRGBA {
 }
 
 // colorCrop is rect of img in colour, its subject opaque and everything m keys as background transparent, so kiln project paints only the subject.
-func colorCrop(img image.Image, rect image.Rectangle, m media.Mask) *image.NRGBA {
+func colorCrop(img image.Image, rect image.Rectangle, m mediacore.Mask) *image.NRGBA {
 	out := image.NewNRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))
 	for y := range rect.Dy() {
 		for x := range rect.Dx() {

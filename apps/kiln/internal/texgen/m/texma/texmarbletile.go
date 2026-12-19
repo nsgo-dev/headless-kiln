@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmarbletileCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmarbletileCommand = &clikit.Command{
 
 type tmbtResult struct {
 	clikit.Result
-	media.TexMarbleTileReport
+	mediatexnormal2height.TexMarbleTileReport
 }
 
 func tmbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -47,19 +47,19 @@ func tmbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion tile-vs-grout mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexMarbleTileWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMarbleTileDim, media.MaxTexMarbleTileDim))
-	fs.IntVar(&height, "height", media.DefaultTexMarbleTileHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMarbleTileDim, media.MaxTexMarbleTileDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexMarbleTilePattern), "tile layout `pattern` ("+strings.Join(media.ListTexMarbleTilePatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexMarbleTileMode), "primary output channel `mode` ("+strings.Join(media.ListTexMarbleTileModes(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexMarbleTileCols, fmt.Sprintf("tile `columns` across X (%d..%d)", media.MinTexMarbleTileGrid, media.MaxTexMarbleTileGrid))
-	fs.IntVar(&rows, "rows", media.DefaultTexMarbleTileRows, fmt.Sprintf("tile `rows` across Y (%d..%d)", media.MinTexMarbleTileGrid, media.MaxTexMarbleTileGrid))
-	fs.Float64Var(&grout, "grout", media.DefaultTexMarbleTileGrout, fmt.Sprintf("grout seam width `fraction` (%g..%g)", media.MinTexMarbleTileGrout, media.MaxTexMarbleTileGrout))
-	fs.Float64Var(&veins, "veins", media.DefaultTexMarbleTileVeins, fmt.Sprintf("marble veining `intensity` (%g..%g; 0 disables veins)", media.MinTexMarbleTileVeins, media.MaxTexMarbleTileVeins))
-	fs.StringVar(&color1, "color1", media.DefaultTexMarbleTileColor1, "primary marble slab `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexMarbleTileColor2, "secondary/alternating marble slab `#RRGGBB` hex color")
-	fs.StringVar(&veinColor, "vein-color", media.DefaultTexMarbleTileVeinColor, "mineral vein `#RRGGBB` hex color")
-	fs.StringVar(&groutColor, "grout-color", media.DefaultTexMarbleTileGroutColor, "grout seam `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMarbleTileSeed, "deterministic integer `seed` for per-tile vein rotation and tonal variation")
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMarbleTileWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMarbleTileHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMarbleTilePattern), "tile layout `pattern` ("+strings.Join(mediatexnormal2height.ListTexMarbleTilePatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMarbleTileMode), "primary output channel `mode` ("+strings.Join(mediatexnormal2height.ListTexMarbleTileModes(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediatexnormal2height.DefaultTexMarbleTileCols, fmt.Sprintf("tile `columns` across X (%d..%d)", mediatexnormal2height.MinTexMarbleTileGrid, mediatexnormal2height.MaxTexMarbleTileGrid))
+	fs.IntVar(&rows, "rows", mediatexnormal2height.DefaultTexMarbleTileRows, fmt.Sprintf("tile `rows` across Y (%d..%d)", mediatexnormal2height.MinTexMarbleTileGrid, mediatexnormal2height.MaxTexMarbleTileGrid))
+	fs.Float64Var(&grout, "grout", mediatexnormal2height.DefaultTexMarbleTileGrout, fmt.Sprintf("grout seam width `fraction` (%g..%g)", mediatexnormal2height.MinTexMarbleTileGrout, mediatexnormal2height.MaxTexMarbleTileGrout))
+	fs.Float64Var(&veins, "veins", mediatexnormal2height.DefaultTexMarbleTileVeins, fmt.Sprintf("marble veining `intensity` (%g..%g; 0 disables veins)", mediatexnormal2height.MinTexMarbleTileVeins, mediatexnormal2height.MaxTexMarbleTileVeins))
+	fs.StringVar(&color1, "color1", mediatexnormal2height.DefaultTexMarbleTileColor1, "primary marble slab `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediatexnormal2height.DefaultTexMarbleTileColor2, "secondary/alternating marble slab `#RRGGBB` hex color")
+	fs.StringVar(&veinColor, "vein-color", mediatexnormal2height.DefaultTexMarbleTileVeinColor, "mineral vein `#RRGGBB` hex color")
+	fs.StringVar(&groutColor, "grout-color", mediatexnormal2height.DefaultTexMarbleTileGroutColor, "grout seam `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMarbleTileSeed, "deterministic integer `seed` for per-tile vein rotation and tonal variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,34 +70,34 @@ func tmbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmarbletile requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexMarbleTilePattern(patternStr)
+		pattern, err := mediatexnormal2height.ParseTexMarbleTilePattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexMarbleTileMode(modeStr)
+		mode, err := mediatexnormal2height.ParseTexMarbleTileMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tmbtCheckIntRange("width", width, media.MinTexMarbleTileDim, media.MaxTexMarbleTileDim); err != nil {
+		if err := tmbtCheckIntRange("width", width, mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim); err != nil {
 			return err
 		}
-		if err := tmbtCheckIntRange("height", height, media.MinTexMarbleTileDim, media.MaxTexMarbleTileDim); err != nil {
+		if err := tmbtCheckIntRange("height", height, mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim); err != nil {
 			return err
 		}
-		if err := tmbtCheckIntRange("cols", cols, media.MinTexMarbleTileGrid, media.MaxTexMarbleTileGrid); err != nil {
+		if err := tmbtCheckIntRange("cols", cols, mediatexnormal2height.MinTexMarbleTileGrid, mediatexnormal2height.MaxTexMarbleTileGrid); err != nil {
 			return err
 		}
-		if err := tmbtCheckIntRange("rows", rows, media.MinTexMarbleTileGrid, media.MaxTexMarbleTileGrid); err != nil {
+		if err := tmbtCheckIntRange("rows", rows, mediatexnormal2height.MinTexMarbleTileGrid, mediatexnormal2height.MaxTexMarbleTileGrid); err != nil {
 			return err
 		}
-		if err := tmbtCheckFloatRange("grout", grout, media.MinTexMarbleTileGrout, media.MaxTexMarbleTileGrout); err != nil {
+		if err := tmbtCheckFloatRange("grout", grout, mediatexnormal2height.MinTexMarbleTileGrout, mediatexnormal2height.MaxTexMarbleTileGrout); err != nil {
 			return err
 		}
-		if err := tmbtCheckFloatRange("veins", veins, media.MinTexMarbleTileVeins, media.MaxTexMarbleTileVeins); err != nil {
+		if err := tmbtCheckFloatRange("veins", veins, mediatexnormal2height.MinTexMarbleTileVeins, mediatexnormal2height.MaxTexMarbleTileVeins); err != nil {
 			return err
 		}
 
-		opts := media.TexMarbleTileOptions{
+		opts := mediatexnormal2height.TexMarbleTileOptions{
 			Width:      width,
 			Height:     height,
 			Pattern:    pattern,
@@ -114,14 +114,14 @@ func tmbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		outputs := media.TexMarbleTileOutputs{
+		outputs := mediatexnormal2height.TexMarbleTileOutputs{
 			Primary:   out,
 			Height:    outHeight,
 			Roughness: outRoughness,
 			Mask:      outMask,
 		}
 
-		report, err := media.GenerateTexMarbleTileFiles(outputs, opts)
+		report, err := mediatexnormal2height.GenerateTexMarbleTileFiles(outputs, opts)
 		if err != nil {
 			return err
 		}

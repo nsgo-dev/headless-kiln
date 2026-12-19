@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -346,7 +347,7 @@ func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (int,
 	if texels == 0 {
 		return 0, noUV, errors.New("no part has UV0 texture coordinates to bake through")
 	}
-	padded, _, err := media.DilateTexture(img, media.DilateOptions{Mode: media.DilateModeAlpha, Margin: dvcBakeMargin, MarginSet: true})
+	padded, _, err := mediatexfoam.DilateTexture(img, mediatexfoam.DilateOptions{Mode: mediatexfoam.DilateModeAlpha, Margin: dvcBakeMargin, MarginSet: true})
 	if err != nil {
 		return 0, noUV, err
 	}
@@ -356,7 +357,7 @@ func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (int,
 			gray.SetGray(x, y, color.Gray{Y: padded.NRGBAAt(x, y).R})
 		}
 	}
-	return texels, noUV, media.WritePNG(path, gray)
+	return texels, noUV, mediaexr.WritePNG(path, gray)
 }
 
 func sig6f(v float64) float64 {

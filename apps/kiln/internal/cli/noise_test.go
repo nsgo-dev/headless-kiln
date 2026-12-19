@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestNoiseCLISingleAnd16Bit(t *testing.T) {
@@ -120,7 +119,7 @@ func TestNoiseCLIPackRGBA(t *testing.T) {
 
 func TestNoiseCLIAllTypes(t *testing.T) {
 	dir := t.TempDir()
-	for _, nt := range media.NoiseTypes() {
+	for _, nt := range mediatrimsheet.NoiseTypes() {
 		out := filepath.Join(dir, nt+".png")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{

@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var driverCommand = &command{
@@ -144,11 +144,11 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			if solvers, err = rbfSolverData(in, opts.RBF, rep.RBFExported); err == nil && rbfOut != "" {
 				var data []byte
 				if data, err = json.MarshalIndent(solvers, "", "  "); err == nil {
-					err = media.WriteFile(rbfOut, append(data, '\n'))
+					err = mediaexr.WriteFile(rbfOut, append(data, '\n'))
 				}
 			}
 			if err == nil && ue != "" {
-				err = media.WriteFile(ue, animconstraints.RBFUnrealScript(solvers))
+				err = mediaexr.WriteFile(ue, animconstraints.RBFUnrealScript(solvers))
 			}
 		}
 		if err != nil {

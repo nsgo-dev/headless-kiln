@@ -17,7 +17,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 )
 
@@ -91,7 +92,7 @@ func exists(path string) bool {
 }
 
 // hashes maps each rendered frame of m to its pixel hash.
-func hashes(m media.Manifest) map[int]string {
+func hashes(m mediacore.Manifest) map[int]string {
 	h := map[int]string{}
 	for _, f := range m.Rendered {
 		h[f.Frame] = f.PixelSHA256
@@ -100,7 +101,7 @@ func hashes(m media.Manifest) map[int]string {
 }
 
 // renderFrames runs kiln frames on the fixture into a new directory with extra flags, requires exit 0, and returns the directory and its manifest.
-func renderFrames(t *testing.T, extra ...string) (string, media.Manifest) {
+func renderFrames(t *testing.T, extra ...string) (string, mediacore.Manifest) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "out")
 	args := append([]string{"frames", spinScene, "-anim", spinAnim, "-size", tinySize, "-o", dir}, extra...)
@@ -111,7 +112,7 @@ func renderFrames(t *testing.T, extra ...string) (string, media.Manifest) {
 	if stdout != dir+"\n" {
 		t.Errorf("stdout = %q, want the output directory", stdout)
 	}
-	m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+	m, err := mediacore.ReadManifest(filepath.Join(dir, mediacore.ManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,17 +129,17 @@ func TestFramesWritesFramesManifestAndSheet(t *testing.T) {
 	}
 	sceneData, _ := os.ReadFile(spinScene)
 	animData, _ := os.ReadFile(spinAnim)
-	if m.Scene != spinScene || m.SceneSHA256 != media.SHA256(sceneData) || m.Anim != spinAnim || m.AnimSHA256 != media.SHA256(animData) {
+	if m.Scene != spinScene || m.SceneSHA256 != mediacore.SHA256(sceneData) || m.Anim != spinAnim || m.AnimSHA256 != mediacore.SHA256(animData) {
 		t.Errorf("inputs = %q %s %q %s", m.Scene, m.SceneSHA256, m.Anim, m.AnimSHA256)
 	}
 	spinData, _ := os.ReadFile(spinAnimation)
-	if want := []media.InputFile{{File: spinAnimation, SHA256: media.SHA256(spinData)}}; !reflect.DeepEqual(m.AnimFiles, want) {
+	if want := []mediacore.InputFile{{File: spinAnimation, SHA256: mediacore.SHA256(spinData)}}; !reflect.DeepEqual(m.AnimFiles, want) {
 		t.Errorf("animation files %+v, want %+v", m.AnimFiles, want)
 	}
 	if m.FPS != 12 || m.Frames != 3 || m.Length != 0.25 || m.Loop || m.Width != 32 || m.Height != 18 || m.SS != 1 {
 		t.Errorf("fps %d frames %d length %v loop %v size %dx%d ss %d", m.FPS, m.Frames, m.Length, m.Loop, m.Width, m.Height, m.SS)
 	}
-	if m.Renderer != media.Renderer || m.GOARCH != runtime.GOARCH || m.GoVersion != runtime.Version() {
+	if m.Renderer != mediacore.Renderer || m.GOARCH != runtime.GOARCH || m.GoVersion != runtime.Version() {
 		t.Errorf("renderer %q goarch %q go %q", m.Renderer, m.GOARCH, m.GoVersion)
 	}
 	if m.ContactSheet != contactName || m.GIF != "" || m.MP4 != "" || m.FFmpeg != "" {
@@ -149,7 +150,7 @@ func TestFramesWritesFramesManifestAndSheet(t *testing.T) {
 	}
 	for i, f := range m.Rendered {
 		n := i + 1
-		if f.Frame != n || math.Abs(f.T-float64(n-1)/12) > 1e-9 || f.CameraTrack != "" || f.File != media.FrameName(n) || f.MS < 0 {
+		if f.Frame != n || math.Abs(f.T-float64(n-1)/12) > 1e-9 || f.CameraTrack != "" || f.File != mediaexr.FrameName(n) || f.MS < 0 {
 			t.Errorf("rendered[%d] = %+v", i, f)
 		}
 		img := readPNG(t, filepath.Join(dir, f.File))
@@ -163,7 +164,7 @@ func TestFramesWritesFramesManifestAndSheet(t *testing.T) {
 	if h := hashes(m); h[1] == h[2] || h[2] == h[3] {
 		t.Error("consecutive frames are identical: the animation did not pose the scene")
 	}
-	cols, rows := media.SheetGrid(3)
+	cols, rows := mediacore.SheetGrid(3)
 	sheet := readPNG(t, filepath.Join(dir, contactName))
 	if want := image.Rect(0, 0, cols*32+(cols+1)*2, rows*18+(rows+1)*2); sheet.Bounds() != want {
 		t.Errorf("contact sheet is %v, want %v", sheet.Bounds(), want)
@@ -188,7 +189,7 @@ func TestFramesSelection(t *testing.T) {
 			dir, m := renderFrames(t, tt.flags...)
 			var names []string
 			for _, n := range tt.frames {
-				names = append(names, media.FrameName(n))
+				names = append(names, mediaexr.FrameName(n))
 			}
 			if got := frameFiles(t, dir); !reflect.DeepEqual(got, names) {
 				t.Errorf("frames = %v, want %v", got, names)
@@ -261,7 +262,7 @@ func TestFramesJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "frames" || doc.Version != 1 || doc.Dir != dir || doc.Diagnostics == nil || doc.Manifest == nil {
 		t.Fatalf("document = %+v", doc)
 	}
-	m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+	m, err := mediacore.ReadManifest(filepath.Join(dir, mediacore.ManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,23 +371,23 @@ func TestFramesMP4WithoutFFmpeg(t *testing.T) {
 			if code != ExitFailed {
 				t.Fatalf("exit %d, want 1; stderr:\n%s", code, stderr)
 			}
-			m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+			m, err := mediacore.ReadManifest(filepath.Join(dir, mediacore.ManifestName))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if want := media.FFmpegCommand(dir, 2, 12, filepath.Join(dir, mp4Name)); m.FFmpeg != want {
+			if want := mediaexr.FFmpegCommand(dir, 2, 12, filepath.Join(dir, mp4Name)); m.FFmpeg != want {
 				t.Errorf("manifest ffmpeg = %q, want %q", m.FFmpeg, want)
 			}
 			if m.MP4 != "" || exists(filepath.Join(dir, mp4Name)) || len(frameFiles(t, dir)) != 2 {
 				t.Errorf("mp4 %q, frames %v", m.MP4, frameFiles(t, dir))
 			}
-			if !strings.Contains(stderr, media.ErrNoFFmpeg.Error()) || !strings.Contains(stderr, m.FFmpeg) {
+			if !strings.Contains(stderr, mediaexr.ErrNoFFmpeg.Error()) || !strings.Contains(stderr, m.FFmpeg) {
 				t.Errorf("stderr does not say ffmpeg is missing with the command:\n%s", stderr)
 			}
 			if asJSON {
 				var doc framesResult
 				decodeOne(t, stdout, &doc)
-				if doc.OK || !strings.Contains(doc.Error, media.ErrNoFFmpeg.Error()) || doc.Manifest == nil || doc.Manifest.FFmpeg != m.FFmpeg {
+				if doc.OK || !strings.Contains(doc.Error, mediaexr.ErrNoFFmpeg.Error()) || doc.Manifest == nil || doc.Manifest.FFmpeg != m.FFmpeg {
 					t.Errorf("document = %+v", doc)
 				}
 			}
@@ -397,7 +398,7 @@ func TestFramesMP4WithoutFFmpeg(t *testing.T) {
 // TestFramesMP4RefusesStaleFrame checks that a frame left right after the selection, which ffmpeg would encode too, stops the run before anything renders.
 func TestFramesMP4RefusesStaleFrame(t *testing.T) {
 	dir := t.TempDir()
-	stale := filepath.Join(dir, media.FrameName(3))
+	stale := filepath.Join(dir, mediaexr.FrameName(3))
 	if err := os.WriteFile(stale, []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +408,7 @@ func TestFramesMP4RefusesStaleFrame(t *testing.T) {
 	if code != ExitFailed || !strings.Contains(stderr, stale) || called {
 		t.Errorf("exit %d, looked for ffmpeg %v, stderr:\n%s", code, called, stderr)
 	}
-	if exists(filepath.Join(dir, media.FrameName(1))) {
+	if exists(filepath.Join(dir, mediaexr.FrameName(1))) {
 		t.Error("rendered before refusing")
 	}
 }

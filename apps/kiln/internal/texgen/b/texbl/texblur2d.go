@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var Texblur2dCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var Texblur2dCommand = &clikit.Command{
 
 type tb2dResult struct {
 	clikit.Result
-	media.TexBlur2DReport
+	mediatexpack.TexBlur2DReport
 }
 
 func tb2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,7 +39,7 @@ func tb2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&mode, "mode", media.TexBlur2DModeGaussian, "blur `mode`: gaussian, box, motion, zoom, or spin")
+	fs.StringVar(&mode, "mode", mediatexpack.TexBlur2DModeGaussian, "blur `mode`: gaussian, box, motion, zoom, or spin")
 	fs.Float64Var(&radius, "radius", 3.0, "blur radius in `pixels` (> 0; sigma for gaussian, half-width for box, length for motion)")
 	fs.IntVar(&iterations, "iterations", 1, "box blur `passes` (1..8)")
 	fs.Float64Var(&angle, "angle", 0.0, "motion direction or spin arc in `degrees` (spin defaults to 15 when 0)")
@@ -63,11 +63,11 @@ func tb2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		normMode := strings.ToLower(strings.TrimSpace(mode))
 		switch normMode {
-		case media.TexBlur2DModeGaussian,
-			media.TexBlur2DModeBox,
-			media.TexBlur2DModeMotion,
-			media.TexBlur2DModeZoom,
-			media.TexBlur2DModeSpin:
+		case mediatexpack.TexBlur2DModeGaussian,
+			mediatexpack.TexBlur2DModeBox,
+			mediatexpack.TexBlur2DModeMotion,
+			mediatexpack.TexBlur2DModeZoom,
+			mediatexpack.TexBlur2DModeSpin:
 		default:
 			return clikit.Usagef("-mode must be gaussian, box, motion, zoom, or spin, got %q", mode)
 		}
@@ -84,7 +84,7 @@ func tb2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 || strength > 1 {
 			return clikit.Usagef("-strength must be between 0 and 1, got %v", strength)
 		}
-		if normMode == media.TexBlur2DModeZoom && strength <= 0 {
+		if normMode == mediatexpack.TexBlur2DModeZoom && strength <= 0 {
 			return clikit.Usagef("-strength must be > 0 for zoom mode, got %v", strength)
 		}
 		if samples < 2 || samples > 128 {
@@ -97,7 +97,7 @@ func tb2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-center-y must be finite, got %v", centerY)
 		}
 
-		opts := media.DefaultTexBlur2DOptions()
+		opts := mediatexpack.DefaultTexBlur2DOptions()
 		opts.Mode = normMode
 		opts.Radius = radius
 		opts.Iterations = iterations
@@ -108,7 +108,7 @@ func tb2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.CenterY = centerY
 		opts.Wrap = wrap
 
-		report, err := media.TexBlur2DFile(inPath, outPath, opts)
+		report, err := mediatexpack.TexBlur2DFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexspritetintCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexspritetintCommand = &clikit.Command{
 
 type tsptResult struct {
 	clikit.Result
-	media.TexSpriteTintReport
+	mediatexthatch.TexSpriteTintReport
 }
 
 func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexSpriteTintOptions()
+	defaults := mediatexthatch.DefaultTexSpriteTintOptions()
 	var (
 		inPath     string
 		outPath    string
@@ -96,7 +96,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.TexSpriteTintOptions{
+		opts := mediatexthatch.TexSpriteTintOptions{
 			Preset: normPreset,
 		}
 		if normPreset == "custom" {
@@ -123,7 +123,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		report, err := media.TexSpriteTintFile(inPath, outPath, opts)
+		report, err := mediatexthatch.TexSpriteTintFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

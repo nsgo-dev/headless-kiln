@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -103,7 +103,7 @@ func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
 				return fmt.Errorf("export %s: %w", asset.Name, err)
 			}
 			assetPath := filepath.Join(outDir, asset.Name)
-			if err := media.WriteFile(assetPath, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(assetPath, glbBytes); err != nil {
 				return err
 			}
 			totalBytes += len(glbBytes)
@@ -117,7 +117,7 @@ func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		scenePath := filepath.Join(outDir, "biome.scene.yaml")
-		if err := media.WriteFile(scenePath, built.SceneYAML); err != nil {
+		if err := mediaexr.WriteFile(scenePath, built.SceneYAML); err != nil {
 			return err
 		}
 		totalBytes += len(built.SceneYAML)
@@ -130,7 +130,7 @@ func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
 			return fmt.Errorf("encode biome.json: %w", err)
 		}
 		summaryPath := filepath.Join(outDir, "biome.json")
-		if err := media.WriteFile(summaryPath, summaryBuf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(summaryPath, summaryBuf.Bytes()); err != nil {
 			return err
 		}
 		totalBytes += summaryBuf.Len()

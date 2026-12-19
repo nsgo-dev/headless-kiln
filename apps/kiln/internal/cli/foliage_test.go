@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func TestFoliageCLIRoundTripPivotAndSphericalNormals(t *testing.T) {
@@ -232,7 +232,7 @@ func TestFoliageCLIPivotPainterTextures(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		img, err := media.DecodeEXR(f)
+		img, err := mediaexr.DecodeEXR(f)
 		f.Close()
 		if err != nil || img.Width != pp.Width || img.Height != pp.Height {
 			t.Fatalf("decode %s: %v (%+v)", path, err, img)

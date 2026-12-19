@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -1058,8 +1058,8 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 			return cell{err: fmt.Errorf("%s: %w", f.Name, err)}
 		}
 		if o.PixelArt != nil {
-			img = media.Downsample(img, scale, o.PixelArt.Filter == "nearest")
-			media.HardAlpha(img, img.Rect)
+			img = mediacore.Downsample(img, scale, o.PixelArt.Filter == "nearest")
+			mediacore.HardAlpha(img, img.Rect)
 		}
 		var nImg, dImg *image.RGBA
 		if o.NormalMap || o.DepthMap {

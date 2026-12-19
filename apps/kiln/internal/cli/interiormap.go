@@ -16,7 +16,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/interiormap"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -138,7 +138,7 @@ func defineInteriormap(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(atlasOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WritePNG(atlasOut, atlasImg); err != nil {
+			if err := mediaexr.WritePNG(atlasOut, atlasImg); err != nil {
 				return err
 			}
 			sidecar := strings.TrimSuffix(atlasOut, filepath.Ext(atlasOut)) + ".json"
@@ -148,7 +148,7 @@ func defineInteriormap(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := enc.Encode(atlasRep); err != nil {
 				return err
 			}
-			if err := media.WriteFile(sidecar, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(sidecar, buf.Bytes()); err != nil {
 				return err
 			}
 			doc.Atlas = &interiormapAtlasDoc{File: atlasOut, Sidecar: sidecar, AtlasReport: atlasRep}
@@ -188,7 +188,7 @@ func defineInteriormap(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glb); err != nil {
+			if err := mediaexr.WriteFile(out, glb); err != nil {
 				return err
 			}
 			doc.Facade = &interiormapFacadeDoc{Input: facadeIn, File: out, Bytes: len(glb), Seed: seed, LitRatio: litRatio, FacadeReport: fr}
@@ -200,7 +200,7 @@ func defineInteriormap(a *app, fs *flag.FlagSet) func([]string) error {
 				if err := os.MkdirAll(filepath.Dir(preview), 0o755); err != nil {
 					return err
 				}
-				if err := media.WritePNG(preview, img); err != nil {
+				if err := mediaexr.WritePNG(preview, img); err != nil {
 					return err
 				}
 				doc.Preview = preview

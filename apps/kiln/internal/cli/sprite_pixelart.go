@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -34,12 +34,12 @@ func parsePixelArt(fs *flag.FlagSet, on bool, oversample int, filter, paletteArg
 	pa := &spritesheet.PixelArtOptions{Oversample: oversample, Filter: filter, Dither: dither}
 	if p := strings.TrimSpace(paletteArg); p != "" {
 		if n, err := strconv.Atoi(p); err == nil {
-			if n < 2 || n > media.MaxPalette {
-				return nil, usagef("-palette must be a colour count from 2 to %d or a .hex or .png file, got %d", media.MaxPalette, n)
+			if n < 2 || n > mediacore.MaxPalette {
+				return nil, usagef("-palette must be a colour count from 2 to %d or a .hex or .png file, got %d", mediacore.MaxPalette, n)
 			}
 			pa.Colors = n
 		} else {
-			pal, err := media.ReadPalette(p)
+			pal, err := mediacore.ReadPalette(p)
 			if err != nil {
 				return nil, usagef("-palette: %v", err)
 			}

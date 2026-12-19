@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -142,7 +142,7 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 		terrainOutPath := filepath.Join(outDir, "terrain.glb")
-		if err := media.WriteFile(terrainOutPath, terrainBytes); err != nil {
+		if err := mediaexr.WriteFile(terrainOutPath, terrainBytes); err != nil {
 			return err
 		}
 		totalBytes += len(terrainBytes)
@@ -159,7 +159,7 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 				return fmt.Errorf("export %s: %w", asset.Name, err)
 			}
 			assetPath := filepath.Join(outDir, asset.Name)
-			if err := media.WriteFile(assetPath, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(assetPath, glbBytes); err != nil {
 				return err
 			}
 			totalBytes += len(glbBytes)
@@ -173,13 +173,13 @@ func defineEcosystem(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		scenePath := filepath.Join(outDir, "ecosystem.scene.yaml")
-		if err := media.WriteFile(scenePath, built.SceneYAML); err != nil {
+		if err := mediaexr.WriteFile(scenePath, built.SceneYAML); err != nil {
 			return err
 		}
 		totalBytes += len(built.SceneYAML)
 
 		manifestPath := filepath.Join(outDir, "ecosystem.json")
-		if err := media.WriteFile(manifestPath, built.ManifestJSON); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, built.ManifestJSON); err != nil {
 			return err
 		}
 		totalBytes += len(built.ManifestJSON)

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexslimeCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexslimeCommand = &clikit.Command{
 
 type tslmResult struct {
 	clikit.Result
-	media.TexSlimeReport
+	mediatexspecaa.TexSlimeReport
 }
 
 func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexSlimeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexSlimeDim, media.MaxTexSlimeDim))
-	fs.IntVar(&height, "height", media.DefaultTexSlimeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexSlimeDim, media.MaxTexSlimeDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSlimeMode), "slime synthesis `mode` ("+strings.Join(media.ListTexSlimeModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexSlimePreset), "color palette `preset` ("+strings.Join(media.ListTexSlimePresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexSlimeScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", media.MinTexSlimeScale, media.MaxTexSlimeScale))
-	fs.Float64Var(&bubbles, "bubbles", media.DefaultTexSlimeBubbles, fmt.Sprintf("bubble and blister `density` and dome prominence (%g..%g)", media.MinTexSlimeBubbles, media.MaxTexSlimeBubbles))
-	fs.Float64Var(&phase, "phase", media.DefaultTexSlimePhase, "periodic bubbling and pulsing animation `phase` in [0, 1) (0.0 and 1.0 match bit-for-bit)")
+	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSlimeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim))
+	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSlimeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSlimeMode), "slime synthesis `mode` ("+strings.Join(mediatexspecaa.ListTexSlimeModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSlimePreset), "color palette `preset` ("+strings.Join(mediatexspecaa.ListTexSlimePresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSlimeScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexspecaa.MinTexSlimeScale, mediatexspecaa.MaxTexSlimeScale))
+	fs.Float64Var(&bubbles, "bubbles", mediatexspecaa.DefaultTexSlimeBubbles, fmt.Sprintf("bubble and blister `density` and dome prominence (%g..%g)", mediatexspecaa.MinTexSlimeBubbles, mediatexspecaa.MaxTexSlimeBubbles))
+	fs.Float64Var(&phase, "phase", mediatexspecaa.DefaultTexSlimePhase, "periodic bubbling and pulsing animation `phase` in [0, 1) (0.0 and 1.0 match bit-for-bit)")
 	fs.BoolVar(&emissiveOnly, "emissive", false, "output pure glowing neon-core emissive mask on black")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale heightmap (domed bubbles and veins bright, troughs dark)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexSlimeSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSlimeSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output slime texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,31 +61,31 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-emissive and -heightmap are mutually exclusive")
 		}
 
-		mode, err := media.ParseTexSlimeMode(modeStr)
+		mode, err := mediatexspecaa.ParseTexSlimeMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexSlimePreset(presetStr)
+		preset, err := mediatexspecaa.ParseTexSlimePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tslmCheckIntRange("width", width, media.MinTexSlimeDim, media.MaxTexSlimeDim); err != nil {
+		if err := tslmCheckIntRange("width", width, mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim); err != nil {
 			return err
 		}
-		if err := tslmCheckIntRange("height", height, media.MinTexSlimeDim, media.MaxTexSlimeDim); err != nil {
+		if err := tslmCheckIntRange("height", height, mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim); err != nil {
 			return err
 		}
-		if err := tslmCheckIntRange("scale", scale, media.MinTexSlimeScale, media.MaxTexSlimeScale); err != nil {
+		if err := tslmCheckIntRange("scale", scale, mediatexspecaa.MinTexSlimeScale, mediatexspecaa.MaxTexSlimeScale); err != nil {
 			return err
 		}
-		if err := tslmCheckFloatRange("bubbles", bubbles, media.MinTexSlimeBubbles, media.MaxTexSlimeBubbles); err != nil {
+		if err := tslmCheckFloatRange("bubbles", bubbles, mediatexspecaa.MinTexSlimeBubbles, mediatexspecaa.MaxTexSlimeBubbles); err != nil {
 			return err
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
 
-		opts := media.TexSlimeOptions{
+		opts := mediatexspecaa.TexSlimeOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -99,7 +99,7 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexSlimeFile(out, opts)
+		report, err := mediatexspecaa.GenerateTexSlimeFile(out, opts)
 		if err != nil {
 			return err
 		}

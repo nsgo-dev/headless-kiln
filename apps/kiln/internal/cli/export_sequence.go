@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // exportSequenceReport is what -sequence wrote: the engine, the camera tracks, the cuts between them, and how many bindings and events the sequence carries.
@@ -63,7 +63,7 @@ func writeExportSequence(engine string, seq animimport.Sequence, written []scene
 	var paths []string
 	for _, f := range files {
 		p := filepath.Join(filepath.Dir(out), f.Name)
-		if err := media.WriteFile(p, f.Data); err != nil {
+		if err := mediaexr.WriteFile(p, f.Data); err != nil {
 			return nil, nil, err
 		}
 		paths = append(paths, p)

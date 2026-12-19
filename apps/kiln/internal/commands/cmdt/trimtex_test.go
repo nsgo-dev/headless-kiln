@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 func TestTrimTexCLI(t *testing.T) {
@@ -24,7 +24,7 @@ func TestTrimTexCLI(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "trimtex" || doc.Theme != media.TrimTexThemeSciFiPanel || doc.Size != 128 {
+		if !doc.OK || doc.Command != "trimtex" || doc.Theme != mediatrimsheet.TrimTexThemeSciFiPanel || doc.Size != 128 {
 			t.Fatalf("unexpected doc: %+v", doc)
 		}
 		if len(doc.Bands) == 0 {
@@ -51,11 +51,11 @@ func TestTrimTexCLI(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read trimsheet.json: %v", err)
 		}
-		var m media.TrimTexManifest
+		var m mediatrimsheet.TrimTexManifest
 		if err := json.Unmarshal(raw, &m); err != nil {
 			t.Fatalf("unmarshal manifest: %v", err)
 		}
-		if m.Theme != media.TrimTexThemeMedievalStone || !m.DirectX || m.Seed != 9 {
+		if m.Theme != mediatrimsheet.TrimTexThemeMedievalStone || !m.DirectX || m.Seed != 9 {
 			t.Fatalf("unexpected manifest: %+v", m)
 		}
 	})

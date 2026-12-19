@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -136,7 +136,7 @@ func defineNavcollide(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(outPath, data); err != nil {
+		if err := mediaexr.WriteFile(outPath, data); err != nil {
 			return err
 		}
 		rep.Output = outPath
@@ -153,12 +153,12 @@ func defineNavcollide(a *app, fs *flag.FlagSet) func(args []string) error {
 			if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: inPath}); err != nil {
 				return fmt.Errorf("navcollide: the rewritten scene does not validate: %w", err)
 			}
-			if err := media.WriteFile(inPath, encoded); err != nil {
+			if err := mediaexr.WriteFile(inPath, encoded); err != nil {
 				return err
 			}
 			// The scene must load in NSGo Game and build the collider from the written model; otherwise the original file comes back.
 			if err := checkNavcollideScene(inPath, assetRoot, id, built.TrianglesAfter); err != nil {
-				if rerr := media.WriteFile(inPath, raw); rerr != nil {
+				if rerr := mediaexr.WriteFile(inPath, raw); rerr != nil {
 					return fmt.Errorf("%w; restoring the scene failed: %v", err, rerr)
 				}
 				return err

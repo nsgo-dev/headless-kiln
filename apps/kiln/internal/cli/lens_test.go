@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image"
 	"image/color"
 	"image/png"
@@ -10,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestLensCLIList(t *testing.T) {
@@ -34,7 +34,7 @@ func TestLensCLIList(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("lens -list exit %d; stderr:\n%s", code, stderr.String())
 	}
-	for _, name := range media.ColorLUTPresetNames() {
+	for _, name := range mediatrimsheet.ColorLUTPresetNames() {
 		if !strings.Contains(stdout.String(), name) {
 			t.Errorf("lens -list output missing preset %q", name)
 		}
@@ -166,7 +166,7 @@ func TestLensCLIApplyImageAndControls(t *testing.T) {
 			})
 		}
 	}
-	if err := media.WritePNG(inPath, src); err != nil {
+	if err := mediaexr.WritePNG(inPath, src); err != nil {
 		t.Fatalf("write input PNG: %v", err)
 	}
 

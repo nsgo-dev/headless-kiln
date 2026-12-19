@@ -5,8 +5,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // PivotPainterMaxDepth is the deepest hierarchy level Pivot Painter 2 wind shaders walk (root = 0, four levels in all).
@@ -33,19 +32,19 @@ type PivotPainterReport struct {
 	MaxDepth int                   `json:"maxDepth"`
 	Elements []PivotPainterElement `json:"elements"`
 	// PivotPos holds the pivot (RGB) and the parent index packed as Int-as-float (A).
-	PivotPos *media.LinearImage `json:"-"`
+	PivotPos *mediaexr.LinearImage `json:"-"`
 	// XVector holds the unit X axis (RGB) and the X extent in scene units (A).
-	XVector *media.LinearImage `json:"-"`
+	XVector *mediaexr.LinearImage `json:"-"`
 }
 
 // PivotPainterIntAsFloat encodes a non-negative integer the way Pivot Painter 2 does for 16-bit textures: the half-float whose bit pattern is i + 1024, which stays out of the denormal range.
 func PivotPainterIntAsFloat(i int) float32 {
-	return media.HalfToFloat32(uint16(i + 1024))
+	return mediaexr.HalfToFloat32(uint16(i + 1024))
 }
 
 // PivotPainterFloatAsInt decodes PivotPainterIntAsFloat.
 func PivotPainterFloatAsInt(f float32) int {
-	return int(media.Float32ToHalf(f)) - 1024
+	return int(mediaexr.Float32ToHalf(f)) - 1024
 }
 
 // PivotPainterUV returns the TEXCOORD_1 value of element index: the centre of its texel in a width x height texture, rows top-down.
@@ -204,8 +203,8 @@ func buildPivotPainter(parts []foliagePartData, vertIslands [][]int, islandBase 
 	w := max(1, int(math.Ceil(math.Sqrt(float64(total)))))
 	h := max(1, (total+w-1)/w)
 	rep.Width, rep.Height = w, h
-	rep.PivotPos = media.NewLinearImage(w, h)
-	rep.XVector = media.NewLinearImage(w, h)
+	rep.PivotPos = mediaexr.NewLinearImage(w, h)
+	rep.XVector = mediaexr.NewLinearImage(w, h)
 	for _, el := range rep.Elements {
 		x, y := el.Index%w, el.Index/w
 		rep.PivotPos.Set(x, y, [4]float32{float32(el.Pivot[0]), float32(el.Pivot[1]), float32(el.Pivot[2]), PivotPainterIntAsFloat(el.Parent)})

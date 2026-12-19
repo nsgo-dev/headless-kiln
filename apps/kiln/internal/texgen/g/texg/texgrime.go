@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgrimeCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexgrimeCommand = &clikit.Command{
 
 type tgrmResult struct {
 	clikit.Result
-	media.TexGrimeReport
+	mediatexheight2normal.TexGrimeReport
 }
 
 func tgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexGrimeOptions()
+	defaults := mediatexheight2normal.DefaultTexGrimeOptions()
 	var (
 		inPath       string
 		outPath      string
@@ -86,7 +86,7 @@ func tgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-color must be a #RRGGBB hex color, got %q", colorHex)
 		}
 
-		opts := media.TexGrimeOptions{
+		opts := mediatexheight2normal.TexGrimeOptions{
 			Width:        width,
 			Height:       height,
 			Style:        normStyle,
@@ -98,7 +98,7 @@ func tgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.TexGrimeFile(inPath, outPath, opts)
+		report, err := mediatexheight2normal.TexGrimeFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

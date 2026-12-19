@@ -12,7 +12,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // skyboxCommand bakes seamless 6-face game cubemaps and 2:1 equirectangular procedural skyboxes.
@@ -24,28 +25,28 @@ var SkyboxCommand = &clikit.Command{
 
 type skyboxResult struct {
 	clikit.Result
-	Preset         string                  `json:"preset"`
-	Format         string                  `json:"format"`
-	FaceSize       int                     `json:"faceSize"`
-	EquirectWidth  int                     `json:"equirectWidth,omitempty"`
-	EquirectHeight int                     `json:"equirectHeight,omitempty"`
-	Seed           int64                   `json:"seed"`
-	SunAzimuth     float64                 `json:"sunAzimuth"`
-	SunElevation   float64                 `json:"sunElevation"`
-	Clouds         float64                 `json:"clouds"`
-	Stars          float64                 `json:"stars"`
-	SunDirection   [3]float64              `json:"sunDirection"`
-	ZenithColor    [3]float64              `json:"zenithColor"`
-	HorizonColor   [3]float64              `json:"horizonColor"`
-	GroundColor    [3]float64              `json:"groundColor"`
-	SeamContinuity *media.SkyboxSeamReport `json:"seamContinuity,omitempty"`
-	OutDir         string                  `json:"outDir"`
-	Files          map[string]string       `json:"files"`
-	MetadataFile   string                  `json:"metadataFile,omitempty"`
+	Preset         string                           `json:"preset"`
+	Format         string                           `json:"format"`
+	FaceSize       int                              `json:"faceSize"`
+	EquirectWidth  int                              `json:"equirectWidth,omitempty"`
+	EquirectHeight int                              `json:"equirectHeight,omitempty"`
+	Seed           int64                            `json:"seed"`
+	SunAzimuth     float64                          `json:"sunAzimuth"`
+	SunElevation   float64                          `json:"sunElevation"`
+	Clouds         float64                          `json:"clouds"`
+	Stars          float64                          `json:"stars"`
+	SunDirection   [3]float64                       `json:"sunDirection"`
+	ZenithColor    [3]float64                       `json:"zenithColor"`
+	HorizonColor   [3]float64                       `json:"horizonColor"`
+	GroundColor    [3]float64                       `json:"groundColor"`
+	SeamContinuity *mediatrimsheet.SkyboxSeamReport `json:"seamContinuity,omitempty"`
+	OutDir         string                           `json:"outDir"`
+	Files          map[string]string                `json:"files"`
+	MetadataFile   string                           `json:"metadataFile,omitempty"`
 }
 
 func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	def := media.DefaultSkyboxOptions(media.DefaultSkyboxPreset)
+	def := mediatrimsheet.DefaultSkyboxOptions(mediatrimsheet.DefaultSkyboxPreset)
 	var (
 		preset       = string(def.Preset)
 		format       = string(def.Format)
@@ -60,11 +61,11 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "preset", string(def.Preset),
-		fmt.Sprintf("skybox `preset`: %s", strings.Join(media.SkyboxPresets(), ", ")))
+		fmt.Sprintf("skybox `preset`: %s", strings.Join(mediatrimsheet.SkyboxPresets(), ", ")))
 	fs.StringVar(&format, "format", string(def.Format),
-		fmt.Sprintf("output `format`: %s", strings.Join(media.SkyboxFormats(), ", ")))
+		fmt.Sprintf("output `format`: %s", strings.Join(mediatrimsheet.SkyboxFormats(), ", ")))
 	fs.IntVar(&faceSize, "face-size", def.FaceSize,
-		fmt.Sprintf("cubemap face resolution in `pixels` (%d-%d); equirectangular output is 2*N x N", media.MinSkyboxFaceSize, media.MaxSkyboxFaceSize))
+		fmt.Sprintf("cubemap face resolution in `pixels` (%d-%d); equirectangular output is 2*N x N", mediatrimsheet.MinSkyboxFaceSize, mediatrimsheet.MaxSkyboxFaceSize))
 	fs.Float64Var(&sunAzimuth, "sun-azimuth", def.SunAzimuth,
 		"sun/moon azimuth angle in `degrees` (0=+X, 90=+Z; overrides preset default)")
 	fs.Float64Var(&sunElevation, "sun-elevation", def.SunElevation,
@@ -86,11 +87,11 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("skybox needs -out-dir <dir>")
 		}
 
-		p, err := media.ParseSkyboxPreset(preset)
+		p, err := mediatrimsheet.ParseSkyboxPreset(preset)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		f, err := media.ParseSkyboxFormat(format)
+		f, err := mediatrimsheet.ParseSkyboxFormat(format)
 		if err != nil {
 			return clikit.Usagef("-format: %v", err)
 		}
@@ -98,7 +99,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(fl *flag.Flag) { set[fl.Name] = true })
 
-		opts := media.DefaultSkyboxOptions(p)
+		opts := mediatrimsheet.DefaultSkyboxOptions(p)
 		opts.Format = f
 		opts.FaceSize = faceSize
 		opts.Seed = seed
@@ -115,7 +116,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			opts.Stars = stars
 		}
 
-		res, err := media.GenerateSkybox(opts)
+		res, err := mediatrimsheet.GenerateSkybox(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -128,10 +129,10 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		relFiles := make(map[string]string, 8)
 
 		if res.Faces != nil {
-			for _, face := range media.CubemapFaces() {
+			for _, face := range mediatrimsheet.CubemapFaces() {
 				name := string(face) + ".png"
 				path := filepath.Join(outDir, name)
-				if err := media.WritePNG(path, res.Faces[face]); err != nil {
+				if err := mediaexr.WritePNG(path, res.Faces[face]); err != nil {
 					return err
 				}
 				files[string(face)] = path
@@ -142,7 +143,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if res.Equirect != nil {
 			name := "skybox.png"
 			path := filepath.Join(outDir, name)
-			if err := media.WritePNG(path, res.Equirect); err != nil {
+			if err := mediaexr.WritePNG(path, res.Equirect); err != nil {
 				return err
 			}
 			files["equirect"] = path
@@ -150,7 +151,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		metaFile := ""
-		if opts.Format == media.SkyboxFormatBoth {
+		if opts.Format == mediatrimsheet.SkyboxFormatBoth {
 			res.Metadata.Files = relFiles
 			var buf bytes.Buffer
 			enc := json.NewEncoder(&buf)
@@ -160,7 +161,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			metaFile = filepath.Join(outDir, "skybox.json")
-			if err := media.WriteFile(metaFile, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(metaFile, buf.Bytes()); err != nil {
 				return err
 			}
 			files["metadata"] = metaFile

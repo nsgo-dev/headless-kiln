@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexborderCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexborderCommand = &clikit.Command{
 
 type tbrdResult struct {
 	clikit.Result
-	media.TexBorderReport
+	mediatexpack.TexBorderReport
 }
 
 func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,8 +36,8 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&styleStr, "style", media.TexBorderStyleBevel, "border `style`: solid, bevel, double, or glow")
-	fs.StringVar(&rarityStr, "rarity", media.TexBorderRarityCustom, "rarity color `preset`: custom, common, uncommon, rare, epic, legendary, or mythic")
+	fs.StringVar(&styleStr, "style", mediatexpack.TexBorderStyleBevel, "border `style`: solid, bevel, double, or glow")
+	fs.StringVar(&rarityStr, "rarity", mediatexpack.TexBorderRarityCustom, "rarity color `preset`: custom, common, uncommon, rare, epic, legendary, or mythic")
 	fs.StringVar(&colorStr, "color", "#d4af37", "border `#RRGGBB` color (overrides -rarity when explicitly set)")
 	fs.IntVar(&thickness, "thickness", 4, "frame width in `pixels` (>=1)")
 	fs.IntVar(&radius, "radius", 0, "rounded corner radius in `pixels` (>=0)")
@@ -55,11 +55,11 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texborder requires -out <output.png>")
 		}
-		style, err := media.ParseTexBorderStyle(styleStr)
+		style, err := mediatexpack.ParseTexBorderStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		rarity, err := media.ParseTexBorderRarity(rarityStr)
+		rarity, err := mediatexpack.ParseTexBorderRarity(rarityStr)
 		if err != nil {
 			return clikit.Usagef("-rarity: %v", err)
 		}
@@ -77,7 +77,7 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.DefaultTexBorderOptions()
+		opts := mediatexpack.DefaultTexBorderOptions()
 		opts.Style = style
 		opts.Rarity = rarity
 		if colorExplicit {
@@ -96,7 +96,7 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.BgColor = bgColor
 		}
 
-		report, err := media.TexBorderFile(inPath, outPath, opts)
+		report, err := mediatexpack.TexBorderFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

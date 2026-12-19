@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexquantizeCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexquantizeCommand = &clikit.Command{
 
 type tqntzResult struct {
 	clikit.Result
-	media.TexQuantizeReport
+	mediatexsandstone.TexQuantizeReport
 }
 
 func tqntzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,9 +37,9 @@ func tqntzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.IntVar(&colors, "colors", 16, "target palette color `count` for median-cut or grayscale (2..256)")
-	fs.StringVar(&preset, "preset", media.TexQuantizePresetMedianCut, "palette `preset`: median-cut, gameboy, pico8, cga, grayscale, or custom")
+	fs.StringVar(&preset, "preset", mediatexsandstone.TexQuantizePresetMedianCut, "palette `preset`: median-cut, gameboy, pico8, cga, grayscale, or custom")
 	fs.StringVar(&palette, "palette", "", "comma-separated #RRGGBB hex `colors` when -preset custom")
-	fs.StringVar(&dither, "dither", media.TexQuantizeDitherNone, "dithering `mode`: none, bayer4, or floyd")
+	fs.StringVar(&dither, "dither", mediatexsandstone.TexQuantizeDitherNone, "dithering `mode`: none, bayer4, or floyd")
 	fs.Float64Var(&ditherStrength, "dither-strength", 0.5, "dithering `strength` (0..1)")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 128, "minimum alpha `value` included in quantization and binary cutout (0..255)")
 	fs.BoolVar(&binaryAlpha, "binary-alpha", false, "snap output alpha to 0 or 255 at -alpha-threshold instead of preserving alpha")
@@ -61,22 +61,22 @@ func tqntzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		switch presetNorm {
-		case media.TexQuantizePresetMedianCut,
-			media.TexQuantizePresetGameBoy,
-			media.TexQuantizePresetPico8,
-			media.TexQuantizePresetCGA,
-			media.TexQuantizePresetGrayscale,
-			media.TexQuantizePresetCustom:
+		case mediatexsandstone.TexQuantizePresetMedianCut,
+			mediatexsandstone.TexQuantizePresetGameBoy,
+			mediatexsandstone.TexQuantizePresetPico8,
+			mediatexsandstone.TexQuantizePresetCGA,
+			mediatexsandstone.TexQuantizePresetGrayscale,
+			mediatexsandstone.TexQuantizePresetCustom:
 		default:
 			return clikit.Usagef("-preset must be median-cut, gameboy, pico8, cga, grayscale, or custom, got %q", preset)
 		}
-		if presetNorm == media.TexQuantizePresetCustom && strings.TrimSpace(palette) == "" {
+		if presetNorm == mediatexsandstone.TexQuantizePresetCustom && strings.TrimSpace(palette) == "" {
 			return clikit.Usagef("-preset custom requires -palette with comma-separated #RRGGBB values")
 		}
 
 		ditherNorm := strings.ToLower(strings.TrimSpace(dither))
 		switch ditherNorm {
-		case media.TexQuantizeDitherNone, media.TexQuantizeDitherBayer4, media.TexQuantizeDitherFloyd:
+		case mediatexsandstone.TexQuantizeDitherNone, mediatexsandstone.TexQuantizeDitherBayer4, mediatexsandstone.TexQuantizeDitherFloyd:
 		default:
 			return clikit.Usagef("-dither must be none, bayer4, or floyd, got %q", dither)
 		}
@@ -88,7 +88,7 @@ func tqntzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-alpha-threshold must be between 0 and 255, got %d", alphaThreshold)
 		}
 
-		opts := media.DefaultTexQuantizeOptions()
+		opts := mediatexsandstone.DefaultTexQuantizeOptions()
 		opts.Colors = colors
 		opts.Preset = presetNorm
 		opts.Palette = palette
@@ -97,7 +97,7 @@ func tqntzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.AlphaThreshold = alphaThreshold
 		opts.BinaryAlpha = binaryAlpha
 
-		report, err := media.TexQuantizeFile(inPath, outPath, opts)
+		report, err := mediatexsandstone.TexQuantizeFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

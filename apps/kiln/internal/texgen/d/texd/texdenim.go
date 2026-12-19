@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 var TexdenimCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexdenimCommand = &clikit.Command{
 
 type tdnmResult struct {
 	clikit.Result
-	media.TexDenimReport
+	mediacore.TexDenimReport
 }
 
 func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -43,15 +43,15 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale weave heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale warp/weft or yarn/gap mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexDenimWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexDenimDim, media.MaxTexDenimDim))
-	fs.IntVar(&height, "height", media.DefaultTexDenimHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexDenimDim, media.MaxTexDenimDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexDenimStyle), "woven textile `style` ("+strings.Join(media.ListTexDenimStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexDenimMode), "primary output `mode` ("+strings.Join(media.ListTexDenimModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexDenimScale, fmt.Sprintf("thread repeat `frequency` across the tile (%d..%d)", media.MinTexDenimScale, media.MaxTexDenimScale))
-	fs.Float64Var(&wear, "wear", media.DefaultTexDenimWear, fmt.Sprintf("stonewash fading and fuzz distress `intensity` (%g..%g)", media.MinTexDenimWear, media.MaxTexDenimWear))
+	fs.IntVar(&width, "width", mediacore.DefaultTexDenimWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim))
+	fs.IntVar(&height, "height", mediacore.DefaultTexDenimHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim))
+	fs.StringVar(&styleStr, "style", string(mediacore.DefaultTexDenimStyle), "woven textile `style` ("+strings.Join(mediacore.ListTexDenimStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexDenimMode), "primary output `mode` ("+strings.Join(mediacore.ListTexDenimModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediacore.DefaultTexDenimScale, fmt.Sprintf("thread repeat `frequency` across the tile (%d..%d)", mediacore.MinTexDenimScale, mediacore.MaxTexDenimScale))
+	fs.Float64Var(&wear, "wear", mediacore.DefaultTexDenimWear, fmt.Sprintf("stonewash fading and fuzz distress `intensity` (%g..%g)", mediacore.MinTexDenimWear, mediacore.MaxTexDenimWear))
 	fs.StringVar(&warpColor, "warp-color", "", "warp yarn `#RRGGBB` hex color (defaults per style)")
 	fs.StringVar(&weftColor, "weft-color", "", "weft yarn `#RRGGBB` hex color (defaults per style)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexDenimSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediacore.DefaultTexDenimSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -62,28 +62,28 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texdenim requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexDenimStyle(styleStr)
+		style, err := mediacore.ParseTexDenimStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexDenimMode(modeStr)
+		mode, err := mediacore.ParseTexDenimMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tdnmCheckIntRange("width", width, media.MinTexDenimDim, media.MaxTexDenimDim); err != nil {
+		if err := tdnmCheckIntRange("width", width, mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim); err != nil {
 			return err
 		}
-		if err := tdnmCheckIntRange("height", height, media.MinTexDenimDim, media.MaxTexDenimDim); err != nil {
+		if err := tdnmCheckIntRange("height", height, mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim); err != nil {
 			return err
 		}
-		if err := tdnmCheckIntRange("scale", scale, media.MinTexDenimScale, media.MaxTexDenimScale); err != nil {
+		if err := tdnmCheckIntRange("scale", scale, mediacore.MinTexDenimScale, mediacore.MaxTexDenimScale); err != nil {
 			return err
 		}
-		if err := tdnmCheckFloatRange("wear", wear, media.MinTexDenimWear, media.MaxTexDenimWear); err != nil {
+		if err := tdnmCheckFloatRange("wear", wear, mediacore.MinTexDenimWear, mediacore.MaxTexDenimWear); err != nil {
 			return err
 		}
 
-		opts := media.TexDenimOptions{
+		opts := mediacore.TexDenimOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -98,7 +98,7 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexDenimFile(out, opts)
+		report, err := mediacore.GenerateTexDenimFile(out, opts)
 		if err != nil {
 			return err
 		}

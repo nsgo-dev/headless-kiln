@@ -11,7 +11,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/world3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 // TerrainExportFormat names an engine terrain system that ExportTerrain targets.
@@ -153,8 +154,8 @@ func ExportTerrain(res *TerrainResult, opts TerrainExportOptions) (*TerrainExpor
 	if layers == nil {
 		layers = DefaultTerrainLayerWeights(res)
 	}
-	if n := len(layers.Names); n < 1 || n > media.MaxSplatLayers || len(layers.Maps) != (n+3)/4 {
-		return nil, fmt.Errorf("terrain export: %d layers in %d maps, want 1-%d layers in one map per 4", n, len(layers.Maps), media.MaxSplatLayers)
+	if n := len(layers.Names); n < 1 || n > mediasprite.MaxSplatLayers || len(layers.Maps) != (n+3)/4 {
+		return nil, fmt.Errorf("terrain export: %d layers in %d maps, want 1-%d layers in one map per 4", n, len(layers.Maps), mediasprite.MaxSplatLayers)
 	}
 	resX, resZ := res.Stats.ResX, res.Stats.ResZ
 	for i, m := range layers.Maps {
@@ -416,7 +417,7 @@ func resampleLayers(lw *TerrainLayerWeights, srcX, srcZ, dstX, dstZ int, texelCe
 			if mirrorX {
 				row = dstZ - 1 - z
 			}
-			copy(out[(row*dstX+x)*nl:], media.QuantizeSplatWeights(sample))
+			copy(out[(row*dstX+x)*nl:], mediasprite.QuantizeSplatWeights(sample))
 		}
 	}
 	return out
@@ -479,7 +480,7 @@ func fileSafe(s string, i int) string {
 
 func encodePNGBytes(img image.Image) ([]byte, error) {
 	var buf bytes.Buffer
-	if err := media.EncodePNG(&buf, img); err != nil {
+	if err := mediaexr.EncodePNG(&buf, img); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

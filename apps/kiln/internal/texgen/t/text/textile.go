@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TextileCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TextileCommand = &clikit.Command{
 
 type ttilResult struct {
 	clikit.Result
-	media.TexTileReport
+	mediatexwear.TexTileReport
 }
 
 func ttilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func ttilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexTileWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexTileDim, media.MaxTexTileDim))
-	fs.IntVar(&height, "height", media.DefaultTexTileHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexTileDim, media.MaxTexTileDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexTilePattern), "tile layout `pattern` ("+strings.Join(media.ListTexTilePatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexTilePreset), "ceramic tile color `preset` ("+strings.Join(media.ListTexTilePresets(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexTileCols, fmt.Sprintf("tile `columns` across X (%d..%d)", media.MinTexTileGrid, media.MaxTexTileGrid))
-	fs.IntVar(&rows, "rows", media.DefaultTexTileRows, fmt.Sprintf("tile `rows` across Y (%d..%d)", media.MinTexTileGrid, media.MaxTexTileGrid))
-	fs.Float64Var(&grout, "grout", media.DefaultTexTileGrout, fmt.Sprintf("grout line width `fraction` (%g..%g)", media.MinTexTileGrout, media.MaxTexTileGrout))
-	fs.Float64Var(&bevel, "bevel", media.DefaultTexTileBevel, fmt.Sprintf("beveled tile edge profile `width` (%g..%g)", media.MinTexTileBevel, media.MaxTexTileBevel))
-	fs.Float64Var(&variation, "variation", media.DefaultTexTileVariation, fmt.Sprintf("per-tile glaze shade jitter and surface micro-glaze `amount` (%g..%g)", media.MinTexTileVariation, media.MaxTexTileVariation))
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexTileWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexTileDim, mediatexwear.MaxTexTileDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexTileHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexTileDim, mediatexwear.MaxTexTileDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexwear.DefaultTexTilePattern), "tile layout `pattern` ("+strings.Join(mediatexwear.ListTexTilePatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexwear.DefaultTexTilePreset), "ceramic tile color `preset` ("+strings.Join(mediatexwear.ListTexTilePresets(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediatexwear.DefaultTexTileCols, fmt.Sprintf("tile `columns` across X (%d..%d)", mediatexwear.MinTexTileGrid, mediatexwear.MaxTexTileGrid))
+	fs.IntVar(&rows, "rows", mediatexwear.DefaultTexTileRows, fmt.Sprintf("tile `rows` across Y (%d..%d)", mediatexwear.MinTexTileGrid, mediatexwear.MaxTexTileGrid))
+	fs.Float64Var(&grout, "grout", mediatexwear.DefaultTexTileGrout, fmt.Sprintf("grout line width `fraction` (%g..%g)", mediatexwear.MinTexTileGrout, mediatexwear.MaxTexTileGrout))
+	fs.Float64Var(&bevel, "bevel", mediatexwear.DefaultTexTileBevel, fmt.Sprintf("beveled tile edge profile `width` (%g..%g)", mediatexwear.MinTexTileBevel, mediatexwear.MaxTexTileBevel))
+	fs.Float64Var(&variation, "variation", mediatexwear.DefaultTexTileVariation, fmt.Sprintf("per-tile glaze shade jitter and surface micro-glaze `amount` (%g..%g)", mediatexwear.MinTexTileVariation, mediatexwear.MaxTexTileVariation))
 	fs.StringVar(&tileColor, "tile-color", "", "optional primary tile `#RRGGBB` hex color override")
 	fs.StringVar(&groutColor, "grout-color", "", "optional grout `#RRGGBB` hex color override")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexTileSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexTileSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output ceramic tile texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,37 +64,37 @@ func ttilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("textile requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexTilePattern(patternStr)
+		pattern, err := mediatexwear.ParseTexTilePattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexTilePreset(presetStr)
+		preset, err := mediatexwear.ParseTexTilePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := ttilCheckIntRange("width", width, media.MinTexTileDim, media.MaxTexTileDim); err != nil {
+		if err := ttilCheckIntRange("width", width, mediatexwear.MinTexTileDim, mediatexwear.MaxTexTileDim); err != nil {
 			return err
 		}
-		if err := ttilCheckIntRange("height", height, media.MinTexTileDim, media.MaxTexTileDim); err != nil {
+		if err := ttilCheckIntRange("height", height, mediatexwear.MinTexTileDim, mediatexwear.MaxTexTileDim); err != nil {
 			return err
 		}
-		if err := ttilCheckIntRange("cols", cols, media.MinTexTileGrid, media.MaxTexTileGrid); err != nil {
+		if err := ttilCheckIntRange("cols", cols, mediatexwear.MinTexTileGrid, mediatexwear.MaxTexTileGrid); err != nil {
 			return err
 		}
-		if err := ttilCheckIntRange("rows", rows, media.MinTexTileGrid, media.MaxTexTileGrid); err != nil {
+		if err := ttilCheckIntRange("rows", rows, mediatexwear.MinTexTileGrid, mediatexwear.MaxTexTileGrid); err != nil {
 			return err
 		}
-		if err := ttilCheckFloatRange("grout", grout, media.MinTexTileGrout, media.MaxTexTileGrout); err != nil {
+		if err := ttilCheckFloatRange("grout", grout, mediatexwear.MinTexTileGrout, mediatexwear.MaxTexTileGrout); err != nil {
 			return err
 		}
-		if err := ttilCheckFloatRange("bevel", bevel, media.MinTexTileBevel, media.MaxTexTileBevel); err != nil {
+		if err := ttilCheckFloatRange("bevel", bevel, mediatexwear.MinTexTileBevel, mediatexwear.MaxTexTileBevel); err != nil {
 			return err
 		}
-		if err := ttilCheckFloatRange("variation", variation, media.MinTexTileVariation, media.MaxTexTileVariation); err != nil {
+		if err := ttilCheckFloatRange("variation", variation, mediatexwear.MinTexTileVariation, mediatexwear.MaxTexTileVariation); err != nil {
 			return err
 		}
 
-		opts := media.TexTileOptions{
+		opts := mediatexwear.TexTileOptions{
 			Width:      width,
 			Height:     height,
 			Pattern:    pattern,
@@ -110,7 +110,7 @@ func ttilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexTileFile(out, opts)
+		report, err := mediatexwear.GenerateTexTileFile(out, opts)
 		if err != nil {
 			return err
 		}

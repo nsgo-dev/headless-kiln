@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgrayscaleCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexgrayscaleCommand = &clikit.Command{
 
 type tgryResult struct {
 	clikit.Result
-	media.TexGrayscaleReport
+	mediatexheight2normal.TexGrayscaleReport
 }
 
 func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,7 +37,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input color image `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output PNG grayscale map `file` (required)")
-	fs.StringVar(&mode, "mode", media.TexGrayscaleModeLuma709, "conversion `mode` (luma709, luma601, average, lightness, max, min or weights)")
+	fs.StringVar(&mode, "mode", mediatexheight2normal.TexGrayscaleModeLuma709, "conversion `mode` (luma709, luma601, average, lightness, max, min or weights)")
 	fs.StringVar(&weightsStr, "weights", "0.2126,0.7152,0.0722", "comma-separated `r,g,b` channel-mixer weights for weights mode")
 	fs.BoolVar(&autoNormalize, "auto-normalize", false, "linearly stretch grayscale range [min, max] to [0, 1]")
 	fs.BoolVar(&invert, "invert", false, "invert output grayscale values (1 - v)")
@@ -58,13 +58,13 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexGrayscaleModeLuma709,
-			media.TexGrayscaleModeLuma601,
-			media.TexGrayscaleModeAverage,
-			media.TexGrayscaleModeLightness,
-			media.TexGrayscaleModeMax,
-			media.TexGrayscaleModeMin,
-			media.TexGrayscaleModeWeights:
+		case mediatexheight2normal.TexGrayscaleModeLuma709,
+			mediatexheight2normal.TexGrayscaleModeLuma601,
+			mediatexheight2normal.TexGrayscaleModeAverage,
+			mediatexheight2normal.TexGrayscaleModeLightness,
+			mediatexheight2normal.TexGrayscaleModeMax,
+			mediatexheight2normal.TexGrayscaleModeMin,
+			mediatexheight2normal.TexGrayscaleModeWeights:
 		default:
 			return clikit.Usagef("-mode must be luma709, luma601, average, lightness, max, min or weights, got %q", mode)
 		}
@@ -74,7 +74,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexGrayscaleOptions()
+		opts := mediatexheight2normal.DefaultTexGrayscaleOptions()
 		opts.Mode = modeNorm
 		opts.Weights = weights
 		opts.AutoNormalize = autoNormalize
@@ -82,7 +82,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Tint = tintHex
 		opts.PreserveAlpha = preserveAlpha
 
-		report, err := media.TexGrayscaleFile(inPath, outPath, opts)
+		report, err := mediatexheight2normal.TexGrayscaleFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

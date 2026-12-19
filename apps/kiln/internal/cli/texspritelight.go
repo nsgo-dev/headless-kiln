@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var texspritelightCommand = &command{
@@ -19,14 +18,14 @@ var texspritelightCommand = &command{
 type tslResult struct {
 	result
 	Engine string `json:"engine"`
-	media.TexSpriteLightReport
+	mediasprite.TexSpriteLightReport
 }
 
 // tslEngines are the -engine values and whether each reads DirectX (green down) normals.
 var tslEngines = map[string]bool{"generic": false, "unity": false, "godot": false, "unreal": true}
 
 func tslDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	d := media.DefaultTexSpriteLightOptions()
+	d := mediasprite.DefaultTexSpriteLightOptions()
 	opts := d
 	var (
 		inPath, atlasPath, maskPath, outDir, name, mapsList, engine string
@@ -74,8 +73,8 @@ func tslDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			if m == "" {
 				continue
 			}
-			if !slices.Contains(media.TexSpriteLightMapNames, m) {
-				return usagef("-maps takes %s, got %q", strings.Join(media.TexSpriteLightMapNames, ", "), m)
+			if !slices.Contains(mediasprite.TexSpriteLightMapNames, m) {
+				return usagef("-maps takes %s, got %q", strings.Join(mediasprite.TexSpriteLightMapNames, ", "), m)
 			}
 			if !slices.Contains(maps, m) {
 				maps = append(maps, m)
@@ -87,8 +86,8 @@ func tslDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if name == "" {
 			name = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		}
-		files := media.TexSpriteLightFiles{Input: inPath, Atlas: atlasPath, HeightMask: maskPath, OutDir: outDir, Name: name, Maps: maps}
-		report, err := media.TexSpriteLightFile(files, opts)
+		files := mediasprite.TexSpriteLightFiles{Input: inPath, Atlas: atlasPath, HeightMask: maskPath, OutDir: outDir, Name: name, Maps: maps}
+		report, err := mediasprite.TexSpriteLightFile(files, opts)
 		if err != nil {
 			return err
 		}
@@ -96,7 +95,7 @@ func tslDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s: %dx%d, %d frame(s), profile=%s, bevel=%g, flipY=%t, maxHeight=%.2fpx, meanAO=%.3f\n",
 				report.Input, report.Width, report.Height, report.Frames, report.Profile, report.Bevel, report.FlipY, report.MaxHeight, report.MeanAO)
-			for _, m := range media.TexSpriteLightMapNames {
+			for _, m := range mediasprite.TexSpriteLightMapNames {
 				if p, ok := report.Outputs[m]; ok {
 					fmt.Fprintf(a.stdout, "  %-9s %s\n", m, p)
 				}

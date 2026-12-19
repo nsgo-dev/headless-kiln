@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexchromaCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexchromaCommand = &clikit.Command{
 
 type tchrResult struct {
 	clikit.Result
-	media.TexChromaReport
+	mediatexpack.TexChromaReport
 }
 
 func tchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,8 +34,8 @@ func tchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&key, "key", media.TexChromaKeyAuto, "backdrop key `color`: auto (4-corner median), green, blue, magenta, black, white, or #RRGGBB")
-	fs.StringVar(&space, "space", media.TexChromaSpaceYCbCr, "color distance `space`: ycbcr (chroma-weighted for shaded screens) or rgb (Euclidean for flat backdrops)")
+	fs.StringVar(&key, "key", mediatexpack.TexChromaKeyAuto, "backdrop key `color`: auto (4-corner median), green, blue, magenta, black, white, or #RRGGBB")
+	fs.StringVar(&space, "space", mediatexpack.TexChromaSpaceYCbCr, "color distance `space`: ycbcr (chroma-weighted for shaded screens) or rgb (Euclidean for flat backdrops)")
 	fs.Float64Var(&tolerance, "tolerance", 0.15, "key distance `threshold` in [0..1] below which pixels become fully transparent")
 	fs.Float64Var(&softness, "softness", 0.10, "smoothstep feather `width` in [0..1] above -tolerance for semi-transparent edges")
 	fs.Float64Var(&despill, "despill", 0.75, "edge spill decontamination `strength` in [0..1] to suppress key-color fringe")
@@ -51,14 +51,14 @@ func tchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texchroma needs -o for the output file")
 		}
-		if _, err := media.ParseTexChromaKey(key); err != nil {
+		if _, err := mediatexpack.ParseTexChromaKey(key); err != nil {
 			return clikit.Usagef("-key must be auto, green, blue, magenta, black, white, or #RRGGBB, got %q", key)
 		}
 		sp := strings.ToLower(strings.TrimSpace(space))
 		switch sp {
-		case media.TexChromaSpaceYCbCr, media.TexChromaSpaceRGB:
+		case mediatexpack.TexChromaSpaceYCbCr, mediatexpack.TexChromaSpaceRGB:
 		default:
-			return clikit.Usagef("-space must be %q or %q, got %q", media.TexChromaSpaceYCbCr, media.TexChromaSpaceRGB, space)
+			return clikit.Usagef("-space must be %q or %q, got %q", mediatexpack.TexChromaSpaceYCbCr, mediatexpack.TexChromaSpaceRGB, space)
 		}
 		if err := tchrCheckFlagRange("tolerance", tolerance, 0.0, 1.0); err != nil {
 			return err
@@ -73,7 +73,7 @@ func tchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-erode must be between 0 and 4, got %d", erode)
 		}
 
-		opts := media.DefaultTexChromaOptions()
+		opts := mediatexpack.DefaultTexChromaOptions()
 		opts.Key = key
 		opts.Space = sp
 		opts.Tolerance = tolerance
@@ -82,7 +82,7 @@ func tchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Erode = erode
 		opts.Invert = invert
 
-		report, err := media.KeyTexChromaFile(args[0], out, opts)
+		report, err := mediatexpack.KeyTexChromaFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -121,7 +121,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(outPath, data); err != nil {
+		if err := mediaexr.WriteFile(outPath, data); err != nil {
 			return err
 		}
 		rep.Output = outPath
@@ -133,7 +133,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(configPath, cfg); err != nil {
+			if err := mediaexr.WriteFile(configPath, cfg); err != nil {
 				return err
 			}
 			rep.Config = configPath

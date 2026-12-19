@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -132,7 +132,7 @@ func TestParallelSubframesMatchSerialFrames(t *testing.T) {
 			parallel := framesWith(subframeParallel)
 			ext := renderpasses.FormatExt(format)
 			for _, n := range []int{1, 3, 6} {
-				name := strings.TrimSuffix(media.FrameName(n), ".png") + ext
+				name := strings.TrimSuffix(mediaexr.FrameName(n), ".png") + ext
 				want, err := os.ReadFile(filepath.Join(serial, name))
 				if err != nil {
 					t.Fatal(err)
