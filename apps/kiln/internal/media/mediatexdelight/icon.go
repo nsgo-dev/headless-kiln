@@ -367,12 +367,49 @@ func applyIconOutline(src *image.RGBA, radius int, col color.RGBA) *image.RGBA {
 	return out
 }
 
-// applyIconDropShadow renders a soft offset drop shadow behind src and composites src over it.
+// applyIconDropShadow renders a soft offset drop shadow behind src, sized to its canvas, and composites src over it.
 func applyIconDropShadow(src *image.RGBA) *image.RGBA {
 	w, h := src.Bounds().Dx(), src.Bounds().Dy()
-	offX := max(1, int(math.Round(float64(w)*0.03)))
-	offY := max(2, int(math.Round(float64(h)*0.045)))
-	blurR := max(1, int(math.Round(float64(min(w, h))*0.03)))
+	return applyIconDropShadowSized(src, IconShadowExtent(w, h))
+}
+
+// ShadowExtent is how far a drop shadow reaches past its item: the offset and blur, in pixels.
+type ShadowExtent struct {
+	OffX, OffY, Blur int
+}
+
+// IconShadowExtent is the drop shadow ComposeIcon draws on a w×h canvas.
+func IconShadowExtent(w, h int) ShadowExtent {
+	return ShadowExtent{
+		OffX: max(1, int(math.Round(float64(w)*0.03))),
+		OffY: max(2, int(math.Round(float64(h)*0.045))),
+		Blur: max(1, int(math.Round(float64(min(w, h))*0.03))),
+	}
+}
+
+// IconDropShadow is ComposeIcon's drop shadow with the given extent behind src, with src composited over it.
+func IconDropShadow(src *image.RGBA, ext ShadowExtent) *image.RGBA {
+	return applyIconDropShadowSized(src, ext)
+}
+
+// IconOutline is ComposeIcon's silhouette ink outline of radius pixels around src, with src composited over it.
+func IconOutline(src *image.RGBA, radius int, col color.RGBA) *image.RGBA {
+	return applyIconOutline(src, radius, col)
+}
+
+// ResampleRGBA resamples srcRect of the premultiplied src into dstRect of dst with ComposeIcon's area and bilinear filters; dstRect must lie inside dst.
+func ResampleRGBA(dst *image.RGBA, dstRect image.Rectangle, src *image.RGBA, srcRect image.Rectangle) {
+	resamplePremulRGBA(dst, dstRect, src, srcRect)
+}
+
+// CompositeOver composites the premultiplied src over dst in place where they overlap.
+func CompositeOver(dst, src *image.RGBA) {
+	compositePremulOver(dst, src)
+}
+
+func applyIconDropShadowSized(src *image.RGBA, ext ShadowExtent) *image.RGBA {
+	w, h := src.Bounds().Dx(), src.Bounds().Dy()
+	offX, offY, blurR := ext.OffX, ext.OffY, ext.Blur
 
 	mask := make([]float64, w*h)
 	for y := range h {
