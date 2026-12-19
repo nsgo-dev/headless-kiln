@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -121,6 +124,90 @@ func TestTilemapFromTileset(t *testing.T) {
 	}
 }
 
+// TestTilemapLDtk paints a dungeon as an LDtk project and as a TMX: the project names the sheet by path from itself, writes the same bytes on a second run, and NSGo Game's LDtk loader reads it to the tiles, solid cells and markers its Tiled loader reads from the TMX.
+func TestTilemapLDtk(t *testing.T) {
+	dir := t.TempDir()
+	kit := filepath.Join(dir, "kit")
+	if err := os.Mkdir(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTilesetKit(t, kit)
+	meta := filepath.Join(dir, "tiles", "ground.json")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tileset", "-size", "16x16", "-ss", "1", "-o", filepath.Join(dir, "tiles", "ground.png"), kit); code != clicore.ExitOK {
+		t.Fatalf("tileset failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	ldtk := filepath.Join(dir, "maps", "level.ldtk")
+	tmx := filepath.Join(dir, "maps", "level.tmx")
+	args := []string{"tilemap", "-tileset", meta, "-size", "24x16", "-seed", "3", "-layers", "ground,walls,decor", "-ldtk", ldtk, "-tmx", tmx, "-json"}
+	code, stdout, stderr := clitest1.RunCapture(t, args...)
+	if code != clicore.ExitOK {
+		t.Fatalf("tilemap failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	var doc cliassemble3.TilemapResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	if !doc.OK || doc.LDtk != ldtk || doc.TMX != tmx || doc.Scene != "" {
+		t.Fatalf("unexpected report: %s", stdout)
+	}
+	data, err := os.ReadFile(ldtk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"relPath": "../tiles/ground.png"`) || !strings.Contains(string(data), `"jsonVersion": "1.5.3"`) {
+		t.Errorf("unexpected LDtk project:\n%.600s", data)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+		t.Fatalf("second run failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	again, err := os.ReadFile(ldtk)
+	if err != nil || string(again) != string(data) {
+		t.Fatalf("a second run wrote different bytes: %v", err)
+	}
+
+	gl, err := gametilemap.LoadLDtk(data, "", nil)
+	if err != nil {
+		t.Fatalf("NSGo Game cannot load the project: %v", err)
+	}
+	x, err := os.ReadFile(tmx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gx, err := gametilemap.LoadTiled(x, gametilemap.TilesetLoader{})
+	if err != nil {
+		t.Fatalf("NSGo Game cannot load the TMX: %v", err)
+	}
+	if gl.Width != 24 || gl.Height != 16 || gl.Tilesets[0].Image.URI != "../tiles/ground.png" {
+		t.Fatalf("NSGo Game reads a %dx%d level of %+v", gl.Width, gl.Height, gl.Tilesets[0])
+	}
+	for _, name := range []string{"ground", "walls"} {
+		ll, lx := gl.Layer(name), gx.Layer(name)
+		if ll == nil || lx == nil || !slices.Equal(ll.Data, lx.Data) {
+			t.Fatalf("NSGo Game reads layer %s differently from the project and the TMX", name)
+		}
+	}
+	solid := 0
+	for y := range 16 {
+		for x := range 24 {
+			if gl.FlagsAt(x, y)&gametilemap.TileSolid != 0 {
+				solid++
+			}
+		}
+	}
+	if solid != doc.SolidCells {
+		t.Errorf("the project makes %d cells solid, want %d", solid, doc.SolidCells)
+	}
+	markers := 0
+	for _, l := range gl.Objects {
+		if l.Name == "decor" {
+			markers = len(l.Objects)
+		}
+	}
+	if markers != doc.Markers {
+		t.Errorf("the project holds %d markers, want %d", markers, doc.Markers)
+	}
+}
+
 // TestTilemapIsometric renders the slab kit as iso tiles and lays a wave function collapse plan out on a staggered map with occluders: every ground cell has a tile, the Tiled map is staggered, the Godot scene paints with a TileSet of its own laid out as Tiled lays the map out with an occluder per walls tile, NSGo Game renders the Tiled map, and an NSGo Game scene, whose inline grid is orthogonal, is refused.
 func TestTilemapIsometric(t *testing.T) {
 	dir := t.TempDir()
@@ -209,6 +296,9 @@ func TestTilemapIsometric(t *testing.T) {
 	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-o", filepath.Join(dir, "iso.scene.yaml")); code != clicore.ExitUsage {
 		t.Errorf("an isometric NSGo Game scene: exit %d, want %d", code, clicore.ExitUsage)
 	}
+	if code, _, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-ldtk", filepath.Join(dir, "iso.ldtk")); code != clicore.ExitUsage || !strings.Contains(stderr, "square grids only") {
+		t.Errorf("an isometric LDtk project: exit %d, want %d: %s", code, clicore.ExitUsage, stderr)
+	}
 	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-orientation", "hexagonal", "-tmx", tmx); code == clicore.ExitOK {
 		t.Error("iso tiles laid out on a hexagonal map")
 	}
@@ -228,6 +318,8 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-layers", "ground,props"},
 		{"tilemap", "-tileset", "x.json", "-nav"},
 		{"tilemap", "-tileset", "x.json", "-o", "map.yaml"},
+		{"tilemap", "-tileset", "x.json", "-ldtk", "map.json"},
+		{"tilemap", "-tileset", "x.json", "-ldtk", "map.ldtk", "-flip"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d", args, code, clicore.ExitUsage)

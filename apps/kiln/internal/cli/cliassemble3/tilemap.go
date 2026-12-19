@@ -26,7 +26,7 @@ import (
 // TilemapCommand paints a 2D tile map from a dungeon or cave plan with a tileset kiln tileset rendered.
 var TilemapCommand = &cliassemble2.Command{
 	Name:    "tilemap",
-	Summary: "Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, a Godot 4 scene and an NSGo Game scene",
+	Summary: "Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene",
 	Define:  defineTilemap,
 }
 
@@ -63,6 +63,7 @@ type TilemapResult struct {
 	Occluders int    `json:"occluders,omitempty"`
 	Markers   int    `json:"markers"`
 	TMX       string `json:"tmx,omitempty"`
+	LDtk      string `json:"ldtk,omitempty"`
 	Godot     string `json:"godot,omitempty"`
 	// GodotTileset is the TileSet kiln tilemap wrote for the Godot scene, when kiln tileset's would not do.
 	GodotTileset string `json:"godotTileset,omitempty"`
@@ -75,7 +76,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	var (
 		tilesetPath, gen, mapPath, layersStr, caveStyle string
 		orientation, staggerAxis, staggerIndex          string
-		tmxOut, godotOut, godotTileset, out             string
+		tmxOut, ldtkOut, godotOut, godotTileset, out    string
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
 		rooms                                           int
@@ -94,6 +95,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&layersStr, "layers", "ground,decor", "comma-separated `layers`: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers)")
 	fs.BoolVar(&flip, "flip", false, "also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right")
 	fs.StringVar(&tmxOut, "tmx", "", "write a Tiled map `file` of the map's orientation with tile layers and collision, occluder and decor object groups, as XML (.tmx) or, named .tmj or .json, Tiled's JSON map format; it names a .tsx tileset, else embeds the sheet. A scene's tilemap.source reads .tmx and .tmj")
+	fs.StringVar(&ldtkOut, "ldtk", "", "write an LDtk project `file` (.ldtk) of one level: a Tiles layer per tile layer, a collision IntGrid layer marking the solid cells (on half tiles for a wang-corner tileset) in place of the collision shapes, and a decor Entities layer of the markers, naming the sheet by path from the project; orthogonal maps of square tiles without -flip only, since LDtk has no other grids and does not turn tiles, and without occluders, since it has no polygons")
 	fs.StringVar(&godotOut, "godot", "", "write a Godot 4.3+ scene `file` (.tscn) of TileMapLayer nodes, a StaticBody2D of collision shapes and Marker2D decor")
 	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres")
 	fs.BoolVar(&nav, "nav", false, "add a NavigationRegion2D over the open cells to the Godot scene")
@@ -142,7 +144,13 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("-occluders block light at the walls tiles; add walls to -layers")
 		}
 		if occluders && tmxOut == "" && godotOut == "" {
-			return clicore.Usagef("-occluders go into the Tiled map or the Godot TileSet; name -tmx or -godot")
+			return clicore.Usagef("-occluders go into the Tiled map or the Godot TileSet (LDtk has no polygons); name -tmx or -godot")
+		}
+		if ldtkOut != "" && !strings.HasSuffix(strings.ToLower(ldtkOut), ".ldtk") {
+			return clicore.Usagef("-ldtk %q must end with .ldtk", ldtkOut)
+		}
+		if ldtkOut != "" && flip {
+			return clicore.Usagef("-ldtk: LDtk flips tiles only horizontally and vertically, and -flip also turns square tiles across their diagonal; leave out -flip")
 		}
 		if orientation != "" && !slices.Contains(tilemap.Orientations, tilemap.Orientation(orientation)) {
 			return clicore.Usagef("-orientation must be orthogonal, isometric, staggered or hexagonal, got %q", orientation)
@@ -189,7 +197,10 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		doc.Orientation, doc.StaggerAxis, doc.StaggerIndex = string(grid.Orientation), grid.StaggerAxis, grid.StaggerIndex
 		ortho := grid.Orientation == tilemap.Orthogonal
-		if tmxOut == "" && godotOut == "" && out == "" {
+		if ldtkOut != "" && !ortho {
+			return clicore.Usagef("-ldtk writes an LDtk project, whose levels lie on square grids only; write the %s map with -tmx", grid.Orientation)
+		}
+		if tmxOut == "" && ldtkOut == "" && godotOut == "" && out == "" {
 			out = filepath.Join("out", "tilemap.scene.yaml")
 			if !ortho {
 				tmxOut = filepath.Join("out", "tilemap.tmx")
@@ -289,6 +300,20 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			doc.TMX = tmxOut
 		}
+		if ldtkOut != "" {
+			imgRef, err := clibakemaps.TilesetImageRef(ldtkOut, ts.Image)
+			if err != nil {
+				return err
+			}
+			data, err := m.LDtk(imgRef)
+			if err != nil {
+				return fail(err)
+			}
+			if err := clibakemaps.WriteTilesetFile(ldtkOut, data); err != nil {
+				return err
+			}
+			doc.LDtk = ldtkOut
+		}
 		if godotOut != "" {
 			if ownTileset {
 				godotTileset = strings.TrimSuffix(godotOut, filepath.Ext(godotOut)) + ".tres"
@@ -345,7 +370,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				}
 			}
 			fmt.Fprintf(a.Stdout, "%dx%d %s tiles (%s plan, seed %d), %d collision shape(s)\n", m.Width, m.Height, grid.Orientation, gen, seed, len(m.Collision))
-			for _, p := range []string{doc.TMX, doc.Godot, doc.GodotTileset, doc.Scene, doc.SceneTileset} {
+			for _, p := range []string{doc.TMX, doc.LDtk, doc.Godot, doc.GodotTileset, doc.Scene, doc.SceneTileset} {
 				if p != "" {
 					fmt.Fprintln(a.Stdout, p)
 				}

@@ -1,4 +1,4 @@
-// Package tilemap paints a 2D tile map with a tileset kiln tileset rendered: it lays out a terrain grid from a dungeon or cave plan, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, merges the solid cells into collision rectangles, and writes the map as a Tiled map, a Godot 4 scene and an NSGo Game scene.
+// Package tilemap paints a 2D tile map with a tileset kiln tileset rendered: it lays out a terrain grid from a dungeon or cave plan, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, merges the solid cells into collision rectangles, and writes the map as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene.
 package tilemap
 
 import (
