@@ -376,6 +376,11 @@ func (c *IKConstraint) InternalNormalize() error {
 	return nil
 }
 
+// IKChainFile is the mapping form of an IK constraints file; the file may also be its iks list alone.
+type IKChainFile struct {
+	IKs []IKConstraint `yaml:"iks"`
+}
+
 // ParseIKChainYAML decodes and checks a YAML or JSON file of IK constraints: a list, or a mapping with an iks list.
 func ParseIKChainYAML(data []byte) ([]IKConstraint, error) {
 	var root yaml.Node
@@ -394,9 +399,7 @@ func ParseIKChainYAML(data []byte) ([]IKConstraint, error) {
 			return nil, err
 		}
 	case yaml.MappingNode:
-		var file struct {
-			IKs []IKConstraint `yaml:"iks"`
-		}
+		var file IKChainFile
 		if err := dec.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
 			return nil, err
 		}

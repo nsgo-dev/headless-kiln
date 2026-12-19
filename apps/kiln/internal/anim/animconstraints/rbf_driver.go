@@ -71,6 +71,11 @@ type RBFReport struct {
 	TargetError float64 `json:"targetError"`
 }
 
+// RBFFile is the mapping form of an RBF drivers file; the file may also be its rbf list alone.
+type RBFFile struct {
+	RBF []RBFDriver `yaml:"rbf"`
+}
+
 // ParseRBFYAML decodes and checks a YAML or JSON file of RBF drivers: a list, or a mapping with an rbf list.
 func ParseRBFYAML(data []byte) ([]RBFDriver, error) {
 	var root yaml.Node
@@ -89,9 +94,7 @@ func ParseRBFYAML(data []byte) ([]RBFDriver, error) {
 			return nil, err
 		}
 	case yaml.MappingNode:
-		var file struct {
-			RBF []RBFDriver `yaml:"rbf"`
-		}
+		var file RBFFile
 		if err := dec.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
 			return nil, err
 		}

@@ -14,6 +14,12 @@ func Spec(f *Format) string {
 		b.WriteString(n)
 		b.WriteByte('\n')
 	}
+	switch {
+	case f.List:
+		b.WriteString("The file is a list of " + f.Root.Name + ".\n")
+	case f.BareKey != "":
+		b.WriteString("The file may also be its " + f.BareKey + " list alone.\n")
+	}
 	for _, o := range f.Objects() {
 		b.WriteString(o.Name)
 		b.WriteString(": ")

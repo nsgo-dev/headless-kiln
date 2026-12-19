@@ -205,6 +205,10 @@ type Format struct {
 	// Notes are the conventions the reference states before the keys, one line each.
 	Notes []string
 	Root  *Object
+	// List makes the file a YAML list of Root objects rather than one, as the hooks and sound map files are.
+	List bool
+	// BareKey names a list key of Root whose items may also make up the whole file as a bare list, as the RBF and IK files take either.
+	BareKey string
 	// Exprs is whether every number and integer also takes an arithmetic expression string, as in sculpt and assembly files.
 	Exprs bool
 	// Example is a minimal valid file.

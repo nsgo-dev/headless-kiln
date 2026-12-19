@@ -14,6 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/jsonschema"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
@@ -21,17 +24,21 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/physprop/physjoints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "scene", "material", "animation", "cutscene"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "scene", "material", "animation", "cutscene"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -172,6 +179,22 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return scenelod.PoseFormat()
 	case "ragdoll":
 		return collision.RagdollFormat()
+	case "lattice":
+		return scenemesh.LatticeFormat()
+	case "hooks":
+		return sceneclothproxy.HooksFormat()
+	case "rigidbody":
+		return sceneboids.RigidBodyFormat()
+	case "joints":
+		return physjoints.Format()
+	case "soundmap":
+		return animconstraints.SoundMapFormat()
+	case "tween":
+		return animbvh.TweenFormat()
+	case "rbf":
+		return animconstraints.RBFFormat()
+	case "ikchain":
+		return animrootmotion.IKChainFormat()
 	}
 	return nil, fmt.Errorf("no kiln format %q", name)
 }
