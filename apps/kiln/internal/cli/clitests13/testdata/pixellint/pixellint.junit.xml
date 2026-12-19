@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="kiln pixellint" tests="4" failures="1" errors="0" skipped="0">
+  <testsuite name="kiln pixellint" tests="4" failures="1" errors="0" skipped="0">
+    <properties>
+      <property name="errors" value="2"></property>
+      <property name="warnings" value="6"></property>
+      <property name="infos" value="0"></property>
+    </properties>
+    <testcase classname="clitests13/testdata/pixellint/flawed.png" name="aa-edges">
+      <system-out>clitests13/testdata/pixellint/flawed.png:2:4: warning aa-edges [flawed.png]: 2 outline pixels blend the outline colour #14141e into the fill; a hard-edged outline keeps one colour&#xA;clitests13/testdata/pixellint/flawed.png:8:3: warning aa-edges [flawed.png]: 1 semi-transparent pixel on the edge; a hard-edged sprite has only opaque and clear pixels</system-out>
+    </testcase>
+    <testcase classname="clitests13/testdata/pixellint/flawed.png" name="doubles">
+      <system-out>clitests13/testdata/pixellint/flawed.png:4:12: warning doubles [flawed.png]: #14141e pixel doubles the corner of a 1-pixel line; its neighbours already touch diagonally</system-out>
+    </testcase>
+    <testcase classname="clitests13/testdata/pixellint/flawed.png" name="orphans">
+      <system-out>clitests13/testdata/pixellint/flawed.png:4:4: warning orphans [flawed.png]: lone #c82828 pixel matches none of its 8 neighbours&#xA;clitests13/testdata/pixellint/flawed.png:8:3: warning orphans [flawed.png]: lone #14141e80 pixel matches none of its 8 neighbours&#xA;clitests13/testdata/pixellint/flawed.png:8:13: warning orphans [flawed.png]: lone #3c2878 pixel matches none of its 8 neighbours</system-out>
+    </testcase>
+    <testcase classname="clitests13/testdata/pixellint/flawed.png" name="palette">
+      <failure message="2 errors; first: #413269 is not in the palette (2 pixels); the nearest palette colour is #3c2878" type="palette">clitests13/testdata/pixellint/flawed.png:2:4: error palette [flawed.png]: #413269 is not in the palette (2 pixels); the nearest palette colour is #3c2878&#xA;clitests13/testdata/pixellint/flawed.png:4:4: error palette [flawed.png]: #c82828 is not in the palette (1 pixel); the nearest palette colour is #3c2878</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

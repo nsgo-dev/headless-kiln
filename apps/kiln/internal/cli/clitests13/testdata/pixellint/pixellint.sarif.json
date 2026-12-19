@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "kiln",
+          "informationUri": "https://nsgo.dev/kiln/",
+          "rules": [
+            {
+              "id": "aa-edges",
+              "name": "AaEdges",
+              "shortDescription": {
+                "text": "Pixel art: aa-edges"
+              },
+              "fullDescription": {
+                "text": "kiln pixellint rule aa-edges: Semi-transparent edge pixels, and outline pixels blending the outline colour into the fill, on a sprite meant to be hard-edged."
+              },
+              "help": {
+                "text": "kiln pixellint rule aa-edges: Semi-transparent edge pixels, and outline pixels blending the outline colour into the fill, on a sprite meant to be hard-edged. See https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint"
+              },
+              "helpUri": "https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "pixel-art"
+                ]
+              }
+            },
+            {
+              "id": "doubles",
+              "name": "Doubles",
+              "shortDescription": {
+                "text": "Pixel art: doubles"
+              },
+              "fullDescription": {
+                "text": "kiln pixellint rule doubles: L-shaped corners in a 1-pixel line, where a pixel joins two neighbours that already touch diagonally."
+              },
+              "help": {
+                "text": "kiln pixellint rule doubles: L-shaped corners in a 1-pixel line, where a pixel joins two neighbours that already touch diagonally. See https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint"
+              },
+              "helpUri": "https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "pixel-art"
+                ]
+              }
+            },
+            {
+              "id": "orphans",
+              "name": "Orphans",
+              "shortDescription": {
+                "text": "Pixel art: orphans"
+              },
+              "fullDescription": {
+                "text": "kiln pixellint rule orphans: Single opaque pixels whose colour matches none of their 8 neighbours."
+              },
+              "help": {
+                "text": "kiln pixellint rule orphans: Single opaque pixels whose colour matches none of their 8 neighbours. See https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint"
+              },
+              "helpUri": "https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "pixel-art"
+                ]
+              }
+            },
+            {
+              "id": "palette",
+              "name": "Palette",
+              "shortDescription": {
+                "text": "Pixel art: palette"
+              },
+              "fullDescription": {
+                "text": "kiln pixellint rule palette: Colours outside the palette, or more colours than the limit when no palette is given."
+              },
+              "help": {
+                "text": "kiln pixellint rule palette: Colours outside the palette, or more colours than the limit when no palette is given. See https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint"
+              },
+              "helpUri": "https://nsgo.dev/kiln/docs/authoring/#pixel-art-lint",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "pixel-art"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "kiln/pixellint/"
+      },
+      "columnKind": "unicodeCodePoints",
+      "results": [
+        {
+          "ruleId": "aa-edges",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "2 outline pixels blend the outline colour #14141e into the fill; a hard-edged outline keeps one colour"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2,
+                  "startColumn": 4
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "a0bad3cda7995c9d253e1185ed8e3410"
+          }
+        },
+        {
+          "ruleId": "palette",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "#413269 is not in the palette (2 pixels); the nearest palette colour is #3c2878"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2,
+                  "startColumn": 4
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "dcf78b6ed19665a4ac0e5bbba60cb6fb"
+          }
+        },
+        {
+          "ruleId": "orphans",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "lone #c82828 pixel matches none of its 8 neighbours"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 4
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "d9f54636169dd0a1325b6cea39f09213"
+          }
+        },
+        {
+          "ruleId": "palette",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "#c82828 is not in the palette (1 pixel); the nearest palette colour is #3c2878"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 4
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "0dab6cd9706680a21138468e0814e1a4"
+          }
+        },
+        {
+          "ruleId": "doubles",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "#14141e pixel doubles the corner of a 1-pixel line; its neighbours already touch diagonally"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 12
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "d707525a9fada2a928cf98f3501d56e3"
+          }
+        },
+        {
+          "ruleId": "aa-edges",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "1 semi-transparent pixel on the edge; a hard-edged sprite has only opaque and clear pixels"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 8,
+                  "startColumn": 3
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "1206cf9761690875e016cb08c8dee5c8"
+          }
+        },
+        {
+          "ruleId": "orphans",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "lone #14141e80 pixel matches none of its 8 neighbours"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 8,
+                  "startColumn": 3
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "2b99119194730d460a8b739f728b73b1"
+          }
+        },
+        {
+          "ruleId": "orphans",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "lone #3c2878 pixel matches none of its 8 neighbours"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/pixellint/flawed.png",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 8,
+                  "startColumn": 13
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "flawed.png",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "49b0387432b54797b33993818466ba27"
+          }
+        }
+      ]
+    }
+  ]
+}
