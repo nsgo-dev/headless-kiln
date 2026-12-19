@@ -10038,6 +10038,29 @@ kiln spriteslice [flags]
 | `-threshold fraction` | `0.02` | alpha fraction (0-1) a pixel must exceed to belong to a frame |
 | `-tolerance distance` | `0.15` | colour key distance (0-1) within which a pixel is background, as kiln texchroma's |
 
+## kiln spritestack
+
+Slice a model into the top-down layers of a stacked sprite (pseudo-3D drawn layer by layer, bottom to top) with a sidecar, a Godot 4 scene and a GameMaker draw snippet.
+
+```sh
+kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-columns N` |  | layers per sheet row N (0 lays every layer in one strip) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layer-height metres` |  | height of a layer in metres instead of -layers |
+| `-layers N` |  | N layers the model's height is cut into (1-1024; default one pixel's size each) |
+| `-o file` |  | output layer sheet PNG file (default out/\<name>-stack.png); writes the sidecar \<out>.json, the Godot script \<out>.gd and scene \<out>.tscn beside it |
+| `-ppm N` |  | pixels per metre N instead of -size |
+| `-preview` |  | also draw the stack at each -preview-angles as a game draws it, side by side, into \<out>-preview.png |
+| `-preview-angles degrees` | `0,45,90,135,180,225,270,315` | comma-separated degrees -preview turns the stack to, clockwise on screen |
+| `-preview-scale pixels` | `4` | screen pixels per layer pixel in -preview (1-16) |
+| `-res-path directory` | `res://` | Godot directory the sheet and script sit in, as the scene references them |
+| `-size pixels` | `32` | layer width in pixels along the model's longer horizontal side (1-1024) |
+| `-step pixels` | `1` | pixels each layer is drawn above the one below, recorded in the sidecar and drawn by the Godot script, the GameMaker snippet and -preview |
+
 ## kiln spritephysics
 
 Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D.
