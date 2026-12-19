@@ -25,7 +25,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/internal/anim` | Cutscene binding, pure-time posing, diagnostic sweeps, retargeting, procedural clips, clip edits, physics correction and baked simulations. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software or hardware GPU, the fast tile rasterizer, AOVs, denoising and hashing. |
 | `apps/kiln/internal/game2d/spritesheet` | Sprite sheet baking shared by `kiln sprite` and `kiln.BakeSprite`, including cutout rigs. |
-| `apps/kiln/internal/media` | Image, video and texture encoding, texture synthesis from samples, overlays, scopes, diffs, silhouettes and `manifest.json`. |
+| `apps/kiln/internal/media` | Image, video and texture encoding, texture synthesis from samples, overlays, scopes, diffs, silhouettes, `manifest.json`, and `kiln audiopack`'s game audio prep (`mediaaudioprep`). |
 | `apps/kiln/internal/assets`, `gen` | Free asset library clients and paid generative providers, with their caches and key store. |
 | `apps/kiln/internal/collision`, `features`, `draw`, `meshrepair`, `expr`, `sdfmesh`, `parallel` | Shared engines behind colliders, feature recognition, drawings, repair, expressions, the sculpt mesher seam and parallel replicas. |
 | `apps/kiln/internal/formats/*` | File formats read and written, such as Alembic, Aseprite, Collada, elevation grids, PLY, Quake `.map`, USD and `.unitypackage`, and `gltfvalidate`, the strict glTF 2.0 validator behind `kiln gltfcheck`. |
