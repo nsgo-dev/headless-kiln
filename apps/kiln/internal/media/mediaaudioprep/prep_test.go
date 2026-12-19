@@ -144,7 +144,7 @@ func TestPrepareLoopWritesSmplRoundTrip(t *testing.T) {
 	if rep.Loop == nil || out.Loop == nil || rep.Rate != rate || rep.Channels != 1 {
 		t.Fatalf("report %+v, loop %v", rep, out.Loop)
 	}
-	if rep.Loop.SeamAfterDB > rep.Loop.TypicalDB+6 || rep.Loop.SeamAfterDB > rep.Loop.SeamBeforeDB-20 {
+	if rep.Loop.SeamAfterDB > rep.Loop.TypicalDB+10 || rep.Loop.SeamAfterDB > rep.Loop.SeamBeforeDB-30 {
 		t.Errorf("seam after %.1f dB (typical %.1f, before %.1f)", rep.Loop.SeamAfterDB, rep.Loop.TypicalDB, rep.Loop.SeamBeforeDB)
 	}
 	var wav bytes.Buffer

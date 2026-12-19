@@ -111,7 +111,7 @@ func Loop(buf *audioconv.Buffer, o LoopOptions) (*audioconv.Buffer, LoopResult, 
 	return res, LoopResult{Start: 0, End: e, Crossfade: d, ZeroCrossing: found}, nil
 }
 
-// SeamReport measures a loop seam: how far the frame played after the seam is from the straight-line continuation of the two frames before it, as an RMS over channels, next to the same measure over every frame of the loop, the clip's typical value. A click shows as Seam far above Typical.
+// SeamReport measures a loop seam: how far each of the two frames whose prediction spans the seam is from the straight-line continuation of the two frames before it, as an RMS over both and every channel, next to the same measure over every frame of the loop, the clip's typical value. A click shows as Seam far above Typical.
 type SeamReport struct {
 	Seam, Typical float64
 }
@@ -125,8 +125,9 @@ func Seam(buf *audioconv.Buffer, start, end int) SeamReport {
 	}
 	var seam float64
 	for c := range ch {
-		e := x(start, c) - (2*x(end-1, c) - x(end-2, c))
-		seam += e * e
+		e0 := x(start, c) - (2*x(end-1, c) - x(end-2, c))
+		e1 := x(start+1, c) - (2*x(start, c) - x(end-1, c))
+		seam += e0*e0 + e1*e1
 	}
 	var typical float64
 	for i := start + 2; i < end; i++ {
@@ -136,7 +137,7 @@ func Seam(buf *audioconv.Buffer, start, end int) SeamReport {
 		}
 	}
 	return SeamReport{
-		Seam:    math.Sqrt(seam / float64(ch)),
+		Seam:    math.Sqrt(seam / float64(2*ch)),
 		Typical: math.Sqrt(typical / float64(ch*(end-start-2))),
 	}
 }
