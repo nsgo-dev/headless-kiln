@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
@@ -191,3 +194,39 @@ func ManifestJSON(file string, sprite *audioconv.Buffer, gap int, entries []Spri
 func seconds(frames, rate int) float64 { return float64(frames) / float64(rate) }
 
 func ms(frames, rate int) float64 { return 1000 * float64(frames) / float64(rate) }
+
+// SpriteFiles are the paths WriteSprite wrote.
+type SpriteFiles struct {
+	File, Manifest, Howler, Phaser string
+}
+
+// WriteSprite writes the sprite buf, built by BuildSprite with gap frames between entries, to file with writeWAV, and beside it <base>.json (ManifestJSON), <base>.howler.json (HowlerJSON) and <base>.phaser.json (PhaserJSON), where <base> is file without its extension. Each JSON file is written to a temporary file and renamed into place.
+func WriteSprite(file string, buf *audioconv.Buffer, gap int, entries []SpriteEntry, writeWAV func(path string, buf *audioconv.Buffer) error) (SpriteFiles, error) {
+	base := strings.TrimSuffix(file, filepath.Ext(file))
+	out := SpriteFiles{File: file, Manifest: base + ".json", Howler: base + ".howler.json", Phaser: base + ".phaser.json"}
+	if err := writeWAV(file, buf); err != nil {
+		return out, err
+	}
+	src := filepath.Base(file)
+	manifest, err := ManifestJSON(src, buf, gap, entries)
+	if err != nil {
+		return out, err
+	}
+	howler, err := HowlerJSON(src, buf.SampleRate, entries)
+	if err != nil {
+		return out, err
+	}
+	phaser, err := PhaserJSON(src, buf.SampleRate, entries)
+	if err != nil {
+		return out, err
+	}
+	for _, f := range []struct {
+		path string
+		data []byte
+	}{{out.Manifest, manifest}, {out.Howler, howler}, {out.Phaser, phaser}} {
+		if err := mediaexr.WriteFile(f.path, f.data); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}

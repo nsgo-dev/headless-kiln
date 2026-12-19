@@ -196,7 +196,8 @@ func TestEffects(t *testing.T) {
 		saw := steady(Sawtooth)
 		lp := saw
 		lp.LowPass = 0.1 // a cutoff near 560 Hz
-		hiBins := func(p Params) float64 { return band(Synthesize(p).Samples, 2000, 200, 2048) } // above 2.15 kHz
+		// The share of the power above 2.15 kHz.
+		hiBins := func(p Params) float64 { return band(Synthesize(p).Samples, 2000, 200, 2048) }
 		if a, b := hiBins(saw), hiBins(lp); b > a/10 {
 			t.Errorf("low-pass keeps %.4f of the power above 2 kHz against %.4f", b, a)
 		}
