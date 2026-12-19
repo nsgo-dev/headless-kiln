@@ -1,0 +1,7 @@
+GIMP Palette
+Name: pixellint test
+Columns: 3
+#
+ 20  20  30	Outline
+110  80 180	Fill
+ 60  40 120	Shade

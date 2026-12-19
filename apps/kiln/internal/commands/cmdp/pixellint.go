@@ -169,9 +169,10 @@ func pixellintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for _, sp := range im.Sprites {
 				res := pixellint.Lint(im.Image, sp.Rect, opt)
 				doc.Sprites = append(doc.Sprites, PixellintSprite{File: im.File, Name: sp.Name, X: sp.Rect.Min.X, Y: sp.Rect.Min.Y, W: sp.Rect.Dx(), H: sp.Rect.Dy(), Result: res})
-				name := sp.Name
-				if name == "" {
-					name = filepath.Base(im.File)
+				// The SARIF logical location: the image, or the frame on it.
+				logical := clireport.Logical{Name: filepath.Base(im.File), Kind: "object"}
+				if sp.Name != "" {
+					logical = clireport.Logical{Name: sp.Name, FullyQualifiedName: filepath.Base(im.File) + "/" + sp.Name, Kind: "object"}
 				}
 				for _, is := range res.Issues {
 					if is.Severity == pixellint.Error {
@@ -182,7 +183,7 @@ func pixellintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 					run.Findings = append(run.Findings, clireport.Finding{
 						Rule: is.Rule, Severity: is.Severity, Message: is.Message, File: im.File,
 						Line: is.Y + 1, Column: is.X + 1, Category: "pixel-art",
-						Logical: []clireport.Logical{{Name: name, FullyQualifiedName: name, Kind: "object"}},
+						Logical: []clireport.Logical{logical},
 					})
 				}
 				overlayIssues = append(overlayIssues, res.Issues...)
