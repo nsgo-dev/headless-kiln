@@ -11,6 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritephysics"
 )
 
+// maxMeshVertices caps a part's mesh: the triangulator's cost grows with the square of its vertices, and engines skin far fewer.
+const maxMeshVertices = 20000
+
 // Vec is a point in pixels of the canvas from its top left, y down.
 type Vec [2]float64
 
@@ -275,6 +278,9 @@ func buildMesh(p Part, opts Options) (Mesh, bool, error) {
 	}
 	for _, v := range interiorPoints(loops, x0, y0, x1, y1, spacing) {
 		addPt(v)
+	}
+	if len(pts) > maxMeshVertices {
+		return Mesh{}, false, fmt.Errorf("its mesh would have %d vertices, more than %d; raise -spacing or -tolerance", len(pts), maxMeshVertices)
 	}
 	tris, _, err := triangulate(pts, cons)
 	if err != nil {
