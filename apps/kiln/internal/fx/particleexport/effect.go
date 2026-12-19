@@ -33,6 +33,8 @@ type Effect struct {
 	// Duration is one cycle in seconds, and Looping whether the effect repeats it; a duration of 0 means the longest lifetime.
 	Duration float64
 	Looping  bool
+	// Stopped leaves the effect off until game code starts it, as a scene emitter without autostart is.
+	Stopped bool
 	// Emissive multiplies the colour of additive particles, so they glow past white under bloom; 0 and 1 leave it.
 	Emissive float64
 	// Aspect is a camera-facing quad's height over its width; 0 and 1 draw squares. Velocity-stretched quads take their length from Config.StretchFactor instead.

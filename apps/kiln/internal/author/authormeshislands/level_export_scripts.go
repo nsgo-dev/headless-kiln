@@ -60,6 +60,7 @@ namespace Kiln
             public float[] scale;
             public LightSpec light;
             public ColliderSpec collider;
+            public string particles;
         }
 
         [Serializable]
@@ -104,6 +105,10 @@ namespace Kiln
                 if (n.collider != null && !string.IsNullOrEmpty(n.collider.shape))
                 {
                     AddCollider(go, n.collider);
+                }
+                if (!string.IsNullOrEmpty(n.particles))
+                {
+                    AddParticles(go, dir, n.particles);
                 }
                 made[i] = go.transform;
             }
@@ -154,6 +159,19 @@ namespace Kiln
                 light.areaSize = new Vector2(s.areaSize[0], s.areaSize[1]);
             }
             light.shadows = s.shadows ? LightShadows.Soft : LightShadows.None;
+        }
+
+        // AddParticles places the prefab Tools > Kiln > Build Particles > __LEVEL__ built for the object's particle emitter.
+        static void AddParticles(GameObject go, string dir, string prefab)
+        {
+            var p = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "/" + prefab);
+            if (p == null)
+            {
+                Debug.LogWarning("Kiln level: " + prefab + " is not built; run Tools > Kiln > Build Particles > __LEVEL__ first");
+                return;
+            }
+            var particles = (GameObject)PrefabUtility.InstantiatePrefab(p);
+            particles.transform.SetParent(go.transform, false);
         }
 
         static void AddCollider(GameObject go, ColliderSpec s)

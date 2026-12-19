@@ -5,7 +5,9 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/particleexport"
 )
 
 // lightIntensityNote is the note of every engine whose level holds a light.
@@ -19,6 +21,17 @@ func (lv *level) godot() ([]DestructExportFile, []string, error) {
 	for i, p := range lv.protos {
 		extID[i] = fmt.Sprintf("%d_%s", i+1, p.Name)
 		fmt.Fprintf(&ext, "[ext_resource type=\"PackedScene\" path=%q id=%q]\n\n", lv.files[i], extID[i])
+	}
+	// Each particles3d emitter is a scene of its own beside the level, instanced under its object's node.
+	effID := make([]string, len(lv.effects))
+	var effFiles []DestructExportFile
+	for k, le := range lv.effects {
+		effID[k] = fmt.Sprintf("p%d_%s", k+1, le.eff.Name)
+		fmt.Fprintf(&ext, "[ext_resource type=\"PackedScene\" path=%q id=%q]\n\n", le.eff.Name+".particles.tscn", effID[k])
+		data, en := particleexport.Godot(le.eff)
+		effFiles = append(effFiles, DestructExportFile{Name: le.eff.Name + ".particles.tscn", Data: data})
+		effFiles = append(effFiles, lv.effectTexture(k)...)
+		notes = append(notes, en...)
 	}
 	nsub := 0
 	paths := make([]string, len(lv.nodes))
@@ -65,6 +78,9 @@ func (lv *level) godot() ([]DestructExportFile, []string, error) {
 		for _, c := range n.children {
 			taken[strings.ToLower(lv.nodes[c].name)] = true
 		}
+		if n.effect >= 0 {
+			fmt.Fprintf(&body, "\n[node name=%q parent=%q instance=ExtResource(%q)]\n", uniqueLevelName("Particles", taken), paths[i], effID[n.effect])
+		}
 		if lightType != "" {
 			if !lightIsNode {
 				name := uniqueLevelName("Light", taken)
@@ -108,11 +124,32 @@ func (lv *level) godot() ([]DestructExportFile, []string, error) {
 		notes = append(notes, lightIntensityNote)
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "[gd_scene load_steps=%d format=3]\n\n", len(lv.protos)+nsub+1)
+	fmt.Fprintf(&out, "[gd_scene load_steps=%d format=3]\n\n", len(lv.protos)+len(lv.effects)+nsub+1)
 	out.WriteString(ext.String())
 	out.WriteString(subs.String())
 	out.WriteString(body.String())
-	return []DestructExportFile{{Name: lv.name + ".tscn", Data: []byte(out.String())}}, notes, nil
+	return append([]DestructExportFile{{Name: lv.name + ".tscn", Data: []byte(out.String())}}, effFiles...), notes, nil
+}
+
+// effectTexture is the k-th emitter's particle texture file, or none.
+func (lv *level) effectTexture(k int) []DestructExportFile {
+	le := lv.effects[k]
+	if le.texture == nil {
+		return nil
+	}
+	return []DestructExportFile{{Name: le.eff.Texture, Data: le.texture}}
+}
+
+// effectNotes are the notes of the engines that carry no particle emitters.
+func (lv *level) effectNotes(engine string) []string {
+	if len(lv.effects) == 0 {
+		return nil
+	}
+	var names []string
+	for _, le := range lv.effects {
+		names = append(names, le.eff.Name)
+	}
+	return []string{fmt.Sprintf("particles3d emitters are not carried to %s: %s", engine, strings.Join(names, ", "))}
 }
 
 var godotShapes = map[string]string{"box": "BoxShape3D", "sphere": "SphereShape3D", "capsule": "CapsuleShape3D", "cylinder": "CylinderShape3D"}
@@ -243,6 +280,8 @@ type levelUnityNode struct {
 	Scale     [3]float64         `json:"scale"`
 	Light     *levelLightSpec    `json:"light,omitempty"`
 	Collider  *levelColliderSpec `json:"collider,omitempty"`
+	// Particles is the prefab the level's particle script builds for the node's particles3d emitter, beside the placement file.
+	Particles string `json:"particles,omitempty"`
 }
 
 type levelUnityFile struct {
@@ -290,6 +329,9 @@ func (lv *level) unity() ([]DestructExportFile, []string, error) {
 				un.Collider = c
 			}
 		}
+		if n.effect >= 0 {
+			un.Particles = particleexport.UnityPrefab(lv.effects[n.effect].eff)
+		}
 		doc.Nodes = append(doc.Nodes, un)
 	}
 	if lights {
@@ -301,7 +343,26 @@ func (lv *level) unity() ([]DestructExportFile, []string, error) {
 	}
 	jsonName := lv.name + ".unity.json"
 	script := strings.NewReplacer("__LEVEL__", lv.name, "__JSON__", jsonName, "__CLASS__", "Level_"+strings.ReplaceAll(levelName(lv.name), "-", "_")).Replace(levelUnityScript)
-	return []DestructExportFile{{Name: jsonName, Data: data}, {Name: lv.name + ".unity.cs", Data: []byte(script)}}, notes, nil
+	out := []DestructExportFile{{Name: jsonName, Data: data}, {Name: lv.name + ".unity.cs", Data: []byte(script)}}
+	if len(lv.effects) > 0 {
+		// One script builds every emitter's prefab (Tools > Kiln > Build Particles > <level>), which Build Level then places.
+		effs := make([]*particleexport.Effect, len(lv.effects))
+		for k, le := range lv.effects {
+			effs[k] = le.eff
+		}
+		files, en, err := particleexport.UnityFiles(effs, lv.name)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, f := range files {
+			out = append(out, DestructExportFile{Name: f.Name, Data: f.Data})
+		}
+		for k := range lv.effects {
+			out = append(out, lv.effectTexture(k)...)
+		}
+		notes = append(notes, en...)
+	}
+	return out, notes, nil
 }
 
 func (lv *level) prototypeFiles() []levelPrototypeFile {
@@ -412,6 +473,8 @@ func (lv *level) unreal(threshold int) ([]DestructExportFile, []string, error) {
 	}
 	jsonName := lv.name + ".unreal.json"
 	script := strings.NewReplacer("__LEVEL__", lv.name, "__JSON__", jsonName).Replace(levelUnrealScript)
+	// Niagara systems are built from module stacks Unreal's editor Python does not expose, so no script could set an emitter's modules.
+	notes = append(notes, lv.effectNotes("Unreal")...)
 	return []DestructExportFile{{Name: jsonName, Data: data}, {Name: lv.name + ".unreal.py", Data: []byte(script)}}, notes, nil
 }
 
@@ -469,6 +532,13 @@ func (lv *level) nsgo() ([]DestructExportFile, []string, error) {
 				o.Components[comp] = raw
 			}
 		}
+		if n.effect >= 0 {
+			le := lv.effects[n.effect]
+			o.Particles3D = &sceneformat.Particles3DRef{File: le.eff.Name + ".particles3d.yaml", Autostart: !le.eff.Stopped}
+			if le.eff.Texture != "" {
+				notes = append(notes, fmt.Sprintf("%s: the particles' material is not carried; the level's object draws them untextured", n.name))
+			}
+		}
 		for _, c := range n.children {
 			o.Children = append(o.Children, build(c))
 		}
@@ -490,5 +560,14 @@ func (lv *level) nsgo() ([]DestructExportFile, []string, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("level export: encode %s.scene.yaml: %w", lv.name, err)
 	}
-	return []DestructExportFile{{Name: lv.name + ".scene.yaml", Data: data}}, notes, nil
+	out := []DestructExportFile{{Name: lv.name + ".scene.yaml", Data: data}}
+	for _, le := range lv.effects {
+		// The emitter's configuration is NSGo Game's own, so it goes over whole.
+		y, err := particles.MarshalConfig3DYAML(le.eff.Config)
+		if err != nil {
+			return nil, nil, fmt.Errorf("level export: %s particles3d: %w", le.eff.Name, err)
+		}
+		out = append(out, DestructExportFile{Name: le.eff.Name + ".particles3d.yaml", Data: y})
+	}
+	return out, notes, nil
 }
