@@ -11,6 +11,7 @@ var Commands = []*clikit.Command{
 	PcacheCommand,
 	PharmacyCommand,
 	PickupCommand,
+	PixellintCommand,
 	PlanetCommand,
 	PlanetariumCommand,
 	PoliceCommand,
