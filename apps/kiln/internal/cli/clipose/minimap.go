@@ -96,20 +96,9 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			outPath = filepath.Join("out", clicore.SceneBase(inPath)+"-minimap.png")
 		}
 
-		var (
-			sc *sceneclothedit1.Scene
-			ds []diag.Diagnostic
-		)
-		if clispatial.IsModelFile(inPath) {
-			sc, ds, _, err = clispatial.LoadModelFile(inPath, clicore.ModelVars{})
-		} else {
-			sc, ds, err = climesh.LoadProjectScene(inPath, "", assetRoot)
-		}
+		sc, ds, err := LoadMinimapLevel(inPath, assetRoot)
 		if err != nil {
 			return err
-		}
-		if ds == nil {
-			ds = []diag.Diagnostic{}
 		}
 
 		rep := MinimapResult{
@@ -130,25 +119,7 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
 
-		meshes := sceneclothedit3.WorldMeshes(sc)
-		totalTris := 0
-		for _, m := range meshes {
-			totalTris += len(m.Tris)
-		}
-		tris := make([]mediatexdelight.MinimapTriangle, 0, totalTris)
-		for _, m := range meshes {
-			for _, t := range m.Tris {
-				if int(t[0]) >= len(m.Verts) || int(t[1]) >= len(m.Verts) || int(t[2]) >= len(m.Verts) {
-					continue
-				}
-				tris = append(tris, mediatexdelight.MinimapTriangle{
-					A: m.Verts[t[0]],
-					B: m.Verts[t[1]],
-					C: m.Verts[t[2]],
-				})
-			}
-		}
-
+		tris := MinimapTriangles(sc)
 		res, err := mediatexdelight.BakeMinimap(tris, mediatexdelight.MinimapOptions{
 			Size:            mapSize,
 			Padding:         padding,
@@ -204,4 +175,45 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		})
 	}
+}
+
+// LoadMinimapLevel loads what kiln minimap and kiln heatmap draw: a model file, or a scene with assets under assetRoot when it is set. The diagnostics are never nil.
+func LoadMinimapLevel(inPath, assetRoot string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	var (
+		sc  *sceneclothedit1.Scene
+		ds  []diag.Diagnostic
+		err error
+	)
+	if clispatial.IsModelFile(inPath) {
+		sc, ds, _, err = clispatial.LoadModelFile(inPath, clicore.ModelVars{})
+	} else {
+		sc, ds, err = climesh.LoadProjectScene(inPath, "", assetRoot)
+	}
+	if ds == nil {
+		ds = []diag.Diagnostic{}
+	}
+	return sc, ds, err
+}
+
+// MinimapTriangles returns the world-space triangles of every mesh in sc, which BakeMinimap rasterizes.
+func MinimapTriangles(sc *sceneclothedit1.Scene) []mediatexdelight.MinimapTriangle {
+	meshes := sceneclothedit3.WorldMeshes(sc)
+	totalTris := 0
+	for _, m := range meshes {
+		totalTris += len(m.Tris)
+	}
+	tris := make([]mediatexdelight.MinimapTriangle, 0, totalTris)
+	for _, m := range meshes {
+		for _, t := range m.Tris {
+			if int(t[0]) >= len(m.Verts) || int(t[1]) >= len(m.Verts) || int(t[2]) >= len(m.Verts) {
+				continue
+			}
+			tris = append(tris, mediatexdelight.MinimapTriangle{
+				A: m.Verts[t[0]],
+				B: m.Verts[t[1]],
+				C: m.Verts[t[2]],
+			})
+		}
+	}
+	return tris
 }
