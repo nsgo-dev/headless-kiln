@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -34,7 +34,7 @@ func TestParseVariants(t *testing.T) {
 }
 
 func TestBakeAtlasGridAndDeterminism(t *testing.T) {
-	opts := AtlasOptions{Rooms: 3, Variants: mustVariants(t, "unlit,lit"), Cell: 24, Depth: 1, Seed: 5, Device: render.DeviceCPU}
+	opts := AtlasOptions{Rooms: 3, Variants: mustVariants(t, "unlit,lit"), Cell: 24, Depth: 1, Seed: 5, Device: rendercore.DeviceCPU}
 	a, rep, err := BakeAtlas(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestBakeAtlasGridAndDeterminism(t *testing.T) {
 	if a.Bounds() != image.Rect(0, 0, 72, 48) || rep.Cols != 3 || rep.Rows != 2 || rep.Cell != 24 || rep.Width != 72 || rep.Height != 48 || len(rep.Rooms) != 3 {
 		t.Fatalf("atlas %v, report %+v", a.Bounds(), rep)
 	}
-	if math.Abs(rep.BackWall-1.0/3) > 1e-12 || rep.Device != render.DeviceCPU {
+	if math.Abs(rep.BackWall-1.0/3) > 1e-12 || rep.Device != rendercore.DeviceCPU {
 		t.Fatalf("report %+v", rep)
 	}
 	b, _, err := BakeAtlas(context.Background(), opts)
@@ -82,7 +82,7 @@ func TestBackWallProjection(t *testing.T) {
 	const cell = 64
 	for _, depth := range []float64{0.5, 1} {
 		room := Room{bare: true, Wall: "#20b020", backWall: "#d02020", Floor: "#202020"}
-		a, _, err := BakeAtlas(context.Background(), AtlasOptions{Rooms: 1, Variants: mustVariants(t, "lit"), Cell: cell, Depth: depth, Device: render.DeviceCPU, rooms: []Room{room}})
+		a, _, err := BakeAtlas(context.Background(), AtlasOptions{Rooms: 1, Variants: mustVariants(t, "lit"), Cell: cell, Depth: depth, Device: rendercore.DeviceCPU, rooms: []Room{room}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +140,7 @@ func TestCellUV(t *testing.T) {
 
 func TestVariantsDiffer(t *testing.T) {
 	vs := mustVariants(t, "unlit,lit,lit+curtains,lit+occupied,lit+warm,lit+cool,lit+blinds")
-	a, _, err := BakeAtlas(context.Background(), AtlasOptions{Rooms: 1, Variants: vs, Cell: 32, Depth: 1, Seed: 3, Device: render.DeviceCPU})
+	a, _, err := BakeAtlas(context.Background(), AtlasOptions{Rooms: 1, Variants: vs, Cell: 32, Depth: 1, Seed: 3, Device: rendercore.DeviceCPU})
 	if err != nil {
 		t.Fatal(err)
 	}

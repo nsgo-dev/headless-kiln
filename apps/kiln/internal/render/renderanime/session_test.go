@@ -1,0 +1,366 @@
+package renderanime
+
+import (
+	"errors"
+	"flag"
+	"image"
+	"image/color"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden PNGs in testdata/golden")
+
+// goldenTolerance is the golden policy (design §8): at most 64x36, channel tolerance 3, at most 0.5% of the pixels.
+var goldenTolerance = gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005}
+
+func buildScene(t *testing.T, data []byte, file string) *scenemodel.Built {
+	t.Helper()
+	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: file})
+	if err != nil {
+		t.Fatalf("parse %s: %v", file, err)
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(os.DirFS("testdata")))
+	if err != nil {
+		t.Fatalf("build %s: %v", file, err)
+	}
+	return built
+}
+
+func loadBasic(t *testing.T) *scenemodel.Built {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "basic.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return buildScene(t, data, "basic.scene.yaml")
+}
+
+func newSession(t *testing.T, b *scenemodel.Built, o rendercore.Options) *Session {
+	t.Helper()
+	s, err := NewSession(b, o)
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	return s
+}
+
+func frame(t *testing.T, s *Session) (*image.RGBA, renderlookdev.Stats) {
+	t.Helper()
+	cam, ok := s.Camera()
+	if !ok {
+		t.Fatal("scene has no active camera")
+	}
+	img, st, err := s.Frame(cam)
+	if err != nil {
+		t.Fatalf("Frame: %v", err)
+	}
+	return img, st
+}
+
+// assertGolden compares got with testdata/golden/<name>.png under the tolerant policy (gametest.AssertGoldenTolerant). On a mismatch gametest writes <name>.got.png and <name>.diff.png next to the golden (gitignored) so the difference can be inspected after the test.
+func assertGolden(t *testing.T, name string, got *image.RGBA) {
+	t.Helper()
+	path := filepath.Join("testdata", "golden", name+".png")
+	if *update {
+		if err := gametest.WritePNG(path, got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("%v (go test ./internal/render -run %s -update writes it)", err, t.Name())
+	}
+	gametest.AssertGoldenTolerant(t, path, got, goldenTolerance)
+}
+
+func TestGoldens(t *testing.T) {
+	b := loadBasic(t)
+	for _, tc := range []struct {
+		name string
+		ss   int
+	}{
+		{"basic", 1},
+		{"ssaa2", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, b, rendercore.Options{W: 64, H: 36, SS: tc.ss})
+			img, st := frame(t, s)
+			if got := img.Bounds(); got != image.Rect(0, 0, 64, 36) {
+				t.Fatalf("bounds %v, want 64x36", got)
+			}
+			if st.Width != 64 || st.Height != 36 || st.SS != tc.ss {
+				t.Errorf("stats size %dx%d ss %d", st.Width, st.Height, st.SS)
+			}
+			if st.VisibleItems == 0 || st.DrawCalls == 0 || st.Triangles == 0 {
+				t.Errorf("stats %+v: expected visible items, draw calls and triangles", st)
+			}
+			for _, id := range []string{"ground", "crate", "ball", "vase"} {
+				if !s.Visible(id) {
+					t.Errorf("Visible(%q) = false", id)
+				}
+			}
+			if s.Visible("no-such-object") {
+				t.Error("Visible of an unknown id = true")
+			}
+			assertGolden(t, tc.name, img)
+		})
+	}
+}
+
+func TestFrameRepeatsExactly(t *testing.T) {
+	s := newSession(t, loadBasic(t), rendercore.Options{W: 32, H: 18})
+	a, _ := frame(t, s)
+	b, _ := frame(t, s)
+	if ha, hb := PixelHash(a), PixelHash(b); ha != hb {
+		t.Fatalf("same frame rendered twice: %s != %s", ha, hb)
+	}
+}
+
+// TestPosesRenderIndependently poses the scene differently at every frame, as an animation does, and checks that one long-lived device renders each pose exactly as a fresh device does, in order and out of order, so no state of an earlier frame leaks into a later one.
+func TestPosesRenderIndependently(t *testing.T) {
+	b := loadBasic(t)
+	crate, ball := b.Objects["crate"], b.Objects["ball"]
+	if crate == nil || ball == nil {
+		t.Fatal("basic scene has no crate or ball")
+	}
+	crateRest, ballRest := crate.Local, ball.Local
+	pose := func(i int) {
+		c := crateRest
+		c.Pos.X += 0.15 * float32(i)
+		c.Rot = math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, 0.4*float32(i)).Mul(crateRest.Rot)
+		crate.SetLocal(c)
+		bl := ballRest
+		bl.Pos.Y += 0.1 * float32(i)
+		ball.SetLocal(bl)
+	}
+	fresh := make([]string, 5)
+	for i := range fresh {
+		pose(i)
+		img, _ := frame(t, newSession(t, b, rendercore.Options{W: 32, H: 18}))
+		fresh[i] = PixelHash(img)
+	}
+	for i := 1; i < len(fresh); i++ {
+		if fresh[i] == fresh[i-1] {
+			t.Fatalf("poses %d and %d render the same; the test needs every pose to differ", i-1, i)
+		}
+	}
+	for _, order := range [][]int{{0, 1, 2, 3, 4}, {4, 3, 2, 1, 0}} {
+		s := newSession(t, b, rendercore.Options{W: 32, H: 18})
+		for _, i := range order {
+			pose(i)
+			img, _ := frame(t, s)
+			if got := PixelHash(img); got != fresh[i] {
+				t.Errorf("order %v, pose %d: one session %s, fresh session %s", order, i, got, fresh[i])
+			}
+		}
+	}
+}
+
+func TestMSAA(t *testing.T) {
+	b := loadBasic(t)
+	one := newSession(t, b, rendercore.Options{W: 64, H: 36, MSAA: 1})
+	four := newSession(t, b, rendercore.Options{W: 64, H: 36, MSAA: 4})
+	if one.Options().MSAA != 1 || four.Options().MSAA != 4 {
+		t.Fatalf("resolved msaa %d and %d, want 1 and 4", one.Options().MSAA, four.Options().MSAA)
+	}
+	a, _ := frame(t, one)
+	img, st := frame(t, four)
+	if st.MSAA != 4 || st.VisibleItems == 0 {
+		t.Fatalf("stats %+v: want msaa 4 and visible items", st)
+	}
+	if PixelHash(a) == PixelHash(img) {
+		t.Error("msaa 4 renders the same pixels as msaa 1; the edges should be blended")
+	}
+	assertGolden(t, "msaa4", img)
+}
+
+// TestMSAAFromScene checks that MSAA 0 follows the scene's environment.antialiasing.
+func TestMSAAFromScene(t *testing.T) {
+	for _, tc := range []struct {
+		aa   string
+		want int
+	}{{"", 1}, {"none", 1}, {"fxaa", 1}, {"msaa2x", 4}, {"msaa4x", 4}} {
+		t.Run(tc.aa, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("testdata", "basic.scene.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := string(data)
+			if tc.aa != "" {
+				if !strings.Contains(src, "environment:\n") {
+					t.Fatal("basic scene has no environment block")
+				}
+				src = strings.Replace(src, "environment:\n", "environment:\n  antialiasing: "+tc.aa+"\n", 1)
+			}
+			s := newSession(t, buildScene(t, []byte(src), "basic.scene.yaml"), rendercore.Options{W: 16, H: 9})
+			if got := s.Options().MSAA; got != tc.want {
+				t.Errorf("antialiasing %q: msaa %d, want %d", tc.aa, got, tc.want)
+			}
+		})
+	}
+}
+
+// awayScene has one box behind a camera that looks down -Z, so frustum culling leaves nothing to draw.
+const awayScene = `version: 4
+name: Away
+environment:
+  sky:
+    kind: gradient
+layers:
+  - name: main
+    objects:
+      - id: cam
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        rotX: -0.9
+        light:
+          kind: directional
+          intensity: 3
+      - id: box
+        posZ: 10
+        csg:
+          shape: box
+          size: [1, 1, 1]
+`
+
+func TestEmptyRender(t *testing.T) {
+	s := newSession(t, buildScene(t, []byte(awayScene), "away.scene.yaml"), rendercore.Options{W: 16, H: 9})
+	cam, ok := s.Camera()
+	if !ok {
+		t.Fatal("no camera")
+	}
+	img, st, err := s.Frame(cam)
+	if !errors.Is(err, rendercore.ErrEmptyRender) {
+		t.Fatalf("Frame err = %v, want ErrEmptyRender", err)
+	}
+	if img == nil || img.Bounds() != image.Rect(0, 0, 16, 9) {
+		t.Fatalf("empty frame image %v, want a 16x9 image", img)
+	}
+	if st.VisibleItems != 0 || st.TotalItems == 0 {
+		t.Errorf("stats %+v: want items present but none visible", st)
+	}
+	if s.Visible("box") {
+		t.Error("Visible(box) = true for a box behind the camera")
+	}
+}
+
+func TestNewSessionValidates(t *testing.T) {
+	b := loadBasic(t)
+	for _, tc := range []struct {
+		name string
+		o    rendercore.Options
+		want string
+	}{
+		{"zero size", rendercore.Options{W: 0, H: 36}, "must be positive"},
+		{"negative height", rendercore.Options{W: 64, H: -1}, "must be positive"},
+		{"ss too large", rendercore.Options{W: 64, H: 36, SS: 4}, "outside 1..3"},
+		{"ss negative", rendercore.Options{W: 64, H: 36, SS: -1}, "outside 1..3"},
+		{"internal edge", rendercore.Options{W: 4097, H: 36, SS: 2}, "exceeds 8192"},
+		{"msaa 2", rendercore.Options{W: 64, H: 36, MSAA: 2}, "not 1 or 4"},
+		{"shadow not a power of two", rendercore.Options{W: 64, H: 36, ShadowRes: 1000}, "not a power of two"},
+		{"shadow too large", rendercore.Options{W: 64, H: 36, ShadowRes: 16384}, "not a power of two in [16, 8192]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := NewSession(b, tc.o)
+			if err == nil {
+				s.Close()
+				t.Fatal("NewSession succeeded")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error %q does not mention %q", err, tc.want)
+			}
+		})
+	}
+	if _, err := NewSession(nil, rendercore.Options{W: 1, H: 1}); err == nil {
+		t.Error("NewSession(nil) succeeded")
+	}
+	s := newSession(t, b, rendercore.Options{W: 8, H: 8})
+	if o := s.Options(); o.SS != 1 || o.MSAA != 1 {
+		t.Errorf("defaults: %+v", o)
+	}
+}
+
+func TestClosedSession(t *testing.T) {
+	s, err := NewSession(loadBasic(t), rendercore.Options{W: 8, H: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cam, _ := s.Camera()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Errorf("second Close: %v", err)
+	}
+	if _, _, err := s.Frame(cam); err == nil {
+		t.Error("Frame on a closed session succeeded")
+	}
+	if s.Visible("crate") {
+		t.Error("Visible on a closed session = true")
+	}
+}
+
+func TestFrameNilCamera(t *testing.T) {
+	s := newSession(t, loadBasic(t), rendercore.Options{W: 8, H: 8})
+	if _, _, err := s.Frame(nil); err == nil {
+		t.Error("Frame(nil) succeeded")
+	}
+}
+
+func TestPixelHash(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 2, 1))
+	// sha256 of 8 zero bytes.
+	if got, want := PixelHash(img), "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"; got != want {
+		t.Errorf("PixelHash = %s, want %s", got, want)
+	}
+	big := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	big.SetRGBA(0, 0, color.RGBA{9, 9, 9, 9})
+	sub := big.SubImage(image.Rect(1, 1, 3, 2)).(*image.RGBA)
+	if PixelHash(sub) != PixelHash(img) {
+		t.Error("a zero sub-image with a wider stride hashes differently from a zero image")
+	}
+	img.SetRGBA(1, 0, color.RGBA{A: 1})
+	if PixelHash(sub) == PixelHash(img) {
+		t.Error("changing one byte did not change the hash")
+	}
+}
+
+// TestShadowRes checks that ShadowRes reaches the renderer: the basic scene's shadow changes when its map is 16 texels instead of the default.
+func TestShadowRes(t *testing.T) {
+	b := loadBasic(t)
+	frame := func(res int) string {
+		s := newSession(t, b, rendercore.Options{W: 64, H: 36, ShadowRes: res})
+		cam, ok := s.Camera()
+		if !ok {
+			t.Fatal("no camera")
+		}
+		img, _, err := s.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return PixelHash(img)
+	}
+	if frame(0) != frame(512) {
+		t.Error("ShadowRes 512 differs from the default")
+	}
+	if frame(0) == frame(16) {
+		t.Error("ShadowRes 16 renders the same as the default 512")
+	}
+}

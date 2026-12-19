@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -708,7 +708,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Format = "png"
 			doc.Size = sz
 			doc.Heatmap = heatmap
-			doc.PixelSHA256 = render.PixelHash(img)
+			doc.PixelSHA256 = renderanime.PixelHash(img)
 		}
 		doc.Objects = stats
 

@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
@@ -244,7 +245,7 @@ func BakeSprite(opts SpriteOptions) (*SpriteResult, []Diagnostic, error) {
 		return nil, ds, err
 	}
 	if res.Empty {
-		return nil, ds, fmt.Errorf("%w: the sprite has nothing visible to frame", render.ErrEmptyRender)
+		return nil, ds, fmt.Errorf("%w: the sprite has nothing visible to frame", rendercore.ErrEmptyRender)
 	}
 	if res.Sheet == nil {
 		return nil, ds, nil
@@ -255,7 +256,7 @@ func BakeSprite(opts SpriteOptions) (*SpriteResult, []Diagnostic, error) {
 		Height:      res.Atlas.Height,
 		Frames:      len(res.Atlas.Frames),
 		Device:      DeviceInfo{Device: res.Device.Device, Backend: res.Device.Backend, Adapter: res.Device.Adapter, Fallback: res.Device.Fallback},
-		PixelSHA256: render.PixelHash(res.Sheet),
+		PixelSHA256: renderanime.PixelHash(res.Sheet),
 	}
 	if res.Atlas.PixelArt != nil {
 		out.Palette = res.Atlas.PixelArt.Palette

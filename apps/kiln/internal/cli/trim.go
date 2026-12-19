@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -294,7 +294,7 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 				Sheet:       specPath,
 				File:        out,
 				Size:        sz,
-				PixelSHA256: render.PixelHash(img),
+				PixelSHA256: renderanime.PixelHash(img),
 				Strips:      spec.Strips,
 			}
 			if !asJSON {

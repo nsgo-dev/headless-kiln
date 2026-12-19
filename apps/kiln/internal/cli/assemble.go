@@ -18,7 +18,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -381,12 +383,12 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			var img *image.RGBA
 			if fast {
 				var rerr error
-				img, _, rerr = render.FastPreview(mergedSc.Built, cam, render.FastPreviewOptions{
+				img, _, rerr = renderanime.FastPreview(mergedSc.Built, cam, renderlookdev.FastPreviewOptions{
 					W:       480,
 					H:       480,
-					Shading: render.ShadingLit,
+					Shading: rendercore.ShadingLit,
 				})
-				if rerr != nil && !errors.Is(rerr, render.ErrEmptyRender) {
+				if rerr != nil && !errors.Is(rerr, rendercore.ErrEmptyRender) {
 					return fmt.Errorf("preview render: %w", rerr)
 				}
 				doc.Fast = true
@@ -395,7 +397,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				syncBuiltMaterialIDs(mergedSc.Built)
 				restoreLight := scene.ApplyStudioLighting(mergedSc.Built)
 				defer restoreLight()
-				sess, serr := render.NewSession(mergedSc.Built, render.Options{W: 480, H: 480, MSAA: 4})
+				sess, serr := renderanime.NewSession(mergedSc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
 				if serr != nil {
 					return fmt.Errorf("preview session: %w", serr)
 				}

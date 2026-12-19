@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -74,7 +74,7 @@ func (s *sunAtFlags) position(set map[string]bool) (scene.SolarPosition, bool, e
 }
 
 // applySunAt sets opts' sun from pos, refusing a sun too far below the horizon for the Nishita sky.
-func applySunAt(opts *render.NishitaOptions, pos scene.SolarPosition) error {
+func applySunAt(opts *renderpasses.NishitaOptions, pos scene.SolarPosition) error {
 	if pos.ElevationDeg < minNishitaSunElevation {
 		return fmt.Errorf("the sun is %.1f degrees below the horizon at -sun-at; the Nishita sky needs it at %v degrees or higher", -pos.ElevationDeg, minNishitaSunElevation)
 	}

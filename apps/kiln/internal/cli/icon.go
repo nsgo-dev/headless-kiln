@@ -16,7 +16,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -186,7 +188,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 			ss:        ss,
 			msaa:      msaa,
 			fxaa:      "auto",
-			fxaaMode:  render.FXAAAuto,
+			fxaaMode:  rendercore.FXAAAuto,
 			device:    parsedDevice,
 			json:      jsonOut,
 			renders:   true,
@@ -354,7 +356,7 @@ func (a *app) bakeOneIcon(
 		return iconEntry{}, nil, in.buildCache, usagef("-target: %v", err)
 	}
 	if !ok {
-		ds := append(in.ds, emptyRenderDiag(srcPath, nil, render.Stats{}))
+		ds := append(in.ds, emptyRenderDiag(srcPath, nil, renderlookdev.Stats{}))
 		return iconEntry{}, ds, in.buildCache, nil
 	}
 
@@ -363,10 +365,10 @@ func (a *app) bakeOneIcon(
 	opts := c.renderOptions()
 	opts.W = iconOpts.Size
 	opts.H = iconOpts.Size
-	opts.Shading = render.ShadingLit
+	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true
 
-	sess, err := render.NewSession(in.sc.Built, opts)
+	sess, err := renderanime.NewSession(in.sc.Built, opts)
 	if err != nil {
 		return iconEntry{}, nil, in.buildCache, err
 	}
@@ -380,7 +382,7 @@ func (a *app) bakeOneIcon(
 	if closeErr := sess.Close(); closeErr != nil && ferr == nil {
 		ferr = closeErr
 	}
-	if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+	if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 		return iconEntry{}, nil, in.buildCache, fmt.Errorf("icon render %s: %w", srcPath, ferr)
 	}
 
@@ -394,7 +396,7 @@ func (a *app) bakeOneIcon(
 		Output:    outPath,
 		Size:      iconOpts.Size,
 		FillRatio: stats.FillRatio,
-		PixelHash: render.PixelHash(composed),
+		PixelHash: renderanime.PixelHash(composed),
 	}, in.ds, in.buildCache, nil
 }
 

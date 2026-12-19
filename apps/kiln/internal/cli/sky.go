@@ -10,7 +10,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 )
 
 // skyCommand generates a Cycles-style Nishita physical atmosphere equirectangular skybox.
@@ -39,7 +41,7 @@ type skyResult struct {
 }
 
 func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
-	def := render.DefaultNishitaOptions()
+	def := renderpasses.DefaultNishitaOptions()
 	var (
 		out          string
 		sz           = size{W: 512, H: 256}
@@ -89,11 +91,11 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 		var format string
 		switch ext {
 		case ".hdr":
-			format = render.FormatHDR
+			format = rendercore.FormatHDR
 		case ".exr":
-			format = render.FormatEXR
+			format = rendercore.FormatEXR
 		case ".png":
-			format = render.FormatPNG
+			format = rendercore.FormatPNG
 		default:
 			return usagef("-o %q must end in .hdr, .exr or .png", out)
 		}
@@ -101,15 +103,15 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		opts := render.DefaultNishitaOptions()
+		opts := renderpasses.DefaultNishitaOptions()
 		normPreset := ""
 		if strings.TrimSpace(preset) != "" {
-			p, err := render.ParseNishitaPreset(preset)
+			p, err := renderpasses.ParseNishitaPreset(preset)
 			if err != nil {
 				return usagef("-%v", err)
 			}
 			normPreset = p
-			opts, err = render.NishitaPresetOptions(p)
+			opts, err = renderpasses.NishitaPresetOptions(p)
 			if err != nil {
 				return usagef("-%v", err)
 			}
@@ -163,11 +165,11 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(exposureEV) || math.IsInf(exposureEV, 0) {
 			return usagef("-exposure must be a finite EV value, got %v", exposureEV)
 		}
-		if _, _, err := render.ParseToneMap(tonemap); err != nil {
+		if _, _, err := rendercore.ParseToneMap(tonemap); err != nil {
 			return usagef("-%v", err)
 		}
 
-		res, err := render.GenerateNishitaSky(opts, sz.W, sz.H)
+		res, err := renderpasses.GenerateNishitaSky(opts, sz.W, sz.H)
 		if err != nil {
 			return err
 		}
@@ -177,30 +179,30 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		var hash string
 		switch format {
-		case render.FormatHDR:
+		case rendercore.FormatHDR:
 			var buf bytes.Buffer
-			if err := render.EncodeHDR(&buf, res.Image); err != nil {
+			if err := renderpasses.EncodeHDR(&buf, res.Image); err != nil {
 				return err
 			}
 			if err := media.WriteFile(out, buf.Bytes()); err != nil {
 				return err
 			}
-			hash = render.PixelHashLinear(res.Image)
-		case render.FormatEXR:
+			hash = renderpasses.PixelHashLinear(res.Image)
+		case rendercore.FormatEXR:
 			exrImg := &media.LinearImage{Width: res.Image.Width, Height: res.Image.Height, Pix: res.Image.Pix}
 			if err := media.WriteEXR(out, exrImg); err != nil {
 				return err
 			}
-			hash = render.PixelHashLinear(res.Image)
-		case render.FormatPNG:
-			rgba, err := render.ToneMapLinearToRGBA(res.Image, exposureEV, tonemap)
+			hash = renderpasses.PixelHashLinear(res.Image)
+		case rendercore.FormatPNG:
+			rgba, err := renderpasses.ToneMapLinearToRGBA(res.Image, exposureEV, tonemap)
 			if err != nil {
 				return err
 			}
 			if err := media.WritePNG(out, rgba); err != nil {
 				return err
 			}
-			hash = render.PixelHashImage(rgba)
+			hash = renderanime.PixelHashImage(rgba)
 		}
 
 		doc := skyResult{

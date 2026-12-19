@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -382,7 +383,7 @@ func tintPreview(inPath string, recolored []*image.NRGBA) (*image.RGBA, error) {
 		syncBuiltMeshIDs(sc.Built)
 		syncBuiltMaterialIDs(sc.Built)
 		restore := scene.ApplyStudioLighting(sc.Built)
-		sess, err := render.NewSession(sc.Built, render.Options{W: cell, H: cell, MSAA: 4})
+		sess, err := renderanime.NewSession(sc.Built, rendercore.Options{W: cell, H: cell, MSAA: 4})
 		if err != nil {
 			restore()
 			return nil, fmt.Errorf("preview session: %w", err)

@@ -11,7 +11,10 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -44,7 +47,7 @@ func TestSubframePosesIndependentOfHistory(t *testing.T) {
 	}
 	var times []time.Duration
 	for n := 1; n <= serial.clip.Frames; n++ {
-		times = append(times, render.SubFrameTimes(serial.clip.Time(n), serial.clip.Length(), serial.clip.FPS, 4, 1, false)...)
+		times = append(times, renderanime.SubFrameTimes(serial.clip.Time(n), serial.clip.Length(), serial.clip.FPS, 4, 1, false)...)
 	}
 	ids := make([]string, 0, len(serial.sc.Built.Objects))
 	for id := range serial.sc.Built.Objects {
@@ -85,7 +88,7 @@ func TestParallelSubframesMatchSerial(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			renderWith := func(mode int) []byte {
 				withSubframeMode(t, mode)
-				out := filepath.Join(t.TempDir(), "mb"+render.FormatExt(tc.extra[1]))
+				out := filepath.Join(t.TempDir(), "mb"+renderpasses.FormatExt(tc.extra[1]))
 				args := append([]string{"render", tc.scene, "-anim", tc.cut, "-t", "0.25", "-fps", "12", "-size", "64x36", "-motion-blur", "4", "-shutter", "1", "-o", out}, tc.extra...)
 				if code, _, stderr := runCapture(t, args...); code != ExitOK {
 					t.Fatalf("mode %d: exit %d, stderr=%s", mode, code, stderr)
@@ -127,7 +130,7 @@ func TestParallelSubframesMatchSerialFrames(t *testing.T) {
 			}
 			serial := framesWith(subframeSerial)
 			parallel := framesWith(subframeParallel)
-			ext := render.FormatExt(format)
+			ext := renderpasses.FormatExt(format)
 			for _, n := range []int{1, 3, 6} {
 				name := strings.TrimSuffix(media.FrameName(n), ".png") + ext
 				want, err := os.ReadFile(filepath.Join(serial, name))
@@ -168,7 +171,7 @@ func TestParallelSubframesGate(t *testing.T) {
 	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 4, renderer: rendererPathtrace}); got != 0 {
 		t.Errorf("path tracer: %d replicas, want 0", got)
 	}
-	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 4, panorama: render.PanoramaEquirect}); got != 0 {
+	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 4, panorama: renderpasses.PanoramaEquirect}); got != 0 {
 		t.Errorf("panorama: %d replicas, want 0", got)
 	}
 	if got := parallelSubframes(pool, rig, &common{size: size{W: 960, H: 540}, ss: 1}, &outputFlags{motionBlur: 4}); got != 0 {
@@ -195,10 +198,10 @@ func TestParallelSubframesGate(t *testing.T) {
 }
 
 func TestSubframeGPUWork(t *testing.T) {
-	a := newSampleAccumulator(1, 1, render.FormatPNG)
+	a := newSampleAccumulator(1, 1, rendercore.FormatPNG)
 	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
-	a.add(img, nil, img, render.Stats{GPUReadbacks: 2, GPULightSamples: 4, SamplesTraced: 10}, nil)
-	a.add(img, nil, img, render.Stats{GPUReadbacks: 3, GPULightSamples: 20, SamplesTraced: 16}, nil)
+	a.add(img, nil, img, renderlookdev.Stats{GPUReadbacks: 2, GPULightSamples: 4, SamplesTraced: 10}, nil)
+	a.add(img, nil, img, renderlookdev.Stats{GPUReadbacks: 3, GPULightSamples: 20, SamplesTraced: 16}, nil)
 	if a.last.GPUReadbacks != 5 || a.last.GPULightSamples != 24 || a.last.SamplesTraced != 26 {
 		t.Fatalf("lost subframe work: %+v", a.last)
 	}

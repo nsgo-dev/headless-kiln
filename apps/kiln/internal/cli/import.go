@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -394,7 +395,7 @@ layers:
 			}
 			doc.Diagnostics = append(doc.Diagnostics, pds...)
 			if !diag.HasErrors(pds) && psc != nil && psc.Built != nil {
-				sess, serr := render.NewSession(psc.Built, render.Options{W: previewSz.W, H: previewSz.H, MSAA: 4})
+				sess, serr := renderanime.NewSession(psc.Built, rendercore.Options{W: previewSz.W, H: previewSz.H, MSAA: 4})
 				if serr != nil {
 					return serr
 				}

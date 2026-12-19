@@ -16,7 +16,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -142,7 +145,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		tonemap = strings.ToLower(strings.TrimSpace(tonemap))
 		if tonemap != "" {
-			if _, _, err := render.ParseToneMap(tonemap); err != nil {
+			if _, _, err := rendercore.ParseToneMap(tonemap); err != nil {
 				return usagef("-%v", err)
 			}
 		}
@@ -304,7 +307,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("material preview stage missing camera")
 		}
 		t0 := time.Now()
-		rOpts := render.Options{
+		rOpts := rendercore.Options{
 			W:           sz.W,
 			H:           sz.H,
 			SS:          ss,
@@ -314,9 +317,9 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			ToneMap:     tonemap,
 			Device:      device,
 		}
-		var info render.DeviceInfo
+		var info rendercore.DeviceInfo
 		if renderer == rendererPathtrace {
-			hw, selected, openErr := render.OpenPathDevice(device)
+			hw, selected, openErr := rendercore.OpenPathDevice(device)
 			if openErr != nil {
 				return openErr
 			}
@@ -324,12 +327,12 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 				defer hw.Close()
 			}
 			info = selected
-			restoreColor := render.ApplyColorManagementOverride(sc.Built, rOpts)
+			restoreColor := rendercore.ApplyColorManagementOverride(sc.Built, rOpts)
 			defer restoreColor()
 			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
 				Hardware:        hw,
-				HardwareShadows: device == render.DeviceGPU,
-				HardwareShading: device == render.DeviceGPU,
+				HardwareShadows: device == rendercore.DeviceGPU,
+				HardwareShading: device == rendercore.DeviceGPU,
 				Width:           sz.W,
 				Height:          sz.H,
 				Samples:         spp,
@@ -345,19 +348,19 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.SamplesTraced = sampleTotal(ci.SamplePlan)
 			doc.GPUReadbacks, doc.GPULightSamples = ci.HardwareReadbacks, ci.HardwareLightSamples
 			if denoise {
-				ci = render.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
+				ci = renderlookdev.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
 			}
 			var img = ci.ToneMap(sc.Built.Environment.ToneMap)
-			if tonemap == render.ToneMapFalseColor {
-				img = render.FalseColorImage(render.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
+			if tonemap == rendercore.ToneMapFalseColor {
+				img = renderpasses.FalseColorImage(renderpasses.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
 			}
 			if err := writePNGFile(out, img); err != nil {
 				return err
 			}
 			doc.File = out
-			doc.PixelSHA256 = render.PixelHash(img)
+			doc.PixelSHA256 = renderanime.PixelHash(img)
 		} else {
-			sess, serr := render.NewSession(sc.Built, rOpts)
+			sess, serr := renderanime.NewSession(sc.Built, rOpts)
 			if serr != nil {
 				return serr
 			}
@@ -371,7 +374,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.File = out
-			doc.PixelSHA256 = render.PixelHash(img)
+			doc.PixelSHA256 = renderanime.PixelHash(img)
 		}
 		doc.deviceDoc = deviceDocOf(info)
 		a.warnDevice(info)

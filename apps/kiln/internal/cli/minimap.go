@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -181,7 +181,7 @@ func defineMinimap(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		rep.Triangles = len(tris)
-		rep.PixelHash = render.PixelHash(res.Image)
+		rep.PixelHash = renderanime.PixelHash(res.Image)
 		rep.Meta = res.Meta
 
 		return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {

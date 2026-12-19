@@ -12,7 +12,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -77,7 +79,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&viewsStr, "views", strings.Join(scene.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
-	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
+	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
 	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
@@ -101,21 +103,21 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		shading = strings.ToLower(strings.TrimSpace(shading))
 		if fast {
-			if err := render.ValidateFastShading(shading); err != nil {
+			if err := renderlookdev.ValidateFastShading(shading); err != nil {
 				return usagef("-shading with -fast must be lit, anime, clay, matcap, normal, silhouette, unlit or depth, got %q", shading)
 			}
-		} else if _, err := render.ParseShading(shading); err != nil {
+		} else if _, err := rendercore.ParseShading(shading); err != nil {
 			return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", shading)
 		}
 		matcap = strings.TrimSpace(matcap)
-		if render.IsMatcapPreset(matcap) {
+		if renderlookdev.IsMatcapPreset(matcap) {
 			matcap = strings.ToLower(matcap)
 		}
 		if matcap != "" {
-			if shading != render.ShadingMatcap {
+			if shading != rendercore.ShadingMatcap {
 				return usagef("-matcap needs -shading matcap")
 			}
-			if err := render.ValidateMatcap(matcap); err != nil {
+			if err := renderlookdev.ValidateMatcap(matcap); err != nil {
 				return usagef("-%v", err)
 			}
 		}
@@ -123,7 +125,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		if probes != "auto" && probes != "off" {
 			return usagef("-probes must be auto or off, got %q", probes)
 		}
-		wireCol := render.DefaultWireframeColor
+		wireCol := renderlookdev.DefaultWireframeColor
 		if !wireframe && strings.TrimSpace(wireframeColor) != "" {
 			return usagef("-wireframe-color needs -wireframe")
 		}
@@ -167,7 +169,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			Wireframe:  wireframe,
 			GOARCH:     runtime.GOARCH,
 		}
-		if shading != render.ShadingLit {
+		if shading != rendercore.ShadingLit {
 			doc.Shading = shading
 		}
 		if diag.HasErrors(in.ds) {
@@ -203,10 +205,10 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-target: %v", err)
 		}
 		if !ok {
-			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, renderlookdev.Stats{}))
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		var sess *render.Session
+		var sess *renderanime.Session
 		if !fast {
 			if probes == "auto" {
 				var pOpts scene.ProbeBakeOptions
@@ -219,7 +221,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts := c.renderOptions()
 			opts.Shading = shading
 			opts.Matcap = matcap
-			sess, err = render.NewSession(in.sc.Built, withParticles(opts, in.clip))
+			sess, err = renderanime.NewSession(in.sc.Built, withParticles(opts, in.clip))
 			if err != nil {
 				return err
 			}
@@ -234,7 +236,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		aspect := float32(c.size.W) / float32(c.size.H)
 		tiles := make([]*image.RGBA, 0, len(viewList))
 		labels := make([]string, 0, len(viewList))
-		var terrainCache render.TerrainTextureCache
+		var terrainCache renderlookdev.TerrainTextureCache
 		for _, v := range viewList {
 			cam, err := scene.ViewCamera(bounds, v, aspect)
 			if err != nil {
@@ -242,11 +244,11 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			var (
 				img  *image.RGBA
-				st   render.Stats
+				st   renderlookdev.Stats
 				ferr error
 			)
 			if fast {
-				img, st, ferr = render.FastPreview(in.sc.Built, cam, render.FastPreviewOptions{
+				img, st, ferr = renderanime.FastPreview(in.sc.Built, cam, renderlookdev.FastPreviewOptions{
 					TerrainCache: &terrainCache,
 					W:            c.size.W,
 					H:            c.size.H,
@@ -256,7 +258,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			} else {
 				img, st, ferr = sess.Frame(cam)
 			}
-			if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+			if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 				return fmt.Errorf("view %s: %w", v, ferr)
 			}
 			cp := image.NewRGBA(img.Bounds())
@@ -265,13 +267,13 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 				blank.add(0, v, cp)
 			}
 			if wireframe {
-				render.DrawWireframe(cp, in.sc.Built, cam, render.WireframeOptions{Color: wireCol})
+				renderlookdev.DrawWireframe(cp, in.sc.Built, cam, renderlookdev.WireframeOptions{Color: wireCol})
 			}
 			tiles = append(tiles, cp)
 			labels = append(labels, strings.ToUpper(v))
 			tr := viewTileResult{
 				View:        v,
-				PixelSHA256: render.PixelHash(cp),
+				PixelSHA256: renderanime.PixelHash(cp),
 				MS:          st.Elapsed.Milliseconds(),
 			}
 			if dir != "" {
@@ -299,7 +301,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.File = out
-		doc.PixelSHA256 = render.PixelHash(sheet)
+		doc.PixelSHA256 = renderanime.PixelHash(sheet)
 		if !c.json {
 			fmt.Fprintln(a.stdout, out)
 		}

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/strokes"
 )
@@ -160,7 +160,7 @@ func defineStrokes(a *app, fs *flag.FlagSet) func([]string) error {
 			doc.Cols = min(c, len(imgs))
 			doc.Rows = (len(imgs) + doc.Cols - 1) / doc.Cols
 			doc.Width, doc.Height = sheet.Atlas.Width, sheet.Atlas.Height
-			doc.PixelSHA256 = render.PixelHash(sheet.Sheet)
+			doc.PixelSHA256 = renderanime.PixelHash(sheet.Sheet)
 		}
 		frameName := func(i int, ext string) string { return fmt.Sprintf("frame_%04d%s", d.Start+i, ext) }
 		if framesDir != "" {

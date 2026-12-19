@@ -20,7 +20,7 @@ const (
 	twoBoxGolden = "../scene/testdata/inspect/two-box.inspect.json"
 	framingScene = "../scene/testdata/inspect/framing.scene.yaml"
 	// basicScene is the render package's basic scene: a lit, grounded scene with nothing wrong.
-	basicScene = "../render/testdata/basic.scene.yaml"
+	basicScene = "../render/renderanime/testdata/basic.scene.yaml"
 )
 
 // inspectDoc runs kiln inspect -json with args and returns the exit code and the document.

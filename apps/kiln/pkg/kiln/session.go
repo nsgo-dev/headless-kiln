@@ -2,10 +2,11 @@ package kiln
 
 import (
 	"errors"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"image"
 	"time"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
 
 // FXAAMode selects whether Session applies the CPU FXAA pass on the output image.
@@ -20,26 +21,26 @@ const (
 	FXAAOff
 )
 
-func toInternalFXAA(m FXAAMode) render.FXAAMode {
+func toInternalFXAA(m FXAAMode) rendercore.FXAAMode {
 	switch m {
 	case FXAAAuto:
-		return render.FXAAAuto
+		return rendercore.FXAAAuto
 	case FXAAOn:
-		return render.FXAAOn
+		return rendercore.FXAAOn
 	case FXAAOff:
-		return render.FXAAOff
+		return rendercore.FXAAOff
 	default:
-		return render.FXAAMode(m)
+		return rendercore.FXAAMode(m)
 	}
 }
 
-func fromInternalFXAA(m render.FXAAMode) FXAAMode {
+func fromInternalFXAA(m rendercore.FXAAMode) FXAAMode {
 	switch m {
-	case render.FXAAAuto:
+	case rendercore.FXAAAuto:
 		return FXAAAuto
-	case render.FXAAOn:
+	case rendercore.FXAAOn:
 		return FXAAOn
-	case render.FXAAOff:
+	case rendercore.FXAAOff:
 		return FXAAOff
 	default:
 		return FXAAMode(m)
@@ -48,26 +49,26 @@ func fromInternalFXAA(m render.FXAAMode) FXAAMode {
 
 // Shading modes accepted by SessionOptions.Shading.
 const (
-	ShadingLit             = render.ShadingLit
-	ShadingAnime           = render.ShadingAnime
-	ShadingClay            = render.ShadingClay
-	ShadingUnlit           = render.ShadingUnlit
-	ShadingDepth           = render.ShadingDepth
-	ShadingNormal          = render.ShadingNormal
-	ShadingID              = render.ShadingID
-	ShadingFaceOrientation = render.ShadingFaceOrientation
-	ShadingUV              = render.ShadingUV
-	ShadingMatcap          = render.ShadingMatcap
-	ShadingAO              = render.ShadingAO
-	ShadingWeights         = render.ShadingWeights
+	ShadingLit             = rendercore.ShadingLit
+	ShadingAnime           = rendercore.ShadingAnime
+	ShadingClay            = rendercore.ShadingClay
+	ShadingUnlit           = rendercore.ShadingUnlit
+	ShadingDepth           = rendercore.ShadingDepth
+	ShadingNormal          = rendercore.ShadingNormal
+	ShadingID              = rendercore.ShadingID
+	ShadingFaceOrientation = rendercore.ShadingFaceOrientation
+	ShadingUV              = rendercore.ShadingUV
+	ShadingMatcap          = rendercore.ShadingMatcap
+	ShadingAO              = rendercore.ShadingAO
+	ShadingWeights         = rendercore.ShadingWeights
 )
 
 // MatCap presets accepted by SessionOptions.Matcap when Shading is ShadingMatcap.
 const (
-	MatcapClay   = render.MatcapClay
-	MatcapPearl  = render.MatcapPearl
-	MatcapChrome = render.MatcapChrome
-	MatcapNormal = render.MatcapNormal
+	MatcapClay   = renderlookdev.MatcapClay
+	MatcapPearl  = renderlookdev.MatcapPearl
+	MatcapChrome = renderlookdev.MatcapChrome
+	MatcapNormal = renderlookdev.MatcapNormal
 )
 
 // Tone mapping operators accepted by SessionOptions.ToneMap.
@@ -77,21 +78,21 @@ const (
 	ToneMapACES       = "aces"
 	ToneMapNeutral    = "neutral"
 	ToneMapAgX        = "agx"
-	ToneMapFalseColor = render.ToneMapFalseColor
+	ToneMapFalseColor = rendercore.ToneMapFalseColor
 )
 
 // Render devices for SessionOptions.Device.
 const (
 	// DeviceAuto, the default, renders on the hardware GPU when the program imports pkg/kiln/gpu (or is an NSGo app) and the machine has one, and on the CPU otherwise; Session.Device says which and why.
-	DeviceAuto = render.DeviceAuto
+	DeviceAuto = rendercore.DeviceAuto
 	// DeviceGPU renders on the hardware GPU, which needs the pkg/kiln/gpu import outside NSGo apps, and NewSession fails with ErrNoHardwareGPU where there is none.
-	DeviceGPU = render.DeviceGPU
+	DeviceGPU = rendercore.DeviceGPU
 	// DeviceCPU renders on NSGo's software GPU, the only device whose pixels are bit-exact within one GOARCH.
-	DeviceCPU = render.DeviceCPU
+	DeviceCPU = rendercore.DeviceCPU
 )
 
 // ErrNoHardwareGPU means SessionOptions.Device was DeviceGPU and the program has no hardware GPU renderer.
-var ErrNoHardwareGPU = render.ErrNoHardwareGPU
+var ErrNoHardwareGPU = rendercore.ErrNoHardwareGPU
 
 // DeviceInfo records which device renders a Session's frames.
 type DeviceInfo struct {
@@ -158,7 +159,7 @@ type FrameStats struct {
 // A Session is not safe for concurrent use; call Close when finished.
 type Session struct {
 	sc    *Scene
-	inner *render.Session
+	inner *renderanime.Session
 }
 
 // NewSession validates opts and opens a reusable headless rendering session for sc.
@@ -167,11 +168,11 @@ func NewSession(sc *Scene, opts SessionOptions) (*Session, error) {
 		return nil, ErrNotBuilt
 	}
 	if opts.Shading == ShadingMatcap {
-		if err := render.ValidateMatcap(opts.Matcap); err != nil {
+		if err := renderlookdev.ValidateMatcap(opts.Matcap); err != nil {
 			return nil, err
 		}
 	}
-	rOpts := render.Options{
+	rOpts := rendercore.Options{
 		W:                opts.Width,
 		H:                opts.Height,
 		SS:               opts.SS,
@@ -180,7 +181,7 @@ func NewSession(sc *Scene, opts SessionOptions) (*Session, error) {
 		ShadowRes:        opts.ShadowRes,
 		FogShadowSamples: opts.FogShadowSamples,
 		Transparent:      opts.Transparent,
-		Format:           render.FormatPNG,
+		Format:           rendercore.FormatPNG,
 		Shading:          opts.Shading,
 		Matcap:           opts.Matcap,
 		Region:           opts.Region,
@@ -195,7 +196,7 @@ func NewSession(sc *Scene, opts SessionOptions) (*Session, error) {
 	if rOpts.Device == "" {
 		rOpts.Device = DeviceAuto
 	}
-	rs, err := render.NewSession(sc.inner.Built, rOpts)
+	rs, err := renderanime.NewSession(sc.inner.Built, rOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +302,7 @@ func (s *Session) Close() error {
 	return s.inner.Close()
 }
 
-func fromRenderStats(st render.Stats) FrameStats {
+func fromRenderStats(st renderlookdev.Stats) FrameStats {
 	return FrameStats{
 		Width:            st.Width,
 		Height:           st.Height,

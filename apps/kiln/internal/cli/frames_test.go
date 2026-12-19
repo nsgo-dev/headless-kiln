@@ -18,7 +18,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 )
 
 // The fixture: a box on a pivot that spins 360 degrees per second about Y, three frames at 12 fps, rendered at 32x18.
@@ -156,7 +156,7 @@ func TestFramesWritesFramesManifestAndSheet(t *testing.T) {
 		if img.Bounds() != image.Rect(0, 0, 32, 18) {
 			t.Errorf("%s is %v, want 32x18", f.File, img.Bounds())
 		}
-		if h := render.PixelHash(img); h != f.PixelSHA256 {
+		if h := renderanime.PixelHash(img); h != f.PixelSHA256 {
 			t.Errorf("%s hashes to %s, manifest says %s", f.File, h, f.PixelSHA256)
 		}
 	}

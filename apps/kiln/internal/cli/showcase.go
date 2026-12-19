@@ -17,7 +17,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -47,19 +49,19 @@ var (
 )
 
 type showcaseStats struct {
-	Triangles    int                       `json:"triangles"`
-	Vertices     int                       `json:"vertices"`
-	Materials    int                       `json:"materials"`
-	DrawCalls    int                       `json:"drawCalls"`
-	Bones        int                       `json:"bones"`
-	Morphs       int                       `json:"morphs,omitempty"`
-	UVCoverage   float64                   `json:"uvCoverage"`
-	ACMR         float64                   `json:"acmr"`
-	QuadRatio    float64                   `json:"quadRatio,omitempty"`
-	Bounds       *scene.Box                `json:"bounds,omitempty"`
-	BoundsSize   [3]float64                `json:"boundsSize"`
-	TexelDensity *render.TexelDensityStats `json:"texelDensity,omitempty"`
-	Asset        *scene.AssetStats         `json:"asset,omitempty"`
+	Triangles    int                              `json:"triangles"`
+	Vertices     int                              `json:"vertices"`
+	Materials    int                              `json:"materials"`
+	DrawCalls    int                              `json:"drawCalls"`
+	Bones        int                              `json:"bones"`
+	Morphs       int                              `json:"morphs,omitempty"`
+	UVCoverage   float64                          `json:"uvCoverage"`
+	ACMR         float64                          `json:"acmr"`
+	QuadRatio    float64                          `json:"quadRatio,omitempty"`
+	Bounds       *scene.Box                       `json:"bounds,omitempty"`
+	BoundsSize   [3]float64                       `json:"boundsSize"`
+	TexelDensity *renderlookdev.TexelDensityStats `json:"texelDensity,omitempty"`
+	Asset        *scene.AssetStats                `json:"asset,omitempty"`
 }
 
 type showcaseResult struct {
@@ -121,11 +123,11 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.StringVar(&studioPreset, "studio-preset", scene.StudioPreset3Point, "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
-	fs.StringVar(&look, "look", render.LookNone, "contrast `look` for the hero panel: none, punchy, high-contrast, medium-high or low-contrast")
-	fs.StringVar(&matcap, "matcap", render.MatcapPearl, "MatCap `preset` (pearl, clay, chrome, normal) or PNG/JPEG sphere-map file for the lookdev panel")
-	fs.StringVar(&uvPanel, "uv-panel", render.ShadingTexelDensity, "UV check panel `mode`: texel-density or uv")
-	fs.Float64Var(&targetTD, "target-texel-density", float64(render.DefaultTargetTexelDensity), "target texel density in `px/m` for the texel-density panel")
-	fs.Float64Var(&shadowOpacity, "shadow-catcher-opacity", float64(render.DefaultShadowCatcherOpacity), "maximum shadow alpha in (0, 1] for the hero ground shadow catcher")
+	fs.StringVar(&look, "look", rendercore.LookNone, "contrast `look` for the hero panel: none, punchy, high-contrast, medium-high or low-contrast")
+	fs.StringVar(&matcap, "matcap", renderlookdev.MatcapPearl, "MatCap `preset` (pearl, clay, chrome, normal) or PNG/JPEG sphere-map file for the lookdev panel")
+	fs.StringVar(&uvPanel, "uv-panel", rendercore.ShadingTexelDensity, "UV check panel `mode`: texel-density or uv")
+	fs.Float64Var(&targetTD, "target-texel-density", float64(rendercore.DefaultTargetTexelDensity), "target texel density in `px/m` for the texel-density panel")
+	fs.Float64Var(&shadowOpacity, "shadow-catcher-opacity", float64(renderlookdev.DefaultShadowCatcherOpacity), "maximum shadow alpha in (0, 1] for the hero ground shadow catcher")
 	fs.StringVar(&bgColorStr, "bg-color", "#1c2028", "hex `#rrggbb` studio backdrop colour for the hero and studio panels")
 	fs.StringVar(&probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto or off")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
@@ -148,19 +150,19 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("-studio-preset: %v", err)
 		}
-		parsedLook, err := render.ParseLook(look)
+		parsedLook, err := rendercore.ParseLook(look)
 		if err != nil {
 			return usagef("-look: %v", err)
 		}
 		matcap = strings.TrimSpace(matcap)
-		if render.IsMatcapPreset(matcap) {
+		if renderlookdev.IsMatcapPreset(matcap) {
 			matcap = strings.ToLower(matcap)
 		}
-		if err := render.ValidateMatcap(matcap); err != nil {
+		if err := renderlookdev.ValidateMatcap(matcap); err != nil {
 			return usagef("-%v", err)
 		}
 		uvPanel = strings.ToLower(strings.TrimSpace(uvPanel))
-		if uvPanel != render.ShadingTexelDensity && uvPanel != render.ShadingUV {
+		if uvPanel != rendercore.ShadingTexelDensity && uvPanel != rendercore.ShadingUV {
 			return usagef("-uv-panel must be texel-density or uv, got %q", uvPanel)
 		}
 		if targetTD <= 0 || math.IsNaN(targetTD) || math.IsInf(targetTD, 0) {
@@ -209,7 +211,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 			UVPanel:      uvPanel,
 			GOARCH:       runtime.GOARCH,
 		}
-		if parsedLook != render.LookNone {
+		if parsedLook != rendercore.LookNone {
 			doc.Look = parsedLook
 		}
 		if diag.HasErrors(in.ds) {
@@ -248,7 +250,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-target: %v", err)
 		}
 		if !ok {
-			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, renderlookdev.Stats{}))
 			return a.finish(c.json, &doc, &doc.result)
 		}
 
@@ -298,9 +300,9 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		heroOpts := c.renderOptions()
 		heroOpts.W = heroW
 		heroOpts.H = heroH
-		heroOpts.Shading = render.ShadingLit
+		heroOpts.Shading = rendercore.ShadingLit
 		heroOpts.Transparent = true
-		heroSess, err := render.NewSession(in.sc.Built, withParticles(heroOpts, in.clip))
+		heroSess, err := renderanime.NewSession(in.sc.Built, withParticles(heroOpts, in.clip))
 		if err != nil {
 			return err
 		}
@@ -312,25 +314,25 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		if closeErr := heroSess.Close(); closeErr != nil && ferr == nil {
 			ferr = closeErr
 		}
-		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+		if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 			return fmt.Errorf("hero render: %w", ferr)
 		}
 		heroImg := cloneRGBA(heroRaw)
-		render.ApplyShadowCatcher(heroImg, in.sc.Built, heroCam, render.ShadowCatcherOptions{
+		renderlookdev.ApplyShadowCatcher(heroImg, in.sc.Built, heroCam, renderlookdev.ShadowCatcherOptions{
 			Opacity: float32(shadowOpacity),
 			FullW:   heroW,
 			FullH:   heroH,
 		})
 		media.CompositeOverColor(heroImg, bgCol)
-		render.ApplyLookImage(heroImg, parsedLook)
+		rendercore.ApplyLookImage(heroImg, parsedLook)
 
 		// 2. Right Panel 1: Clay + Quad Wireframe.
 		clayOpts := c.renderOptions()
 		clayOpts.W = cellW
 		clayOpts.H = cellH
-		clayOpts.Shading = render.ShadingClay
+		clayOpts.Shading = rendercore.ShadingClay
 		clayOpts.Transparent = true
-		claySess, err := render.NewSession(in.sc.Built, withParticles(clayOpts, in.clip))
+		claySess, err := renderanime.NewSession(in.sc.Built, withParticles(clayOpts, in.clip))
 		if err != nil {
 			return err
 		}
@@ -338,28 +340,28 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		if closeErr := claySess.Close(); closeErr != nil && ferr == nil {
 			ferr = closeErr
 		}
-		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+		if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 			return fmt.Errorf("clay render: %w", ferr)
 		}
 		clayImg := cloneRGBA(clayRaw)
 		media.CompositeOverColor(clayImg, bgCol)
-		render.DrawWireframe(clayImg, in.sc.Built, techCam, render.WireframeOptions{
+		renderlookdev.DrawWireframe(clayImg, in.sc.Built, techCam, renderlookdev.WireframeOptions{
 			Color: showcaseWireColor,
 			Quads: true,
 		})
 
 		// 3. Right Panel 2: MatCap Lookdev.
-		matcapImg, _ := render.RenderMatcap(in.sc.Built, techCam, cellW, cellH, image.Rectangle{}, matcap)
+		matcapImg, _ := renderlookdev.RenderMatcap(in.sc.Built, techCam, cellW, cellH, image.Rectangle{}, matcap)
 
 		// 4. Right Panel 3: Texel Density or UV Checker.
 		var uvCheckImg *image.RGBA
 		uvCheckLabel := "TEXEL DENSITY"
-		if uvPanel == render.ShadingTexelDensity {
-			var td render.TexelDensityStats
-			uvCheckImg, td, _ = render.RenderTexelDensity(in.sc.Built, techCam, cellW, cellH, image.Rectangle{}, float32(targetTD), 0)
+		if uvPanel == rendercore.ShadingTexelDensity {
+			var td renderlookdev.TexelDensityStats
+			uvCheckImg, td, _ = renderlookdev.RenderTexelDensity(in.sc.Built, techCam, cellW, cellH, image.Rectangle{}, float32(targetTD), 0)
 			stats.TexelDensity = &td
 		} else {
-			uvCheckImg, _ = render.RenderUVChecker(in.sc.Built, techCam, cellW, cellH, image.Rectangle{})
+			uvCheckImg, _ = renderlookdev.RenderUVChecker(in.sc.Built, techCam, cellW, cellH, image.Rectangle{})
 			uvCheckLabel = "UV CHECKER"
 		}
 
@@ -372,7 +374,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Compose final presentation sheet.
 		matcapLabel := "MATCAP"
-		if render.IsMatcapPreset(matcap) {
+		if renderlookdev.IsMatcapPreset(matcap) {
 			matcapLabel = "MATCAP " + strings.ToUpper(matcap)
 		}
 		sheet := composeShowcaseSheet(
@@ -387,7 +389,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.Output = out
-		doc.PixelHash = render.PixelHash(sheet)
+		doc.PixelHash = renderanime.PixelHash(sheet)
 		doc.Stats = stats
 		if !c.json {
 			fmt.Fprintln(a.stdout, out)

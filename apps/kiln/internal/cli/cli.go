@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -227,7 +227,7 @@ type common struct {
 	ss               int
 	msaa             int
 	fxaa             string
-	fxaaMode         render.FXAAMode
+	fxaaMode         rendercore.FXAAMode
 	fogShadowSamples int
 	shadow           int
 	anim             string
@@ -237,7 +237,7 @@ type common struct {
 	json             bool
 	// device is -device as given; pinned is the device the run's first session chose (see pinDevice).
 	device     string
-	pinned     *render.DeviceInfo
+	pinned     *rendercore.DeviceInfo
 	pathDevice *gpu.HardwareRenderer
 
 	// renders is whether rendering flags (-ss, -msaa, -fxaa, -fog-shadow-samples) are defined.
@@ -289,11 +289,11 @@ func (c *common) validate(fs *flag.FlagSet) error {
 	if c.renders {
 		switch strings.ToLower(strings.TrimSpace(c.fxaa)) {
 		case "auto":
-			c.fxaaMode = render.FXAAAuto
+			c.fxaaMode = rendercore.FXAAAuto
 		case "on":
-			c.fxaaMode = render.FXAAOn
+			c.fxaaMode = rendercore.FXAAOn
 		case "off":
-			c.fxaaMode = render.FXAAOff
+			c.fxaaMode = rendercore.FXAAOff
 		default:
 			return usagef("-fxaa must be auto, on or off, got %q", c.fxaa)
 		}
@@ -323,7 +323,7 @@ func (c *common) validate(fs *flag.FlagSet) error {
 			return usagef("%s need -anim, the cutscene they time", strings.Join(flags, " and "))
 		}
 	}
-	if !render.ValidShadowRes(c.shadow) {
+	if !rendercore.ValidShadowRes(c.shadow) {
 		return usagef("-shadow-res must be 0 or a power of two from 16 to 8192, got %d", c.shadow)
 	}
 	if w, h := c.size.W*c.ss, c.size.H*c.ss; w > maxEdge || h > maxEdge {

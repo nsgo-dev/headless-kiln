@@ -13,7 +13,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
@@ -208,7 +210,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	fs.BoolVar(&transparent, "transparent", true, "write background as alpha 0 in the spritesheet PNG")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (one rig for subjects from different scene files)")
-	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
+	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
@@ -403,7 +405,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if res.Empty {
-			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, renderlookdev.Stats{}))
 		}
 		if res.Sheet == nil {
 			return a.finish(asJSON, &doc, &doc.result)
@@ -433,7 +435,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		if at.PixelArt != nil {
 			doc.Palette = at.PixelArt.Palette
 		}
-		doc.PixelSHA256 = render.PixelHash(res.Sheet)
+		doc.PixelSHA256 = renderanime.PixelHash(res.Sheet)
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%dx%d, %d frames)\n%s\n", out, at.Width, at.Height, len(at.Frames), doc.Atlas)

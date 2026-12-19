@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -31,15 +31,15 @@ func TestDeviceFlagDefaults(t *testing.T) {
 		command string
 		want    string
 	}{
-		{"render", render.DeviceAuto},
-		{"frames", render.DeviceAuto},
-		{"views", render.DeviceAuto},
-		{"inspect", render.DeviceAuto},
-		{"sprite", render.DeviceCPU},
-		{"turntable", render.DeviceAuto},
-		{"batch", render.DeviceCPU},
-		{"material", render.DeviceAuto},
-		{"preview", render.DeviceAuto},
+		{"render", rendercore.DeviceAuto},
+		{"frames", rendercore.DeviceAuto},
+		{"views", rendercore.DeviceAuto},
+		{"inspect", rendercore.DeviceAuto},
+		{"sprite", rendercore.DeviceCPU},
+		{"turntable", rendercore.DeviceAuto},
+		{"batch", rendercore.DeviceCPU},
+		{"material", rendercore.DeviceAuto},
+		{"preview", rendercore.DeviceAuto},
 	} {
 		cmd := lookup(tc.command)
 		if cmd == nil {
@@ -89,11 +89,11 @@ func TestRenderRecordsDevice(t *testing.T) {
 		device   string
 		fallback bool
 	}{
-		{"default auto without a GPU", nil, render.DeviceCPU, true},
-		{"cpu", []string{"-device", "cpu"}, render.DeviceCPU, false},
-		{"pathtrace auto without a GPU", []string{"-renderer", "pathtrace", "-spp", "1", "-device", "auto"}, render.DeviceCPU, true},
-		{"auto without a GPU", []string{"-device", "auto"}, render.DeviceCPU, true},
-		{"gpu with -fast", []string{"-device", "gpu", "-fast"}, render.DeviceCPU, true},
+		{"default auto without a GPU", nil, rendercore.DeviceCPU, true},
+		{"cpu", []string{"-device", "cpu"}, rendercore.DeviceCPU, false},
+		{"pathtrace auto without a GPU", []string{"-renderer", "pathtrace", "-spp", "1", "-device", "auto"}, rendercore.DeviceCPU, true},
+		{"auto without a GPU", []string{"-device", "auto"}, rendercore.DeviceCPU, true},
+		{"gpu with -fast", []string{"-device", "gpu", "-fast"}, rendercore.DeviceCPU, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string{"render", spinScene, "-size", "32x18", "-json", "-o", filepath.Join(t.TempDir(), "r.png")}, tc.args...)
@@ -105,7 +105,7 @@ func TestRenderRecordsDevice(t *testing.T) {
 			if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 				t.Fatal(err)
 			}
-			if doc.Device != tc.device || doc.DeviceBackend != render.BackendSoftware || (doc.DeviceFallback != "") != tc.fallback {
+			if doc.Device != tc.device || doc.DeviceBackend != rendercore.BackendSoftware || (doc.DeviceFallback != "") != tc.fallback {
 				t.Errorf("device %q backend %q fallback %q; want %s, software, fallback %v", doc.Device, doc.DeviceBackend, doc.DeviceFallback, tc.device, tc.fallback)
 			}
 			// auto falls back silently; an explicit gpu that renders on the cpu says so.
@@ -126,23 +126,23 @@ func TestFramesManifestRecordsDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Device != render.DeviceCPU || m.DeviceBackend != render.BackendSoftware || m.DeviceFallback == "" || m.Renderer != media.Renderer {
+	if m.Device != rendercore.DeviceCPU || m.DeviceBackend != rendercore.BackendSoftware || m.DeviceFallback == "" || m.Renderer != media.Renderer {
 		t.Errorf("manifest renderer %q device %q backend %q fallback %q; want nsgo-software on the cpu with a reason", m.Renderer, m.Device, m.DeviceBackend, m.DeviceFallback)
 	}
 }
 
 func TestPinnedDeviceKeepsRunOnOneDevice(t *testing.T) {
-	c := &common{device: render.DeviceAuto}
-	if got := c.sessionDevice(); got != render.DeviceAuto {
+	c := &common{device: rendercore.DeviceAuto}
+	if got := c.sessionDevice(); got != rendercore.DeviceAuto {
 		t.Fatalf("sessionDevice before pinning = %q, want auto", got)
 	}
-	c.pinDevice(render.CPUDeviceInfo(render.DeviceAuto, "no hardware GPU"))
-	c.pinDevice(render.DeviceInfo{Requested: render.DeviceAuto, Device: render.DeviceGPU})
-	if got := c.sessionDevice(); got != render.DeviceCPU {
+	c.pinDevice(rendercore.CPUDeviceInfo(rendercore.DeviceAuto, "no hardware GPU"))
+	c.pinDevice(rendercore.DeviceInfo{Requested: rendercore.DeviceAuto, Device: rendercore.DeviceGPU})
+	if got := c.sessionDevice(); got != rendercore.DeviceCPU {
 		t.Errorf("sessionDevice after pinning = %q, want the first pinned device, cpu", got)
 	}
 	o := &outputFlags{}
-	if got := o.sessionOptions(c).Device; got != render.DeviceCPU {
+	if got := o.sessionOptions(c).Device; got != rendercore.DeviceCPU {
 		t.Errorf("replica session device = %q, want cpu", got)
 	}
 }
@@ -154,7 +154,7 @@ func TestGPUFramesUseOneReplica(t *testing.T) {
 	}
 	o := &outputFlags{renderer: rendererRaster}
 	c := &common{size: size{W: 32, H: 18}, ss: 1}
-	c.pinDevice(render.DeviceInfo{Requested: render.DeviceGPU, Device: render.DeviceGPU})
+	c.pinDevice(rendercore.DeviceInfo{Requested: rendercore.DeviceGPU, Device: rendercore.DeviceGPU})
 	if n := framesWorkers(0, in.sc, c, o, 24); n != 1 {
 		t.Errorf("framesWorkers on the gpu = %d, want 1", n)
 	}

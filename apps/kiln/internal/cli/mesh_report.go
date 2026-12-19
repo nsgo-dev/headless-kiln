@@ -13,7 +13,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -147,7 +149,7 @@ func (r *meshReport) add(b *scenemodel.Built, row int, label string) error {
 		if err != nil {
 			return err
 		}
-		img, _, err := render.FastPreview(b, cam, render.FastPreviewOptions{W: reportTileW, H: reportTileH, Shading: render.ShadingClay})
+		img, _, err := renderanime.FastPreview(b, cam, renderlookdev.FastPreviewOptions{W: reportTileW, H: reportTileH, Shading: rendercore.ShadingClay})
 		if err != nil {
 			return fmt.Errorf("-report: %w", err)
 		}

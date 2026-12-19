@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -86,7 +86,7 @@ func TestSpriteAtlasFormats(t *testing.T) {
 		var meta struct {
 			Meta spritesheet.Renderer `json:"meta"`
 		}
-		if err := json.Unmarshal(data, &meta); err != nil || meta.Meta.Device != render.DeviceCPU || meta.Meta.DeviceBackend == "" || meta.Meta.GOARCH != runtime.GOARCH {
+		if err := json.Unmarshal(data, &meta); err != nil || meta.Meta.Device != rendercore.DeviceCPU || meta.Meta.DeviceBackend == "" || meta.Meta.GOARCH != runtime.GOARCH {
 			t.Errorf("%s: meta renderer %+v, %v; want the cpu on %s", tc.name, meta.Meta, err, runtime.GOARCH)
 		}
 
@@ -95,7 +95,7 @@ func TestSpriteAtlasFormats(t *testing.T) {
 		if err := json.Unmarshal(kdata, &k); err != nil || len(k.Frames) != tc.frames {
 			t.Fatalf("%s kiln: %v, %d frames", tc.name, err, len(k.Frames))
 		}
-		if k.Device != render.DeviceCPU || k.GOARCH != runtime.GOARCH {
+		if k.Device != rendercore.DeviceCPU || k.GOARCH != runtime.GOARCH {
 			t.Errorf("%s kiln: renderer %+v", tc.name, k.Renderer)
 		}
 		for _, f := range k.Frames {

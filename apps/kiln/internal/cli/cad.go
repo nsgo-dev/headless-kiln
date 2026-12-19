@@ -17,7 +17,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -355,15 +357,15 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
 				var img *image.RGBA
 				if fast {
-					img, _, _ = render.FastPreview(sc.Built, cam, render.FastPreviewOptions{
+					img, _, _ = renderanime.FastPreview(sc.Built, cam, renderlookdev.FastPreviewOptions{
 						W:       prevSz.W,
 						H:       prevSz.H,
-						Shading: render.ShadingMatcap,
-						Matcap:  render.MatcapClay,
+						Shading: rendercore.ShadingMatcap,
+						Matcap:  renderlookdev.MatcapClay,
 					})
 					doc.Fast = true
 				} else {
-					img, _ = render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
+					img, _ = renderlookdev.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), renderlookdev.MatcapClay)
 				}
 				if err := writePNGFile(preview, img); err != nil {
 					return err

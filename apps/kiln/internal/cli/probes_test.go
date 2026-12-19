@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -301,7 +301,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	if reflCalls != 1 || gridCalls != 1 {
 		t.Errorf("render at two -t times baked %d/%d times, want 1/1 (authored pose)", reflCalls, gridCalls)
 	}
-	_ = render.PixelHash
+	_ = renderanime.PixelHash
 }
 
 // TestProbeCacheKeySensitivity checks that changing a probe field, a referenced asset's bytes, or the game module version changes the cache key.

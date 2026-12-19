@@ -3,9 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
 
 // Why a render that could take -device gpu runs on the cpu.
@@ -24,23 +24,23 @@ type deviceDoc struct {
 	DeviceFallback string `json:"deviceFallback,omitempty"`
 }
 
-func deviceDocOf(info render.DeviceInfo) deviceDoc {
+func deviceDocOf(info rendercore.DeviceInfo) deviceDoc {
 	return deviceDoc{Device: info.Device, DeviceBackend: info.Backend, DeviceAdapter: info.Adapter, DeviceFallback: info.Fallback}
 }
 
 // addDeviceFlag defines -device on fs with auto as its default, which takes the hardware GPU where there is one; only cpu is bit-exact.
 func addDeviceFlag(fs *flag.FlagSet, p *string) {
-	fs.StringVar(p, "device", render.DeviceAuto, "render `device`: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device")
+	fs.StringVar(p, "device", rendercore.DeviceAuto, "render `device`: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device")
 }
 
 // addAssetDeviceFlag defines -device for commands whose output ships as a game asset (sprite sheets, batch builds). They default to cpu so the same inputs give the same bytes on every machine of a GOARCH, whatever GPU it has.
 func addAssetDeviceFlag(fs *flag.FlagSet, p *string) {
-	fs.StringVar(p, "device", render.DeviceCPU, "render `device`: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device")
+	fs.StringVar(p, "device", rendercore.DeviceCPU, "render `device`: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device")
 }
 
 // parseDeviceFlag validates a -device value.
 func parseDeviceFlag(s string) (string, error) {
-	d, err := render.ParseDevice(strings.ToLower(strings.TrimSpace(s)))
+	d, err := rendercore.ParseDevice(strings.ToLower(strings.TrimSpace(s)))
 	if err != nil {
 		return "", usagef("-device must be auto, gpu or cpu, got %q", s)
 	}
@@ -56,19 +56,19 @@ func (c *common) sessionDevice() string {
 }
 
 // pinDevice records the device the run's first session chose; every later session of the run opens on it.
-func (c *common) pinDevice(info render.DeviceInfo) {
+func (c *common) pinDevice(info rendercore.DeviceInfo) {
 	if c.pinned == nil {
 		c.pinned = &info
 	}
 }
 
 // cpuDevice is the DeviceInfo of a render kiln draws on the CPU without a device, for reason.
-func (c *common) cpuDevice(reason string) render.DeviceInfo {
-	return render.CPUDeviceInfo(c.device, reason)
+func (c *common) cpuDevice(reason string) rendercore.DeviceInfo {
+	return rendercore.CPUDeviceInfo(c.device, reason)
 }
 
 // checkPinned fails when a replica's session opened on another device than the run's first session.
-func checkPinned(want string, sess *render.Session) error {
+func checkPinned(want string, sess *renderanime.Session) error {
 	if want == "" || sess == nil {
 		return nil
 	}
@@ -79,8 +79,8 @@ func checkPinned(want string, sess *render.Session) error {
 }
 
 // warnDevice tells the user, on stderr, that a -device gpu render runs on the cpu; auto falls back silently and only records why.
-func (a *app) warnDevice(info render.DeviceInfo) {
-	if info.Requested == render.DeviceGPU && info.Device == render.DeviceCPU {
+func (a *app) warnDevice(info rendercore.DeviceInfo) {
+	if info.Requested == rendercore.DeviceGPU && info.Device == rendercore.DeviceCPU {
 		fmt.Fprintf(a.stderr, "kiln: -device gpu renders on the cpu: %s\n", info.Fallback)
 	}
 }
