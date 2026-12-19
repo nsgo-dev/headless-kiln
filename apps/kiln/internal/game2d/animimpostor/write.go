@@ -43,7 +43,7 @@ type WriteOptions struct {
 	AlphaCutoff float64
 	// KTX2 also writes every page as a UASTC KTX2 texture.
 	KTX2 bool
-	// Scene writes an NSGo Game scene playing each clip's front view, with each clip's strip under strips/.
+	// Scene writes an NSGo Game scene playing each clip's front view, with each clip's strip under strips/: a sprite3d cannot pick a cell by the camera's direction (https://github.com/nsgo-dev/nsgo-game/issues/4127).
 	Scene bool
 }
 
