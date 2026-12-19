@@ -2429,6 +2429,7 @@ kiln strokes [flags] [<file.strokes.yaml>]
 | `-emit .strokes.yaml` |  | write the -preset as an editable .strokes.yaml file |
 | `-frames-dir directory` |  | also write every frame as frame\_NNNN.png in directory |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lottie .json` |  | also write the animation as a Lottie (bodymovin) .json of vector shape layers: strokes, fills, tweens and Build as trim paths, at the file's size and fps |
 | `-o .png` |  | output flipbook sheet .png; the atlas JSON and NSGo Game import sidecar are written beside it |
 | `-onion .png` |  | also write an onion-skin contact sheet .png, each frame over ghosts of its neighbours |
 | `-onion-count int` | `2` | frames ghosted before and after each frame on the -onion sheet (1-8) |
