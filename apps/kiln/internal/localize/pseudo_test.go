@@ -96,7 +96,7 @@ func TestPseudoExpansionAndBrackets(t *testing.T) {
 			}
 			grown := utf8.RuneCountInString(out) - 2 - n
 			want := expand * pseudoScale(n) * float64(n)
-			if d := float64(grown) - want; d < -0.5 || d > 0.5 {
+			if d := float64(grown) - want; d < -0.5-1e-9 || d > 0.5+1e-9 {
 				t.Errorf("n %d expand %g: grew %d runes, want %.1f", n, expand, grown, want)
 			}
 			// The ratio stays within the guidance: up to 3 times expand for short strings, expand itself for long ones.
