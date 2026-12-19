@@ -16,4 +16,5 @@ var Commands = []*clikit.Command{
 	ArmorCommand,
 	ArmoryCommand,
 	AuctionCommand,
+	AudiopackCommand,
 }
