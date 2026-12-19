@@ -569,7 +569,7 @@ func buildSingleTerrainTile(
 		lodInfos = append(lodInfos, info)
 	}
 
-	assignTerrainTileScreenSizes(lodInfos, lod0Radius)
+	AssignTerrainTileScreenSizes(lodInfos, lod0Radius)
 	for i := range lodInfos {
 		lodList[i].Info.ScreenSize = lodInfos[i].ScreenSize
 	}
@@ -898,9 +898,9 @@ func computeTileLODMaxError(
 	return maxErr
 }
 
-// assignTerrainTileScreenSizes computes strictly decreasing Unreal/Unity
+// AssignTerrainTileScreenSizes computes strictly decreasing Unreal/Unity
 // screen-height switch thresholds in (0, 1] calibrated to each LOD's geometric error.
-func assignTerrainTileScreenSizes(lods []TerrainTileLODInfo, radius float64) {
+func AssignTerrainTileScreenSizes(lods []TerrainTileLODInfo, radius float64) {
 	if len(lods) == 0 {
 		return
 	}

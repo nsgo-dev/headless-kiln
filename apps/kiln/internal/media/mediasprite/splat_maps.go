@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// SplatMap names a terrain data map that a layer rule can test, as kiln terrain -maps writes them.
+// SplatMap names a terrain data map that a layer rule can test: the erosion maps kiln terrain -maps writes, and latitude, which kiln planet supplies from each vertex's distance from the equator (0) to a pole (1).
 type SplatMap string
 
 const (
@@ -17,9 +17,10 @@ const (
 	SplatMapWear       SplatMap = "wear"
 	SplatMapDeposition SplatMap = "deposition"
 	SplatMapTalus      SplatMap = "talus"
+	SplatMapLatitude   SplatMap = "latitude"
 )
 
-var splatMaps = []SplatMap{SplatMapFlow, SplatMapWear, SplatMapDeposition, SplatMapTalus}
+var splatMaps = []SplatMap{SplatMapFlow, SplatMapWear, SplatMapDeposition, SplatMapTalus, SplatMapLatitude}
 
 // SplatMaps returns the data map names in canonical order.
 func SplatMaps() []string {
@@ -73,6 +74,24 @@ func (c SplatMapCondition) match(v, falloff float64) float64 {
 		return bandMatch(v, c.Threshold, 1, falloff)
 	}
 	return bandMatch(v, 0, c.Threshold, falloff)
+}
+
+// Score is how strongly r claims a sample at normalized altitude alt and slope in [0, 1] and concavity in [-1, 1], where values[k] is the value of the data map r.Conditions[k] tests there; GenerateSplatmap scores each texel the same way before adding its noise breakup.
+func (r SplatLayerRule) Score(alt, slope, concavity float64, values []float64) float64 {
+	falloff := r.Falloff
+	if falloff <= 0 {
+		falloff = 0.12
+	}
+	wt := r.Weight
+	if wt <= 0 {
+		wt = 1.0
+	}
+	concFactor := max(1.0+r.ConcavityBias*concavity, 0.05)
+	score := wt * bandMatch(alt, r.MinAltitude, r.MaxAltitude, falloff) * bandMatch(slope, r.MinSlope, r.MaxSlope, falloff) * concFactor
+	for k, c := range r.Conditions {
+		score *= c.match(values[k], falloff)
+	}
+	return max(score, 0)
 }
 
 // SplatRulesMaps returns the data maps that rules test, in canonical order.
