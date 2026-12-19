@@ -549,7 +549,7 @@ make_brushes()
 
 // ---- NSGo Game ----
 //
-// NSGo Game's theme (resource.Theme, gameui) names each image style box by the project-relative path of one image whose import sidecar gives its nine-slice insets (importsettings Image.NineSlice), and the game's atlas target packs those images. So every sprite is written as its own PNG under nsgo/ with a sidecar, at the kit's smallest scale, whose pixels the insets count, and <name>.theme.yaml styles the button, panel, text_field and progress_bar types, with tab and tooltip variations of button and panel. The theme cannot give a slider, toggle, checkbox or scrollbar their pictures (gameui draws those parts in theme colours), so they take the palette's colours and their sprites are there for gameui.NineSlice.
+// NSGo Game's theme (resource.Theme, gameui) names each image style box by the project-relative path of one image whose import sidecar gives its nine-slice insets (importsettings Image.NineSlice), and the game's atlas target packs those images. So every sprite is written as its own PNG under nsgo/ with a sidecar, at the kit's smallest scale, whose pixels the insets count, and <name>.theme.yaml styles the button, panel, text_field and progress_bar types, with tab and tooltip variations of button and panel. The theme cannot give a slider, toggle, checkbox or scrollbar their pictures (gameui draws those parts in theme colours, https://github.com/nsgo-dev/nsgo-game/issues/4105), so they take the palette's colours and their sprites are there for gameui.NineSlice.
 
 func (k *Kit) nsgoFiles(name, prefix string) ([]File, error) {
 	a := &k.Atlases[0]
