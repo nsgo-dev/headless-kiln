@@ -208,3 +208,66 @@ func TestTerrainCLIThermalAndFlattenFeedTiles(t *testing.T) {
 		t.Fatalf("kiln terraintile exited %d; stderr=%s", code, stderr.String())
 	}
 }
+
+// TestTerrainCLIFromASCII builds a terrain from an Esri ASCII DEM: the relief in metres becomes the height and the cell size the footprint unless -height or -size say otherwise.
+func TestTerrainCLIFromASCII(t *testing.T) {
+	dir := t.TempDir()
+	asc := filepath.Join(dir, "valley.asc")
+	dem := "ncols 5\nnrows 4\nxllcorner 350000\nyllcorner 5600000\ncellsize 10\nNODATA_value -9999\n" +
+		"812 810 808 810 812\n" +
+		"806 802 -9999 802 806\n" +
+		"804 800 798 800 804\n" +
+		"806 804 802 804 806\n"
+	if err := os.WriteFile(asc, []byte(dem), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(extra ...string) clitexpack.TerrainResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"terrain", "-heightmap", asc, "-res", "5x4", "-o", filepath.Join(dir, "valley.glb"), "-json"}, extra...)
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln terrain exited %d; stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		}
+		var doc clitexpack.TerrainResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	doc := run()
+	src := doc.HeightmapSource
+	if src == nil || src.Format != "asc" || src.Resolution != [2]int{5, 4} || !src.Metric || src.MinHeight != 798 || src.MaxHeight != 812 || src.FilledVoids != 1 {
+		t.Fatalf("heightmapSource = %+v", src)
+	}
+	if len(src.CellSize) != 2 || src.CellSize[0] != 10 || src.CellSize[1] != 10 || src.SourceCellUnit != "m" {
+		t.Fatalf("cell size = %v %v %q", src.CellSize, src.SourceCellSize, src.SourceCellUnit)
+	}
+	st := doc.Stats
+	if st.Preset != "heightmap" || st.Height != 14 || st.SizeX != 40 || st.SizeZ != 30 || st.MinElevation != 0 || st.MaxElevation != 14 {
+		t.Fatalf("stats = %+v", st)
+	}
+	if doc.Bytes <= 0 || doc.Meshes != 1 {
+		t.Fatalf("glb report: %d bytes, %d meshes", doc.Bytes, doc.Meshes)
+	}
+
+	doc = run("-height", "7", "-size", "80x60")
+	if st := doc.Stats; st.Height != 7 || st.MaxElevation != 7 || st.SizeX != 80 || st.SizeZ != 60 {
+		t.Fatalf("explicit -height and -size ignored: %+v", st)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := cliassetgraph.Run([]string{"terrain", "-heightmap", asc, "-heightmap-res", "5x4", "-o", filepath.Join(dir, "x.glb")}, nil, &stdout, &stderr)
+	if code != clicore.ExitUsage || !strings.Contains(stderr.String(), "-heightmap-res") {
+		t.Fatalf("-heightmap-res with .asc: exit %d, stderr %q", code, stderr.String())
+	}
+	bad := filepath.Join(dir, "bad.asc")
+	if err := os.WriteFile(bad, []byte("ncols 3\nnrows 2\ncellsize 1\n1 2 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	code = cliassetgraph.Run([]string{"terrain", "-heightmap", bad, "-o", filepath.Join(dir, "x.glb")}, nil, &stdout, &stderr)
+	if code != clicore.ExitFailed || !strings.Contains(stderr.String(), "only 3 values") {
+		t.Fatalf("short .asc: exit %d, stderr %q", code, stderr.String())
+	}
+}

@@ -3,6 +3,7 @@ package clitexpack
 import (
 	"flag"
 	"fmt"
+	"image"
 	"io"
 	"os"
 	"path/filepath"
@@ -38,12 +39,15 @@ type TerrainResult struct {
 	Stats        sceneterraingen.TerrainStats   `json:"stats"`
 	OutDir       string                         `json:"outDir,omitempty"`
 	Export       *sceneterraingen.TerrainExport `json:"export,omitempty"`
+	// HeightmapSource describes a -heightmap read as an elevation grid.
+	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 }
 
 func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
 		preset        string
 		heightmapPath string
+		heightmapRes  string
 		seed          int64
 		octaves       int
 		scale         float64
@@ -73,7 +77,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
 		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
-	fs.StringVar(&heightmapPath, "heightmap", "", "external 8-bit or 16-bit grayscale heightmap `.png` file (overrides -preset)")
+	fs.StringVar(&heightmapPath, "heightmap", "", terrainHeightmapUsage+" (overrides -preset)")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for noise and hydraulic erosion")
 	fs.IntVar(&octaves, "octaves", sceneterraingen.DefaultTerrainOctaves, fmt.Sprintf("noise octave count `N` (1-%d)", sceneterraingen.MaxTerrainOctaves))
 	fs.Float64Var(&scale, "scale", sceneterraingen.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
@@ -163,13 +168,15 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			FlattenBlend:      flattenBlend,
 		}
 
-		if heightmapPath != "" {
-			hm, err := sceneterraingen.LoadTerrainHeightmap(heightmapPath)
+		var heightSource *sceneterraingen.TerrainHeightSource
+		if heightmapPath != "" || heightmapRes != "" {
+			hm, src, err := loadTerrainHeightmap(fs, heightmapPath, heightmapRes, &opts.Height, &opts.SizeX, &opts.SizeZ)
 			if err != nil {
 				return err
 			}
 			opts.Heightmap = hm
 			opts.HeightmapPath = heightmapPath
+			heightSource = src
 		}
 
 		res, err := sceneterraingen.BuildTerrain(opts)
@@ -232,6 +239,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			HeightmapOut: heightOut,
 			Stats:        res.Stats,
 			Export:       export,
+
+			HeightmapSource: heightSource,
 		}
 		if export != nil {
 			doc.OutDir = outDir
@@ -257,6 +266,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			} else {
 				fmt.Fprintln(w, ")")
 			}
+			printTerrainHeightSource(w, heightSource)
 			if splatmapOut != "" {
 				fmt.Fprintf(w, "  splatmap -> %s\n", splatmapOut)
 			}
@@ -312,4 +322,57 @@ func parseTerrainSize(s string) (float64, float64, error) {
 		return 0, 0, fmt.Errorf("want W or WxD with numbers, got %q", s)
 	}
 	return v, v, nil
+}
+
+// terrainHeightmapUsage describes the -heightmap files kiln terrain and kiln terraintile read.
+const terrainHeightmapUsage = "external heightmap `file`: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr"
+
+// loadTerrainHeightmap reads -heightmap. An elevation grid in metres sets the height to its relief unless -height is given, and the footprint to its cell size times its samples unless -size is given, so a DEM keeps its real proportions.
+func loadTerrainHeightmap(fs *flag.FlagSet, path, resFlag string, height, sizeX, sizeZ *float64) (image.Image, *sceneterraingen.TerrainHeightSource, error) {
+	if path == "" {
+		return nil, nil, clicore.Usagef("-heightmap-res needs -heightmap")
+	}
+	var cols, rows int
+	if resFlag != "" {
+		var err error
+		if cols, rows, err = parseTerrainRes(resFlag); err != nil {
+			return nil, nil, clicore.Usagef("-heightmap-res: %v", err)
+		}
+		if cols <= 0 || rows <= 0 {
+			return nil, nil, clicore.Usagef("-heightmap-res must be positive, got %q", resFlag)
+		}
+		if ext := strings.ToLower(filepath.Ext(path)); ext != ".r16" && ext != ".raw" && ext != ".r32" {
+			return nil, nil, clicore.Usagef("-heightmap-res applies to .r16, .raw and .r32 heightmaps, not %s", ext)
+		}
+	}
+	img, src, err := sceneterraingen.LoadTerrainHeightmap(path, cols, rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if r := src.Relief(); r > 0 && !set["height"] {
+		*height = r
+	}
+	if x, z, ok := src.Footprint(); ok && src.Metric && !set["size"] {
+		*sizeX, *sizeZ = x, z
+	}
+	return img, src, nil
+}
+
+func printTerrainHeightSource(w io.Writer, src *sceneterraingen.TerrainHeightSource) {
+	if src == nil {
+		return
+	}
+	fmt.Fprintf(w, "  heightmap %s %dx%d", src.Format, src.Resolution[0], src.Resolution[1])
+	if src.Metric {
+		fmt.Fprintf(w, ", %g to %g m", src.MinHeight, src.MaxHeight)
+	}
+	if len(src.CellSize) == 2 {
+		fmt.Fprintf(w, ", cells %g x %g m", src.CellSize[0], src.CellSize[1])
+	}
+	if src.FilledVoids > 0 {
+		fmt.Fprintf(w, ", %d voids filled", src.FilledVoids)
+	}
+	fmt.Fprintln(w)
 }

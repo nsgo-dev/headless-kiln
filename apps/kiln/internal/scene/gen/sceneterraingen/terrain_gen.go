@@ -7,7 +7,6 @@ import (
 	"image/color"
 	_ "image/png"
 	"math"
-	"os"
 	"slices"
 	"strings"
 
@@ -87,7 +86,7 @@ type TerrainOptions struct {
 
 	Name          string        // mesh and node name (default "terrain")
 	Preset        TerrainPreset // mountains|hills|canyon|island|dunes|plateau (default mountains)
-	Heightmap     image.Image   // optional external 8/16-bit grayscale heightmap image
+	Heightmap     image.Image   // optional external heightmap image, or an elevation grid from LoadTerrainHeightmap
 	HeightmapPath string        // optional source path recorded in stats
 	ResX          int           // grid vertices along X (default 128)
 	ResZ          int           // grid vertices along Z (default 128)
@@ -146,20 +145,6 @@ type TerrainResult struct {
 	Heightfield []float64     // normalized [0, 1] heights in row-major order (z*ResX + x)
 	Splatmap    *image.NRGBA  // RGBA splatmap (R=grass, G=rock, B=sand, A=snow), channel sum == 255
 	HeightImage *image.Gray16 // 16-bit grayscale heightmap
-}
-
-// LoadTerrainHeightmap reads and decodes an 8-bit or 16-bit PNG heightmap from disk.
-func LoadTerrainHeightmap(path string) (image.Image, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("terrain: open heightmap %s: %w", path, err)
-	}
-	defer f.Close()
-	img, _, err := image.Decode(f)
-	if err != nil {
-		return nil, fmt.Errorf("terrain: decode heightmap %s: %w", path, err)
-	}
-	return img, nil
 }
 
 // BuildTerrain generates a deterministic procedural (or heightmap-loaded) terrain,
@@ -571,6 +556,8 @@ func sampleHeightmapImage(img image.Image, resX, resZ int, hf []float64) {
 		px := b.Min.X + sceneproctex.ClampInt(x, 0, w-1)
 		py := b.Min.Y + sceneproctex.ClampInt(y, 0, h-1)
 		switch src := img.(type) {
+		case *terrainHeightGrid:
+			return src.norm[py*src.cols+px]
 		case *image.Gray16:
 			return float64(src.Gray16At(px, py).Y) / 65535.0
 		case *image.Gray:
