@@ -93,7 +93,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&caveStyle, "style", scenevertex.DefaultCaveStyle, "cave `style` of a cave plan: "+strings.Join(scenevertex.CaveStyles(), ", "))
 	fs.StringVar(&layersStr, "layers", "ground,decor", "comma-separated `layers`: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers)")
 	fs.BoolVar(&flip, "flip", false, "also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right")
-	fs.StringVar(&tmxOut, "tmx", "", "write a Tiled map `file` (.tmx) of the map's orientation with CSV tile layers and collision, occluder and decor object groups; it names a .tsx tileset, else embeds the sheet")
+	fs.StringVar(&tmxOut, "tmx", "", "write a Tiled map `file` of the map's orientation with tile layers and collision, occluder and decor object groups, as XML (.tmx) or, named .tmj or .json, Tiled's JSON map format; it names a .tsx tileset, else embeds the sheet. A scene's tilemap.source reads .tmx and .tmj")
 	fs.StringVar(&godotOut, "godot", "", "write a Godot 4.3+ scene `file` (.tscn) of TileMapLayer nodes, a StaticBody2D of collision shapes and Marker2D decor")
 	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres")
 	fs.BoolVar(&nav, "nav", false, "add a NavigationRegion2D over the open cells to the Godot scene")
@@ -276,7 +276,11 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return err
 			}
-			data, err := m.TMX(tsRef, imgRef)
+			write := m.TMX
+			if ext := strings.ToLower(filepath.Ext(tmxOut)); ext == ".tmj" || ext == ".json" {
+				write = m.TMJ
+			}
+			data, err := write(tsRef, imgRef)
 			if err != nil {
 				return fail(err)
 			}
