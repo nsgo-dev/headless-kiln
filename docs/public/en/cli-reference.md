@@ -681,6 +681,8 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in, keeping their textures/ and unity-\* subfolders (default Assets/Kiln/\<model>) |
+| `-unitypackage file` |  | -export unity-urp or unity-hdrp: also pack the Unity materials and the textures they sample, each with its .meta, into this .unitypackage file |
 
 ## kiln matops
 
@@ -2545,6 +2547,8 @@ kiln export [flags] <scene.yaml>
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<scene name>) |
+| `-unitypackage file` |  | -level unity: also pack the prototypes, their import settings and the Unity level into this .unitypackage file, each asset with a .meta, for Assets > Import Package |
 | `-up axis` |  | up axis of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj) |
 | `-usd-layers parts` |  | comma-separated parts of a .usda or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way |
 | `-usd-material mode` | `preview` | mode of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX |
@@ -4511,6 +4515,8 @@ kiln surfacetype [flags] <model.glb>
 | `-out-dir directory` |  | directory for the engine files, one subdirectory per engine (default: the output model's directory) |
 | `-scene file` |  | with -engine nsgo, a scene file whose objects placing the model get the model's dominant surface as their body3d physicsMaterial, rewritten in place |
 | `-types file` |  | YAML file mapping surface names to friction, staticFriction, restitution, density (kg/m³), frictionCombine, bounceCombine (average, min, max or multiply) and keywords, overriding or adding to the built-in set |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<output model name>) |
+| `-unitypackage file` |  | -engine unity: also pack the .physicMaterial assets and the surfaces mapping into this .unitypackage file |
 
 ## kiln physprop
 
@@ -10117,6 +10123,8 @@ kiln uikit [flags]
 | `-scale scales` | `1` | comma-separated pixel scales from 1 to 8, an atlas each, such as 1,2 |
 | `-states states` |  | comma-separated states (default all): normal, hover, pressed, disabled, focused; a part with no states, such as a panel, is always drawn |
 | `-style style` | `flat` | visual style: flat, bevel, fantasy, scifi |
+| `-unity-root folder` |  | -unitypackage: project folder the atlases go in (default Assets/Kiln/\<name>) |
+| `-unitypackage file` |  | -engine unity: also pack the atlases with their sprite .meta into this .unitypackage file |
 | `-widgets widgets` |  | comma-separated widgets (default all): button, panel, slider, checkbox, toggle, progress, scrollbar, tab, tooltip, textfield |
 
 ## kiln tilemap
