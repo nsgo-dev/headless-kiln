@@ -3933,18 +3933,24 @@ kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-auto-uv2` |  | generate non-overlapping UV2 (TEXCOORD\_1) lightmap charts before baking |
 | `-dilate pixels` | `4` | UV chart edge dilation radius in pixels (0..64) |
 | `-direct file` |  | optional standalone direct sun shadow map PNG file |
+| `-fix-leaks` |  | move the samples of texels inside geometry out to the nearest outside face, or fill them from valid neighbours (implies -leaks) |
 | `-ground-color #rrggbb` | `#3b352e` | lower hemisphere ground bounce sRGB color #rrggbb |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-leak-distance units` |  | ray length in world units within which a back face makes a texel's sample inside geometry (0 picks 10% of the scene diagonal) |
+| `-leak-overlay file` |  | write the lightmap with each texel's leak finding drawn over it to PNG file (implies -leaks) |
+| `-leaks` |  | report texels sampling inside geometry, texels straddling occluders, overlapping charts and under-sampled charts |
 | `-linear` |  | write linear HDR-clamped RGB instead of sRGB-encoded PNG |
 | `-o file` |  | output lightmap PNG file (default out/\<name>-lightmap.png) |
 | `-samples N` | `16` | jittered shadow ray samples per texel N (1..256) |
 | `-seed seed` | `1` | deterministic RNG seed for shadow and hemisphere sampling |
 | `-size pixels` | `512` | square lightmap resolution in pixels (16..4096) |
 | `-sky-color #rrggbb` | `#8eb4e6` | upper hemisphere sky sRGB color #rrggbb |
+| `-stitch-seams` |  | blend the texels along UV seams of smooth surfaces so both sides light alike, then dilate the gutters again |
 | `-sun-angle degrees` | `2` | sun disc angular radius in degrees for soft shadow penumbras (0..45) |
 | `-sun-color #rrggbb` | `#fff6e5` | direct sun light sRGB color #rrggbb |
 | `-sun-dir x,y,z` | `0.4,0.85,0.35` | world-space direction vector pointing toward the sun x,y,z |
 | `-sun-intensity scale` | `1.2` | direct directional sun intensity scale (>= 0) |
+| `-texels-per-unit N` |  | target lightmap texel density N for the under-sampled chart check (0 uses the area-weighted median of the charts) |
 
 ## kiln portal
 
