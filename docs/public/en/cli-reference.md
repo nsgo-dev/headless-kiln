@@ -1169,6 +1169,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize |
 | `-far-size pixels` | `512` | -far-lod card atlas width in pixels (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-material-lod spec` |  | material LOD spec level\[:size\],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-4096), else half the previous level's, 1024 for the first |
 | `-max-error bound` |  | optional QEM simplification error bound (0 disables) |
 | `-o file` |  | combined multi-LOD output file ending in .glb containing \<name>\_LOD0, \<name>\_LOD1, ... |
 | `-out-dir directory` |  | output directory for per-level \<stem>\_LOD\<n>.glb files and lods.json manifest (default out/\<stem>-lods when -o is unset) |
