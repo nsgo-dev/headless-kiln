@@ -10131,7 +10131,7 @@ kiln tilemap [flags]
 | --- | --- | --- |
 | `-flip` |  | also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right |
 | `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map |
-| `-godot file` |  | write a Godot 4.3+ scene file (.tscn) of TileMapLayer nodes, a StaticBody2D of collision rectangles and Marker2D decor |
+| `-godot file` |  | write a Godot 4.3+ scene file (.tscn) of TileMapLayer nodes, a StaticBody2D of collision shapes and Marker2D decor |
 | `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `ground,decor` | comma-separated layers: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers) |
@@ -10147,7 +10147,7 @@ kiln tilemap [flags]
 | `-stagger-index odd` | `odd` | which rows or columns a staggered or hexagonal map shifts: odd or even |
 | `-style style` | `tunnel` | cave style of a cave plan: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
 | `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east ("hex": "pointy") or north ("flat"), that border the terrain |
-| `-tmx file` |  | write a Tiled map file (.tmx) with CSV tile layers and collision and decor object groups; it names a .tsx tileset, else embeds the sheet |
+| `-tmx file` |  | write a Tiled map file (.tmx) of the map's orientation with CSV tile layers and collision, occluder and decor object groups; it names a .tsx tileset, else embeds the sheet |
 
 ## kiln skill
 
