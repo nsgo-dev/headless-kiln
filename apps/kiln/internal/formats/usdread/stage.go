@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -34,10 +35,11 @@ type Stage struct {
 	Warnings []Warning
 }
 
-// maxArcs bounds the references, payloads and sublayers one stage may follow, and maxLayerDepth how deeply layers may reach one another.
+// maxArcs bounds the references, payloads and sublayers one stage may follow, maxLayerDepth how deeply layers may reach one another, and maxPrims how many prims the arcs may copy in, so that references fanning out over one another cannot grow the stage without bound.
 const (
-	maxArcs       = 100000
+	maxArcs       = 10000
 	maxLayerDepth = 64
+	maxPrims      = 1 << 20
 )
 
 type composer struct {
@@ -47,6 +49,7 @@ type composer struct {
 	loading  map[string]bool
 	st       *Stage
 	arcs     int
+	prims    int
 	warned   map[string]bool
 }
 
@@ -152,7 +155,7 @@ func (c *composer) compose(name string, depth int) (*Prim, *Layer, error) {
 		mergeInto(root, clonePrim(sub))
 	}
 	for _, p := range root.Children {
-		if err := c.resolve(p, "/"+p.Name, depth); err != nil {
+		if err := c.resolve(p, "/"+p.Name, depth, nil); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -168,8 +171,8 @@ func (c *composer) count() error {
 	return nil
 }
 
-// resolve composes the variants and arcs of p, at primPath, and of its descendants into them, weaker than p's own opinions.
-func (c *composer) resolve(p *Prim, primPath string, depth int) error {
+// resolve composes the variants and arcs of p, at primPath, and of its descendants into them, weaker than p's own opinions. active holds the internal references being composed on the way down to p: one met again would copy its target into itself without end, so it is reported and left out.
+func (c *composer) resolve(p *Prim, primPath string, depth int, active map[string]bool) error {
 	applied := map[string]bool{}
 	for done := 0; ; {
 		changed := false
@@ -199,7 +202,20 @@ func (c *composer) resolve(p *Prim, primPath string, depth int) error {
 			if err := c.count(); err != nil {
 				return err
 			}
-			if err := c.reference(p, primPath, p.Refs[done], depth); err != nil {
+			r := p.Refs[done]
+			if r.Asset == "" {
+				key := r.Layer + "\x00" + r.Target
+				if active[key] {
+					c.warn("reference", primPath, fmt.Sprintf("the internal reference %s reaches itself and is left out", r.Target))
+					continue
+				}
+				active = maps.Clone(active)
+				if active == nil {
+					active = map[string]bool{}
+				}
+				active[key] = true
+			}
+			if err := c.reference(p, primPath, r, depth); err != nil {
 				return err
 			}
 		}
@@ -213,7 +229,7 @@ func (c *composer) resolve(p *Prim, primPath string, depth int) error {
 	}
 	p.Arcs = nil
 	for _, ch := range p.Children {
-		if err := c.resolve(ch, primPath+"/"+ch.Name, depth); err != nil {
+		if err := c.resolve(ch, primPath+"/"+ch.Name, depth, active); err != nil {
 			return err
 		}
 	}
@@ -258,6 +274,10 @@ func (c *composer) reference(p *Prim, primPath string, r Ref, depth int) error {
 		c.warn(kind, primPath, fmt.Sprintf("%s %s%s names no prim there and is left out", kind, r.Raw, target))
 		return nil
 	}
+	c.prims += countPrims(src)
+	if c.prims > maxPrims {
+		return fmt.Errorf("the stage's composition arcs copy in more than %d prims", maxPrims)
+	}
 	cl := clonePrim(src)
 	cl.Name = p.Name
 	remapPrim(cl, target, primPath)
@@ -279,6 +299,20 @@ func findPrim(root *Prim, p string) *Prim {
 		}
 	}
 	return cur
+}
+
+// countPrims returns how many prims p holds, itself, its descendants and its variants included.
+func countPrims(p *Prim) int {
+	n := 1
+	for _, ch := range p.Children {
+		n += countPrims(ch)
+	}
+	for _, vs := range p.Variants {
+		for _, v := range vs {
+			n += countPrims(v)
+		}
+	}
+	return n
 }
 
 func clonePrim(p *Prim) *Prim {
