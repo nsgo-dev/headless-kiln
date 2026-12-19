@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -157,11 +157,11 @@ func GenerateHitboxes(sc *scene.Scene, opts HitboxOptions) (*HitboxManifest, err
 	return manifest, nil
 }
 
-func sceneWorldVertices(sc *scene.Scene) []cad.Vec3 {
-	var pts []cad.Vec3
+func sceneWorldVertices(sc *scene.Scene) []cadcore.Vec3 {
+	var pts []cadcore.Vec3
 	for _, m := range scene.WorldMeshes(sc) {
 		for _, v := range m.Verts {
-			pts = append(pts, cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+			pts = append(pts, cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 		}
 	}
 	return pts
@@ -208,7 +208,7 @@ func classifyHumanoidHitboxBone(role collision.BoneRole) humanoidBoneSpec {
 	}
 }
 
-func generateHumanoidHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*HitboxManifest, error) {
+func generateHumanoidHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
 	groups := scene.BoneVertexGroups(sc.Built)
 	if len(groups) > 0 {
 		m, ok := generateRiggedHumanoidHitboxes(groups, padding)
@@ -229,9 +229,9 @@ func generateRiggedHumanoidHitboxes(groups []scene.BoneVertices, padding float64
 		if boneName == "" {
 			boneName = fmt.Sprintf("bone%d", i)
 		}
-		bpts := make([]cad.Vec3, len(g.Points))
+		bpts := make([]cadcore.Vec3, len(g.Points))
 		for k, p := range g.Points {
-			bpts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			bpts[k] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		role := collision.ClassifyBoneRole(boneName)
 		spec := classifyHumanoidHitboxBone(role)
@@ -285,7 +285,7 @@ type anatomicalSegment struct {
 	fallback   func(cx, y0, cz, w, h, d float64) collision.Shape
 }
 
-func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*HitboxManifest, error) {
+func generateAnatomicalHumanoidHitboxes(pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
 	bb := pointsBBox(pts)
 	if bb.IsEmpty() {
 		return nil, errors.New("hitbox: mesh bounds are empty")
@@ -317,7 +317,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:   collision.Sphere,
-					Center: cad.Vec3{X: cx, Y: y0 + 0.93*h, Z: cz},
+					Center: cadcore.Vec3{X: cx, Y: y0 + 0.93*h, Z: cz},
 					Axes:   stdAxes,
 					Radius: 0.075 * h,
 				}
@@ -329,9 +329,9 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:   collision.Box,
-					Center: cad.Vec3{X: cx, Y: y0 + 0.72*h, Z: cz},
+					Center: cadcore.Vec3{X: cx, Y: y0 + 0.72*h, Z: cz},
 					Axes:   stdAxes,
-					Half:   cad.Vec3{X: 0.5 * bodyW, Y: 0.13 * h, Z: 0.5 * bodyD},
+					Half:   cadcore.Vec3{X: 0.5 * bodyW, Y: 0.13 * h, Z: 0.5 * bodyD},
 				}
 			},
 		},
@@ -341,9 +341,9 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:   collision.Box,
-					Center: cad.Vec3{X: cx, Y: y0 + 0.52*h, Z: cz},
+					Center: cadcore.Vec3{X: cx, Y: y0 + 0.52*h, Z: cz},
 					Axes:   stdAxes,
-					Half:   cad.Vec3{X: 0.46 * bodyW, Y: 0.065 * h, Z: 0.48 * bodyD},
+					Half:   cadcore.Vec3{X: 0.46 * bodyW, Y: 0.065 * h, Z: 0.48 * bodyD},
 				}
 			},
 		},
@@ -353,7 +353,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx + armOffsetX, Y: y0 + 0.72*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx + armOffsetX, Y: y0 + 0.72*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.045 * h,
 					HalfHeight: 0.075 * h,
@@ -366,7 +366,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx + armOffsetX, Y: y0 + 0.54*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx + armOffsetX, Y: y0 + 0.54*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.038 * h,
 					HalfHeight: 0.075 * h,
@@ -379,7 +379,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx - armOffsetX, Y: y0 + 0.72*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx - armOffsetX, Y: y0 + 0.72*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.045 * h,
 					HalfHeight: 0.075 * h,
@@ -392,7 +392,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx - armOffsetX, Y: y0 + 0.54*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx - armOffsetX, Y: y0 + 0.54*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.038 * h,
 					HalfHeight: 0.075 * h,
@@ -405,7 +405,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx + 0.24*bodyW, Y: y0 + 0.35*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx + 0.24*bodyW, Y: y0 + 0.35*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.062 * h,
 					HalfHeight: 0.095 * h,
@@ -418,7 +418,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx + 0.24*bodyW, Y: y0 + 0.13*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx + 0.24*bodyW, Y: y0 + 0.13*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.048 * h,
 					HalfHeight: 0.095 * h,
@@ -431,7 +431,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx - 0.24*bodyW, Y: y0 + 0.35*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx - 0.24*bodyW, Y: y0 + 0.35*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.062 * h,
 					HalfHeight: 0.095 * h,
@@ -444,7 +444,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 			fallback: func(cx, y0, cz, w, h, d float64) collision.Shape {
 				return collision.Shape{
 					Kind:       collision.Capsule,
-					Center:     cad.Vec3{X: cx - 0.24*bodyW, Y: y0 + 0.13*h, Z: cz},
+					Center:     cadcore.Vec3{X: cx - 0.24*bodyW, Y: y0 + 0.13*h, Z: cz},
 					Axes:       stdAxes,
 					Radius:     0.048 * h,
 					HalfHeight: 0.095 * h,
@@ -460,7 +460,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 		xLo := cx + seg.xMinFrac*w
 		xHi := cx + seg.xMaxFrac*w
 
-		var slicePts []cad.Vec3
+		var slicePts []cadcore.Vec3
 		for _, p := range pts {
 			if p.Y >= yLo-1e-6 && p.Y <= yHi+1e-6 && p.X >= xLo-1e-6 && p.X <= xHi+1e-6 {
 				slicePts = append(slicePts, p)
@@ -490,7 +490,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cad.Vec3, padding float64) (*Hitbo
 	}, nil
 }
 
-func generateWeaponHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*HitboxManifest, error) {
+func generateWeaponHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
 	obb, err := collision.FitPoints(pts, collision.Box)
 	if err != nil {
 		return nil, fmt.Errorf("hitbox weapon: %w", err)
@@ -557,7 +557,7 @@ func generateWeaponHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*
 
 	gripCutoff := tMin + weaponGripFraction*length
 
-	var gripPts, strikePts []cad.Vec3
+	var gripPts, strikePts []cadcore.Vec3
 	for _, p := range pts {
 		if p.Dot(dir) <= gripCutoff {
 			gripPts = append(gripPts, p)
@@ -599,7 +599,7 @@ func generateWeaponHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*
 	strikeCenter := u.Scale(strikeCenterU).Add(dir.Scale(strikeCenterT)).Add(v.Scale(strikeCenterV))
 
 	// Right-handed orthonormal frame with Axes[1] == dir (capsule axis).
-	frame := [3]cad.Vec3{v, dir, u}
+	frame := [3]cadcore.Vec3{v, dir, u}
 	if frame[0].Cross(frame[1]).Dot(frame[2]) < 0 {
 		frame[2] = frame[2].Scale(-1)
 	}
@@ -631,7 +631,7 @@ func generateWeaponHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*
 		Kind:   collision.Box,
 		Center: strikeCenter,
 		Axes:   frame,
-		Half:   cad.Vec3{X: strikeHalfV, Y: strikeHalfT, Z: strikeHalfU},
+		Half:   cadcore.Vec3{X: strikeHalfV, Y: strikeHalfT, Z: strikeHalfU},
 	}, padding)
 
 	parentBone, boneInv, rigged := rootBoneAttachment(sc)
@@ -652,7 +652,7 @@ func generateWeaponHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*
 			Kind:   collision.Box,
 			Center: gripCenter,
 			Axes:   frame,
-			Half:   cad.Vec3{X: strikeHalfV, Y: (gripCutoff - tMin) * 0.5, Z: strikeHalfU},
+			Half:   cadcore.Vec3{X: strikeHalfV, Y: (gripCutoff - tMin) * 0.5, Z: strikeHalfU},
 		}
 		aabb := bboxToHitboxAABB(gripBox.Bounds())
 		gripAABB = &aabb
@@ -670,7 +670,7 @@ func generateWeaponHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*
 	}, nil
 }
 
-func generatePropHitboxes(sc *scene.Scene, pts []cad.Vec3, padding float64) (*HitboxManifest, error) {
+func generatePropHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
 	boxShape, err := collision.FitPoints(pts, collision.Box)
 	if err != nil {
 		return nil, fmt.Errorf("hitbox prop: %w", err)
@@ -712,7 +712,7 @@ func rootBoneAttachment(sc *scene.Scene) (string, *math3d.Mat4, bool) {
 	return name, nil, true
 }
 
-func meanCrossRadius(pts []cad.Vec3, dir, center cad.Vec3, tLo, tHi float64) float64 {
+func meanCrossRadius(pts []cadcore.Vec3, dir, center cadcore.Vec3, tLo, tHi float64) float64 {
 	var sum float64
 	var count int
 	for _, p := range pts {
@@ -741,7 +741,7 @@ func applyShapePadding(s collision.Shape, padding float64) collision.Shape {
 	case collision.Capsule:
 		s.Radius = math.Max(minHitboxExtent, s.Radius+padding)
 	case collision.Box:
-		s.Half = cad.Vec3{
+		s.Half = cadcore.Vec3{
 			X: math.Max(minHitboxExtent, s.Half.X+padding),
 			Y: math.Max(minHitboxExtent, s.Half.Y+padding),
 			Z: math.Max(minHitboxExtent, s.Half.Z+padding),
@@ -872,7 +872,7 @@ func hitboxDebugColor(vol HitboxVolume) math3d.Vec4 {
 	}
 }
 
-func buildDebugTriMesh(verts []cad.Vec3, tris [][3]int, flat bool) ([]math3d.Vec3, []math3d.Vec3, []uint32) {
+func buildDebugTriMesh(verts []cadcore.Vec3, tris [][3]int, flat bool) ([]math3d.Vec3, []math3d.Vec3, []uint32) {
 	if flat {
 		positions := make([]math3d.Vec3, 0, len(tris)*3)
 		normals := make([]math3d.Vec3, 0, len(tris)*3)
@@ -882,7 +882,7 @@ func buildDebugTriMesh(verts []cad.Vec3, tris [][3]int, flat bool) ([]math3d.Vec
 			n := b.Sub(a).Cross(c.Sub(a)).Norm()
 			nf := math3d.Vec3{X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z)}
 			base := uint32(len(positions))
-			for _, v := range [3]cad.Vec3{a, b, c} {
+			for _, v := range [3]cadcore.Vec3{a, b, c} {
 				positions = append(positions, math3d.Vec3{X: float32(v.X), Y: float32(v.Y), Z: float32(v.Z)})
 				normals = append(normals, nf)
 			}
@@ -892,7 +892,7 @@ func buildDebugTriMesh(verts []cad.Vec3, tris [][3]int, flat bool) ([]math3d.Vec
 	}
 
 	positions := make([]math3d.Vec3, len(verts))
-	accum := make([]cad.Vec3, len(verts))
+	accum := make([]cadcore.Vec3, len(verts))
 	indices := make([]uint32, 0, len(tris)*3)
 	for i, v := range verts {
 		positions[i] = math3d.Vec3{X: float32(v.X), Y: float32(v.Y), Z: float32(v.Z)}
@@ -909,7 +909,7 @@ func buildDebugTriMesh(verts []cad.Vec3, tris [][3]int, flat bool) ([]math3d.Vec
 	for i, n := range accum {
 		nn := n.Norm()
 		if nn.LenSq() == 0 {
-			nn = cad.Vec3{Y: 1}
+			nn = cadcore.Vec3{Y: 1}
 		}
 		normals[i] = math3d.Vec3{X: float32(nn.X), Y: float32(nn.Y), Z: float32(nn.Z)}
 	}
@@ -994,19 +994,19 @@ func sanitizeHitboxName(s string) string {
 	return out
 }
 
-func identityAxes() [3]cad.Vec3 {
-	return [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}
+func identityAxes() [3]cadcore.Vec3 {
+	return [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}
 }
 
-func pointsBBox(pts []cad.Vec3) cad.BBox {
-	bb := cad.EmptyBBox()
+func pointsBBox(pts []cadcore.Vec3) cadcore.BBox {
+	bb := cadcore.EmptyBBox()
 	for _, p := range pts {
 		bb.Expand(p)
 	}
 	return bb
 }
 
-func bboxToHitboxAABB(bb cad.BBox) HitboxAABB {
+func bboxToHitboxAABB(bb cadcore.BBox) HitboxAABB {
 	if bb.IsEmpty() {
 		return HitboxAABB{}
 	}
@@ -1017,31 +1017,31 @@ func bboxToHitboxAABB(bb cad.BBox) HitboxAABB {
 }
 
 func combinedVolumeAABB(vols []HitboxVolume) HitboxAABB {
-	bb := cad.EmptyBBox()
+	bb := cadcore.EmptyBBox()
 	for _, v := range vols {
-		bb.Expand(cad.Vec3{X: v.WorldAABB.Min[0], Y: v.WorldAABB.Min[1], Z: v.WorldAABB.Min[2]})
-		bb.Expand(cad.Vec3{X: v.WorldAABB.Max[0], Y: v.WorldAABB.Max[1], Z: v.WorldAABB.Max[2]})
+		bb.Expand(cadcore.Vec3{X: v.WorldAABB.Min[0], Y: v.WorldAABB.Min[1], Z: v.WorldAABB.Min[2]})
+		bb.Expand(cadcore.Vec3{X: v.WorldAABB.Max[0], Y: v.WorldAABB.Max[1], Z: v.WorldAABB.Max[2]})
 	}
 	return bboxToHitboxAABB(bb)
 }
 
-func mat4TransformPoint64(m math3d.Mat4, p cad.Vec3) cad.Vec3 {
-	return cad.Vec3{
+func mat4TransformPoint64(m math3d.Mat4, p cadcore.Vec3) cadcore.Vec3 {
+	return cadcore.Vec3{
 		X: float64(m[0])*p.X + float64(m[4])*p.Y + float64(m[8])*p.Z + float64(m[12]),
 		Y: float64(m[1])*p.X + float64(m[5])*p.Y + float64(m[9])*p.Z + float64(m[13]),
 		Z: float64(m[2])*p.X + float64(m[6])*p.Y + float64(m[10])*p.Z + float64(m[14]),
 	}
 }
 
-func mat4TransformDir64(m math3d.Mat4, d cad.Vec3) cad.Vec3 {
-	return cad.Vec3{
+func mat4TransformDir64(m math3d.Mat4, d cadcore.Vec3) cadcore.Vec3 {
+	return cadcore.Vec3{
 		X: float64(m[0])*d.X + float64(m[4])*d.Y + float64(m[8])*d.Z,
 		Y: float64(m[1])*d.X + float64(m[5])*d.Y + float64(m[9])*d.Z,
 		Z: float64(m[2])*d.X + float64(m[6])*d.Y + float64(m[10])*d.Z,
 	}
 }
 
-func transformOrthonormalAxes(m math3d.Mat4, axes [3]cad.Vec3) [3]cad.Vec3 {
+func transformOrthonormalAxes(m math3d.Mat4, axes [3]cadcore.Vec3) [3]cadcore.Vec3 {
 	y := mat4TransformDir64(m, axes[1]).Norm()
 	if y.LenSq() == 0 {
 		return identityAxes()
@@ -1049,17 +1049,17 @@ func transformOrthonormalAxes(m math3d.Mat4, axes [3]cad.Vec3) [3]cad.Vec3 {
 	x := mat4TransformDir64(m, axes[0])
 	x = x.Sub(y.Scale(x.Dot(y))).Norm()
 	if x.LenSq() == 0 {
-		ref := cad.Vec3{X: 1}
+		ref := cadcore.Vec3{X: 1}
 		if math.Abs(y.Dot(ref)) > 0.9 {
-			ref = cad.Vec3{Z: 1}
+			ref = cadcore.Vec3{Z: 1}
 		}
 		x = ref.Sub(y.Scale(ref.Dot(y))).Norm()
 	}
 	z := x.Cross(y).Norm()
-	return [3]cad.Vec3{x, y, z}
+	return [3]cadcore.Vec3{x, y, z}
 }
 
-func axesToQuat(axes [3]cad.Vec3) [4]float64 {
+func axesToQuat(axes [3]cadcore.Vec3) [4]float64 {
 	m00, m01, m02 := axes[0].X, axes[1].X, axes[2].X
 	m10, m11, m12 := axes[0].Y, axes[1].Y, axes[2].Y
 	m20, m21, m22 := axes[0].Z, axes[1].Z, axes[2].Z
@@ -1089,7 +1089,7 @@ func axesToQuat(axes [3]cad.Vec3) [4]float64 {
 	return q
 }
 
-func vec3r6(v cad.Vec3) [3]float64 {
+func vec3r6(v cadcore.Vec3) [3]float64 {
 	return [3]float64{r6(v.X), r6(v.Y), r6(v.Z)}
 }
 

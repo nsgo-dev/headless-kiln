@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -229,10 +229,10 @@ func runExportMap(a *app, o exportMapOptions) error {
 
 // decomposeMapMesh splits a mesh that is not convex with kiln collision's voxel-guided convex decomposition, each hull a convex mesh in the texture of the mesh's first triangle.
 func decomposeMapMesh(tris []quakemap.Tri) ([][]quakemap.Tri, error) {
-	in := make([][3]cad.Vec3, len(tris))
+	in := make([][3]cadcore.Vec3, len(tris))
 	for i, t := range tris {
 		for k, p := range t.P {
-			in[i][k] = cad.Vec3{X: p[0], Y: p[1], Z: p[2]}
+			in[i][k] = cadcore.Vec3{X: p[0], Y: p[1], Z: p[2]}
 		}
 	}
 	shapes, err := collision.Fit(in, collision.Mode{Kind: "decompose", Pieces: collision.MaxPieces})

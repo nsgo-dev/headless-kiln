@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"golang.org/x/image/font/sfnt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -43,7 +43,7 @@ func text3dTriArea(m render3d.Mesh, i int) (float64, float64) {
 // text3dGlyphAreas flattens a glyph of Go Regular the way text3d does and returns the areas of its outer and inner loops in square metres at size 1.
 func text3dGlyphAreas(t *testing.T, r rune, res int) (outer, inner float64, holes int) {
 	t.Helper()
-	ttf, _ := cad.TextFont("")
+	ttf, _ := cadcore.TextFont("")
 	f, err := sfnt.Parse(ttf)
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +207,7 @@ func TestText3DLineSpacing(t *testing.T) {
 }
 
 func TestText3DJustify(t *testing.T) {
-	ttf, _ := cad.TextFont("")
+	ttf, _ := cadcore.TextFont("")
 	f, err := sfnt.Parse(ttf)
 	if err != nil {
 		t.Fatal(err)

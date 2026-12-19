@@ -8,8 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // TestEncodeOBJFlipsV checks that EncodeOBJ writes V bottom-up, as OBJ readers (Blender, and NSGo Game's importer, which flips it back) expect, while kiln meshes hold glTF's top-down V.
@@ -45,7 +44,7 @@ func TestEncodeOBJFlipsV(t *testing.T) {
 
 // TestEncode3MFLeavesOutTinyObjects checks that an object with fewer than four triangles, which 3MF cannot hold, is reported and left out rather than failing the package.
 func TestEncode3MFLeavesOutTinyObjects(t *testing.T) {
-	b := solidBuilt(t, solidPart{name: "box", mesh: mustMesh(cad.Box(0.02, 0.01, 0.03)), color: math3d.Vec4{X: 1, W: 1}})
+	b := solidBuilt(t, solidPart{name: "box", mesh: mustMesh(cadcore.Box(0.02, 0.01, 0.03)), color: math3d.Vec4{X: 1, W: 1}})
 	n := scene3d.NewNode("card")
 	_ = b.Layers["main"].AddChild(n)
 	b.Objects["card"] = n

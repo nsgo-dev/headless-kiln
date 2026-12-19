@@ -4,21 +4,21 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // Keep the complete posed surface in view space, including faces removed by clipping or backface culling. All tile workers share this read-only hierarchy.
 type glassShell struct {
-	tree    *cad.TriBVH
-	faces   []cad.BVHTri
-	normals [][3]cad.Vec3
+	tree    *cadcore.TriBVH
+	faces   []cadcore.BVHTri
+	normals [][3]cadcore.Vec3
 	epsilon float64
 }
 
-func glassPoint(p math3d.Vec3) cad.Vec3 {
-	return cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+func glassPoint(p math3d.Vec3) cadcore.Vec3 {
+	return cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 }
-func glassVec(p cad.Vec3) math3d.Vec3 {
+func glassVec(p cadcore.Vec3) math3d.Vec3 {
 	return math3d.Vec3{X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z)}
 }
 
@@ -30,7 +30,7 @@ func newGlassShell(points, normals []math3d.Vec3, indices []uint32) *glassShell 
 	if count < 4 {
 		return nil
 	}
-	mesh := cad.PolyMesh{Verts: make([]cad.Vec3, len(points)), Faces: make([]cad.Face, count)}
+	mesh := cadcore.PolyMesh{Verts: make([]cadcore.Vec3, len(points)), Faces: make([]cadcore.Face, count)}
 	for i, p := range points {
 		mesh.Verts[i] = glassPoint(p)
 	}
@@ -52,13 +52,13 @@ func newGlassShell(points, normals []math3d.Vec3, indices []uint32) *glassShell 
 	if !topology.Watertight || topology.Volume == 0 {
 		return nil
 	}
-	shell := &glassShell{faces: make([]cad.BVHTri, count), epsilon: mesh.Bounds().Size().Len() * 1e-6}
+	shell := &glassShell{faces: make([]cadcore.BVHTri, count), epsilon: mesh.Bounds().Size().Len() * 1e-6}
 	if len(normals) == len(points) {
-		shell.normals = make([][3]cad.Vec3, count)
+		shell.normals = make([][3]cadcore.Vec3, count)
 	}
 	for i, face := range mesh.Faces {
 		tri := &shell.faces[i]
-		tri.Bounds = cad.EmptyBBox()
+		tri.Bounds = cadcore.EmptyBBox()
 		for k, index := range face.Verts {
 			tri.V[k] = mesh.Verts[index]
 			tri.Bounds.Expand(tri.V[k])
@@ -71,14 +71,14 @@ func newGlassShell(points, normals []math3d.Vec3, indices []uint32) *glassShell 
 			tri.Normal = tri.Normal.Neg()
 		}
 	}
-	shell.tree = cad.NewTriBVH(shell.faces)
-	if math.Abs(shell.tree.WindingNumber(cad.Vec3{})) > .5 {
+	shell.tree = cadcore.NewTriBVH(shell.faces)
+	if math.Abs(shell.tree.WindingNumber(cadcore.Vec3{})) > .5 {
 		return nil
 	}
 	return shell
 }
 
-func (s *glassShell) exitNormal(hit cad.RayHit) cad.Vec3 {
+func (s *glassShell) exitNormal(hit cadcore.RayHit) cadcore.Vec3 {
 	if s.normals == nil {
 		return hit.Normal
 	}

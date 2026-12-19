@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -115,7 +116,7 @@ type fitSpec struct {
 // cadFitSpec is one parsed -vary for a CAD file.
 type cadFitSpec struct {
 	raw    string
-	params []cad.CADParam
+	params []cadcompile.CADParam
 	delta  float64
 }
 
@@ -246,8 +247,8 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			// backend constructors delayed until targets are ready
 			sculptDoc    *scene.SculptDoc
 			sculptParams []scene.SculptParam
-			cadDoc       *cad.Doc
-			cadParams    []cad.CADParam
+			cadDoc       *cadcore.Doc
+			cadParams    []cadcompile.CADParam
 			views        []referenceView
 			viewsLoaded  bool
 		)
@@ -340,7 +341,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			var ds []diag.Diagnostic
-			cadDoc, ds = cad.Parse(inPath, data)
+			cadDoc, ds = cadcore.Parse(inPath, data)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if cadDoc == nil || diag.HasErrors(ds) {
 				return a.finish(asJSON, &doc, &doc.result)
@@ -377,7 +378,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if cadUnit == "" {
 				cadUnit = "m"
 			}
-			minSize = cad.CADFitMinSize / unitScale
+			minSize = cadcompile.CADFitMinSize / unitScale
 			initBox = asm.AABB()
 			meta = make([]fitParamMeta, len(cadParams))
 			v0 = make([]float64, len(cadParams))
@@ -599,7 +600,7 @@ func parseFitSpecs(doc *scene.SculptDoc, data []byte, vary []string) ([]fitSpec,
 }
 
 // parseCADFitSpecs parses each -vary PATH:DELTA and resolves it against a CAD document.
-func parseCADFitSpecs(doc *cad.Doc, data []byte, vary []string) ([]cadFitSpec, error) {
+func parseCADFitSpecs(doc *cadcore.Doc, data []byte, vary []string) ([]cadFitSpec, error) {
 	specs := make([]cadFitSpec, 0, len(vary))
 	for _, raw := range vary {
 		k := strings.LastIndex(raw, ":")
@@ -611,7 +612,7 @@ func parseCADFitSpecs(doc *cad.Doc, data []byte, vary []string) ([]cadFitSpec, e
 		if err != nil || math.IsNaN(delta) || math.IsInf(delta, 0) || delta <= 0 {
 			return nil, usagef("-vary %s: DELTA %q must be a positive number in the CAD file's units (or degrees for angles)", raw, ds)
 		}
-		params, err := cad.ResolveCADParams(doc, data, path)
+		params, err := cadcompile.ResolveCADParams(doc, data, path)
 		if err != nil {
 			return nil, usagef("-vary %s: %v", raw, err)
 		}
@@ -713,14 +714,14 @@ func (e *fitEval) splice(values []float64) ([]byte, error) {
 type cadFitEval struct {
 	file    string
 	data    []byte
-	doc     *cad.Doc
-	params  []cad.CADParam
+	doc     *cadcore.Doc
+	params  []cadcompile.CADParam
 	targets []fitTarget
 	evals   int
 }
 
 func (e *cadFitEval) evalCount() int             { return e.evals }
-func (e *cadFitEval) formatNum(v float64) string { return cad.FormatCADNumber(v) }
+func (e *cadFitEval) formatNum(v float64) string { return cadcompile.FormatCADNumber(v) }
 func (e *cadFitEval) label() string              { return "CAD file" }
 
 func (e *cadFitEval) eval(values []float64) fitScore {
@@ -770,7 +771,7 @@ func (e *cadFitEval) fullIoU(values []float64) ([]float64, error) {
 }
 
 func (e *cadFitEval) splice(values []float64) ([]byte, error) {
-	return cad.SpliceCADNumbers(e.file, e.data, e.params, values)
+	return cadcompile.SpliceCADNumbers(e.file, e.data, e.params, values)
 }
 
 // fitCost is how far the model's mask is from the reference's, normalised by the reference's area: every model pixel outside the reference weighs its distance in pixels to the reference, and every reference pixel the model misses its distance to the model, so the cost still falls as a part outside the reference moves toward it, where IoU is flat. A model with no pixels in the view puts every reference pixel at the view's width plus height.

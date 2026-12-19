@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -20,11 +20,11 @@ func modelUnits(path string) (string, float64, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	doc, _ := cad.Parse(path, raw)
+	doc, _ := cadcore.Parse(path, raw)
 	if doc == nil {
 		return "m", 1, nil
 	}
-	name, s := cad.CanonicalUnits(doc.Units)
+	name, s := cadcore.CanonicalUnits(doc.Units)
 	return name, s, nil
 }
 
@@ -34,11 +34,11 @@ func featureInputs(sc *scene.Scene, metresPerUnit float64) []features.Input {
 	out := make([]features.Input, len(meshes))
 	k := 1 / metresPerUnit
 	for i, m := range meshes {
-		tris := make([][3]cad.Vec3, len(m.Tris))
+		tris := make([][3]cadcore.Vec3, len(m.Tris))
 		for j, t := range m.Tris {
 			for c := range 3 {
 				v := m.Verts[t[c]]
-				tris[j][c] = cad.Vec3{X: v[0] * k, Y: v[1] * k, Z: v[2] * k}
+				tris[j][c] = cadcore.Vec3{X: v[0] * k, Y: v[1] * k, Z: v[2] * k}
 			}
 		}
 		out[i] = features.Input{Name: m.Object, Tris: tris}

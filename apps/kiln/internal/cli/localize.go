@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
@@ -52,7 +52,7 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&out, "o", "", "output `directory`: <locale>/<name>.png (and .glb for a sign) and localize.json (required)")
 	fs.Var(&tables, "strings", "string table `file` (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable")
-	fs.StringVar(&fontArg, "font", "", "primary font `file`, or an embedded Go font ("+strings.Join(cad.TextFontNames(), ", ")+"), replacing the recipe's")
+	fs.StringVar(&fontArg, "font", "", "primary font `file`, or an embedded Go font ("+strings.Join(cadcore.TextFontNames(), ", ")+"), replacing the recipe's")
 	fs.Var(&fallbacks, "font-fallback", "fallback font `file` for runes the fonts before it lack, after the recipe's; repeatable")
 	fs.StringVar(&locales, "locales", "", "comma-separated `locales` to bake, replacing the recipe's (default every locale of the tables)")
 	fs.StringVar(&overflow, "overflow", "", "`rule` for every box whose text does not fit: fail or warn, replacing the recipe's")
@@ -173,7 +173,7 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 		primary := rec.Font
 		if fontArg != "" {
 			primary = fontArg
-		} else if primary != "" && !slices.Contains(cad.TextFontNames(), primary) {
+		} else if primary != "" && !slices.Contains(cadcore.TextFontNames(), primary) {
 			primary = rel(primary)
 		}
 		if primary == "" {
@@ -187,7 +187,7 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 		var fonts []*localize.Font
 		var fontNames []string
 		for _, p := range fontPaths {
-			data, ok := cad.TextFont(p)
+			data, ok := cadcore.TextFont(p)
 			name := "go:" + p
 			if !ok {
 				if data, err = os.ReadFile(p); err != nil {

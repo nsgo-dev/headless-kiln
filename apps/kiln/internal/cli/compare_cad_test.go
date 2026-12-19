@@ -8,13 +8,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // writeCADReferencePNG rasterizes a compiled CAD assembly into a black-on-white orthographic PNG
 // at the exact view, size, scale and anchor so self-comparison achieves IoU == 1.0.
-func writeCADReferencePNG(t *testing.T, path string, asm *cad.CompiledAssembly, view string, w, h int, mpp float64, anchorPx [2]float64, anchorPt math3d.Vec3) {
+func writeCADReferencePNG(t *testing.T, path string, asm *cadcompile.CompiledAssembly, view string, w, h int, mpp float64, anchorPx [2]float64, anchorPt math3d.Vec3) {
 	t.Helper()
 	cam, err := scene.ReferenceCamera(view, w, h, mpp, anchorPx, anchorPt, asm.AABB())
 	if err != nil {
@@ -36,13 +37,13 @@ func writeCADReferencePNG(t *testing.T, path string, asm *cad.CompiledAssembly, 
 	}
 }
 
-func compileTestCAD(t *testing.T, file, src string) *cad.CompiledAssembly {
+func compileTestCAD(t *testing.T, file, src string) *cadcompile.CompiledAssembly {
 	t.Helper()
-	doc, ds := cad.Parse(file, []byte(src))
+	doc, ds := cadcore.Parse(file, []byte(src))
 	if len(ds) > 0 {
 		t.Fatalf("parse %s: %v", file, ds)
 	}
-	asm, ds := cad.Compile(doc)
+	asm, ds := cadcompile.Compile(doc)
 	if len(ds) > 0 {
 		t.Fatalf("compile %s: %v", file, ds)
 	}

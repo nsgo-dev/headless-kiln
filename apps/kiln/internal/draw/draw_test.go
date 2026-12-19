@@ -12,38 +12,38 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden SVG")
 
 // plate is an 80 x 8 x 50 mm plate with four through bores of diameter 10 at (+-30, +-17.5).
-func plate(t *testing.T, segs int) *cad.PolyMesh {
+func plate(t *testing.T, segs int) *cadcore.PolyMesh {
 	t.Helper()
-	p, err := cad.Box(80, 8, 50)
+	p, err := cadcore.Box(80, 8, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var holes []*cad.PolyMesh
+	var holes []*cadcore.PolyMesh
 	for _, x := range []float64{-30, 30} {
 		for _, z := range []float64{-17.5, 17.5} {
-			c, err := cad.Cylinder(5, 20, segs)
+			c, err := cadcore.Cylinder(5, 20, segs)
 			if err != nil {
 				t.Fatal(err)
 			}
-			c.Translate(cad.Vec3{X: x, Z: z})
+			c.Translate(cadcore.Vec3{X: x, Z: z})
 			holes = append(holes, c)
 		}
 	}
-	m, err := cad.BooleanBatch(p, holes, cad.BoolSubtract)
+	m, err := cadcore.BooleanBatch(p, holes, cadcore.BoolSubtract)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return m
 }
 
-func drawMesh(t *testing.T, name string, pm *cad.PolyMesh, iso bool) Result {
+func drawMesh(t *testing.T, name string, pm *cadcore.PolyMesh, iso bool) Result {
 	t.Helper()
 	m := features.Weld(pm.Triangles())
 	part := features.AnalyzeMesh(name, "mm", m)
@@ -117,9 +117,9 @@ func TestPlateDrawing(t *testing.T) {
 
 // TestDrawingGolden keeps a small drawing, an octagonal bore through a block, against a golden whose numbers may differ by 0.05 across architectures.
 func TestDrawingGolden(t *testing.T) {
-	block, _ := cad.Box(30, 20, 20)
-	bore, _ := cad.Cylinder(4, 30, 8)
-	m, err := cad.Boolean(block, bore, cad.BoolSubtract)
+	block, _ := cadcore.Box(30, 20, 20)
+	bore, _ := cadcore.Cylinder(4, 30, 8)
+	m, err := cadcore.Boolean(block, bore, cadcore.BoolSubtract)
 	if err != nil {
 		t.Fatal(err)
 	}

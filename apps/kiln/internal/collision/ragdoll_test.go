@@ -6,15 +6,14 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"go.yaml.in/yaml/v3"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
-func boxPoints(c, h cad.Vec3) []cad.Vec3 {
-	pts := make([]cad.Vec3, 0, 8)
+func boxPoints(c, h cadcore.Vec3) []cadcore.Vec3 {
+	pts := make([]cadcore.Vec3, 0, 8)
 	for i := range 8 {
-		pts = append(pts, cad.Vec3{
+		pts = append(pts, cadcore.Vec3{
 			X: c.X + sgn(i&1)*h.X,
 			Y: c.Y + sgn(i&2)*h.Y,
 			Z: c.Z + sgn(i&4)*h.Z,
@@ -24,7 +23,7 @@ func boxPoints(c, h cad.Vec3) []cad.Vec3 {
 }
 
 func TestFitPointsSphere(t *testing.T) {
-	pts := boxPoints(cad.Vec3{X: 1, Y: 2, Z: -0.5}, cad.Vec3{X: 0.12, Y: 0.14, Z: 0.11})
+	pts := boxPoints(cadcore.Vec3{X: 1, Y: 2, Z: -0.5}, cadcore.Vec3{X: 0.12, Y: 0.14, Z: 0.11})
 	s, err := FitPoints(pts, Sphere)
 	if err != nil {
 		t.Fatalf("FitPoints(Sphere): %v", err)
@@ -80,25 +79,25 @@ func TestClassifyBoneRole(t *testing.T) {
 
 func sampleHumanoidBones() []RagdollBone {
 	return []RagdollBone{
-		{Name: "Hips", Parent: "", JointPos: cad.Vec3{Y: 0.95}, Points: boxPoints(cad.Vec3{Y: 0.95}, cad.Vec3{X: 0.16, Y: 0.08, Z: 0.10})},
-		{Name: "Spine", Parent: "Hips", JointPos: cad.Vec3{Y: 1.05}, Points: boxPoints(cad.Vec3{Y: 1.15}, cad.Vec3{X: 0.14, Y: 0.10, Z: 0.09})},
-		{Name: "Chest", Parent: "Spine", JointPos: cad.Vec3{Y: 1.25}, Points: boxPoints(cad.Vec3{Y: 1.38}, cad.Vec3{X: 0.17, Y: 0.13, Z: 0.11})},
-		{Name: "Neck", Parent: "Chest", JointPos: cad.Vec3{Y: 1.52}, Points: boxPoints(cad.Vec3{Y: 1.57}, cad.Vec3{X: 0.05, Y: 0.05, Z: 0.05})},
-		{Name: "Head", Parent: "Neck", JointPos: cad.Vec3{Y: 1.62}, Points: boxPoints(cad.Vec3{Y: 1.72}, cad.Vec3{X: 0.09, Y: 0.11, Z: 0.10})},
-		{Name: "LeftShoulder", Parent: "Chest", JointPos: cad.Vec3{X: 0.08, Y: 1.46}, Points: boxPoints(cad.Vec3{X: 0.14, Y: 1.46}, cad.Vec3{X: 0.06, Y: 0.05, Z: 0.05})},
-		{Name: "LeftUpperArm", Parent: "LeftShoulder", JointPos: cad.Vec3{X: 0.20, Y: 1.45}, Points: boxPoints(cad.Vec3{X: 0.33, Y: 1.45}, cad.Vec3{X: 0.13, Y: 0.045, Z: 0.045})},
-		{Name: "LeftLowerArm", Parent: "LeftUpperArm", JointPos: cad.Vec3{X: 0.46, Y: 1.45}, Points: boxPoints(cad.Vec3{X: 0.58, Y: 1.45}, cad.Vec3{X: 0.12, Y: 0.038, Z: 0.038})},
-		{Name: "LeftHand", Parent: "LeftLowerArm", JointPos: cad.Vec3{X: 0.70, Y: 1.45}, Points: boxPoints(cad.Vec3{X: 0.77, Y: 1.45}, cad.Vec3{X: 0.07, Y: 0.03, Z: 0.04})},
-		{Name: "RightShoulder", Parent: "Chest", JointPos: cad.Vec3{X: -0.08, Y: 1.46}, Points: boxPoints(cad.Vec3{X: -0.14, Y: 1.46}, cad.Vec3{X: 0.06, Y: 0.05, Z: 0.05})},
-		{Name: "RightUpperArm", Parent: "RightShoulder", JointPos: cad.Vec3{X: -0.20, Y: 1.45}, Points: boxPoints(cad.Vec3{X: -0.33, Y: 1.45}, cad.Vec3{X: 0.13, Y: 0.045, Z: 0.045})},
-		{Name: "RightLowerArm", Parent: "RightUpperArm", JointPos: cad.Vec3{X: -0.46, Y: 1.45}, Points: boxPoints(cad.Vec3{X: -0.58, Y: 1.45}, cad.Vec3{X: 0.12, Y: 0.038, Z: 0.038})},
-		{Name: "RightHand", Parent: "RightLowerArm", JointPos: cad.Vec3{X: -0.70, Y: 1.45}, Points: boxPoints(cad.Vec3{X: -0.77, Y: 1.45}, cad.Vec3{X: 0.07, Y: 0.03, Z: 0.04})},
-		{Name: "LeftUpperLeg", Parent: "Hips", JointPos: cad.Vec3{X: 0.10, Y: 0.90}, Points: boxPoints(cad.Vec3{X: 0.10, Y: 0.68}, cad.Vec3{X: 0.07, Y: 0.22, Z: 0.07})},
-		{Name: "LeftLowerLeg", Parent: "LeftUpperLeg", JointPos: cad.Vec3{X: 0.10, Y: 0.46}, Points: boxPoints(cad.Vec3{X: 0.10, Y: 0.26}, cad.Vec3{X: 0.055, Y: 0.20, Z: 0.055})},
-		{Name: "LeftFoot", Parent: "LeftLowerLeg", JointPos: cad.Vec3{X: 0.10, Y: 0.06}, Points: boxPoints(cad.Vec3{X: 0.10, Y: 0.03, Z: 0.06}, cad.Vec3{X: 0.045, Y: 0.03, Z: 0.11})},
-		{Name: "RightUpperLeg", Parent: "Hips", JointPos: cad.Vec3{X: -0.10, Y: 0.90}, Points: boxPoints(cad.Vec3{X: -0.10, Y: 0.68}, cad.Vec3{X: 0.07, Y: 0.22, Z: 0.07})},
-		{Name: "RightLowerLeg", Parent: "RightUpperLeg", JointPos: cad.Vec3{X: -0.10, Y: 0.46}, Points: boxPoints(cad.Vec3{X: -0.10, Y: 0.26}, cad.Vec3{X: 0.055, Y: 0.20, Z: 0.055})},
-		{Name: "RightFoot", Parent: "RightLowerLeg", JointPos: cad.Vec3{X: -0.10, Y: 0.06}, Points: boxPoints(cad.Vec3{X: -0.10, Y: 0.03, Z: 0.06}, cad.Vec3{X: 0.045, Y: 0.03, Z: 0.11})},
+		{Name: "Hips", Parent: "", JointPos: cadcore.Vec3{Y: 0.95}, Points: boxPoints(cadcore.Vec3{Y: 0.95}, cadcore.Vec3{X: 0.16, Y: 0.08, Z: 0.10})},
+		{Name: "Spine", Parent: "Hips", JointPos: cadcore.Vec3{Y: 1.05}, Points: boxPoints(cadcore.Vec3{Y: 1.15}, cadcore.Vec3{X: 0.14, Y: 0.10, Z: 0.09})},
+		{Name: "Chest", Parent: "Spine", JointPos: cadcore.Vec3{Y: 1.25}, Points: boxPoints(cadcore.Vec3{Y: 1.38}, cadcore.Vec3{X: 0.17, Y: 0.13, Z: 0.11})},
+		{Name: "Neck", Parent: "Chest", JointPos: cadcore.Vec3{Y: 1.52}, Points: boxPoints(cadcore.Vec3{Y: 1.57}, cadcore.Vec3{X: 0.05, Y: 0.05, Z: 0.05})},
+		{Name: "Head", Parent: "Neck", JointPos: cadcore.Vec3{Y: 1.62}, Points: boxPoints(cadcore.Vec3{Y: 1.72}, cadcore.Vec3{X: 0.09, Y: 0.11, Z: 0.10})},
+		{Name: "LeftShoulder", Parent: "Chest", JointPos: cadcore.Vec3{X: 0.08, Y: 1.46}, Points: boxPoints(cadcore.Vec3{X: 0.14, Y: 1.46}, cadcore.Vec3{X: 0.06, Y: 0.05, Z: 0.05})},
+		{Name: "LeftUpperArm", Parent: "LeftShoulder", JointPos: cadcore.Vec3{X: 0.20, Y: 1.45}, Points: boxPoints(cadcore.Vec3{X: 0.33, Y: 1.45}, cadcore.Vec3{X: 0.13, Y: 0.045, Z: 0.045})},
+		{Name: "LeftLowerArm", Parent: "LeftUpperArm", JointPos: cadcore.Vec3{X: 0.46, Y: 1.45}, Points: boxPoints(cadcore.Vec3{X: 0.58, Y: 1.45}, cadcore.Vec3{X: 0.12, Y: 0.038, Z: 0.038})},
+		{Name: "LeftHand", Parent: "LeftLowerArm", JointPos: cadcore.Vec3{X: 0.70, Y: 1.45}, Points: boxPoints(cadcore.Vec3{X: 0.77, Y: 1.45}, cadcore.Vec3{X: 0.07, Y: 0.03, Z: 0.04})},
+		{Name: "RightShoulder", Parent: "Chest", JointPos: cadcore.Vec3{X: -0.08, Y: 1.46}, Points: boxPoints(cadcore.Vec3{X: -0.14, Y: 1.46}, cadcore.Vec3{X: 0.06, Y: 0.05, Z: 0.05})},
+		{Name: "RightUpperArm", Parent: "RightShoulder", JointPos: cadcore.Vec3{X: -0.20, Y: 1.45}, Points: boxPoints(cadcore.Vec3{X: -0.33, Y: 1.45}, cadcore.Vec3{X: 0.13, Y: 0.045, Z: 0.045})},
+		{Name: "RightLowerArm", Parent: "RightUpperArm", JointPos: cadcore.Vec3{X: -0.46, Y: 1.45}, Points: boxPoints(cadcore.Vec3{X: -0.58, Y: 1.45}, cadcore.Vec3{X: 0.12, Y: 0.038, Z: 0.038})},
+		{Name: "RightHand", Parent: "RightLowerArm", JointPos: cadcore.Vec3{X: -0.70, Y: 1.45}, Points: boxPoints(cadcore.Vec3{X: -0.77, Y: 1.45}, cadcore.Vec3{X: 0.07, Y: 0.03, Z: 0.04})},
+		{Name: "LeftUpperLeg", Parent: "Hips", JointPos: cadcore.Vec3{X: 0.10, Y: 0.90}, Points: boxPoints(cadcore.Vec3{X: 0.10, Y: 0.68}, cadcore.Vec3{X: 0.07, Y: 0.22, Z: 0.07})},
+		{Name: "LeftLowerLeg", Parent: "LeftUpperLeg", JointPos: cadcore.Vec3{X: 0.10, Y: 0.46}, Points: boxPoints(cadcore.Vec3{X: 0.10, Y: 0.26}, cadcore.Vec3{X: 0.055, Y: 0.20, Z: 0.055})},
+		{Name: "LeftFoot", Parent: "LeftLowerLeg", JointPos: cadcore.Vec3{X: 0.10, Y: 0.06}, Points: boxPoints(cadcore.Vec3{X: 0.10, Y: 0.03, Z: 0.06}, cadcore.Vec3{X: 0.045, Y: 0.03, Z: 0.11})},
+		{Name: "RightUpperLeg", Parent: "Hips", JointPos: cadcore.Vec3{X: -0.10, Y: 0.90}, Points: boxPoints(cadcore.Vec3{X: -0.10, Y: 0.68}, cadcore.Vec3{X: 0.07, Y: 0.22, Z: 0.07})},
+		{Name: "RightLowerLeg", Parent: "RightUpperLeg", JointPos: cadcore.Vec3{X: -0.10, Y: 0.46}, Points: boxPoints(cadcore.Vec3{X: -0.10, Y: 0.26}, cadcore.Vec3{X: 0.055, Y: 0.20, Z: 0.055})},
+		{Name: "RightFoot", Parent: "RightLowerLeg", JointPos: cadcore.Vec3{X: -0.10, Y: 0.06}, Points: boxPoints(cadcore.Vec3{X: -0.10, Y: 0.03, Z: 0.06}, cadcore.Vec3{X: 0.045, Y: 0.03, Z: 0.11})},
 	}
 }
 
@@ -163,8 +162,8 @@ func TestBuildRagdollHumanoid(t *testing.T) {
 		}
 		pShape := bodyMap[j.Parent].FittedShape()
 		cShape := bodyMap[j.Child].FittedShape()
-		anchor := cad.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}
-		reconstruct := func(s Shape, loc [3]float64) cad.Vec3 {
+		anchor := cadcore.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}
+		reconstruct := func(s Shape, loc [3]float64) cadcore.Vec3 {
 			return s.Center.Add(s.Axes[0].Scale(loc[0])).Add(s.Axes[1].Scale(loc[1])).Add(s.Axes[2].Scale(loc[2]))
 		}
 		if d := reconstruct(pShape, j.ParentAnchor).Sub(anchor).Len(); d > 1e-9 {
@@ -203,7 +202,7 @@ func TestBuildRagdollSkippedIntermediateAndCustomMass(t *testing.T) {
 	// Remove points from LeftShoulder so it is skipped; LeftUpperArm must reconnect to Chest.
 	for i := range bones {
 		if bones[i].Name == "LeftShoulder" {
-			bones[i].Points = []cad.Vec3{{X: 0.14, Y: 1.46}}
+			bones[i].Points = []cadcore.Vec3{{X: 0.14, Y: 1.46}}
 		}
 	}
 	rag, err := BuildRagdoll(bones, RagdollOptions{TotalMass: 85})
@@ -236,10 +235,10 @@ func TestBuildRagdollSkippedIntermediateAndCustomMass(t *testing.T) {
 
 func TestBuildRagdollQuadrupedAndErrors(t *testing.T) {
 	quad := []RagdollBone{
-		{Name: "Hips", Parent: "", JointPos: cad.Vec3{Y: 0.7, Z: -0.4}, Points: boxPoints(cad.Vec3{Y: 0.7, Z: -0.4}, cad.Vec3{X: 0.15, Y: 0.12, Z: 0.15})},
-		{Name: "Tail1", Parent: "Hips", JointPos: cad.Vec3{Y: 0.72, Z: -0.55}, Points: boxPoints(cad.Vec3{Y: 0.72, Z: -0.70}, cad.Vec3{X: 0.04, Y: 0.04, Z: 0.15})},
-		{Name: "HindLeftUpperLeg", Parent: "Hips", JointPos: cad.Vec3{X: 0.12, Y: 0.65, Z: -0.4}, Points: boxPoints(cad.Vec3{X: 0.12, Y: 0.45, Z: -0.4}, cad.Vec3{X: 0.06, Y: 0.2, Z: 0.06})},
-		{Name: "HindLeftLowerLeg", Parent: "HindLeftUpperLeg", JointPos: cad.Vec3{X: 0.12, Y: 0.25, Z: -0.4}, Points: boxPoints(cad.Vec3{X: 0.12, Y: 0.12, Z: -0.4}, cad.Vec3{X: 0.04, Y: 0.13, Z: 0.04})},
+		{Name: "Hips", Parent: "", JointPos: cadcore.Vec3{Y: 0.7, Z: -0.4}, Points: boxPoints(cadcore.Vec3{Y: 0.7, Z: -0.4}, cadcore.Vec3{X: 0.15, Y: 0.12, Z: 0.15})},
+		{Name: "Tail1", Parent: "Hips", JointPos: cadcore.Vec3{Y: 0.72, Z: -0.55}, Points: boxPoints(cadcore.Vec3{Y: 0.72, Z: -0.70}, cadcore.Vec3{X: 0.04, Y: 0.04, Z: 0.15})},
+		{Name: "HindLeftUpperLeg", Parent: "Hips", JointPos: cadcore.Vec3{X: 0.12, Y: 0.65, Z: -0.4}, Points: boxPoints(cadcore.Vec3{X: 0.12, Y: 0.45, Z: -0.4}, cadcore.Vec3{X: 0.06, Y: 0.2, Z: 0.06})},
+		{Name: "HindLeftLowerLeg", Parent: "HindLeftUpperLeg", JointPos: cadcore.Vec3{X: 0.12, Y: 0.25, Z: -0.4}, Points: boxPoints(cadcore.Vec3{X: 0.12, Y: 0.12, Z: -0.4}, cadcore.Vec3{X: 0.04, Y: 0.13, Z: 0.04})},
 	}
 	rag, err := BuildRagdoll(quad, RagdollOptions{TotalMass: 30})
 	if err != nil {
@@ -263,19 +262,19 @@ func TestBuildRagdollQuadrupedAndErrors(t *testing.T) {
 	if _, err := BuildRagdoll(quad, RagdollOptions{TotalMass: -5}); err == nil {
 		t.Error("negative mass: want error")
 	}
-	if _, err := BuildRagdoll([]RagdollBone{{Name: "Hips", Points: []cad.Vec3{{}}}}, RagdollOptions{}); err != ErrNoVolume {
+	if _, err := BuildRagdoll([]RagdollBone{{Name: "Hips", Points: []cadcore.Vec3{{}}}}, RagdollOptions{}); err != ErrNoVolume {
 		t.Errorf("degenerate bone: err = %v, want ErrNoVolume", err)
 	}
 }
 
 // rotateAbout turns v about the unit axis by deg degrees (Rodrigues).
-func rotateAbout(v, axis cad.Vec3, deg float64) cad.Vec3 {
+func rotateAbout(v, axis cadcore.Vec3, deg float64) cadcore.Vec3 {
 	s, c := math.Sincos(deg * math.Pi / 180)
 	return v.Scale(c).Add(axis.Cross(v).Scale(s)).Add(axis.Scale(axis.Dot(v) * (1 - c)))
 }
 
 // checkHingeFlex checks that flexing joint j swings the child's centre toward flexDir and that its signed range stays within extendDeg of straight on the far side.
-func checkHingeFlex(t *testing.T, rag *Ragdoll, child string, flexDir cad.Vec3, extendDeg float64) {
+func checkHingeFlex(t *testing.T, rag *Ragdoll, child string, flexDir cadcore.Vec3, extendDeg float64) {
 	t.Helper()
 	var j RagdollJoint
 	for _, jj := range rag.Joints {
@@ -286,12 +285,12 @@ func checkHingeFlex(t *testing.T, rag *Ragdoll, child string, flexDir cad.Vec3, 
 	if j.Type != JointHinge || j.Bend == nil {
 		t.Fatalf("%s joint = %+v, want hinge with a bend range", child, j)
 	}
-	centers := map[string]cad.Vec3{}
+	centers := map[string]cadcore.Vec3{}
 	for _, b := range rag.Bodies {
-		centers[b.Bone] = cad.Vec3{X: b.Center[0], Y: b.Center[1], Z: b.Center[2]}
+		centers[b.Bone] = cadcore.Vec3{X: b.Center[0], Y: b.Center[1], Z: b.Center[2]}
 	}
-	anchor := cad.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}
-	axis := cad.Vec3{X: j.Axis[0], Y: j.Axis[1], Z: j.Axis[2]}
+	anchor := cadcore.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}
+	axis := cadcore.Vec3{X: j.Axis[0], Y: j.Axis[1], Z: j.Axis[2]}
 	vParent := anchor.Sub(centers[j.Parent])
 	vChild := centers[j.Child].Sub(anchor)
 
@@ -313,7 +312,7 @@ func TestBuildRagdollHingeBendDirection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, front := cad.Vec3{Z: -1}, cad.Vec3{Z: 1}
+	back, front := cadcore.Vec3{Z: -1}, cadcore.Vec3{Z: 1}
 	for _, side := range []string{"Left", "Right"} {
 		checkHingeFlex(t, rag, side+"LowerLeg", back, 5)
 		checkHingeFlex(t, rag, side+"LowerArm", front, 5)
@@ -323,7 +322,7 @@ func TestBuildRagdollHingeBendDirection(t *testing.T) {
 	bones := sampleHumanoidBones()
 	for i := range bones {
 		if bones[i].Name == "LeftLowerLeg" {
-			bones[i].Points = boxPoints(cad.Vec3{X: 0.10, Y: 0.26, Z: -0.10}, cad.Vec3{X: 0.055, Y: 0.20, Z: 0.055})
+			bones[i].Points = boxPoints(cadcore.Vec3{X: 0.10, Y: 0.26, Z: -0.10}, cadcore.Vec3{X: 0.055, Y: 0.20, Z: 0.055})
 		}
 	}
 	bent, err := BuildRagdoll(bones, RagdollOptions{})

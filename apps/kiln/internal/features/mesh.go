@@ -3,22 +3,21 @@ package features
 
 import (
 	"cmp"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // Mesh is a welded, indexed triangle mesh with per-triangle unit normals and edge adjacency.
 type Mesh struct {
-	Pos    []cad.Vec3
+	Pos    []cadcore.Vec3
 	Tris   [][3]int
-	Normal []cad.Vec3
+	Normal []cadcore.Vec3
 	Area   []float64
 	// Edges lists every undirected edge once, sorted by vertex indices, with the triangles that use it.
 	Edges []Edge
 	// Bounds and Diag are the bounding box of the used vertices and its diagonal length.
-	Bounds cad.BBox
+	Bounds cadcore.BBox
 	Diag   float64
 }
 
@@ -29,8 +28,8 @@ type Edge struct {
 }
 
 // Weld merges vertices of tris that coincide to within 1e-9 of the bounding diagonal and drops degenerate triangles.
-func Weld(tris [][3]cad.Vec3) *Mesh {
-	m := &Mesh{Bounds: cad.EmptyBBox()}
+func Weld(tris [][3]cadcore.Vec3) *Mesh {
+	m := &Mesh{Bounds: cadcore.EmptyBBox()}
 	for _, t := range tris {
 		for _, p := range t {
 			m.Bounds.Expand(p)
@@ -43,7 +42,7 @@ func Weld(tris [][3]cad.Vec3) *Mesh {
 	q := max(m.Diag*1e-9, 1e-12)
 	type key struct{ x, y, z int64 }
 	index := make(map[key]int, len(tris))
-	intern := func(p cad.Vec3) int {
+	intern := func(p cadcore.Vec3) int {
 		k := key{int64(math.Round(p.X / q)), int64(math.Round(p.Y / q)), int64(math.Round(p.Z / q))}
 		if i, ok := index[k]; ok {
 			return i
@@ -53,7 +52,7 @@ func Weld(tris [][3]cad.Vec3) *Mesh {
 		m.Pos = append(m.Pos, p)
 		return i
 	}
-	edgeTris := make(map[cad.EdgeKey][]int, len(tris)*3/2)
+	edgeTris := make(map[cadcore.EdgeKey][]int, len(tris)*3/2)
 	for _, t := range tris {
 		a, b, c := intern(t[0]), intern(t[1]), intern(t[2])
 		if a == b || b == c || a == c {
@@ -69,7 +68,7 @@ func Weld(tris [][3]cad.Vec3) *Mesh {
 		m.Normal = append(m.Normal, cr.Scale(1/l))
 		m.Area = append(m.Area, 0.5*l)
 		for k := range 3 {
-			ek := cad.MakeEdgeKey(m.Tris[ti][k], m.Tris[ti][(k+1)%3])
+			ek := cadcore.MakeEdgeKey(m.Tris[ti][k], m.Tris[ti][(k+1)%3])
 			edgeTris[ek] = append(edgeTris[ek], ti)
 		}
 	}
@@ -93,31 +92,31 @@ func (m *Mesh) Dihedral(e Edge) float64 {
 }
 
 // BVH builds a ray and box query hierarchy over m's triangles, indexed as m.Tris.
-func (m *Mesh) BVH() *cad.TriBVH {
-	tris := make([]cad.BVHTri, len(m.Tris))
+func (m *Mesh) BVH() *cadcore.TriBVH {
+	tris := make([]cadcore.BVHTri, len(m.Tris))
 	for i, t := range m.Tris {
-		bb := cad.EmptyBBox()
-		v := [3]cad.Vec3{m.Pos[t[0]], m.Pos[t[1]], m.Pos[t[2]]}
+		bb := cadcore.EmptyBBox()
+		v := [3]cadcore.Vec3{m.Pos[t[0]], m.Pos[t[1]], m.Pos[t[2]]}
 		for _, p := range v {
 			bb.Expand(p)
 		}
-		tris[i] = cad.BVHTri{V: v, Normal: m.Normal[i], Bounds: bb, Index: i}
+		tris[i] = cadcore.BVHTri{V: v, Normal: m.Normal[i], Bounds: bb, Index: i}
 	}
-	return cad.NewTriBVH(tris)
+	return cadcore.NewTriBVH(tris)
 }
 
 // topology reuses the CAD kernel's Euler characteristic and genus on the welded triangles.
-func (m *Mesh) topology() cad.TopologyReport {
-	pm := cad.NewPolyMesh()
+func (m *Mesh) topology() cadcore.TopologyReport {
+	pm := cadcore.NewPolyMesh()
 	pm.Verts = m.Pos
 	for _, t := range m.Tris {
-		pm.Faces = append(pm.Faces, cad.Face{Verts: []int{t[0], t[1], t[2]}})
+		pm.Faces = append(pm.Faces, cadcore.Face{Verts: []int{t[0], t[1], t[2]}})
 	}
 	return pm.CheckTopology()
 }
 
 // closestOnTriangle returns the point of triangle abc nearest p (Ericson, Real-Time Collision Detection 5.1.5).
-func closestOnTriangle(p, a, b, c cad.Vec3) cad.Vec3 {
+func closestOnTriangle(p, a, b, c cadcore.Vec3) cadcore.Vec3 {
 	ab, ac, ap := b.Sub(a), c.Sub(a), p.Sub(a)
 	d1, d2 := ab.Dot(ap), ac.Dot(ap)
 	if d1 <= 0 && d2 <= 0 {

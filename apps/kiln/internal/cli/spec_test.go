@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/resource"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
@@ -31,7 +31,7 @@ var kilnFormats = []struct {
 	name, suffix string
 	parse        func(file string, data []byte) []diag.Diagnostic
 }{
-	{"cad", ".cad.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := cad.Parse(f, d); return ds }},
+	{"cad", ".cad.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := cadcore.Parse(f, d); return ds }},
 	{"sculpt", ".sculpt.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseSculpt(f, d); return ds }},
 	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
 	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseReference(f, d); return ds }},

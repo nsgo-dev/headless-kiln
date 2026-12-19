@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
 
@@ -59,7 +59,7 @@ type Body struct {
 	Position [3]float64 `json:"position"`
 	Rotation [4]float64 `json:"rotation"`
 
-	hull []cad.Vec3
+	hull []cadcore.Vec3
 	// draws are the nodes whose meshes make the body and colliders its collision-only nodes, which stand in for the meshes as its colliders when there are any.
 	draws, colliders []int
 	surface          string
@@ -101,8 +101,8 @@ type Analysis struct {
 // world is a node's world matrix in float64, column-major as glTF stores it.
 type world [16]float64
 
-func (w world) point(p cad.Vec3) cad.Vec3 {
-	return cad.Vec3{
+func (w world) point(p cadcore.Vec3) cadcore.Vec3 {
+	return cadcore.Vec3{
 		X: w[0]*p.X + w[4]*p.Y + w[8]*p.Z + w[12],
 		Y: w[1]*p.X + w[5]*p.Y + w[9]*p.Z + w[13],
 		Z: w[2]*p.X + w[6]*p.Y + w[10]*p.Z + w[14],
@@ -113,7 +113,7 @@ func (w world) linear() [3][3]float64 {
 	return [3][3]float64{{w[0], w[4], w[8]}, {w[1], w[5], w[9]}, {w[2], w[6], w[10]}}
 }
 
-func (w world) translation() cad.Vec3 { return cad.Vec3{X: w[12], Y: w[13], Z: w[14]} }
+func (w world) translation() cadcore.Vec3 { return cadcore.Vec3{X: w[12], Y: w[13], Z: w[14]} }
 
 // rotation splits the linear part into a rotation and the scale along its columns, a mirror going to the last column's scale.
 func (w world) rotation() (r [3][3]float64, s [3]float64) {
@@ -166,7 +166,7 @@ func nodeWorld(n gltf.Node) world {
 
 // part is the triangles of one primitive in world space and their density.
 type part struct {
-	tris    [][3]cad.Vec3
+	tris    [][3]cadcore.Vec3
 	density float64
 	surface string
 	tagged  bool
@@ -281,9 +281,9 @@ func Analyze(doc *gltf.Document, opts Options) (*Analysis, error) {
 						}
 					}
 				}
-				pos := make([]cad.Vec3, len(pr.Positions))
+				pos := make([]cadcore.Vec3, len(pr.Positions))
 				for k, p := range pr.Positions {
-					pos[k] = w.point(cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)})
+					pos[k] = w.point(cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)})
 				}
 				idx := pr.Indices
 				if idx == nil {
@@ -300,7 +300,7 @@ func Analyze(doc *gltf.Document, opts Options) (*Analysis, error) {
 					if flip {
 						b, c = c, b
 					}
-					pt.tris = append(pt.tris, [3]cad.Vec3{pos[a], pos[b], pos[c]})
+					pt.tris = append(pt.tris, [3]cadcore.Vec3{pos[a], pos[b], pos[c]})
 				}
 				if len(pt.tris) > 0 {
 					g.parts = append(g.parts, pt)
@@ -378,8 +378,8 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 	if len(parts) == 0 {
 		return b, "", fmt.Errorf("physprop: body %s draws no triangles", n.Name)
 	}
-	var all [][3]cad.Vec3
-	var pts []cad.Vec3
+	var all [][3]cadcore.Vec3
+	var pts []cadcore.Vec3
 	area := map[string]float64{}
 	dens := map[string]float64{}
 	for _, p := range parts {
@@ -404,8 +404,8 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 	// ref keeps the integration near the body, at its bounding box centre.
 	lo, hi := pts[0], pts[0]
 	for _, p := range pts {
-		lo = cad.Vec3{X: min(lo.X, p.X), Y: min(lo.Y, p.Y), Z: min(lo.Z, p.Z)}
-		hi = cad.Vec3{X: max(hi.X, p.X), Y: max(hi.Y, p.Y), Z: max(hi.Z, p.Z)}
+		lo = cadcore.Vec3{X: min(lo.X, p.X), Y: min(lo.Y, p.Y), Z: min(lo.Z, p.Z)}
+		hi = cadcore.Vec3{X: max(hi.X, p.X), Y: max(hi.Y, p.Y), Z: max(hi.Z, p.Z)}
 	}
 	b.surface = dominant
 	ref := lo.Add(hi).Scale(0.5)
@@ -419,7 +419,7 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 			break
 		}
 	}
-	integrate := func(tris [][3]cad.Vec3, d float64) {
+	integrate := func(tris [][3]cadcore.Vec3, d float64) {
 		m, v := solidMoments(tris, d, ref)
 		if v < 0 {
 			// Inward winding: the same solid with every sign turned.
@@ -447,9 +447,9 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 		if err != nil {
 			return b, "", fmt.Errorf("physprop: body %s is open and flat, with no volume for a mass: %w", n.Name, err)
 		}
-		hull := make([][3]cad.Vec3, len(h.Tris))
+		hull := make([][3]cadcore.Vec3, len(h.Tris))
 		for i, t := range h.Tris {
-			hull[i] = [3]cad.Vec3{h.Verts[t[0]], h.Verts[t[1]], h.Verts[t[2]]}
+			hull[i] = [3]cadcore.Vec3{h.Verts[t[0]], h.Verts[t[1]], h.Verts[t[2]]}
 		}
 		b.Source = "hull"
 		integrate(hull, dens[dominant])
@@ -514,16 +514,16 @@ func resolveJoint(doc *gltf.Document, spec JointSpec, i int, isBody []bool, byNa
 	j.Pivot = r6v(w.translation())
 	switch {
 	case spec.Axis.Auto:
-		frame := [3]cad.Vec3{{X: rot[0][0], Y: rot[1][0], Z: rot[2][0]}, {X: rot[0][1], Y: rot[1][1], Z: rot[2][1]}, {X: rot[0][2], Y: rot[1][2], Z: rot[2][2]}}
+		frame := [3]cadcore.Vec3{{X: rot[0][0], Y: rot[1][0], Z: rot[2][0]}, {X: rot[0][1], Y: rot[1][1], Z: rot[2][1]}, {X: rot[0][2], Y: rot[1][2], Z: rot[2][2]}}
 		pts := b.hull
 		if len(pts) == 0 {
 			return j, fmt.Errorf("physprop: joint %s: %s has no hull to find a hinge edge on", j.Name, n.Name)
 		}
-		com := cad.Vec3{X: b.WorldCenterOfMass[0], Y: b.WorldCenterOfMass[1], Z: b.WorldCenterOfMass[2]}
+		com := cadcore.Vec3{X: b.WorldCenterOfMass[0], Y: b.WorldCenterOfMass[1], Z: b.WorldCenterOfMass[2]}
 		axis, pivot, kind, conf := autoHinge(frame, pts, com)
 		j.Axis, j.Pivot, j.AxisFrom, j.Confidence = r6v(axis), r6v(pivot), "auto:"+kind, conf
 	case spec.Axis.V != nil:
-		a := cad.Vec3{X: spec.Axis.V[0], Y: spec.Axis.V[1], Z: spec.Axis.V[2]}.Norm()
+		a := cadcore.Vec3{X: spec.Axis.V[0], Y: spec.Axis.V[1], Z: spec.Axis.V[2]}.Norm()
 		j.Axis, j.AxisFrom = r6v(a), "given"
 	case spec.Type == Hinge:
 		j.Axis, j.AxisFrom = [3]float64{0, 1, 0}, "default"
@@ -539,11 +539,11 @@ func resolveJoint(doc *gltf.Document, spec JointSpec, i int, isBody []bool, byNa
 }
 
 // jointFrame returns a right-handed rotation whose X axis is a, its Y as near world up as a allows (+Z when a runs within about 25 degrees of up).
-func jointFrame(a cad.Vec3) [3][3]float64 {
+func jointFrame(a cadcore.Vec3) [3][3]float64 {
 	x := a.Norm()
-	ref := cad.Vec3{Y: 1}
+	ref := cadcore.Vec3{Y: 1}
 	if math.Abs(x.Y) > 0.9 {
-		ref = cad.Vec3{Z: 1}
+		ref = cadcore.Vec3{Z: 1}
 	}
 	y := ref.Sub(x.Scale(ref.Dot(x))).Norm()
 	z := x.Cross(y)
@@ -569,10 +569,10 @@ func r9(v float64) float64 {
 	return math.Round(v*k) / k
 }
 
-func r6v(v cad.Vec3) [3]float64 { return [3]float64{r6(v.X), r6(v.Y), r6(v.Z)} }
+func r6v(v cadcore.Vec3) [3]float64 { return [3]float64{r6(v.X), r6(v.Y), r6(v.Z)} }
 
 // r9v keeps a position to the nanometre.
-func r9v(v cad.Vec3) [3]float64 {
+func r9v(v cadcore.Vec3) [3]float64 {
 	return [3]float64{round(v.X, 1e9), round(v.Y, 1e9), round(v.Z, 1e9)}
 }
 

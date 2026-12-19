@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -110,7 +110,7 @@ type MeshAnalysisReport struct {
 // MeshAnalysisHeat holds the per-triangle measures behind a report so a preview can colour them.
 type MeshAnalysisHeat struct {
 	opts  MeshAnalysisOptions
-	parts map[[2]int]cad.MeshAnalysis
+	parts map[[2]int]cadcore.MeshAnalysis
 }
 
 // ValidateMeshAnalysisOptions reports the first option AnalyzeMeshBuilt would reject.
@@ -119,25 +119,25 @@ func ValidateMeshAnalysisOptions(o MeshAnalysisOptions) error {
 	return err
 }
 
-func normalizeMeshAnalysisOptions(o *MeshAnalysisOptions) (cad.Vec3, error) {
+func normalizeMeshAnalysisOptions(o *MeshAnalysisOptions) (cadcore.Vec3, error) {
 	if len(o.Analyses) == 0 {
-		return cad.Vec3{}, errors.New("meshanalysis: no analyses selected")
+		return cadcore.Vec3{}, errors.New("meshanalysis: no analyses selected")
 	}
 	for _, list := range [][]string{o.Analyses, o.FailOn} {
 		for _, a := range list {
 			if !slices.Contains(MeshAnalyses, a) {
-				return cad.Vec3{}, fmt.Errorf("meshanalysis: unknown analysis %q (want %s)", a, strings.Join(MeshAnalyses, ", "))
+				return cadcore.Vec3{}, fmt.Errorf("meshanalysis: unknown analysis %q (want %s)", a, strings.Join(MeshAnalyses, ", "))
 			}
 		}
 	}
 	for _, a := range o.FailOn {
 		if !slices.Contains(o.Analyses, a) {
-			return cad.Vec3{}, fmt.Errorf("meshanalysis: fail-on %s needs that analysis selected", a)
+			return cadcore.Vec3{}, fmt.Errorf("meshanalysis: fail-on %s needs that analysis selected", a)
 		}
 	}
-	up, ok := cad.ParsePrintUp(o.OverhangAxis)
+	up, ok := cadcore.ParsePrintUp(o.OverhangAxis)
 	if !ok {
-		return cad.Vec3{}, fmt.Errorf("meshanalysis: overhang axis must be an axis such as -y or +x, got %q", o.OverhangAxis)
+		return cadcore.Vec3{}, fmt.Errorf("meshanalysis: overhang axis must be an axis such as -y or +x, got %q", o.OverhangAxis)
 	}
 	ranges := []struct {
 		name     string
@@ -151,14 +151,14 @@ func normalizeMeshAnalysisOptions(o *MeshAnalysisOptions) (cad.Vec3, error) {
 	}
 	for _, r := range ranges {
 		if math.IsNaN(r.lo) || math.IsNaN(r.hi) || math.IsInf(r.lo, 0) || math.IsInf(r.hi, 0) || r.lo < 0 || r.hi <= r.lo {
-			return cad.Vec3{}, fmt.Errorf("meshanalysis: %s range must be finite with 0 <= min < max, got %v..%v", r.name, r.lo, r.hi)
+			return cadcore.Vec3{}, fmt.Errorf("meshanalysis: %s range must be finite with 0 <= min < max, got %v..%v", r.name, r.lo, r.hi)
 		}
 		if r.limitDeg && r.hi > 180 {
-			return cad.Vec3{}, fmt.Errorf("meshanalysis: %s max must be at most 180 degrees, got %v", r.name, r.hi)
+			return cadcore.Vec3{}, fmt.Errorf("meshanalysis: %s max must be at most 180 degrees, got %v", r.name, r.hi)
 		}
 	}
 	if o.ThicknessSamples < 1 || o.ThicknessSamples > 64 {
-		return cad.Vec3{}, fmt.Errorf("meshanalysis: thickness samples must be in [1, 64], got %d", o.ThicknessSamples)
+		return cadcore.Vec3{}, fmt.Errorf("meshanalysis: thickness samples must be in [1, 64], got %d", o.ThicknessSamples)
 	}
 	return up.Dir, nil
 }
@@ -205,7 +205,7 @@ func AnalyzeMeshBuilt(b *scenemodel.Built, opts MeshAnalysisOptions) (MeshAnalys
 		return MeshAnalysisReport{}, nil, err
 	}
 	on := func(a string) bool { return slices.Contains(opts.Analyses, a) }
-	copts := cad.MeshAnalysisOptions{
+	copts := cadcore.MeshAnalysisOptions{
 		Overhang:         on(MeshAnalysisOverhang),
 		Thickness:        on(MeshAnalysisThickness),
 		Intersect:        on(MeshAnalysisIntersect),
@@ -224,7 +224,7 @@ func AnalyzeMeshBuilt(b *scenemodel.Built, opts MeshAnalysisOptions) (MeshAnalys
 	for _, a := range analyses {
 		rep.Flagged[a] = 0
 	}
-	heat := &MeshAnalysisHeat{opts: opts, parts: map[[2]int]cad.MeshAnalysis{}}
+	heat := &MeshAnalysisHeat{opts: opts, parts: map[[2]int]cadcore.MeshAnalysis{}}
 	for di, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -234,7 +234,7 @@ func AnalyzeMeshBuilt(b *scenemodel.Built, opts MeshAnalysisOptions) (MeshAnalys
 			if len(tris) == 0 {
 				continue
 			}
-			ma := cad.AnalyzeMesh(tris, copts)
+			ma := cadcore.AnalyzeMesh(tris, copts)
 			heat.parts[[2]int{di, pi}] = ma
 			part := MeshAnalysisPart{Object: d.Object, Part: pi, Material: d.Parts[pi].Material.Name, Triangles: len(tris)}
 			if d.Node != nil {
@@ -287,7 +287,7 @@ func AnalyzeMeshBuilt(b *scenemodel.Built, opts MeshAnalysisOptions) (MeshAnalys
 }
 
 // meshAnalysisWorldTris returns a part's triangles in world space, one per triangle the renderer draws, so indices match; triangles with out-of-range indices stay degenerate.
-func meshAnalysisWorldTris(d *scenemodel.Drawable, p *scenemodel.Part) [][3]cad.Vec3 {
+func meshAnalysisWorldTris(d *scenemodel.Drawable, p *scenemodel.Part) [][3]cadcore.Vec3 {
 	m := &p.Mesh
 	if len(m.Positions) < 3 {
 		return nil
@@ -297,7 +297,7 @@ func meshAnalysisWorldTris(d *scenemodel.Drawable, p *scenemodel.Part) [][3]cad.
 	if indexed {
 		n = len(m.Indices) / 3
 	}
-	tris := make([][3]cad.Vec3, n)
+	tris := make([][3]cadcore.Vec3, n)
 	for ti := range n {
 		idx := [3]int{ti * 3, ti*3 + 1, ti*3 + 2}
 		if indexed {
@@ -311,7 +311,7 @@ func meshAnalysisWorldTris(d *scenemodel.Drawable, p *scenemodel.Part) [][3]cad.
 			if d.Node != nil {
 				p = d.Node.WorldMatrix().TransformPoint(p)
 			}
-			tris[ti][k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			tris[ti][k] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 	}
 	return tris
@@ -350,7 +350,7 @@ func meshAnalysisRange(vals []float64, lo, hi float64, lowWorst bool, area func(
 	return r
 }
 
-func meshAnalysisSharp(edges []cad.MeshEdgeAngle, lo, hi float64) *MeshAnalysisRange {
+func meshAnalysisSharp(edges []cadcore.MeshEdgeAngle, lo, hi float64) *MeshAnalysisRange {
 	r := &MeshAnalysisRange{}
 	worst := -1
 	const eps = 1e-6

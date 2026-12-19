@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-func writeCADPolyGLB(t *testing.T, path, name string, m *cad.PolyMesh) {
+func writeCADPolyGLB(t *testing.T, path, name string, m *cadcore.PolyMesh) {
 	t.Helper()
 	sc := polyMeshToScene(name, m)
 	data, err := scene.EncodeGLBFull(sc.Built, nil)
@@ -30,18 +30,18 @@ func TestCSGCLIBooleansAndBevel(t *testing.T) {
 	toolPath := filepath.Join(dir, "tool.glb")
 
 	// Base: 2x2x2 cube centered at origin (volume = 8).
-	base, err := cad.Box(2, 2, 2)
+	base, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box(base): %v", err)
 	}
 	writeCADPolyGLB(t, basePath, "base", base)
 
 	// Tool: 1x1x1 cube centered at (1, 0, 0) (volume = 1, overlap with base = 0.5).
-	tool, err := cad.Box(1, 1, 1)
+	tool, err := cadcore.Box(1, 1, 1)
 	if err != nil {
 		t.Fatalf("cad.Box(tool): %v", err)
 	}
-	tool.Transform(cad.Mat4Translate(cad.Vec3{X: 1, Y: 0, Z: 0}))
+	tool.Transform(cadcore.Mat4Translate(cadcore.Vec3{X: 1, Y: 0, Z: 0}))
 	writeCADPolyGLB(t, toolPath, "tool", tool)
 
 	for _, tc := range []struct {

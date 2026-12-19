@@ -7,7 +7,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -17,12 +18,12 @@ const contactTol = 1e-4
 // SpatialPart is one object's mesh prepared for spatial queries.
 type SpatialPart struct {
 	ID   string
-	Poly *cad.PolyMesh
-	Mesh *cad.SpatialMesh
+	Poly *cadcore.PolyMesh
+	Mesh *cadcore.SpatialMesh
 }
 
 // SpatialLocator places a finding about object, near world point at, in its file.
-type SpatialLocator func(object string, at cad.Vec3) (field string, line, col int)
+type SpatialLocator func(object string, at cadcore.Vec3) (field string, line, col int)
 
 // SpatialOptions configures clearance and wall-thickness checks.
 type SpatialOptions struct {
@@ -33,15 +34,15 @@ type SpatialOptions struct {
 	Units          string
 }
 
-func toPolyMesh(m scene.WorldMesh) *cad.PolyMesh {
-	p := cad.NewPolyMesh()
-	p.Verts = make([]cad.Vec3, len(m.Verts))
+func toPolyMesh(m scene.WorldMesh) *cadcore.PolyMesh {
+	p := cadcore.NewPolyMesh()
+	p.Verts = make([]cadcore.Vec3, len(m.Verts))
 	for i, v := range m.Verts {
-		p.Verts[i] = cad.Vec3{X: v[0], Y: v[1], Z: v[2]}
+		p.Verts[i] = cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]}
 	}
-	p.Faces = make([]cad.Face, len(m.Tris))
+	p.Faces = make([]cadcore.Face, len(m.Tris))
 	for i, t := range m.Tris {
-		p.Faces[i] = cad.Face{Verts: []int{int(t[0]), int(t[1]), int(t[2])}}
+		p.Faces[i] = cadcore.Face{Verts: []int{int(t[0]), int(t[1]), int(t[2])}}
 	}
 	return p
 }
@@ -52,7 +53,7 @@ func SpatialParts(sc *scene.Scene) []SpatialPart {
 	out := make([]SpatialPart, len(meshes))
 	for i, m := range meshes {
 		p := toPolyMesh(m)
-		out[i] = SpatialPart{ID: m.Object, Poly: p, Mesh: cad.NewSpatialMesh(p)}
+		out[i] = SpatialPart{ID: m.Object, Poly: p, Mesh: cadcore.NewSpatialMesh(p)}
 	}
 	return out
 }
@@ -63,7 +64,7 @@ func SpatialFindings(file string, parts []SpatialPart, loc SpatialLocator, opts 
 		return nil
 	}
 	var ds []diag.Diagnostic
-	add := func(code, object string, at cad.Vec3, msg, fix string) {
+	add := func(code, object string, at cadcore.Vec3, msg, fix string) {
 		d := diag.Diagnostic{Severity: diag.Error, Code: code, Stage: diag.StageScene, File: file, Object: object, Message: msg, Fix: fix}
 		if loc != nil {
 			d.Field, d.Line, d.Column = loc(object, at)
@@ -71,10 +72,10 @@ func SpatialFindings(file string, parts []SpatialPart, loc SpatialLocator, opts 
 		ds = append(ds, d)
 	}
 	u := opts.Units
-	length := func(v float64) string { return cad.FormatLength(v, u) }
-	point := func(p cad.Vec3) string { return cad.FormatPoint(p, u) }
+	length := func(v float64) string { return cadcore.FormatLength(v, u) }
+	point := func(p cadcore.Vec3) string { return cadcore.FormatPoint(p, u) }
 	unitsName := func(units string) string {
-		name, _ := cad.CanonicalUnits(units)
+		name, _ := cadcore.CanonicalUnits(units)
 		return name
 	}
 	clearanceLimit, wallLimit := opts.ClearanceLimit, opts.WallLimit
@@ -87,9 +88,9 @@ func SpatialFindings(file string, parts []SpatialPart, loc SpatialLocator, opts 
 	if opts.MinClearance > 0 {
 		for i := range parts {
 			for j := i + 1; j < len(parts); j++ {
-				q := cad.QueryPair(parts[i].Mesh, parts[j].Mesh, contactTol, opts.MinClearance)
+				q := cadcore.QueryPair(parts[i].Mesh, parts[j].Mesh, contactTol, opts.MinClearance)
 				switch {
-				case q.State == cad.ContactIntersecting:
+				case q.State == cadcore.ContactIntersecting:
 					msg := fmt.Sprintf("%q and %q intersect", parts[i].ID, parts[j].ID)
 					fix := fmt.Sprintf("move %q out of %q to leave at least %s between them, or join them into one part", parts[j].ID, parts[i].ID, length(opts.MinClearance))
 					if q.Penetration > 0 {
@@ -97,7 +98,7 @@ func SpatialFindings(file string, parts []SpatialPart, loc SpatialLocator, opts 
 						fix = fmt.Sprintf("move %q out of %q by at least %s to leave %s between them, or join them into one part", parts[j].ID, parts[i].ID, length(q.Penetration+opts.MinClearance), length(opts.MinClearance))
 					}
 					add(diag.CodePartsIntersect, parts[j].ID, q.PointB, msg, fix)
-				case q.State == cad.ContactNearGap && q.Clearance < opts.MinClearance:
+				case q.State == cadcore.ContactNearGap && q.Clearance < opts.MinClearance:
 					away := q.PointB.Sub(q.PointA).Norm().Scale(opts.MinClearance - q.Clearance)
 					add(diag.CodeClearanceTooSmall, parts[j].ID, q.PointB,
 						fmt.Sprintf("%q is %s from %q at %s, under %s", parts[j].ID, length(q.Clearance), parts[i].ID, point(q.PointB), clearanceLimit),
@@ -121,7 +122,7 @@ func SpatialFindings(file string, parts []SpatialPart, loc SpatialLocator, opts 
 }
 
 // CADExportLeakDiagnostic reports a part that compiled watertight but is not once exported.
-func CADExportLeakDiagnostic(inPath string, p cad.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
+func CADExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
 	t, ok := topo[p.Name]
 	if !ok || t.Watertight || !p.Topology.Watertight {
 		return diag.Diagnostic{}, false
@@ -141,7 +142,7 @@ func CADExportLeakDiagnostic(inPath string, p cad.CompiledPart, topo map[string]
 }
 
 // CADBuildFindings reports export watertightness leaks and craftsmanship critique for a compiled CAD assembly.
-func CADBuildFindings(path string, sc *scene.Scene, asm *cad.CompiledAssembly) []diag.Diagnostic {
+func CADBuildFindings(path string, sc *scene.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
 	topo := scene.AnalyzeTopology(sc)
 	var ds []diag.Diagnostic
 	for _, p := range asm.Parts {
@@ -149,8 +150,8 @@ func CADBuildFindings(path string, sc *scene.Scene, asm *cad.CompiledAssembly) [
 			ds = append(ds, d)
 		}
 	}
-	opts := cad.CraftsmanshipOptions{Units: asm.Units}
-	return append(ds, cad.CritiqueDiagnostics(path, cad.AnalyzeCraftsmanship(asm, opts), opts)...)
+	opts := cadcore.CraftsmanshipOptions{Units: asm.Units}
+	return append(ds, cadcore.CritiqueDiagnostics(path, cadcompile.AnalyzeCraftsmanship(asm, opts), opts)...)
 }
 
 // CompiledSculpt holds an extracted sculpt surface and metadata for diagnostics.

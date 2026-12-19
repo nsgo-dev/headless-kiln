@@ -9,8 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/physics3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // MaxHullVertices is the most corners a convex collider may have: NSGo Game's physics3d.MaxHullVertices, the limit of its convex hulls.
@@ -80,11 +79,11 @@ func (m Mode) String() string {
 var ErrNoVolume = errors.New("the mesh encloses no volume")
 
 // Fit returns the colliders mode fits to the triangles tris, which may come from several overlapping closed parts.
-func Fit(tris [][3]cad.Vec3, mode Mode) ([]Shape, error) {
+func Fit(tris [][3]cadcore.Vec3, mode Mode) ([]Shape, error) {
 	if len(tris) == 0 {
 		return nil, ErrNoVolume
 	}
-	pts := make([]cad.Vec3, 0, 3*len(tris))
+	pts := make([]cadcore.Vec3, 0, 3*len(tris))
 	for _, t := range tris {
 		pts = append(pts, t[0], t[1], t[2])
 	}
@@ -110,7 +109,7 @@ func Fit(tris [][3]cad.Vec3, mode Mode) ([]Shape, error) {
 }
 
 // FitPoints returns the Capsule, Box or Sphere kind fits around pts, as Fit fits it around a mesh.
-func FitPoints(pts []cad.Vec3, kind Kind) (Shape, error) {
+func FitPoints(pts []cadcore.Vec3, kind Kind) (Shape, error) {
 	h, err := makeHull(pts)
 	if err != nil {
 		return Shape{}, ErrNoVolume
@@ -130,7 +129,7 @@ func FitPoints(pts []cad.Vec3, kind Kind) (Shape, error) {
 func fitBox(h hull) Shape {
 	best := Shape{Kind: Box}
 	bestVol := math.Inf(1)
-	try := func(axes [3]cad.Vec3) {
+	try := func(axes [3]cadcore.Vec3) {
 		lo, hi := [3]float64{}, [3]float64{}
 		for a := range 3 {
 			lo[a], hi[a] = math.Inf(1), math.Inf(-1)
@@ -146,7 +145,7 @@ func fitBox(h hull) Shape {
 		}
 		bestVol = vol
 		axes = canonicalAxes(axes)
-		var c cad.Vec3
+		var c cadcore.Vec3
 		var half [3]float64
 		for a := range 3 {
 			lo[a], hi[a] = math.Inf(1), math.Inf(-1)
@@ -157,19 +156,19 @@ func fitBox(h hull) Shape {
 			c = c.Add(axes[a].Scale((lo[a] + hi[a]) / 2))
 			half[a] = (hi[a] - lo[a]) / 2
 		}
-		best.Axes, best.Center, best.Half = axes, c, cad.Vec3{X: half[0], Y: half[1], Z: half[2]}
+		best.Axes, best.Center, best.Half = axes, c, cadcore.Vec3{X: half[0], Y: half[1], Z: half[2]}
 	}
-	try([3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}})
+	try([3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}})
 	try(principalAxes(h))
 	for _, n := range faceNormals(h) {
 		u, v := perpBasis(n)
-		pts2 := make([]cad.Vec2, len(h.verts))
+		pts2 := make([]cadcore.Vec2, len(h.verts))
 		for i, p := range h.verts {
-			pts2[i] = cad.Vec2{X: p.Dot(u), Y: p.Dot(v)}
+			pts2[i] = cadcore.Vec2{X: p.Dot(u), Y: p.Dot(v)}
 		}
 		e := minAreaRectDir(pts2)
 		a0 := u.Scale(e.X).Add(v.Scale(e.Y)).Norm()
-		try([3]cad.Vec3{a0, n.Cross(a0).Norm(), n})
+		try([3]cadcore.Vec3{a0, n.Cross(a0).Norm(), n})
 	}
 	return best
 }
@@ -187,10 +186,10 @@ func fitCapsule(h hull) Shape {
 	d := box.Axes[long]
 	u := box.Axes[(long+1)%3]
 	v := box.Axes[(long+2)%3]
-	pts2 := make([]cad.Vec2, len(h.verts))
+	pts2 := make([]cadcore.Vec2, len(h.verts))
 	for i, p := range h.verts {
 		q := p.Sub(box.Center)
-		pts2[i] = cad.Vec2{X: q.Dot(u), Y: q.Dot(v)}
+		pts2[i] = cadcore.Vec2{X: q.Dot(u), Y: q.Dot(v)}
 	}
 	cc, r := minEnclosingCircle(pts2)
 	top, bot := math.Inf(-1), math.Inf(1)
@@ -203,7 +202,7 @@ func fitCapsule(h hull) Shape {
 	mid := (top + bot) / 2
 	hh := max(0, (top-bot)/2)
 	c := box.Center.Add(u.Scale(cc.X)).Add(v.Scale(cc.Y)).Add(d.Scale(mid))
-	return Shape{Kind: Capsule, Center: c, Axes: [3]cad.Vec3{u, d, u.Cross(d).Norm()}, Radius: r, HalfHeight: hh}
+	return Shape{Kind: Capsule, Center: c, Axes: [3]cadcore.Vec3{u, d, u.Cross(d).Norm()}, Radius: r, HalfHeight: hh}
 }
 
 // fitSphere returns a tight enclosing sphere around h: the smaller of Ritter's sphere from h's extreme vertices and the sphere centred at fitBox's centre, expanded so every hull vertex lies inside.
@@ -252,11 +251,11 @@ func fitSphere(h hull) Shape {
 	if boxR < r {
 		c, r = box.Center, boxR
 	}
-	return Shape{Kind: Sphere, Center: c, Axes: [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Radius: r}
+	return Shape{Kind: Sphere, Center: c, Axes: [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Radius: r}
 }
 
 // canonicalAxes signs each axis so its largest component is positive, then flips the third if needed to keep the frame right-handed.
-func canonicalAxes(axes [3]cad.Vec3) [3]cad.Vec3 {
+func canonicalAxes(axes [3]cadcore.Vec3) [3]cadcore.Vec3 {
 	for a := range 3 {
 		v := axes[a]
 		big := v.X
@@ -277,9 +276,9 @@ func canonicalAxes(axes [3]cad.Vec3) [3]cad.Vec3 {
 }
 
 // principalAxes returns the eigenvectors of the covariance of h's surface, weighted by area, by cyclic Jacobi rotations.
-func principalAxes(h hull) [3]cad.Vec3 {
+func principalAxes(h hull) [3]cadcore.Vec3 {
 	var area float64
-	var mean cad.Vec3
+	var mean cadcore.Vec3
 	for _, t := range h.tris {
 		a, b, c := h.verts[t[0]], h.verts[t[1]], h.verts[t[2]]
 		w := b.Sub(a).Cross(c.Sub(a)).Len() / 2
@@ -287,7 +286,7 @@ func principalAxes(h hull) [3]cad.Vec3 {
 		mean = mean.Add(a.Add(b).Add(c).Scale(w / 3))
 	}
 	if !(area > 0) {
-		return [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}
+		return [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}
 	}
 	mean = mean.Scale(1 / area)
 	var m [3][3]float64
@@ -336,9 +335,9 @@ func principalAxes(h hull) [3]cad.Vec3 {
 			}
 		}
 	}
-	var out [3]cad.Vec3
+	var out [3]cadcore.Vec3
 	for a := range 3 {
-		out[a] = cad.Vec3{X: vecs[0][a], Y: vecs[1][a], Z: vecs[2][a]}.Norm()
+		out[a] = cadcore.Vec3{X: vecs[0][a], Y: vecs[1][a], Z: vecs[2][a]}.Norm()
 	}
 	if out[0].Cross(out[1]).Dot(out[2]) < 0 {
 		out[2] = out[2].Neg()
@@ -347,9 +346,9 @@ func principalAxes(h hull) [3]cad.Vec3 {
 }
 
 // faceNormals returns the distinct outward normals of h's faces, coplanar triangles counted once, in the order of h's triangles.
-func faceNormals(h hull) []cad.Vec3 {
+func faceNormals(h hull) []cadcore.Vec3 {
 	ns, _ := h.planes()
-	var out []cad.Vec3
+	var out []cadcore.Vec3
 	for _, n := range ns {
 		dup := false
 		for _, o := range out {
@@ -366,19 +365,19 @@ func faceNormals(h hull) []cad.Vec3 {
 }
 
 // perpBasis returns two unit vectors perpendicular to n and to each other.
-func perpBasis(n cad.Vec3) (cad.Vec3, cad.Vec3) {
-	ref := cad.Vec3{X: 1}
+func perpBasis(n cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
+	ref := cadcore.Vec3{X: 1}
 	if math.Abs(n.X) > 0.9 {
-		ref = cad.Vec3{Y: 1}
+		ref = cadcore.Vec3{Y: 1}
 	}
 	u := ref.Sub(n.Scale(ref.Dot(n))).Norm()
 	return u, n.Cross(u).Norm()
 }
 
 // hull2D returns the convex hull of pts counterclockwise by Andrew's monotone chain.
-func hull2D(pts []cad.Vec2) []cad.Vec2 {
+func hull2D(pts []cadcore.Vec2) []cadcore.Vec2 {
 	p := slices.Clone(pts)
-	slices.SortFunc(p, func(a, b cad.Vec2) int {
+	slices.SortFunc(p, func(a, b cadcore.Vec2) int {
 		if a.X != b.X {
 			if a.X < b.X {
 				return -1
@@ -397,8 +396,8 @@ func hull2D(pts []cad.Vec2) []cad.Vec2 {
 	if len(p) < 3 {
 		return p
 	}
-	cross := func(o, a, b cad.Vec2) float64 { return a.Sub(o).Cross(b.Sub(o)) }
-	var h []cad.Vec2
+	cross := func(o, a, b cadcore.Vec2) float64 { return a.Sub(o).Cross(b.Sub(o)) }
+	var h []cadcore.Vec2
 	for _, q := range p {
 		for len(h) >= 2 && cross(h[len(h)-2], h[len(h)-1], q) <= 0 {
 			h = h[:len(h)-1]
@@ -417,17 +416,17 @@ func hull2D(pts []cad.Vec2) []cad.Vec2 {
 }
 
 // minAreaRectDir returns the unit direction of one side of the smallest-area rectangle around pts, which runs along an edge of their convex hull.
-func minAreaRectDir(pts []cad.Vec2) cad.Vec2 {
+func minAreaRectDir(pts []cadcore.Vec2) cadcore.Vec2 {
 	h := hull2D(pts)
-	best, bestArea := cad.Vec2{X: 1}, math.Inf(1)
+	best, bestArea := cadcore.Vec2{X: 1}, math.Inf(1)
 	for i := range h {
 		e := h[(i+1)%len(h)].Sub(h[i])
 		l := e.Len()
 		if l == 0 {
 			continue
 		}
-		e = cad.Vec2{X: e.X / l, Y: e.Y / l}
-		perp := cad.Vec2{X: -e.Y, Y: e.X}
+		e = cadcore.Vec2{X: e.X / l, Y: e.Y / l}
+		perp := cadcore.Vec2{X: -e.Y, Y: e.X}
 		lo0, hi0, lo1, hi1 := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
 		for _, q := range h {
 			a, b := q.Dot(e), q.Dot(perp)
@@ -441,10 +440,10 @@ func minAreaRectDir(pts []cad.Vec2) cad.Vec2 {
 }
 
 // minEnclosingCircle returns the centre and radius of the smallest circle around pts, by Welzl's incremental algorithm over a fixed pseudo-random order.
-func minEnclosingCircle(pts []cad.Vec2) (cad.Vec2, float64) {
+func minEnclosingCircle(pts []cadcore.Vec2) (cadcore.Vec2, float64) {
 	p := hull2D(pts)
 	if len(p) == 0 {
-		return cad.Vec2{}, 0
+		return cadcore.Vec2{}, 0
 	}
 	// A fixed shuffle keeps the expected linear running time without making the result depend on anything but the points.
 	seed := uint64(0x9E3779B97F4A7C15)
@@ -458,12 +457,12 @@ func minEnclosingCircle(pts []cad.Vec2) (cad.Vec2, float64) {
 		scale = max(scale, math.Abs(q.X), math.Abs(q.Y))
 	}
 	eps := 1e-12 * (scale + 1e-300)
-	inside := func(c cad.Vec2, r float64, q cad.Vec2) bool { return q.Sub(c).Len() <= r+eps }
-	two := func(a, b cad.Vec2) (cad.Vec2, float64) {
-		c := cad.Vec2{X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2}
+	inside := func(c cadcore.Vec2, r float64, q cadcore.Vec2) bool { return q.Sub(c).Len() <= r+eps }
+	two := func(a, b cadcore.Vec2) (cadcore.Vec2, float64) {
+		c := cadcore.Vec2{X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2}
 		return c, a.Sub(c).Len()
 	}
-	three := func(a, b, q cad.Vec2) (cad.Vec2, float64) {
+	three := func(a, b, q cadcore.Vec2) (cadcore.Vec2, float64) {
 		bx, by := b.X-a.X, b.Y-a.Y
 		cx, cy := q.X-a.X, q.Y-a.Y
 		d := 2 * (bx*cy - by*cx)
@@ -483,7 +482,7 @@ func minEnclosingCircle(pts []cad.Vec2) (cad.Vec2, float64) {
 		b2, c2 := bx*bx+by*by, cx*cx+cy*cy
 		ux := (cy*b2 - by*c2) / d
 		uy := (bx*c2 - cx*b2) / d
-		return cad.Vec2{X: a.X + ux, Y: a.Y + uy}, math.Hypot(ux, uy)
+		return cadcore.Vec2{X: a.X + ux, Y: a.Y + uy}, math.Hypot(ux, uy)
 	}
 	c, r := p[0], 0.0
 	for i := 1; i < len(p); i++ {

@@ -3,10 +3,9 @@ package collision
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 const (
@@ -47,8 +46,8 @@ const (
 type RagdollBone struct {
 	Name     string
 	Parent   string
-	JointPos cad.Vec3
-	Points   []cad.Vec3
+	JointPos cadcore.Vec3
+	Points   []cadcore.Vec3
 }
 
 // RagdollOptions configures BuildRagdoll.
@@ -281,7 +280,7 @@ func BuildRagdoll(bones []RagdollBone, opts RagdollOptions) (*Ragdoll, error) {
 	}
 
 	parentOf := make(map[string]string, len(bones))
-	jointPosOf := make(map[string]cad.Vec3, len(bones))
+	jointPosOf := make(map[string]cadcore.Vec3, len(bones))
 	for i, b := range bones {
 		name := b.Name
 		if name == "" {
@@ -407,9 +406,9 @@ func BuildRagdoll(bones []RagdollBone, opts RagdollOptions) (*Ragdoll, error) {
 }
 
 // worldToLocal expresses world point p in s's orthonormal local frame.
-func worldToLocal(s Shape, p cad.Vec3) cad.Vec3 {
+func worldToLocal(s Shape, p cadcore.Vec3) cadcore.Vec3 {
 	d := p.Sub(s.Center)
-	return cad.Vec3{
+	return cadcore.Vec3{
 		X: d.Dot(s.Axes[0]),
 		Y: d.Dot(s.Axes[1]),
 		Z: d.Dot(s.Axes[2]),
@@ -419,7 +418,7 @@ func worldToLocal(s Shape, p cad.Vec3) cad.Vec3 {
 // inferJointAxis returns the unit world-space primary axis of a joint.
 // A hinge's is its flexion axis, turned so a positive angle flexes the joint: across a limb bent at rest, the axis that bends it further; across a straight limb, the one that swings the child toward the side its role flexes to (see hingeFlexDir).
 // A cone-twist's is the twist axis pointing from the joint anchor into the child body.
-func inferJointAxis(parent, child RagdollBody, anchor cad.Vec3, jointType string) cad.Vec3 {
+func inferJointAxis(parent, child RagdollBody, anchor cadcore.Vec3, jointType string) cadcore.Vec3 {
 	vChild := child.shape.Center.Sub(anchor)
 	if jointType == JointHinge {
 		vParent := anchor.Sub(parent.shape.Center)
@@ -438,9 +437,9 @@ func inferJointAxis(parent, child RagdollBody, anchor cad.Vec3, jointType string
 			}
 		}
 		if child.Role == RoleLowerArm {
-			return cad.Vec3{Y: 1}
+			return cadcore.Vec3{Y: 1}
 		}
-		return cad.Vec3{X: 1}
+		return cadcore.Vec3{X: 1}
 	}
 	if vChild.Len() > 1e-6 {
 		return vChild.Norm()
@@ -449,19 +448,19 @@ func inferJointAxis(parent, child RagdollBody, anchor cad.Vec3, jointType string
 }
 
 // hingeFlexDir returns the directions, in order of preference, a straight limb's child swings toward as its hinge flexes, for a character facing +Z with Y up: a forearm forward (or up, when it already points forward), a shin back (or up, when it already points back) and a toe down.
-func hingeFlexDir(role BoneRole) []cad.Vec3 {
+func hingeFlexDir(role BoneRole) []cadcore.Vec3 {
 	switch role {
 	case RoleLowerArm:
-		return []cad.Vec3{{Z: 1}, {Y: 1}}
+		return []cadcore.Vec3{{Z: 1}, {Y: 1}}
 	case RoleLowerLeg:
-		return []cad.Vec3{{Z: -1}, {Y: 1}}
+		return []cadcore.Vec3{{Z: -1}, {Y: 1}}
 	default:
-		return []cad.Vec3{{Y: -1}}
+		return []cadcore.Vec3{{Y: -1}}
 	}
 }
 
 // hingeBendRange returns a hinge's signed range about axis from the rest pose: from extendDeg past straight to swing1Deg of flexion, less the bend the limb already has at rest.
-func hingeBendRange(parent, child RagdollBody, anchor, axis cad.Vec3, spec jointLimitSpec) *HingeRange {
+func hingeBendRange(parent, child RagdollBody, anchor, axis cadcore.Vec3, spec jointLimitSpec) *HingeRange {
 	rest := signedAngleAbout(anchor.Sub(parent.shape.Center), child.shape.Center.Sub(anchor), axis) * 180 / math.Pi
 	return &HingeRange{
 		MinDeg: roundDeg(min(0, -spec.extendDeg-rest)),
@@ -470,7 +469,7 @@ func hingeBendRange(parent, child RagdollBody, anchor, axis cad.Vec3, spec joint
 }
 
 // signedAngleAbout returns the angle in radians that turns a onto b about the unit axis, both projected onto the plane normal to it.
-func signedAngleAbout(a, b, axis cad.Vec3) float64 {
+func signedAngleAbout(a, b, axis cadcore.Vec3) float64 {
 	a = a.Sub(axis.Scale(a.Dot(axis)))
 	b = b.Sub(axis.Scale(b.Dot(axis)))
 	if a.Len() < 1e-9 || b.Len() < 1e-9 {
@@ -489,7 +488,7 @@ func cleanFloat(v float64) float64 {
 	return v
 }
 
-func cleanVec3(v cad.Vec3) [3]float64 {
+func cleanVec3(v cadcore.Vec3) [3]float64 {
 	return [3]float64{cleanFloat(v.X), cleanFloat(v.Y), cleanFloat(v.Z)}
 }
 

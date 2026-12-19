@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -157,7 +157,7 @@ type DestructKitOptions struct {
 	// Material selects one of DestructMaterialNames (empty defaults to "wood").
 	Material string
 	// Impact optionally specifies the world-space impact point in metres.
-	Impact *cad.Vec3
+	Impact *cadcore.Vec3
 	// RadialBias controls how strongly finer shards concentrate near Impact, in [0, 1].
 	RadialBias float64
 	// ExplodePreview optionally shifts fractured chunk nodes outward along ExplosionDir in metres.
@@ -278,7 +278,7 @@ func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*Dest
 }
 
 // LoadDestructPolyMesh loads a triangle mesh file into a watertight outward cad.PolyMesh.
-func LoadDestructPolyMesh(path string, repair bool) (*cad.PolyMesh, error) {
+func LoadDestructPolyMesh(path string, repair bool) (*cadcore.PolyMesh, error) {
 	verts, tris, err := scene.LoadMeshTriangles(path)
 	if err != nil {
 		return nil, err
@@ -296,7 +296,7 @@ func LoadDestructPolyMesh(path string, repair bool) (*cad.PolyMesh, error) {
 				lo[k], hi[k] = min(lo[k], v[k]), max(hi[k], v[k])
 			}
 		}
-		diagLen := cad.Vec3{X: hi[0] - lo[0], Y: hi[1] - lo[1], Z: hi[2] - lo[2]}.Len()
+		diagLen := cadcore.Vec3{X: hi[0] - lo[0], Y: hi[1] - lo[1], Z: hi[2] - lo[2]}.Len()
 		res := meshrepair.Repair(verts, tris, meshrepair.Tolerance(diagLen))
 		repairedTris := make([][3]int32, len(res.Tris))
 		for i, t := range res.Tris {
@@ -312,10 +312,10 @@ func LoadDestructPolyMesh(path string, repair bool) (*cad.PolyMesh, error) {
 		path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
 }
 
-func destructTrianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cad.PolyMesh {
-	m := cad.NewPolyMesh()
+func destructTrianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cadcore.PolyMesh {
+	m := cadcore.NewPolyMesh()
 	for _, v := range verts {
-		m.AddVert(cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
 	for _, t := range tris {
 		m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, "", false)
@@ -326,7 +326,7 @@ func destructTrianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cad.PolyM
 // BuildDestructibleKit generates an intact GLB (origin preserved), a COM-centered multi-node
 // Voronoi fractured GLB with distinct outer/inner material slots and planar-projected cut-face UVs,
 // and a complete physics/VFX JSON manifest.
-func BuildDestructibleKit(m *cad.PolyMesh, opts DestructKitOptions) (*DestructKitResult, error) {
+func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*DestructKitResult, error) {
 	if m == nil || len(m.Faces) == 0 {
 		return nil, fmt.Errorf("destruct: input mesh is empty")
 	}
@@ -393,7 +393,7 @@ func BuildDestructibleKit(m *cad.PolyMesh, opts DestructKitOptions) (*DestructKi
 
 	// Fracture with Explode=0 so each shard's Position starts at its rest-pose CenterOfMass;
 	// we compute explosion directions relative to Impact (or intact COM) and apply ExplodePreview ourselves.
-	fres, err := cad.Fracture(m, cad.FractureOptions{
+	fres, err := cadcore.Fracture(m, cadcore.FractureOptions{
 		Pieces:        opts.Chunks,
 		Seed:          opts.Seed,
 		Impact:        opts.Impact,
@@ -427,7 +427,7 @@ func BuildDestructibleKit(m *cad.PolyMesh, opts DestructKitOptions) (*DestructKi
 	}
 
 	chunks := make([]DestructChunkRecord, 0, len(fres.Shards))
-	nodePositions := make([]cad.Vec3, 0, len(fres.Shards))
+	nodePositions := make([]cadcore.Vec3, 0, len(fres.Shards))
 	allWatertight := true
 
 	for i, sh := range fres.Shards {
@@ -528,12 +528,12 @@ func BuildDestructibleKit(m *cad.PolyMesh, opts DestructKitOptions) (*DestructKi
 	}, nil
 }
 
-func buildIntactDestructScene(name string, m *cad.PolyMesh, outerMat scenemodel.Material, uvOrigin cad.Vec3, uvScale float64) *scene.Scene {
+func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemodel.Material, uvOrigin cadcore.Vec3, uvScale float64) *scene.Scene {
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode("intact")
 	_ = root.AddChild(n)
 
-	parts := triangulateWithPlanarUVs(m, cad.Vec3{}, uvOrigin, uvScale, DestructOuterMaterialName)
+	parts := triangulateWithPlanarUVs(m, cadcore.Vec3{}, uvOrigin, uvScale, DestructOuterMaterialName)
 	const outerMatID uint32 = 1
 
 	d := &scenemodel.Drawable{
@@ -572,11 +572,11 @@ func buildIntactDestructScene(name string, m *cad.PolyMesh, outerMat scenemodel.
 
 func buildFracturedDestructScene(
 	name string,
-	shards []cad.FractureShard,
+	shards []cadcore.FractureShard,
 	chunks []DestructChunkRecord,
-	nodePositions []cad.Vec3,
+	nodePositions []cadcore.Vec3,
 	outerMat, innerMat scenemodel.Material,
-	uvOrigin cad.Vec3,
+	uvOrigin cadcore.Vec3,
 	uvScale float64,
 ) *scene.Scene {
 	root := scene3d.NewNode("main")
@@ -658,27 +658,27 @@ func buildFracturedDestructScene(
 
 // triangulateWithPlanarUVs triangulates m and assigns deterministic planar-projected UVs
 // to every vertex based on its rest-pose world position and surface normal.
-func triangulateWithPlanarUVs(m *cad.PolyMesh, worldOffset, uvOrigin cad.Vec3, uvScale float64, defaultMat string) []cad.TriangulatedPart {
+func triangulateWithPlanarUVs(m *cadcore.PolyMesh, worldOffset, uvOrigin cadcore.Vec3, uvScale float64, defaultMat string) []cadcore.TriangulatedPart {
 	parts := m.Triangulate(defaultMat)
 	for pi := range parts {
 		mesh := &parts[pi].Mesh
 		uvs := make([]math3d.Vec2, len(mesh.Positions))
 		for i, p := range mesh.Positions {
-			pWorld := cad.Vec3{
+			pWorld := cadcore.Vec3{
 				X: float64(p.X) + worldOffset.X,
 				Y: float64(p.Y) + worldOffset.Y,
 				Z: float64(p.Z) + worldOffset.Z,
 			}
-			var n cad.Vec3
+			var n cadcore.Vec3
 			if i < len(mesh.Normals) {
-				n = cad.Vec3{
+				n = cadcore.Vec3{
 					X: float64(mesh.Normals[i].X),
 					Y: float64(mesh.Normals[i].Y),
 					Z: float64(mesh.Normals[i].Z),
 				}
 			}
 			if n.LenSq() < 1e-12 {
-				n = cad.Vec3{Y: 1}
+				n = cadcore.Vec3{Y: 1}
 			} else {
 				n = n.Norm()
 			}
@@ -694,10 +694,10 @@ func triangulateWithPlanarUVs(m *cad.PolyMesh, worldOffset, uvOrigin cad.Vec3, u
 	return parts
 }
 
-func planarUVBasis(n cad.Vec3) (cad.Vec3, cad.Vec3) {
-	ref := cad.Vec3{X: 1, Y: 0, Z: 0}
+func planarUVBasis(n cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
+	ref := cadcore.Vec3{X: 1, Y: 0, Z: 0}
 	if math.Abs(n.X) > 0.9 {
-		ref = cad.Vec3{X: 0, Y: 1, Z: 0}
+		ref = cadcore.Vec3{X: 0, Y: 1, Z: 0}
 	}
 	u := ref.Cross(n).Norm()
 	v := n.Cross(u).Norm()
@@ -706,7 +706,7 @@ func planarUVBasis(n cad.Vec3) (cad.Vec3, cad.Vec3) {
 
 // computeBoxInertiaDiag computes the box-approximated principal moments of inertia
 // around the chunk's center of mass: I_x = (m/12)*(dy^2 + dz^2), etc.
-func computeBoxInertiaDiag(massKg float64, localBounds cad.BBox) [3]float64 {
+func computeBoxInertiaDiag(massKg float64, localBounds cadcore.BBox) [3]float64 {
 	sz := localBounds.Size()
 	dx := max(sz.X, 1e-6)
 	dy := max(sz.Y, 1e-6)
@@ -722,9 +722,9 @@ func computeBoxInertiaDiag(massKg float64, localBounds cad.BBox) [3]float64 {
 // computeDebrisVFXAnchor returns the world-space area-weighted centroid of a chunk's interior
 // cut faces so dust, splinter and spark VFX spawn directly on the fracture seam.
 // Falls back to com when the chunk has no interior cut faces (e.g. single-chunk mode).
-func computeDebrisVFXAnchor(sh *cad.PolyMesh, com cad.Vec3, innerMat string) cad.Vec3 {
+func computeDebrisVFXAnchor(sh *cadcore.PolyMesh, com cadcore.Vec3, innerMat string) cadcore.Vec3 {
 	var areaSum float64
-	var weighted cad.Vec3
+	var weighted cadcore.Vec3
 	for _, f := range sh.Faces {
 		if f.Material != innerMat || len(f.Verts) < 3 {
 			continue
@@ -748,10 +748,10 @@ func computeDebrisVFXAnchor(sh *cad.PolyMesh, com cad.Vec3, innerMat string) cad
 	return com.Add(weighted.Scale(1.0 / areaSum))
 }
 
-func destructPolyMeshCOM(m *cad.PolyMesh, fallback cad.Vec3) cad.Vec3 {
+func destructPolyMeshCOM(m *cadcore.PolyMesh, fallback cadcore.Vec3) cadcore.Vec3 {
 	ref := m.Bounds().Center()
 	var totalVol float64
-	var weighted cad.Vec3
+	var weighted cadcore.Vec3
 	for _, f := range m.Faces {
 		if len(f.Verts) < 3 {
 			continue
@@ -771,12 +771,12 @@ func destructPolyMeshCOM(m *cad.PolyMesh, fallback cad.Vec3) cad.Vec3 {
 	return ref.Add(weighted.Scale(1.0 / (4.0 * totalVol)))
 }
 
-func destructFallbackDir(idx int) cad.Vec3 {
+func destructFallbackDir(idx int) cadcore.Vec3 {
 	phi := math.Pi * (3 - math.Sqrt(5))
 	y := 1 - 2*float64((idx%17)+1)/18.0
 	r := math.Sqrt(max(0, 1-y*y))
 	theta := phi * float64(idx+1)
-	return cad.Vec3{X: math.Cos(theta) * r, Y: y, Z: math.Sin(theta) * r}.Norm()
+	return cadcore.Vec3{X: math.Cos(theta) * r, Y: y, Z: math.Sin(theta) * r}.Norm()
 }
 
 func destructSRGBToLinear(c color.RGBA) math3d.Vec4 {
@@ -795,7 +795,7 @@ func destructSRGBToLinear(c color.RGBA) math3d.Vec4 {
 	}
 }
 
-func vec3Arr6(v cad.Vec3) [3]float64 {
+func vec3Arr6(v cadcore.Vec3) [3]float64 {
 	return [3]float64{r6(v.X), r6(v.Y), r6(v.Z)}
 }
 

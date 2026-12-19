@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // Engines lists the engines Write writes files for, in order.
@@ -67,21 +66,21 @@ type SidecarJoint struct {
 // engineAxes maps glTF's right-handed Y-up metres into an engine's frame as its glTF importer does, as author's ragdoll export and interact do: mirror is the axis change, its own inverse, det its determinant and scale the units per metre.
 type engineAxes struct {
 	axes   string
-	mirror func(cad.Vec3) cad.Vec3
+	mirror func(cadcore.Vec3) cadcore.Vec3
 	det    float64
 	scale  float64
 }
 
 var engineFrames = map[string]engineAxes{
-	"": {axes: "glTF, right-handed Y up, metres", mirror: func(v cad.Vec3) cad.Vec3 { return v }, det: 1, scale: 1},
+	"": {axes: "glTF, right-handed Y up, metres", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return v }, det: 1, scale: 1},
 	// glTFast and UnityGLTF mirror X into Unity's left-handed space.
-	"unity": {axes: "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)", mirror: func(v cad.Vec3) cad.Vec3 { return cad.Vec3{X: -v.X, Y: v.Y, Z: v.Z} }, det: -1, scale: 1},
+	"unity": {axes: "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return cadcore.Vec3{X: -v.X, Y: v.Y, Z: v.Z} }, det: -1, scale: 1},
 	// Unreal's glTF importer swaps Y and Z into its left-handed Z-up space and imports metres as centimetres.
-	"unreal": {axes: "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)", mirror: func(v cad.Vec3) cad.Vec3 { return cad.Vec3{X: v.X, Y: v.Z, Z: v.Y} }, det: -1, scale: 100},
-	"godot":  {axes: "Godot, right-handed Y up, metres, as glTF", mirror: func(v cad.Vec3) cad.Vec3 { return v }, det: 1, scale: 1},
+	"unreal": {axes: "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return cadcore.Vec3{X: v.X, Y: v.Z, Z: v.Y} }, det: -1, scale: 100},
+	"godot":  {axes: "Godot, right-handed Y up, metres, as glTF", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return v }, det: 1, scale: 1},
 }
 
-func vec(a [3]float64) cad.Vec3 { return cad.Vec3{X: a[0], Y: a[1], Z: a[2]} }
+func vec(a [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: a[0], Y: a[1], Z: a[2]} }
 
 func (e engineAxes) point(a [3]float64) [3]float64 { return r6v(e.mirror(vec(a)).Scale(e.scale)) }
 
@@ -89,7 +88,7 @@ func (e engineAxes) point(a [3]float64) [3]float64 { return r6v(e.mirror(vec(a))
 func (e engineAxes) axis(a [3]float64) [3]float64 { return r6v(e.mirror(vec(a)).Scale(e.det)) }
 
 func (e engineAxes) quat(q [4]float64) [4]float64 {
-	v := e.mirror(cad.Vec3{X: q[0], Y: q[1], Z: q[2]}).Scale(e.det)
+	v := e.mirror(cadcore.Vec3{X: q[0], Y: q[1], Z: q[2]}).Scale(e.det)
 	return [4]float64{r9(v.X), r9(v.Y), r9(v.Z), r9(q[3])}
 }
 
@@ -200,7 +199,7 @@ func godotNodeName(s string) string {
 }
 
 // godotTransform writes rotation r and origin t as a Transform3D: the basis rows, then the origin.
-func godotTransform(r [3][3]float64, t cad.Vec3) string {
+func godotTransform(r [3][3]float64, t cadcore.Vec3) string {
 	v := []float64{r[0][0], r[0][1], r[0][2], r[1][0], r[1][1], r[1][2], r[2][0], r[2][1], r[2][2], t.X, t.Y, t.Z}
 	s := make([]string, len(v))
 	for i, x := range v {

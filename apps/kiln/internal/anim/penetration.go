@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -154,9 +154,9 @@ func newPenRig(doc *gltf.Document, bm *anim3d.BoneMap, margin float64) (*penRig,
 		if j < 0 || len(skin[j]) < 4 {
 			continue
 		}
-		pts := make([]cad.Vec3, len(skin[j]))
+		pts := make([]cadcore.Vec3, len(skin[j]))
 		for i, p := range skin[j] {
-			pts[i] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			pts[i] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		s, err := collision.FitPoints(pts, collision.Capsule)
 		if err != nil {
@@ -250,7 +250,7 @@ func newPenRig(doc *gltf.Document, bm *anim3d.BoneMap, margin float64) (*penRig,
 	return r, nil
 }
 
-func vec32(v cad.Vec3) math3d.Vec3 {
+func vec32(v cadcore.Vec3) math3d.Vec3 {
 	return math3d.Vec3{X: float32(v.X), Y: float32(v.Y), Z: float32(v.Z)}
 }
 

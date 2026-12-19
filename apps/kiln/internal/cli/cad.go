@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -59,8 +60,8 @@ type cadResult struct {
 	Bounds        *scene.Box                    `json:"bounds,omitempty"`
 	Parts         []cadPartSummary              `json:"parts,omitempty"`
 	Topology      map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	Contacts      []cad.PartContact             `json:"contacts,omitempty"`
-	Craftsmanship *cad.CraftsmanshipReport      `json:"craftsmanship,omitempty"`
+	Contacts      []cadcore.PartContact         `json:"contacts,omitempty"`
+	Craftsmanship *cadcore.CraftsmanshipReport  `json:"craftsmanship,omitempty"`
 	Collision     *collisionReport              `json:"collision,omitempty"`
 }
 
@@ -127,7 +128,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inPath,
 		}
 
-		parsed, diags := cad.Parse(inPath, raw)
+		parsed, diags := cadcore.Parse(inPath, raw)
 		if len(diags) == 0 {
 			diags = cadOverrides{values: *params}.apply(parsed, inPath)
 		}
@@ -309,8 +310,8 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		diag.Sort(doc.Diagnostics)
 
 		if asJSON || critique {
-			craftOpts := cad.CraftsmanshipOptions{Units: asm.Units}
-			craft := cad.AnalyzeCraftsmanship(asm, craftOpts)
+			craftOpts := cadcore.CraftsmanshipOptions{Units: asm.Units}
+			craft := cadcompile.AnalyzeCraftsmanship(asm, craftOpts)
 			for i := range craft.Contacts {
 				craft.Contacts[i].Clearance = sig6(craft.Contacts[i].Clearance)
 			}
@@ -322,7 +323,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Contacts = craft.Contacts
 			doc.Craftsmanship = craft
 			if critique {
-				doc.Diagnostics = append(doc.Diagnostics, cad.CritiqueDiagnostics(inPath, craft, craftOpts)...)
+				doc.Diagnostics = append(doc.Diagnostics, cadcore.CritiqueDiagnostics(inPath, craft, craftOpts)...)
 				diag.Sort(doc.Diagnostics)
 			}
 		}
@@ -399,13 +400,13 @@ func unwrapCADUVs(sc *scene.Scene) error {
 
 // buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene
 // with one Drawable per part and deterministic MeshID/MaterialID numbering.
-func buildCADScene(asm *cad.CompiledAssembly) *scene.Scene {
+func buildCADScene(asm *cadcompile.CompiledAssembly) *scene.Scene {
 	sc, _, _ := buildCADSceneNamed(asm)
 	return sc
 }
 
 // buildCADSceneNamed is buildCADScene that also returns the CAD material names by MaterialID and the curved surfaces under each part's triangles.
-func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]string, map[*scenemodel.Drawable]scene.DrawableSurfaces) {
+func buildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*scene.Scene, map[uint32]string, map[*scenemodel.Drawable]scene.DrawableSurfaces) {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -436,7 +437,7 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 		for _, tp := range tris {
 			mName := tp.Material
 			if mName == "" {
-				mName = cad.DefaultMaterialName
+				mName = cadcompile.DefaultMaterialName
 			}
 			mid, ok := matIDByName[mName]
 			if !ok {
@@ -445,7 +446,7 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 				matNames = append(matNames, mName)
 				if cm, exists := asm.MaterialMap[mName]; exists {
 					matByName[mName] = cm.Material
-				} else if cm, exists := asm.MaterialMap[cad.DefaultMaterialName]; exists {
+				} else if cm, exists := asm.MaterialMap[cadcompile.DefaultMaterialName]; exists {
 					matByName[mName] = cm.Material
 				}
 			}
@@ -469,9 +470,9 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 }
 
 // cadDrawableSurfaces lists the distinct curved surfaces of one part's triangulated material groups and which one each triangle lies on. Every CAD part gets an entry, so that STEP export takes its provenance, even of no curved surface, over recognising features on its facets.
-func cadDrawableSurfaces(tris []cad.TriangulatedPart) scene.DrawableSurfaces {
+func cadDrawableSurfaces(tris []cadcore.TriangulatedPart) scene.DrawableSurfaces {
 	var ds scene.DrawableSurfaces
-	index := map[*cad.Surface]int32{}
+	index := map[*cadcore.Surface]int32{}
 	for _, tp := range tris {
 		var ids []int32
 		if tp.Surfaces != nil {
@@ -496,19 +497,19 @@ func cadDrawableSurfaces(tris []cad.TriangulatedPart) scene.DrawableSurfaces {
 }
 
 // sceneSurface converts a CAD surface to the scene's.
-func sceneSurface(s *cad.Surface) scene.Surface {
-	kind := map[cad.SurfaceKind]scene.SurfaceKind{
-		cad.SurfaceCylinder: scene.SurfaceCylinder,
-		cad.SurfaceCone:     scene.SurfaceCone,
-		cad.SurfaceSphere:   scene.SurfaceSphere,
-		cad.SurfaceTorus:    scene.SurfaceTorus,
+func sceneSurface(s *cadcore.Surface) scene.Surface {
+	kind := map[cadcore.SurfaceKind]scene.SurfaceKind{
+		cadcore.SurfaceCylinder: scene.SurfaceCylinder,
+		cadcore.SurfaceCone:     scene.SurfaceCone,
+		cadcore.SurfaceSphere:   scene.SurfaceSphere,
+		cadcore.SurfaceTorus:    scene.SurfaceTorus,
 	}[s.Kind]
-	v := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
+	v := func(p cadcore.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
 	return scene.Surface{Kind: kind, Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope}
 }
 
 // cadExportLeakDiagnostic reports a part that compiled watertight but is not once exported, with topo the exported mesh's topology.
-func cadExportLeakDiagnostic(inPath string, p cad.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
+func cadExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
 	t, ok := topo[p.Name]
 	if !ok || t.Watertight || !p.Topology.Watertight {
 		return diag.Diagnostic{}, false
@@ -528,6 +529,6 @@ func cadExportLeakDiagnostic(inPath string, p cad.CompiledPart, topo map[string]
 }
 
 // compileCAD compiles doc, reading the files of its mesh parts with scene's model loader.
-func compileCAD(doc *cad.Doc) (*cad.CompiledAssembly, []diag.Diagnostic) {
-	return cad.CompileWith(doc, cad.CompileOptions{LoadMesh: scene.LoadMeshTriangles})
+func compileCAD(doc *cadcore.Doc) (*cadcompile.CompiledAssembly, []diag.Diagnostic) {
+	return cadcompile.CompileWith(doc, cadcompile.CompileOptions{LoadMesh: scene.LoadMeshTriangles})
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // Extension is the glTF extension physprop writes. Colliders name their node's mesh as geometry, so KHR_implicit_shapes is not needed. The extension follows the KHR_physics_rigid_bodies draft (https://github.com/KhronosGroup/glTF/pull/2424) and is listed in extensionsUsed only, so loaders without it still open the model.
@@ -220,7 +220,7 @@ func mulWorld(a, b world) world {
 }
 
 func frameWorld(pivot, axis [3]float64) world {
-	r := jointFrame(cad.Vec3{X: axis[0], Y: axis[1], Z: axis[2]})
+	r := jointFrame(cadcore.Vec3{X: axis[0], Y: axis[1], Z: axis[2]})
 	return world{r[0][0], r[1][0], r[2][0], 0, r[0][1], r[1][1], r[2][1], 0, r[0][2], r[1][2], r[2][2], 0, pivot[0], pivot[1], pivot[2], 1}
 }
 

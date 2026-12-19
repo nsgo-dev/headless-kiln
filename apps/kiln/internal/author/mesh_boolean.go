@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -194,27 +195,27 @@ func booleanSRGBToLinear(c uint8) float32 {
 // uvSourceTri records one original input triangle's world-space geometry and UVs
 // for barycentric UV preservation across boolean clipping.
 type uvSourceTri struct {
-	p      [3]cad.Vec3
+	p      [3]cadcore.Vec3
 	uv     [3]math3d.Vec2
-	normal cad.Vec3
+	normal cadcore.Vec3
 }
 
 type uvSourceIndex struct {
 	tris []uvSourceTri
-	bvh  *cad.TriBVH
+	bvh  *cadcore.TriBVH
 }
 
 func buildUVSourceIndex(tris []uvSourceTri) *uvSourceIndex {
 	if len(tris) == 0 {
 		return nil
 	}
-	btris := make([]cad.BVHTri, len(tris))
+	btris := make([]cadcore.BVHTri, len(tris))
 	for i, t := range tris {
-		bb := cad.EmptyBBox()
+		bb := cadcore.EmptyBBox()
 		bb.Expand(t.p[0])
 		bb.Expand(t.p[1])
 		bb.Expand(t.p[2])
-		btris[i] = cad.BVHTri{
+		btris[i] = cadcore.BVHTri{
 			V:      t.p,
 			Normal: t.normal,
 			Bounds: bb,
@@ -223,11 +224,11 @@ func buildUVSourceIndex(tris []uvSourceTri) *uvSourceIndex {
 	}
 	return &uvSourceIndex{
 		tris: tris,
-		bvh:  cad.NewTriBVH(btris),
+		bvh:  cadcore.NewTriBVH(btris),
 	}
 }
 
-func (idx *uvSourceIndex) project(p, faceNormal cad.Vec3, eps float64) (math3d.Vec2, bool) {
+func (idx *uvSourceIndex) project(p, faceNormal cadcore.Vec3, eps float64) (math3d.Vec2, bool) {
 	if idx == nil || idx.bvh == nil {
 		return math3d.Vec2{}, false
 	}
@@ -250,7 +251,7 @@ func (idx *uvSourceIndex) project(p, faceNormal cad.Vec3, eps float64) (math3d.V
 	return bestUV, bestFound
 }
 
-func barycentricUVOnTri(p, a, b, c cad.Vec3, uvA, uvB, uvC math3d.Vec2) (math3d.Vec2, float64, bool) {
+func barycentricUVOnTri(p, a, b, c cadcore.Vec3, uvA, uvB, uvC math3d.Vec2) (math3d.Vec2, float64, bool) {
 	v0 := b.Sub(a)
 	v1 := c.Sub(a)
 	v2 := p.Sub(a)
@@ -280,7 +281,7 @@ func barycentricUVOnTri(p, a, b, c cad.Vec3, uvA, uvB, uvC math3d.Vec2) (math3d.
 }
 
 type extractedMesh struct {
-	poly      *cad.PolyMesh
+	poly      *cadcore.PolyMesh
 	materials map[string]scenemodel.Material
 	uvTris    []uvSourceTri
 	verts     int
@@ -320,7 +321,7 @@ func extractBooleanInput(sc *scene.Scene, tag string, repair bool) (*extractedMe
 				if p.MaterialID > 0 {
 					matName = fmt.Sprintf("%s_mat_%d", tag, p.MaterialID)
 				} else {
-					matName = cad.DefaultMaterialName
+					matName = cadcompile.DefaultMaterialName
 				}
 			}
 			if _, ok := mats[matName]; !ok {
@@ -353,13 +354,13 @@ func extractBooleanInput(sc *scene.Scene, tag string, repair bool) (*extractedMe
 				rawTris = append(rawTris, [3]int32{v0, v1, v2})
 				rawMats = append(rawMats, matName)
 				if hasUV {
-					p0 := cad.Vec3{X: rawVerts[v0][0], Y: rawVerts[v0][1], Z: rawVerts[v0][2]}
-					p1 := cad.Vec3{X: rawVerts[v1][0], Y: rawVerts[v1][1], Z: rawVerts[v1][2]}
-					p2 := cad.Vec3{X: rawVerts[v2][0], Y: rawVerts[v2][1], Z: rawVerts[v2][2]}
+					p0 := cadcore.Vec3{X: rawVerts[v0][0], Y: rawVerts[v0][1], Z: rawVerts[v0][2]}
+					p1 := cadcore.Vec3{X: rawVerts[v1][0], Y: rawVerts[v1][1], Z: rawVerts[v1][2]}
+					p2 := cadcore.Vec3{X: rawVerts[v2][0], Y: rawVerts[v2][1], Z: rawVerts[v2][2]}
 					n := p1.Sub(p0).Cross(p2.Sub(p0)).Norm()
 					if n.LenSq() > 0 {
 						uvTris = append(uvTris, uvSourceTri{
-							p:      [3]cad.Vec3{p0, p1, p2},
+							p:      [3]cadcore.Vec3{p0, p1, p2},
 							uv:     [3]math3d.Vec2{m.UVs[i0], m.UVs[i1], m.UVs[i2]},
 							normal: n,
 						})
@@ -405,7 +406,7 @@ func extractBooleanInput(sc *scene.Scene, tag string, repair bool) (*extractedMe
 				if int(t.Src) >= 0 && int(t.Src) < len(rawMats) {
 					repMats[i] = rawMats[t.Src]
 				} else {
-					repMats[i] = cad.DefaultMaterialName
+					repMats[i] = cadcompile.DefaultMaterialName
 				}
 			}
 			poly = buildTaggedPolyMesh(res.Verts, repTris, repMats, tag)
@@ -426,10 +427,10 @@ func extractBooleanInput(sc *scene.Scene, tag string, repair bool) (*extractedMe
 	}, nil
 }
 
-func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag string) *cad.PolyMesh {
-	m := cad.NewPolyMesh()
+func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag string) *cadcore.PolyMesh {
+	m := cadcore.NewPolyMesh()
 	for _, v := range verts {
-		m.AddVert(cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
 	for i, t := range tris {
 		if t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
@@ -473,15 +474,15 @@ func ApplyMeshBoolean(base, cutter *scene.Scene, opts MeshBooleanOptions) (*scen
 	}
 
 	// Apply cutter TRS placement (scale -> rotate -> translate).
-	cutterMat := cad.Mat4Translate(cad.Vec3{X: opts.Offset[0], Y: opts.Offset[1], Z: opts.Offset[2]}).
-		Mul(cad.Mat4RotateEuler(cad.Vec3{
+	cutterMat := cadcore.Mat4Translate(cadcore.Vec3{X: opts.Offset[0], Y: opts.Offset[1], Z: opts.Offset[2]}).
+		Mul(cadcore.Mat4RotateEuler(cadcore.Vec3{
 			X: opts.RotDeg[0] * math.Pi / 180.0,
 			Y: opts.RotDeg[1] * math.Pi / 180.0,
 			Z: opts.RotDeg[2] * math.Pi / 180.0,
 		})).
-		Mul(cad.Mat4Scale(cad.Vec3{X: opts.Scale[0], Y: opts.Scale[1], Z: opts.Scale[2]}))
+		Mul(cadcore.Mat4Scale(cadcore.Vec3{X: opts.Scale[0], Y: opts.Scale[1], Z: opts.Scale[2]}))
 
-	if cutterMat != cad.Mat4Identity() {
+	if cutterMat != cadcore.Mat4Identity() {
 		cutterExt.poly.Transform(cutterMat)
 		flip := cutterMat.Det3() < 0
 		for i := range cutterExt.uvTris {
@@ -551,17 +552,17 @@ func ApplyMeshBoolean(base, cutter *scene.Scene, opts MeshBooleanOptions) (*scen
 		}
 	}
 
-	var cadOp cad.BooleanOp
+	var cadOp cadcore.BooleanOp
 	switch opts.Op {
 	case MeshBooleanDifference:
-		cadOp = cad.BoolSubtract
+		cadOp = cadcore.BoolSubtract
 	case MeshBooleanUnion:
-		cadOp = cad.BoolUnion
+		cadOp = cadcore.BoolUnion
 	case MeshBooleanIntersect:
-		cadOp = cad.BoolIntersect
+		cadOp = cadcore.BoolIntersect
 	}
 
-	resPoly, err := cad.Boolean(baseExt.poly, cutterExt.poly, cadOp)
+	resPoly, err := cadcore.Boolean(baseExt.poly, cutterExt.poly, cadOp)
 	if err != nil {
 		return nil, MeshBooleanReport{}, err
 	}
@@ -610,7 +611,7 @@ func roundSig6(v float64) float64 {
 
 func buildBooleanResultScene(
 	name string,
-	m *cad.PolyMesh,
+	m *cadcore.PolyMesh,
 	matTable map[string]scenemodel.Material,
 	baseUV, cutterUV *uvSourceIndex,
 	opts MeshBooleanOptions,
@@ -621,33 +622,33 @@ func buildBooleanResultScene(
 	}
 
 	// Precompute area-weighted face normals, unit normals, and adjacency.
-	faceNormArea := make([]cad.Vec3, nFaces)
-	faceUnitNorm := make([]cad.Vec3, nFaces)
+	faceNormArea := make([]cadcore.Vec3, nFaces)
+	faceUnitNorm := make([]cadcore.Vec3, nFaces)
 	vertFaces := make([][]int, len(m.Verts))
-	edgeFaces := make(map[cad.EdgeKey][]int, nFaces*3)
+	edgeFaces := make(map[cadcore.EdgeKey][]int, nFaces*3)
 
 	for fi, f := range m.Faces {
 		fn := polyFaceNormalArea(m, f.Verts)
 		faceNormArea[fi] = fn
 		un := fn.Norm()
 		if un.LenSq() == 0 {
-			un = cad.Vec3{Y: 1}
+			un = cadcore.Vec3{Y: 1}
 		}
 		faceUnitNorm[fi] = un
 		n := len(f.Verts)
 		for i := range n {
 			vi := f.Verts[i]
 			vertFaces[vi] = append(vertFaces[vi], fi)
-			ek := cad.MakeEdgeKey(vi, f.Verts[(i+1)%n])
+			ek := cadcore.MakeEdgeKey(vi, f.Verts[(i+1)%n])
 			edgeFaces[ek] = append(edgeFaces[ek], fi)
 		}
 	}
 
 	// Compute corner normals: when RecalcNormals is enabled, smooth across non-sharp edges
 	// whose dihedral angle is <= HardAngleDeg; otherwise use flat outward face normals.
-	cornerNormal := make([]map[int]cad.Vec3, nFaces)
+	cornerNormal := make([]map[int]cadcore.Vec3, nFaces)
 	for fi := range m.Faces {
-		cornerNormal[fi] = make(map[int]cad.Vec3, len(m.Faces[fi].Verts))
+		cornerNormal[fi] = make(map[int]cadcore.Vec3, len(m.Faces[fi].Verts))
 	}
 
 	if opts.RecalcNormals {
@@ -678,7 +679,7 @@ func buildBooleanResultScene(
 							if m.IsEdgeSharp(vi, nb) {
 								continue
 							}
-							for _, adjF := range edgeFaces[cad.MakeEdgeKey(vi, nb)] {
+							for _, adjF := range edgeFaces[cadcore.MakeEdgeKey(vi, nb)] {
 								if visited[adjF] {
 									continue
 								}
@@ -692,7 +693,7 @@ func buildBooleanResultScene(
 						}
 					}
 				}
-				var sum cad.Vec3
+				var sum cadcore.Vec3
 				for _, gf := range group {
 					sum = sum.Add(faceNormArea[gf])
 				}
@@ -723,7 +724,7 @@ func buildBooleanResultScene(
 		u, v       int32
 		hasUV      bool
 	}
-	makeKey := func(vi int, n cad.Vec3, uv math3d.Vec2, hasUV bool) boolCornerKey {
+	makeKey := func(vi int, n cadcore.Vec3, uv math3d.Vec2, hasUV bool) boolCornerKey {
 		k := boolCornerKey{
 			vi:    vi,
 			nx:    int32(math.Round(n.X * 1e4)),
@@ -754,7 +755,7 @@ func buildBooleanResultScene(
 	for fi, f := range m.Faces {
 		matName := f.Material
 		if matName == "" {
-			matName = cad.DefaultMaterialName
+			matName = cadcompile.DefaultMaterialName
 		}
 		b := byMat[matName]
 		if b == nil {
@@ -910,7 +911,7 @@ func buildBooleanResultScene(
 
 // triplanarUV projects world-space point p onto the dominant cardinal plane of face normal n
 // with right-handed UV orientation and uniform world-scale tiling (uvScale UV units per metre).
-func triplanarUV(p, n cad.Vec3, uvScale float64) math3d.Vec2 {
+func triplanarUV(p, n cadcore.Vec3, uvScale float64) math3d.Vec2 {
 	ax, ay, az := math.Abs(n.X), math.Abs(n.Y), math.Abs(n.Z)
 	var u, v float64
 	switch {
@@ -941,10 +942,10 @@ func generateGLTFAwareTangents(m *render3d.Mesh) error {
 	return scene.MikkTSpaceTangents(m)
 }
 
-func polyFaceNormalArea(m *cad.PolyMesh, verts []int) cad.Vec3 {
+func polyFaceNormalArea(m *cadcore.PolyMesh, verts []int) cadcore.Vec3 {
 	n := len(verts)
 	if n < 3 {
-		return cad.Vec3{}
+		return cadcore.Vec3{}
 	}
 	if n == 3 {
 		p0, p1, p2 := m.Verts[verts[0]], m.Verts[verts[1]], m.Verts[verts[2]]
@@ -958,10 +959,10 @@ func polyFaceNormalArea(m *cad.PolyMesh, verts []int) cad.Vec3 {
 		ny += (c.Z - nxp.Z) * (c.X + nxp.X)
 		nz += (c.X - nxp.X) * (c.Y + nxp.Y)
 	}
-	return cad.Vec3{X: nx, Y: ny, Z: nz}
+	return cadcore.Vec3{X: nx, Y: ny, Z: nz}
 }
 
-func triangulatePolyFace(m *cad.PolyMesh, verts []int) [][3]int {
+func triangulatePolyFace(m *cadcore.PolyMesh, verts []int) [][3]int {
 	n := len(verts)
 	if n < 3 {
 		return nil
@@ -989,27 +990,27 @@ func triangulatePolyFace(m *cad.PolyMesh, verts []int) [][3]int {
 	// Project polygon onto best 2D plane perpendicular to face normal and ear-clip.
 	fn := polyFaceNormalArea(m, verts)
 	ax, ay, az := math.Abs(fn.X), math.Abs(fn.Y), math.Abs(fn.Z)
-	pts2 := make([]cad.Vec2, n)
+	pts2 := make([]cadcore.Vec2, n)
 	for i, vi := range verts {
 		p := m.Verts[vi]
 		switch {
 		case ax >= ay && ax >= az:
 			if fn.X >= 0 {
-				pts2[i] = cad.Vec2{X: p.Y, Y: p.Z}
+				pts2[i] = cadcore.Vec2{X: p.Y, Y: p.Z}
 			} else {
-				pts2[i] = cad.Vec2{X: p.Z, Y: p.Y}
+				pts2[i] = cadcore.Vec2{X: p.Z, Y: p.Y}
 			}
 		case ay >= ax && ay >= az:
 			if fn.Y >= 0 {
-				pts2[i] = cad.Vec2{X: p.Z, Y: p.X}
+				pts2[i] = cadcore.Vec2{X: p.Z, Y: p.X}
 			} else {
-				pts2[i] = cad.Vec2{X: p.X, Y: p.Z}
+				pts2[i] = cadcore.Vec2{X: p.X, Y: p.Z}
 			}
 		default:
 			if fn.Z >= 0 {
-				pts2[i] = cad.Vec2{X: p.X, Y: p.Y}
+				pts2[i] = cadcore.Vec2{X: p.X, Y: p.Y}
 			} else {
-				pts2[i] = cad.Vec2{X: p.Y, Y: p.X}
+				pts2[i] = cadcore.Vec2{X: p.Y, Y: p.X}
 			}
 		}
 	}
@@ -1028,7 +1029,7 @@ func triangulatePolyFace(m *cad.PolyMesh, verts []int) [][3]int {
 	return out
 }
 
-func earClip2DBoolean(pts []cad.Vec2) [][3]int {
+func earClip2DBoolean(pts []cadcore.Vec2) [][3]int {
 	n := len(pts)
 	if n < 3 {
 		return nil
@@ -1051,7 +1052,7 @@ func earClip2DBoolean(pts []cad.Vec2) [][3]int {
 		reversed = true
 	}
 
-	pointInTri := func(p, a, b, c cad.Vec2) bool {
+	pointInTri := func(p, a, b, c cadcore.Vec2) bool {
 		const eps = 1e-12
 		c1 := b.Sub(a).Cross(p.Sub(a))
 		c2 := c.Sub(b).Cross(p.Sub(b))

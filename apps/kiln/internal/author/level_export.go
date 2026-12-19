@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -362,20 +362,20 @@ func fnum(v float64) string { return strconv.FormatFloat(num(v), 'g', -1, 64) }
 
 // mapPoint maps a position into the engine's axes and units, unrounded.
 func (e ragdollEngine) mapPoint(v [3]float64) [3]float64 {
-	m := e.mirror(cad.Vec3{X: v[0], Y: v[1], Z: v[2]}).Scale(e.scale)
+	m := e.mirror(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]}).Scale(e.scale)
 	return [3]float64{m.X, m.Y, m.Z}
 }
 
 // mapQuat maps a rotation into the engine's axes, unrounded: the axis turns as a pseudovector, so the angle keeps its sign.
 func (e ragdollEngine) mapQuat(q [4]float64) [4]float64 {
-	m := e.mirror(cad.Vec3{X: q[0], Y: q[1], Z: q[2]}).Scale(e.det)
+	m := e.mirror(cadcore.Vec3{X: q[0], Y: q[1], Z: q[2]}).Scale(e.det)
 	return [4]float64{m.X, m.Y, m.Z, q[3]}
 }
 
 // mapScale maps a scale into the engine's axes: the axes it scales along change places, and a mirrored axis still scales by the same factor.
 func (e ragdollEngine) mapScale(s [3]float64) [3]float64 {
-	m := e.mirror(cad.Vec3{X: s[0], Y: s[1], Z: s[2]})
-	sign := e.mirror(cad.Vec3{X: 1, Y: 1, Z: 1})
+	m := e.mirror(cadcore.Vec3{X: s[0], Y: s[1], Z: s[2]})
+	sign := e.mirror(cadcore.Vec3{X: 1, Y: 1, Z: 1})
 	return [3]float64{m.X * sign.X, m.Y * sign.Y, m.Z * sign.Z}
 }
 

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 )
 
@@ -232,8 +232,8 @@ func (o *ortho) addCylinders(cyls []features.Cylinder, f func(float64) string, h
 	var groups []group
 	var xs, ys []float64
 	for _, c := range cyls {
-		a := cad.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}
-		center := o.b.project(cad.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]})
+		a := cadcore.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}
+		center := o.b.project(cadcore.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]})
 		if math.Abs(a.Dot(o.b.toward)) < 0.9999 {
 			if math.Abs(a.Dot(o.b.toward)) < 1e-4 {
 				o.axes = append(o.axes, c)
@@ -397,8 +397,8 @@ func (w *svgWriter) annotations(o *ortho, scale float64) {
 		}
 	}
 	for _, c := range o.axes {
-		a := cad.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}
-		ctr := cad.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]}
+		a := cadcore.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}
+		ctr := cadcore.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]}
 		half := a.Scale(c.Depth / 2)
 		x1, y1 := o.sheet(o.b.project(ctr.Sub(half)), scale)
 		x2, y2 := o.sheet(o.b.project(ctr.Add(half)), scale)

@@ -17,18 +17,17 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // destructWall is a 2 m wide, 2 m tall, 0.2 m thick concrete slab standing on y = 0.
-func destructWall(t *testing.T) *cad.PolyMesh {
+func destructWall(t *testing.T) *cadcore.PolyMesh {
 	t.Helper()
-	m, err := cad.Box(2, 2, 0.2)
+	m, err := cadcore.Box(2, 2, 0.2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Translate(cad.Vec3{Y: 1})
+	m.Translate(cadcore.Vec3{Y: 1})
 	return m
 }
 

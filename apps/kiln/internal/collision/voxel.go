@@ -1,10 +1,9 @@
 package collision
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // Column jitters keep scanlines off the mesh's edges and vertices, which are often on round coordinates, so a ray never crosses a shared edge twice or slips between two triangles.
@@ -15,7 +14,7 @@ const (
 
 // grid is a solid voxelization: voxel (i, j, k) has its centre at min + (i+0.5, j+0.5+jitterY, k+0.5+jitterZ)*cell and is inside when the mesh winds around that point.
 type grid struct {
-	min  cad.Vec3
+	min  cadcore.Vec3
 	cell float64
 	n    [3]int
 	in   []bool
@@ -25,8 +24,8 @@ type grid struct {
 
 func (g *grid) idx(i, j, k int) int { return i + g.n[0]*(j+g.n[1]*k) }
 
-func (g *grid) centre(i, j, k int) cad.Vec3 {
-	return cad.Vec3{
+func (g *grid) centre(i, j, k int) cadcore.Vec3 {
+	return cadcore.Vec3{
 		X: g.min.X + (float64(i)+0.5)*g.cell,
 		Y: g.min.Y + (float64(j)+0.5+jitterY)*g.cell,
 		Z: g.min.Z + (float64(k)+0.5+jitterZ)*g.cell,
@@ -55,7 +54,7 @@ func (g *grid) count(lo, hi [3]int) int {
 func (g *grid) voxelVolume() float64 { return g.cell * g.cell * g.cell }
 
 // voxelize fills a grid of cubic voxels covering bb, res voxels along its longest side, with the solid that tris enclose. A voxel is inside when the triangles crossing its row on either side of its centre do not cancel, so meshes made of several overlapping closed parts fill their union, and a row through a hole in an open mesh stays empty instead of filling to the end.
-func voxelize(tris [][3]cad.Vec3, bb cad.BBox, res int) *grid {
+func voxelize(tris [][3]cadcore.Vec3, bb cadcore.BBox, res int) *grid {
 	ext := bb.Max.Sub(bb.Min)
 	longest := max(ext.X, ext.Y, ext.Z)
 	g := &grid{cell: longest / float64(res)}

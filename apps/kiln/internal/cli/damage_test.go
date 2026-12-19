@@ -3,18 +3,17 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 func TestDamageCLIWritesStagesAndSidecars(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "crate.glb")
 	out := filepath.Join(dir, "crate-damage")
-	box, err := cad.Box(1, 1, 1)
+	box, err := cadcore.Box(1, 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // Each primary cone sample has its own allowance. A glass hit consumes one visit and partitions the remainder among its children, bounding the whole tree rather than just its depth.
@@ -22,10 +22,10 @@ type sceneShader func(fpTri, float32, float32, sceneSample) (color.RGBA, float32
 
 // Tile workers share the immutable scene. Bounce counters are local to each ray.
 type glassScene struct {
-	faces    []cad.BVHTri
+	faces    []cadcore.BVHTri
 	indices  [][3]int
 	vertices []fpVertex
-	tree     *cad.TriBVH
+	tree     *cadcore.TriBVH
 	parts    []fpPartInfo
 	toWorld  math3d.Mat4
 	shade    sceneShader
@@ -52,7 +52,7 @@ func (s *glassScene) reserve(b *scenemodel.Built, anime bool) {
 		}
 	}
 	s.vertices = make([]fpVertex, 0, vertices)
-	s.faces = make([]cad.BVHTri, 0, faces)
+	s.faces = make([]cadcore.BVHTri, 0, faces)
 	s.indices = make([][3]int, 0, faces)
 }
 
@@ -78,7 +78,7 @@ func (s *glassScene) add(points []math3d.Vec3, verts []fpVertex, indices []uint3
 		if flip {
 			ids[1], ids[2] = ids[2], ids[1]
 		}
-		tri := cad.BVHTri{Bounds: cad.EmptyBBox(), Index: int(part)}
+		tri := cadcore.BVHTri{Bounds: cadcore.EmptyBBox(), Index: int(part)}
 		for j, k := range ids {
 			tri.V[j] = glassPoint(points[k])
 			tri.Bounds.Expand(tri.V[j])
@@ -96,7 +96,7 @@ func (s *glassScene) add(points []math3d.Vec3, verts []fpVertex, indices []uint3
 
 func (s *glassScene) prepare(parts []fpPartInfo, toWorld math3d.Mat4, shade sceneShader) {
 	s.parts, s.toWorld, s.shade = parts, toWorld, shade
-	s.tree = cad.NewTriBVH(s.faces)
+	s.tree = cadcore.NewTriBVH(s.faces)
 }
 
 func (s *glassScene) trace(origin, dir, fallback math3d.Vec3, source int32, remaining int) (math3d.Vec3, bool) {

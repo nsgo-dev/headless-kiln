@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -56,7 +56,7 @@ func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
 		if *gap < 0 || math.IsNaN(*gap) || math.IsInf(*gap, 0) {
 			return usagef("-gap must be finite and nonnegative")
 		}
-		var dir cad.Vec3
+		var dir cadcore.Vec3
 		if *axis != "auto" {
 			i := strings.Index("xyz", strings.TrimPrefix(*axis, "-"))
 			if i < 0 || len(strings.TrimPrefix(*axis, "-")) != 1 {
@@ -80,7 +80,7 @@ func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		data := sc.Data
-		if delta != (cad.Vec3{}) {
+		if delta != (cadcore.Vec3{}) {
 			data, err = sc.TranslateCloth(*id, math3d.Vec3{X: float32(delta.X), Y: float32(delta.Y), Z: float32(delta.Z)})
 			if err != nil {
 				return err
@@ -98,7 +98,7 @@ func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		if residual != (cad.Vec3{}) {
+		if residual != (cadcore.Vec3{}) {
 			return fmt.Errorf("cloth %q still overlaps after rebuilding, check transform limits and scene scale", *id)
 		}
 		before := restGrid(sc.Built.Cloths[*id])
@@ -126,25 +126,25 @@ func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
 
 // A rest grid is a parallelogram in world space, including under a scaled or mirrored parent.
 type restSheet struct {
-	corners [4]cad.Vec3
-	u, v, n cad.Vec3
+	corners [4]cadcore.Vec3
+	u, v, n cadcore.Vec3
 	radius  float64
 }
 
 func restGrid(c *scenemodel.Cloth) restSheet {
 	g := c.Grid
-	at := func(col, row int) cad.Vec3 {
+	at := func(col, row int) cadcore.Vec3 {
 		p := c.SoftWorld.Particles[g.Index(col, row)].Pos
-		return cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+		return cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 	}
-	s := restSheet{corners: [4]cad.Vec3{at(0, 0), at(g.Cols, 0), at(0, g.Rows), at(g.Cols, g.Rows)}, radius: float64(c.SoftWorld.Particles[g.Index(0, 0)].Radius)}
+	s := restSheet{corners: [4]cadcore.Vec3{at(0, 0), at(g.Cols, 0), at(0, g.Rows), at(g.Cols, g.Rows)}, radius: float64(c.SoftWorld.Particles[g.Index(0, 0)].Radius)}
 	s.u = s.corners[1].Sub(s.corners[0]).Norm()
 	s.v = s.corners[2].Sub(s.corners[0]).Norm()
 	s.n = s.u.Cross(s.v).Norm()
 	return s
 }
 
-func (s restSheet) project(axis cad.Vec3) (float64, float64) {
+func (s restSheet) project(axis cadcore.Vec3) (float64, float64) {
 	lo := s.corners[0].Dot(axis)
 	hi := lo
 	for _, p := range s.corners[1:] {
@@ -156,7 +156,7 @@ func (s restSheet) project(axis cad.Vec3) (float64, float64) {
 }
 
 type sheetSlab struct {
-	axis   cad.Vec3
+	axis   cadcore.Vec3
 	lo, hi float64
 }
 
@@ -166,7 +166,7 @@ func sheetSlabs(a, b restSheet, gap float64) []sheetSlab {
 		gap = a.radius + b.radius
 	}
 	var slabs []sheetSlab
-	for _, axis := range []cad.Vec3{a.n, b.n, a.u.Cross(b.u), a.u.Cross(b.v), a.v.Cross(b.u), a.v.Cross(b.v), a.n.Cross(a.u), a.n.Cross(a.v), b.n.Cross(b.u), b.n.Cross(b.v)} {
+	for _, axis := range []cadcore.Vec3{a.n, b.n, a.u.Cross(b.u), a.u.Cross(b.v), a.v.Cross(b.u), a.v.Cross(b.v), a.n.Cross(a.u), a.n.Cross(a.v), b.n.Cross(b.u), b.n.Cross(b.v)} {
 		if axis.LenSq() < 1e-16 {
 			continue
 		}
@@ -179,7 +179,7 @@ func sheetSlabs(a, b restSheet, gap float64) []sheetSlab {
 }
 
 // Each obstacle excludes one interval along a ray. Advance through their union so leaving one sheet never moves the grid into another.
-func sheetTravel(obstacles [][]sheetSlab, dir cad.Vec3) float64 {
+func sheetTravel(obstacles [][]sheetSlab, dir cadcore.Vec3) float64 {
 	var intervals [][2]float64
 	for _, slabs := range obstacles {
 		lo, hi := math.Inf(-1), math.Inf(1)
@@ -213,16 +213,16 @@ func sheetTravel(obstacles [][]sheetSlab, dir cad.Vec3) float64 {
 	return d
 }
 
-func separateSheets(sc *scene.Scene, id string, dir cad.Vec3, gap float64) (cad.Vec3, error) {
+func separateSheets(sc *scene.Scene, id string, dir cadcore.Vec3, gap float64) (cadcore.Vec3, error) {
 	c := sc.Built.Cloths[id]
 	if c == nil {
-		return cad.Vec3{}, fmt.Errorf("no cloth3d object %q", id)
+		return cadcore.Vec3{}, fmt.Errorf("no cloth3d object %q", id)
 	}
 	a := restGrid(c)
 	var obstacles [][]sheetSlab
-	var dirs []cad.Vec3
-	seen := map[cad.Vec3]bool{}
-	if dir != (cad.Vec3{}) {
+	var dirs []cadcore.Vec3
+	seen := map[cadcore.Vec3]bool{}
+	if dir != (cadcore.Vec3{}) {
 		dirs = append(dirs, dir)
 	}
 	for _, other := range sc.Built.ClothList {
@@ -231,10 +231,10 @@ func separateSheets(sc *scene.Scene, id string, dir cad.Vec3, gap float64) (cad.
 		}
 		slabs := sheetSlabs(a, restGrid(other), gap)
 		if len(slabs) == 0 {
-			return cad.Vec3{}, fmt.Errorf("degenerate rest grids %q and %q", id, other.Object)
+			return cadcore.Vec3{}, fmt.Errorf("degenerate rest grids %q and %q", id, other.Object)
 		}
 		obstacles = append(obstacles, slabs)
-		if dir != (cad.Vec3{}) {
+		if dir != (cadcore.Vec3{}) {
 			continue
 		}
 		overlapping := true
@@ -254,10 +254,10 @@ func separateSheets(sc *scene.Scene, id string, dir cad.Vec3, gap float64) (cad.
 		}
 	}
 	if len(dirs) == 0 {
-		return cad.Vec3{}, nil
+		return cadcore.Vec3{}, nil
 	}
 	best := math.Inf(1)
-	var delta cad.Vec3
+	var delta cadcore.Vec3
 	for _, axis := range dirs {
 		if dist := sheetTravel(obstacles, axis); dist < best {
 			best = dist
@@ -265,7 +265,7 @@ func separateSheets(sc *scene.Scene, id string, dir cad.Vec3, gap float64) (cad.
 		}
 	}
 	if math.IsInf(best, 0) || best > math.MaxFloat32 {
-		return cad.Vec3{}, fmt.Errorf("no finite separation for cloth %q", id)
+		return cadcore.Vec3{}, fmt.Errorf("no finite separation for cloth %q", id)
 	}
 	return delta, nil
 }

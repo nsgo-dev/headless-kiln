@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -124,7 +124,7 @@ type ProxyHull struct {
 	Capsule       *ProxyCapsuleParams `json:"capsule,omitempty"`
 	Sphere        *ProxySphereParams  `json:"sphere,omitempty"`
 
-	verts []cad.Vec3
+	verts []cadcore.Vec3
 	tris  [][3]int
 }
 
@@ -214,7 +214,7 @@ func BakePhysicsProxy(sc *scene.Scene, opts ProxyOptions) (*PhysicsProxyManifest
 }
 
 // BakePhysicsProxyTriangles decomposes raw world-space triangles into compound physics colliders.
-func BakePhysicsProxyTriangles(tris [][3]cad.Vec3, opts ProxyOptions) (*PhysicsProxyManifest, error) {
+func BakePhysicsProxyTriangles(tris [][3]cadcore.Vec3, opts ProxyOptions) (*PhysicsProxyManifest, error) {
 	opts, err := normalizeProxyOptions(opts)
 	if err != nil {
 		return nil, err
@@ -223,8 +223,8 @@ func BakePhysicsProxyTriangles(tris [][3]cad.Vec3, opts ProxyOptions) (*PhysicsP
 		return nil, errors.New("physics proxy: mesh has no triangles")
 	}
 
-	bb := cad.EmptyBBox()
-	allPts := make([]cad.Vec3, 0, len(tris)*3)
+	bb := cadcore.EmptyBBox()
+	allPts := make([]cadcore.Vec3, 0, len(tris)*3)
 	for _, t := range tris {
 		for _, v := range t {
 			bb.Expand(v)
@@ -296,7 +296,7 @@ func BakePhysicsProxyTriangles(tris [][3]cad.Vec3, opts ProxyOptions) (*PhysicsP
 	totalColliderVol := 0.0
 	totalVerts := 0
 	totalTris := 0
-	worldBB := cad.EmptyBBox()
+	worldBB := cadcore.EmptyBBox()
 
 	for i, c := range clusters {
 		name := fmt.Sprintf("%s_%s_%02d", opts.Prefix, opts.BaseName, i)
@@ -411,8 +411,8 @@ func proxyHullColor(index int) math3d.Vec4 {
 
 // buildOutwardProxyMesh verifies outward CCW triangle winding and computes unit outward vertex normals
 // while preserving the exact vertex count (<= max-hull-verts).
-func buildOutwardProxyMesh(verts []cad.Vec3, tris [][3]int) ([]math3d.Vec3, []math3d.Vec3, []uint32) {
-	var centroid cad.Vec3
+func buildOutwardProxyMesh(verts []cadcore.Vec3, tris [][3]int) ([]math3d.Vec3, []math3d.Vec3, []uint32) {
+	var centroid cadcore.Vec3
 	for _, v := range verts {
 		centroid = centroid.Add(v)
 	}
@@ -422,7 +422,7 @@ func buildOutwardProxyMesh(verts []cad.Vec3, tris [][3]int) ([]math3d.Vec3, []ma
 	for i, v := range verts {
 		positions[i] = math3d.Vec3{X: float32(v.X), Y: float32(v.Y), Z: float32(v.Z)}
 	}
-	accum := make([]cad.Vec3, len(verts))
+	accum := make([]cadcore.Vec3, len(verts))
 	indices := make([]uint32, 0, len(tris)*3)
 
 	for _, t := range tris {
@@ -447,7 +447,7 @@ func buildOutwardProxyMesh(verts []cad.Vec3, tris [][3]int) ([]math3d.Vec3, []ma
 		}
 		n = n.Norm()
 		if n.LenSq() == 0 {
-			n = cad.Vec3{Y: 1}
+			n = cadcore.Vec3{Y: 1}
 		}
 		normals[i] = math3d.Vec3{X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z)}
 	}
@@ -462,12 +462,12 @@ const (
 )
 
 type proxyVoxel struct {
-	pos cad.Vec3
+	pos cadcore.Vec3
 	ijk [3]int
 }
 
 type proxyVoxelGrid struct {
-	min    cad.Vec3
+	min    cadcore.Vec3
 	cell   float64
 	n      [3]int
 	occ    []bool
@@ -486,7 +486,7 @@ func (g *proxyVoxelGrid) plane(axis, k int) float64 {
 	return g.min.Axis(axis) + float64(k)*g.cell
 }
 
-func voxelizeProxyMesh(tris [][3]cad.Vec3, bb cad.BBox, res int) *proxyVoxelGrid {
+func voxelizeProxyMesh(tris [][3]cadcore.Vec3, bb cadcore.BBox, res int) *proxyVoxelGrid {
 	ext := bb.Max.Sub(bb.Min)
 	longest := max(ext.X, ext.Y, ext.Z)
 	g := &proxyVoxelGrid{cell: longest / float64(res)}
@@ -575,7 +575,7 @@ func voxelizeProxyMesh(tris [][3]cad.Vec3, bb cad.BBox, res int) *proxyVoxelGrid
 
 	// Fallback for thin/open shells where scanline interior count is zero: mark voxels containing triangle vertices/centroids.
 	if filled == 0 {
-		mark := func(p cad.Vec3) {
+		mark := func(p cadcore.Vec3) {
 			i := clampInt(int(math.Floor((p.X-g.min.X)/g.cell)), 0, nx-1)
 			j := clampInt(int(math.Floor((p.Y-g.min.Y)/g.cell)), 0, ny-1)
 			k := clampInt(int(math.Floor((p.Z-g.min.Z)/g.cell)), 0, nz-1)
@@ -601,7 +601,7 @@ func voxelizeProxyMesh(tris [][3]cad.Vec3, bb cad.BBox, res int) *proxyVoxelGrid
 					continue
 				}
 				g.voxels = append(g.voxels, proxyVoxel{
-					pos: cad.Vec3{
+					pos: cadcore.Vec3{
 						X: g.min.X + (float64(i)+0.5)*g.cell,
 						Y: g.min.Y + (float64(j)+0.5)*g.cell,
 						Z: g.min.Z + (float64(k)+0.5)*g.cell,
@@ -628,19 +628,19 @@ func clampInt(v, lo, hi int) int {
 
 type proxyCluster struct {
 	voxels    []proxyVoxel
-	polys     [][]cad.Vec3
+	polys     [][]cadcore.Vec3
 	voxelVol  float64
 	primVol   float64
 	waste     float64
 	concavity float64
-	aabb      cad.BBox
-	hullVerts []cad.Vec3
+	aabb      cadcore.BBox
+	hullVerts []cadcore.Vec3
 	hullTris  [][3]int
 	shape     collision.Shape
 	done      bool
 }
 
-func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode ProxyMode, maxHulls int) []*proxyCluster {
+func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cadcore.Vec3, mode ProxyMode, maxHulls int) []*proxyCluster {
 	nx, ny, nz := g.n[0], g.n[1], g.n[2]
 	comp := make([]int, nx*ny*nz)
 	for i := range comp {
@@ -666,7 +666,7 @@ func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode Proxy
 					cj := (cur / nx) % ny
 					ck := cur / (nx * ny)
 					vs = append(vs, proxyVoxel{
-						pos: cad.Vec3{
+						pos: cadcore.Vec3{
 							X: g.min.X + (float64(ci)+0.5)*g.cell,
 							Y: g.min.Y + (float64(cj)+0.5)*g.cell,
 							Z: g.min.Z + (float64(ck)+0.5)*g.cell,
@@ -707,9 +707,9 @@ func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode Proxy
 
 	// If there is only 1 component or more components than maxHulls, merge excess smallest components into nearest.
 	if len(compVoxels) <= 1 {
-		polys := make([][]cad.Vec3, len(tris))
+		polys := make([][]cadcore.Vec3, len(tris))
 		for i, t := range tris {
-			polys[i] = []cad.Vec3{t[0], t[1], t[2]}
+			polys[i] = []cadcore.Vec3{t[0], t[1], t[2]}
 		}
 		c, ok := evalProxyCluster(g.voxels, polys, g.cell, mode)
 		if !ok {
@@ -719,10 +719,10 @@ func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode Proxy
 	}
 
 	// Assign each triangle to the component containing its centroid (or nearest component centroid).
-	compPolys := make([][][]cad.Vec3, len(compVoxels))
-	compCenters := make([]cad.Vec3, len(compVoxels))
+	compPolys := make([][][]cadcore.Vec3, len(compVoxels))
+	compCenters := make([]cadcore.Vec3, len(compVoxels))
 	for cid, vs := range compVoxels {
-		var c cad.Vec3
+		var c cadcore.Vec3
 		for _, v := range vs {
 			c = c.Add(v.pos)
 		}
@@ -742,7 +742,7 @@ func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode Proxy
 				}
 			}
 		}
-		compPolys[cid] = append(compPolys[cid], []cad.Vec3{t[0], t[1], t[2]})
+		compPolys[cid] = append(compPolys[cid], []cadcore.Vec3{t[0], t[1], t[2]})
 	}
 
 	// Merge excess components into their closest neighbor if there are more components than maxHulls.
@@ -766,7 +766,7 @@ func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode Proxy
 		}
 		compVoxels[target] = append(compVoxels[target], compVoxels[small]...)
 		compPolys[target] = append(compPolys[target], compPolys[small]...)
-		var c cad.Vec3
+		var c cadcore.Vec3
 		for _, v := range compVoxels[target] {
 			c = c.Add(v.pos)
 		}
@@ -785,8 +785,8 @@ func buildInitialProxyClusters(g *proxyVoxelGrid, tris [][3]cad.Vec3, mode Proxy
 	return clusters
 }
 
-func clusterPoints(polys [][]cad.Vec3, voxels []proxyVoxel, cell float64) []cad.Vec3 {
-	pts := make([]cad.Vec3, 0, len(polys)*3)
+func clusterPoints(polys [][]cadcore.Vec3, voxels []proxyVoxel, cell float64) []cadcore.Vec3 {
+	pts := make([]cadcore.Vec3, 0, len(polys)*3)
 	for _, p := range polys {
 		pts = append(pts, p...)
 	}
@@ -796,9 +796,9 @@ func clusterPoints(polys [][]cad.Vec3, voxels []proxyVoxel, cell float64) []cad.
 	return voxelCornerPoints(voxels, cell)
 }
 
-func voxelCornerPoints(voxels []proxyVoxel, cell float64) []cad.Vec3 {
+func voxelCornerPoints(voxels []proxyVoxel, cell float64) []cadcore.Vec3 {
 	h := cell * 0.5
-	pts := make([]cad.Vec3, 0, len(voxels)*8)
+	pts := make([]cadcore.Vec3, 0, len(voxels)*8)
 	for _, v := range voxels {
 		for m := range 8 {
 			dx, dy, dz := -h, -h, -h
@@ -811,13 +811,13 @@ func voxelCornerPoints(voxels []proxyVoxel, cell float64) []cad.Vec3 {
 			if m&4 != 0 {
 				dz = h
 			}
-			pts = append(pts, cad.Vec3{X: v.pos.X + dx, Y: v.pos.Y + dy, Z: v.pos.Z + dz})
+			pts = append(pts, cadcore.Vec3{X: v.pos.X + dx, Y: v.pos.Y + dy, Z: v.pos.Z + dz})
 		}
 	}
 	return pts
 }
 
-func evalProxyCluster(voxels []proxyVoxel, polys [][]cad.Vec3, cell float64, mode ProxyMode) (*proxyCluster, bool) {
+func evalProxyCluster(voxels []proxyVoxel, polys [][]cadcore.Vec3, cell float64, mode ProxyMode) (*proxyCluster, bool) {
 	if len(voxels) == 0 {
 		return nil, false
 	}
@@ -876,7 +876,7 @@ func evalProxyCluster(voxels []proxyVoxel, polys [][]cad.Vec3, cell float64, mod
 	return c, true
 }
 
-func fitCapsuleOrSphere(pts []cad.Vec3) (collision.Shape, error) {
+func fitCapsuleOrSphere(pts []cadcore.Vec3) (collision.Shape, error) {
 	capShape, errCap := collision.FitPoints(pts, collision.Capsule)
 	sphShape, errSph := collision.FitPoints(pts, collision.Sphere)
 	if errCap != nil && errSph != nil {
@@ -902,14 +902,14 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 	}
 
 	type splitAxis struct {
-		normal      cad.Vec3
+		normal      cadcore.Vec3
 		axisAligned int // 0, 1, 2 for X/Y/Z; -1 for oblique PCA
 	}
 
 	axes := []splitAxis{
-		{normal: cad.Vec3{X: 1}, axisAligned: 0},
-		{normal: cad.Vec3{Y: 1}, axisAligned: 1},
-		{normal: cad.Vec3{Z: 1}, axisAligned: 2},
+		{normal: cadcore.Vec3{X: 1}, axisAligned: 0},
+		{normal: cadcore.Vec3{Y: 1}, axisAligned: 1},
+		{normal: cadcore.Vec3{Z: 1}, axisAligned: 2},
 	}
 	for _, pa := range voxelPrincipalAxes(p.voxels) {
 		dup := false
@@ -1059,7 +1059,7 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 	return best.left, best.right, true
 }
 
-func partitionVoxels(voxels []proxyVoxel, normal cad.Vec3, d float64) ([]proxyVoxel, []proxyVoxel) {
+func partitionVoxels(voxels []proxyVoxel, normal cadcore.Vec3, d float64) ([]proxyVoxel, []proxyVoxel) {
 	left := make([]proxyVoxel, 0, len(voxels)/2)
 	right := make([]proxyVoxel, 0, len(voxels)/2)
 	for _, v := range voxels {
@@ -1072,8 +1072,8 @@ func partitionVoxels(voxels []proxyVoxel, normal cad.Vec3, d float64) ([]proxyVo
 	return left, right
 }
 
-func clipPolysByPlane(polys [][]cad.Vec3, normal cad.Vec3, d, eps float64) ([][]cad.Vec3, [][]cad.Vec3) {
-	var left, right [][]cad.Vec3
+func clipPolysByPlane(polys [][]cadcore.Vec3, normal cadcore.Vec3, d, eps float64) ([][]cadcore.Vec3, [][]cadcore.Vec3) {
+	var left, right [][]cadcore.Vec3
 	for _, poly := range polys {
 		if polyInPlane(poly, normal, d, eps) {
 			if polyNewellNormal(poly).Dot(normal) > 0 {
@@ -1093,7 +1093,7 @@ func clipPolysByPlane(polys [][]cad.Vec3, normal cad.Vec3, d, eps float64) ([][]
 	return left, right
 }
 
-func polyInPlane(poly []cad.Vec3, normal cad.Vec3, d, eps float64) bool {
+func polyInPlane(poly []cadcore.Vec3, normal cadcore.Vec3, d, eps float64) bool {
 	for _, p := range poly {
 		if math.Abs(p.Dot(normal)-d) > eps {
 			return false
@@ -1102,8 +1102,8 @@ func polyInPlane(poly []cad.Vec3, normal cad.Vec3, d, eps float64) bool {
 	return true
 }
 
-func polyNewellNormal(poly []cad.Vec3) cad.Vec3 {
-	var n cad.Vec3
+func polyNewellNormal(poly []cadcore.Vec3) cadcore.Vec3 {
+	var n cadcore.Vec3
 	for i, c := range poly {
 		nx := poly[(i+1)%len(poly)]
 		n.X += (c.Y - nx.Y) * (c.Z + nx.Z)
@@ -1113,14 +1113,14 @@ func polyNewellNormal(poly []cad.Vec3) cad.Vec3 {
 	return n
 }
 
-func clipPolyGeneral(poly []cad.Vec3, normal cad.Vec3, d float64, below bool) []cad.Vec3 {
-	side := func(p cad.Vec3) float64 {
+func clipPolyGeneral(poly []cadcore.Vec3, normal cadcore.Vec3, d float64, below bool) []cadcore.Vec3 {
+	side := func(p cadcore.Vec3) float64 {
 		if below {
 			return d - p.Dot(normal)
 		}
 		return p.Dot(normal) - d
 	}
-	var out []cad.Vec3
+	var out []cadcore.Vec3
 	for i, cur := range poly {
 		prev := poly[(i+len(poly)-1)%len(poly)]
 		sc, sp := side(cur), side(prev)
@@ -1139,11 +1139,11 @@ func clipPolyGeneral(poly []cad.Vec3, normal cad.Vec3, d float64, below bool) []
 }
 
 // voxelPrincipalAxes computes the 3 principal axes of a voxel cluster via symmetric Jacobi eigen-decomposition.
-func voxelPrincipalAxes(voxels []proxyVoxel) [3]cad.Vec3 {
+func voxelPrincipalAxes(voxels []proxyVoxel) [3]cadcore.Vec3 {
 	if len(voxels) < 3 {
 		return identityAxes()
 	}
-	var mean cad.Vec3
+	var mean cadcore.Vec3
 	for _, v := range voxels {
 		mean = mean.Add(v.pos)
 	}
@@ -1203,9 +1203,9 @@ func voxelPrincipalAxes(voxels []proxyVoxel) [3]cad.Vec3 {
 			}
 		}
 	}
-	var out [3]cad.Vec3
+	var out [3]cadcore.Vec3
 	for i, idx := range order {
-		v := cad.Vec3{X: vecs[0][idx], Y: vecs[1][idx], Z: vecs[2][idx]}.Norm()
+		v := cadcore.Vec3{X: vecs[0][idx], Y: vecs[1][idx], Z: vecs[2][idx]}.Norm()
 		if v.LenSq() == 0 {
 			return identityAxes()
 		}
@@ -1223,13 +1223,13 @@ func voxelPrincipalAxes(voxels []proxyVoxel) [3]cad.Vec3 {
 
 // --- Convex Hull Construction & Decimation ---
 
-func buildConvexHull(pts []cad.Vec3) ([]cad.Vec3, [][3]int, float64, error) {
-	tris, err := cad.ConvexHullTriangles(pts)
+func buildConvexHull(pts []cadcore.Vec3) ([]cadcore.Vec3, [][3]int, float64, error) {
+	tris, err := cadcore.ConvexHullTriangles(pts)
 	if err != nil {
 		return nil, nil, 0, err
 	}
 	remap := make(map[int]int)
-	var verts []cad.Vec3
+	var verts []cadcore.Vec3
 	outTris := make([][3]int, 0, len(tris))
 	for _, t := range tris {
 		var nt [3]int
@@ -1248,7 +1248,7 @@ func buildConvexHull(pts []cad.Vec3) ([]cad.Vec3, [][3]int, float64, error) {
 	return verts, outTris, vol, nil
 }
 
-func closedMeshVolume(verts []cad.Vec3, tris [][3]int) float64 {
+func closedMeshVolume(verts []cadcore.Vec3, tris [][3]int) float64 {
 	if len(verts) == 0 {
 		return 0
 	}
@@ -1261,8 +1261,8 @@ func closedMeshVolume(verts []cad.Vec3, tris [][3]int) float64 {
 	return math.Abs(v) / 6
 }
 
-func hullPlanes(verts []cad.Vec3, tris [][3]int) ([]cad.Vec3, []float64) {
-	ns := make([]cad.Vec3, 0, len(tris))
+func hullPlanes(verts []cadcore.Vec3, tris [][3]int) ([]cadcore.Vec3, []float64) {
+	ns := make([]cadcore.Vec3, 0, len(tris))
 	ds := make([]float64, 0, len(tris))
 	for _, t := range tris {
 		a, b, c := verts[t[0]], verts[t[1]], verts[t[2]]
@@ -1278,7 +1278,7 @@ func hullPlanes(verts []cad.Vec3, tris [][3]int) ([]cad.Vec3, []float64) {
 
 // decimateConvexHull reduces a convex hull to at most maxVerts vertices by iteratively selecting
 // an initial non-degenerate simplex and greedily adding the vertex farthest outside the current hull.
-func decimateConvexHull(verts []cad.Vec3, tris [][3]int, maxVerts int) ([]cad.Vec3, [][3]int, float64, error) {
+func decimateConvexHull(verts []cadcore.Vec3, tris [][3]int, maxVerts int) ([]cadcore.Vec3, [][3]int, float64, error) {
 	if len(verts) <= maxVerts {
 		return verts, tris, closedMeshVolume(verts, tris), nil
 	}
@@ -1345,8 +1345,8 @@ func decimateConvexHull(verts []cad.Vec3, tris [][3]int, maxVerts int) ([]cad.Ve
 		add(best4)
 	}
 
-	pick := func() []cad.Vec3 {
-		pts := make([]cad.Vec3, len(sel))
+	pick := func() []cadcore.Vec3 {
+		pts := make([]cadcore.Vec3, len(sel))
 		for k, idx := range sel {
 			pts[k] = verts[idx]
 		}
@@ -1355,7 +1355,7 @@ func decimateConvexHull(verts []cad.Vec3, tris [][3]int, maxVerts int) ([]cad.Ve
 
 	curV, curT, curVol, err := buildConvexHull(pick())
 	for err != nil && len(sel) < len(verts) && len(sel) < maxVerts {
-		var c cad.Vec3
+		var c cadcore.Vec3
 		for _, idx := range sel {
 			c = c.Add(verts[idx])
 		}
@@ -1498,7 +1498,7 @@ func finalizeProxyCluster(c *proxyCluster, name string, opts ProxyOptions) (Prox
 	return ProxyHull{}, fmt.Errorf("physics proxy: unsupported mode %q", opts.Mode)
 }
 
-func bboxToProxyAABB(bb cad.BBox) ProxyAABB {
+func bboxToProxyAABB(bb cadcore.BBox) ProxyAABB {
 	if bb.IsEmpty() {
 		return ProxyAABB{}
 	}

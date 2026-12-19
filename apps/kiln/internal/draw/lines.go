@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 )
 
@@ -15,22 +15,22 @@ const featureEdgeRad = 30 * math.Pi / 180
 
 // basis is an orthographic view direction: model points project to (p·right, p·up), and toward points at the viewer.
 type basis struct {
-	right, up, toward cad.Vec3
+	right, up, toward cadcore.Vec3
 }
 
 // The third-angle views of a Y-up model whose front faces +Z.
 var (
-	frontBasis = basis{right: cad.Vec3{X: 1}, up: cad.Vec3{Y: 1}, toward: cad.Vec3{Z: 1}}
-	topBasis   = basis{right: cad.Vec3{X: 1}, up: cad.Vec3{Z: -1}, toward: cad.Vec3{Y: 1}}
-	rightBasis = basis{right: cad.Vec3{Z: -1}, up: cad.Vec3{Y: 1}, toward: cad.Vec3{X: 1}}
+	frontBasis = basis{right: cadcore.Vec3{X: 1}, up: cadcore.Vec3{Y: 1}, toward: cadcore.Vec3{Z: 1}}
+	topBasis   = basis{right: cadcore.Vec3{X: 1}, up: cadcore.Vec3{Z: -1}, toward: cadcore.Vec3{Y: 1}}
+	rightBasis = basis{right: cadcore.Vec3{Z: -1}, up: cadcore.Vec3{Y: 1}, toward: cadcore.Vec3{X: 1}}
 	isoBasis   = func() basis {
-		t := cad.Vec3{X: 1, Y: 1, Z: 1}.Norm()
-		r := cad.Vec3{Y: 1}.Cross(t).Norm()
+		t := cadcore.Vec3{X: 1, Y: 1, Z: 1}.Norm()
+		r := cadcore.Vec3{Y: 1}.Cross(t).Norm()
 		return basis{right: r, up: t.Cross(r), toward: t}
 	}()
 )
 
-func (b basis) project(p cad.Vec3) [2]float64 {
+func (b basis) project(p cadcore.Vec3) [2]float64 {
 	return [2]float64{p.Dot(b.right), p.Dot(b.up)}
 }
 
@@ -38,7 +38,7 @@ func (b basis) project(p cad.Vec3) [2]float64 {
 type seg2 struct{ a, b [2]float64 }
 
 // viewLines returns the edges of m seen along b, split into visible and hidden runs and merged along shared lines so each run is drawn once. pxPerUnit sets how finely edges are sampled for occlusion.
-func viewLines(m *features.Mesh, bvh *cad.TriBVH, b basis, pxPerUnit float64) (visible, hidden []seg2) {
+func viewLines(m *features.Mesh, bvh *cadcore.TriBVH, b basis, pxPerUnit float64) (visible, hidden []seg2) {
 	eps := max(1e-6*m.Diag, 1e-12)
 	lines := lineSet{tol: eps}
 	for _, e := range m.Edges {
@@ -85,7 +85,7 @@ func drawnEdge(m *features.Mesh, e features.Edge, b basis) bool {
 }
 
 // occluded reports whether a ray from p toward the viewer hits a triangle other than the ones the edge belongs to.
-func occluded(bvh *cad.TriBVH, p, toward cad.Vec3, own []int, eps float64) bool {
+func occluded(bvh *cadcore.TriBVH, p, toward cadcore.Vec3, own []int, eps float64) bool {
 	tMin := eps
 	for range 8 {
 		hit := bvh.Raycast(p, toward, tMin, math.Inf(1))

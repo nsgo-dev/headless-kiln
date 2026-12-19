@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -60,9 +60,9 @@ type skinGroup struct {
 	surf, joint int
 	tris        []int
 	// per frame
-	bounds cad.BBox
-	bvh    *cad.TriBVH
-	bvhTri []cad.BVHTri
+	bounds cadcore.BBox
+	bvh    *cadcore.TriBVH
+	bvhTri []cadcore.BVHTri
 }
 
 // skinCheck is the state of the skin checks of one skin over the frames of a clip.
@@ -91,7 +91,7 @@ type skinHit struct {
 	frames []int
 	pairs  int
 	frame  int
-	point  cad.Vec3
+	point  cadcore.Vec3
 }
 
 // newSkinChecks prepares the skin checks of every skin of sc at its current pose, which they take as rest.
@@ -290,20 +290,20 @@ func hullArea(pts [][2]float64) float64 {
 func (k *skinCheck) intersections() map[[2]int]*skinHit {
 	for _, g := range k.groups {
 		sf := k.pose.Surfaces[g.surf]
-		g.bounds = cad.EmptyBBox()
+		g.bounds = cadcore.EmptyBBox()
 		g.bvh = nil
 		g.bvhTri = g.bvhTri[:0]
 		for _, t := range g.tris {
-			var vs [3]cad.Vec3
-			bb := cad.EmptyBBox()
+			var vs [3]cadcore.Vec3
+			bb := cadcore.EmptyBBox()
 			for c, vi := range sf.Tris[t] {
 				q := sf.Verts[vi]
-				vs[c] = cad.Vec3{X: q[0], Y: q[1], Z: q[2]}
+				vs[c] = cadcore.Vec3{X: q[0], Y: q[1], Z: q[2]}
 				bb.Expand(vs[c])
 			}
 			g.bounds.Expand(bb.Min)
 			g.bounds.Expand(bb.Max)
-			g.bvhTri = append(g.bvhTri, cad.BVHTri{V: vs, Bounds: bb, Index: t})
+			g.bvhTri = append(g.bvhTri, cadcore.BVHTri{V: vs, Bounds: bb, Index: t})
 		}
 	}
 	out := map[[2]int]*skinHit{}
@@ -313,10 +313,10 @@ func (k *skinCheck) intersections() map[[2]int]*skinHit {
 			continue
 		}
 		if a.bvh == nil {
-			a.bvh = cad.NewTriBVH(a.bvhTri)
+			a.bvh = cadcore.NewTriBVH(a.bvhTri)
 		}
 		if b.bvh == nil {
-			b.bvh = cad.NewTriBVH(b.bvhTri)
+			b.bvh = cadcore.NewTriBVH(b.bvhTri)
 		}
 		same := a.surf == b.surf
 		ta, tb := k.pose.Surfaces[a.surf].Tris, k.pose.Surfaces[b.surf].Tris
@@ -326,7 +326,7 @@ func (k *skinCheck) intersections() map[[2]int]*skinHit {
 			if same && shareVertex(ta[x.Index], tb[y.Index]) {
 				continue
 			}
-			pt, ok := cad.TrisIntersect(x.V, y.V)
+			pt, ok := cadcore.TrisIntersect(x.V, y.V)
 			if !ok {
 				continue
 			}
@@ -340,7 +340,7 @@ func (k *skinCheck) intersections() map[[2]int]*skinHit {
 	return out
 }
 
-func bboxOverlap(a, b cad.BBox) bool {
+func bboxOverlap(a, b cadcore.BBox) bool {
 	return a.Min.X <= b.Max.X && b.Min.X <= a.Max.X && a.Min.Y <= b.Max.Y && b.Min.Y <= a.Max.Y && a.Min.Z <= b.Max.Z && b.Min.Z <= a.Max.Z
 }
 

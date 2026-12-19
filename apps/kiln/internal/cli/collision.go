@@ -17,7 +17,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -57,7 +57,7 @@ type colliderInfo = author.ColliderInfo
 type collisionReport = author.CollisionReport
 type namedShape = author.NamedShape
 
-func visualTriangles(sc *scene.Scene) [][3]cad.Vec3 {
+func visualTriangles(sc *scene.Scene) [][3]cadcore.Vec3 {
 	return author.VisualTriangles(sc)
 }
 
@@ -98,7 +98,7 @@ func fitCollision(sc *scene.Scene, mode collision.Mode, base string) (*collision
 }
 
 // fitBoneColliders fits a capsule or box to the rest vertices each joint of sc's skins dominates, named after the joint and placed under it, so a hit names the bone it struck and the collider follows the joint where the skeleton moves its nodes. A joint dominating too few vertices to span a volume gets none and is reported.
-func fitBoneColliders(sc *scene.Scene, mode collision.Mode, tris [][3]cad.Vec3) (*collisionOutput, error) {
+func fitBoneColliders(sc *scene.Scene, mode collision.Mode, tris [][3]cadcore.Vec3) (*collisionOutput, error) {
 	groups := scene.BoneVertexGroups(sc.Built)
 	if len(groups) == 0 {
 		return nil, fmt.Errorf("-collision %s needs a skinned model; rig it with kiln rig or give the sculpt bones", mode)
@@ -111,9 +111,9 @@ func fitBoneColliders(sc *scene.Scene, mode collision.Mode, tris [][3]cad.Vec3) 
 		if bone == "" {
 			bone = fmt.Sprintf("bone%d", i)
 		}
-		pts := make([]cad.Vec3, len(g.Points))
+		pts := make([]cadcore.Vec3, len(g.Points))
 		for k, p := range g.Points {
-			pts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			pts[k] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		s, err := collision.FitPoints(pts, mode.Bone)
 		if errors.Is(err, collision.ErrNoVolume) {
@@ -170,7 +170,7 @@ func (c *collisionOutput) summary(w io.Writer) {
 	}
 }
 
-func measureColliders(tris [][3]cad.Vec3, shapes []namedShape) collisionReport {
+func measureColliders(tris [][3]cadcore.Vec3, shapes []namedShape) collisionReport {
 	return author.MeasureColliders(tris, shapes)
 }
 
@@ -387,14 +387,14 @@ func fitRagdoll(sc *scene.Scene, mass float64) (*collision.Ragdoll, error) {
 			}
 		}
 		wp := g.Joint.WorldTransform().Pos
-		pts := make([]cad.Vec3, len(g.Points))
+		pts := make([]cadcore.Vec3, len(g.Points))
 		for k, p := range g.Points {
-			pts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			pts[k] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		ragBones = append(ragBones, collision.RagdollBone{
 			Name:     nameByNode[g.Joint],
 			Parent:   parentName,
-			JointPos: cad.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)},
+			JointPos: cadcore.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)},
 			Points:   pts,
 		})
 	}
@@ -426,7 +426,7 @@ func ragdollBoneRest(sc *scene.Scene) map[string]author.RagdollBoneRest {
 	for node, name := range ragdollBoneNames(groups) {
 		wt := node.WorldTransform()
 		out[name] = author.RagdollBoneRest{
-			Pos:   cad.Vec3{X: float64(wt.Pos.X), Y: float64(wt.Pos.Y), Z: float64(wt.Pos.Z)},
+			Pos:   cadcore.Vec3{X: float64(wt.Pos.X), Y: float64(wt.Pos.Y), Z: float64(wt.Pos.Z)},
 			Rot:   [4]float64{float64(wt.Rot.X), float64(wt.Rot.Y), float64(wt.Rot.Z), float64(wt.Rot.W)},
 			Scale: float64(wt.Scale.X),
 		}
@@ -434,7 +434,7 @@ func ragdollBoneRest(sc *scene.Scene) map[string]author.RagdollBoneRest {
 	return out
 }
 
-func ragdollCollisionOutput(rag *collision.Ragdoll, tris [][3]cad.Vec3) *collisionOutput {
+func ragdollCollisionOutput(rag *collision.Ragdoll, tris [][3]cadcore.Vec3) *collisionOutput {
 	out := &collisionOutput{}
 	taken := map[string]int{}
 	for _, b := range rag.Bodies {

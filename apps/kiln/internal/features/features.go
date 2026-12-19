@@ -2,10 +2,9 @@ package features
 
 import (
 	"cmp"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // Vec is a rounded 3D vector in the report.
@@ -85,7 +84,7 @@ type Report struct {
 // Input is one named part as triangles in the file's units.
 type Input struct {
 	Name string
-	Tris [][3]cad.Vec3
+	Tris [][3]cadcore.Vec3
 }
 
 const (
@@ -103,7 +102,7 @@ const (
 func Analyze(units string, parts []Input) Report {
 	rd := rounderFor(units)
 	rep := Report{Units: units, Parts: make([]Part, 0, len(parts))}
-	all := cad.EmptyBBox()
+	all := cadcore.EmptyBBox()
 	for _, in := range parts {
 		m := Weld(in.Tris)
 		if len(m.Tris) == 0 {
@@ -142,8 +141,8 @@ func analyzePart(name string, m *Mesh, rd rounder) Part {
 }
 
 // centroid is the area-weighted centroid of m's surface.
-func (m *Mesh) centroid() cad.Vec3 {
-	var c cad.Vec3
+func (m *Mesh) centroid() cadcore.Vec3 {
+	var c cadcore.Vec3
 	var total float64
 	for i, t := range m.Tris {
 		tc := m.Pos[t[0]].Add(m.Pos[t[1]]).Add(m.Pos[t[2]]).Scale(1.0 / 3)
@@ -174,7 +173,7 @@ func findPlanes(m *Mesh, claimed []bool, rd rounder) []Plane {
 	}
 	planes := []Plane{}
 	for _, g := range uf.groups(func(i int) bool { return !claimed[i] }) {
-		var n, c cad.Vec3
+		var n, c cadcore.Vec3
 		var area float64
 		for _, ti := range g {
 			t := m.Tris[ti]
@@ -199,9 +198,9 @@ func findPlanes(m *Mesh, claimed []bool, rd rounder) []Plane {
 }
 
 // findSymmetry tests the mirror planes perpendicular to X, Y and Z through c: every vertex and triangle centroid, mirrored, must lie on the surface.
-func findSymmetry(m *Mesh, bvh *cad.TriBVH, c cad.Vec3, rd rounder) []Symmetry {
+func findSymmetry(m *Mesh, bvh *cadcore.TriBVH, c cadcore.Vec3, rd rounder) []Symmetry {
 	tol := max(symmetryTol*m.Diag, 1e-12)
-	samples := make([]cad.Vec3, 0, len(m.Pos)+len(m.Tris))
+	samples := make([]cadcore.Vec3, 0, len(m.Pos)+len(m.Tris))
 	used := make([]bool, len(m.Pos))
 	for _, t := range m.Tris {
 		for _, vi := range t {
@@ -267,11 +266,11 @@ func roundDec(v float64, dec int) float64 {
 
 func (r rounder) f(v float64) float64    { return roundDec(v, r.dec) }
 func (r rounder) area(v float64) float64 { return roundDec(v, r.areaDec) }
-func (r rounder) dir(v cad.Vec3) Vec {
+func (r rounder) dir(v cadcore.Vec3) Vec {
 	return Vec{roundDec(v.X, 6), roundDec(v.Y, 6), roundDec(v.Z, 6)}
 }
-func (r rounder) v(v cad.Vec3) Vec { return Vec{r.f(v.X), r.f(v.Y), r.f(v.Z)} }
-func (r rounder) box(b cad.BBox) Box {
+func (r rounder) v(v cadcore.Vec3) Vec { return Vec{r.f(v.X), r.f(v.Y), r.f(v.Z)} }
+func (r rounder) box(b cadcore.BBox) Box {
 	return Box{Min: r.v(b.Min), Max: r.v(b.Max), Size: r.v(b.Size())}
 }
 

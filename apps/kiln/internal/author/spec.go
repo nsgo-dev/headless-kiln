@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -130,7 +130,7 @@ func GameFormatSchema(name string) (*jsonschema.Schema, error) {
 func kilnFormat(name string) (*formspec.Format, error) {
 	switch name {
 	case "cad":
-		return cad.Format(), nil
+		return cadcore.Format(), nil
 	case "sculpt":
 		return scene.SculptFormat()
 	case "assembly":

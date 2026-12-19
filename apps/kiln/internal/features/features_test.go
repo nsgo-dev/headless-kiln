@@ -2,31 +2,30 @@ package features
 
 import (
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // holedPlate is an 80 x 8 x 50 plate with four through bores of diameter 10 at (+-30, +-17.5), faceted with 32 sides.
-func holedPlate(t *testing.T) *cad.PolyMesh {
+func holedPlate(t *testing.T) *cadcore.PolyMesh {
 	t.Helper()
-	plate, err := cad.Box(80, 8, 50)
+	plate, err := cadcore.Box(80, 8, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var holes []*cad.PolyMesh
+	var holes []*cadcore.PolyMesh
 	for _, x := range []float64{-30, 30} {
 		for _, z := range []float64{-17.5, 17.5} {
-			c, err := cad.Cylinder(5, 20, 32)
+			c, err := cadcore.Cylinder(5, 20, 32)
 			if err != nil {
 				t.Fatal(err)
 			}
-			c.Translate(cad.Vec3{X: x, Z: z})
+			c.Translate(cadcore.Vec3{X: x, Z: z})
 			holes = append(holes, c)
 		}
 	}
-	m, err := cad.BooleanBatch(plate, holes, cad.BoolSubtract)
+	m, err := cadcore.BooleanBatch(plate, holes, cadcore.BoolSubtract)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,15 +81,15 @@ func holeArea(r float64, n int) float64 {
 }
 
 func TestBlindBoreAndSteppedShaft(t *testing.T) {
-	block, _ := cad.Box(40, 20, 40)
-	drill, _ := cad.Cylinder(4, 24, 24)
-	drill.Translate(cad.Vec3{Y: 10})
-	blind, err := cad.Boolean(block, drill, cad.BoolSubtract)
+	block, _ := cadcore.Box(40, 20, 40)
+	drill, _ := cadcore.Cylinder(4, 24, 24)
+	drill.Translate(cadcore.Vec3{Y: 10})
+	blind, err := cadcore.Boolean(block, drill, cadcore.BoolSubtract)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A stepped shaft revolved about Y: diameter 30 for 20, then diameter 16 for 40.
-	shaft, err := cad.Revolve([]cad.Vec2{{X: 0, Y: 0}, {X: 15, Y: 0}, {X: 15, Y: 20}, {X: 8, Y: 20}, {X: 8, Y: 60}, {X: 0, Y: 60}}, 48, 2*math.Pi)
+	shaft, err := cadcore.Revolve([]cadcore.Vec2{{X: 0, Y: 0}, {X: 15, Y: 0}, {X: 15, Y: 20}, {X: 8, Y: 20}, {X: 8, Y: 60}, {X: 0, Y: 60}}, 48, 2*math.Pi)
 	if err != nil {
 		t.Fatal(err)
 	}

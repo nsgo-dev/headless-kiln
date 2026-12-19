@@ -16,7 +16,7 @@ import (
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -157,7 +157,7 @@ func (o Text3DOptions) validate() error {
 
 // text3dShape is one glyph outline with its counters, in font units: the outline counter-clockwise, the counters clockwise, so the solid lies to the left of every loop.
 type text3dShape struct {
-	loops []cad.OutlineLoop
+	loops []cadcore.OutlineLoop
 }
 
 // text3dSample is one ring of the side profile: the outward offset and Z in font units, the profile normal (outward, z) and the distance along the profile in ems.
@@ -172,7 +172,7 @@ func BuildText3D(o Text3DOptions) (*scenemodel.Built, Text3DReport, error) {
 	}
 	ttf := o.Font
 	if ttf == nil {
-		ttf, _ = cad.TextFont("")
+		ttf, _ = cadcore.TextFont("")
 	}
 	f, err := sfnt.Parse(ttf)
 	if err != nil {
@@ -383,8 +383,10 @@ func text3dLayout(f *sfnt.Font, o Text3DOptions) ([]text3dShape, Text3DReport, e
 				return nil, rep, fmt.Errorf("font %s, glyph %d: %w", o.FontName, g.gi, err)
 			}
 			x0 := dx + g.x
-			pt := func(p fixed.Point26_6) cad.Vec2 { return cad.Vec2{X: x0 + units(p.X), Y: baseline - units(p.Y)} }
-			gs := text3dShapes(cad.FlattenOutline(segs, pt, o.Resolution))
+			pt := func(p fixed.Point26_6) cadcore.Vec2 {
+				return cadcore.Vec2{X: x0 + units(p.X), Y: baseline - units(p.Y)}
+			}
+			gs := text3dShapes(cadcore.FlattenOutline(segs, pt, o.Resolution))
 			if len(gs) > 0 {
 				rep.Glyphs++
 				shapes = append(shapes, gs...)
@@ -395,10 +397,10 @@ func text3dLayout(f *sfnt.Font, o Text3DOptions) ([]text3dShape, Text3DReport, e
 }
 
 // text3dShapes cleans the loops of one glyph, nests counters in their outlines and orients them so the solid lies to the left of every loop.
-func text3dShapes(raw []cad.OutlineLoop) []text3dShape {
-	var loops []cad.OutlineLoop
+func text3dShapes(raw []cadcore.OutlineLoop) []text3dShape {
+	var loops []cadcore.OutlineLoop
 	for _, l := range raw {
-		var c cad.OutlineLoop
+		var c cadcore.OutlineLoop
 		for i, p := range l.Pts {
 			if n := len(c.Pts); n > 0 && p.Sub(c.Pts[n-1]).LenSq() < 1e-12 {
 				c.Corner[n-1] = c.Corner[n-1] || l.Corner[i]
@@ -415,17 +417,17 @@ func text3dShapes(raw []cad.OutlineLoop) []text3dShape {
 			loops = append(loops, c)
 		}
 	}
-	pts := make([][]cad.Vec2, len(loops))
+	pts := make([][]cadcore.Vec2, len(loops))
 	for i, l := range loops {
 		pts[i] = l.Pts
 	}
-	parents := cad.NestLoops(pts)
+	parents := cadcore.NestLoops(pts)
 	index := map[int]int{}
 	var shapes []text3dShape
 	for i, l := range loops {
 		if parents[i] == -1 {
 			index[i] = len(shapes)
-			shapes = append(shapes, text3dShape{loops: []cad.OutlineLoop{text3dOrient(l, true)}})
+			shapes = append(shapes, text3dShape{loops: []cadcore.OutlineLoop{text3dOrient(l, true)}})
 		}
 	}
 	for i, l := range loops {
@@ -437,7 +439,7 @@ func text3dShapes(raw []cad.OutlineLoop) []text3dShape {
 	return shapes
 }
 
-func text3dOrient(l cad.OutlineLoop, ccw bool) cad.OutlineLoop {
+func text3dOrient(l cadcore.OutlineLoop, ccw bool) cadcore.OutlineLoop {
 	if (text3dArea(l.Pts) > 0) != ccw {
 		l.Pts, l.Corner = slices.Clone(l.Pts), slices.Clone(l.Corner)
 		slices.Reverse(l.Pts)
@@ -446,7 +448,7 @@ func text3dOrient(l cad.OutlineLoop, ccw bool) cad.OutlineLoop {
 	return l
 }
 
-func text3dArea(pts []cad.Vec2) float64 {
+func text3dArea(pts []cadcore.Vec2) float64 {
 	a := 0.0
 	for i, p := range pts {
 		a += p.Cross(pts[(i+1)%len(pts)])
@@ -483,7 +485,7 @@ func text3dProfile(e, b, off float64, res int) ([]text3dSample, bool) {
 
 // text3dLoopFrame holds the per-vertex geometry of one loop: the outward normal of the edge leaving each vertex, the offset direction (a mitre), the smooth vertex normal, which vertices are hard corners and the distance along the loop.
 type text3dLoopFrame struct {
-	edgeN, miter, smoothN []cad.Vec2
+	edgeN, miter, smoothN []cadcore.Vec2
 	sharp                 []bool
 	arc                   []float64
 }
@@ -491,17 +493,17 @@ type text3dLoopFrame struct {
 // text3dSharpCos is the cosine of the turn above which an outline corner keeps a hard edge, Blender's 30-degree auto smooth.
 var text3dSharpCos = math.Cos(30 * math.Pi / 180)
 
-func text3dFrame(l cad.OutlineLoop) text3dLoopFrame {
+func text3dFrame(l cadcore.OutlineLoop) text3dLoopFrame {
 	n := len(l.Pts)
-	fr := text3dLoopFrame{edgeN: make([]cad.Vec2, n), miter: make([]cad.Vec2, n), smoothN: make([]cad.Vec2, n), sharp: make([]bool, n), arc: make([]float64, n+1)}
-	dir := make([]cad.Vec2, n)
+	fr := text3dLoopFrame{edgeN: make([]cadcore.Vec2, n), miter: make([]cadcore.Vec2, n), smoothN: make([]cadcore.Vec2, n), sharp: make([]bool, n), arc: make([]float64, n+1)}
+	dir := make([]cadcore.Vec2, n)
 	for i := range n {
 		d := l.Pts[(i+1)%n].Sub(l.Pts[i])
 		ln := d.Len()
 		fr.arc[i+1] = fr.arc[i] + ln
 		d = d.Scale(1 / ln)
 		dir[i] = d
-		fr.edgeN[i] = cad.Vec2{X: d.Y, Y: -d.X}
+		fr.edgeN[i] = cadcore.Vec2{X: d.Y, Y: -d.X}
 	}
 	for i := range n {
 		pn, nn := fr.edgeN[(i+n-1)%n], fr.edgeN[i]
@@ -519,12 +521,12 @@ func text3dFrame(l cad.OutlineLoop) text3dLoopFrame {
 }
 
 type text3dBuilder struct {
-	pos, nrm []cad.Vec3
+	pos, nrm []cadcore.Vec3
 	uv       [][2]float64
 	idx      []uint32
 }
 
-func (b *text3dBuilder) vert(p, n cad.Vec3, u, v float64) uint32 {
+func (b *text3dBuilder) vert(p, n cadcore.Vec3, u, v float64) uint32 {
 	b.pos = append(b.pos, p)
 	b.nrm = append(b.nrm, n)
 	b.uv = append(b.uv, [2]float64{u, v})
@@ -581,16 +583,16 @@ func text3dMeshes(shapes []text3dShape, o Text3DOptions, upem float64) (face, si
 			frames[li] = text3dFrame(l)
 		}
 		if front || back {
-			capLoops := make([][]cad.Vec2, len(s.loops))
-			var flat []cad.Vec2
+			capLoops := make([][]cadcore.Vec2, len(s.loops))
+			var flat []cadcore.Vec2
 			for li, l := range s.loops {
-				capLoops[li] = make([]cad.Vec2, len(l.Pts))
+				capLoops[li] = make([]cadcore.Vec2, len(l.Pts))
 				for i, p := range l.Pts {
 					capLoops[li][i] = p.Add(frames[li].miter[i].Scale(off))
 				}
 				flat = append(flat, capLoops[li]...)
 			}
-			tris, err := cad.TriangulatePolygon2D(capLoops[0], capLoops[1:])
+			tris, err := cadcore.TriangulatePolygon2D(capLoops[0], capLoops[1:])
 			if err != nil {
 				return face, side, fmt.Errorf("glyph outline %d: %w", si, err)
 			}
@@ -603,7 +605,7 @@ func text3dMeshes(shapes []text3dShape, o Text3DOptions, upem float64) (face, si
 				}
 				base := make([]uint32, len(flat))
 				for i, p := range flat {
-					base[i] = fb.vert(cad.Vec3{X: p.X, Y: p.Y, Z: c.z}, cad.Vec3{Z: c.n}, (p.X-minX)/upem, (p.Y-minY)/upem)
+					base[i] = fb.vert(cadcore.Vec3{X: p.X, Y: p.Y, Z: c.z}, cadcore.Vec3{Z: c.n}, (p.X-minX)/upem, (p.Y-minY)/upem)
 				}
 				for _, t := range tris {
 					if c.n > 0 {
@@ -622,7 +624,7 @@ func text3dMeshes(shapes []text3dShape, o Text3DOptions, upem float64) (face, si
 }
 
 // text3dSides adds the side bands of one loop between consecutive profile rings. Each ring repeats its first vertex at the end so the U coordinate runs the loop's length without wrapping; hard corners get one vertex per edge.
-func text3dSides(b *text3dBuilder, l cad.OutlineLoop, fr text3dLoopFrame, prof []text3dSample, smooth bool, upem float64) {
+func text3dSides(b *text3dBuilder, l cadcore.OutlineLoop, fr text3dLoopFrame, prof []text3dSample, smooth bool, upem float64) {
 	n := len(l.Pts)
 	type row struct{ in, out []uint32 }
 	makeRow := func(s text3dSample, nr, nz float64) row {
@@ -630,9 +632,9 @@ func text3dSides(b *text3dBuilder, l cad.OutlineLoop, fr text3dLoopFrame, prof [
 		for i := 0; i <= n; i++ {
 			vi := i % n
 			p := l.Pts[vi].Add(fr.miter[vi].Scale(s.off))
-			pos := cad.Vec3{X: p.X, Y: p.Y, Z: s.z}
+			pos := cadcore.Vec3{X: p.X, Y: p.Y, Z: s.z}
 			u, v := fr.arc[i]/upem, s.v/upem
-			normal := func(d cad.Vec2) cad.Vec3 { return cad.Vec3{X: d.X * nr, Y: d.Y * nr, Z: nz} }
+			normal := func(d cadcore.Vec2) cadcore.Vec3 { return cadcore.Vec3{X: d.X * nr, Y: d.Y * nr, Z: nz} }
 			if fr.sharp[vi] {
 				r.in[i] = b.vert(pos, normal(fr.edgeN[(vi+n-1)%n]), u, v)
 				r.out[i] = b.vert(pos, normal(fr.edgeN[vi]), u, v)

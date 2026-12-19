@@ -2,10 +2,9 @@ package features
 
 import (
 	"cmp"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 const (
@@ -32,7 +31,7 @@ type cylFit struct {
 }
 
 // findCylinders fits full cylinders to groups of triangles whose normals are perpendicular to a common axis, an axis found from the edges between neighbouring facets. It returns them with the triangles they claim.
-func findCylinders(m *Mesh, bvh *cad.TriBVH, rd rounder) ([]Cylinder, []bool) {
+func findCylinders(m *Mesh, bvh *cadcore.TriBVH, rd rounder) ([]Cylinder, []bool) {
 	claimed := make([]bool, len(m.Tris))
 	out := []Cylinder{}
 	edgesOf := make([][]int, len(m.Tris))
@@ -94,10 +93,10 @@ func findCylinders(m *Mesh, bvh *cad.TriBVH, rd rounder) ([]Cylinder, []bool) {
 }
 
 // candidateAxes returns the directions of edges between facets that meet at a shallow angle, binned to about a degree, clustered and ordered by total edge length.
-func candidateAxes(m *Mesh) []cad.Vec3 {
+func candidateAxes(m *Mesh) []cadcore.Vec3 {
 	type bin struct {
 		key    [3]int64
-		sum    cad.Vec3
+		sum    cadcore.Vec3
 		weight float64
 	}
 	bins := map[[3]int64]*bin{}
@@ -126,7 +125,7 @@ func candidateAxes(m *Mesh) []cad.Vec3 {
 		return cmp.Or(cmp.Compare(y.weight, x.weight), cmp.Compare(x.key[0], y.key[0]), cmp.Compare(x.key[1], y.key[1]), cmp.Compare(x.key[2], y.key[2]))
 	})
 	type cluster struct {
-		sum    cad.Vec3
+		sum    cadcore.Vec3
 		weight float64
 	}
 	var clusters []cluster
@@ -151,7 +150,7 @@ func candidateAxes(m *Mesh) []cad.Vec3 {
 			clusters = append(clusters, cluster{sum: b.sum, weight: b.weight})
 		}
 	}
-	out := make([]cad.Vec3, len(clusters))
+	out := make([]cadcore.Vec3, len(clusters))
 	for i, c := range clusters {
 		out[i] = canonicalDir(c.sum.Norm())
 	}
@@ -159,7 +158,7 @@ func candidateAxes(m *Mesh) []cad.Vec3 {
 }
 
 // fitCylinder fits a circle to the corners of the group's facets projected along a, the vertices on the edges between neighbouring facets, and checks that every triangle faces the same way along its radius. Vertices a boolean left on a facet's chord are not on the circle, so they only count towards the extent.
-func fitCylinder(m *Mesh, g []int, a, u, v cad.Vec3, edgesOf [][]int) (cylFit, bool) {
+func fitCylinder(m *Mesh, g []int, a, u, v cadcore.Vec3, edgesOf [][]int) (cylFit, bool) {
 	in := make(map[int]bool, len(g))
 	for _, ti := range g {
 		in[ti] = true
@@ -320,7 +319,7 @@ func distinctAngles(angles []float64) int {
 }
 
 // canonicalDir flips d so that its largest component, the first of equals, is positive.
-func canonicalDir(d cad.Vec3) cad.Vec3 {
+func canonicalDir(d cadcore.Vec3) cadcore.Vec3 {
 	ax := 0
 	for i := 1; i < 3; i++ {
 		if math.Abs(d.Axis(i)) > math.Abs(d.Axis(ax))+1e-12 {
@@ -334,13 +333,13 @@ func canonicalDir(d cad.Vec3) cad.Vec3 {
 }
 
 // planeBasis returns two unit vectors perpendicular to a and to each other.
-func planeBasis(a cad.Vec3) (u, v cad.Vec3) {
-	helper := cad.Vec3{X: 1}
+func planeBasis(a cadcore.Vec3) (u, v cadcore.Vec3) {
+	helper := cadcore.Vec3{X: 1}
 	switch {
 	case math.Abs(a.Y) < math.Abs(a.X) && math.Abs(a.Y) <= math.Abs(a.Z):
-		helper = cad.Vec3{Y: 1}
+		helper = cadcore.Vec3{Y: 1}
 	case math.Abs(a.Z) < math.Abs(a.X) && math.Abs(a.Z) < math.Abs(a.Y):
-		helper = cad.Vec3{Z: 1}
+		helper = cadcore.Vec3{Z: 1}
 	}
 	u = a.Cross(helper).Norm()
 	return u, a.Cross(u)

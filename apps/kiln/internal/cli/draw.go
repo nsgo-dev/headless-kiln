@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/draw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
@@ -58,7 +58,7 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if units != "" {
-			s, ok := cad.UnitScale(units)
+			s, ok := cadcore.UnitScale(units)
 			if !ok {
 				return usagef("-units must be mm, cm, in or m, got %q", units)
 			}
@@ -96,7 +96,7 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer restore()
 		inputs := featureInputs(sc, metres)
-		var all [][3]cad.Vec3
+		var all [][3]cadcore.Vec3
 		for _, in := range inputs {
 			all = append(all, in.Tris...)
 		}

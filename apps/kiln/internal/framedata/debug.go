@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -59,7 +59,7 @@ func DebugGLB(rep *Report) ([]byte, error) {
 		}
 		if r := m.Reach; r != nil {
 			c, h := mul(add(r.Min, r.Max), 0.5), mul(sub(r.Max, r.Min), 0.5)
-			s := collision.Shape{Kind: collision.Box, Center: vec(c), Axes: [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Half: vec(h)}
+			s := collision.Shape{Kind: collision.Box, Center: vec(c), Axes: [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Half: vec(h)}
 			if err := addShape("framedata_"+m.Clip+"_reach", s, math3d.Vec4{X: 0.1, Y: 0.4, Z: 0.95, W: 0.12}); err != nil {
 				return nil, err
 			}
@@ -75,7 +75,7 @@ func DebugGLB(rep *Report) ([]byte, error) {
 // boxShape is b as a collision shape, whose mesh draws it.
 func boxShape(b Box) collision.Shape {
 	axes := quatAxes(b.Rotation)
-	s := collision.Shape{Center: vec(b.Center), Axes: [3]cad.Vec3{vec(axes[0]), vec(axes[1]), vec(axes[2])}}
+	s := collision.Shape{Center: vec(b.Center), Axes: [3]cadcore.Vec3{vec(axes[0]), vec(axes[1]), vec(axes[2])}}
 	switch b.Shape {
 	case ShapeSphere:
 		s.Kind, s.Radius = collision.Sphere, b.Radius
@@ -87,10 +87,10 @@ func boxShape(b Box) collision.Shape {
 	return s
 }
 
-func vec(v [3]float64) cad.Vec3 { return cad.Vec3{X: v[0], Y: v[1], Z: v[2]} }
+func vec(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]} }
 
 // flatMesh gives every triangle its own corners and face normal.
-func flatMesh(verts []cad.Vec3, tris [][3]int) ([]math3d.Vec3, []math3d.Vec3, []uint32) {
+func flatMesh(verts []cadcore.Vec3, tris [][3]int) ([]math3d.Vec3, []math3d.Vec3, []uint32) {
 	positions := make([]math3d.Vec3, 0, 3*len(tris))
 	normals := make([]math3d.Vec3, 0, 3*len(tris))
 	indices := make([]uint32, 0, 3*len(tris))
@@ -98,7 +98,7 @@ func flatMesh(verts []cad.Vec3, tris [][3]int) ([]math3d.Vec3, []math3d.Vec3, []
 		a, b, c := verts[t[0]], verts[t[1]], verts[t[2]]
 		n := b.Sub(a).Cross(c.Sub(a)).Norm()
 		nv := math3d.Vec3{X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z)}
-		for _, p := range []cad.Vec3{a, b, c} {
+		for _, p := range []cadcore.Vec3{a, b, c} {
 			indices = append(indices, uint32(len(positions)))
 			positions = append(positions, math3d.Vec3{X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z)})
 			normals = append(normals, nv)

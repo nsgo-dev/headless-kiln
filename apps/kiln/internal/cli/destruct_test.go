@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 func TestDestructCLIBundleAndJSON(t *testing.T) {
@@ -18,7 +18,7 @@ func TestDestructCLIBundleAndJSON(t *testing.T) {
 	inPath := filepath.Join(dir, "crate.glb")
 	outDir := filepath.Join(dir, "crate-kit")
 
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestDestructCLIExplodePreviewAndHumanOutput(t *testing.T) {
 	inPath := filepath.Join(dir, "vase.glb")
 	outDir := filepath.Join(dir, "vase-kit")
 
-	box, err := cad.Box(1, 1.5, 1)
+	box, err := cadcore.Box(1, 1.5, 1)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
@@ -188,11 +188,11 @@ func TestDestructCLILevelsAndExports(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "wall.glb")
 	outDir := filepath.Join(dir, "wall-kit")
-	slab, err := cad.Box(2, 2, 0.2)
+	slab, err := cadcore.Box(2, 2, 0.2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	slab.Translate(cad.Vec3{Y: 1})
+	slab.Translate(cadcore.Vec3{Y: 1})
 	writeCADPolyGLB(t, inPath, "wall", slab)
 
 	code, stdout, stderr := runCapture(t, "destruct", inPath,

@@ -3,7 +3,7 @@ package author
 import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -34,19 +34,19 @@ func shapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
 			tris = append(tris, tr)
 		}
 	}
-	corners := func(tr tri, si int, w float32) [3]cad.Vec3 {
-		var vs [3]cad.Vec3
+	corners := func(tr tri, si int, w float32) [3]cadcore.Vec3 {
+		var vs [3]cadcore.Vec3
 		for c, vi := range tr.v {
 			p := parts[tr.part].Mesh.Positions[vi]
 			if w != 0 {
 				p = p.Add(m.Targets[tr.part][si].Positions[vi].Scale(w))
 			}
-			vs[c] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			vs[c] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		return vs
 	}
-	box := func(vs [3]cad.Vec3) cad.BBox {
-		bb := cad.EmptyBBox()
+	box := func(vs [3]cadcore.Vec3) cadcore.BBox {
+		bb := cadcore.EmptyBBox()
 		for _, v := range vs {
 			bb.Expand(v)
 		}
@@ -54,12 +54,12 @@ func shapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
 	}
 	for si := range m.Shapes {
 		info := &m.Shapes[si]
-		all := make([]cad.BVHTri, len(tris))
-		var movedTris []cad.BVHTri
+		all := make([]cadcore.BVHTri, len(tris))
+		var movedTris []cadcore.BVHTri
 		moved := make([]bool, len(tris))
 		for ti, tr := range tris {
 			vs := corners(tr, si, 1)
-			all[ti] = cad.BVHTri{V: vs, Bounds: box(vs), Index: ti}
+			all[ti] = cadcore.BVHTri{V: vs, Bounds: box(vs), Index: ti}
 			for _, vi := range tr.v {
 				if m.Targets[tr.part][si].Positions[vi] != (math3d.Vec3{}) {
 					moved[ti] = true
@@ -72,18 +72,18 @@ func shapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
 		if len(movedTris) == 0 {
 			continue
 		}
-		bvhAll, bvhMoved := cad.NewTriBVH(all), cad.NewTriBVH(movedTris)
+		bvhAll, bvhMoved := cadcore.NewTriBVH(all), cadcore.NewTriBVH(movedTris)
 		for _, op := range bvhMoved.OverlapPairs(bvhAll, 0) {
 			a, b := movedTris[op[0]], all[op[1]]
 			// A pair of two moved triangles is found from both sides; it is counted once.
 			if a.Index == b.Index || (moved[b.Index] && b.Index < a.Index) || shareVertex(tris[a.Index].ids, tris[b.Index].ids) {
 				continue
 			}
-			pt, ok := cad.TrisIntersect(a.V, b.V)
+			pt, ok := cadcore.TrisIntersect(a.V, b.V)
 			if !ok {
 				continue
 			}
-			if _, rest := cad.TrisIntersect(corners(tris[a.Index], si, 0), corners(tris[b.Index], si, 0)); rest {
+			if _, rest := cadcore.TrisIntersect(corners(tris[a.Index], si, 0), corners(tris[b.Index], si, 0)); rest {
 				continue
 			}
 			if info.SelfIntersections == 0 {

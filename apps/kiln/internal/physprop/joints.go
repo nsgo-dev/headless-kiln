@@ -10,9 +10,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"go.yaml.in/yaml/v3"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // Joint types.
@@ -242,7 +241,7 @@ func ParseJointsFile(data []byte) ([]JointSpec, error) {
 }
 
 // autoHinge is the hinge axis and pivot read from a body's bounding box in its node's axes: frame holds the node's world rotation columns, points the body's world corners and com its centre of mass. It classifies the slab by its thinnest extent: upright and at least as tall as wide is a door, hinged on the vertical edge away from its handle (the side its centre of mass leans to) and opening toward the face that looks most along +Z; upright and wider than tall is a sign hanging from its top edge and swinging toward +Z; lying flat is a lid, trapdoor or lowered drawbridge, hinged on its back (-Z) edge and opening upward. Positive angles open it.
-func autoHinge(frame [3]cad.Vec3, points []cad.Vec3, com cad.Vec3) (axis, pivot cad.Vec3, kind, confidence string) {
+func autoHinge(frame [3]cadcore.Vec3, points []cadcore.Vec3, com cadcore.Vec3) (axis, pivot cadcore.Vec3, kind, confidence string) {
 	var lo, hi [3]float64
 	for i := range 3 {
 		lo[i], hi[i] = math.Inf(1), math.Inf(-1)
@@ -255,7 +254,7 @@ func autoHinge(frame [3]cad.Vec3, points []cad.Vec3, com cad.Vec3) (axis, pivot 
 	}
 	ext := [3]float64{hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}
 	mid := [3]float64{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}
-	at := func(c [3]float64) cad.Vec3 {
+	at := func(c [3]float64) cadcore.Vec3 {
 		return frame[0].Scale(c[0]).Add(frame[1].Scale(c[1])).Add(frame[2].Scale(c[2]))
 	}
 	thin := 0
@@ -265,13 +264,13 @@ func autoHinge(frame [3]cad.Vec3, points []cad.Vec3, com cad.Vec3) (axis, pivot 
 		}
 	}
 	a, b := (thin+1)%3, (thin+2)%3
-	up := cad.Vec3{Y: 1}
+	up := cadcore.Vec3{Y: 1}
 	confidence = "high"
 	if ext[thin] > 0.35*min(ext[a], ext[b]) {
 		confidence = "low"
 	}
 	// orient returns the axis direction for which a positive turn moves the free edge, d from the hinge, along open.
-	orient := func(axis, d, open cad.Vec3) cad.Vec3 {
+	orient := func(axis, d, open cadcore.Vec3) cadcore.Vec3 {
 		if axis.Cross(d).Dot(open) < 0 {
 			return axis.Scale(-1)
 		}
@@ -281,7 +280,7 @@ func autoHinge(frame [3]cad.Vec3, points []cad.Vec3, com cad.Vec3) (axis, pivot 
 	if math.Abs(frame[thin].Dot(up)) >= math.Max(math.Abs(frame[a].Dot(up)), math.Abs(frame[b].Dot(up))) {
 		// Lying flat: hinge along the long axis that runs most across Z, on its -Z edge.
 		h, across := a, b
-		if math.Abs(frame[a].Dot(cad.Vec3{Z: 1})) > math.Abs(frame[b].Dot(cad.Vec3{Z: 1})) {
+		if math.Abs(frame[a].Dot(cadcore.Vec3{Z: 1})) > math.Abs(frame[b].Dot(cadcore.Vec3{Z: 1})) {
 			h, across = b, a
 		}
 		toBack := frame[across]
