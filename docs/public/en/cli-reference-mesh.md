@@ -723,7 +723,7 @@ kiln meshlattice [flags] <input.glb>
 
 ## kiln meshvoxel
 
-Voxelize GLB meshes into cubic block hulls with exposed-face extraction.
+Voxelize GLB meshes into cubic block hulls with exposed-face extraction, or into a MagicaVoxel .vox.
 
 ```sh
 kiln meshvoxel [flags] <input.glb>
@@ -734,7 +734,7 @@ kiln meshvoxel [flags] <input.glb>
 | `-bevel factor` |  | micro-gap face inset factor in \[0.0, 0.2\] for stylized block seams |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-materials` | `true` | assign each voxel the material of the nearest intersecting source triangle |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output file (required): a .glb of the exposed block faces, or a MagicaVoxel .vox of the voxels when it ends in .vox |
 | `-resolution divisions` | `16` | voxel grid divisions along the longest bounding axis (2..96) |
 | `-solid` | `true` | fill enclosed interior volume via Z-column parity for a solid block hull |
 | `-voxel-size length` |  | explicit cubic voxel edge length in meters (> 0 overrides -resolution, max 128 cells per axis) |
