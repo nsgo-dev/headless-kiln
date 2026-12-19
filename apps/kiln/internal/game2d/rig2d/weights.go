@@ -13,16 +13,33 @@ type nbr struct {
 	w float64
 }
 
-// weigh sets each vertex's bone weights by bone heat (Baran and Popović, "Automatic Rigging and Animation of 3D Characters", 2007) over the mesh: for every bone b it solves (L + MH) w_b = MH p_b, with L the cotangent Laplacian, M the lumped vertex areas, H a vertex's heat 1/d² from its nearest bone that it sees through the part, at distance d, and p_b 1 where b is that bone (shared evenly between bones tied for nearest). Weights then diffuse smoothly along the mesh and stop at gaps in the outline, as heat would. allowed limits which bones may move the part.
+// weigh sets each vertex's bone weights by bone heat (Baran and Popović, "Automatic Rigging and Animation of 3D Characters", 2007), region by region: for every bone b it solves (L + MH) w_b = MH p_b over the region, with L the cotangent Laplacian, M the lumped vertex areas, H a vertex's heat 1/d² from its nearest bone that it sees through the region, at distance d, and p_b 1 where b is that bone (shared evenly between bones tied for nearest). Weights then diffuse smoothly along the mesh and stop at gaps in the outline, as heat would. allowed limits which bones may move the part.
 func weigh(m *Mesh, bones []Bone, allowed []bool, opts Options) error {
-	n := len(m.Vertices)
+	m.Weights = make([][]Influence, len(m.Vertices))
+	for _, rg := range m.Regions {
+		tris := make([][3]int, 0, rg.TriEnd-rg.TriFirst)
+		for _, tr := range m.Triangles[rg.TriFirst:rg.TriEnd] {
+			tris = append(tris, [3]int{tr[0] - rg.First, tr[1] - rg.First, tr[2] - rg.First})
+		}
+		ws, err := weighRegion(m.Vertices[rg.First:rg.End], tris, rg.Loops, bones, allowed, opts)
+		if err != nil {
+			return err
+		}
+		copy(m.Weights[rg.First:rg.End], ws)
+	}
+	return nil
+}
+
+// weighRegion weighs one region's vertices, its triangles indexing them and its loops bounding them, as weigh describes.
+func weighRegion(verts []Vec, triangles [][3]int, loops [][]Vec, bones []Bone, allowed []bool, opts Options) ([][]Influence, error) {
+	n := len(verts)
 	rows := make([]map[int]float64, n)
 	for i := range rows {
 		rows[i] = map[int]float64{}
 	}
 	mass := make([]float64, n)
-	for _, tr := range m.Triangles {
-		p := [3]Vec{m.Vertices[tr[0]], m.Vertices[tr[1]], m.Vertices[tr[2]]}
+	for _, tr := range triangles {
+		p := [3]Vec{verts[tr[0]], verts[tr[1]], verts[tr[2]]}
 		area2 := math.Abs((p[1][0]-p[0][0])*(p[2][1]-p[0][1]) - (p[1][1]-p[0][1])*(p[2][0]-p[0][0]))
 		if area2 < 1e-12 {
 			continue
@@ -50,14 +67,14 @@ func weigh(m *Mesh, bones []Bone, allowed []bool, opts Options) error {
 	heat := make([]float64, n)
 	near := make([][]int, n)
 	nearest := func(i int, see bool) {
-		v := m.Vertices[i]
+		v := verts[i]
 		best := math.Inf(1)
 		var dist []float64
 		for b, bone := range bones {
 			d := math.Inf(1)
 			if allowed[b] {
 				dd, q := segDist(v, bone.Head, bone.Tail)
-				if !see || sees(m.Loops, v, q) {
+				if !see || sees(loops, v, q) {
 					d = dd
 				}
 			}
@@ -80,7 +97,7 @@ func weigh(m *Mesh, bones []Bone, allowed []bool, opts Options) error {
 	for i := range n {
 		nearest(i, true)
 	}
-	// A piece of the mesh that sees no bone, such as a part lying beside its bones, takes its heat from the nearest bones regardless.
+	// A piece of the region that sees no bone, such as an island lying beside its bones, takes its heat from the nearest bones regardless.
 	for _, comp := range components(adj, n) {
 		if !slices.ContainsFunc(comp, func(i int) bool { return heat[i] > 0 }) {
 			for _, i := range comp {
@@ -110,11 +127,11 @@ func weigh(m *Mesh, bones []Bone, allowed []bool, opts Options) error {
 		}
 		x, err := solveCG(diag, adj, rhs)
 		if err != nil {
-			return fmt.Errorf("bone %q: %w", bones[b].Name, err)
+			return nil, fmt.Errorf("bone %q: %w", bones[b].Name, err)
 		}
 		w[b] = x
 	}
-	m.Weights = make([][]Influence, n)
+	out := make([][]Influence, n)
 	for i := range n {
 		var inf []Influence
 		for b := range bones {
@@ -125,9 +142,9 @@ func weigh(m *Mesh, bones []Bone, allowed []bool, opts Options) error {
 		if len(inf) == 0 {
 			inf = []Influence{{Bone: near[i][0], Weight: 1}}
 		}
-		m.Weights[i] = prune(inf, opts.Influences, opts.MinWeight)
+		out[i] = prune(inf, opts.Influences, opts.MinWeight)
 	}
-	return nil
+	return out, nil
 }
 
 // prune keeps a vertex's heaviest influences, at most limit of them and none under minWeight unless it is the heaviest, normalized and rounded to 1e-4 with the rounding left on the heaviest so they sum to 1.

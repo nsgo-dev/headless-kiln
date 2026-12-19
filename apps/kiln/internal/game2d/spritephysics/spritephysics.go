@@ -66,6 +66,14 @@ type FrameShapes struct {
 	Empty    bool             `json:"empty,omitempty"`
 	Polygons []Polygon        `json:"polygons"`
 	Stats    FrameShapesStats `json:"stats"`
+	// Specks are the islands MinArea dropped, for callers that report them.
+	Specks []Speck `json:"-"`
+}
+
+// Speck is an island dropped for having less than Options.MinArea square pixels: its traced area and the centre of its bounds, in pixels of the untrimmed sprite from its top left, y down.
+type Speck struct {
+	Area   float64
+	Center [2]float64
 }
 
 // FrameShapesStats measures a frame's shape: SolidPixels counts the pixels above the threshold (after dilation); Area is the polygons' area in square pixels; MaxError the farthest any traced outline point lies from its simplified outline.
@@ -149,7 +157,12 @@ func traceFrame(img *image.NRGBA, f Frame, opts Options) FrameShapes {
 			fs.Stats.SolidPixels++
 		}
 	}
-	isl := islands(mask, w, h, opts.MinArea)
+	isl, specks := islands(mask, w, h, opts.MinArea)
+	for _, sp := range specks {
+		sp.Center[0] += float64(f.OffsetX)
+		sp.Center[1] += float64(f.OffsetY)
+		fs.Specks = append(fs.Specks, sp)
+	}
 	if len(isl) == 0 {
 		fs.Empty = true
 		return fs

@@ -118,6 +118,8 @@ func wrapRad(a float64) float64 {
 func deg(rad float64) float64 { return round4(rad * 180 / math.Pi) }
 
 // SpineJSON returns the Spine 4 skeleton as Esoteric's JSON format describes it: the bones in setup pose, y up with the root's head at the origin, one slot per part back to front, and each part as a weighted mesh attachment whose vertices list, per vertex, its bone count and each bone's index, the vertex's position in that bone's space and its weight.
+//
+// A Spine mesh has one hull, its first vertices, and a slot shows one attachment at a time, so a part's second and later regions each get a slot of their own right after the part's (RegionSlots names them) on the same bone, their attachment textured from the part's atlas region through its path.
 func (r *Rig) SpineJSON() ([]byte, error) {
 	type bone struct {
 		Name     string  `json:"name"`
@@ -134,6 +136,7 @@ func (r *Rig) SpineJSON() ([]byte, error) {
 	}
 	type mesh struct {
 		Type      string    `json:"type"`
+		Path      string    `json:"path,omitempty"`
 		UVs       []float64 `json:"uvs"`
 		Triangles []int     `json:"triangles"`
 		Vertices  []float64 `json:"vertices"`
@@ -167,24 +170,32 @@ func (r *Rig) SpineJSON() ([]byte, error) {
 		d.Bones = append(d.Bones, bone{Name: b.Name, Parent: b.ParentName, Length: round4(b.Length()), Rotation: deg(fr[i].la), X: round4(fr[i].lx), Y: round4(fr[i].ly)})
 	}
 	x0, y0, x1, y1 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
-	for _, m := range r.Meshes {
-		d.Slots = append(d.Slots, slot{Name: m.Name, Bone: r.Bones[m.Bone].Name, Attachment: m.Name})
-		at := mesh{Type: "mesh", Hull: m.Hull, Width: m.Rect[2], Height: m.Rect[3]}
-		for vi, v := range m.Vertices {
-			at.UVs = append(at.UVs, round4((v[0]-float64(m.Rect[0]))/float64(m.Rect[2])), round4((v[1]-float64(m.Rect[1]))/float64(m.Rect[3])))
-			sx, sy := v[0]-o[0], o[1]-v[1]
-			x0, y0, x1, y1 = min(x0, sx), min(y0, sy), max(x1, sx), max(y1, sy)
-			at.Vertices = append(at.Vertices, float64(len(m.Weights[vi])))
-			for _, w := range m.Weights[vi] {
-				f := fr[w.Bone]
-				bx, by := rotate(sx-f.wx, sy-f.wy, -f.wa)
-				at.Vertices = append(at.Vertices, float64(w.Bone), round4(bx), round4(by), w.Weight)
+	slotNames := r.RegionSlots()
+	for mi, m := range r.Meshes {
+		for ri, rg := range m.Regions {
+			name := slotNames[mi][ri]
+			d.Slots = append(d.Slots, slot{Name: name, Bone: r.Bones[m.Bone].Name, Attachment: name})
+			at := mesh{Type: "mesh", Hull: rg.Hull, Width: m.Rect[2], Height: m.Rect[3]}
+			if name != m.Name {
+				at.Path = m.Name
 			}
+			for vi := rg.First; vi < rg.End; vi++ {
+				v := m.Vertices[vi]
+				at.UVs = append(at.UVs, round4((v[0]-float64(m.Rect[0]))/float64(m.Rect[2])), round4((v[1]-float64(m.Rect[1]))/float64(m.Rect[3])))
+				sx, sy := v[0]-o[0], o[1]-v[1]
+				x0, y0, x1, y1 = min(x0, sx), min(y0, sy), max(x1, sx), max(y1, sy)
+				at.Vertices = append(at.Vertices, float64(len(m.Weights[vi])))
+				for _, w := range m.Weights[vi] {
+					f := fr[w.Bone]
+					bx, by := rotate(sx-f.wx, sy-f.wy, -f.wa)
+					at.Vertices = append(at.Vertices, float64(w.Bone), round4(bx), round4(by), w.Weight)
+				}
+			}
+			for _, t := range m.Triangles[rg.TriFirst:rg.TriEnd] {
+				at.Triangles = append(at.Triangles, t[0]-rg.First, t[1]-rg.First, t[2]-rg.First)
+			}
+			d.Skins[0].Attachments[name] = map[string]mesh{name: at}
 		}
-		for _, t := range m.Triangles {
-			at.Triangles = append(at.Triangles, t[0], t[1], t[2])
-		}
-		d.Skins[0].Attachments[m.Name] = map[string]mesh{m.Name: at}
 	}
 	d.Skeleton.X, d.Skeleton.Y, d.Skeleton.Width, d.Skeleton.Height = round4(x0), round4(y0), round4(x1-x0), round4(y1-y0)
 	body, err := json.Marshal(d)
@@ -201,6 +212,27 @@ func (r *Rig) SpineJSON() ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// RegionSlots names the Spine slot of each mesh's regions: the part's own name for its first region and <part>-<n> for the n-th after it, suffixed further while another part or slot has the name.
+func (r *Rig) RegionSlots() [][]string {
+	taken := map[string]bool{}
+	for _, m := range r.Meshes {
+		taken[m.Name] = true
+	}
+	out := make([][]string, len(r.Meshes))
+	for mi, m := range r.Meshes {
+		out[mi] = []string{m.Name}
+		for ri := 2; ri <= len(m.Regions); ri++ {
+			name := fmt.Sprintf("%s-%d", m.Name, ri)
+			for taken[name] {
+				name += "-" + strconv.Itoa(ri)
+			}
+			taken[name] = true
+			out[mi] = append(out[mi], name)
+		}
+	}
+	return out
 }
 
 func fnv64(b []byte) uint64 {
@@ -228,7 +260,9 @@ func godotName(s string) string {
 	return s
 }
 
-// GodotScene returns a Godot 4 scene: a Node2D named root holding a Skeleton2D of Bone2D nodes in setup pose, their rests set to it, and one Polygon2D per part back to front, textured from the page image (its path relative to the scene), with its triangles, the outline first and the other vertices counted as internal, and each bone's weights. Positions are pixels from the root bone's head, y down.
+// GodotScene returns a Godot 4 scene: a Node2D named root holding a Skeleton2D of Bone2D nodes in setup pose, their rests set to it, and one Polygon2D per part back to front, textured from the page image (its path relative to the scene), with its triangles, the first region's outline first and every other vertex counted as internal, and each bone's weights. Positions are pixels from the root bone's head, y down.
+//
+// One Polygon2D holds every region: when polygons is set Godot draws each of its entries and skins them from bones, and the outline before the internal vertices only shapes the editor's outline and click selection (scene/2d/polygon_2d.cpp), which can hold one loop.
 func (r *Rig) GodotScene(p Page, root, pageImage string) []byte {
 	fr := r.frames(false)
 	o := r.Origin()

@@ -90,3 +90,37 @@ func Rig2dLayered(t *testing.T, dir string) string {
 	}
 	return path
 }
+
+// Rig2dBlobsSkeleton is a skeleton file for Rig2dBlobs: a root bone up the left blob and a child bone across the right one.
+const Rig2dBlobsSkeleton = `bones:
+  - name: root
+    head: [28, 50]
+    tail: [28, 12]
+  - name: right
+    parent: root
+    head: [64, 30]
+    tail: [84, 30]
+`
+
+// Rig2dBlobs writes a 96 x 64 PNG of two separate ellipses with a one-pixel speck below them, and its skeleton, into dir and returns their paths.
+func Rig2dBlobs(t *testing.T, dir string) (png, skeleton string) {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, 96, 64))
+	for y := range 64 {
+		for x := range 96 {
+			px, py := float64(x)+0.5, float64(y)+0.5
+			if math.Pow((px-28)/18, 2)+math.Pow((py-30)/22, 2) <= 1 || math.Pow((px-74)/12, 2)+math.Pow((py-30)/14, 2) <= 1 {
+				img.SetNRGBA(x, y, color.NRGBA{uint8(120 + x), 80, uint8(60 + 2*y), 255})
+			}
+		}
+	}
+	img.SetNRGBA(50, 60, color.NRGBA{255, 255, 255, 255})
+	png, skeleton = filepath.Join(dir, "blobs.png"), filepath.Join(dir, "blobs.skeleton.yaml")
+	if err := mediaexr.WritePNG(png, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skeleton, []byte(Rig2dBlobsSkeleton), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return png, skeleton
+}
