@@ -315,6 +315,15 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - `unity` writes `AudioReverbZone` settings and an editor menu command that adds them. Unity's zones are spheres: inside the box's inscribed sphere the reverb is full, and it fades out to the sphere around the box. `unreal` writes a script that makes a `ReverbEffect` per room and places an `AudioVolume` that applies it. Unity and Unreal get decay time, HF ratio, the first reflection after the room's shortest crossing and the late reverb after its mean free path. Portals carry no data in Godot, Unity or Unreal, since none of them have portals.
 - `<level>.acoustics-debug.glb` shows each room's box coloured by mid RT60 (blue 0.2 s, green about 1 s, red 5 s or more) and the portals in magenta over the acoustic mesh. `<level>.acoustics.json` has the full analysis. The engine scripts have not been run in an editor by Kiln's tests, so check the result in the engine.
 
+### Ambient soundscapes
+
+`kiln soundscape level.scene.yaml -write-scene` places a level's ambient sound emitters as Unreal's ambient sound actors and Wwise's room tones are placed: a looping bed in every room and point emitters on the sources the level's names and materials reveal.
+
+- Rooms are `kiln acoustics`' rooms, found with the same `-cell-size`, `-min-portal-width` and `-max-portal-width`. Each room's bed sits at the centre of its air, picks its sound by the room's volume, plays at full volume within half the room's narrower horizontal extent and fades out `margin` beyond its corners. A level with no enclosed rooms gets one `outdoor` bed over all its geometry instead.
+- Point sources come from rules. Each rule matches object ids or names (`objects` globs), material names (`materials` globs) or `kiln surfacetype` surfaces (`surfaces`, read from the material's name when it has no tag). A triangle or an empty object such as a torch light goes to the first rule that matches it. The built-in rules find water, fire, lamps, machinery and foliage. `-print-rules` prints them as a starting point for a `-rules` file.
+- A rule's emitters stay at least its `spacing` apart, so a river gets one every few metres and two torches on one wall share an emitter. Each emitter sits at the area-weighted centre of the sources nearest to it, unless that would break the spacing, and lists those sources. `max` keeps a rule's largest emitters, such as on a lawn, and warns about the rest.
+- `-write-scene` writes every emitter as an autoplaying, looping NSGo Game `sound` emitter, with `near`, `far`, `volume` and `bus` from the rule. The emitters are the children of one object tagged `kiln-soundscape`, which a rerun replaces. Each emitter carries a `soundscape-<category>` group and its kind, rule and room as properties. Sound paths are those the rules name. Kiln writes no audio, so add the `.sound.yaml` files or point the rules at your own.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.
