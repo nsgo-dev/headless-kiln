@@ -135,6 +135,11 @@ func defineSpritephysics(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return usagef("-atlas %s: %v", atlasPath, err)
 			}
+			for _, f := range af {
+				if f.Rotated {
+					return usagef("-atlas %s: frame %q is rotated; pack the sheet without rotation", atlasPath, f.Name)
+				}
+			}
 			frames = spritephysics.AtlasFrames(af, stem, pivot)
 		}
 		sheet, err := spritephysics.Trace(img, filepath.Base(in), frames, opts)

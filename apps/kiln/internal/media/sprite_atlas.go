@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"image"
 	"image/draw"
 	"math"
@@ -21,26 +22,61 @@ const (
 
 // Supported sprite-sheet atlas metadata export formats.
 const (
-	SpriteAtlasFormatJSON   = "json"
-	SpriteAtlasFormatPhaser = "phaser"
-	SpriteAtlasFormatGodot  = "godot"
-	SpriteAtlasFormatUnity  = "unity"
+	SpriteAtlasFormatJSON     = "json"
+	SpriteAtlasFormatPhaser   = "phaser"
+	SpriteAtlasFormatGodot    = "godot"
+	SpriteAtlasFormatUnity    = "unity"
+	SpriteAtlasFormatLibGDX   = "libgdx"
+	SpriteAtlasFormatSpine    = "spine"
+	SpriteAtlasFormatStarling = "starling"
+	SpriteAtlasFormatCocos2d  = "cocos2d"
 )
+
+// SpriteAtlasFormats lists the metadata formats ParseSpriteAtlasFormat accepts.
+var SpriteAtlasFormats = []string{
+	SpriteAtlasFormatJSON, SpriteAtlasFormatPhaser, SpriteAtlasFormatGodot, SpriteAtlasFormatUnity,
+	SpriteAtlasFormatLibGDX, SpriteAtlasFormatSpine, SpriteAtlasFormatStarling, SpriteAtlasFormatCocos2d,
+}
 
 // ParseSpriteAtlasFormat validates and normalizes a sprite atlas metadata format name.
 func ParseSpriteAtlasFormat(raw string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", SpriteAtlasFormatJSON:
+	name := strings.ToLower(strings.TrimSpace(raw))
+	if name == "" {
 		return SpriteAtlasFormatJSON, nil
-	case SpriteAtlasFormatPhaser:
-		return SpriteAtlasFormatPhaser, nil
-	case SpriteAtlasFormatGodot:
-		return SpriteAtlasFormatGodot, nil
-	case SpriteAtlasFormatUnity:
-		return SpriteAtlasFormatUnity, nil
-	default:
-		return "", fmt.Errorf("unknown atlas format %q (want json, phaser, godot or unity)", raw)
 	}
+	if slices.Contains(SpriteAtlasFormats, name) {
+		return name, nil
+	}
+	return "", fmt.Errorf("unknown atlas format %q (want json, phaser, godot, unity, libgdx, spine, starling or cocos2d)", raw)
+}
+
+// SpriteRotation is the way a packer may turn a sprite by 90 degrees on the sheet; each engine's reader expects one direction.
+type SpriteRotation int
+
+const (
+	// SpriteRotateNone never rotates.
+	SpriteRotateNone SpriteRotation = iota
+	// SpriteRotateCW stores a rotated sprite turned 90 degrees clockwise, as TexturePacker's JSON, Phaser, Pixi, Starling and cocos2d read it.
+	SpriteRotateCW
+	// SpriteRotateCCW stores a rotated sprite turned 90 degrees counter-clockwise, as libGDX and Spine read it.
+	SpriteRotateCCW
+)
+
+// SpriteAtlasFormatRotation returns the direction format's readers turn rotated sprites back from, or an error when the format cannot describe a rotated sprite (godot's AtlasTexture, unity's sprite rects).
+func SpriteAtlasFormatRotation(format string) (SpriteRotation, error) {
+	switch format {
+	case SpriteAtlasFormatJSON, SpriteAtlasFormatPhaser, SpriteAtlasFormatStarling, SpriteAtlasFormatCocos2d:
+		return SpriteRotateCW, nil
+	case SpriteAtlasFormatLibGDX, SpriteAtlasFormatSpine:
+		return SpriteRotateCCW, nil
+	default:
+		return SpriteRotateNone, fmt.Errorf("atlas format %q cannot describe rotated sprites", format)
+	}
+}
+
+// SpriteAtlasFormatMultiPage reports whether format describes every page of a multipack atlas in one file (EncodeSpriteAtlasPages); the others write one file per page.
+func SpriteAtlasFormatMultiPage(format string) bool {
+	return format == SpriteAtlasFormatLibGDX || format == SpriteAtlasFormatSpine || format == SpriteAtlasFormatGodot
 }
 
 // SpriteAtlasInput is one named source sprite image to pack into a 2D texture atlas.
@@ -56,6 +92,10 @@ type SpriteAtlasOptions struct {
 	Extrude int  // edge-bleed pixel duplication around each sprite (>= 0)
 	Trim    bool // tightly crop transparent alpha borders while preserving original pivot offsets
 	Pow2    bool // round atlas width and height to minimal power of two
+	// Rotate lets MaxRects turn a sprite 90 degrees in this direction where that fits tighter.
+	Rotate SpriteRotation
+	// Alias stores sprites whose packed pixels are identical once; every name keeps its own trim and points at the shared rectangle.
+	Alias bool
 }
 
 // DefaultSpriteAtlasOptions returns the standard sprite-sheet packing defaults.
@@ -83,14 +123,25 @@ type SpriteSize struct {
 	H int `json:"h"`
 }
 
-// SpriteAtlasEntry records one packed sprite's placement, trim offsets and normalized UVs.
+// SpriteAtlasEntry records one packed sprite's placement, trim offsets and normalized UVs. A Rotated sprite follows TexturePacker: Frame's W and H are the sprite's own, it covers H x W pixels of the sheet, and UV spans those pixels.
 type SpriteAtlasEntry struct {
 	Name             string     `json:"name"`
 	Frame            SpriteRect `json:"frame"`
+	Rotated          bool       `json:"rotated,omitempty"`
 	Trimmed          bool       `json:"trimmed"`
 	SpriteSourceSize SpriteRect `json:"spriteSourceSize"`
 	SourceSize       SpriteSize `json:"sourceSize"`
 	UV               [4]float64 `json:"uv"` // [u0, v0, u1, v1]
+	// AliasOf names the sprite whose identical pixels this one shares (Alias).
+	AliasOf string `json:"aliasOf,omitempty"`
+}
+
+// Footprint is the rectangle the entry's pixels cover on the sheet: Frame, with W and H swapped when Rotated.
+func (e SpriteAtlasEntry) Footprint() SpriteRect {
+	if e.Rotated {
+		return SpriteRect{X: e.Frame.X, Y: e.Frame.Y, W: e.Frame.H, H: e.Frame.W}
+	}
+	return e.Frame
 }
 
 // SpriteAtlasResult holds the packed RGBA atlas image and per-sprite placement metadata.
@@ -107,6 +158,11 @@ type SpriteAtlasResult struct {
 	Pow2         bool
 	Pad          int
 	Extrude      int
+	// Rotation is the direction rotated entries were turned; Aliases counts the entries that share another's pixels.
+	Rotation SpriteRotation
+	Aliases  int
+	// Scale is the variant's scale the metadata records, 0 for an atlas that is not one of several scales.
+	Scale float64
 }
 
 type preparedSprite struct {
@@ -118,6 +174,8 @@ type preparedSprite struct {
 	trimmed bool
 	boxW    int // crop.W + 2*extrude + pad
 	boxH    int // crop.H + 2*extrude + pad
+	// aliases are the sprites whose cropped pixels equal this one's, stored once with it.
+	aliases []*preparedSprite
 }
 
 type maxRect struct {
@@ -133,49 +191,96 @@ func (r maxRect) containedIn(o maxRect) bool {
 }
 
 type placedSprite struct {
-	sprite *preparedSprite
-	x, y   int // top-left of extruded region in atlas
+	sprite  *preparedSprite
+	x, y    int // top-left of extruded region in atlas
+	rotated bool
+}
+
+// footprint is the placed sprite's cropped size on the sheet.
+func (p placedSprite) footprint() (int, int) {
+	if p.rotated {
+		return p.sprite.crop.H, p.sprite.crop.W
+	}
+	return p.sprite.crop.W, p.sprite.crop.H
 }
 
 // PackSpriteAtlas packs sprites into a minimal 2D texture atlas using MaxRects
 // Best-Short-Side-Fit (BSSF), optional alpha auto-trim, padding gutters and edge extrusion.
 func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*SpriteAtlasResult, error) {
+	items, maxSize, err := prepareSpriteAtlas(inputs, opts)
+	if err != nil {
+		return nil, err
+	}
+	res, ok := packSpriteAtlasPage(items, maxSize, opts)
+	if !ok {
+		return nil, fmt.Errorf("sprites (%d items) do not fit within max-size %dx%d", len(items), maxSize, maxSize)
+	}
+	return res, nil
+}
+
+// PackSpriteAtlasPages packs sprites as PackSpriteAtlas does, starting a new page whenever the rest no longer fit within MaxSize: each page holds the sprites, taken largest first, that MaxRects fits on a MaxSize page, and is then shrunk as a single atlas is. Aliases share their sprite's page.
+func PackSpriteAtlasPages(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([]*SpriteAtlasResult, error) {
+	items, maxSize, err := prepareSpriteAtlas(inputs, opts)
+	if err != nil {
+		return nil, err
+	}
+	var pages []*SpriteAtlasResult
+	for len(items) > 0 {
+		placed, rest := maxRectsFill(items, maxSize+opts.Pad, maxSize+opts.Pad, opts.Rotate != SpriteRotateNone)
+		if len(placed) == 0 {
+			return nil, fmt.Errorf("sprite %q does not fit within max-size %dx%d", items[0].name, maxSize, maxSize)
+		}
+		page := make([]*preparedSprite, len(placed))
+		for i, p := range placed {
+			page[i] = p.sprite
+		}
+		res, ok := packSpriteAtlasPage(page, maxSize, opts)
+		if !ok {
+			return nil, fmt.Errorf("sprites (%d items) do not fit within max-size %dx%d", len(page), maxSize, maxSize)
+		}
+		pages = append(pages, res)
+		items = rest
+	}
+	return pages, nil
+}
+
+// prepareSpriteAtlas validates opts, trims the inputs and sorts the sprites to pack, aliases folded into the sprite they repeat, in packing order.
+func prepareSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([]*preparedSprite, int, error) {
 	if len(inputs) == 0 {
-		return nil, fmt.Errorf("sprite atlas requires at least one input sprite")
+		return nil, 0, fmt.Errorf("sprite atlas requires at least one input sprite")
 	}
 	maxSize := opts.MaxSize
 	if maxSize == 0 {
 		maxSize = DefaultSpriteAtlasMaxSize
 	}
 	if maxSize < MinSpriteAtlasMaxSize || maxSize > MaxSpriteAtlasMaxSize {
-		return nil, fmt.Errorf("max-size must be between %d and %d, got %d", MinSpriteAtlasMaxSize, MaxSpriteAtlasMaxSize, maxSize)
+		return nil, 0, fmt.Errorf("max-size must be between %d and %d, got %d", MinSpriteAtlasMaxSize, MaxSpriteAtlasMaxSize, maxSize)
 	}
 	if opts.Pad < 0 {
-		return nil, fmt.Errorf("pad must be >= 0, got %d", opts.Pad)
+		return nil, 0, fmt.Errorf("pad must be >= 0, got %d", opts.Pad)
 	}
 	if opts.Extrude < 0 {
-		return nil, fmt.Errorf("extrude must be >= 0, got %d", opts.Extrude)
+		return nil, 0, fmt.Errorf("extrude must be >= 0, got %d", opts.Extrude)
+	}
+	if opts.Rotate < SpriteRotateNone || opts.Rotate > SpriteRotateCCW {
+		return nil, 0, fmt.Errorf("unknown sprite rotation %d", opts.Rotate)
 	}
 
 	seen := make(map[string]struct{}, len(inputs))
-	items := make([]preparedSprite, 0, len(inputs))
-	minW, minH := 1, 1
-	totalExtrudedArea := 0
-	sourceArea := 0
-	packedArea := 0
+	all := make([]*preparedSprite, 0, len(inputs))
 
 	for _, in := range inputs {
 		name := strings.TrimSpace(in.Name)
 		if name == "" {
-			return nil, fmt.Errorf("sprite atlas input has empty name")
+			return nil, 0, fmt.Errorf("sprite atlas input has empty name")
 		}
 		if _, dup := seen[name]; dup {
-			return nil, fmt.Errorf("duplicate sprite name %q", name)
+			return nil, 0, fmt.Errorf("duplicate sprite name %q", name)
 		}
 		seen[name] = struct{}{}
 
 		if in.Image == nil || in.Image.Bounds().Empty() {
-			return nil, fmt.Errorf("sprite %q has empty image", name)
+			return nil, 0, fmt.Errorf("sprite %q has empty image", name)
 		}
 
 		nrgba := toNRGBANormalized(in.Image)
@@ -198,20 +303,11 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 		extW := crop.W + 2*opts.Extrude
 		extH := crop.H + 2*opts.Extrude
 		if extW > maxSize || extH > maxSize {
-			return nil, fmt.Errorf("sprite %q (%dx%d with extrude=%d -> %dx%d) exceeds max-size %d",
+			return nil, 0, fmt.Errorf("sprite %q (%dx%d with extrude=%d -> %dx%d) exceeds max-size %d",
 				name, crop.W, crop.H, opts.Extrude, extW, extH, maxSize)
 		}
-		if extW > minW {
-			minW = extW
-		}
-		if extH > minH {
-			minH = extH
-		}
-		totalExtrudedArea += extW * extH
-		sourceArea += srcW * srcH
-		packedArea += crop.W * crop.H
 
-		items = append(items, preparedSprite{
+		all = append(all, &preparedSprite{
 			name:    name,
 			src:     nrgba,
 			srcW:    srcW,
@@ -223,8 +319,13 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 		})
 	}
 
+	items := all
+	if opts.Alias {
+		items = foldSpriteAliases(all)
+	}
+
 	// Deterministic packing order: largest max-side first, then area, height, and name.
-	slices.SortFunc(items, func(a, b preparedSprite) int {
+	slices.SortFunc(items, func(a, b *preparedSprite) int {
 		aMax := max(a.boxW, a.boxH)
 		bMax := max(b.boxW, b.boxH)
 		if aMax != bMax {
@@ -240,6 +341,72 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 		}
 		return strings.Compare(a.name, b.name)
 	})
+	return items, maxSize, nil
+}
+
+// foldSpriteAliases keeps one sprite of each group whose cropped pixels are identical, the first by name, and lists the others as its aliases.
+func foldSpriteAliases(all []*preparedSprite) []*preparedSprite {
+	byName := slices.Clone(all)
+	slices.SortFunc(byName, func(a, b *preparedSprite) int { return strings.Compare(a.name, b.name) })
+	groups := make(map[string][]*preparedSprite)
+	kept := make([]*preparedSprite, 0, len(byName))
+	for _, sp := range byName {
+		pix := cropPixels(sp.src, sp.crop)
+		h := fnv.New64a()
+		h.Write(pix)
+		key := fmt.Sprintf("%dx%d:%x", sp.crop.W, sp.crop.H, h.Sum64())
+		var primary *preparedSprite
+		for _, cand := range groups[key] {
+			if bytes.Equal(cropPixels(cand.src, cand.crop), pix) {
+				primary = cand
+				break
+			}
+		}
+		if primary != nil {
+			primary.aliases = append(primary.aliases, sp)
+			continue
+		}
+		groups[key] = append(groups[key], sp)
+		kept = append(kept, sp)
+	}
+	return kept
+}
+
+func cropPixels(src *image.NRGBA, crop SpriteRect) []byte {
+	out := make([]byte, 0, crop.W*crop.H*4)
+	for y := range crop.H {
+		off := src.PixOffset(crop.X, crop.Y+y)
+		out = append(out, src.Pix[off:off+crop.W*4]...)
+	}
+	return out
+}
+
+// packSpriteAtlasPage packs items, already in packing order, onto one minimal page and draws it.
+func packSpriteAtlasPage(items []*preparedSprite, maxSize int, opts SpriteAtlasOptions) (*SpriteAtlasResult, bool) {
+	rotate := opts.Rotate != SpriteRotateNone
+	minW, minH := 1, 1
+	totalExtrudedArea := 0
+	sourceArea := 0
+	packedArea := 0
+	aliases := 0
+	for _, sp := range items {
+		extW := sp.crop.W + 2*opts.Extrude
+		extH := sp.crop.H + 2*opts.Extrude
+		if rotate {
+			// A rotated sprite needs only its shorter side across the page.
+			extW = min(extW, extH)
+			extH = extW
+		}
+		minW = max(minW, extW)
+		minH = max(minH, extH)
+		totalExtrudedArea += (sp.crop.W + 2*opts.Extrude) * (sp.crop.H + 2*opts.Extrude)
+		sourceArea += sp.srcW * sp.srcH
+		packedArea += sp.crop.W * sp.crop.H
+		for _, a := range sp.aliases {
+			sourceArea += a.srcW * a.srcH
+			aliases++
+		}
+	}
 
 	var (
 		atlasW, atlasH int
@@ -248,26 +415,32 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 	)
 
 	if opts.Pow2 {
-		atlasW, atlasH, placements, ok = packMinimalPow2(items, minW, minH, totalExtrudedArea, maxSize, opts.Pad)
+		atlasW, atlasH, placements, ok = packMinimalPow2(items, minW, minH, totalExtrudedArea, maxSize, opts.Pad, rotate)
 	} else {
-		atlasW, atlasH, placements, ok = packMinimalTight(items, minW, minH, totalExtrudedArea, maxSize, opts.Pad, opts.Extrude)
+		atlasW, atlasH, placements, ok = packMinimalTight(items, minW, minH, totalExtrudedArea, maxSize, opts.Pad, opts.Extrude, rotate)
 	}
 	if !ok {
-		return nil, fmt.Errorf("sprites (%d items) do not fit within max-size %dx%d", len(items), maxSize, maxSize)
+		return nil, false
 	}
 
 	atlas := image.NewNRGBA(image.Rect(0, 0, atlasW, atlasH))
-	entries := make([]SpriteAtlasEntry, len(placements))
+	entries := make([]SpriteAtlasEntry, 0, len(placements)+aliases)
 	invW := 1.0 / float64(atlasW)
 	invH := 1.0 / float64(atlasH)
 
-	for i, p := range placements {
+	for _, p := range placements {
 		sp := p.sprite
 		fx := p.x + opts.Extrude
 		fy := p.y + opts.Extrude
-		blitSpriteWithExtrude(atlas, sp.src, sp.crop, fx, fy, opts.Extrude)
+		if p.rotated {
+			turned := rotateSpriteCrop(sp.src, sp.crop, opts.Rotate)
+			blitSpriteWithExtrude(atlas, turned, SpriteRect{W: sp.crop.H, H: sp.crop.W}, fx, fy, opts.Extrude)
+		} else {
+			blitSpriteWithExtrude(atlas, sp.src, sp.crop, fx, fy, opts.Extrude)
+		}
+		fw, fh := p.footprint()
 
-		entries[i] = SpriteAtlasEntry{
+		e := SpriteAtlasEntry{
 			Name: sp.name,
 			Frame: SpriteRect{
 				X: fx,
@@ -275,6 +448,7 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 				W: sp.crop.W,
 				H: sp.crop.H,
 			},
+			Rotated:          p.rotated,
 			Trimmed:          sp.trimmed,
 			SpriteSourceSize: sp.crop,
 			SourceSize: SpriteSize{
@@ -284,9 +458,19 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 			UV: [4]float64{
 				roundUV(float64(fx) * invW),
 				roundUV(float64(fy) * invH),
-				roundUV(float64(fx+sp.crop.W) * invW),
-				roundUV(float64(fy+sp.crop.H) * invH),
+				roundUV(float64(fx+fw) * invW),
+				roundUV(float64(fy+fh) * invH),
 			},
+		}
+		entries = append(entries, e)
+		for _, a := range sp.aliases {
+			ae := e
+			ae.Name = a.name
+			ae.Trimmed = a.trimmed
+			ae.SpriteSourceSize = a.crop
+			ae.SourceSize = SpriteSize{W: a.srcW, H: a.srcH}
+			ae.AliasOf = sp.name
+			entries = append(entries, ae)
 		}
 	}
 
@@ -305,7 +489,7 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 		trimSavedPct = math.Round((1.0-float64(packedArea)/float64(sourceArea))*10000.0) / 100.0
 	}
 
-	return &SpriteAtlasResult{
+	res := &SpriteAtlasResult{
 		Image:        atlas,
 		Width:        atlasW,
 		Height:       atlasH,
@@ -318,11 +502,50 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 		Pow2:         opts.Pow2,
 		Pad:          opts.Pad,
 		Extrude:      opts.Extrude,
-	}, nil
+		Aliases:      aliases,
+	}
+	if slices.ContainsFunc(entries, func(e SpriteAtlasEntry) bool { return e.Rotated }) {
+		res.Rotation = opts.Rotate
+	}
+	return res, true
+}
+
+// rotateSpriteCrop returns crop of src turned 90 degrees in dir: crop.H wide and crop.W tall.
+func rotateSpriteCrop(src *image.NRGBA, crop SpriteRect, dir SpriteRotation) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, crop.H, crop.W))
+	for sy := range crop.H {
+		for sx := range crop.W {
+			dx, dy := crop.H-1-sy, sx
+			if dir == SpriteRotateCCW {
+				dx, dy = sy, crop.W-1-sx
+			}
+			s := src.PixOffset(crop.X+sx, crop.Y+sy)
+			d := out.PixOffset(dx, dy)
+			copy(out.Pix[d:d+4], src.Pix[s:s+4])
+		}
+	}
+	return out
+}
+
+// UnrotateSpriteFrame returns the w x h sprite that a rotated entry stores turned in dir at (x, y) of sheet, turned back upright.
+func UnrotateSpriteFrame(sheet *image.NRGBA, x, y, w, h int, dir SpriteRotation) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for sy := range h {
+		for sx := range w {
+			dx, dy := h-1-sy, sx
+			if dir == SpriteRotateCCW {
+				dx, dy = sy, w-1-sx
+			}
+			s := sheet.PixOffset(x+dx, y+dy)
+			d := out.PixOffset(sx, sy)
+			copy(out.Pix[d:d+4], sheet.Pix[s:s+4])
+		}
+	}
+	return out
 }
 
 // packMinimalPow2 tries candidate power-of-two atlas dimensions sorted by area and aspect ratio.
-func packMinimalPow2(items []preparedSprite, minW, minH, totalArea, maxSize, pad int) (int, int, []placedSprite, bool) {
+func packMinimalPow2(items []*preparedSprite, minW, minH, totalArea, maxSize, pad int, rotate bool) (int, int, []placedSprite, bool) {
 	type dim struct{ w, h int }
 	var candidates []dim
 
@@ -351,7 +574,7 @@ func packMinimalPow2(items []preparedSprite, minW, minH, totalArea, maxSize, pad
 	})
 
 	for _, c := range candidates {
-		if placed, ok := maxRectsPackBSSF(items, c.w+pad, c.h+pad); ok {
+		if placed, ok := maxRectsPackBSSF(items, c.w+pad, c.h+pad, rotate); ok {
 			return c.w, c.h, placed, true
 		}
 	}
@@ -359,9 +582,9 @@ func packMinimalPow2(items []preparedSprite, minW, minH, totalArea, maxSize, pad
 }
 
 // packMinimalTight packs into a tight non-power-of-two rectangle within maxSize x maxSize.
-func packMinimalTight(items []preparedSprite, minW, minH, totalArea, maxSize, pad, extrude int) (int, int, []placedSprite, bool) {
+func packMinimalTight(items []*preparedSprite, minW, minH, totalArea, maxSize, pad, extrude int, rotate bool) (int, int, []placedSprite, bool) {
 	// Verify feasibility at maxSize x maxSize first.
-	bestPlaced, ok := maxRectsPackBSSF(items, maxSize+pad, maxSize+pad)
+	bestPlaced, ok := maxRectsPackBSSF(items, maxSize+pad, maxSize+pad, rotate)
 	if !ok {
 		return 0, 0, nil, false
 	}
@@ -392,7 +615,7 @@ func packMinimalTight(items []preparedSprite, minW, minH, totalArea, maxSize, pa
 		}
 		tried[w] = struct{}{}
 
-		placed, fits := maxRectsPackBSSF(items, w+pad, maxSize+pad)
+		placed, fits := maxRectsPackBSSF(items, w+pad, maxSize+pad, rotate)
 		if !fits {
 			continue
 		}
@@ -429,8 +652,9 @@ func isBetterDim(w, h, bestW, bestH int) bool {
 func usedBounds(placed []placedSprite, extrude int) (int, int) {
 	w, h := 1, 1
 	for _, p := range placed {
-		rx := p.x + p.sprite.crop.W + 2*extrude
-		ry := p.y + p.sprite.crop.H + 2*extrude
+		fw, fh := p.footprint()
+		rx := p.x + fw + 2*extrude
+		ry := p.y + fh + 2*extrude
 		if rx > w {
 			w = rx
 		}
@@ -441,24 +665,35 @@ func usedBounds(placed []placedSprite, extrude int) (int, int) {
 	return w, h
 }
 
-// maxRectsPackBSSF runs MaxRects Best-Short-Side-Fit bin packing into binW x binH.
-func maxRectsPackBSSF(items []preparedSprite, binW, binH int) ([]placedSprite, bool) {
+// maxRectsPackBSSF runs MaxRects Best-Short-Side-Fit bin packing into binW x binH, turning a sprite 90 degrees when rotate allows and that scores strictly better.
+func maxRectsPackBSSF(items []*preparedSprite, binW, binH int, rotate bool) ([]placedSprite, bool) {
+	placed, rest := maxRectsPlace(items, binW, binH, rotate, false)
+	return placed, len(rest) == 0
+}
+
+// maxRectsFill places what it can of items into binW x binH in order, skipping sprites that no longer fit, and returns them and the rest in their order.
+func maxRectsFill(items []*preparedSprite, binW, binH int, rotate bool) ([]placedSprite, []*preparedSprite) {
+	return maxRectsPlace(items, binW, binH, rotate, true)
+}
+
+func maxRectsPlace(items []*preparedSprite, binW, binH int, rotate, skip bool) ([]placedSprite, []*preparedSprite) {
 	freeRects := []maxRect{{x: 0, y: 0, w: binW, h: binH}}
 	placed := make([]placedSprite, 0, len(items))
+	var rest []*preparedSprite
 
-	for i := range items {
-		sp := &items[i]
+	for i, sp := range items {
 		bestIdx := -1
 		bestShort := math.MaxInt
 		bestLong := math.MaxInt
 		bestX, bestY := 0, 0
+		bestRot := false
 
-		for idx, fr := range freeRects {
-			if sp.boxW > fr.w || sp.boxH > fr.h {
-				continue
+		consider := func(fr maxRect, idx, bw, bh int, rot bool) {
+			if bw > fr.w || bh > fr.h {
+				return
 			}
-			remX := fr.w - sp.boxW
-			remY := fr.h - sp.boxH
+			remX := fr.w - bw
+			remY := fr.h - bh
 			shortSide := min(remX, remY)
 			longSide := max(remX, remY)
 			if shortSide < bestShort ||
@@ -469,15 +704,29 @@ func maxRectsPackBSSF(items []preparedSprite, binW, binH int) ([]placedSprite, b
 				bestLong = longSide
 				bestX = fr.x
 				bestY = fr.y
+				bestRot = rot
+			}
+		}
+		for idx, fr := range freeRects {
+			consider(fr, idx, sp.boxW, sp.boxH, false)
+			if rotate && sp.boxW != sp.boxH {
+				consider(fr, idx, sp.boxH, sp.boxW, true)
 			}
 		}
 
 		if bestIdx < 0 {
-			return nil, false
+			if !skip {
+				return nil, items[i:]
+			}
+			rest = append(rest, sp)
+			continue
 		}
 
 		used := maxRect{x: bestX, y: bestY, w: sp.boxW, h: sp.boxH}
-		placed = append(placed, placedSprite{sprite: sp, x: bestX, y: bestY})
+		if bestRot {
+			used.w, used.h = sp.boxH, sp.boxW
+		}
+		placed = append(placed, placedSprite{sprite: sp, x: bestX, y: bestY, rotated: bestRot})
 
 		// Split all free rectangles intersecting the newly placed box.
 		nextFree := make([]maxRect, 0, len(freeRects)+4)
@@ -508,7 +757,7 @@ func maxRectsPackBSSF(items []preparedSprite, binW, binH int) ([]placedSprite, b
 		freeRects = pruneFreeRects(nextFree)
 	}
 
-	return placed, true
+	return placed, rest
 }
 
 func pruneFreeRects(rects []maxRect) []maxRect {
@@ -626,7 +875,10 @@ type jsonSpriteAtlasManifest struct {
 	Pow2         bool               `json:"pow2"`
 	Pad          int                `json:"pad"`
 	Extrude      int                `json:"extrude"`
-	Sprites      []SpriteAtlasEntry `json:"sprites"`
+	// Scale is the variant's scale; Rotation is "cw" when some sprites are stored turned 90 degrees clockwise.
+	Scale    float64            `json:"scale,omitempty"`
+	Rotation string             `json:"rotation,omitempty"`
+	Sprites  []SpriteAtlasEntry `json:"sprites"`
 }
 
 type phaserFrame struct {
@@ -685,14 +937,16 @@ type unityAtlasManifest struct {
 	Sprites []unitySpriteEntry `json:"sprites"`
 }
 
-// EncodeSpriteAtlasMetadata encodes atlas metadata in the requested engine format
-// ("json", "phaser", "godot" or "unity") and returns the formatted bytes and file extension.
+// EncodeSpriteAtlasMetadata encodes one atlas page's metadata in format (SpriteAtlasFormats) and returns the formatted bytes and file extension. It refuses rotated sprites a format cannot describe or that were turned the other way than its readers turn them back (SpriteAtlasFormatRotation).
 func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string) ([]byte, string, error) {
 	if res == nil {
 		return nil, "", fmt.Errorf("nil sprite atlas result")
 	}
 	fmtName, err := ParseSpriteAtlasFormat(format)
 	if err != nil {
+		return nil, "", err
+	}
+	if err := checkSpriteAtlasRotation(res, fmtName); err != nil {
 		return nil, "", err
 	}
 
@@ -708,7 +962,11 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 			Pow2:         res.Pow2,
 			Pad:          res.Pad,
 			Extrude:      res.Extrude,
+			Scale:        res.Scale,
 			Sprites:      res.Entries,
+		}
+		if res.Rotation == SpriteRotateCW {
+			doc.Rotation = "cw"
 		}
 		b, err := marshalIndentedJSON(doc)
 		return b, ".json", err
@@ -718,7 +976,7 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 		for _, e := range res.Entries {
 			frames[e.Name] = phaserFrame{
 				Frame:            e.Frame,
-				Rotated:          false,
+				Rotated:          e.Rotated,
 				Trimmed:          e.Trimmed,
 				SpriteSourceSize: e.SpriteSourceSize,
 				SourceSize:       e.SourceSize,
@@ -732,14 +990,20 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 				Image:   imageFile,
 				Format:  "RGBA8888",
 				Size:    SpriteSize{W: res.Width, H: res.Height},
-				Scale:   "1",
+				Scale:   formatSpriteScale(res.Scale),
 			},
 		}
 		b, err := marshalIndentedJSON(doc)
 		return b, ".json", err
 
-	case SpriteAtlasFormatGodot:
-		return encodeGodotTres(res, imageFile), ".tres", nil
+	case SpriteAtlasFormatGodot, SpriteAtlasFormatLibGDX, SpriteAtlasFormatSpine:
+		return EncodeSpriteAtlasPages([]*SpriteAtlasResult{res}, fmtName, []string{imageFile})
+
+	case SpriteAtlasFormatStarling:
+		return encodeStarlingXML(res, imageFile), ".xml", nil
+
+	case SpriteAtlasFormatCocos2d:
+		return encodeCocos2dPlist(res, imageFile), ".plist", nil
 
 	case SpriteAtlasFormatUnity:
 		sprites := make([]unitySpriteEntry, len(res.Entries))
@@ -792,18 +1056,77 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 	}
 }
 
-func encodeGodotTres(res *SpriteAtlasResult, imageFile string) []byte {
-	var buf bytes.Buffer
-	loadSteps := len(res.Entries) + 2
-	fmt.Fprintf(&buf, "[gd_resource type=\"SpriteFrames\" load_steps=%d format=3]\n\n", loadSteps)
-	fmt.Fprintf(&buf, "[ext_resource type=\"Texture2D\" path=\"res://%s\" id=\"1_atlas\"]\n\n", imageFile)
+// EncodeSpriteAtlasPages encodes every page of a multipack atlas in one file for a format that describes several pages (SpriteAtlasFormatMultiPage); imageFiles name the pages' images in order.
+func EncodeSpriteAtlasPages(pages []*SpriteAtlasResult, format string, imageFiles []string) ([]byte, string, error) {
+	fmtName, err := ParseSpriteAtlasFormat(format)
+	if err != nil {
+		return nil, "", err
+	}
+	if !SpriteAtlasFormatMultiPage(fmtName) {
+		return nil, "", fmt.Errorf("atlas format %q writes one file per page", fmtName)
+	}
+	if len(pages) == 0 || len(pages) != len(imageFiles) {
+		return nil, "", fmt.Errorf("atlas has %d pages and %d page images", len(pages), len(imageFiles))
+	}
+	for _, p := range pages {
+		if p == nil {
+			return nil, "", fmt.Errorf("nil sprite atlas page")
+		}
+		if err := checkSpriteAtlasRotation(p, fmtName); err != nil {
+			return nil, "", err
+		}
+	}
+	switch fmtName {
+	case SpriteAtlasFormatGodot:
+		return encodeGodotTres(pages, imageFiles), ".tres", nil
+	default:
+		b, err := encodeSpriteLibGDXAtlas(pages, imageFiles, fmtName == SpriteAtlasFormatLibGDX)
+		return b, ".atlas", err
+	}
+}
 
-	ids := make([]string, len(res.Entries))
-	for i, e := range res.Entries {
+// checkSpriteAtlasRotation refuses a page with rotated sprites in a format that cannot describe them or whose readers turn them back the other way.
+func checkSpriteAtlasRotation(res *SpriteAtlasResult, format string) error {
+	if !slices.ContainsFunc(res.Entries, func(e SpriteAtlasEntry) bool { return e.Rotated }) {
+		return nil
+	}
+	want, err := SpriteAtlasFormatRotation(format)
+	if err != nil {
+		return err
+	}
+	if res.Rotation != want {
+		return fmt.Errorf("atlas format %q reads rotated sprites turned the other way; pack for it", format)
+	}
+	return nil
+}
+
+func encodeGodotTres(pages []*SpriteAtlasResult, imageFiles []string) []byte {
+	type pageEntry struct {
+		e    SpriteAtlasEntry
+		page int
+	}
+	var entries []pageEntry
+	for i, p := range pages {
+		for _, e := range p.Entries {
+			entries = append(entries, pageEntry{e, i})
+		}
+	}
+	slices.SortStableFunc(entries, func(a, b pageEntry) int { return strings.Compare(a.e.Name, b.e.Name) })
+
+	var buf bytes.Buffer
+	loadSteps := len(entries) + len(pages) + 1
+	fmt.Fprintf(&buf, "[gd_resource type=\"SpriteFrames\" load_steps=%d format=3]\n\n", loadSteps)
+	for i, img := range imageFiles {
+		fmt.Fprintf(&buf, "[ext_resource type=\"Texture2D\" path=\"res://%s\" id=\"%d_atlas\"]\n\n", img, i+1)
+	}
+
+	ids := make([]string, len(entries))
+	for i, pe := range entries {
+		e := pe.e
 		id := fmt.Sprintf("AtlasTexture_%d_%s", i+1, sanitizeGodotID(e.Name))
 		ids[i] = id
 		fmt.Fprintf(&buf, "[sub_resource type=\"AtlasTexture\" id=\"%s\"]\n", id)
-		buf.WriteString("atlas = ExtResource(\"1_atlas\")\n")
+		fmt.Fprintf(&buf, "atlas = ExtResource(\"%d_atlas\")\n", pe.page+1)
 		fmt.Fprintf(&buf, "region = Rect2(%d, %d, %d, %d)\n", e.Frame.X, e.Frame.Y, e.Frame.W, e.Frame.H)
 		if e.Trimmed {
 			marginW := e.SourceSize.W - e.SpriteSourceSize.W

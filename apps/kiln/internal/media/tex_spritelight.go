@@ -443,22 +443,34 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 	}
 	rects := make([]image.Rectangle, len(frames))
 	for i, f := range frames {
+		if f.Rotated {
+			return nil, fmt.Errorf("media: atlas frame %q is rotated; pack the sheet without rotation", f.Name)
+		}
 		rects[i] = f.Rect
 	}
 	return rects, nil
 }
 
-// SpriteAtlasFrame is one frame SpriteAtlasFrames read: its name ("" when the atlas gives none), its rectangle on the sheet, where that rectangle sits in the untrimmed frame (OffsetX, OffsetY in a SourceW x SourceH frame; the rectangle itself when the atlas records no trim), and the pivot as a fraction of the untrimmed frame from its top left, y down, when HasPivot.
+// SpriteAtlasFrame is one frame SpriteAtlasFrames read: its name ("" when the atlas gives none), its rectangle on the sheet, where that rectangle sits in the untrimmed frame (OffsetX, OffsetY in a SourceW x SourceH frame; the rectangle itself when the atlas records no trim), and the pivot as a fraction of the untrimmed frame from its top left, y down, when HasPivot. A Rotated frame is stored turned 90 degrees clockwise, as TexturePacker's JSON and kiln texatlas -rotate store it: Rect is what it covers on the sheet, and the frame itself is Rect.Dy() wide and Rect.Dx() tall (UprightSize).
 type SpriteAtlasFrame struct {
 	Name             string
 	Rect             image.Rectangle
+	Rotated          bool
 	OffsetX, OffsetY int
 	SourceW, SourceH int
 	PivotX, PivotY   float64
 	HasPivot         bool
 }
 
-// SpriteAtlasFrames reads the frames SpriteFrameRects does, in the same order, with their names, trim and pivots: TexturePacker's spriteSourceSize, sourceSize and pivot, Kiln's trim, cellWidth, cellHeight, pivotX and pivotY, and kiln texatlas unity's pivot, which is relative to the rectangle and y up.
+// UprightSize is the frame's own trimmed size: Rect's, swapped when Rotated.
+func (f SpriteAtlasFrame) UprightSize() (int, int) {
+	if f.Rotated {
+		return f.Rect.Dy(), f.Rect.Dx()
+	}
+	return f.Rect.Dx(), f.Rect.Dy()
+}
+
+// SpriteAtlasFrames reads the frames SpriteFrameRects does, in the same order and rotated ones too, with their names, trim and pivots: TexturePacker's spriteSourceSize, sourceSize and pivot, Kiln's trim, cellWidth, cellHeight, pivotX and pivotY, and kiln texatlas unity's pivot, which is relative to the rectangle and y up.
 func SpriteAtlasFrames(data []byte, sheetW, sheetH int) ([]SpriteAtlasFrame, error) {
 	type xywh struct {
 		X, Y, W, H *int
@@ -545,8 +557,16 @@ func SpriteAtlasFrames(data []byte, sheetW, sheetH int) ([]SpriteAtlasFrame, err
 		var unityPivot bool
 		switch {
 		case fr.X != nil && fr.Y != nil && fr.W != nil && fr.H != nil:
-			r = image.Rect(*fr.X, *fr.Y, *fr.X+*fr.W, *fr.Y+*fr.H)
+			// A rotated frame's w and h are its own; it covers h x w pixels of the sheet.
+			w, h := *fr.W, *fr.H
+			if e.Rotated {
+				w, h = h, w
+			}
+			r = image.Rect(*fr.X, *fr.Y, *fr.X+w, *fr.Y+h)
 		case e.Rect != nil:
+			if e.Rotated {
+				return nil, fmt.Errorf("media: atlas frame %d is rotated but gives a Unity rect", i)
+			}
 			y := e.Rect.Y
 			if strings.EqualFold(doc.Origin, "bottom-left") {
 				y = sheetH - e.Rect.Y - e.Rect.Height
@@ -554,17 +574,20 @@ func SpriteAtlasFrames(data []byte, sheetW, sheetH int) ([]SpriteAtlasFrame, err
 			r = image.Rect(e.Rect.X, y, e.Rect.X+e.Rect.Width, y+e.Rect.Height)
 			unityPivot = true
 		case e.X != nil && e.Y != nil && e.W != nil && e.H != nil:
-			r = image.Rect(*e.X, *e.Y, *e.X+*e.W, *e.Y+*e.H)
+			w, h := *e.W, *e.H
+			if e.Rotated {
+				w, h = h, w
+			}
+			r = image.Rect(*e.X, *e.Y, *e.X+w, *e.Y+h)
 		default:
 			return nil, fmt.Errorf("media: atlas frame %d has no rectangle", i)
-		}
-		if e.Rotated {
-			return nil, fmt.Errorf("media: atlas frame %d is rotated; pack the sheet without rotation", i)
 		}
 		if slices.ContainsFunc(frames, func(f SpriteAtlasFrame) bool { return f.Rect == r }) {
 			continue
 		}
-		f := SpriteAtlasFrame{Name: e.Name, Rect: r, SourceW: r.Dx(), SourceH: r.Dy()}
+		f := SpriteAtlasFrame{Name: e.Name, Rect: r, Rotated: e.Rotated}
+		uw, uh := f.UprightSize()
+		f.SourceW, f.SourceH = uw, uh
 		if f.Name == "" {
 			f.Name = e.Filename
 		}
@@ -579,8 +602,8 @@ func SpriteAtlasFrames(data []byte, sheetW, sheetH int) ([]SpriteAtlasFrame, err
 		case doc.Trimmed && len(e.Trim) == 4 && doc.CellWidth > 0 && doc.CellHeight > 0:
 			f.OffsetX, f.OffsetY, f.SourceW, f.SourceH = e.Trim[0], e.Trim[1], doc.CellWidth, doc.CellHeight
 		}
-		if f.OffsetX < 0 || f.OffsetY < 0 || f.OffsetX+r.Dx() > f.SourceW || f.OffsetY+r.Dy() > f.SourceH {
-			f.OffsetX, f.OffsetY, f.SourceW, f.SourceH = 0, 0, r.Dx(), r.Dy()
+		if f.OffsetX < 0 || f.OffsetY < 0 || f.OffsetX+uw > f.SourceW || f.OffsetY+uh > f.SourceH {
+			f.OffsetX, f.OffsetY, f.SourceW, f.SourceH = 0, 0, uw, uh
 		}
 		switch {
 		case unityPivot:
