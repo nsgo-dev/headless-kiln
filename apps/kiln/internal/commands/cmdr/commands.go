@@ -8,5 +8,6 @@ var Commands = []*clikit.Command{
 	RangerCommand,
 	RecordshopCommand,
 	RockCommand,
+	RotspriteCommand,
 	RuinsCommand,
 }
