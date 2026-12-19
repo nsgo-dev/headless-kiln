@@ -99,6 +99,26 @@ func TestTilemapFromTileset(t *testing.T) {
 	if !strings.Contains(string(data), `<tileset firstgid="1" source="../tiles/ground.tsx">`) {
 		t.Errorf("the Tiled map does not name the .tsx:\n%.400s", data)
 	}
+
+	// Named .tmj, the map is Tiled JSON naming the same .tsx.
+	tmj := filepath.Join(dir, "maps", "level.tmj")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", tsx, "-gen", "cave", "-size", "30x20", "-tmx", tmj, "-json"); code != clicore.ExitOK {
+		t.Fatalf("tilemap -tmx .tmj failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	data, err = os.ReadFile(tmj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var jm struct {
+		Type     string `json:"type"`
+		Tilesets []struct {
+			FirstGID int    `json:"firstgid"`
+			Source   string `json:"source"`
+		} `json:"tilesets"`
+	}
+	if err := json.Unmarshal(data, &jm); err != nil || jm.Type != "map" || len(jm.Tilesets) != 1 || jm.Tilesets[0].Source != "../tiles/ground.tsx" {
+		t.Errorf("the Tiled JSON map does not name the .tsx: %v\n%.400s", err, data)
+	}
 }
 
 // TestTilemapIsometric renders the slab kit as iso tiles and lays a wave function collapse plan out on a staggered map with occluders: every ground cell has a tile, the Tiled map is staggered, the Godot scene paints with a TileSet of its own laid out as Tiled lays the map out with an occluder per walls tile, NSGo Game renders the Tiled map, and an NSGo Game scene, whose inline grid is orthogonal, is refused.
@@ -165,6 +185,25 @@ func TestTilemapIsometric(t *testing.T) {
 	}
 	if code, stdout, stderr := clitest1.RunCapture(t, "render", scene, "-size", "400x176", "-o", filepath.Join(dir, "iso.png")); code != clicore.ExitOK {
 		t.Errorf("render failed (%d): %s\n%s", code, stderr, stdout)
+	}
+
+	// The same map as Tiled JSON embeds the sheet, and a scene's tilemap source draws it too.
+	tmj := filepath.Join(dir, "maps", "iso.tmj")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-orientation", "staggered", "-gen", "wfc", "-size", "12x20", "-seed", "2", "-layers", "ground,walls", "-occluders", "-tmx", tmj, "-json"); code != clicore.ExitOK {
+		t.Fatalf("tilemap -tmx .tmj failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	data, err = os.ReadFile(tmj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := string(data); !strings.Contains(m, `"orientation": "staggered"`) || !strings.Contains(m, `"staggeraxis": "y"`) || !strings.Contains(m, `"image": "../tiles/iso.png"`) || !strings.Contains(m, `"name": "occluders"`) {
+		t.Errorf("unexpected Tiled JSON map:\n%.600s", m)
+	}
+	if err := os.WriteFile(scene, []byte("version: 3\nname: iso\nvirtualWidth: 400\nvirtualHeight: 176\nlayers:\n  - name: map\n    space: world\n    tilemap:\n      source: maps/iso.tmj\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, "render", scene, "-size", "400x176", "-o", filepath.Join(dir, "iso-tmj.png")); code != clicore.ExitOK {
+		t.Errorf("render of the .tmj failed (%d): %s\n%s", code, stderr, stdout)
 	}
 
 	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-o", filepath.Join(dir, "iso.scene.yaml")); code != clicore.ExitUsage {

@@ -81,6 +81,7 @@ type tmxLayer struct {
 	Width  int     `xml:"width,attr"`
 	Height int     `xml:"height,attr"`
 	Data   tmxData `xml:"data"`
+	gids   []uint32
 }
 
 type tmxData struct {
@@ -108,6 +109,7 @@ type tmxObject struct {
 
 type tmxPolygon struct {
 	Points string `xml:"points,attr"`
+	pts    [][2]float64
 }
 
 // TiledHexSide is the length of a hexagonal map's straight sides along its stagger axis as Tiled's hexsidelength gives it, half the cell, which makes the regular-looking hexagons Godot lays out; 0 for other maps.
@@ -123,6 +125,15 @@ func (m *Map) TiledHexSide() int {
 
 // TMX writes the map as a Tiled map of its orientation: one CSV tile layer per tile layer, a "collision" object group of the collision shapes (type "solid"; rectangles on an orthogonal or isometric map, polygons on others), with occluders an "occluders" group of each walls tile's occluder as a polygon (type "occluder") and, with the decor layer, a "decor" group of the markers as points typed by kind. tilesetRef names an external .tsx by path from the map; empty embeds the tileset, its sheet named by imageRef, the path from the map.
 func (m *Map) TMX(tilesetRef, imageRef string) ([]byte, error) {
+	out, err := xml.MarshalIndent(m.tiledDoc(tilesetRef, imageRef), "", " ")
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]byte(xml.Header), out...), '\n'), nil
+}
+
+// tiledDoc is the Tiled map TMX and TMJ both write, in TMX's terms.
+func (m *Map) tiledDoc(tilesetRef, imageRef string) tmxMap {
 	ts := m.Tileset
 	doc := tmxMap{
 		Version: "1.10", Orientation: string(m.Grid.Orientation), RenderOrder: "right-down",
@@ -146,17 +157,19 @@ func (m *Map) TMX(tilesetRef, imageRef string) ([]byte, error) {
 	id, obj := 1, 1
 	for _, l := range m.Layers {
 		var b strings.Builder
+		gids := make([]uint32, len(l.Cells))
 		for y := range m.Height {
 			b.WriteByte('\n')
 			for x := range m.Width {
-				b.WriteString(strconv.FormatUint(uint64(l.Cells[y*m.Width+x].GID()), 10))
+				gids[y*m.Width+x] = l.Cells[y*m.Width+x].GID()
+				b.WriteString(strconv.FormatUint(uint64(gids[y*m.Width+x]), 10))
 				if x < m.Width-1 || y < m.Height-1 {
 					b.WriteByte(',')
 				}
 			}
 		}
 		b.WriteByte('\n')
-		doc.Layers = append(doc.Layers, tmxLayer{ID: id, Name: l.Name, Width: m.Width, Height: m.Height, Data: tmxData{Encoding: "csv", CSV: b.String()}})
+		doc.Layers = append(doc.Layers, tmxLayer{ID: id, Name: l.Name, Width: m.Width, Height: m.Height, Data: tmxData{Encoding: "csv", CSV: b.String()}, gids: gids})
 		id++
 	}
 	col := tmxObjGroup{ID: id, Name: "collision"}
@@ -190,11 +203,7 @@ func (m *Map) TMX(tilesetRef, imageRef string) ([]byte, error) {
 		doc.Groups = append(doc.Groups, dec)
 	}
 	doc.NextLayerID, doc.NextObjectID = id, obj
-	out, err := xml.MarshalIndent(doc, "", " ")
-	if err != nil {
-		return nil, err
-	}
-	return append(append([]byte(xml.Header), out...), '\n'), nil
+	return doc
 }
 
 // tiledShape is polygon pts, in pixels of the map's frame, as a Tiled object: with rect, a rectangle from its first corner to its third, which in Tiled's unprojected space an isometric map's lattice parallelogram is; otherwise a polygon placed at its first point.
@@ -205,9 +214,11 @@ func (m *Map) tiledShape(pts [][2]float64, rect bool) tmxObject {
 		return tmxObject{X: p0[0], Y: p0[1], Width: p2[0] - p0[0], Height: p2[1] - p0[1]}
 	}
 	parts := make([]string, len(pts))
+	rel := make([][2]float64, len(pts))
 	for i, p := range pts {
 		q := m.tiledPoint(p)
-		parts[i] = strconv.FormatFloat(q[0]-p0[0], 'f', -1, 64) + "," + strconv.FormatFloat(q[1]-p0[1], 'f', -1, 64)
+		rel[i] = [2]float64{q[0] - p0[0], q[1] - p0[1]}
+		parts[i] = strconv.FormatFloat(rel[i][0], 'f', -1, 64) + "," + strconv.FormatFloat(rel[i][1], 'f', -1, 64)
 	}
-	return tmxObject{X: p0[0], Y: p0[1], Polygon: &tmxPolygon{Points: strings.Join(parts, " ")}}
+	return tmxObject{X: p0[0], Y: p0[1], Polygon: &tmxPolygon{Points: strings.Join(parts, " "), pts: rel}}
 }

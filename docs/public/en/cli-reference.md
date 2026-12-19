@@ -10207,7 +10207,7 @@ kiln tilemap [flags]
 | `-stagger-index odd` | `odd` | which rows or columns a staggered or hexagonal map shifts: odd or even |
 | `-style style` | `tunnel` | cave style of a cave plan: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
 | `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east ("hex": "pointy") or north ("flat"), that border the terrain |
-| `-tmx file` |  | write a Tiled map file (.tmx) of the map's orientation with CSV tile layers and collision, occluder and decor object groups; it names a .tsx tileset, else embeds the sheet |
+| `-tmx file` |  | write a Tiled map file of the map's orientation with tile layers and collision, occluder and decor object groups, as XML (.tmx) or, named .tmj or .json, Tiled's JSON map format; it names a .tsx tileset, else embeds the sheet. A scene's tilemap.source reads .tmx and .tmj |
 
 ## kiln skill
 
