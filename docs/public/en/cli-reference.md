@@ -10403,7 +10403,9 @@ kiln rig2d [flags]
 | `-facing right` | `right` | -clips: the way the character faces in its art, right or left |
 | `-fps per second` | `30` | -clips: keys per second |
 | `-frame frame` |  | Aseprite frame whose layers are the parts |
-| `-in file` |  | character sprite file: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required) |
+| `-groups mode` | `parts` | -in .psd/.ora: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
+| `-hidden mode` | `skip` | -in .psd/.ora: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
+| `-in file` |  | character sprite file: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (required) |
 | `-influences bones` | `4` | most bones moving a vertex (1-4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-area pixels` | `4` | drop islands, with a warning, and holes smaller than this many square pixels |
@@ -10461,6 +10463,28 @@ kiln aseprite [flags] import <file.aseprite> | export <atlas.json>
 | `-sheet file` |  | import: sheet PNG file to write (default \<atlas>.png); export: sheet to read (default the image the atlas names) |
 | `-split-layers` |  | import: pack each drawn layer's frames on their own, named \<file>\_\<layer>\_\<NNNN>, instead of one composite per frame |
 | `-trim` | `true` | import: crop each frame to its opaque pixels and pack the frames, keeping their place in the canvas |
+
+## kiln psd
+
+Import a layered Photoshop .psd or OpenRaster .ora file (Krita, GIMP) as trimmed sprites keeping their place on the canvas, packed into an atlas, with groups as parts or skins and a kiln rig2d skeleton of the parts.
+
+```sh
+kiln psd [flags] <file.psd|file.ora>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas file` |  | atlas metadata file (default -o with the extension -format writes) |
+| `-extrude pixels` | `1` | pixels of each sprite's edge repeated around it |
+| `-format format` | `json` | atlas metadata format, as kiln texatlas writes it: json, phaser, godot, unity, libgdx, spine, starling, cocos2d |
+| `-groups mode` | `parts` | what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
+| `-hidden mode` | `skip` | what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-size pixels` | `2048` | largest sheet side in pixels (16-8192) |
+| `-o file` |  | sheet PNG file (default \<file>.png) |
+| `-pad pixels` | `2` | transparent pixels between sprites on the sheet |
+| `-pow2` | `true` | round the sheet's sides up to powers of two |
+| `-rig2d file` |  | also write a kiln rig2d skeleton file (.skeleton.yaml) of the parts in draw order, each on a bone from its centre, which kiln rig2d -in \<file> -skeleton reads |
 
 ## kiln uikit
 

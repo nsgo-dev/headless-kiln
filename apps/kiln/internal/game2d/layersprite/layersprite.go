@@ -44,8 +44,8 @@ func DefaultOptions() Options { return Options{Groups: GroupsParts, Hidden: Hidd
 
 // Define adds -groups and -hidden to fs; prefix starts their help, such as "-in .psd/.ora: ".
 func (o *Options) Define(fs *flag.FlagSet, prefix string) {
-	fs.StringVar(&o.Groups, "groups", o.Groups, prefix+"what each top-level layer group `becomes`: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named <skin>/<layer>) or flatten (every layer its own sprite)")
-	fs.StringVar(&o.Hidden, "hidden", o.Hidden, prefix+"hidden layers and groups: `skip` them or keep them as if they were shown")
+	fs.StringVar(&o.Groups, "groups", o.Groups, prefix+"what each top-level layer group becomes, a `mode`: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named <skin>/<layer>) or flatten (every layer its own sprite)")
+	fs.StringVar(&o.Hidden, "hidden", o.Hidden, prefix+"what to do with hidden layers and groups, a `mode`: skip them, or keep them as if they were shown")
 }
 
 // Validate checks Groups and Hidden.

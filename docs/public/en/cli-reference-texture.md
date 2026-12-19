@@ -172,7 +172,7 @@ kiln texsettings [flags] <model.glb|dir|sheet.png>...
 Pack 2D sprites, icons and VFX frames into a MaxRects or polygon texture atlas with multi-engine metadata.
 
 ```sh
-kiln texatlas [flags] <dir-or-png...>
+kiln texatlas [flags] <dir|png|psd|ora...>
 ```
 
 | Flag | Default | Description |
@@ -181,6 +181,8 @@ kiln texatlas [flags] <dir-or-png...>
 | `-dilate pixels` | `1px` | -polygon: grow the opaque area by this many pixels (0-64, rounded up to whole pixels) before fitting the outline, as kiln cardfit does |
 | `-extrude pixels` | `1` | outer edge bleed extrusion in pixels around each sprite (>= 0) |
 | `-format format` | `json` | metadata format: json, phaser, godot, unity, libgdx, spine, starling or cocos2d |
+| `-groups mode` | `parts` | .psd/.ora inputs: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
+| `-hidden mode` | `skip` | .psd/.ora inputs: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
 | `-multipack` |  | start a new page \<name>-\<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file |

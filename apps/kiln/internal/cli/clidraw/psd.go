@@ -66,7 +66,7 @@ func definePsd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&atlasPath, "atlas", "", "atlas metadata `file` (default -o with the extension -format writes)")
 	fs.StringVar(&format, "format", mediasprite.SpriteAtlasFormatJSON, "atlas metadata `format`, as kiln texatlas writes it: "+strings.Join(mediasprite.SpriteAtlasFormats, ", "))
 	lo.Define(fs, "")
-	fs.StringVar(&rigPath, "rig2d", "", "also write a kiln rig2d skeleton `file` (.skeleton.yaml) of the parts in draw order, each on a bone from its centre, for kiln rig2d -in <file> -skeleton <it>")
+	fs.StringVar(&rigPath, "rig2d", "", "also write a kiln rig2d skeleton `file` (.skeleton.yaml) of the parts in draw order, each on a bone from its centre, which kiln rig2d -in <file> -skeleton reads")
 	fs.IntVar(&maxSize, "max-size", mediasprite.DefaultSpriteAtlasMaxSize, fmt.Sprintf("largest sheet side in `pixels` (%d-%d)", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize))
 	fs.IntVar(&pad, "pad", mediasprite.DefaultSpriteAtlasPad, "transparent `pixels` between sprites on the sheet")
 	fs.IntVar(&extrude, "extrude", mediasprite.DefaultSpriteAtlasExtrude, "`pixels` of each sprite's edge repeated around it")
