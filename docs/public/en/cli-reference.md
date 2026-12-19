@@ -10056,7 +10056,7 @@ kiln spritephysics [flags]
 
 ## kiln rig2d
 
-Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds and Unity 2D Animation sprites.
+Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds, Unity 2D Animation sprites and NSGo Game skeletal meshes.
 
 ```sh
 kiln rig2d [flags]
@@ -10064,12 +10064,12 @@ kiln rig2d [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-engine files` | `spine,godot` | comma-separated engine files, all on the \<name>.png atlas page: spine (\<name>.spine.json and its \<name>.atlas), godot (\<name>.tscn) and unity (\<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package) |
+| `-engine files` | `spine,godot` | comma-separated engine files, all on the \<name>.png atlas page: spine (\<name>.spine.json and its \<name>.atlas), godot (\<name>.tscn) unity (\<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package) and nsgo (the NSGo Game rig \<name>.skel.yaml and its TexturePacker atlas \<name>.json) |
 | `-frame frame` |  | Aseprite frame whose layers are the parts |
 | `-in file` |  | character sprite file: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required) |
 | `-influences bones` | `4` | most bones moving a vertex (1-4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area pixels` | `4` | drop islands and holes smaller than this many square pixels |
+| `-min-area pixels` | `4` | drop islands, with a warning, and holes smaller than this many square pixels |
 | `-min-weight weight` | `0.01` | drop influences under this weight before normalizing |
 | `-name name` |  | name of the files and of the Godot scene's root (default: -in's file name without extension) |
 | `-o directory` |  | output directory (default out/\<name>-rig2d) |
