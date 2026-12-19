@@ -116,10 +116,7 @@ func (b *builder) roads(feats []*feature) (*scenevertex.RoadLaneGraph, error) {
 			built := res.Scene.Built
 			b.roadModel = built
 			for _, d := range built.Drawables {
-				for i := range d.Parts {
-					p := &d.Parts[i]
-					// The road ribbon's vertex colours are a cross-section mask (centre, edge, curb), not a tint; exported as COLOR_0 they would multiply the asphalt to red and green.
-					p.VertexColors, p.Mesh.LinearColors = nil, nil
+				for _, p := range d.Parts {
 					b.roadStats.Vertices += len(p.Mesh.Positions)
 					b.roadStats.Triangles += len(p.Mesh.Indices) / 3
 				}
