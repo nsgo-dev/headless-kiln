@@ -81,6 +81,9 @@ func decodeASC(data []byte, limit int) (*Grid, error) {
 		g.CellUnit = UnitDegree
 		g.CentreLat = y + cellY*float64(rows)/2
 		g.HasLat = math.Abs(g.CentreLat) <= 90
+		// The corner is the extent's, half a cell outside the first sample.
+		g.West, g.North = x+cellX/2, y+cellY*float64(rows)-cellY/2
+		g.HasCorner = g.HasLat
 	}
 	void := make([]bool, cols*rows)
 	tok := first
