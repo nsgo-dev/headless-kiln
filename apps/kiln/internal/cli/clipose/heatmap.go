@@ -66,9 +66,8 @@ type HeatmapSummary struct {
 	Radius    float64 `json:"radius,omitempty"`
 	Cell      float64 `json:"cell,omitempty"`
 	Normalize string  `json:"normalize"`
-	// Rows is how many events were read and Malformed how many rows were not.
-	Rows      int `json:"rows"`
-	Malformed int `json:"malformed"`
+	// Rows is how many events were read, of every type.
+	Rows int `json:"rows"`
 	// Sessions is how many session paths -paths drew.
 	Sessions int                         `json:"sessions,omitempty"`
 	Meta     mediatexdelight.MinimapMeta `json:"meta"`
