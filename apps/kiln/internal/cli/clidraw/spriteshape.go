@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -22,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape/shapespec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
 )
 
 var SpriteshapeCommand = &cliassemble2.Command{
