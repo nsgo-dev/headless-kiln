@@ -30,6 +30,8 @@ type LightbakeResult struct {
 	File       string `json:"file,omitempty"`
 	AOFile     string `json:"aoFile,omitempty"`
 	DirectFile string `json:"directFile,omitempty"`
+	// OverlayFile is the -leak-overlay debug image of the leak findings.
+	OverlayFile string `json:"overlayFile,omitempty"`
 	authormeshbook.LightmapBakeReport
 }
 
@@ -52,6 +54,12 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		dilate       int
 		linear       bool
 		seed         int64
+		stitchSeams  bool
+		checkLeaks   bool
+		fixLeaks     bool
+		overlayOut   string
+		leakDistance float64
+		texelsPerU   float64
 		asJSON       bool
 	)
 
@@ -72,6 +80,12 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.IntVar(&dilate, "dilate", authormeshbook.DefaultLightmapDilate, "UV chart edge dilation radius in `pixels` (0..64)")
 	fs.BoolVar(&linear, "linear", false, "write linear HDR-clamped RGB instead of sRGB-encoded PNG")
 	fs.Int64Var(&seed, "seed", 1, "deterministic RNG `seed` for shadow and hemisphere sampling")
+	fs.BoolVar(&stitchSeams, "stitch-seams", false, "blend the texels along UV seams of smooth surfaces so both sides light alike, then dilate the gutters again")
+	fs.BoolVar(&checkLeaks, "leaks", false, "report texels sampling inside geometry, texels straddling occluders, overlapping charts and under-sampled charts")
+	fs.BoolVar(&fixLeaks, "fix-leaks", false, "move the samples of texels inside geometry out to the nearest outside face, or fill them from valid neighbours (implies -leaks)")
+	fs.StringVar(&overlayOut, "leak-overlay", "", "write the lightmap with each texel's leak finding drawn over it to PNG `file` (implies -leaks)")
+	fs.Float64Var(&leakDistance, "leak-distance", 0, "ray length in world `units` within which a back face makes a texel's sample inside geometry (0 picks 10% of the scene diagonal)")
+	fs.Float64Var(&texelsPerU, "texels-per-unit", 0, "target lightmap texel density `N` for the under-sampled chart check (0 uses the area-weighted median of the charts)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -119,6 +133,15 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if dilate < 0 || dilate > 64 {
 			return clicore.Usagef("-dilate must be between 0 and 64, got %d", dilate)
+		}
+		if math.IsNaN(leakDistance) || math.IsInf(leakDistance, 0) || leakDistance < 0 {
+			return clicore.Usagef("-leak-distance must be non-negative, got %v", leakDistance)
+		}
+		if math.IsNaN(texelsPerU) || math.IsInf(texelsPerU, 0) || texelsPerU < 0 {
+			return clicore.Usagef("-texels-per-unit must be non-negative, got %v", texelsPerU)
+		}
+		if overlayOut != "" && strings.ToLower(filepath.Ext(overlayOut)) != ".png" {
+			return clicore.Usagef("-leak-overlay %q must end with .png", overlayOut)
 		}
 
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
@@ -177,6 +200,12 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			Seed:            seed,
 			WantAO:          aoOut != "",
 			WantDirect:      directOut != "",
+			StitchSeams:     stitchSeams,
+			CheckLeaks:      checkLeaks,
+			FixLeaks:        fixLeaks,
+			LeakDistance:    leakDistance,
+			TexelsPerUnit:   texelsPerU,
+			WantOverlay:     overlayOut != "",
 		})
 		if err != nil {
 			return err
@@ -200,7 +229,31 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			doc.DirectFile = directOut
 		}
 
+		if overlayOut != "" && res.Overlay != nil {
+			if err := climesh.WritePNGFile(overlayOut, res.Overlay); err != nil {
+				return err
+			}
+			doc.OverlayFile = overlayOut
+		}
+
 		rep := res.Report
+		if s := rep.Seams; s != nil {
+			s.MaxErrorBefore = clispatial.Sig6(s.MaxErrorBefore)
+			s.MaxErrorAfter = clispatial.Sig6(s.MaxErrorAfter)
+			s.RMSErrorBefore = clispatial.Sig6(s.RMSErrorBefore)
+			s.RMSErrorAfter = clispatial.Sig6(s.RMSErrorAfter)
+		}
+		if l := rep.Leaks; l != nil {
+			l.LeakDistance = clispatial.Sig6(l.LeakDistance)
+			l.TargetTexelsPerUnit = clispatial.Sig6(l.TargetTexelsPerUnit)
+			for mi := range l.Meshes {
+				for ci := range l.Meshes[mi].Findings {
+					c := &l.Meshes[mi].Findings[ci]
+					c.TexelsPerUnit = clispatial.Sig6(c.TexelsPerUnit)
+				}
+			}
+			doc.Diagnostics = append(doc.Diagnostics, authormeshbook.LightmapLeakFindings(inPath, l)...)
+		}
 		rep.TexelCoveragePct = clispatial.Sig6(rep.TexelCoveragePct)
 		rep.MinLuminance = clispatial.Sig6(rep.MinLuminance)
 		rep.MeanLuminance = clispatial.Sig6(rep.MeanLuminance)
@@ -219,6 +272,16 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			if doc.DirectFile != "" {
 				fmt.Fprintf(w, "  direct: %s\n", doc.DirectFile)
+			}
+			if s := rep.Seams; s != nil {
+				fmt.Fprintf(w, "  seams:  %d edges, %d texels stitched, max error %.4g -> %.4g\n", s.Edges, s.Texels, s.MaxErrorBefore, s.MaxErrorAfter)
+			}
+			if l := rep.Leaks; l != nil {
+				fmt.Fprintf(w, "  leaks:  %d inside (%d pushed, %d filled), %d straddling, %d overlapping, %d under-sampled charts\n",
+					l.InsideTexels, l.PushedTexels, l.FilledTexels, l.StraddleTexels, l.OverlapTexels, l.UndersampledCharts)
+			}
+			if doc.OverlayFile != "" {
+				fmt.Fprintf(w, "  overlay: %s\n", doc.OverlayFile)
 			}
 		})
 	}
