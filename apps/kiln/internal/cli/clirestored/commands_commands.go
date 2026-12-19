@@ -191,6 +191,7 @@ var (
 	SkyboxCommand       = cliassemble2.FromKit(cmdsk.SkyboxCommand)
 	snapCommand         = cliassemble2.FromKit(cmdsn.SnapCommand)
 	SolarfarmCommand    = cliassemble2.FromKit(cmdso.SolarfarmCommand)
+	SnowCommand         = cliassemble2.FromKit(cmdsn.SnowCommand)
 	SpaceCommand        = cliassemble2.FromKit(cmdsp.SpaceCommand)
 	SpaceportCommand    = cliassemble2.FromKit(cmdsp.SpaceportCommand)
 	SplineCommand       = cliassemble2.FromKit(cmdsp.SplineCommand)
