@@ -179,6 +179,7 @@ var (
 	RangerCommand       = cliassemble2.FromKit(cmdr.RangerCommand)
 	RecordshopCommand   = cliassemble2.FromKit(cmdr.RecordshopCommand)
 	RockCommand         = cliassemble2.FromKit(cmdr.RockCommand)
+	RotspriteCommand    = cliassemble2.FromKit(cmdr.RotspriteCommand)
 	RuinsCommand        = cliassemble2.FromKit(cmdr.RuinsCommand)
 	SanctuaryCommand    = cliassemble2.FromKit(cmdsa.SanctuaryCommand)
 	sawmillCommand      = cliassemble2.FromKit(cmdsa.SawmillCommand)
