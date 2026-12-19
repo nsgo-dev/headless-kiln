@@ -20,10 +20,7 @@ func SubjectBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, err
 			continue
 		}
 		lb, ok := scenecore7.DrawableWorldBounds(d)
-		if !ok {
-			continue
-		}
-		if s := lb.Size(); min(s.X, s.Y, s.Z) <= FlatY {
+		if !ok || flatBounds(lb) {
 			continue
 		}
 		if have {
@@ -36,4 +33,15 @@ func SubjectBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, err
 		return scenecore8.TargetBounds(b, "")
 	}
 	return box, true, nil
+}
+
+// IsStage reports that d's world bounds are flat along an axis (at most FlatY thick), as SubjectBounds leaves out of a scene's subject: a floor, ground plane, wall or backdrop.
+func IsStage(d *scenemodel.Drawable) bool {
+	lb, ok := scenecore7.DrawableWorldBounds(d)
+	return ok && flatBounds(lb)
+}
+
+func flatBounds(b math3d.AABB) bool {
+	s := b.Size()
+	return min(s.X, s.Y, s.Z) <= FlatY
 }
