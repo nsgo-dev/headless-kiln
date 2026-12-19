@@ -64,6 +64,7 @@ const (
 	onsetMargin   = 0.05 // and rises by at least this much of the clip's peak
 	refractoryMs  = 50   // transients are at least this far apart
 	silenceRMS    = 1e-4 // a clip whose RMS envelope never reaches this (-80 dBFS) is silent
+	bandFloor     = 0.25 // each band is normalized to its own peak, or to this share (-12 dB) of the louder band's peak when it is quieter, so a minor band stays minor
 	strengthScale = 100  // strengths are rounded to 1/strengthScale, so equal neighbours merge
 )
 
@@ -140,20 +141,19 @@ func Analyze(buf *audioconv.Buffer, o Options) (Analysis, error) {
 	highEnv := smooth(rmsEnvelope(high, rate, n, windowMs))
 	fast := rmsEnvelope(mono, rate, n, fastWindowMs)
 
-	peak, bandPeak := 0.0, 0.0
+	peak, lowPeak, highPeak := 0.0, 0.0, 0.0
 	for i := range n {
-		peak = max(peak, full[i])
-		bandPeak = max(bandPeak, lowEnv[i], highEnv[i])
+		peak, lowPeak, highPeak = max(peak, full[i]), max(lowPeak, lowEnv[i]), max(highPeak, highEnv[i])
 	}
+	bandPeak := max(lowPeak, highPeak)
 	a.Low, a.High, a.Intensity, a.Sharpness = make([]float64, n), make([]float64, n), make([]float64, n), make([]float64, n)
 	if peak < silenceRMS || bandPeak < silenceRMS {
 		return a, nil
 	}
 	for i := range n {
 		a.Intensity[i] = o.shape(full[i] / peak)
-		// Both bands share one scale, so the dominant band reaches full strength and the other keeps its proportion.
-		a.Low[i] = o.shape(lowEnv[i] / bandPeak)
-		a.High[i] = o.shape(highEnv[i] / bandPeak)
+		a.Low[i] = o.shape(lowEnv[i] / max(lowPeak, bandFloor*bandPeak))
+		a.High[i] = o.shape(highEnv[i] / max(highPeak, bandFloor*bandPeak))
 		if s := lowEnv[i] + highEnv[i]; s > silenceRMS*1e-3 && a.Intensity[i] > 0 {
 			a.Sharpness[i] = highEnv[i] / s
 		}

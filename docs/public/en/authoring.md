@@ -444,6 +444,27 @@ kiln sfx mutate sfx/laser-3.json -mutate 0.1 -o sfx
 - `-sprite web/coins.wav` packs the sounds, with `-gap` of silence between them, into one WAV with the Howler.js, Phaser and Kiln JSON that `kiln audiopack -sprite` writes.
 - `-json` reports each file's duration, start pitch, sample peak, true peak, loudness and params path.
 
+### Rumble and haptics from sound
+
+`kiln rumble` derives controller rumble and phone haptics from sound effects, as Core Haptics export tools such as Haptrix, Nice Vibrations and Wwise motion do, so a hit or explosion rumbles the way it sounds without keying it by hand.
+
+```sh
+kiln rumble sfx/explosion.wav -preview out/explosion.png -o rumble
+kiln rumble sfx/ -go game/rumble/patterns.go -go-package rumble -o rumble
+kiln rumble web/sfx.json -format ahap -o ios/Haptics
+kiln rumble sfx/hit.json -format unity -gain 0.8 -gamma 0.7 -o Assets/Haptics
+```
+
+- Input is a WAV, a directory of them (in name order), a `kiln sfx` params file, rendered as `kiln sfx` renders it, or the `<sprite>.json` manifest of `kiln audiopack -sprite` or `kiln sfx -sprite`, split into its clips. A sprite WAV met in a directory is split the same way when its manifest sits beside it.
+- The sound is mixed to mono and split at `-crossover` (150 Hz) by fourth-order Linkwitz-Riley filters. The low band drives the heavy motor and the high band the light one. Each band's envelope is the RMS over 10 ms, a point a millisecond, with a 2 ms attack and 40 ms release. Each band is normalized to its own peak, or to 12 dB below the louder band's peak when it is quieter than that, so a minor band stays minor. A strength is then raised to `-gamma`, multiplied by `-gain`, capped at 1 and turned off below `-threshold` (0.05).
+- A transient is where the 5 ms level at least doubles the mean of the 30 ms before it, at least 50 ms after the previous one. Its strength is the peak in the next 10 ms and its sharpness the high band's share of the level there.
+- Steps are `-step-ms` (50) long, NSGo Game's mobile pulse interval, and hold each motor's mean strength over the step, or its peak in a step with a transient so a click is not averaged away. Strengths are rounded to 0.01 and equal neighbours merge. The steps cover the whole sound, pauses included, up to `-max-ms` (10000). A silent sound gets no steps.
+- `-format nsgo` (the default) writes `<name>.rumble.json`, `{"version": 1, "steps": [{"low", "high", "ms"}]}`. NSGo Game cannot load a pattern file yet ([nsgo-game#4139](https://github.com/nsgo-dev/nsgo-game/issues/4139)); the document follows that issue's proposal. Until it lands, `-go patterns.go` writes every clip's steps as an `[]input.RumbleStep` variable, `<Name>Rumble`, to pass to `Haptics.PlayPattern(ExplosionRumble...)`.
+- `-format ahap` writes `<name>.ahap` for Apple Core Haptics. Each transient is a `HapticTransient` event. Each run of non-silent steps is a `HapticContinuous` event of intensity 1 and sharpness 0, with `HapticIntensityControl` and `HapticSharpnessControl` parameter curves through the steps. Curves are split every 16 control points.
+- `-format unity` writes `<name>.haptic`, the Nice Vibrations (Lofelt) v1 format. The amplitude envelope follows the steps, each transient is an emphasis, and the frequency envelope is the high band's share.
+- `-preview out.png` plots the waveform, each motor's steps under its continuous curve, and the transients. With several clips it writes `out-<name>.png` for each.
+- Output is the same bytes on every run. `-json` reports each clip's length, step and transient counts and motor peaks.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.
