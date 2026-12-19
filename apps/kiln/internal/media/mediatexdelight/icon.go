@@ -486,6 +486,19 @@ var rarityPalettes = map[string]rarityPalette{
 	},
 }
 
+// RarityColors returns the backdrop centre, edge, glow and border colours of a rarity tier's card; ok is false for none and unknown tiers.
+func RarityColors(rarity string) (center, edge, glow, border color.RGBA, ok bool) {
+	pal, ok := rarityPalettes[rarity]
+	return pal.center, pal.edge, pal.glow, pal.border, ok
+}
+
+// Resize resamples premultiplied src into a new w x h image with the area (downscaling) or bilinear filter ComposeIcon frames items with.
+func Resize(src *image.RGBA, w, h int) *image.RGBA {
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	resamplePremulRGBA(dst, dst.Rect, src, src.Bounds())
+	return dst
+}
+
 // renderRarityCard draws an anti-aliased rounded RPG inventory card with a radial gradient, inner glow, and bevelled border.
 func renderRarityCard(size int, rarity string) *image.RGBA {
 	pal, ok := rarityPalettes[rarity]

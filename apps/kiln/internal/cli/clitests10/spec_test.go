@@ -37,6 +37,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/soundscape/soundscaperules"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/tilemap3d/mapspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/localize"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaachieve"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/physprop/physjoints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
@@ -202,6 +203,10 @@ var kilnFormats = []struct {
 	}},
 	{"budgetfit", ".budgetfit.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := glbrules.ParseBudgetFile(d)
+		return errDiag(f, err)
+	}},
+	{"achievements", ".achievements.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := mediaachieve.ParseManifest(f, d)
 		return errDiag(f, err)
 	}},
 	{"skeleton2d", ".skeleton.yaml", func(f string, d []byte) []diag.Diagnostic {
@@ -444,7 +449,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "tilemap3d", "pattern", "landmarks":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "skeleton2d", "spriteshape", "tilemap3d", "pattern", "landmarks":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
