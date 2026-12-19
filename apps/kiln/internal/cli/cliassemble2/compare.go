@@ -23,11 +23,11 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
-// compareCommand compares a model's orthographic silhouettes with reference images framed by the reference's own scale and anchor.
+// compareCommand compares a model's silhouettes with reference images framed by the reference's own scale and anchor, or seen through its own perspective camera.
 var CompareCommand = &Command{
 	Name:    "compare",
 	Args:    "<scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + "> [file.reference.yaml]",
-	Summary: "Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts",
+	Summary: "Compare a model's silhouettes with reference images, orthographic at the reference's own scale or through its solved perspective camera: IoU, extents and over/under regions attributed to parts",
 	Define:  defineCompare,
 }
 
@@ -152,7 +152,7 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 		labels := make([]string, 0, len(views))
 		for _, rv := range views {
 			w, h := rv.Rect.Dx(), rv.Rect.Dy()
-			cam, err := scenecore6.ReferenceCamera(rv.Spec.View, w, h, rv.Spec.MetresPerPixel, rv.Spec.Anchor.AnchorPixel(), rv.Spec.Anchor.AnchorPoint(), m.Bounds())
+			cam, err := rv.FullCamera(m.Bounds())
 			if err != nil {
 				return err
 			}
@@ -191,9 +191,15 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 				}
 				msg := fmt.Sprintf("%s reaches the edge of the %s view, so its area and extent are cut off there", what, rv.Spec.View)
 				fix := "widen rect or lower metresPerPixel so the whole model fits, or check the anchor"
+				if rv.Spec.Camera != nil {
+					fix = "check the camera: solve it again with kiln reference -perspective, from lines along the model's own axes and a scale in metres"
+				}
 				if empty {
 					msg = fmt.Sprintf("none of %s falls inside the %s view, so nothing was compared", what, rv.Spec.View)
 					fix = "check that anchor.pixel is inside the rectangle (it counts from rect's top-left corner), that anchor.point lies on the model, and that metresPerPixel is metres, not millimetres or centimetres"
+					if rv.Spec.Camera != nil {
+						fix = "check that the camera faces the model: its solve origin must be a point of the model, its scale in metres, and its lines along the model's own axes"
+					}
 				}
 				if target == "" && !isSculpt && !isCAD && !isAssembly && !isModel {
 					fix += "; pass -target with the subject's id when the scene has a ground or backdrop"

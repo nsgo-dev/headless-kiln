@@ -16,6 +16,9 @@ const ReferenceVersion = 1
 // ReferenceMaxSide is the largest width or height, in pixels, of a reference view's rectangle; the model is rendered at the rectangle's size.
 const ReferenceMaxSide = 2048
 
+// ReferencePerspective is the view of a reference seen through a perspective camera rather than placed orthographically.
+const ReferencePerspective = "perspective"
+
 // ReferenceAnchor ties a point of the rectangle to a point of the model.
 type ReferenceAnchor struct {
 	// Pixel is where Point projects, in rectangle pixels from its top-left corner (pixel edges, fractions allowed).

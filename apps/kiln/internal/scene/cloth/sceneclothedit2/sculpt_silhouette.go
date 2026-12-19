@@ -22,9 +22,9 @@ func (f *SculptField) Bounds() math3d.AABB {
 	}
 }
 
-// Silhouette is the field's exact silhouette in a w x h view of the orthographic camera cam: for every pixel, whether the ray through its centre (OrthoPixelRay) meets the surface, and the distance along the ray from its origin to the first point where the field is not positive, NaN on a miss. It reads the field itself rather than a polygonized mesh, so it is the surface before smoothing, which can differ from an exported mesh by up to about one voxel.
+// Silhouette is the field's exact silhouette in a w x h view of the camera cam: for every pixel, whether the ray through its centre (OrthoPixelRay) meets the surface, and the distance along the ray from its origin to the first point where the field is not positive, NaN on a miss. It reads the field itself rather than a polygonized mesh, so it is the surface before smoothing, which can differ from an exported mesh by up to about one voxel.
 //
-// The view is split into 8x8-pixel tiles and each tile's rays into depth slabs. The field's interval bound over a ball holding a block of rays and depths skips the blocks the surface cannot cross; the others are split, across their pixels while those are wider than the block is deep and otherwise in depth, front half first, until each is one ray over at most half a voxel, whose far end is sampled with only the primitives the bound kept, and the first sign change is bisected (rayLeaf). Every ray is therefore sampled at least every half voxel wherever the surface can be, as Polygonize samples it, and a ray crossing the surface over less than that can be missed. Where detail lets the field change faster than 1 per metre, up to its Lipschitz bound L (Lipschitz), a crossing can be L times shorter for the same depth, so each such stretch is also halved, front half first, down to a quarter of half a voxel over L, wherever the bound cannot rule a crossing out between its two ends. Tiles run in parallel and write only their own pixels, so the result does not depend on scheduling.
+// The view is split into 8x8-pixel tiles and each tile's rays into depth slabs. The field's interval bound over a ball holding a block of rays and depths skips the blocks the surface cannot cross; the others are split, across their pixels while those are wider than the block is deep and otherwise in depth, front half first, until each is one ray over at most half a voxel, whose far end is sampled with only the primitives the bound kept, and the first sign change is bisected (rayLeaf). Every ray is therefore sampled at least every half voxel wherever the surface can be, as Polygonize samples it, and a ray crossing the surface over less than that can be missed. Where detail lets the field change faster than 1 per metre, up to its Lipschitz bound L (Lipschitz), a crossing can be L times shorter for the same depth, so each such stretch is also halved, front half first, down to a quarter of half a voxel over L, wherever the bound cannot rule a crossing out between its two ends. Tiles run in parallel and write only their own pixels, so the result does not depend on scheduling. A perspective camera's rays fan out from its position (PixelRay); perspectiveSilhouette bounds their blocks accordingly.
 func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, depth []float64) {
 	return f.silhouette(cam, w, h, f.Lipschitz())
 }
@@ -37,6 +37,10 @@ func (f *SculptField) silhouette(cam *scene3d.Camera, w, h int, lip float64) (ma
 		depth[i] = math.NaN()
 	}
 	if w <= 0 || h <= 0 || cam == nil {
+		return mask, depth
+	}
+	if cam.Projection.Kind != scene3d.ProjectionOrthographic {
+		f.perspectiveSilhouette(cam, w, h, lip, mask, depth)
 		return mask, depth
 	}
 	tx, ty := (w+scenesculpt.SilhouetteTile-1)/scenesculpt.SilhouetteTile, (h+scenesculpt.SilhouetteTile-1)/scenesculpt.SilhouetteTile

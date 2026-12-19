@@ -19,10 +19,10 @@ func (a *CompiledAssembly) AABB() math3d.AABB {
 	}
 }
 
-// Silhouette rasterizes the assembly's exact orthographic silhouette into a w x h grid
-// using cam's float64 basis (matching scene.OrthoPixelRay). It returns:
+// Silhouette rasterizes the assembly's exact silhouette into a w x h grid
+// using cam's float64 basis (matching scene.PixelRay). It returns:
 //   - bits: foreground mask (len w*h)
-//   - depth: distance along cam.Forward() from cam.Pos to the nearest hit surface, or NaN on background
+//   - depth: distance along the pixel's ray (scene.PixelRay) to the nearest hit surface, or NaN on background
 //   - partIdx: index into a.Parts of the nearest hit part at each pixel, or -1 on background
 //
 // The rasterizer is pure Go, double-precision, and deterministic across platforms.
@@ -37,6 +37,10 @@ func (a *CompiledAssembly) Silhouette(cam *scene3d.Camera, w, h int) (bits []boo
 		partIdx[i] = -1
 	}
 	if a == nil || cam == nil || w <= 0 || h <= 0 {
+		return bits, depth, partIdx
+	}
+	if cam.Projection.Kind != scene3d.ProjectionOrthographic {
+		a.perspectiveSilhouette(cam, w, h, bits, depth, partIdx)
 		return bits, depth, partIdx
 	}
 

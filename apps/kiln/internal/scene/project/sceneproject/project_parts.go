@@ -632,10 +632,8 @@ func projectLabelRaster(parts []ProjectPart, partLabel []uint8, c *ProjectCam) [
 		n := len(pp.Pos)
 		xs, ys, zs := make([]float64, n), make([]float64, n), make([]float64, n)
 		for v, p := range pp.Pos {
-			d := scenecore3.Sub3(p, c.pos)
-			xs[v] = float64(w)/2 + scenecore3.Dot3(d, c.right)/c.mpp
-			ys[v] = float64(h)/2 - scenecore3.Dot3(d, c.up)/c.mpp
-			zs[v] = scenecore3.Dot3(d, c.toCam)
+			xs[v], ys[v] = c.project(p)
+			zs[v] = scenecore3.Dot3(scenecore3.Sub3(p, c.pos), c.toCam)
 		}
 		for t := range ProjectTriCount(m) {
 			vi := CornerIdx(m.Indices, t)
