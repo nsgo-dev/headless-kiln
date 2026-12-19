@@ -442,6 +442,8 @@ func (r *rebuilder) rebuild(w *drawWork) (int, int, int) {
 		out = append(out, scenemodel.Part{Mesh: m, VertexColors: vc, MeshID: r.meshID(), Material: mat, MaterialID: id})
 	}
 	w.d.Parts = out
+	// The kept parts are copies of the originals, so their private mesh keys and prebuilt LOD levels still describe the uncut geometry; GeometryChanged refreshes them and grows b.Meshes so an in-process Renderer uploads the cut meshes.
+	r.b.GeometryChanged(w.d)
 	return len(tris), chipTris, lods
 }
 

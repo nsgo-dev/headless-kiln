@@ -493,3 +493,33 @@ func TestParseFlags(t *testing.T) {
 		t.Fatal("bad chip colour accepted")
 	}
 }
+
+// TestDrawItemsFollowCutGeometry checks that a part which had prebuilt LOD levels draws its cut mesh: the levels go, each draw item's mesh is the part's, and every MeshID is unique and inside b.Meshes.
+func TestDrawItemsFollowCutGeometry(t *testing.T) {
+	b := cubeBuilt(t)
+	d := b.Drawables[0]
+	p := &d.Parts[0]
+	p.LODs = []scenemodel.PartLOD{{Mesh: p.Mesh, MeshID: p.MeshID}, {Mesh: p.Mesh, MeshID: 2, MinScreenRatio: 0.1}}
+	b.Meshes = 3
+	b.GeometryChanged(d)
+	if items := b.AppendDrawItems(nil); len(items) != 1 || len(items[0].LODs) != 2 {
+		t.Fatalf("setup: %d draw items, want one with two LOD levels", len(items))
+	}
+	if _, err := ChipBuilt(b, nil, DefaultOptions()); err != nil {
+		t.Fatal(err)
+	}
+	items := b.AppendDrawItems(nil)
+	if len(items) != len(d.Parts) {
+		t.Fatalf("%d draw items for %d parts", len(items), len(d.Parts))
+	}
+	seen := map[uint32]bool{}
+	for i, it := range items {
+		if len(it.LODs) != 0 {
+			t.Fatalf("draw item %d keeps %d stale LOD levels", i, len(it.LODs))
+		}
+		if it.MeshID != d.Parts[i].MeshID || int(it.MeshID) >= b.Meshes || seen[it.MeshID] {
+			t.Fatalf("draw item %d mesh %d, part mesh %d, %d meshes", i, it.MeshID, d.Parts[i].MeshID, b.Meshes)
+		}
+		seen[it.MeshID] = true
+	}
+}
