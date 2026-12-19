@@ -111,6 +111,11 @@ func newGround(minX, minZ, maxX, maxZ float64, hm *Heightmap, p *osm.Projection)
 	return g, nil
 }
 
+// index returns the grid line at or next to v along one axis whose lines start at v0, step s apart, numbered 0..n.
+func (g *ground) index(v, v0, s float64, n int) int {
+	return min(max(int(math.Floor((v-v0)/s)), 0), n)
+}
+
 func (g *ground) vx(i, j int) float64 { return g.h[j*(g.nx+1)+i] }
 
 // at returns the ground's height at x, z, held at the grid's edge outside it.

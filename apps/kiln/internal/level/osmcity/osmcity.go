@@ -234,6 +234,7 @@ func Build(d *osm.Data, opt Options) (*Result, error) {
 	if b.ground, err = newGround(b.minX-margin, b.minZ-margin, b.maxX+margin, b.maxZ+margin, opt.Heightmap, proj); err != nil {
 		return nil, fmt.Errorf("osm: %w", err)
 	}
+	b.basins(feats)
 	b.ground.mesh(b.layer("ground"))
 	if hm := opt.Heightmap; hm != nil {
 		tr := &TerrainReport{Format: hm.Grid.Format, Placed: "centred", Reference: round3(b.ground.ref), Cell: round3(b.ground.sx), Outside: b.ground.outside}
@@ -299,6 +300,19 @@ type poly struct {
 	holes [][][2]float64
 }
 
+// contains reports whether q is inside the outer ring and outside every hole.
+func (p poly) contains(q [2]float64) bool {
+	if !pointInRing(q, p.outer) {
+		return false
+	}
+	for _, h := range p.holes {
+		if pointInRing(q, h) {
+			return false
+		}
+	}
+	return true
+}
+
 // feature is one way or relation that maps to a category.
 type feature struct {
 	kind  string // "way" or "relation"
@@ -307,6 +321,8 @@ type feature struct {
 	tags  map[string]string
 	lines []line // linear features
 	polys []poly // areas
+	// levels holds each water polygon's surface height, set by basins.
+	levels []float64
 }
 
 func (f *feature) element() string { return fmt.Sprintf("%s/%d", f.kind, f.id) }

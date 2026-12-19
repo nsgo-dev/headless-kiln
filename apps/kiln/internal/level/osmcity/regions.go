@@ -8,13 +8,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/pathexport"
 )
 
-// Heights of the flat layers above the ground, so the ones drawn later sit on the ones under them: land use, then parks, then water, then railway ballast, with the roads' carriageway above them all.
+// Heights of the flat layers above the ground, so the ones drawn later sit on the ones under them: land use, then parks, then water, then railway ballast, with the roads' carriageway above them all. Steps of a few centimetres z-fight with the ground in a view of the whole map, so each layer sits 5 cm above the one under it.
 const (
-	liftLanduse = 0.01
-	liftPark    = 0.02
-	liftWater   = 0.03
-	liftBallast = 0.05
-	liftRoad    = 0.07
+	liftLanduse = 0.05
+	liftPark    = 0.10
+	liftWater   = 0.15
+	liftBallast = 0.20
+	liftRoad    = 0.25
 )
 
 // parkClass returns the leisure value that makes an area a park, or "".
@@ -82,9 +82,9 @@ func (b *builder) regions(feats []*feature) {
 		n := l.add(fmt.Sprintf("%s_%s%d", f.cat, f.kind[:1], f.id))
 		buf := n.buf(m)
 		var err error
-		for _, p := range f.polys {
+		for i, p := range f.polys {
 			if f.cat == CatWater {
-				err = addCap(buf, p, b.ground.minAt(p.outer)+lift, true)
+				err = addCap(buf, p, f.levels[i]+lift, true)
 			} else {
 				err = b.drape(buf, p, lift)
 			}
@@ -104,6 +104,42 @@ func (b *builder) regions(feats []*feature) {
 			b.rep.Counts.Parks++
 		default:
 			b.rep.Counts.Landuse++
+		}
+	}
+}
+
+// basinDepth is how far basins sinks the ground under water below the water's surface.
+const basinDepth = 0.5
+
+// basins sets each water polygon's level to the lowest ground on its shore and sinks the ground vertices inside it to basinDepth under that level, so a lake on sloping ground is not buried by the ground up the slope. A heightmap usually holds a lake level already; on flat ground there is nothing to sink.
+func (b *builder) basins(feats []*feature) {
+	g := b.ground
+	for _, f := range feats {
+		if f.cat != CatWater {
+			continue
+		}
+		f.levels = make([]float64, len(f.polys))
+		for k, p := range f.polys {
+			f.levels[k] = g.minAt(p.outer)
+		}
+		if g.flat {
+			continue
+		}
+		for k, p := range f.polys {
+			bed := f.levels[k] - basinDepth
+			lo, hi := bounds(p.outer)
+			i0, i1 := g.index(lo[0], g.x0, g.sx, g.nx), g.index(hi[0], g.x0, g.sx, g.nx)
+			j0, j1 := g.index(lo[1], g.z0, g.sz, g.nz), g.index(hi[1], g.z0, g.sz, g.nz)
+			for j := j0; j <= j1; j++ {
+				for i := i0; i <= i1; i++ {
+					q := [2]float64{g.x0 + float64(i)*g.sx, g.z0 + float64(j)*g.sz}
+					if !p.contains(q) {
+						continue
+					}
+					h := &g.h[j*(g.nx+1)+i]
+					*h = math.Min(*h, bed)
+				}
+			}
 		}
 	}
 }
@@ -276,4 +312,14 @@ func (b *builder) ribbon(m *meshBuf, pts [][2]float64, width, lift float64) {
 		}
 		prevL, prevR = li, ri
 	}
+}
+
+// bounds returns the lowest and highest x and z of the points.
+func bounds(pts [][2]float64) (lo, hi [2]float64) {
+	lo, hi = [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
+	for _, p := range pts {
+		lo = [2]float64{math.Min(lo[0], p[0]), math.Min(lo[1], p[1])}
+		hi = [2]float64{math.Max(hi[0], p[0]), math.Max(hi[1], p[1])}
+	}
+	return lo, hi
 }
