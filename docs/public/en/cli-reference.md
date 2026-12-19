@@ -8729,7 +8729,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | --- | --- | --- |
 | `-angular-damping fraction` | `0.1` | default fraction of angular velocity lost per second, in \[0, 1\] |
 | `-angular-velocity x,y,z` | `0,0,0` | default initial angular velocity x,y,z in rad/s |
-| `-bodies file` |  | YAML or JSON file of per-node rules: a bodies list of {match: \<glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: \<globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions} |
+| `-bodies file` |  | YAML or JSON file of per-node rules: a bodies list of {match: \<glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections, surface}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: \<globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions} |
 | `-bounciness e` |  | default restitution e in \[0, 1\]; a contact uses the larger of both bodies' |
 | `-clip name` | `rigidbody` | name of the baked clip |
 | `-collections collections` | `1` | default collision collections, comma-separated numbers from 1 to 20: two bodies collide only when they share one, as Blender's Collision Collections; the -ground plane collides with all |
@@ -8737,9 +8737,14 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | `-connect-pattern pattern` | `all` | -connect pattern: all links every touching pair, nearest only the shortest links that still join each touching cluster |
 | `-connect-threshold impulse` | `10` | breaking impulse in N\*s of each -connect link per substep; 0 makes them unbreakable |
 | `-connect-tolerance metres` | `0.01` | widest gap in metres between two colliders that -connect still treats as touching |
+| `-contact-events` |  | add a contact clip event each time two bodies, one of them active, begin touching, for impact sounds and debris: the surface pair as payload (Unity's string), the approach speed as its float, and the bodies, surface types, speed, impulse, point and normal as data; a passive mesh body makes none |
+| `-contact-max-per-frame N` | `8` | -contact-events: most new events N a frame keeps, the fastest; 0 keeps all |
+| `-contact-min-speed speed` | `0.5` | -contact-events: slowest approach speed in m/s along the contact normal that makes an event |
+| `-contact-window seconds` | `0.1` | -contact-events: seconds within which a pair's next contact begin folds into its last event instead of making another |
 | `-deactivation` | `true` | let resting bodies fall asleep (Blender's Enable Deactivation) |
 | `-decimate tolerance` |  | drop keys a linear blend reproduces within this translation tolerance in metres (0 keeps every frame) |
 | `-decimate-rot degrees` | `0.25` | rotation tolerance in degrees for -decimate |
+| `-events-sidecar unity` |  | also write the output's clip events for an engine's importer, as clip events -export does: unity (\<stem>.events.unity.yaml), unreal (\<stem>.events.unreal.json and .py) or godot (\<stem>.events.tres) |
 | `-explode x,y,z` |  | explosion centre x,y,z in metres: each active body gets -force away from it at frame 0 |
 | `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list |
 | `-force N*s` |  | explosion impulse in N\*s, divided by the squared distance beyond 1 m (needs -explode) |
@@ -8748,6 +8753,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | `-friction coefficient` | `0.5` | default Coulomb friction coefficient (>= 0); a contact uses the geometric mean of both bodies' |
 | `-gravity x,y,z` | `0,-9.81,0` | world gravity x,y,z in m/s^2 |
 | `-ground` |  | add an invisible static ground plane at -ground-y |
+| `-ground-surface name` | `default` | -contact-events: surface type name of the -ground plane; a body's comes from a bodies rule's surface or its materials' kiln surfacetype tags |
 | `-ground-y metres` |  | height of the -ground plane in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-linear-damping fraction` | `0.04` | default fraction of linear velocity lost per second, in \[0, 1\] |
