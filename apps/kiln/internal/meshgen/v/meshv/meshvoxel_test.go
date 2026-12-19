@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -149,6 +150,7 @@ func TestMeshVoxelCLIUsageErrors(t *testing.T) {
 		{"meshvoxel", inPath, "-bevel", "-0.05", "-o", outPath},
 		{"meshvoxel", inPath, "-bevel", "0.25", "-o", outPath},
 		{"meshvoxel", inPath, "-bevel", "NaN", "-o", outPath},
+		{"meshvoxel", inPath, "-bevel", "0.05", "-o", filepath.Join(dir, "out.vox")},
 	}
 
 	for _, args := range cases {
@@ -156,5 +158,38 @@ func TestMeshVoxelCLIUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestMeshVoxelCLIVox writes the solid cube as a .vox of 64 voxels in the material's colour, in sRGB.
+func TestMeshVoxelCLIVox(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	outPath := filepath.Join(dir, "cube.vox")
+	mvxlWriteTestCubeGLB(t, inPath)
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshvoxel", inPath, "-resolution", "4", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshvoxel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc mvxlResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Vox == nil || doc.Vox.Voxels != 64 || doc.Vox.Models != 1 || doc.Vox.Palette != 1 || doc.Vox.Size != [3]int{4, 4, 4} {
+		t.Fatalf("unexpected doc: %+v vox %+v", doc, doc.Vox)
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := sceneboids.ReadVoxGrid(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Size != [3]int{4, 4, 4} || g.Report.Voxels != 64 {
+		t.Fatalf("read back %v with %d voxels", g.Size, g.Report.Voxels)
+	}
+	if c := g.Palette[g.At(1, 2, 3)]; c != [4]uint8{203, 170, 124, 255} {
+		t.Fatalf("voxel colour %v, want sRGB of linear (0.6, 0.4, 0.2)", c)
 	}
 }

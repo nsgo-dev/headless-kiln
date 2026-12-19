@@ -10,9 +10,11 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -34,7 +36,7 @@ const (
 	mvxlRayJitterY = 2.73e-6
 )
 
-// MeshVoxelOptions configures VoxelMeshBuilt and VoxelMeshGLB.
+// MeshVoxelOptions configures VoxelMeshBuilt and VoxelMeshFile.
 type MeshVoxelOptions struct {
 	// Resolution is the voxel grid division count along the mesh's longest
 	// bounding-box axis (2..96, default 16). Ignored when VoxelSize > 0.
@@ -66,7 +68,7 @@ func DefaultMeshVoxelOptions() MeshVoxelOptions {
 	}
 }
 
-// MeshVoxelReport summarizes a VoxelMeshBuilt or VoxelMeshGLB run.
+// MeshVoxelReport summarizes a VoxelMeshBuilt or VoxelMeshFile run.
 type MeshVoxelReport struct {
 	Input               string     `json:"input,omitempty"`
 	Output              string     `json:"output,omitempty"`
@@ -85,6 +87,8 @@ type MeshVoxelReport struct {
 	KeepMaterials       bool       `json:"keepMaterials"`
 	BoundsMin           [3]float64 `json:"boundsMin"`
 	BoundsMax           [3]float64 `json:"boundsMax"`
+	// Vox describes a MagicaVoxel .vox output.
+	Vox *voxwrite.Report `json:"vox,omitempty"`
 }
 
 func mvxlValidateOptions(o *MeshVoxelOptions) error {
@@ -148,16 +152,22 @@ func (fb *mvxlFaceBuilder) AddQuad(p0, p1, p2, p3, n [3]float64) {
 // internal faces between occupied neighbors, and replaces b's geometry with
 // the resulting block mesh grouped by material.
 func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport, error) {
+	rep, _, err := voxelMeshBuilt(b, opts, false)
+	return rep, err
+}
+
+// voxelMeshBuilt is VoxelMeshBuilt, also returning the voxels for a .vox file when vox is set.
+func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshVoxelReport, *voxwrite.Grid, error) {
 	if b == nil {
-		return MeshVoxelReport{}, errors.New("meshvoxel: nil built scene")
+		return MeshVoxelReport{}, nil, errors.New("meshvoxel: nil built scene")
 	}
 	if err := mvxlValidateOptions(&opts); err != nil {
-		return MeshVoxelReport{}, err
+		return MeshVoxelReport{}, nil, err
 	}
 
 	tris, materials, primCount, bbMin, bbMax, hasBounds := mvxlExtractWorldTriangles(b, opts.KeepMaterials)
 	if primCount == 0 || len(tris) == 0 || !hasBounds {
-		return MeshVoxelReport{}, errors.New("meshvoxel: input mesh has no triangles")
+		return MeshVoxelReport{}, nil, errors.New("meshvoxel: input mesh has no triangles")
 	}
 
 	ext := [3]float64{
@@ -167,7 +177,7 @@ func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport
 	}
 	maxExtent := max(ext[0], ext[1], ext[2])
 	if !(maxExtent > mvxlEps) {
-		return MeshVoxelReport{}, errors.New("meshvoxel: input mesh has degenerate bounding box")
+		return MeshVoxelReport{}, nil, errors.New("meshvoxel: input mesh has degenerate bounding box")
 	}
 
 	var voxelSize float64
@@ -181,7 +191,7 @@ func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport
 	for a := range 3 {
 		dims[a] = max(1, int(math.Ceil(ext[a]/voxelSize-1e-9)))
 		if dims[a] > mvxlMaxGridAxis {
-			return MeshVoxelReport{}, fmt.Errorf(
+			return MeshVoxelReport{}, nil, fmt.Errorf(
 				"meshvoxel: grid axis %d requires %d voxels at voxel-size %.6g (max %d per axis)",
 				a, dims[a], voxelSize, mvxlMaxGridAxis)
 		}
@@ -373,7 +383,7 @@ func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport
 	}
 
 	if voxelsOccupied == 0 || facesEmitted == 0 {
-		return MeshVoxelReport{}, errors.New("meshvoxel: voxelization produced no occupied voxels")
+		return MeshVoxelReport{}, nil, errors.New("meshvoxel: voxelization produced no occupied voxels")
 	}
 
 	// Build replacement parts in deterministic material order.
@@ -399,7 +409,7 @@ func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("voxels")
 	if err := root.AddChild(node); err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: build scene graph: %w", err)
+		return MeshVoxelReport{}, nil, fmt.Errorf("meshvoxel: build scene graph: %w", err)
 	}
 	b.Layers = map[string]*scene3d.Node{"main": root}
 	b.Objects = map[string]*scene3d.Node{"voxels": node}
@@ -430,12 +440,15 @@ func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport
 		rep.BoundsMin = mvxlCleanVec3_64(outMin)
 		rep.BoundsMax = mvxlCleanVec3_64(outMax)
 	}
-	return rep, nil
+	var grid *voxwrite.Grid
+	if vox {
+		grid = mvxlVoxGrid(dims, gridMat, materials)
+	}
+	return rep, grid, nil
 }
 
-// VoxelMeshGLB loads inPath, voxelizes the mesh onto a cubic grid with
-// exposed-face extraction, and writes the resulting GLB atomically to outPath.
-func VoxelMeshGLB(inPath, outPath string, opts MeshVoxelOptions) (MeshVoxelReport, error) {
+// VoxelMeshFile loads inPath, voxelizes the mesh onto a cubic grid and writes it atomically to outPath: a MagicaVoxel .vox of the voxels when outPath ends in .vox (see mvxlVoxGrid), else a GLB of their exposed faces.
+func VoxelMeshFile(inPath, outPath string, opts MeshVoxelOptions) (MeshVoxelReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return MeshVoxelReport{}, errors.New("meshvoxel: input path is required")
 	}
@@ -467,25 +480,61 @@ func VoxelMeshGLB(inPath, outPath string, opts MeshVoxelOptions) (MeshVoxelRepor
 		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: load %s: empty scene", inPath)
 	}
 
-	rep, err := VoxelMeshBuilt(sc.Built, opts)
+	isVox := strings.EqualFold(filepath.Ext(outPath), ".vox")
+	rep, grid, err := voxelMeshBuilt(sc.Built, opts, isVox)
 	if err != nil {
 		return MeshVoxelReport{}, err
 	}
 
-	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
-	if err != nil {
+	var data []byte
+	if isVox {
+		var vrep voxwrite.Report
+		if data, vrep, err = voxwrite.Encode(grid); err != nil {
+			return MeshVoxelReport{}, fmt.Errorf("meshvoxel: %w", err)
+		}
+		rep.Vox = &vrep
+	} else if data, _, err = sceneexportglb.ExportGLB(sc.Built, nil); err != nil {
 		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: mkdir: %w", err)
 	}
-	if err := mvxlWriteFileAtomic(outPath, glbBytes); err != nil {
+	if err := mvxlWriteFileAtomic(outPath, data); err != nil {
 		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: write %s: %w", outPath, err)
 	}
 
 	rep.Input = inPath
 	rep.Output = outPath
 	return rep, nil
+}
+
+// mvxlVoxGrid turns the material grid into .vox voxels, one swatch per material: its base colour factor in sRGB (textures are not sampled), and MagicaVoxel's emissive, glass or metal material, in that order of precedence, where the source material emits, transmits or is metallic, so multi-material props keep their lights, windows and metal. An emissive colour brighter than the base colour becomes the voxel's colour, as MagicaVoxel emits in the voxel's colour.
+func mvxlVoxGrid(dims [3]int, gridMat []int32, materials []scenemodel.Material) *voxwrite.Grid {
+	g := &voxwrite.Grid{Size: dims, Cells: make([]int32, len(gridMat)), Swatches: make([]voxwrite.Swatch, len(materials))}
+	for i, m := range gridMat {
+		g.Cells[i] = m + 1
+	}
+	for i, m := range materials {
+		c := [3]float64{float64(m.BaseColor.X), float64(m.BaseColor.Y), float64(m.BaseColor.Z)}
+		e := [3]float64{float64(m.Emissive.X), float64(m.Emissive.Y), float64(m.Emissive.Z)}
+		var vm voxwrite.Material
+		switch me, mc := max(e[0], e[1], e[2]), max(c[0], c[1], c[2]); {
+		case me > 0:
+			vm = voxwrite.Material{Kind: voxwrite.Emit}
+			if me > mc {
+				c = [3]float64{e[0] / me, e[1] / me, e[2] / me}
+				vm.Emit = me
+			} else {
+				vm.Emit = me / mc
+			}
+		case m.Transmission > 0:
+			vm = voxwrite.Material{Kind: voxwrite.Glass, Trans: float64(m.Transmission), Rough: float64(m.Roughness), IOR: float64(m.IOR)}
+		case m.Metallic > 0:
+			vm = voxwrite.Material{Kind: voxwrite.Metal, Metal: float64(m.Metallic), Rough: float64(m.Roughness)}
+		}
+		g.Swatches[i] = voxwrite.Swatch{R: scenesculpt.LinearToSRGBByte(c[0]), G: scenesculpt.LinearToSRGBByte(c[1]), B: scenesculpt.LinearToSRGBByte(c[2]), Material: vm}
+	}
+	return g
 }
 
 // --- Extraction, SAT intersection, Z-parity solid fill, and helpers ---
