@@ -70,22 +70,40 @@ func checkPath(p string) error {
 
 // FromDir reads the files named, slash-separated relative to dir, as assets under root, each with the .meta beside it on disk when there is one. Names ending in .meta are taken as the .meta of their asset, never as assets of their own.
 func FromDir(dir, root string, files []string) ([]Asset, error) {
+	return FromFiles(root, dirSources(dir, files))
+}
+
+func dirSources(dir string, files []string) []Source {
+	var out []Source
+	for _, f := range files {
+		out = append(out, Source{File: filepath.Join(dir, filepath.FromSlash(f)), Path: f})
+	}
+	return out
+}
+
+// Source is a file on disk to pack as the asset at Path, slash-separated relative to the package's root, which need not be where the file lies relative to the others: an editor script Kiln writes beside its sidecar goes in an Editor folder of the package.
+type Source struct {
+	File, Path string
+}
+
+// FromFiles reads the sources as assets under root, each with the .meta beside its file on disk when there is one. A source whose Path ends in .meta is taken as the .meta of its asset, never as an asset of its own, and a Path given twice is read once.
+func FromFiles(root string, sources []Source) ([]Asset, error) {
 	var out []Asset
 	seen := map[string]bool{}
-	for _, f := range files {
-		if strings.HasSuffix(f, ".meta") || seen[f] {
+	for _, s := range sources {
+		if strings.HasSuffix(s.Path, ".meta") || seen[s.Path] {
 			continue
 		}
-		seen[f] = true
-		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
+		seen[s.Path] = true
+		data, err := os.ReadFile(s.File)
 		if err != nil {
 			return nil, err
 		}
-		meta, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)+".meta"))
+		meta, err := os.ReadFile(s.File + ".meta")
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
-		out = append(out, Asset{Path: root + "/" + f, Data: data, Meta: meta})
+		out = append(out, Asset{Path: root + "/" + s.Path, Data: data, Meta: meta})
 	}
 	return out, nil
 }
@@ -240,10 +258,15 @@ func Decode(r io.Reader) ([]Asset, error) {
 
 // Pack writes the files named, slash-separated relative to dir, as assets under root (see FromDir) into the .unitypackage file, through a temporary file renamed into place.
 func Pack(file, dir, root string, files []string) error {
+	return PackFiles(file, root, dirSources(dir, files))
+}
+
+// PackFiles writes the sources as assets under root (see FromFiles) into the .unitypackage file, through a temporary file renamed into place.
+func PackFiles(file, root string, sources []Source) error {
 	if err := CheckRoot(root); err != nil {
 		return err
 	}
-	assets, err := FromDir(dir, root, files)
+	assets, err := FromFiles(root, sources)
 	if err != nil {
 		return err
 	}

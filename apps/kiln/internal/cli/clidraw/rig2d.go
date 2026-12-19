@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/aseprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -47,6 +48,8 @@ type Rig2dResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 	Files    []string `json:"files"`
 	Preview  string   `json:"preview,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 // rig2dEngines are the -engine values.
@@ -106,6 +109,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		in, skelPath, outDir, name, engines, preview string
 		frame                                        int
 		asJSON                                       bool
+		unity                                        clikit.UnityPackage
 	)
 	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required)")
 	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones; without it a one-part sprite's skeleton is guessed from its silhouette and written as <name>.skeleton.yaml")
@@ -119,6 +123,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&opts.Spacing, "spacing", 0, "`pixels` between interior vertices and the longest outline edge (0: a sixteenth of the part's longer side, at least 4)")
 	fs.IntVar(&opts.Influences, "influences", opts.Influences, "most `bones` moving a vertex (1-4)")
 	fs.Float64Var(&opts.MinWeight, "min-weight", opts.MinWeight, "drop influences under this `weight` before normalizing")
+	unity.Define(fs, "-engine unity: also pack the atlas page, the Unity sidecar and KilnRig2D.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<name>)")
 	fs.StringVar(&preview, "preview", "", "write a PNG `file` of the parts with the mesh tinted by bone weights and the bones drawn over it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -154,6 +159,9 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		if outDir == "" {
 			outDir = filepath.Join("out", name+"-rig2d")
+		}
+		if err := unity.Check(slices.Contains(engineList, "unity"), "unity among the -engine files", "Assets/Kiln/"+name); err != nil {
+			return err
 		}
 		parts, err := rig2dParts(in, frame)
 		if err != nil {
@@ -233,7 +241,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				if err := write(filepath.Join(outDir, name+".unity.json"), data); err != nil {
 					return err
 				}
-				if err := write(filepath.Join(outDir, "KilnRig2D.cs"), []byte(rig2d.UnityScript)); err != nil {
+				if err := write(filepath.Join(outDir, rig2d.UnityScriptName), []byte(rig2d.UnityScript)); err != nil {
 					return err
 				}
 			case "nsgo":
@@ -252,6 +260,12 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					return err
 				}
 			}
+		}
+		if unity.File != "" {
+			if err := unity.Pack(outDir, []string{pageFile, name + ".unity.json", rig2d.UnityScriptName}); err != nil {
+				return fmt.Errorf("rig2d: %w", err)
+			}
+			doc.UnityPackage = unity.File
 		}
 		if preview != "" {
 			if err := os.MkdirAll(filepath.Dir(preview), 0o755); err != nil {
@@ -280,6 +294,9 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.Stdout, doc.Preview)
+			}
+			if doc.UnityPackage != "" {
+				fmt.Fprintln(a.Stdout, doc.UnityPackage)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

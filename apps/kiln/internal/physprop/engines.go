@@ -195,6 +195,9 @@ func encodeJSON(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// UnityScriptName is the file name of the Unity editor script written beside the Unity sidecar.
+const UnityScriptName = "KilnPhysPropImporter.cs"
+
 // engineFiles returns the files for engine, named after stem; modelRel is the model's path from the files' directory, with forward slashes.
 func engineFiles(an *Analysis, model, modelRel, stem, engine string) ([]File, error) {
 	data, err := encodeJSON(sidecar(an, model, engine))
@@ -205,7 +208,7 @@ func engineFiles(an *Analysis, model, modelRel, stem, engine string) ([]File, er
 	files := []File{{Name: name, Data: data}}
 	switch engine {
 	case "unity":
-		files = append(files, File{Name: "KilnPhysPropImporter.cs", Data: []byte(unityScript)})
+		files = append(files, File{Name: UnityScriptName, Data: []byte(unityScript)})
 	case "unreal":
 		files = append(files, File{Name: stem + "_physprop_unreal.py", Data: []byte(strings.ReplaceAll(unrealScript, "__SIDECAR__", name))})
 	case "godot":

@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/pathexport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -54,6 +55,8 @@ type PathexportResult struct {
 	OutDir string           `json:"outDir"`
 	Files  []string         `json:"files"`
 	Paths  []pathexportPath `json:"paths"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -61,6 +64,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		from, engines, outDir, name, points, markers, spline, assetRoot string
 		closed, asJSON                                                  bool
 		width                                                           float64
+		unity                                                           clikit.UnityPackage
 	)
 	fs.StringVar(&from, "from", "", "source `kind`: "+strings.Join(pathexport.Sources, ", ")+" (default from the file: *.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, *.cutscene.yaml, or a scene or model; curve with -points alone)")
 	fs.StringVar(&engines, "engine", strings.Join(pathexport.Engines, ","), "comma-separated `engines`: godot (<name>.paths.tscn of Path3D nodes), unity (<name>.paths.unity.json and .cs building Splines package containers), unreal (<name>.paths.unreal.json and .py placing spline actors) or nsgo (<name>.paths.scene.yaml of path3d objects)")
@@ -72,6 +76,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 	fs.BoolVar(&closed, "closed", false, "close a curve, road, scene or camtrack path into a loop")
 	fs.Float64Var(&width, "width", 0, "path width in `metres` at points whose source has none (a road's default is kiln road's)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
+	unity.Define(fs, "-engine unity: also pack the Unity paths and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -138,6 +143,9 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		if name == "" {
 			name = pathSourceStem(input)
 		}
+		if err := unity.Check(slices.Contains(engineList, "unity"), "unity among the -engine names", "Assets/Kiln/"+name); err != nil {
+			return err
+		}
 
 		doc := PathexportResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "pathexport", Diagnostics: []diag.Diagnostic{}},
@@ -171,6 +179,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
 		}
+		var unityFiles []string
 		for _, e := range engineList {
 			files, err := pathexport.Files(ps, e)
 			if err != nil {
@@ -182,7 +191,16 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 					return err
 				}
 				doc.Files = append(doc.Files, out)
+				if e == "unity" {
+					unityFiles = append(unityFiles, f.Name)
+				}
 			}
+		}
+		if unity.File != "" {
+			if err := unity.Pack(outDir, unityFiles); err != nil {
+				return fmt.Errorf("pathexport: %w", err)
+			}
+			doc.UnityPackage = unity.File
 		}
 		for i := range ps.Paths {
 			p := &ps.Paths[i]
@@ -192,6 +210,9 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 			fmt.Fprintf(w, "exported %d %s path(s) for %s -> %s\n", len(doc.Paths), from, strings.Join(engineList, ", "), outDir)
 			for _, f := range doc.Files {
 				fmt.Fprintf(w, "  %s\n", f)
+			}
+			if doc.UnityPackage != "" {
+				fmt.Fprintf(w, "unitypackage: %s\n", doc.UnityPackage)
 			}
 		})
 	}

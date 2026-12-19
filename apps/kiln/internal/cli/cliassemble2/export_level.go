@@ -15,7 +15,6 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -58,20 +57,8 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 			return clicore.Usagef("-usd-layers %q: want %s", p, strings.Join(authormeshislands.LevelUSDLayers, ", "))
 		}
 	}
-	unityRoot := l.UnityRoot
-	if l.UnityPackage == "" && set["unity-root"] {
-		return clicore.Usagef("-unity-root needs -unitypackage")
-	}
-	if l.UnityPackage != "" {
-		if !slices.Contains(engines, "unity") {
-			return clicore.Usagef("-unitypackage needs -level unity")
-		}
-		if unityRoot == "" {
-			unityRoot = "Assets/Kiln/" + clicore.SceneBase(scenePath)
-		}
-		if err := unitypackage.CheckRoot(unityRoot); err != nil {
-			return clicore.Usagef("-unity-root: %v", err)
-		}
+	if err := l.Unity.Check(slices.Contains(engines, "unity"), "-level unity", "Assets/Kiln/"+clicore.SceneBase(scenePath)); err != nil {
+		return err
 	}
 	if l.Threshold < 0 {
 		return clicore.Usagef("-instance-threshold must be at least 0, got %d", l.Threshold)
@@ -145,7 +132,7 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 		}
 	}
 	doc.LevelReport = rep
-	if l.UnityPackage != "" {
+	if l.Unity.File != "" {
 		// The package holds what a Unity project needs of the level: the prototypes, the Unity placement file and editor script, and the import settings of the rigged prototypes.
 		files := []string{}
 		for _, p := range rep.Prototypes {
@@ -156,10 +143,10 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 				files = append(files, e.Files...)
 			}
 		}
-		if err := unitypackage.Pack(l.UnityPackage, dir, unityRoot, files); err != nil {
+		if err := l.Unity.Pack(dir, files); err != nil {
 			return fmt.Errorf("export -level: %w", err)
 		}
-		doc.UnityPackage = l.UnityPackage
+		doc.UnityPackage = l.Unity.File
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s: %d prototype(s), %d instance(s), %d node(s)\n", dir, len(rep.Prototypes), rep.Instances, rep.Nodes)

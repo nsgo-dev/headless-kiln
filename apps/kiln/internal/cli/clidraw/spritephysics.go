@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritephysics"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
@@ -37,6 +38,8 @@ type SpritephysicsResult struct {
 	Engine  []string             `json:"engine,omitempty"`
 	Overlay string               `json:"overlay,omitempty"`
 	Frames  []spritephysicsFrame `json:"frames"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 // parseSpritePivot parses -pivot: auto, or x,y as fractions of the sprite from its top left, y down.
@@ -66,6 +69,7 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 		in, atlasPath, out, engines, name, pivotArg, body, overlay string
 		ppu                                                        float64
 		convex, asJSON                                             bool
+		unity                                                      clikit.UnityPackage
 	)
 	fs.StringVar(&in, "in", "", "sprite or sprite sheet PNG `file` with alpha (required)")
 	fs.StringVar(&atlasPath, "atlas", "", "atlas JSON `file` of the sheet (kiln sprite's kiln or texturepacker, kiln spriteslice's, kiln texatlas's json, phaser or unity); each frame is traced alone")
@@ -82,6 +86,7 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 	fs.StringVar(&pivotArg, "pivot", "auto", "`pivot` the Godot and Box2D coordinates start from: auto (the atlas's pivot, else the sprite's centre) or x,y fractions of the untrimmed sprite from its top left, y down")
 	fs.Float64Var(&ppu, "ppu", 100, "pixels per Box2D `metre`")
 	fs.StringVar(&body, "body", spritephysics.BodyDynamic, "body `type` for Godot's root node, Box2D's bodies and Phaser's isStatic: dynamic, static or kinematic")
+	unity.Define(fs, "-engine unity: also pack the Unity shapes and KilnSpritePhysics.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.StringVar(&overlay, "overlay", "", "write a PNG `file` of the image with the pieces, outlines, holes and pivots drawn over it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -153,6 +158,10 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 		if out == "" {
 			out = filepath.Join("out", stem+"-physics.json")
 		}
+		base := strings.TrimSuffix(out, filepath.Ext(out))
+		if err := unity.Check(slices.Contains(engineList, spritephysics.EngineUnity), "unity among the -engine files", "Assets/Kiln/"+filepath.Base(base)); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
@@ -165,7 +174,6 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 		}
 		doc := SpritephysicsResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "spritephysics"}, Input: in, Atlas: atlasPath, Output: out}
 		eo := spritephysics.EngineOptions{Convex: convex, Body: body, PPU: ppu}
-		base := strings.TrimSuffix(out, filepath.Ext(out))
 		write := func(path string, data []byte, err error) error {
 			if err != nil {
 				return err
@@ -181,7 +189,7 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 				data, encErr := spritephysics.EncodeUnity(sheet, eo)
 				err = write(base+".unity.json", data, encErr)
 				if err == nil {
-					err = write(filepath.Join(filepath.Dir(out), "KilnSpritePhysics.cs"), []byte(spritephysics.UnityScript), nil)
+					err = write(filepath.Join(filepath.Dir(out), spritephysics.UnityScriptName), []byte(spritephysics.UnityScript), nil)
 				}
 			case spritephysics.EnginePhaser:
 				data, encErr := spritephysics.EncodePhaser(sheet, eo)
@@ -193,6 +201,12 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 			if err != nil {
 				return err
 			}
+		}
+		if unity.File != "" {
+			if err := unity.Pack(filepath.Dir(out), []string{filepath.Base(base) + ".unity.json", spritephysics.UnityScriptName}); err != nil {
+				return fmt.Errorf("spritephysics: %w", err)
+			}
+			doc.UnityPackage = unity.File
 		}
 		if overlay != "" {
 			if err := os.MkdirAll(filepath.Dir(overlay), 0o755); err != nil {
@@ -219,6 +233,9 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 			}
 			if doc.Overlay != "" {
 				fmt.Fprintln(a.Stdout, doc.Overlay)
+			}
+			if doc.UnityPackage != "" {
+				fmt.Fprintln(a.Stdout, doc.UnityPackage)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/uikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -90,8 +90,8 @@ func nsgoProjectPrefix(dir string) (string, bool) {
 func defineUikit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		style, palette, widgets, states, scales, engines, name, outDir string
-		unityPkg, unityRoot                                            string
 		asJSON                                                         bool
+		unity                                                          clikit.UnityPackage
 	)
 	fs.StringVar(&style, "style", "flat", "visual `style`: "+strings.Join(uikit.Styles, ", "))
 	fs.StringVar(&palette, "palette", "", "`colours` for the roles "+strings.Join(uikit.PaletteRoles, ", ")+", in that order: comma-separated #RRGGBB, or a .hex or .png palette file; roles left out take the style's")
@@ -101,16 +101,12 @@ func defineUikit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&engines, "engine", strings.Join(uikit.Engines, ","), "comma-separated engine `files` to write: godot (Theme .tres), unity (sprite .meta), unreal (Slate brushes and import script), nsgo (theme and nine-slice images); empty for none")
 	fs.StringVar(&name, "name", "", "file `name` of the atlas and theme files (default: the style)")
 	fs.StringVar(&outDir, "out-dir", "out/uikit", "output `directory`")
-	fs.StringVar(&unityPkg, "unitypackage", "", "-engine unity: also pack the atlases with their sprite .meta into this .unitypackage `file`")
-	fs.StringVar(&unityRoot, "unity-root", "", "-unitypackage: project `folder` the atlases go in (default Assets/Kiln/<name>)")
+	unity.Define(fs, "-engine unity: also pack the atlases with their sprite .meta into this .unitypackage `file`", "-unitypackage: project `folder` the atlases go in (default Assets/Kiln/<name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
 			return clicore.Usagef("uikit takes no positional arguments, got %d", len(args))
-		}
-		if unityPkg == "" && unityRoot != "" {
-			return clicore.Usagef("-unity-root needs -unitypackage")
 		}
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !slices.Contains(uikit.Styles, style) {
@@ -148,16 +144,8 @@ func defineUikit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-out-dir must not be empty")
 		}
 
-		if unityPkg != "" {
-			if !slices.Contains(engineList, "unity") {
-				return clicore.Usagef("-unitypackage needs unity among the -engine files")
-			}
-			if unityRoot == "" {
-				unityRoot = "Assets/Kiln/" + name
-			}
-			if err := unitypackage.CheckRoot(unityRoot); err != nil {
-				return clicore.Usagef("-unity-root: %v", err)
-			}
+		if err := unity.Check(slices.Contains(engineList, "unity"), "unity among the -engine files", "Assets/Kiln/"+name); err != nil {
+			return err
 		}
 
 		kit, err := uikit.Generate(uikit.Options{Style: style, Palette: pal, Widgets: widgetList, States: stateList, Scales: scaleList})
@@ -188,7 +176,7 @@ func defineUikit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return err
 			}
 		}
-		if unityPkg != "" {
+		if unity.File != "" {
 			// The Unity files are the atlases' sprite .meta; the package carries each with its atlas.
 			var pack []string
 			for _, f := range files {
@@ -196,10 +184,10 @@ func defineUikit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					pack = append(pack, base)
 				}
 			}
-			if err := unitypackage.Pack(unityPkg, outDir, unityRoot, pack); err != nil {
+			if err := unity.Pack(outDir, pack); err != nil {
 				return fmt.Errorf("uikit: %w", err)
 			}
-			doc.UnityPackage = unityPkg
+			doc.UnityPackage = unity.File
 		}
 		atlasFiles := map[string]bool{}
 		for _, at := range kit.Atlases {

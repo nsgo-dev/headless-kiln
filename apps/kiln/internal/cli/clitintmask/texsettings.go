@@ -3,6 +3,7 @@ package clitintmask
 import (
 	"flag"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -10,6 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 )
 
 var TexsettingsCommand = &cliassemble2.Command{
@@ -22,6 +25,8 @@ var TexsettingsCommand = &cliassemble2.Command{
 type TexsettingsResult struct {
 	clicore.JSONResult
 	*authorglb.TexSettingsReport
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func defineTexsettings(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -33,6 +38,7 @@ func defineTexsettings(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		shape      string
 		role       string
 		asJSON     bool
+		unity      clikit.UnityPackage
 	)
 	fs.StringVar(&engine, "engine", authorglb.TexEngineNSGo, "`engine` to write settings for: nsgo (<tex>.import.yaml), unity (<tex>.meta), unreal (<model>_texsettings.py) or godot (<tex>.import)")
 	fs.StringVar(&targetsStr, "targets", authorglb.DefaultTexTargets, "per-platform `formats` as name=format[:maxSize] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc")
@@ -40,6 +46,7 @@ func defineTexsettings(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.BoolVar(&specAA, "specular-aa", false, "turn on the engine's import-time specular anti-aliasing for each metallic-roughness texture with a normal map: Godot's roughness/mode and roughness/src_normal (needs a project.godot above the textures), Unreal's composite texture (CompositeTexture, CompositeTextureMode); NSGo Game and Unity have none and get a note")
 	fs.StringVar(&shape, "shape", "2d", "texture `shape`: 2d for the textures of models, or array:COLUMNSxROWS for .png or .jpg sheets of equal slices, cut row by row from the top left, that Unity and Godot import as a 2D texture array")
 	fs.StringVar(&role, "role", authorglb.TexRoleColor, "`role` of -shape array sheets: color (sRGB), normal or data (linear)")
+	unity.Define(fs, "-engine unity: also pack the textures with their .meta into this .unitypackage `file`, in the folders they share below their common directory", "-unitypackage: project `folder` the textures go in (default Assets/Kiln/<first input name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -53,6 +60,10 @@ func defineTexsettings(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		engine = strings.ToLower(strings.TrimSpace(engine))
 		if !slices.Contains(authorglb.TexEngines, engine) {
 			return clicore.Usagef("-engine must be one of %s, got %q", strings.Join(authorglb.TexEngines, ", "), engine)
+		}
+		first := filepath.Base(filepath.Clean(args[0]))
+		if err := unity.Check(engine == authorglb.TexEngineUnity, "-engine unity", "Assets/Kiln/"+strings.TrimSuffix(first, filepath.Ext(first))); err != nil {
+			return err
 		}
 		opts := authorglb.TexSettingsOptions{Engine: engine, Targets: targets, Preview: preview, SpecularAA: specAA}
 		arr, err := ParseTexShape(shape)
@@ -72,11 +83,59 @@ func defineTexsettings(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return err
 		}
 		doc := TexsettingsResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texsettings"}, TexSettingsReport: &rep}
+		if unity.File != "" {
+			sources, err := texsettingsSources(rep.Written)
+			if err != nil {
+				return fmt.Errorf("texsettings: %w", err)
+			}
+			if err := unity.PackFiles(sources); err != nil {
+				return fmt.Errorf("texsettings: %w", err)
+			}
+			doc.UnityPackage = unity.File
+		}
 		if !asJSON {
 			printTexsettings(a, rep, preview)
+			if doc.UnityPackage != "" {
+				fmt.Fprintf(a.Stdout, "unitypackage: %s\n", doc.UnityPackage)
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// texsettingsSources are the textures whose .meta texsettings wrote, each placed by its path from the directory all of them lie below, so textures of several models keep the folders that tell them apart.
+func texsettingsSources(metas []string) ([]unitypackage.Source, error) {
+	var files, dirs []string
+	for _, m := range metas {
+		f, err := filepath.Abs(strings.TrimSuffix(m, ".meta"))
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+		dirs = append(dirs, filepath.Dir(f))
+	}
+	if len(files) == 0 {
+		return nil, nil
+	}
+	base := dirs[0]
+	for _, d := range dirs[1:] {
+		for base != d && !strings.HasPrefix(d, strings.TrimSuffix(base, string(filepath.Separator))+string(filepath.Separator)) {
+			parent := filepath.Dir(base)
+			if parent == base {
+				return nil, fmt.Errorf("%s and %s share no directory", dirs[0], d)
+			}
+			base = parent
+		}
+	}
+	var out []unitypackage.Source
+	for _, f := range files {
+		rel, err := filepath.Rel(base, f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, unitypackage.Source{File: f, Path: filepath.ToSlash(rel)})
+	}
+	return out, nil
 }
 
 // parseTexShape parses -shape: nil for 2d, else the grid of array:COLUMNSxROWS.
