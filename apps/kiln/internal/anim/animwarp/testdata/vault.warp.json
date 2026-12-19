@@ -1,0 +1,69 @@
+{
+  "format": "kiln-motion-warp",
+  "version": 1,
+  "model": "vault.glb",
+  "clips": [
+    {
+      "name": "vault",
+      "duration": 1.6,
+      "root": "Hips",
+      "windows": [
+        {
+          "target": "contact",
+          "start": 0,
+          "end": 0.616667,
+          "warp": [
+            "xy",
+            "z",
+            "yaw"
+          ],
+          "source": "contact",
+          "effectors": [
+            "LeftHand",
+            "RightHand"
+          ],
+          "root_delta": {
+            "translation": [
+              0,
+              0.047937,
+              2.158334
+            ],
+            "yaw_degrees": 0
+          },
+          "target_offset": [
+            0,
+            0.002063,
+            -0.058334
+          ]
+        },
+        {
+          "target": "landing",
+          "start": 0.95,
+          "end": 1.4,
+          "warp": [
+            "xy",
+            "z"
+          ],
+          "source": "manual",
+          "effectors": [
+            "LeftFoot",
+            "RightFoot"
+          ],
+          "root_delta": {
+            "translation": [
+              0,
+              -0.531259,
+              1.575
+            ],
+            "yaw_degrees": 0
+          },
+          "target_offset": [
+            0,
+            -0.850099,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}
