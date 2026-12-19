@@ -81,8 +81,10 @@ type VisemeCue struct {
 
 // LipSyncOptions configures procedural lip-sync animation baking.
 type LipSyncOptions struct {
-	// Text is English dialogue converted to timed visemes via deterministic grapheme rules. Mutually exclusive with Cues.
+	// Text is dialogue converted to timed visemes via deterministic rules for Lang. Mutually exclusive with Cues.
 	Text string
+	// Lang is the language Text is read in, one of LipLangs; empty means English.
+	Lang string
 	// WPM is the speaking rate in words per minute when Text is set (defaults to 150).
 	WPM float64
 	// Cues is an explicit timed viseme track. Mutually exclusive with Text.
@@ -115,6 +117,7 @@ type LipSyncTimeline struct {
 	Duration      float64              `json:"duration"`
 	FrameCount    int                  `json:"frameCount"`
 	Text          string               `json:"text,omitempty"`
+	Lang          string               `json:"lang,omitempty"`
 	WPM           float64              `json:"wpm,omitempty"`
 	Intensity     float64              `json:"intensity"`
 	Scheme        string               `json:"scheme"`
@@ -278,11 +281,22 @@ func ParseVisemeCuesJSON(data []byte) ([]VisemeCue, error) {
 	return cues, nil
 }
 
+// errLipNoText and errLipNoWords report dialogue with nothing to say; a subtitle cue that has none is skipped rather than refused.
+var (
+	errLipNoText  = errors.New("dialogue text is empty")
+	errLipNoWords = errors.New("dialogue text contains no speakable words")
+)
+
 // TextToVisemes converts English dialogue text into a deterministic timed sequence of Oculus/VRM visemes.
 func TextToVisemes(text string, wpm float64) ([]VisemeCue, error) {
+	return textToVisemes(text, wpm, wordToVisemes)
+}
+
+// textToVisemes splits text into words and pauses and times the visemes readWord gives each word; a word it reads as none is skipped.
+func textToVisemes(text string, wpm float64, readWord func(string) []Viseme) ([]VisemeCue, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return nil, fmt.Errorf("dialogue text is empty")
+		return nil, errLipNoText
 	}
 	if wpm == 0 {
 		wpm = DefaultLipSyncWPM
@@ -346,7 +360,7 @@ func TextToVisemes(text string, wpm float64) ([]VisemeCue, error) {
 		}
 	}
 	if !hasWords {
-		return nil, fmt.Errorf("dialogue text contains no speakable words")
+		return nil, errLipNoWords
 	}
 
 	wordBaseDur := 60.0 / wpm
@@ -361,7 +375,7 @@ func TextToVisemes(text string, wpm float64) ([]VisemeCue, error) {
 			t += tok.pause
 			continue
 		}
-		visemes := wordToVisemes(tok.word)
+		visemes := readWord(tok.word)
 		if len(visemes) == 0 {
 			continue
 		}
@@ -1126,7 +1140,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 			wpm = DefaultLipSyncWPM
 		}
 		var err error
-		cues, err = TextToVisemes(opts.Text, wpm)
+		cues, _, err = TextToVisemesLang(opts.Text, opts.Lang, wpm)
 		if err != nil {
 			return nil, err
 		}
@@ -1272,6 +1286,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 			Duration:      primaryDur,
 			FrameCount:    len(primaryTimes),
 			Text:          strings.TrimSpace(opts.Text),
+			Lang:          lipTimelineLang(opts.Lang),
 			WPM:           wpm,
 			Intensity:     intensity,
 			Scheme:        primaryMap.Scheme,

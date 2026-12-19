@@ -26,8 +26,10 @@ const (
 
 // LipAudioOptions configure LipAudioCues.
 type LipAudioOptions struct {
-	// Text, when set, fixes the viseme order (from TextToVisemes) and the audio only times it.
+	// Text, when set, fixes the viseme order (from TextToVisemesLang) and the audio only times it.
 	Text string
+	// Lang is the language Text is read in, one of LipLangs; empty means English.
+	Lang string
 	// Smooth is the co-articulation window in seconds: the shortest a viseme holds and how long each change blends, centred on the boundary.
 	Smooth float64
 }
@@ -104,7 +106,7 @@ func LipAudioCues(pcm sound.PCM, o LipAudioOptions) ([]VisemeCue, LipAudioReport
 
 	var runs []lipRun
 	if strings.TrimSpace(o.Text) != "" {
-		states, err := lipTextStates(o.Text)
+		states, err := lipTextStates(o.Text, o.Lang)
 		if err != nil {
 			return nil, rep, err
 		}
@@ -456,9 +458,9 @@ type lipState struct {
 	word     string
 }
 
-// lipTextStates turns text into the viseme order TextToVisemes gives it, with an optional silence at each end, at each pause and between words.
-func lipTextStates(text string) ([]lipState, error) {
-	cues, err := TextToVisemes(text, 0)
+// lipTextStates turns text into the viseme order TextToVisemesLang gives it, with an optional silence at each end, at each pause and between words.
+func lipTextStates(text, lang string) ([]lipState, error) {
+	cues, _, err := TextToVisemesLang(text, lang, 0)
 	if err != nil {
 		return nil, err
 	}
