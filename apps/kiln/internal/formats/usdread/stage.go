@@ -245,7 +245,8 @@ func (c *composer) reference(p *Prim, primPath string, r Ref, depth int) error {
 			return nil
 		}
 		if target == "" {
-			target = "/" + l.Meta["defaultPrim"].Text()
+			dp := l.Meta["defaultPrim"]
+			target = "/" + dp.Text()
 			if target == "/" && len(root.Children) > 0 {
 				target = "/" + root.Children[0].Name
 				c.warn(kind, primPath, fmt.Sprintf("%s has no defaultPrim; its first prim %s is referenced", r.Raw, target))
