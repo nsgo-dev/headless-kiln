@@ -78,7 +78,7 @@ type RigidContact struct {
 	Normal   [3]float64 `json:"normal"`
 	// Speed is how fast the two surfaces closed along the normal at the contact point in the substep before it began, in m/s.
 	Speed float64 `json:"speed"`
-	// Impulse is the momentum the bodies gained along the normal over that substep, gravity aside, in N*s; other contacts that began in the same substep share it.
+	// Impulse is the momentum the bodies gained along the normal over that substep, gravity aside, in N*s; other contacts that began in the same substep share it, an estimate until NSGo Game reports the solver's impulse (https://github.com/nsgo-dev/nsgo-game/issues/4108).
 	Impulse float64 `json:"impulse"`
 	// Coalesced counts the later begins of the pair folded into this event; Speed and Impulse are the hardest of them.
 	Coalesced int `json:"coalesced,omitempty"`
@@ -202,7 +202,7 @@ func (b *rigidContactBody) pointVel(p physics3d.Vec3) physics3d.Vec3 {
 	return b.vel.Add(b.angVel.Cross(p.Sub(b.com)))
 }
 
-// normalImpulse is the momentum b gained along n over the substep, less what gravity gave it.
+// normalImpulse is the momentum b gained along n over the substep, less what gravity gave it: NSGo Game's ContactEvent carries no impulse (https://github.com/nsgo-dev/nsgo-game/issues/4108).
 func (c *rigidContacts) normalImpulse(b *rigidContactBody, n physics3d.Vec3) float64 {
 	dv := float64(b.body.Vel.Sub(b.vel).Dot(n)) - float64(c.gravity.Dot(n))*c.h
 	return float64(b.body.Mass) * dv
