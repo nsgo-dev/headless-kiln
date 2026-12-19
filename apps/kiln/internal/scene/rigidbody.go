@@ -76,6 +76,8 @@ type RigidBodySettings struct {
 	Deactivation bool
 	// Collections are the 1-based collision collections the body is in; two bodies collide only when they share one, as in Blender. Empty means collection 1.
 	Collections []int
+	// Surface is the surface type contact events name for the body; empty takes the kiln_surface tag its materials carry most.
+	Surface string
 }
 
 // RigidBodyRule overrides the settings of every node whose name matches the glob Match; later rules win.
@@ -93,6 +95,7 @@ type RigidBodyRule struct {
 	Animated        *bool       `yaml:"animated,omitempty" json:"animated,omitempty"`
 	Deactivation    *bool       `yaml:"deactivation,omitempty" json:"deactivation,omitempty"`
 	Collections     []int       `yaml:"collections,omitempty" json:"collections,omitempty"`
+	Surface         string      `yaml:"surface,omitempty" json:"surface,omitempty"`
 }
 
 // RigidBodySpec is a bodies file: per-node rules in order and the constraints between bodies.
@@ -181,6 +184,11 @@ func (r RigidBodyRule) validate() error {
 			return fmt.Errorf("collections: %w", err)
 		}
 	}
+	if r.Surface != "" {
+		if err := ValidateRigidSurface(r.Surface); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -250,6 +258,9 @@ func (r RigidBodyRule) apply(s *RigidBodySettings) {
 	if r.Collections != nil {
 		s.Collections = slices.Clone(r.Collections)
 	}
+	if r.Surface != "" {
+		s.Surface = r.Surface
+	}
 }
 
 // RigidBodyOptions configures BakeRigidBodies: Defaults apply to every node before Rules.
@@ -277,6 +288,8 @@ type RigidBodyOptions struct {
 	Connect     *RigidConnect
 	// Fields push every active body each substep with the force they put on its centre of mass, as Blender applies effectors to rigid bodies.
 	Fields []ForceField
+	// Contacts, when set, records contact begins as clip events.
+	Contacts *RigidContactOptions
 }
 
 // RigidBodyReport is one simulated node.
@@ -292,10 +305,12 @@ type RigidBodyReport struct {
 	// Collections appear only when a body is not in collection 1 alone.
 	Collections []int `json:"collections,omitempty"`
 	// Pieces is how many convex hulls a compound shape has.
-	Pieces int        `json:"pieces,omitempty"`
-	Start  [3]float64 `json:"start"`
-	End    [3]float64 `json:"end"`
-	EndRot [4]float64 `json:"endRotation"`
+	Pieces int `json:"pieces,omitempty"`
+	// Surface is the surface type contact events name for the body, reported only when they are recorded.
+	Surface string     `json:"surface,omitempty"`
+	Start   [3]float64 `json:"start"`
+	End     [3]float64 `json:"end"`
+	EndRot  [4]float64 `json:"endRotation"`
 }
 
 // RigidBodyBake is a baked simulation: the clip with every active body's translation and rotation keys, and what each node did.
@@ -310,6 +325,8 @@ type RigidBodyBake struct {
 	Constraints []RigidConstraintReport
 	Broken      int
 	Breaks      []RigidBreakFrame
+	// Contacts are the contact begins kept as the clip's events, in time order, with what the per-frame cap dropped; nil unless RigidBodyOptions.Contacts is set.
+	Contacts *RigidContactReport
 }
 
 // rigidNode is a node that moves as one rigid body, carrying the geometry of every drawing node beneath it.
@@ -320,6 +337,13 @@ type rigidNode struct {
 	tris  [][3]uint32
 	// pieces are the [start, end) ranges of verts each drawing node beneath it contributed, in draw order; a compound shape fits one hull per piece.
 	pieces [][2]int
+	// parts are the drawn parts beneath it with their triangle counts, which pick its surface.
+	parts []rigidPart
+}
+
+type rigidPart struct {
+	part *scenemodel.Part
+	tris int
 }
 
 // rigidNodes returns the scene's candidate bodies in draw order: each drawing node with no drawing ancestor, so a model's glTF nodes and a scene's objects become bodies alike, and a drawing child moves with its parent.
@@ -370,6 +394,7 @@ func rigidNodes(b *scenemodel.Built) []*rigidNode {
 			if len(mesh.Indices) >= 3 {
 				n = len(mesh.Indices) / 3
 			}
+			rn.parts = append(rn.parts, rigidPart{part: &d.Parts[pi], tris: n})
 			for t := range n {
 				i0, i1, i2 := t*3, t*3+1, t*3+2
 				if len(mesh.Indices) >= 3 {
@@ -504,6 +529,11 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	if err := ValidateForceFields(opts.Fields); err != nil {
 		return nil, fmt.Errorf("scene: rigidbody %w", err)
 	}
+	if c := opts.Contacts; c != nil {
+		if err := c.validate(); err != nil {
+			return nil, fmt.Errorf("scene: rigidbody contacts: %w", err)
+		}
+	}
 	nodes := rigidNodes(sc.Built)
 	if len(nodes) == 0 {
 		return nil, errors.New("scene: rigidbody input draws no geometry")
@@ -562,6 +592,7 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	w.Gravity = rigidVec(opts.Gravity)
 	w.SolverIterations = opts.Iterations
 	w.Substeps = 1
+	var ground *physics3d.Body
 	if opts.Ground {
 		g := physics3d.NewStaticBody(physics3d.BoxShape(physics3d.Box{HalfExtents: physics3d.Vec3{X: rigidGroundHalf, Y: 1, Z: rigidGroundHalf}}), physics3d.Vec3{Y: float32(opts.GroundY) - 1})
 		g.Tag = "ground"
@@ -569,7 +600,7 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 		g.Layer, g.Mask = physics3d.LayerAll, physics3d.LayerAll
 		g.Friction = float32(opts.Defaults.Friction)
 		g.Restitution = float32(opts.Defaults.Bounciness)
-		w.AddBody(g)
+		ground = w.AddBody(g)
 	}
 
 	bake := &RigidBodyBake{SettledAt: -1}
@@ -656,6 +687,10 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	if err != nil {
 		return nil, err
 	}
+	var contacts *rigidContacts
+	if opts.Contacts != nil {
+		contacts = newRigidContacts(sc.Built, *opts.Contacts, sims, ground, rigidVec(opts.Gravity), h)
+	}
 	jointIndex := make(map[physics3d.Joint3D]int, len(joints))
 	for i, j := range joints {
 		w.AddJoint(j.joint)
@@ -730,7 +765,13 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 			t := float64(f)/float64(opts.FPS) + float64(sub)*h
 			drive(t, t+h)
 			push(t)
+			if contacts != nil {
+				contacts.before()
+			}
 			w.Step(step)
+			if contacts != nil {
+				contacts.after(w.ContactEvents(), t+h, f+1)
+			}
 			for _, ev := range w.JointBreakEvents() {
 				i := jointIndex[ev.Joint]
 				r := &joints[i].report
@@ -744,6 +785,9 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 				br.Constraints = append(br.Constraints, i)
 				bake.Broken++
 			}
+		}
+		if contacts != nil {
+			contacts.endFrame()
 		}
 		times = append(times, float32(float64(f+1)/float64(opts.FPS)))
 		record()
@@ -765,6 +809,9 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 		r := RigidBodyReport{Name: s.rn.name, Type: s.set.Type, Shape: s.shape, Animated: s.set.Animated, Pieces: s.pieces}
 		if c := s.set.Collections; len(c) > 0 && !slices.Equal(c, []int{1}) {
 			r.Collections = c
+		}
+		if contacts != nil {
+			r.Surface = contacts.surfaceOf(s)
 		}
 		wt := s.rn.node.WorldTransform()
 		r.Start = [3]float64{round6(float64(wt.Pos.X)), round6(float64(wt.Pos.Y)), round6(float64(wt.Pos.Z))}
@@ -795,6 +842,10 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	}
 	for _, j := range joints {
 		bake.Constraints = append(bake.Constraints, j.report)
+	}
+	if contacts != nil {
+		bake.Contacts = contacts.report()
+		bake.Animation.Events = contacts.clipEvents()
 	}
 	return bake, nil
 }
