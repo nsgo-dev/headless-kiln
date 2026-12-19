@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexsdfCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexsdfCommand = &clikit.Command{
 
 type tsdfResult struct {
 	clikit.Result
-	media.TexSDFReport
+	mediasprite.TexSDFReport
 }
 
 func tsdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,8 +34,8 @@ func tsdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&channel, "channel", media.TexSDFChannelAlpha, "source mask `channel`: alpha, luma (Rec.709), r, g, or b")
-	fs.StringVar(&mode, "mode", media.TexSDFModeSigned, "distance output `mode`: signed (0.5 on boundary), unsigned (exterior halo), or inner (interior bevel)")
+	fs.StringVar(&channel, "channel", mediasprite.TexSDFChannelAlpha, "source mask `channel`: alpha, luma (Rec.709), r, g, or b")
+	fs.StringVar(&mode, "mode", mediasprite.TexSDFModeSigned, "distance output `mode`: signed (0.5 on boundary), unsigned (exterior halo), or inner (interior bevel)")
 	fs.Float64Var(&threshold, "threshold", 0.5, "mask binarization `threshold` in [0..1]")
 	fs.Float64Var(&spread, "spread", 16.0, "SDF falloff `radius` in pixels (>0)")
 	fs.BoolVar(&invert, "invert", false, "swap inside and outside mask regions")
@@ -54,18 +54,18 @@ func tsdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		ch := strings.ToLower(strings.TrimSpace(channel))
 		switch ch {
-		case media.TexSDFChannelAlpha, media.TexSDFChannelLuma, media.TexSDFChannelR, media.TexSDFChannelG, media.TexSDFChannelB:
+		case mediasprite.TexSDFChannelAlpha, mediasprite.TexSDFChannelLuma, mediasprite.TexSDFChannelR, mediasprite.TexSDFChannelG, mediasprite.TexSDFChannelB:
 		default:
 			return clikit.Usagef("-channel must be %q, %q, %q, %q, or %q, got %q",
-				media.TexSDFChannelAlpha, media.TexSDFChannelLuma, media.TexSDFChannelR, media.TexSDFChannelG, media.TexSDFChannelB, channel)
+				mediasprite.TexSDFChannelAlpha, mediasprite.TexSDFChannelLuma, mediasprite.TexSDFChannelR, mediasprite.TexSDFChannelG, mediasprite.TexSDFChannelB, channel)
 		}
 
 		m := strings.ToLower(strings.TrimSpace(mode))
 		switch m {
-		case media.TexSDFModeSigned, media.TexSDFModeUnsigned, media.TexSDFModeInner:
+		case mediasprite.TexSDFModeSigned, mediasprite.TexSDFModeUnsigned, mediasprite.TexSDFModeInner:
 		default:
 			return clikit.Usagef("-mode must be %q, %q, or %q, got %q",
-				media.TexSDFModeSigned, media.TexSDFModeUnsigned, media.TexSDFModeInner, mode)
+				mediasprite.TexSDFModeSigned, mediasprite.TexSDFModeUnsigned, mediasprite.TexSDFModeInner, mode)
 		}
 
 		if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 || threshold > 1 {
@@ -75,7 +75,7 @@ func tsdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-spread must be greater than 0, got %v", spread)
 		}
 
-		opts := media.DefaultTexSDFOptions()
+		opts := mediasprite.DefaultTexSDFOptions()
 		opts.Channel = ch
 		opts.Mode = m
 		opts.Threshold = threshold
@@ -84,7 +84,7 @@ func tsdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Tileable = tile
 		opts.AlphaCopy = alphaCopy
 
-		report, err := media.BakeTexSDFFile(args[0], out, opts)
+		report, err := mediasprite.BakeTexSDFFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

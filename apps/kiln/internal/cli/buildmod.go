@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var buildmodCommand = &command{
@@ -121,7 +121,7 @@ func defineBuildMod(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, glb); err != nil {
+		if err := mediaexr.WriteFile(out, glb); err != nil {
 			return fail(err)
 		}
 		doc.File, doc.Bytes, doc.BuildModReport = out, len(glb), &rep

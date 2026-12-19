@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -339,7 +340,7 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 						name = fmt.Sprintf("%s-%04d.png", prefix, frame)
 					}
 					p := filepath.Join(outDir, name)
-					if err := media.WritePNG(p, img); err != nil {
+					if err := mediaexr.WritePNG(p, img); err != nil {
 						return err
 					}
 					*list = append(*list, p)
@@ -364,10 +365,10 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Sheet = filepath.Join(outDir, string(surface)+"-sheet.png")
 			doc.SheetMeta = strings.TrimSuffix(doc.Sheet, ".png") + ".json"
 			doc.NormalSheet = filepath.Join(outDir, string(surface)+"-normal-sheet.png")
-			if _, err := media.PackFlipbookFiles(doc.Images, doc.Sheet, media.FlipbookPackOptions{MetaPath: doc.SheetMeta}); err != nil {
+			if _, err := mediatexspecaa.PackFlipbookFiles(doc.Images, doc.Sheet, mediatexspecaa.FlipbookPackOptions{MetaPath: doc.SheetMeta}); err != nil {
 				return err
 			}
-			if _, err := media.PackFlipbookFiles(doc.Normals, doc.NormalSheet, media.FlipbookPackOptions{}); err != nil {
+			if _, err := mediatexspecaa.PackFlipbookFiles(doc.Normals, doc.NormalSheet, mediatexspecaa.FlipbookPackOptions{}); err != nil {
 				return err
 			}
 		}
@@ -391,7 +392,7 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, data); err != nil {
+			if err := mediaexr.WriteFile(out, data); err != nil {
 				return err
 			}
 			doc.File, doc.Bytes = out, len(data)

@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -237,7 +237,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(specPath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(specPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(specPath, buf.Bytes()); err != nil {
 				return err
 			}
 		}
@@ -250,7 +250,7 @@ func defineCamera(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, encoded); err != nil {
+		if err := mediaexr.WriteFile(out, encoded); err != nil {
 			return err
 		}
 

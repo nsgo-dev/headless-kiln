@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexslateCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexslateCommand = &clikit.Command{
 
 type tsltResult struct {
 	clikit.Result
-	media.TexSlateReport
+	mediatexspecaa.TexSlateReport
 }
 
 func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,15 +39,15 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexSlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexSlateDim, media.MaxTexSlateDim))
-	fs.IntVar(&height, "height", media.DefaultTexSlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexSlateDim, media.MaxTexSlateDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexSlateStyle), "dark rock and slate `style` ("+strings.Join(media.ListTexSlateStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSlateMode), "primary output `mode` ("+strings.Join(media.ListTexSlateModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexSlateScale, fmt.Sprintf("fracture or column spatial `frequency` (%d..%d)", media.MinTexSlateScale, media.MaxTexSlateScale))
-	fs.Float64Var(&sharpness, "sharpness", media.DefaultTexSlateSharpness, fmt.Sprintf("cleavage step and facet `sharpness` (%g..%g)", media.MinTexSlateSharpness, media.MaxTexSlateSharpness))
+	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim))
+	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim))
+	fs.StringVar(&styleStr, "style", string(mediatexspecaa.DefaultTexSlateStyle), "dark rock and slate `style` ("+strings.Join(mediatexspecaa.ListTexSlateStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSlateMode), "primary output `mode` ("+strings.Join(mediatexspecaa.ListTexSlateModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSlateScale, fmt.Sprintf("fracture or column spatial `frequency` (%d..%d)", mediatexspecaa.MinTexSlateScale, mediatexspecaa.MaxTexSlateScale))
+	fs.Float64Var(&sharpness, "sharpness", mediatexspecaa.DefaultTexSlateSharpness, fmt.Sprintf("cleavage step and facet `sharpness` (%g..%g)", mediatexspecaa.MinTexSlateSharpness, mediatexspecaa.MaxTexSlateSharpness))
 	fs.StringVar(&color1, "color1", "", "primary rock `#RRGGBB` hex color (defaults to style palette)")
 	fs.StringVar(&color2, "color2", "", "secondary rock `#RRGGBB` hex color (defaults to style palette)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexSlateSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSlateSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output primary slate texture PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional grayscale roughness PNG `file`")
@@ -62,28 +62,28 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texslate requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexSlateStyle(styleStr)
+		style, err := mediatexspecaa.ParseTexSlateStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexSlateMode(modeStr)
+		mode, err := mediatexspecaa.ParseTexSlateMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tsltCheckIntRange("width", width, media.MinTexSlateDim, media.MaxTexSlateDim); err != nil {
+		if err := tsltCheckIntRange("width", width, mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim); err != nil {
 			return err
 		}
-		if err := tsltCheckIntRange("height", height, media.MinTexSlateDim, media.MaxTexSlateDim); err != nil {
+		if err := tsltCheckIntRange("height", height, mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim); err != nil {
 			return err
 		}
-		if err := tsltCheckIntRange("scale", scale, media.MinTexSlateScale, media.MaxTexSlateScale); err != nil {
+		if err := tsltCheckIntRange("scale", scale, mediatexspecaa.MinTexSlateScale, mediatexspecaa.MaxTexSlateScale); err != nil {
 			return err
 		}
-		if err := tsltCheckFloatRange("sharpness", sharpness, media.MinTexSlateSharpness, media.MaxTexSlateSharpness); err != nil {
+		if err := tsltCheckFloatRange("sharpness", sharpness, mediatexspecaa.MinTexSlateSharpness, mediatexspecaa.MaxTexSlateSharpness); err != nil {
 			return err
 		}
 
-		opts := media.TexSlateOptions{
+		opts := mediatexspecaa.TexSlateOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -95,14 +95,14 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Color2:       color2,
 			Seed:         seed,
 		}
-		outputs := media.TexSlateOutputs{
+		outputs := mediatexspecaa.TexSlateOutputs{
 			Primary:   out,
 			Height:    outHeight,
 			Roughness: outRoughness,
 			Mask:      outMask,
 		}
 
-		report, err := media.GenerateTexSlateFiles(outputs, opts)
+		report, err := mediatexspecaa.GenerateTexSlateFiles(outputs, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid hex color") {
 				return clikit.Usagef("%v", err)

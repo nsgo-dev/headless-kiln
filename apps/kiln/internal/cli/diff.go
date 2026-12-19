@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"image"
 	"image/png"
 	"os"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // diffCommand compares two PNG images pixel-by-pixel and optionally writes a 3-panel visual diff image.
@@ -20,11 +19,11 @@ var diffCommand = &command{
 
 type diffResult struct {
 	result
-	A         string             `json:"a"`
-	B         string             `json:"b"`
-	Threshold int                `json:"threshold"`
-	File      string             `json:"file,omitempty"`
-	Metrics   *media.DiffMetrics `json:"metrics,omitempty"`
+	A         string                 `json:"a"`
+	B         string                 `json:"b"`
+	Threshold int                    `json:"threshold"`
+	File      string                 `json:"file,omitempty"`
+	Metrics   *mediacore.DiffMetrics `json:"metrics,omitempty"`
 }
 
 func defineDiff(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -54,7 +53,7 @@ func defineDiff(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		metrics, vis, err := media.CompareImages(imgA, imgB, threshold, out != "")
+		metrics, vis, err := mediacore.CompareImages(imgA, imgB, threshold, out != "")
 		if err != nil {
 			return err
 		}

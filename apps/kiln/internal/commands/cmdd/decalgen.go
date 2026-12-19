@@ -13,7 +13,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // decalgenCommand synthesizes procedural PBR game decals and packed multi-decal atlases.
@@ -25,33 +26,33 @@ var DecalgenCommand = &clikit.Command{
 
 type decalgenResult struct {
 	clikit.Result
-	Type      string                  `json:"type"`
-	Sheet     bool                    `json:"sheet"`
-	Cols      int                     `json:"cols"`
-	Rows      int                     `json:"rows"`
-	CellSize  int                     `json:"cellSize"`
-	Width     int                     `json:"width"`
-	Height    int                     `json:"height"`
-	Seed      int64                   `json:"seed"`
-	OutDir    string                  `json:"outDir"`
-	Albedo    string                  `json:"albedo"`
-	Normal    string                  `json:"normal"`
-	ORM       string                  `json:"orm"`
-	AtlasFile string                  `json:"atlasFile,omitempty"`
-	Decals    []media.DecalAtlasEntry `json:"decals"`
+	Type      string                           `json:"type"`
+	Sheet     bool                             `json:"sheet"`
+	Cols      int                              `json:"cols"`
+	Rows      int                              `json:"rows"`
+	CellSize  int                              `json:"cellSize"`
+	Width     int                              `json:"width"`
+	Height    int                              `json:"height"`
+	Seed      int64                            `json:"seed"`
+	OutDir    string                           `json:"outDir"`
+	Albedo    string                           `json:"albedo"`
+	Normal    string                           `json:"normal"`
+	ORM       string                           `json:"orm"`
+	AtlasFile string                           `json:"atlasFile,omitempty"`
+	Decals    []mediatrimsheet.DecalAtlasEntry `json:"decals"`
 }
 
 type decalAtlasManifest struct {
-	Cols     int                     `json:"cols"`
-	Rows     int                     `json:"rows"`
-	CellSize int                     `json:"cellSize"`
-	Width    int                     `json:"width"`
-	Height   int                     `json:"height"`
-	Seed     int64                   `json:"seed"`
-	Albedo   string                  `json:"albedo"`
-	Normal   string                  `json:"normal"`
-	ORM      string                  `json:"orm"`
-	Decals   []media.DecalAtlasEntry `json:"decals"`
+	Cols     int                              `json:"cols"`
+	Rows     int                              `json:"rows"`
+	CellSize int                              `json:"cellSize"`
+	Width    int                              `json:"width"`
+	Height   int                              `json:"height"`
+	Seed     int64                            `json:"seed"`
+	Albedo   string                           `json:"albedo"`
+	Normal   string                           `json:"normal"`
+	ORM      string                           `json:"orm"`
+	Decals   []mediatrimsheet.DecalAtlasEntry `json:"decals"`
 }
 
 func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -66,13 +67,13 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&typeSpec, "type", "sheet",
-		fmt.Sprintf("decal `type`: sheet (4x2 atlas of all 8), a single type (%s), or a comma-separated list", strings.Join(media.DecalTypes(), ", ")))
+		fmt.Sprintf("decal `type`: sheet (4x2 atlas of all 8), a single type (%s), or a comma-separated list", strings.Join(mediatrimsheet.DecalTypes(), ", ")))
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required)")
-	fs.IntVar(&cellSize, "size", media.DefaultDecalCellSize,
-		fmt.Sprintf("per-decal square resolution in `pixels` (%d-%d)", media.MinDecalCellSize, media.MaxDecalCellSize))
-	fs.Int64Var(&seed, "seed", media.DefaultDecalSeed, "deterministic integer `seed`")
+	fs.IntVar(&cellSize, "size", mediatrimsheet.DefaultDecalCellSize,
+		fmt.Sprintf("per-decal square resolution in `pixels` (%d-%d)", mediatrimsheet.MinDecalCellSize, mediatrimsheet.MaxDecalCellSize))
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultDecalSeed, "deterministic integer `seed`")
 	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or `#rgb` (defaults to each decal's palette)")
-	fs.Float64Var(&normalStrength, "normal-strength", media.DefaultDecalNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
+	fs.Float64Var(&normalStrength, "normal-strength", mediatrimsheet.DefaultDecalNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -86,12 +87,12 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-normal-strength must be > 0, got %v", normalStrength)
 		}
 
-		types, _, err := media.ParseDecalTypes(typeSpec)
+		types, _, err := mediatrimsheet.ParseDecalTypes(typeSpec)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
 
-		res, err := media.GenerateDecal(media.DecalOptions{
+		res, err := mediatrimsheet.GenerateDecal(mediatrimsheet.DecalOptions{
 			Types:          types,
 			CellSize:       cellSize,
 			Seed:           seed,
@@ -110,13 +111,13 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		normalPath := filepath.Join(outDir, "normal.png")
 		ormPath := filepath.Join(outDir, "orm.png")
 
-		if err := media.WritePNG(albedoPath, res.Albedo); err != nil {
+		if err := mediaexr.WritePNG(albedoPath, res.Albedo); err != nil {
 			return err
 		}
-		if err := media.WritePNG(normalPath, res.Normal); err != nil {
+		if err := mediaexr.WritePNG(normalPath, res.Normal); err != nil {
 			return err
 		}
-		if err := media.WritePNG(ormPath, res.ORM); err != nil {
+		if err := mediaexr.WritePNG(ormPath, res.ORM); err != nil {
 			return err
 		}
 
@@ -142,7 +143,7 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := enc.Encode(manifest); err != nil {
 				return fmt.Errorf("encode decal atlas json: %w", err)
 			}
-			if err := media.WriteFile(atlasPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(atlasPath, buf.Bytes()); err != nil {
 				return err
 			}
 		}

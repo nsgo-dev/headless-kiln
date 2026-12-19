@@ -1,10 +1,9 @@
 package hairgen
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // V3 is a point or direction in metres, Y up, the character facing +Z.
@@ -56,13 +55,13 @@ func (m *worldMask) opened(r float64) *worldMask {
 	for i, b := range m.bits {
 		inv[i] = !b
 	}
-	toBack := media.MaskEDT(inv, m.w, m.h)
+	toBack := mediacore.MaskEDT(inv, m.w, m.h)
 	core := make([]bool, len(m.bits))
 	rp := r / m.px
 	for i, d := range toBack {
 		core[i] = d > rp
 	}
-	toCore := media.MaskEDT(core, m.w, m.h)
+	toCore := mediacore.MaskEDT(core, m.w, m.h)
 	out := *m
 	out.bits = make([]bool, len(m.bits))
 	for i, d := range toCore {

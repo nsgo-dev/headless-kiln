@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -529,7 +529,7 @@ func runSpatialInspect(doc *inspectResult, sc *scene.Scene, f spatialFlags, plan
 			if err := os.MkdirAll(filepath.Dir(f.sectionSVG), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(f.sectionSVG, sectionSVG(s)); err != nil {
+			if err := mediaexr.WriteFile(f.sectionSVG, sectionSVG(s)); err != nil {
 				return err
 			}
 			s.SVG = f.sectionSVG

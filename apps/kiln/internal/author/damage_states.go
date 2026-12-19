@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -55,7 +55,7 @@ var DamageHoleModes = []string{"cap", "keep"}
 var DamageExportEngines = []string{"unity", "unreal", "godot"}
 
 // DefaultDamageDecalStyles are the texdamage styles the decals cycle through.
-var DefaultDamageDecalStyles = []string{media.TexDamageStyleScorch, media.TexDamageStyleCrack}
+var DefaultDamageDecalStyles = []string{mediatexdelight.TexDamageStyleScorch, mediatexdelight.TexDamageStyleCrack}
 
 var damageStageNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
@@ -243,7 +243,7 @@ func (o *DamageOptions) Normalize() error {
 		o.DecalStyles = slices.Clone(DefaultDamageDecalStyles)
 	}
 	for i, s := range o.DecalStyles {
-		st, err := media.ParseTexDamageStyle(s)
+		st, err := mediatexdelight.ParseTexDamageStyle(s)
 		if err != nil {
 			return fmt.Errorf("damage: %w", err)
 		}
@@ -676,11 +676,11 @@ func damageStamps(samples []damageSample, size float64, o DamageOptions, rng *ra
 	stamps := make([]DecalStampSpec, len(samples))
 	for i, s := range samples {
 		style := o.DecalStyles[i%len(o.DecalStyles)]
-		img, _, err := media.TexDamage(media.TexDamageOptions{
+		img, _, err := mediatexdelight.TexDamage(mediatexdelight.TexDamageOptions{
 			Size:      256,
 			Style:     style,
 			Intensity: 1,
-			Radius:    media.DefaultTexDamageRadius,
+			Radius:    mediatexdelight.DefaultTexDamageRadius,
 			Seed:      o.Seed + int64(i),
 		})
 		if err != nil {

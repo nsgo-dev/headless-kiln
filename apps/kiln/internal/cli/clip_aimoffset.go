@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -130,7 +130,7 @@ func (f *aimOffsetFlags) run(a *app, fs *flag.FlagSet, in, out, mapFile, engine 
 	if err != nil {
 		return fail(err)
 	}
-	if err := media.WriteFile(out, outBytes); err != nil {
+	if err := mediaexr.WriteFile(out, outBytes); err != nil {
 		return fail(err)
 	}
 	doc.Output, doc.Replaced = out, replaced
@@ -155,7 +155,7 @@ func (f *aimOffsetFlags) run(a *app, fs *flag.FlagSet, in, out, mapFile, engine 
 	case animimport.EngineGodot:
 		sidecar, data = stem+".tres", animimport.AimOffsetGodot(rep)
 	}
-	if err := media.WriteFile(sidecar, data); err != nil {
+	if err := mediaexr.WriteFile(sidecar, data); err != nil {
 		return fail(err)
 	}
 	doc.Sidecars = []string{sidecar}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcrosshairCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexcrosshairCommand = &clikit.Command{
 
 type tcrhResult struct {
 	clikit.Result
-	media.TexCrosshairReport
+	mediatexdelight.TexCrosshairReport
 }
 
 func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexCrosshairOptions()
+	defaults := mediatexdelight.DefaultTexCrosshairOptions()
 	var (
 		outPath      string
 		size         int
@@ -39,7 +39,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "out", "", "output transparent RGBA PNG `file` (required)")
 	fs.IntVar(&size, "size", defaults.Size, "output square `size` in pixels (16..1024)")
-	fs.StringVar(&styleStr, "style", defaults.Style, "reticle `style` ("+strings.Join(media.ListTexCrosshairStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", defaults.Style, "reticle `style` ("+strings.Join(mediatexdelight.ListTexCrosshairStyles(), ", ")+")")
 	fs.StringVar(&colorStr, "color", defaults.Color, "reticle fill hex `color` (#RRGGBB)")
 	fs.StringVar(&outlineColor, "outline-color", defaults.OutlineColor, "contrast outline hex `color` (#RRGGBB)")
 	fs.Float64Var(&thickness, "thickness", defaults.Thickness, "bar or stroke `thickness` in pixels (> 0)")
@@ -59,7 +59,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if size < 16 || size > 1024 {
 			return clikit.Usagef("-size must be in [16, 1024], got %d", size)
 		}
-		style, err := media.ParseTexCrosshairStyle(styleStr)
+		style, err := mediatexdelight.ParseTexCrosshairStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %s", strings.TrimPrefix(err.Error(), "media: "))
 		}
@@ -82,7 +82,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be > 0, got %v", length)
 		}
 
-		opts := media.TexCrosshairOptions{
+		opts := mediatexdelight.TexCrosshairOptions{
 			Size:         size,
 			Style:        style,
 			Color:        colorStr,
@@ -94,7 +94,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CenterDot:    centerDot,
 		}
 
-		report, err := media.TexCrosshairFile(outPath, opts)
+		report, err := mediatexdelight.TexCrosshairFile(outPath, opts)
 		if err != nil {
 			return err
 		}

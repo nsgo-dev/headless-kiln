@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexsparkCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexsparkCommand = &clikit.Command{
 
 type tspkResult struct {
 	clikit.Result
-	media.TexSparkReport
+	mediatexspecaa.TexSparkReport
 }
 
 func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,20 +42,20 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&shapeStr, "shape", string(media.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(media.ListTexSparkShapes(), ", ")+")")
-	fs.IntVar(&width, "width", media.DefaultTexSparkWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", media.MinTexSparkDim, media.MaxTexSparkDim))
-	fs.IntVar(&height, "height", media.DefaultTexSparkHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", media.MinTexSparkDim, media.MaxTexSparkDim))
-	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", media.MinTexSparkDim, media.MaxTexSparkDim))
-	fs.StringVar(&colorHex, "color", media.DefaultTexSparkColor, "outer glow hex `#RRGGBB` color")
-	fs.StringVar(&coreHex, "core-color", media.DefaultTexSparkCoreColor, "hot core hex `#RRGGBB` color")
-	fs.Float64Var(&softness, "softness", media.DefaultTexSparkSoftness, fmt.Sprintf("falloff `softness` (> 0..%g)", media.MaxTexSparkSoftness))
-	fs.Float64Var(&thickness, "thickness", media.DefaultTexSparkThickness, fmt.Sprintf("ring, slash, rune, or streak `thickness` (> 0..%g)", media.MaxTexSparkThickness))
-	fs.IntVar(&arms, "arms", media.DefaultTexSparkArms, fmt.Sprintf("spike or polygon `arms` for star and rune-ring (%d..%d)", media.MinTexSparkArms, media.MaxTexSparkArms))
-	fs.Float64Var(&angle, "angle", media.DefaultTexSparkAngle, "sprite rotation `degrees`")
-	fs.Float64Var(&noiseAmt, "noise", media.DefaultTexSparkNoise, fmt.Sprintf("fBM turbulence `amount` (%g..%g)", media.MinTexSparkNoise, media.MaxTexSparkNoise))
+	fs.StringVar(&shapeStr, "shape", string(mediatexspecaa.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(mediatexspecaa.ListTexSparkShapes(), ", ")+")")
+	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSparkWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
+	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSparkHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
+	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
+	fs.StringVar(&colorHex, "color", mediatexspecaa.DefaultTexSparkColor, "outer glow hex `#RRGGBB` color")
+	fs.StringVar(&coreHex, "core-color", mediatexspecaa.DefaultTexSparkCoreColor, "hot core hex `#RRGGBB` color")
+	fs.Float64Var(&softness, "softness", mediatexspecaa.DefaultTexSparkSoftness, fmt.Sprintf("falloff `softness` (> 0..%g)", mediatexspecaa.MaxTexSparkSoftness))
+	fs.Float64Var(&thickness, "thickness", mediatexspecaa.DefaultTexSparkThickness, fmt.Sprintf("ring, slash, rune, or streak `thickness` (> 0..%g)", mediatexspecaa.MaxTexSparkThickness))
+	fs.IntVar(&arms, "arms", mediatexspecaa.DefaultTexSparkArms, fmt.Sprintf("spike or polygon `arms` for star and rune-ring (%d..%d)", mediatexspecaa.MinTexSparkArms, mediatexspecaa.MaxTexSparkArms))
+	fs.Float64Var(&angle, "angle", mediatexspecaa.DefaultTexSparkAngle, "sprite rotation `degrees`")
+	fs.Float64Var(&noiseAmt, "noise", mediatexspecaa.DefaultTexSparkNoise, fmt.Sprintf("fBM turbulence `amount` (%g..%g)", mediatexspecaa.MinTexSparkNoise, mediatexspecaa.MaxTexSparkNoise))
 	fs.BoolVar(&premultiply, "premultiply", false, "output premultiplied alpha RGB for additive/premul shaders")
 	fs.BoolVar(&opaqueBg, "opaque-bg", false, "render over opaque black background (alpha=255) for pure additive blending")
-	fs.Int64Var(&seed, "seed", media.DefaultTexSparkSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSparkSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output VFX sprite PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -83,14 +83,14 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		shape, err := media.ParseTexSparkShape(shapeStr)
+		shape, err := mediatexspecaa.ParseTexSparkShape(shapeStr)
 		if err != nil {
 			return clikit.Usagef("-shape: %v", err)
 		}
-		if err := tspkCheckIntRange("width", width, media.MinTexSparkDim, media.MaxTexSparkDim); err != nil {
+		if err := tspkCheckIntRange("width", width, mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim); err != nil {
 			return err
 		}
-		if err := tspkCheckIntRange("height", height, media.MinTexSparkDim, media.MaxTexSparkDim); err != nil {
+		if err := tspkCheckIntRange("height", height, mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim); err != nil {
 			return err
 		}
 		if err := tspkCheckHex("color", colorHex); err != nil {
@@ -99,23 +99,23 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tspkCheckHex("core-color", coreHex); err != nil {
 			return err
 		}
-		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness <= 0 || softness > media.MaxTexSparkSoftness {
-			return clikit.Usagef("-softness must be > 0 and <= %g, got %v", media.MaxTexSparkSoftness, softness)
+		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness <= 0 || softness > mediatexspecaa.MaxTexSparkSoftness {
+			return clikit.Usagef("-softness must be > 0 and <= %g, got %v", mediatexspecaa.MaxTexSparkSoftness, softness)
 		}
-		if math.IsNaN(thickness) || math.IsInf(thickness, 0) || thickness <= 0 || thickness > media.MaxTexSparkThickness {
-			return clikit.Usagef("-thickness must be > 0 and <= %g, got %v", media.MaxTexSparkThickness, thickness)
+		if math.IsNaN(thickness) || math.IsInf(thickness, 0) || thickness <= 0 || thickness > mediatexspecaa.MaxTexSparkThickness {
+			return clikit.Usagef("-thickness must be > 0 and <= %g, got %v", mediatexspecaa.MaxTexSparkThickness, thickness)
 		}
-		if err := tspkCheckIntRange("arms", arms, media.MinTexSparkArms, media.MaxTexSparkArms); err != nil {
+		if err := tspkCheckIntRange("arms", arms, mediatexspecaa.MinTexSparkArms, mediatexspecaa.MaxTexSparkArms); err != nil {
 			return err
 		}
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
-		if err := tspkCheckFloatRange("noise", noiseAmt, media.MinTexSparkNoise, media.MaxTexSparkNoise); err != nil {
+		if err := tspkCheckFloatRange("noise", noiseAmt, mediatexspecaa.MinTexSparkNoise, mediatexspecaa.MaxTexSparkNoise); err != nil {
 			return err
 		}
 
-		opts := media.TexSparkOptions{
+		opts := mediatexspecaa.TexSparkOptions{
 			Shape:       shape,
 			Width:       width,
 			Height:      height,
@@ -131,7 +131,7 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexSparkFile(out, opts)
+		report, err := mediatexspecaa.GenerateTexSparkFile(out, opts)
 		if err != nil {
 			return err
 		}

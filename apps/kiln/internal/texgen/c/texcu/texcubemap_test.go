@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit/clikittest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func TestTexCubemapCLIOperations(t *testing.T) {
@@ -29,7 +29,7 @@ func TestTexCubemapCLIOperations(t *testing.T) {
 			eq.SetNRGBA(x, y, c)
 		}
 	}
-	if err := media.WritePNG(inPath, eq); err != nil {
+	if err := mediaexr.WritePNG(inPath, eq); err != nil {
 		t.Fatalf("write input: %v", err)
 	}
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgammaCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexgammaCommand = &clikit.Command{
 
 type tgamResult struct {
 	clikit.Result
-	media.TexGammaReport
+	mediatexheight2normal.TexGammaReport
 }
 
 func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,7 +32,7 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&opStr, "op", string(media.TexGammaSRGBToLinear), "color-space `operation`: srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb")
+	fs.StringVar(&opStr, "op", string(mediatexheight2normal.TexGammaSRGBToLinear), "color-space `operation`: srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb")
 	fs.Float64Var(&gamma, "gamma", 2.2, "power-law `exponent` (0.05..10.0) for -op pow")
 	fs.Float64Var(&ev, "ev", 0.0, "exposure `stops` (-10..10) applied in linear light for -op exposure")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "keep the input alpha channel unchanged (false sets output alpha to 255)")
@@ -46,7 +46,7 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texgamma needs -o <output-image>")
 		}
-		op, err := media.ParseTexGammaOp(opStr)
+		op, err := mediatexheight2normal.ParseTexGammaOp(opStr)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -57,13 +57,13 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-ev must be between -10 and 10, got %v", ev)
 		}
 
-		opts := media.DefaultTexGammaOptions()
+		opts := mediatexheight2normal.DefaultTexGammaOptions()
 		opts.Op = op
 		opts.Gamma = gamma
 		opts.EV = ev
 		opts.PreserveAlpha = preserveAlpha
 
-		report, err := media.ConvertTextureGammaFile(args[0], out, opts)
+		report, err := mediatexheight2normal.ConvertTextureGammaFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

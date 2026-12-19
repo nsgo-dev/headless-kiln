@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmaskCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexmaskCommand = &clikit.Command{
 
 type tmskResult struct {
 	clikit.Result
-	media.TexMaskReport
+	mediatexnormal2height.TexMaskReport
 }
 
 func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(media.TexMaskSDF), "mask `mode` (sdf, threshold, sobel, erode or dilate)")
+	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.TexMaskSDF), "mask `mode` (sdf, threshold, sobel, erode or dilate)")
 	fs.StringVar(&sourceStr, "source", "luma", "input channel `source` (luma, alpha, r, g or b)")
 	fs.Float64Var(&threshold, "threshold", 0.5, "foreground `threshold` (0..1)")
 	fs.Float64Var(&softness, "softness", 0.0, "smoothstep feather `width` for threshold mode (0..0.5)")
@@ -52,11 +52,11 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texmask needs -o <output-image>")
 		}
-		mode, err := media.ParseTexMaskMode(modeStr)
+		mode, err := mediatexnormal2height.ParseTexMaskMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		source, err := media.ParseTexMaskSource(sourceStr)
+		source, err := mediatexnormal2height.ParseTexMaskSource(sourceStr)
 		if err != nil {
 			return clikit.Usagef("-source: %v", err)
 		}
@@ -73,7 +73,7 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-radius must be between 1 and 32, got %d", radius)
 		}
 
-		opts := media.DefaultTexMaskOptions()
+		opts := mediatexnormal2height.DefaultTexMaskOptions()
 		opts.Mode = mode
 		opts.Source = source
 		opts.Threshold = threshold
@@ -82,7 +82,7 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Radius = radius
 		opts.Invert = invert
 
-		report, err := media.GenerateTextureMaskFile(args[0], out, opts)
+		report, err := mediatexnormal2height.GenerateTextureMaskFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

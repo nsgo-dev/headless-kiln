@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -277,7 +277,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, outBytes); err != nil {
+		if err := mediaexr.WriteFile(out, outBytes); err != nil {
 			return err
 		}
 		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {

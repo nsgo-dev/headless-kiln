@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var retargetmapCommand = &command{
@@ -132,7 +132,7 @@ func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				doc.IKBones = &ikRep
 			}
-			if err := media.WriteFile(out, renamedGLB); err != nil {
+			if err := mediaexr.WriteFile(out, renamedGLB); err != nil {
 				return fail(err)
 			}
 			doc.Output = out
@@ -232,5 +232,5 @@ func writeJSONFile(path string, v any) error {
 	if err := enc.Encode(v); err != nil {
 		return err
 	}
-	return media.WriteFile(path, buf.Bytes())
+	return mediaexr.WriteFile(path, buf.Bytes())
 }

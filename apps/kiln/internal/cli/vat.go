@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -172,7 +172,7 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, tex := range []struct {
 			name string
 			png  image.Image
-			exr  *media.LinearImage
+			exr  *mediaexr.LinearImage
 		}{
 			{res.Metadata.PosTexture, res.PositionImage, res.PositionEXR},
 			{res.Metadata.NormTexture, res.NormalImage, res.NormalEXR},
@@ -183,15 +183,15 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 			case tex.name == "":
 				continue
 			case tex.exr != nil:
-				err = media.WriteLinearEXR(filepath.Join(outDir, tex.name), tex.exr, float)
+				err = mediaexr.WriteLinearEXR(filepath.Join(outDir, tex.name), tex.exr, float)
 			default:
-				err = media.WritePNG(filepath.Join(outDir, tex.name), tex.png)
+				err = mediaexr.WritePNG(filepath.Join(outDir, tex.name), tex.png)
 			}
 			if err != nil {
 				return err
 			}
 		}
-		if err := media.WriteFile(meshPath, res.StaticMeshGLB); err != nil {
+		if err := mediaexr.WriteFile(meshPath, res.StaticMeshGLB); err != nil {
 			return err
 		}
 
@@ -202,7 +202,7 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := enc.Encode(res.Metadata); err != nil {
 			return fmt.Errorf("encode vat metadata: %w", err)
 		}
-		if err := media.WriteFile(metaPath, metaBuf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(metaPath, metaBuf.Bytes()); err != nil {
 			return err
 		}
 

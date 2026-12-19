@@ -1,11 +1,10 @@
 package spritephysics
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"image/color"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // overlayPalette colours the convex pieces in turn.
@@ -21,7 +20,7 @@ func OverlayScale(w, h int) int {
 
 // Overlay draws the image enlarged over a checkerboard, each frame's convex pieces filled in turn with the palette's colours, outlines in green, holes in red, vertices as dots and each pivot as a magenta cross, to check the shapes against the pixels.
 func Overlay(img image.Image, s *Sheet) *image.NRGBA {
-	src := media.ToNRGBA(img)
+	src := mediasprite.ToNRGBA(img)
 	b := src.Bounds()
 	k := OverlayScale(b.Dx(), b.Dy())
 	out := image.NewNRGBA(image.Rect(0, 0, b.Dx()*k, b.Dy()*k))

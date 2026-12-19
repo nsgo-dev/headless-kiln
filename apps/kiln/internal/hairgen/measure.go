@@ -3,11 +3,10 @@ package hairgen
 
 import (
 	"errors"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"image"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // RGB is an sRGB colour, each channel 0 to 1.
@@ -58,8 +57,8 @@ func newView(img image.Image) *view {
 			v.px[y*v.w+x] = RGB{f(cr), f(cg), f(cb)}
 		}
 	}
-	mask, _ := media.KeyMask(img, b, media.KeyAuto, nil, media.ReferenceBackgroundTolerance)
-	media.DropSmallParts(mask, 0.05)
+	mask, _ := mediacore.KeyMask(img, b, mediacore.KeyAuto, nil, mediacore.ReferenceBackgroundTolerance)
+	mediacore.DropSmallParts(mask, 0.05)
 	v.sil = mask.Bits
 	x0, x1, y0, y1 := v.w, -1, v.h, -1
 	for i, on := range v.sil {

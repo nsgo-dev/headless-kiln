@@ -1,9 +1,8 @@
 package spritephysics
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Vec is a point in pixels, y down.
@@ -19,7 +18,7 @@ func dilateMask(mask []bool, w, h int, dilate float64) []bool {
 	if dilate <= 0 {
 		return mask
 	}
-	d := media.MaskEDT(mask, w, h)
+	d := mediacore.MaskEDT(mask, w, h)
 	out := make([]bool, len(d))
 	for i, v := range d {
 		out[i] = v <= dilate+1e-9

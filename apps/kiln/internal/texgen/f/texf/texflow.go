@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexflowCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexflowCommand = &clikit.Command{
 
 type tflwResult struct {
 	clikit.Result
-	media.TexFlowReport
+	mediatrimsheet.TexFlowReport
 }
 
 func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -43,21 +43,21 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFlowMode), "flow field `mode` ("+strings.Join(media.ListTexFlowModes(), ", ")+")")
-	fs.IntVar(&width, "width", media.DefaultTexFlowWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", media.MinTexFlowDim, media.MaxTexFlowDim))
-	fs.IntVar(&height, "height", media.DefaultTexFlowHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", media.MinTexFlowDim, media.MaxTexFlowDim))
-	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", media.MinTexFlowDim, media.MaxTexFlowDim))
-	fs.IntVar(&scale, "scale", media.DefaultTexFlowScale, fmt.Sprintf("integer periodic curl frequency `scale` (%d..%d)", media.MinTexFlowScale, media.MaxTexFlowScale))
-	fs.IntVar(&octaves, "octaves", media.DefaultTexFlowOctaves, fmt.Sprintf("periodic curl fBM `octaves` (%d..%d)", media.MinTexFlowOctaves, media.MaxTexFlowOctaves))
-	fs.Float64Var(&strength, "strength", media.DefaultTexFlowStrength, fmt.Sprintf("velocity field magnitude `multiplier` (> 0..%g)", media.MaxTexFlowStrength))
-	fs.Float64Var(&turbulence, "turbulence", media.DefaultTexFlowTurbulence, fmt.Sprintf("curl eddy perturbation `amount` (%g..%g)", media.MinTexFlowTurbulence, media.MaxTexFlowTurbulence))
-	fs.Float64Var(&angle, "angle", media.DefaultTexFlowAngle, "flow direction `degrees` (river heading or radial rotation)")
-	fs.Float64Var(&spiral, "spiral", media.DefaultTexFlowSpiral, fmt.Sprintf("inward/outward vortex `spiral` factor (%g..%g)", media.MinTexFlowSpiral, media.MaxTexFlowSpiral))
-	fs.Float64Var(&centerX, "center-x", media.DefaultTexFlowCenterX, "normalized horizontal `center` for vortex/radial modes (0..1)")
-	fs.Float64Var(&centerY, "center-y", media.DefaultTexFlowCenterY, "normalized vertical `center` for vortex/radial modes (0..1)")
+	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.DefaultTexFlowMode), "flow field `mode` ("+strings.Join(mediatrimsheet.ListTexFlowModes(), ", ")+")")
+	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexFlowWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
+	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexFlowHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
+	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
+	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultTexFlowScale, fmt.Sprintf("integer periodic curl frequency `scale` (%d..%d)", mediatrimsheet.MinTexFlowScale, mediatrimsheet.MaxTexFlowScale))
+	fs.IntVar(&octaves, "octaves", mediatrimsheet.DefaultTexFlowOctaves, fmt.Sprintf("periodic curl fBM `octaves` (%d..%d)", mediatrimsheet.MinTexFlowOctaves, mediatrimsheet.MaxTexFlowOctaves))
+	fs.Float64Var(&strength, "strength", mediatrimsheet.DefaultTexFlowStrength, fmt.Sprintf("velocity field magnitude `multiplier` (> 0..%g)", mediatrimsheet.MaxTexFlowStrength))
+	fs.Float64Var(&turbulence, "turbulence", mediatrimsheet.DefaultTexFlowTurbulence, fmt.Sprintf("curl eddy perturbation `amount` (%g..%g)", mediatrimsheet.MinTexFlowTurbulence, mediatrimsheet.MaxTexFlowTurbulence))
+	fs.Float64Var(&angle, "angle", mediatrimsheet.DefaultTexFlowAngle, "flow direction `degrees` (river heading or radial rotation)")
+	fs.Float64Var(&spiral, "spiral", mediatrimsheet.DefaultTexFlowSpiral, fmt.Sprintf("inward/outward vortex `spiral` factor (%g..%g)", mediatrimsheet.MinTexFlowSpiral, mediatrimsheet.MaxTexFlowSpiral))
+	fs.Float64Var(&centerX, "center-x", mediatrimsheet.DefaultTexFlowCenterX, "normalized horizontal `center` for vortex/radial modes (0..1)")
+	fs.Float64Var(&centerY, "center-y", mediatrimsheet.DefaultTexFlowCenterY, "normalized vertical `center` for vortex/radial modes (0..1)")
 	fs.BoolVar(&flipY, "flip-y", false, "invert green channel Y velocity for DirectX vs OpenGL UV conventions")
-	fs.BoolVar(&blueSpeed, "blue-speed", media.DefaultTexFlowBlueSpeed, "encode flow speed in blue channel (false writes neutral 128)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexFlowSeed, "deterministic RNG `seed`")
+	fs.BoolVar(&blueSpeed, "blue-speed", mediatrimsheet.DefaultTexFlowBlueSpeed, "encode flow speed in blue channel (false writes neutral 128)")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexFlowSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output flow-map PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -85,32 +85,32 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		mode, err := media.ParseTexFlowMode(modeStr)
+		mode, err := mediatrimsheet.ParseTexFlowMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tflwCheckIntRange("width", width, media.MinTexFlowDim, media.MaxTexFlowDim); err != nil {
+		if err := tflwCheckIntRange("width", width, mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim); err != nil {
 			return err
 		}
-		if err := tflwCheckIntRange("height", height, media.MinTexFlowDim, media.MaxTexFlowDim); err != nil {
+		if err := tflwCheckIntRange("height", height, mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim); err != nil {
 			return err
 		}
-		if err := tflwCheckIntRange("scale", scale, media.MinTexFlowScale, media.MaxTexFlowScale); err != nil {
+		if err := tflwCheckIntRange("scale", scale, mediatrimsheet.MinTexFlowScale, mediatrimsheet.MaxTexFlowScale); err != nil {
 			return err
 		}
-		if err := tflwCheckIntRange("octaves", octaves, media.MinTexFlowOctaves, media.MaxTexFlowOctaves); err != nil {
+		if err := tflwCheckIntRange("octaves", octaves, mediatrimsheet.MinTexFlowOctaves, mediatrimsheet.MaxTexFlowOctaves); err != nil {
 			return err
 		}
-		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 || strength > media.MaxTexFlowStrength {
-			return clikit.Usagef("-strength must be > 0 and <= %g, got %v", media.MaxTexFlowStrength, strength)
+		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 || strength > mediatrimsheet.MaxTexFlowStrength {
+			return clikit.Usagef("-strength must be > 0 and <= %g, got %v", mediatrimsheet.MaxTexFlowStrength, strength)
 		}
-		if err := tflwCheckFloatRange("turbulence", turbulence, media.MinTexFlowTurbulence, media.MaxTexFlowTurbulence); err != nil {
+		if err := tflwCheckFloatRange("turbulence", turbulence, mediatrimsheet.MinTexFlowTurbulence, mediatrimsheet.MaxTexFlowTurbulence); err != nil {
 			return err
 		}
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
-		if err := tflwCheckFloatRange("spiral", spiral, media.MinTexFlowSpiral, media.MaxTexFlowSpiral); err != nil {
+		if err := tflwCheckFloatRange("spiral", spiral, mediatrimsheet.MinTexFlowSpiral, mediatrimsheet.MaxTexFlowSpiral); err != nil {
 			return err
 		}
 		if err := tflwCheckFloatRange("center-x", centerX, 0, 1); err != nil {
@@ -120,7 +120,7 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexFlowOptions{
+		opts := mediatrimsheet.TexFlowOptions{
 			Mode:       mode,
 			Width:      width,
 			Height:     height,
@@ -137,7 +137,7 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexFlowFile(out, opts)
+		report, err := mediatrimsheet.GenerateTexFlowFile(out, opts)
 		if err != nil {
 			return err
 		}

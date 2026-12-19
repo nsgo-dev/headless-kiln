@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"image/color"
 	"math"
@@ -10,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func writeTestHeightmapPNG(t *testing.T, path string, w, h int) {
@@ -30,7 +30,7 @@ func writeTestHeightmapPNG(t *testing.T, path string, w, h int) {
 			img.SetGray16(x, y, color.Gray16{Y: uint16(math.Round(elev * 65535.0))})
 		}
 	}
-	if err := media.WritePNG(path, img); err != nil {
+	if err := mediaexr.WritePNG(path, img); err != nil {
 		t.Fatalf("write test heightmap: %v", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestSplatBakeFromSplatmapAndCustomLayersCLI(t *testing.T) {
 				im.SetNRGBA(x, y, c)
 			}
 		}
-		if err := media.WritePNG(p, im); err != nil {
+		if err := mediaexr.WritePNG(p, im); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -167,7 +167,7 @@ func TestSplatGenerateAndBakeCombinedCLI(t *testing.T) {
 	hmPath := filepath.Join(tmp, "height.png")
 	writeTestHeightmapPNG(t, hmPath, 24, 24)
 
-	for _, biome := range media.SplatBiomes() {
+	for _, biome := range mediasprite.SplatBiomes() {
 		outDir := filepath.Join(tmp, biome)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{

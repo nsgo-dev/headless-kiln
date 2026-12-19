@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // handPerHead is the shortest hand, wrist to fingertip, of the head's height above the neck joint: about 0.8 of the face's height in the anime style the template draws.
@@ -119,8 +119,8 @@ func (r *bodyRaster) tri(a, b, c [3]float64, l uint8) {
 }
 
 // skin is the raster's skin below world height top, as a mask.
-func (r *bodyRaster) skin(top float64) media.Mask {
-	m := media.NewMask(r.w, r.h)
+func (r *bodyRaster) skin(top float64) mediacore.Mask {
+	m := mediacore.NewMask(r.w, r.h)
 	for y := range r.h {
 		if _, wy := r.fr.world(0, float64(y)+0.5, r.f); wy > top {
 			continue
@@ -134,8 +134,8 @@ func (r *bodyRaster) skin(top float64) media.Mask {
 }
 
 // any is everything the raster drew, as a mask.
-func (r *bodyRaster) any() media.Mask {
-	m := media.NewMask(r.w, r.h)
+func (r *bodyRaster) any() mediacore.Mask {
+	m := mediacore.NewMask(r.w, r.h)
 	for i, l := range r.label {
 		m.Bits[i] = l != rasterNone
 	}
@@ -174,16 +174,16 @@ type conceptView struct {
 	img      image.Image
 	w, h     int
 	fr       viewFrame
-	fg, skin media.Mask
+	fg, skin mediacore.Mask
 }
 
 // downsample is m at factor f: a pixel is set when most of its f×f block is.
-func downsample(m media.Mask, f int) media.Mask {
+func downsample(m mediacore.Mask, f int) mediacore.Mask {
 	if f == 1 {
 		return m
 	}
 	w, h := m.W/f, m.H/f
-	out := media.NewMask(w, h)
+	out := mediacore.NewMask(w, h)
 	for y := range h {
 		for x := range w {
 			n := 0
@@ -201,8 +201,8 @@ func downsample(m media.Mask, f int) media.Mask {
 }
 
 // below clears m above world height top in frame fr at factor f.
-func below(m media.Mask, fr viewFrame, f, top float64) media.Mask {
-	out := media.Mask{W: m.W, H: m.H, Bits: slices.Clone(m.Bits)}
+func below(m mediacore.Mask, fr viewFrame, f, top float64) mediacore.Mask {
+	out := mediacore.Mask{W: m.W, H: m.H, Bits: slices.Clone(m.Bits)}
 	for y := range m.H {
 		if _, wy := fr.world(0, float64(y)+0.5, f); wy > top {
 			for x := range m.W {
@@ -214,7 +214,7 @@ func below(m media.Mask, fr viewFrame, f, top float64) media.Mask {
 }
 
 // registerView finds the frame that lays the concept's foreground fg, w×h, over the model's whole silhouette: from the two's bounding boxes, then refined by coordinate steps on their IoU at a quarter of the resolution.
-func registerConceptView(fg media.Mask, parts []mvPart, back bool) (viewFrame, float64, error) {
+func registerConceptView(fg mediacore.Mask, parts []mvPart, back bool) (viewFrame, float64, error) {
 	lo, hi := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for _, mp := range parts {
 		for _, p := range mp.world {
@@ -261,7 +261,7 @@ func registerConceptView(fg media.Mask, parts []mvPart, back bool) (viewFrame, f
 	score := func(fr viewFrame) float64 {
 		r := newBodyRaster(fr, ref.W, ref.H, f)
 		r.drawParts(parts, true)
-		return media.CompareMasks(r.any(), ref, 1).IoU
+		return mediacore.CompareMasks(r.any(), ref, 1).IoU
 	}
 	best := score(fr)
 	steps := []float64{0.02 * fr.S, 0.01, 0.01}
@@ -296,7 +296,7 @@ func registerConceptView(fg media.Mask, parts []mvPart, back bool) (viewFrame, f
 }
 
 // conceptSkin is the concept's skin in fg: the pixels whose colour matches the skin's, read round the forearms' and the knees' places as fr lays them on the image, by hue and chroma (partClassifier.matches), in the connected parts the skeleton's bones, segs, cross; a brooch, a pearl or a button in a skin-like colour lies off them.
-func conceptSkin(img image.Image, fg media.Mask, fr viewFrame, at [][3]float64, segs [][2][3]float64) (media.Mask, [3]float64, error) {
+func conceptSkin(img image.Image, fg mediacore.Mask, fr viewFrame, at [][3]float64, segs [][2][3]float64) (mediacore.Mask, [3]float64, error) {
 	b := img.Bounds()
 	lab := func(x, y int) [3]float64 {
 		r, g, bb, _ := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
@@ -315,7 +315,7 @@ func conceptSkin(img image.Image, fg media.Mask, fr viewFrame, at [][3]float64, 
 		}
 	}
 	if len(cs) < 20 {
-		return media.Mask{}, [3]float64{}, errors.New("template body: the concept shows no skin where the rig's forearms and knees lie")
+		return mediacore.Mask{}, [3]float64{}, errors.New("template body: the concept shows no skin where the rig's forearms and knees lie")
 	}
 	var seed [3]float64
 	for k := range 3 {
@@ -327,7 +327,7 @@ func conceptSkin(img image.Image, fg media.Mask, fr viewFrame, at [][3]float64, 
 		seed[k] = ch[len(ch)/2]
 	}
 	pc := partClassifier{skin: seed}
-	m := media.NewMask(fg.W, fg.H)
+	m := mediacore.NewMask(fg.W, fg.H)
 	for y := range fg.H {
 		for x := range fg.W {
 			i := y*fg.W + x
@@ -339,7 +339,7 @@ func conceptSkin(img image.Image, fg media.Mask, fr viewFrame, at [][3]float64, 
 }
 
 // keepCrossed clears every 8-connected part of m that no segment crosses as fr lays them on the image.
-func keepCrossed(m media.Mask, fr viewFrame, segs [][2][3]float64) {
+func keepCrossed(m mediacore.Mask, fr viewFrame, segs [][2][3]float64) {
 	label := make([]int32, len(m.Bits))
 	next := int32(0)
 	var stack []int
@@ -404,7 +404,7 @@ func measuredTube(name string) bool {
 }
 
 // measureRing reads station s of a tube, whose neighbours give its direction, in the concept's skin m: across the tube from its centre as the view sees it, the run of skin through the centre, if the centre lies on skin and the run is within half to twice the template's width.
-func measureRing(s, prev, next basebody.Station, m media.Mask, fr viewFrame) (half float64, offset, across [3]float64, ok bool) {
+func measureRing(s, prev, next basebody.Station, m mediacore.Mask, fr viewFrame) (half float64, offset, across [3]float64, ok bool) {
 	u, v, _ := fr.pixel(s.C, 1)
 	pu, pv, _ := fr.pixel(prev.C, 1)
 	nu, nv, _ := fr.pixel(next.C, 1)
@@ -461,8 +461,8 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 	var views []*conceptView
 	for vi, img := range []image.Image{o.Front, o.Back} {
 		b := img.Bounds()
-		fg, _ := media.ReferenceMask(img, b, nil)
-		media.DropSmallParts(fg, 0.01)
+		fg, _ := mediacore.ReferenceMask(img, b, nil)
+		mediacore.DropSmallParts(fg, 0.01)
 		fr, iou, err := registerConceptView(fg, parts, vi == 1)
 		if err != nil {
 			return nil, nil, nil, nil, err
@@ -569,7 +569,7 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 	// The search's resolution: half the concept's.
 	const f = 2
 	type prepared struct {
-		ref   media.Mask
+		ref   mediacore.Mask
 		cover *bodyRaster
 	}
 	var prep []prepared
@@ -662,7 +662,7 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 		for vi, p := range prep {
 			r := p.cover.clone()
 			r.drawBody(body, nil)
-			ious[vi] = media.CompareMasks(r.skin(top), p.ref, 1).IoU
+			ious[vi] = mediacore.CompareMasks(r.skin(top), p.ref, 1).IoU
 		}
 		return 2 - ious[0] - ious[1], ious
 	}
@@ -703,9 +703,9 @@ func bodySkinIoU(views []*conceptView, parts []mvPart, body *basebody.Body, cove
 		}
 		r.drawBody(body, covered)
 		model, ref := r.skin(top), below(cv.skin, cv.fr, 1, top)
-		c := media.CompareMasks(model, ref, 8)
+		c := mediacore.CompareMasks(model, ref, 8)
 		out[vi] = round4Topo(c.IoU)
-		over[vi] = media.DrawSilhouetteOverlay(cv.img, cv.img.Bounds(), model, ref, c)
+		over[vi] = mediacore.DrawSilhouetteOverlay(cv.img, cv.img.Bounds(), model, ref, c)
 	}
 	return out, over
 }

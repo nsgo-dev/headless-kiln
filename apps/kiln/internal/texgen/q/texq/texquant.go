@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexquantCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexquantCommand = &clikit.Command{
 
 type tqntResult struct {
 	clikit.Result
-	media.TexQuantReport
+	mediatexsandstone.TexQuantReport
 }
 
 func tqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,9 +32,9 @@ func tqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&paletteStr, "palette", string(media.TexQuantPaletteMedianCut), "quantization `palette` (median-cut, gameboy, pico8, nes, cga, c64 or ps1-5bit)")
+	fs.StringVar(&paletteStr, "palette", string(mediatexsandstone.TexQuantPaletteMedianCut), "quantization `palette` (median-cut, gameboy, pico8, nes, cga, c64 or ps1-5bit)")
 	fs.IntVar(&colors, "colors", 16, "target color count `N` for median-cut palette (2..256)")
-	fs.StringVar(&ditherStr, "dither", string(media.TexQuantDitherBayer4), "dithering `mode` (none, bayer4, bayer8 or floyd)")
+	fs.StringVar(&ditherStr, "dither", string(mediatexsandstone.TexQuantDitherBayer4), "dithering `mode` (none, bayer4, bayer8 or floyd)")
 	fs.Float64Var(&strength, "strength", 1.0, "dithering `strength` (0..1)")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "preserve input alpha channel in output")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
@@ -47,14 +47,14 @@ func tqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texquant needs -o <output-image>")
 		}
-		palette, err := media.ParseTexQuantPalette(paletteStr)
+		palette, err := mediatexsandstone.ParseTexQuantPalette(paletteStr)
 		if err != nil {
 			return clikit.Usagef("-palette: %v", err)
 		}
 		if colors < 2 || colors > 256 {
 			return clikit.Usagef("-colors must be between 2 and 256, got %d", colors)
 		}
-		dither, err := media.ParseTexQuantDither(ditherStr)
+		dither, err := mediatexsandstone.ParseTexQuantDither(ditherStr)
 		if err != nil {
 			return clikit.Usagef("-dither: %v", err)
 		}
@@ -62,14 +62,14 @@ func tqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexQuantOptions()
+		opts := mediatexsandstone.DefaultTexQuantOptions()
 		opts.Palette = palette
 		opts.Colors = colors
 		opts.Dither = dither
 		opts.Strength = strength
 		opts.PreserveAlpha = preserveAlpha
 
-		report, err := media.QuantizeTextureFile(args[0], out, opts)
+		report, err := mediatexsandstone.QuantizeTextureFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -8,7 +8,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexauditCommand = &clikit.Command{
@@ -20,13 +20,13 @@ var TexauditCommand = &clikit.Command{
 
 type texauditResult struct {
 	clikit.Result
-	*media.TextureAuditReport
+	*mediatexpack.TextureAuditReport
 }
 
 type texauditFixResult struct {
 	clikit.Result
 	Passed bool `json:"passed"`
-	*media.TextureFixReport
+	*mediatexpack.TextureFixReport
 }
 
 func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,7 +44,7 @@ func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.IntVar(&maxSize, "max-size", 2048, "maximum allowed texture width or height in `pixels`")
 	fs.BoolVar(&mipmaps, "mipmaps", true, "include mipmap chain (~1.333x) in VRAM estimates")
-	fs.StringVar(&formatStr, "format", string(media.TextureFormatBC7), "target GPU compression `format` for budget check: bc7, bc1, astc4, astc6 or rgba8")
+	fs.StringVar(&formatStr, "format", string(mediatexpack.TextureFormatBC7), "target GPU compression `format` for budget check: bc7, bc1, astc4, astc6 or rgba8")
 	fs.Float64Var(&budgetMB, "budget-mb", 0, "maximum total VRAM budget in `MB` for -format (0 disables budget check)")
 	fs.BoolVar(&strict, "strict", false, "fail if any texture has non-power-of-2 dimensions or exceeds -max-size")
 	fs.BoolVar(&fix, "fix", false, "downscale oversized or non-power-of-2 textures and write results to -out-dir")
@@ -63,7 +63,7 @@ func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(budgetMB) || math.IsInf(budgetMB, 0) || budgetMB < 0 {
 			return clikit.Usagef("-budget-mb must be >= 0, got %v", budgetMB)
 		}
-		format, err := media.ParseTextureFormat(formatStr)
+		format, err := mediatexpack.ParseTextureFormat(formatStr)
 		if err != nil {
 			return clikit.Usagef("-format: %v", err)
 		}
@@ -83,7 +83,7 @@ func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		auditOpts := media.TextureAuditOptions{
+		auditOpts := mediatexpack.TextureAuditOptions{
 			MaxSize:  maxSize,
 			Mipmaps:  mipmaps,
 			Format:   format,
@@ -92,7 +92,7 @@ func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if !fix {
-			rep, err := media.AuditTexturePath(args[0], auditOpts)
+			rep, err := mediatexpack.AuditTexturePath(args[0], auditOpts)
 			if err != nil {
 				return err
 			}
@@ -109,7 +109,7 @@ func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		fixRep, err := media.FixTexturePath(args[0], media.TextureFixOptions{
+		fixRep, err := mediatexpack.FixTexturePath(args[0], mediatexpack.TextureFixOptions{
 			Audit:      auditOpts,
 			OutDir:     outDir,
 			Pow2:       pow2,
@@ -133,7 +133,7 @@ func defineTexaudit(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func printTexauditReport(a *clikit.IO, rep media.TextureAuditReport) {
+func printTexauditReport(a *clikit.IO, rep mediatexpack.TextureAuditReport) {
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(tw, "TEXTURE\tSIZE\tPO2\tALPHA\t%s(MB)\tRGBA8(MB)\tISSUES\n", strings.ToUpper(string(rep.TargetFormat)))
 	for _, t := range rep.Textures {
@@ -167,7 +167,7 @@ func printTexauditReport(a *clikit.IO, rep media.TextureAuditReport) {
 		rep.TotalVRAM.RGBA8MB, rep.TotalVRAM.BC7MB, rep.TotalVRAM.BC1MB, rep.TotalVRAM.ASTC6MB)
 }
 
-func printTexauditFixReport(a *clikit.IO, rep media.TextureFixReport) {
+func printTexauditFixReport(a *clikit.IO, rep mediatexpack.TextureFixReport) {
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "TEXTURE\tBEFORE\tAFTER\tACTIONS\tSAVED(BYTES)")
 	for _, e := range rep.Entries {

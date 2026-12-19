@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 var TexdiffCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexdiffCommand = &clikit.Command{
 
 type tdifResult struct {
 	clikit.Result
-	media.TexDiffReport
+	mediacore.TexDiffReport
 }
 
 func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,7 +38,7 @@ func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxMismatchPct, "max-mismatch-pct", 0.5, "maximum mismatched pixel percentage `P` (0..100) for pass")
 	fs.Float64Var(&minPSNR, "min-psnr", 0, "minimum PSNR in `dB` for pass (0 disables)")
 	fs.Float64Var(&amplify, "amplify", 8.0, "visual error amplification `factor` (1..64)")
-	fs.StringVar(&visualStr, "visual", string(media.TexDiffVisualHeatmap), "visual diff `mode` (heatmap, abs, overlay or side-by-side)")
+	fs.StringVar(&visualStr, "visual", string(mediacore.TexDiffVisualHeatmap), "visual diff `mode` (heatmap, abs, overlay or side-by-side)")
 	fs.BoolVar(&compareAlpha, "compare-alpha", false, "include the alpha channel in metrics and mismatch detection")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when the comparison fails thresholds")
 	fs.StringVar(&out, "o", "", "optional output PNG `file` for the visual diff image")
@@ -60,12 +60,12 @@ func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tdifCheckRange("amplify", amplify, 1.0, 64.0); err != nil {
 			return err
 		}
-		visual, err := media.ParseTexDiffVisual(visualStr)
+		visual, err := mediacore.ParseTexDiffVisual(visualStr)
 		if err != nil {
 			return clikit.Usagef("-visual: %v", err)
 		}
 
-		opts := media.DefaultTexDiffOptions()
+		opts := mediacore.DefaultTexDiffOptions()
 		opts.ChannelTol = tol
 		opts.MaxMismatchPct = maxMismatchPct
 		opts.MinPSNR = minPSNR
@@ -73,7 +73,7 @@ func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Visual = visual
 		opts.CompareAlpha = compareAlpha
 
-		report, err := media.DiffTextureFiles(args[0], args[1], strings.TrimSpace(out), opts)
+		report, err := mediacore.DiffTextureFiles(args[0], args[1], strings.TrimSpace(out), opts)
 		if err != nil {
 			return err
 		}

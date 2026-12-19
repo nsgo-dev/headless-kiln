@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpixelateCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexpixelateCommand = &clikit.Command{
 
 type tpxlResult struct {
 	clikit.Result
-	media.TexPixelateReport
+	mediatexpixelscale.TexPixelateReport
 }
 
 func tpxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +36,7 @@ func tpxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.IntVar(&block, "block", 8, "pixel block `size` in source pixels (1..256)")
-	fs.StringVar(&mode, "mode", media.TexPixelateModeAverage, "block sampling `mode`: average, center, or dominant")
+	fs.StringVar(&mode, "mode", mediatexpixelscale.TexPixelateModeAverage, "block sampling `mode`: average, center, or dominant")
 	fs.BoolVar(&downscale, "downscale", false, "output low-resolution pixel grid (ceil(W/block) x ceil(H/block)) instead of upscaled source size")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 128, "binary alpha `threshold` (0 preserves continuous alpha; 1..255 snaps alpha to 0/255)")
 	fs.BoolVar(&outline, "outline", false, "draw a 1-block silhouette outline around opaque sprite blocks")
@@ -58,7 +58,7 @@ func tpxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexPixelateModeAverage, media.TexPixelateModeCenter, media.TexPixelateModeDominant:
+		case mediatexpixelscale.TexPixelateModeAverage, mediatexpixelscale.TexPixelateModeCenter, mediatexpixelscale.TexPixelateModeDominant:
 		default:
 			return clikit.Usagef("-mode must be average, center, or dominant, got %q", mode)
 		}
@@ -73,7 +73,7 @@ func tpxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-grid-alpha must be between 0 and 1, got %v", gridAlpha)
 		}
 
-		opts := media.DefaultTexPixelateOptions()
+		opts := mediatexpixelscale.DefaultTexPixelateOptions()
 		opts.BlockSize = block
 		opts.Mode = modeNorm
 		opts.Downscale = downscale
@@ -82,7 +82,7 @@ func tpxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.OutlineColor = strings.TrimSpace(outlineColor)
 		opts.GridAlpha = gridAlpha
 
-		report, err := media.ApplyTexPixelateFile(args[0], out, opts)
+		report, err := mediatexpixelscale.ApplyTexPixelateFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

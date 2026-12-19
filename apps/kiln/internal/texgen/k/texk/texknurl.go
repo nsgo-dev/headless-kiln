@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexknurlCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexknurlCommand = &clikit.Command{
 
 type tknrResult struct {
 	clikit.Result
-	media.TexKnurlReport
+	mediatexmagic.TexKnurlReport
 }
 
 func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexKnurlWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexKnurlDim, media.MaxTexKnurlDim))
-	fs.IntVar(&height, "height", media.DefaultTexKnurlHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexKnurlDim, media.MaxTexKnurlDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexKnurlPattern), "knurl/grip surface `pattern` ("+strings.Join(media.ListTexKnurlPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexKnurlPreset), "material color `preset` ("+strings.Join(media.ListTexKnurlPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexKnurlScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", media.MinTexKnurlScale, media.MaxTexKnurlScale))
-	fs.Float64Var(&depth, "depth", media.DefaultTexKnurlDepth, fmt.Sprintf("relief `depth` and cavity shadow contrast (%g..%g)", media.MinTexKnurlDepth, media.MaxTexKnurlDepth))
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnurlWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnurlHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexmagic.DefaultTexKnurlPattern), "knurl/grip surface `pattern` ("+strings.Join(mediatexmagic.ListTexKnurlPatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexKnurlPreset), "material color `preset` ("+strings.Join(mediatexmagic.ListTexKnurlPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexKnurlScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", mediatexmagic.MinTexKnurlScale, mediatexmagic.MaxTexKnurlScale))
+	fs.Float64Var(&depth, "depth", mediatexmagic.DefaultTexKnurlDepth, fmt.Sprintf("relief `depth` and cavity shadow contrast (%g..%g)", mediatexmagic.MinTexKnurlDepth, mediatexmagic.MaxTexKnurlDepth))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexKnurlSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexKnurlSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output knurl texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,28 +54,28 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texknurl requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexKnurlPattern(patternStr)
+		pattern, err := mediatexmagic.ParseTexKnurlPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexKnurlPreset(presetStr)
+		preset, err := mediatexmagic.ParseTexKnurlPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tknrCheckIntRange("width", width, media.MinTexKnurlDim, media.MaxTexKnurlDim); err != nil {
+		if err := tknrCheckIntRange("width", width, mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim); err != nil {
 			return err
 		}
-		if err := tknrCheckIntRange("height", height, media.MinTexKnurlDim, media.MaxTexKnurlDim); err != nil {
+		if err := tknrCheckIntRange("height", height, mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim); err != nil {
 			return err
 		}
-		if err := tknrCheckIntRange("scale", scale, media.MinTexKnurlScale, media.MaxTexKnurlScale); err != nil {
+		if err := tknrCheckIntRange("scale", scale, mediatexmagic.MinTexKnurlScale, mediatexmagic.MaxTexKnurlScale); err != nil {
 			return err
 		}
-		if err := tknrCheckFloatRange("depth", depth, media.MinTexKnurlDepth, media.MaxTexKnurlDepth); err != nil {
+		if err := tknrCheckFloatRange("depth", depth, mediatexmagic.MinTexKnurlDepth, mediatexmagic.MaxTexKnurlDepth); err != nil {
 			return err
 		}
 
-		opts := media.TexKnurlOptions{
+		opts := mediatexmagic.TexKnurlOptions{
 			Width:     width,
 			Height:    height,
 			Pattern:   pattern,
@@ -86,7 +86,7 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexKnurlFile(out, opts)
+		report, err := mediatexmagic.GenerateTexKnurlFile(out, opts)
 		if err != nil {
 			return err
 		}

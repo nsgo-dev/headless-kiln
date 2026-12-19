@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -501,7 +501,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				uv = &[2]float64{1 / tile[0], 1 / tile[1]}
 			}
 			matYAML := scene.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true, uv)
-			if err := media.WriteFile(matPath, []byte(matYAML)); err != nil {
+			if err := mediaexr.WriteFile(matPath, []byte(matYAML)); err != nil {
 				return err
 			}
 			doc.MaterialFile = matPath
@@ -536,7 +536,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, outBytes); err != nil {
+			if err := mediaexr.WriteFile(out, outBytes); err != nil {
 				return err
 			}
 			doc.File = out
@@ -939,7 +939,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 
 	matPath := filepath.Join(outDir, "material.yaml")
 	matYAML := scene.FormatProcTexMaterialYAML(matName, "basecolor.png", "normal.png", "orm.png", emisFile, false, nil)
-	if err := media.WriteFile(matPath, []byte(matYAML)); err != nil {
+	if err := mediaexr.WriteFile(matPath, []byte(matYAML)); err != nil {
 		return err
 	}
 	doc.MaterialFile = matPath
@@ -955,7 +955,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 		if err := os.MkdirAll(filepath.Dir(cfg.applyTo), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(cfg.applyTo, outBytes); err != nil {
+		if err := mediaexr.WriteFile(cfg.applyTo, outBytes); err != nil {
 			return err
 		}
 		doc.File = cfg.applyTo

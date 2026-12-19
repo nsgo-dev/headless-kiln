@@ -14,7 +14,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexlayerCommand = &clikit.Command{
@@ -26,7 +27,7 @@ var TexlayerCommand = &clikit.Command{
 
 type texlayerResult struct {
 	clikit.Result
-	media.TexLayerReport
+	mediasprite.TexLayerReport
 	Material      string   `json:"material,omitempty"`
 	Files         []string `json:"files,omitempty"`
 	EmissiveScale float64  `json:"emissiveScale,omitempty"`
@@ -70,7 +71,7 @@ func texlayerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			name = strings.TrimSuffix(strings.TrimSuffix(filepath.Base(specPath), ".yaml"), ".texlayer")
 			spec.Name = name
 		}
-		res, err := media.TexLayerBake(spec, filepath.Dir(specPath))
+		res, err := mediasprite.TexLayerBake(spec, filepath.Dir(specPath))
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", specPath, err))
 		}
@@ -90,12 +91,12 @@ func texlayerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if masks {
 			for i, m := range res.Masks {
-				outputs = append(outputs, output{media.TexLayerMaskName(i, spec.Layers[i].Name), m})
+				outputs = append(outputs, output{mediasprite.TexLayerMaskName(i, spec.Layers[i].Name), m})
 			}
 		}
 		for _, o := range outputs {
 			p := filepath.Join(outDir, o.file)
-			if err := media.WritePNG(p, o.img); err != nil {
+			if err := mediaexr.WritePNG(p, o.img); err != nil {
 				return fail(err)
 			}
 			doc.Files = append(doc.Files, p)
@@ -122,10 +123,10 @@ func texlayerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 }
 
 // parseTexLayerSpec decodes a texlayer spec strictly.
-func parseTexLayerSpec(data []byte) (*media.TexLayerSpec, error) {
+func parseTexLayerSpec(data []byte) (*mediasprite.TexLayerSpec, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
-	var s media.TexLayerSpec
+	var s mediasprite.TexLayerSpec
 	if err := dec.Decode(&s); err != nil {
 		return nil, err
 	}
@@ -133,7 +134,7 @@ func parseTexLayerSpec(data []byte) (*media.TexLayerSpec, error) {
 }
 
 // texlayerMaterial is the NSGo Game material naming the baked maps beside it, validated by NSGo Game's own parser.
-func texlayerMaterial(spec *media.TexLayerSpec, res *media.TexLayerResult) ([]byte, error) {
+func texlayerMaterial(spec *mediasprite.TexLayerSpec, res *mediasprite.TexLayerResult) ([]byte, error) {
 	one := float32(1)
 	repeat := true
 	m := resource.Material{

@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var update = flag.Bool("update", false, "rewrite the engine goldens in testdata")
@@ -26,7 +25,7 @@ func engineSheet(t *testing.T) *Sheet {
 	atlas := `{"frames":{
 		"a":{"frame":{"x":0,"y":0,"w":8,"h":8},"rotated":false,"trimmed":false,"spriteSourceSize":{"x":0,"y":0,"w":8,"h":8},"sourceSize":{"w":8,"h":8}},
 		"b":{"frame":{"x":8,"y":0,"w":8,"h":8},"rotated":false,"trimmed":true,"spriteSourceSize":{"x":3,"y":1,"w":8,"h":8},"sourceSize":{"w":12,"h":10},"pivot":{"x":0.5,"y":1}}}}`
-	af, err := media.SpriteAtlasFrames([]byte(atlas), 16, 8)
+	af, err := mediasprite.SpriteAtlasFrames([]byte(atlas), 16, 8)
 	if err != nil {
 		t.Fatal(err)
 	}

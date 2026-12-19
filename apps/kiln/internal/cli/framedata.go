@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/framedata"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -127,7 +127,7 @@ func defineFramedata(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(path, data); err != nil {
+			if err := mediaexr.WriteFile(path, data); err != nil {
 				return err
 			}
 			rep.Written = append(rep.Written, path)

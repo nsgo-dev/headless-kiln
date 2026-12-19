@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexfoliagecardCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexfoliagecardCommand = &clikit.Command{
 
 type tfgcResult struct {
 	clikit.Result
-	media.TexFoliageCardReport
+	mediatrimsheet.TexFoliageCardReport
 }
 
 func tfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,16 +40,16 @@ func tfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexFoliageCardWidth, fmt.Sprintf("output foliage card `width` in pixels (%d..%d)", media.MinTexFoliageCardDim, media.MaxTexFoliageCardDim))
-	fs.IntVar(&height, "height", media.DefaultTexFoliageCardHeight, fmt.Sprintf("output foliage card `height` in pixels (%d..%d)", media.MinTexFoliageCardDim, media.MaxTexFoliageCardDim))
-	fs.StringVar(&kindStr, "kind", string(media.DefaultTexFoliageCardKind), "foliage card `kind` ("+strings.Join(media.ListTexFoliageCardKinds(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFoliageCardMode), "primary output channel `mode` ("+strings.Join(media.ListTexFoliageCardModes(), ", ")+")")
-	fs.Float64Var(&density, "density", media.DefaultTexFoliageCardDensity, fmt.Sprintf("leaf/blade count `density` multiplier (%g..%g)", media.MinTexFoliageCardDensity, media.MaxTexFoliageCardDensity))
-	fs.IntVar(&dilate, "dilate", media.DefaultTexFoliageCardDilate, fmt.Sprintf("RGB edge dilation `pixels` into transparent areas for mipmap fringe prevention (%d..%d)", media.MinTexFoliageCardDilate, media.MaxTexFoliageCardDilate))
-	fs.StringVar(&color1, "color1", media.DefaultTexFoliageCardColor1, "base leaf hex RGB `color` (e.g. #2d5a27)")
-	fs.StringVar(&color2, "color2", media.DefaultTexFoliageCardColor2, "tip leaf hex RGB `color` (e.g. #72a83c)")
-	fs.StringVar(&stemColor, "stem-color", media.DefaultTexFoliageCardStemColor, "woody stem hex RGB `color` (e.g. #5a4228)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexFoliageCardSeed, "deterministic RNG `seed`")
+	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexFoliageCardWidth, fmt.Sprintf("output foliage card `width` in pixels (%d..%d)", mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim))
+	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexFoliageCardHeight, fmt.Sprintf("output foliage card `height` in pixels (%d..%d)", mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim))
+	fs.StringVar(&kindStr, "kind", string(mediatrimsheet.DefaultTexFoliageCardKind), "foliage card `kind` ("+strings.Join(mediatrimsheet.ListTexFoliageCardKinds(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.DefaultTexFoliageCardMode), "primary output channel `mode` ("+strings.Join(mediatrimsheet.ListTexFoliageCardModes(), ", ")+")")
+	fs.Float64Var(&density, "density", mediatrimsheet.DefaultTexFoliageCardDensity, fmt.Sprintf("leaf/blade count `density` multiplier (%g..%g)", mediatrimsheet.MinTexFoliageCardDensity, mediatrimsheet.MaxTexFoliageCardDensity))
+	fs.IntVar(&dilate, "dilate", mediatrimsheet.DefaultTexFoliageCardDilate, fmt.Sprintf("RGB edge dilation `pixels` into transparent areas for mipmap fringe prevention (%d..%d)", mediatrimsheet.MinTexFoliageCardDilate, mediatrimsheet.MaxTexFoliageCardDilate))
+	fs.StringVar(&color1, "color1", mediatrimsheet.DefaultTexFoliageCardColor1, "base leaf hex RGB `color` (e.g. #2d5a27)")
+	fs.StringVar(&color2, "color2", mediatrimsheet.DefaultTexFoliageCardColor2, "tip leaf hex RGB `color` (e.g. #72a83c)")
+	fs.StringVar(&stemColor, "stem-color", mediatrimsheet.DefaultTexFoliageCardStemColor, "woody stem hex RGB `color` (e.g. #5a4228)")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexFoliageCardSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "primary output foliage card PNG `file` (required)")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion opacity mask PNG `file`")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
@@ -64,28 +64,28 @@ func tfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texfoliagecard requires -o <output.png>")
 		}
 
-		if err := tfgcCheckIntRange("width", width, media.MinTexFoliageCardDim, media.MaxTexFoliageCardDim); err != nil {
+		if err := tfgcCheckIntRange("width", width, mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim); err != nil {
 			return err
 		}
-		if err := tfgcCheckIntRange("height", height, media.MinTexFoliageCardDim, media.MaxTexFoliageCardDim); err != nil {
+		if err := tfgcCheckIntRange("height", height, mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim); err != nil {
 			return err
 		}
-		kind, err := media.ParseTexFoliageCardKind(kindStr)
+		kind, err := mediatrimsheet.ParseTexFoliageCardKind(kindStr)
 		if err != nil {
 			return clikit.Usagef("-kind: %v", err)
 		}
-		mode, err := media.ParseTexFoliageCardMode(modeStr)
+		mode, err := mediatrimsheet.ParseTexFoliageCardMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tfgcCheckFloatRange("density", density, media.MinTexFoliageCardDensity, media.MaxTexFoliageCardDensity); err != nil {
+		if err := tfgcCheckFloatRange("density", density, mediatrimsheet.MinTexFoliageCardDensity, mediatrimsheet.MaxTexFoliageCardDensity); err != nil {
 			return err
 		}
-		if err := tfgcCheckIntRange("dilate", dilate, media.MinTexFoliageCardDilate, media.MaxTexFoliageCardDilate); err != nil {
+		if err := tfgcCheckIntRange("dilate", dilate, mediatrimsheet.MinTexFoliageCardDilate, mediatrimsheet.MaxTexFoliageCardDilate); err != nil {
 			return err
 		}
 
-		opts := media.TexFoliageCardOptions{
+		opts := mediatrimsheet.TexFoliageCardOptions{
 			Width:           width,
 			Height:          height,
 			Kind:            kind,
@@ -101,7 +101,7 @@ func tfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutTranslucency: outTranslucency,
 		}
 
-		report, err := media.GenerateTexFoliageCardFile(out, opts)
+		report, err := mediatrimsheet.GenerateTexFoliageCardFile(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid hex color") {
 				return clikit.Usagef("%v", err)

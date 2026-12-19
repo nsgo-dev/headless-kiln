@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -138,7 +139,7 @@ tracks:
 	}
 	imgOpen := decodePNGFile(t, outOpen)
 	imgClosed := decodePNGFile(t, outClosed)
-	col0 := media.MotionPathColor(0)
+	col0 := mediacore.MotionPathColor(0)
 	// Load scene camera to find exact midpoint of closing segment between frame 1 and last frame.
 	scSlide, _, err := scene.Load(slideScene, scene.LoadOptions{})
 	if err != nil {
@@ -219,7 +220,7 @@ tracks:
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +236,7 @@ tracks:
 	cam3, _ := cutsceneCamera(clipCam, t3)
 	wp2 := anCam.Tracks["mover"][1]
 	sc2, _, _ := cam3.WorldToScreen(math3d.Vec3{X: wp2[0], Y: wp2[1], Z: wp2[2]}, 80, 60)
-	f3Img := decodePNGFile(t, filepath.Join(fdir, media.FrameName(3)))
+	f3Img := decodePNGFile(t, filepath.Join(fdir, mediaexr.FrameName(3)))
 	if got := f3Img.RGBAAt(int(math.Round(float64(sc2.X))), int(math.Round(float64(sc2.Y)))); got != col0 {
 		t.Errorf("frame 3 moving-camera projection at (%v,%v) = %v, want %v", sc2.X, sc2.Y, got, col0)
 	}

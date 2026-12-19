@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TextrimCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TextrimCommand = &clikit.Command{
 
 type ttrmResult struct {
 	clikit.Result
-	media.TexTrimReport
+	mediatexwear.TexTrimReport
 }
 
 func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,7 +37,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&out, "out", "", "output PNG `file` (required)")
-	fs.StringVar(&mode, "mode", media.TexTrimModeAlpha, "trim `mode`: alpha or color")
+	fs.StringVar(&mode, "mode", mediatexwear.TexTrimModeAlpha, "trim `mode`: alpha or color")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha cutoff `value` in [0, 254] for alpha mode; pixels with alpha <= threshold are trimmed")
 	fs.StringVar(&bgColor, "bg-color", "", "background hex `color` (#RRGGBB or #RGB) for color mode; defaults to top-left pixel when empty")
 	fs.IntVar(&tolerance, "tolerance", 0, "per-channel RGB `tolerance` in [0, 255] for color mode")
@@ -59,8 +59,8 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		normMode := strings.ToLower(strings.TrimSpace(mode))
-		if normMode != media.TexTrimModeAlpha && normMode != media.TexTrimModeColor {
-			return clikit.Usagef("-mode must be %q or %q, got %q", media.TexTrimModeAlpha, media.TexTrimModeColor, mode)
+		if normMode != mediatexwear.TexTrimModeAlpha && normMode != mediatexwear.TexTrimModeColor {
+			return clikit.Usagef("-mode must be %q or %q, got %q", mediatexwear.TexTrimModeAlpha, mediatexwear.TexTrimModeColor, mode)
 		}
 		if alphaThreshold < 0 || alphaThreshold > 254 {
 			return clikit.Usagef("-alpha-threshold must be between 0 and 254, got %d", alphaThreshold)
@@ -72,7 +72,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-padding must be >= 0, got %d", padding)
 		}
 
-		opts := media.DefaultTexTrimOptions()
+		opts := mediatexwear.DefaultTexTrimOptions()
 		opts.Mode = normMode
 		opts.AlphaThreshold = alphaThreshold
 		opts.BgColor = strings.TrimSpace(bgColor)
@@ -82,7 +82,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Even = even
 		opts.PowerOfTwo = pot
 
-		report, err := media.TexTrimFile(in, out, opts)
+		report, err := mediatexwear.TexTrimFile(in, out, opts)
 		if err != nil {
 			return err
 		}

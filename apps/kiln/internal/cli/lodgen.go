@@ -17,7 +17,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -82,7 +83,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&pixelError, "pixel-error", scene.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
 	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material")
 	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
-	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
+	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
 	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(animimport.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
 	fs.Float64Var(&minWeight, "bone-lod-min-weight", 0, "drop from each coarser level's skin the joints whose largest influence on that level is below `weight` (0 keeps them), folding their weights into their nearest kept ancestor")
 	fs.BoolVar(&vertexAO, "vertex-ao", false, "bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch")
@@ -128,8 +129,8 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(farScreen) || farScreen <= 0 || farScreen >= 1 {
 			return usagef("-far-screen must be between 0 and 1, got %v", farScreen)
 		}
-		if farSize < media.ImpostorMinAtlasSize || farSize > media.ImpostorMaxAtlasSize {
-			return usagef("-far-size must be between %d and %d, got %d", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize, farSize)
+		if farSize < mediatexdelight.ImpostorMinAtlasSize || farSize > mediatexdelight.ImpostorMaxAtlasSize {
+			return usagef("-far-size must be between %d and %d, got %d", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize, farSize)
 		}
 
 		var ratios []float64
@@ -283,7 +284,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				baseName := fmt.Sprintf("%s_LOD%d.glb", stem, i)
 				levelPath := filepath.Join(outDir, baseName)
-				if err := media.WriteFile(levelPath, glbBytes); err != nil {
+				if err := mediaexr.WriteFile(levelPath, glbBytes); err != nil {
 					return err
 				}
 				doc.Levels[i].File = levelPath
@@ -298,7 +299,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				baseName := fmt.Sprintf("%s_LOD%d.glb", stem, n)
 				levelPath := filepath.Join(outDir, baseName)
-				if err := media.WriteFile(levelPath, glbBytes); err != nil {
+				if err := mediaexr.WriteFile(levelPath, glbBytes); err != nil {
 					return err
 				}
 				doc.Levels[n].File = levelPath
@@ -319,7 +320,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			manifestPath := filepath.Join(outDir, "lods.json")
-			if err := media.WriteFile(manifestPath, append(manifestBytes, '\n')); err != nil {
+			if err := mediaexr.WriteFile(manifestPath, append(manifestBytes, '\n')); err != nil {
 				return err
 			}
 			doc.OutDir = outDir
@@ -340,7 +341,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(outFile), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(outFile, combinedBytes); err != nil {
+			if err := mediaexr.WriteFile(outFile, combinedBytes); err != nil {
 				return err
 			}
 			doc.CombinedFile = outFile

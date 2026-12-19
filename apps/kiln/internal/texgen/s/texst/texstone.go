@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexstoneCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexstoneCommand = &clikit.Command{
 
 type tstnResult struct {
 	clikit.Result
-	media.TexStoneReport
+	mediatexthatch.TexStoneReport
 }
 
 func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexStoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexStoneDim, media.MaxTexStoneDim))
-	fs.IntVar(&height, "height", media.DefaultTexStoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexStoneDim, media.MaxTexStoneDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexStoneMode), "geological rock `mode` ("+strings.Join(media.ListTexStoneModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexStonePreset), "natural stone color `preset` ("+strings.Join(media.ListTexStonePresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexStoneScale, fmt.Sprintf("integer periodic rock/stratum `frequency` (%d..%d)", media.MinTexStoneScale, media.MaxTexStoneScale))
-	fs.Float64Var(&sharpness, "sharpness", media.DefaultTexStoneSharpness, fmt.Sprintf("rock facet and fracture ridge `sharpness` (%g..%g)", media.MinTexStoneSharpness, media.MaxTexStoneSharpness))
-	fs.Float64Var(&moss, "moss", media.DefaultTexStoneMoss, fmt.Sprintf("upper-ledge moss and lichen `coverage` (%g..%g; mossy-cliff defaults to %g when unset)", media.MinTexStoneMoss, media.MaxTexStoneMoss, media.DefaultTexStoneMossyCliffMoss))
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStoneMode), "geological rock `mode` ("+strings.Join(mediatexthatch.ListTexStoneModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStonePreset), "natural stone color `preset` ("+strings.Join(mediatexthatch.ListTexStonePresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexthatch.DefaultTexStoneScale, fmt.Sprintf("integer periodic rock/stratum `frequency` (%d..%d)", mediatexthatch.MinTexStoneScale, mediatexthatch.MaxTexStoneScale))
+	fs.Float64Var(&sharpness, "sharpness", mediatexthatch.DefaultTexStoneSharpness, fmt.Sprintf("rock facet and fracture ridge `sharpness` (%g..%g)", mediatexthatch.MinTexStoneSharpness, mediatexthatch.MaxTexStoneSharpness))
+	fs.Float64Var(&moss, "moss", mediatexthatch.DefaultTexStoneMoss, fmt.Sprintf("upper-ledge moss and lichen `coverage` (%g..%g; mossy-cliff defaults to %g when unset)", mediatexthatch.MinTexStoneMoss, mediatexthatch.MaxTexStoneMoss, mediatexthatch.DefaultTexStoneMossyCliffMoss))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexStoneSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexStoneSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output stone texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,27 +56,27 @@ func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texstone requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexStoneMode(modeStr)
+		mode, err := mediatexthatch.ParseTexStoneMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexStonePreset(presetStr)
+		preset, err := mediatexthatch.ParseTexStonePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tstnCheckIntRange("width", width, media.MinTexStoneDim, media.MaxTexStoneDim); err != nil {
+		if err := tstnCheckIntRange("width", width, mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim); err != nil {
 			return err
 		}
-		if err := tstnCheckIntRange("height", height, media.MinTexStoneDim, media.MaxTexStoneDim); err != nil {
+		if err := tstnCheckIntRange("height", height, mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim); err != nil {
 			return err
 		}
-		if err := tstnCheckIntRange("scale", scale, media.MinTexStoneScale, media.MaxTexStoneScale); err != nil {
+		if err := tstnCheckIntRange("scale", scale, mediatexthatch.MinTexStoneScale, mediatexthatch.MaxTexStoneScale); err != nil {
 			return err
 		}
-		if err := tstnCheckFloatRange("sharpness", sharpness, media.MinTexStoneSharpness, media.MaxTexStoneSharpness); err != nil {
+		if err := tstnCheckFloatRange("sharpness", sharpness, mediatexthatch.MinTexStoneSharpness, mediatexthatch.MaxTexStoneSharpness); err != nil {
 			return err
 		}
-		if err := tstnCheckFloatRange("moss", moss, media.MinTexStoneMoss, media.MaxTexStoneMoss); err != nil {
+		if err := tstnCheckFloatRange("moss", moss, mediatexthatch.MinTexStoneMoss, mediatexthatch.MaxTexStoneMoss); err != nil {
 			return err
 		}
 
@@ -87,7 +87,7 @@ func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.TexStoneOptions{
+		opts := mediatexthatch.TexStoneOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -101,7 +101,7 @@ func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexStoneFile(out, opts)
+		report, err := mediatexthatch.GenerateTexStoneFile(out, opts)
 		if err != nil {
 			return err
 		}

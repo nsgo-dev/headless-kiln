@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // trimtexCommand synthesizes horizontally-seamless AAA procedural PBR trim-sheet texture sets.
@@ -21,22 +21,22 @@ var TrimtexCommand = &clikit.Command{
 
 type trimtexResult struct {
 	clikit.Result
-	Theme     media.TrimTexTheme  `json:"theme"`
-	Size      int                 `json:"size"`
-	Wear      float64             `json:"wear"`
-	DirectX   bool                `json:"directx"`
-	Seed      int64               `json:"seed"`
-	OutDir    string              `json:"outDir"`
-	Albedo    string              `json:"albedo"`
-	Normal    string              `json:"normal"`
-	Roughness string              `json:"roughness"`
-	Metallic  string              `json:"metallic"`
-	AO        string              `json:"ao"`
-	Height    string              `json:"height"`
-	ORM       string              `json:"orm"`
-	Emissive  string              `json:"emissive,omitempty"`
-	Manifest  string              `json:"manifest"`
-	Bands     []media.TrimTexBand `json:"bands"`
+	Theme     mediatrimsheet.TrimTexTheme  `json:"theme"`
+	Size      int                          `json:"size"`
+	Wear      float64                      `json:"wear"`
+	DirectX   bool                         `json:"directx"`
+	Seed      int64                        `json:"seed"`
+	OutDir    string                       `json:"outDir"`
+	Albedo    string                       `json:"albedo"`
+	Normal    string                       `json:"normal"`
+	Roughness string                       `json:"roughness"`
+	Metallic  string                       `json:"metallic"`
+	AO        string                       `json:"ao"`
+	Height    string                       `json:"height"`
+	ORM       string                       `json:"orm"`
+	Emissive  string                       `json:"emissive,omitempty"`
+	Manifest  string                       `json:"manifest"`
+	Bands     []mediatrimsheet.TrimTexBand `json:"bands"`
 }
 
 func defineTrimTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -50,13 +50,13 @@ func defineTrimTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&themeRaw, "theme", string(media.DefaultTrimTexTheme),
-		fmt.Sprintf("trim-sheet `theme`: %s", strings.Join(media.TrimTexThemes(), ", ")))
-	fs.IntVar(&size, "size", media.DefaultTrimTexSize,
-		fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", media.MinTrimTexSize, media.MaxTrimTexSize))
-	fs.Float64Var(&wear, "wear", media.DefaultTrimTexWear, "edge wear, grime, and roughness variation `amount` (0..1)")
+	fs.StringVar(&themeRaw, "theme", string(mediatrimsheet.DefaultTrimTexTheme),
+		fmt.Sprintf("trim-sheet `theme`: %s", strings.Join(mediatrimsheet.TrimTexThemes(), ", ")))
+	fs.IntVar(&size, "size", mediatrimsheet.DefaultTrimTexSize,
+		fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", mediatrimsheet.MinTrimTexSize, mediatrimsheet.MaxTrimTexSize))
+	fs.Float64Var(&wear, "wear", mediatrimsheet.DefaultTrimTexWear, "edge wear, grime, and roughness variation `amount` (0..1)")
 	fs.BoolVar(&directX, "directx", false, "flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up)")
-	fs.Int64Var(&seed, "seed", media.DefaultTrimTexSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTrimTexSeed, "deterministic integer `seed`")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for PBR maps and trimsheet.json (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -67,18 +67,18 @@ func defineTrimTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("trimtex needs -out-dir <dir>")
 		}
-		theme, err := media.ParseTrimTexTheme(themeRaw)
+		theme, err := mediatrimsheet.ParseTrimTexTheme(themeRaw)
 		if err != nil {
 			return clikit.Usagef("-theme: %v", err)
 		}
-		if size < media.MinTrimTexSize || size > media.MaxTrimTexSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", media.MinTrimTexSize, media.MaxTrimTexSize, size)
+		if size < mediatrimsheet.MinTrimTexSize || size > mediatrimsheet.MaxTrimTexSize {
+			return clikit.Usagef("-size must be between %d and %d, got %d", mediatrimsheet.MinTrimTexSize, mediatrimsheet.MaxTrimTexSize, size)
 		}
 		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
 			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
 		}
 
-		res, err := media.GenerateTrimTex(media.TrimTexOptions{
+		res, err := mediatrimsheet.GenerateTrimTex(mediatrimsheet.TrimTexOptions{
 			Theme:   theme,
 			Size:    size,
 			Wear:    wear,
@@ -90,7 +90,7 @@ func defineTrimTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		manifest, err := media.WriteTrimTexDir(outDir, res)
+		manifest, err := mediatrimsheet.WriteTrimTexDir(outDir, res)
 		if err != nil {
 			return err
 		}

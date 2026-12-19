@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var Texoutline2dCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var Texoutline2dCommand = &clikit.Command{
 
 type to2dResult struct {
 	clikit.Result
-	media.TexOutline2DReport
+	mediatexpixelscale.TexOutline2DReport
 }
 
 func to2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexOutline2DOptions()
+	defaults := mediatexpixelscale.DefaultTexOutline2DOptions()
 	var (
 		inPath         string
 		outPath        string
@@ -57,14 +57,14 @@ func to2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texoutline2d requires -out <output.png>")
 		}
-		mode, err := media.ParseTexOutline2DMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexOutline2DMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
 		if math.IsNaN(thickness) || math.IsInf(thickness, 0) || thickness <= 0 {
 			return clikit.Usagef("-thickness must be > 0, got %v", thickness)
 		}
-		if _, _, err := media.ParseTexOutline2DColor(colorHex); err != nil {
+		if _, _, err := mediatexpixelscale.ParseTexOutline2DColor(colorHex); err != nil {
 			return clikit.Usagef("-color: %v", err)
 		}
 		if alphaThreshold < 1 || alphaThreshold > 255 {
@@ -74,7 +74,7 @@ func to2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-feather must be between 0 and 8, got %v", feather)
 		}
 
-		opts := media.DefaultTexOutline2DOptions()
+		opts := mediatexpixelscale.DefaultTexOutline2DOptions()
 		opts.Mode = mode
 		opts.Thickness = thickness
 		opts.Color = colorHex
@@ -83,7 +83,7 @@ func to2dDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Expand = expand
 		opts.OutlineOnly = outlineOnly
 
-		report, err := media.TexOutline2DFile(inPath, outPath, opts)
+		report, err := mediatexpixelscale.TexOutline2DFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -14,7 +14,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -43,8 +44,8 @@ var framesCommand = &command{
 type framesResult struct {
 	result
 	// Dir is the output directory; Manifest is the manifest.json written there, absent when nothing was rendered.
-	Dir      string          `json:"dir"`
-	Manifest *media.Manifest `json:"manifest,omitempty"`
+	Dir      string              `json:"dir"`
+	Manifest *mediacore.Manifest `json:"manifest,omitempty"`
 	// Workers is how many frames rendered at once, each on its own copy of the scene.
 	Workers int `json:"workers,omitempty"`
 }
@@ -165,17 +166,17 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if f.mp4 {
 			// ffmpeg reads numbered frames until the first missing one, so a frame left by an earlier run right after the last would end up in the video.
-			next := filepath.Join(f.out, media.FrameName(frames[len(frames)-1]+1))
+			next := filepath.Join(f.out, mediaexr.FrameName(frames[len(frames)-1]+1))
 			if _, err := os.Stat(next); err == nil {
 				return fmt.Errorf("%s is left from an earlier run and ffmpeg would encode it too; remove it or choose another -o", next)
 			}
 		}
 
-		m := media.NewManifest()
-		m.Scene, m.SceneSHA256 = scenePath, media.SHA256(in.sc.Data)
-		m.Anim, m.AnimSHA256 = c.anim, media.SHA256(clip.Data)
+		m := mediacore.NewManifest()
+		m.Scene, m.SceneSHA256 = scenePath, mediacore.SHA256(in.sc.Data)
+		m.Anim, m.AnimSHA256 = c.anim, mediacore.SHA256(clip.Data)
 		for _, af := range clip.Anims {
-			m.AnimFiles = append(m.AnimFiles, media.InputFile{File: af.File, SHA256: media.SHA256(af.Data)})
+			m.AnimFiles = append(m.AnimFiles, mediacore.InputFile{File: af.File, SHA256: mediacore.SHA256(af.Data)})
 		}
 		outW, outH := o.outputSize(c)
 		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
@@ -314,9 +315,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			default:
 				blank.add(n, "", sf.preview)
 			}
-			baseName := media.FrameName(n)
+			baseName := mediaexr.FrameName(n)
 			name := strings.TrimSuffix(baseName, ".png") + ext
-			mf := media.ManifestFrame{GPUReadbacks: sf.stats.GPUReadbacks, GPULightSamples: sf.stats.GPULightSamples, SamplesTraced: sf.stats.SamplesTraced, Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
+			mf := mediacore.ManifestFrame{GPUReadbacks: sf.stats.GPUReadbacks, GPULightSamples: sf.stats.GPULightSamples, SamplesTraced: sf.stats.SamplesTraced, Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
 			if exrPasses {
 				var auxImgs map[string]*image.RGBA
 				if len(auxList) > 0 {
@@ -361,7 +362,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 					mf.Passes = make(map[string]string, len(auxList))
 					for j, p := range auxList {
 						pName := passOutputPath(baseName, p)
-						if err := media.WritePNG(filepath.Join(f.out, pName), out.aux[j]); err != nil {
+						if err := mediaexr.WritePNG(filepath.Join(f.out, pName), out.aux[j]); err != nil {
 							loopErr = err
 							return false
 						}
@@ -408,17 +409,17 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		diag.Sort(doc.Diagnostics)
 
 		if f.sheet {
-			sheet, err := media.ContactSheet(imgs, frames, sheetMaxEdge)
+			sheet, err := mediacore.ContactSheet(imgs, frames, sheetMaxEdge)
 			if err != nil {
 				return err
 			}
-			if err := media.WritePNG(filepath.Join(f.out, contactName), sheet); err != nil {
+			if err := mediaexr.WritePNG(filepath.Join(f.out, contactName), sheet); err != nil {
 				return err
 			}
 			m.ContactSheet = contactName
 		}
 		if f.gif {
-			if err := media.WriteGIF(filepath.Join(f.out, gifName), imgs, clip.FPS, clip.Loop, clearRGBA()); err != nil {
+			if err := mediacore.WriteGIF(filepath.Join(f.out, gifName), imgs, clip.FPS, clip.Loop, clearRGBA()); err != nil {
 				return err
 			}
 			m.GIF = gifName
@@ -428,7 +429,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			if lookPath == nil {
 				lookPath = exec.LookPath
 			}
-			cmdline, err := media.EncodeMP4(context.Background(), lookPath, f.out, frames[0], clip.FPS, filepath.Join(f.out, mp4Name))
+			cmdline, err := mediaexr.EncodeMP4(context.Background(), lookPath, f.out, frames[0], clip.FPS, filepath.Join(f.out, mp4Name))
 			m.FFmpeg = cmdline
 			if err != nil {
 				doc.Error = err.Error()
@@ -436,7 +437,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				m.MP4 = mp4Name
 			}
 		}
-		if err := m.Write(filepath.Join(f.out, media.ManifestName)); err != nil {
+		if err := m.Write(filepath.Join(f.out, mediacore.ManifestName)); err != nil {
 			return err
 		}
 		doc.Manifest = &m

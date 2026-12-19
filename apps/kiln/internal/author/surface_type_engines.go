@@ -13,8 +13,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // surfaceMapping is the <model>_surfaces.json written beside each engine's physics materials: which surface each material and collision node has, and the engine asset of each surface.
@@ -61,7 +60,7 @@ func writeSurfaceEngines(rep *SurfaceTypeReport, types []SurfaceType, opts Surfa
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(p, data); err != nil {
+		if err := mediaexr.WriteFile(p, data); err != nil {
 			return err
 		}
 		rep.Written = append(rep.Written, p)
@@ -182,7 +181,7 @@ func applySurfaceSceneFile(rep *SurfaceTypeReport, opts SurfaceTypeOptions, phys
 	if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: opts.Scene}); err != nil {
 		return fmt.Errorf("surfacetype: the rewritten scene does not validate: %w", err)
 	}
-	if err := media.WriteFile(opts.Scene, encoded); err != nil {
+	if err := mediaexr.WriteFile(opts.Scene, encoded); err != nil {
 		return err
 	}
 	rep.Written = append(rep.Written, opts.Scene)

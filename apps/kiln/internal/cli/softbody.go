@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -176,7 +176,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(glbPath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(glbPath, res.GLB); err != nil {
+			if err := mediaexr.WriteFile(glbPath, res.GLB); err != nil {
 				return err
 			}
 			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
@@ -192,13 +192,13 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		doc.PosTexture = filepath.Join(bundleDir, res.VATMetadata.PosTexture)
 		doc.NormTexture = filepath.Join(bundleDir, res.VATMetadata.NormTexture)
 		doc.MetadataFile = filepath.Join(bundleDir, "softbody.json")
-		if err := media.WritePNG(doc.PosTexture, res.PositionImage); err != nil {
+		if err := mediaexr.WritePNG(doc.PosTexture, res.PositionImage); err != nil {
 			return err
 		}
-		if err := media.WritePNG(doc.NormTexture, res.NormalImage); err != nil {
+		if err := mediaexr.WritePNG(doc.NormTexture, res.NormalImage); err != nil {
 			return err
 		}
-		if err := media.WriteFile(glbPath, res.GLB); err != nil {
+		if err := mediaexr.WriteFile(glbPath, res.GLB); err != nil {
 			return err
 		}
 		var meta bytes.Buffer
@@ -208,7 +208,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(res.VATMetadata); err != nil {
 			return fmt.Errorf("encode softbody metadata: %w", err)
 		}
-		if err := media.WriteFile(doc.MetadataFile, meta.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(doc.MetadataFile, meta.Bytes()); err != nil {
 			return err
 		}
 		vat := *res.VATMetadata

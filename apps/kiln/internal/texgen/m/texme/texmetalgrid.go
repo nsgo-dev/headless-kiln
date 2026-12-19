@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmetalgridCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmetalgridCommand = &clikit.Command{
 
 type tmgrResult struct {
 	clikit.Result
-	media.TexMetalGridReport
+	mediatexnormal2height.TexMetalGridReport
 }
 
 func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -45,17 +45,17 @@ func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale cutout opacity mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexMetalGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMetalGridDim, media.MaxTexMetalGridDim))
-	fs.IntVar(&height, "height", media.DefaultTexMetalGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMetalGridDim, media.MaxTexMetalGridDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexMetalGridStyle), "metal grid `style` ("+strings.Join(media.ListTexMetalGridStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexMetalGridMode), "primary output `mode` ("+strings.Join(media.ListTexMetalGridModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexMetalGridScale, fmt.Sprintf("periodic cell repeat `frequency` (%d..%d)", media.MinTexMetalGridScale, media.MaxTexMetalGridScale))
-	fs.Float64Var(&thickness, "thickness", media.DefaultTexMetalGridThickness, fmt.Sprintf("wire or bar thickness `ratio` (%g..%g)", media.MinTexMetalGridThickness, media.MaxTexMetalGridThickness))
-	fs.BoolVar(&transparent, "transparent", media.DefaultTexMetalGridTransparent, "emit transparent alpha (A=0) in open holes for alpha-cutout fences and catwalks")
-	fs.Float64Var(&rust, "rust", media.DefaultTexMetalGridRust, fmt.Sprintf("rust weathering `amount` on steel strands (%g..%g)", media.MinTexMetalGridRust, media.MaxTexMetalGridRust))
-	fs.StringVar(&metalColor, "metal-color", media.DefaultTexMetalGridMetalColor, "base steel `#RRGGBB` hex color")
-	fs.StringVar(&rustColor, "rust-color", media.DefaultTexMetalGridRustColor, "rust weathering `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMetalGridSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMetalGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMetalGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim))
+	fs.StringVar(&styleStr, "style", string(mediatexnormal2height.DefaultTexMetalGridStyle), "metal grid `style` ("+strings.Join(mediatexnormal2height.ListTexMetalGridStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMetalGridMode), "primary output `mode` ("+strings.Join(mediatexnormal2height.ListTexMetalGridModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMetalGridScale, fmt.Sprintf("periodic cell repeat `frequency` (%d..%d)", mediatexnormal2height.MinTexMetalGridScale, mediatexnormal2height.MaxTexMetalGridScale))
+	fs.Float64Var(&thickness, "thickness", mediatexnormal2height.DefaultTexMetalGridThickness, fmt.Sprintf("wire or bar thickness `ratio` (%g..%g)", mediatexnormal2height.MinTexMetalGridThickness, mediatexnormal2height.MaxTexMetalGridThickness))
+	fs.BoolVar(&transparent, "transparent", mediatexnormal2height.DefaultTexMetalGridTransparent, "emit transparent alpha (A=0) in open holes for alpha-cutout fences and catwalks")
+	fs.Float64Var(&rust, "rust", mediatexnormal2height.DefaultTexMetalGridRust, fmt.Sprintf("rust weathering `amount` on steel strands (%g..%g)", mediatexnormal2height.MinTexMetalGridRust, mediatexnormal2height.MaxTexMetalGridRust))
+	fs.StringVar(&metalColor, "metal-color", mediatexnormal2height.DefaultTexMetalGridMetalColor, "base steel `#RRGGBB` hex color")
+	fs.StringVar(&rustColor, "rust-color", mediatexnormal2height.DefaultTexMetalGridRustColor, "rust weathering `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMetalGridSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -66,31 +66,31 @@ func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmetalgrid requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexMetalGridStyle(styleStr)
+		style, err := mediatexnormal2height.ParseTexMetalGridStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexMetalGridMode(modeStr)
+		mode, err := mediatexnormal2height.ParseTexMetalGridMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tmgrCheckIntRange("width", width, media.MinTexMetalGridDim, media.MaxTexMetalGridDim); err != nil {
+		if err := tmgrCheckIntRange("width", width, mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim); err != nil {
 			return err
 		}
-		if err := tmgrCheckIntRange("height", height, media.MinTexMetalGridDim, media.MaxTexMetalGridDim); err != nil {
+		if err := tmgrCheckIntRange("height", height, mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim); err != nil {
 			return err
 		}
-		if err := tmgrCheckIntRange("scale", scale, media.MinTexMetalGridScale, media.MaxTexMetalGridScale); err != nil {
+		if err := tmgrCheckIntRange("scale", scale, mediatexnormal2height.MinTexMetalGridScale, mediatexnormal2height.MaxTexMetalGridScale); err != nil {
 			return err
 		}
-		if err := tmgrCheckFloatRange("thickness", thickness, media.MinTexMetalGridThickness, media.MaxTexMetalGridThickness); err != nil {
+		if err := tmgrCheckFloatRange("thickness", thickness, mediatexnormal2height.MinTexMetalGridThickness, mediatexnormal2height.MaxTexMetalGridThickness); err != nil {
 			return err
 		}
-		if err := tmgrCheckFloatRange("rust", rust, media.MinTexMetalGridRust, media.MaxTexMetalGridRust); err != nil {
+		if err := tmgrCheckFloatRange("rust", rust, mediatexnormal2height.MinTexMetalGridRust, mediatexnormal2height.MaxTexMetalGridRust); err != nil {
 			return err
 		}
 
-		opts := media.TexMetalGridOptions{
+		opts := mediatexnormal2height.TexMetalGridOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -107,7 +107,7 @@ func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexMetalGridFile(out, opts)
+		report, err := mediatexnormal2height.GenerateTexMetalGridFile(out, opts)
 		if err != nil {
 			return err
 		}

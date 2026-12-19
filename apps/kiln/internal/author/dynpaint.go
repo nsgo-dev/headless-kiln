@@ -16,8 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 // DynPaintSurface is the kind of data a dynamic paint canvas accumulates, as Blender's Dynamic Paint surface types.
@@ -720,9 +719,9 @@ func (o *DynPaintOptions) dilateMap(out *image.NRGBA, valid []bool) (*image.NRGB
 			mask.Pix[i*4], mask.Pix[i*4+1], mask.Pix[i*4+2], mask.Pix[i*4+3] = 255, 255, 255, 255
 		}
 	}
-	dil, _, err := media.DilateTexture(out, media.DilateOptions{
-		Mode:         media.DilateModeMask,
-		Method:       media.DilateMethodNearest,
+	dil, _, err := mediatexfoam.DilateTexture(out, mediatexfoam.DilateOptions{
+		Mode:         mediatexfoam.DilateModeMask,
+		Method:       mediatexfoam.DilateMethodNearest,
 		Margin:       o.Dilate,
 		MarginSet:    true,
 		Mask:         mask,

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexshadowCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexshadowCommand = &clikit.Command{
 
 type tshdResult struct {
 	clikit.Result
-	media.TexShadowReport
+	mediatexspecaa.TexShadowReport
 }
 
 func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexShadowOptions()
+	defaults := mediatexspecaa.DefaultTexShadowOptions()
 	var (
 		inPath     string
 		outPath    string
@@ -73,7 +73,7 @@ func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-color must be #RRGGBB, got %q", colorHex)
 		}
 
-		opts := media.TexShadowOptions{
+		opts := mediatexspecaa.TexShadowOptions{
 			OffsetX:    offsetX,
 			OffsetY:    offsetY,
 			Blur:       blur,
@@ -84,7 +84,7 @@ func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ShadowOnly: shadowOnly,
 		}
 
-		report, err := media.TexShadowFile(inPath, outPath, opts)
+		report, err := mediatexspecaa.TexShadowFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

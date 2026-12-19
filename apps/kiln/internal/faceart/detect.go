@@ -3,12 +3,11 @@ package faceart
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"image"
 	"math"
 	"slices"
 	"sort"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // raster is an image's pixels as sRGB floats.
@@ -113,8 +112,8 @@ func (b box) cy() float64 { return float64(b.y0+b.y1+1) / 2 }
 // Detect reads the face of the character a concept front view draws on a plain backdrop: the figure's box from its silhouette, the two upper lash lines as the largest dark marks in the top of the figure, and from them each eye's fissure, iris, pupil, highlights and colours, the brows above them and the mouth, blush and nose below.
 func Detect(img image.Image) (*Face, error) {
 	r := newRaster(img)
-	mask, _ := media.KeyMask(img, img.Bounds(), media.KeyAuto, nil, media.ReferenceBackgroundTolerance)
-	media.DropSmallParts(mask, 0.05)
+	mask, _ := mediacore.KeyMask(img, img.Bounds(), mediacore.KeyAuto, nil, mediacore.ReferenceBackgroundTolerance)
+	mediacore.DropSmallParts(mask, 0.05)
 	fig := box{math.MaxInt, math.MaxInt, -1, -1}
 	for i, on := range mask.Bits {
 		if on {

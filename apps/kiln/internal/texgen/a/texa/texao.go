@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexaoCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexaoCommand = &clikit.Command{
 
 type txaoResult struct {
 	clikit.Result
-	media.TexAOReport
+	mediatexpack.TexAOReport
 }
 
 func txaoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -72,7 +72,7 @@ func txaoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-gamma must be greater than 0, got %v", gamma)
 		}
 
-		opts := media.DefaultTexAOOptions()
+		opts := mediatexpack.DefaultTexAOOptions()
 		opts.Radius = radius
 		opts.Dirs = dirs
 		opts.HeightScale = heightScale
@@ -82,7 +82,7 @@ func txaoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Tileable = tile
 		opts.Invert = invert
 
-		report, err := media.BakeTexAOFile(args[0], out, opts)
+		report, err := mediatexpack.BakeTexAOFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

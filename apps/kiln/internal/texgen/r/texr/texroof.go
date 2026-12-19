@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexroofCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexroofCommand = &clikit.Command{
 
 type trofResult struct {
 	clikit.Result
-	media.TexRoofReport
+	mediatexsandstone.TexRoofReport
 }
 
 func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexRoofWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexRoofDim, media.MaxTexRoofDim))
-	fs.IntVar(&height, "height", media.DefaultTexRoofHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexRoofDim, media.MaxTexRoofDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexRoofMode), "roofing geometry `mode` ("+strings.Join(media.ListTexRoofModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexRoofPreset), "material color `preset` ("+strings.Join(media.ListTexRoofPresets(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexRoofCols, fmt.Sprintf("tile or panel `columns` across X (%d..%d)", media.MinTexRoofCols, media.MaxTexRoofCols))
-	fs.IntVar(&rows, "rows", media.DefaultTexRoofRows, fmt.Sprintf("tile or eaves `rows` across Y (%d..%d)", media.MinTexRoofRows, media.MaxTexRoofRows))
-	fs.Float64Var(&moss, "moss", media.DefaultTexRoofMoss, fmt.Sprintf("mossy lichen seam `coverage` (%g..%g)", media.MinTexRoofMoss, media.MaxTexRoofMoss))
-	fs.Float64Var(&wear, "wear", media.DefaultTexRoofWear, fmt.Sprintf("per-tile tonal aging, soot, and edge chipping `wear` (%g..%g)", media.MinTexRoofWear, media.MaxTexRoofWear))
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRoofWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRoofHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRoofMode), "roofing geometry `mode` ("+strings.Join(mediatexsandstone.ListTexRoofModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexsandstone.DefaultTexRoofPreset), "material color `preset` ("+strings.Join(mediatexsandstone.ListTexRoofPresets(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediatexsandstone.DefaultTexRoofCols, fmt.Sprintf("tile or panel `columns` across X (%d..%d)", mediatexsandstone.MinTexRoofCols, mediatexsandstone.MaxTexRoofCols))
+	fs.IntVar(&rows, "rows", mediatexsandstone.DefaultTexRoofRows, fmt.Sprintf("tile or eaves `rows` across Y (%d..%d)", mediatexsandstone.MinTexRoofRows, mediatexsandstone.MaxTexRoofRows))
+	fs.Float64Var(&moss, "moss", mediatexsandstone.DefaultTexRoofMoss, fmt.Sprintf("mossy lichen seam `coverage` (%g..%g)", mediatexsandstone.MinTexRoofMoss, mediatexsandstone.MaxTexRoofMoss))
+	fs.Float64Var(&wear, "wear", mediatexsandstone.DefaultTexRoofWear, fmt.Sprintf("per-tile tonal aging, soot, and edge chipping `wear` (%g..%g)", mediatexsandstone.MinTexRoofWear, mediatexsandstone.MaxTexRoofWear))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexRoofSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRoofSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output roof texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,34 +58,34 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texroof requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexRoofMode(modeStr)
+		mode, err := mediatexsandstone.ParseTexRoofMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexRoofPreset(presetStr)
+		preset, err := mediatexsandstone.ParseTexRoofPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := trofCheckIntRange("width", width, media.MinTexRoofDim, media.MaxTexRoofDim); err != nil {
+		if err := trofCheckIntRange("width", width, mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim); err != nil {
 			return err
 		}
-		if err := trofCheckIntRange("height", height, media.MinTexRoofDim, media.MaxTexRoofDim); err != nil {
+		if err := trofCheckIntRange("height", height, mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim); err != nil {
 			return err
 		}
-		if err := trofCheckIntRange("cols", cols, media.MinTexRoofCols, media.MaxTexRoofCols); err != nil {
+		if err := trofCheckIntRange("cols", cols, mediatexsandstone.MinTexRoofCols, mediatexsandstone.MaxTexRoofCols); err != nil {
 			return err
 		}
-		if err := trofCheckIntRange("rows", rows, media.MinTexRoofRows, media.MaxTexRoofRows); err != nil {
+		if err := trofCheckIntRange("rows", rows, mediatexsandstone.MinTexRoofRows, mediatexsandstone.MaxTexRoofRows); err != nil {
 			return err
 		}
-		if err := trofCheckFloatRange("moss", moss, media.MinTexRoofMoss, media.MaxTexRoofMoss); err != nil {
+		if err := trofCheckFloatRange("moss", moss, mediatexsandstone.MinTexRoofMoss, mediatexsandstone.MaxTexRoofMoss); err != nil {
 			return err
 		}
-		if err := trofCheckFloatRange("wear", wear, media.MinTexRoofWear, media.MaxTexRoofWear); err != nil {
+		if err := trofCheckFloatRange("wear", wear, mediatexsandstone.MinTexRoofWear, mediatexsandstone.MaxTexRoofWear); err != nil {
 			return err
 		}
 
-		opts := media.TexRoofOptions{
+		opts := mediatexsandstone.TexRoofOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -98,7 +98,7 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexRoofFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexRoofFile(out, opts)
 		if err != nil {
 			return err
 		}

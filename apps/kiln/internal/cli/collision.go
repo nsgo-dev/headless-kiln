@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -307,7 +307,7 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		if err != nil {
 			return fmt.Errorf("encode ragdoll yaml: %w", err)
 		}
-		if err := media.WriteFile(outPath, yamlBytes); err != nil {
+		if err := mediaexr.WriteFile(outPath, yamlBytes); err != nil {
 			return err
 		}
 	}
@@ -320,7 +320,7 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		if err != nil {
 			return err
 		}
-		if err := media.WriteFile(glbOutPath, outGLB); err != nil {
+		if err := mediaexr.WriteFile(glbOutPath, outGLB); err != nil {
 			return err
 		}
 	}
@@ -344,7 +344,7 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		}
 		for _, f := range files {
 			p := filepath.Join(outDir, f.Name)
-			if err := media.WriteFile(p, f.Data); err != nil {
+			if err := mediaexr.WriteFile(p, f.Data); err != nil {
 				return err
 			}
 			rep.ExportFiles = append(rep.ExportFiles, p)
@@ -489,7 +489,7 @@ func runCollisionMode(a *app, inPath, modeStr, outPath string, jsonOut bool) err
 	if err != nil {
 		return err
 	}
-	if err := media.WriteFile(outPath, outGLB); err != nil {
+	if err := mediaexr.WriteFile(outPath, outGLB); err != nil {
 		return err
 	}
 	rep.Collision = &colOut.report

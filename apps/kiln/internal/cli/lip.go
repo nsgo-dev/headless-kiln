@@ -17,7 +17,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -298,7 +298,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, res.GLB); err != nil {
+		if err := mediaexr.WriteFile(out, res.GLB); err != nil {
 			return err
 		}
 
@@ -313,7 +313,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(timelinePath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(timelinePath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(timelinePath, buf.Bytes()); err != nil {
 				return err
 			}
 			doc.TimelineFile = timelinePath
@@ -330,7 +330,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(exportCues), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(exportCues, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(exportCues, buf.Bytes()); err != nil {
 				return err
 			}
 			doc.CuesFile = exportCues

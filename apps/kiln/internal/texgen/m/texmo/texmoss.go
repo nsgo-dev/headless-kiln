@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmossCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmossCommand = &clikit.Command{
 
 type tmssResult struct {
 	clikit.Result
-	media.TexMossReport
+	mediatexnormal2height.TexMossReport
 }
 
 func tmssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,16 +44,16 @@ func tmssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale moss-coverage splatmask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexMossWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMossDim, media.MaxTexMossDim))
-	fs.IntVar(&height, "height", media.DefaultTexMossHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMossDim, media.MaxTexMossDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexMossStyle), "moss surface `style` ("+strings.Join(media.ListTexMossStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexMossMode), "primary output `mode` ("+strings.Join(media.ListTexMossModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexMossScale, fmt.Sprintf("noise and colony spatial `frequency` (%g..%g)", media.MinTexMossScale, media.MaxTexMossScale))
-	fs.Float64Var(&coverage, "coverage", media.DefaultTexMossCoverage, fmt.Sprintf("moss growth `density` over substrate (%g..%g)", media.MinTexMossCoverage, media.MaxTexMossCoverage))
-	fs.StringVar(&mossColor1, "moss-color1", media.DefaultTexMossColor1, "primary sunlit moss `#RRGGBB` hex color")
-	fs.StringVar(&mossColor2, "moss-color2", media.DefaultTexMossColor2, "secondary shaded moss `#RRGGBB` hex color")
-	fs.StringVar(&baseColor, "base-color", media.DefaultTexMossBaseColor, "underlying soil or stone `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMossSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMossWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMossHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim))
+	fs.StringVar(&styleStr, "style", string(mediatexnormal2height.DefaultTexMossStyle), "moss surface `style` ("+strings.Join(mediatexnormal2height.ListTexMossStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMossMode), "primary output `mode` ("+strings.Join(mediatexnormal2height.ListTexMossModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexnormal2height.DefaultTexMossScale, fmt.Sprintf("noise and colony spatial `frequency` (%g..%g)", mediatexnormal2height.MinTexMossScale, mediatexnormal2height.MaxTexMossScale))
+	fs.Float64Var(&coverage, "coverage", mediatexnormal2height.DefaultTexMossCoverage, fmt.Sprintf("moss growth `density` over substrate (%g..%g)", mediatexnormal2height.MinTexMossCoverage, mediatexnormal2height.MaxTexMossCoverage))
+	fs.StringVar(&mossColor1, "moss-color1", mediatexnormal2height.DefaultTexMossColor1, "primary sunlit moss `#RRGGBB` hex color")
+	fs.StringVar(&mossColor2, "moss-color2", mediatexnormal2height.DefaultTexMossColor2, "secondary shaded moss `#RRGGBB` hex color")
+	fs.StringVar(&baseColor, "base-color", mediatexnormal2height.DefaultTexMossBaseColor, "underlying soil or stone `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMossSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -64,28 +64,28 @@ func tmssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmoss requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexMossStyle(styleStr)
+		style, err := mediatexnormal2height.ParseTexMossStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexMossMode(modeStr)
+		mode, err := mediatexnormal2height.ParseTexMossMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tmssCheckIntRange("width", width, media.MinTexMossDim, media.MaxTexMossDim); err != nil {
+		if err := tmssCheckIntRange("width", width, mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim); err != nil {
 			return err
 		}
-		if err := tmssCheckIntRange("height", height, media.MinTexMossDim, media.MaxTexMossDim); err != nil {
+		if err := tmssCheckIntRange("height", height, mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim); err != nil {
 			return err
 		}
-		if err := tmssCheckFloatRange("scale", scale, media.MinTexMossScale, media.MaxTexMossScale); err != nil {
+		if err := tmssCheckFloatRange("scale", scale, mediatexnormal2height.MinTexMossScale, mediatexnormal2height.MaxTexMossScale); err != nil {
 			return err
 		}
-		if err := tmssCheckFloatRange("coverage", coverage, media.MinTexMossCoverage, media.MaxTexMossCoverage); err != nil {
+		if err := tmssCheckFloatRange("coverage", coverage, mediatexnormal2height.MinTexMossCoverage, mediatexnormal2height.MaxTexMossCoverage); err != nil {
 			return err
 		}
 
-		opts := media.TexMossOptions{
+		opts := mediatexnormal2height.TexMossOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -102,7 +102,7 @@ func tmssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexMossFile(out, opts)
+		report, err := mediatexnormal2height.GenerateTexMossFile(out, opts)
 		if err != nil {
 			return err
 		}

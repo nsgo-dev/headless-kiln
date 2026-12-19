@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmedianCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmedianCommand = &clikit.Command{
 
 type tmedResult struct {
 	clikit.Result
-	media.TexMedianReport
+	mediatexnormal2height.TexMedianReport
 }
 
 func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -67,7 +67,7 @@ func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultTexMedianOptions()
+		opts := mediatexnormal2height.DefaultTexMedianOptions()
 		opts.Radius = radius
 		opts.Percentile = percentile
 		opts.Threshold = threshold
@@ -75,7 +75,7 @@ func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Wrap = wrap
 		opts.FilterAlpha = filterAlpha
 
-		report, err := media.TexMedianFile(inPath, outPath, opts)
+		report, err := mediatexnormal2height.TexMedianFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

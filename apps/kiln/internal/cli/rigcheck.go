@@ -10,7 +10,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var rigcheckCommand = &command{
@@ -98,7 +98,7 @@ func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
-			if err := media.WriteFile(out, outBytes); err != nil {
+			if err := mediaexr.WriteFile(out, outBytes); err != nil {
 				return fail(err)
 			}
 			doc.Output = out

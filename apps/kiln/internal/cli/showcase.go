@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -323,7 +323,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 			FullW:   heroW,
 			FullH:   heroH,
 		})
-		media.CompositeOverColor(heroImg, bgCol)
+		mediacore.CompositeOverColor(heroImg, bgCol)
 		rendercore.ApplyLookImage(heroImg, parsedLook)
 
 		// 2. Right Panel 1: Clay + Quad Wireframe.
@@ -344,7 +344,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("clay render: %w", ferr)
 		}
 		clayImg := cloneRGBA(clayRaw)
-		media.CompositeOverColor(clayImg, bgCol)
+		mediacore.CompositeOverColor(clayImg, bgCol)
 		renderlookdev.DrawWireframe(clayImg, in.sc.Built, techCam, renderlookdev.WireframeOptions{
 			Color: showcaseWireColor,
 			Quads: true,
@@ -562,7 +562,7 @@ func composeShowcaseSheet(layout showcaseLayout, hero *image.RGBA, tech [4]*imag
 	blitRGBA(sheet, hero, layout.HeroRect.Min.X, layout.HeroRect.Min.Y)
 	heroScale := max(1, min(layout.HeroRect.Dx()/260, layout.HeroRect.Dy()/180))
 	if heroTitle != "" {
-		media.DrawLabel(sheet, image.Pt(layout.HeroRect.Min.X+6, layout.HeroRect.Min.Y+6), heroTitle, heroScale, showcaseLabelFG, showcaseLabelBG)
+		mediacore.DrawLabel(sheet, image.Pt(layout.HeroRect.Min.X+6, layout.HeroRect.Min.Y+6), heroTitle, heroScale, showcaseLabelFG, showcaseLabelBG)
 	}
 
 	// Blit 2x2 technical panels and stamp labels.
@@ -571,7 +571,7 @@ func composeShowcaseSheet(layout showcaseLayout, hero *image.RGBA, tech [4]*imag
 		r := layout.TechRects[i]
 		blitRGBA(sheet, tech[i], r.Min.X, r.Min.Y)
 		if techLabels[i] != "" {
-			media.DrawLabel(sheet, image.Pt(r.Min.X+4, r.Min.Y+4), techLabels[i], cellScale, showcaseLabelFG, showcaseLabelBG)
+			mediacore.DrawLabel(sheet, image.Pt(r.Min.X+4, r.Min.Y+4), techLabels[i], cellScale, showcaseLabelFG, showcaseLabelBG)
 		}
 	}
 
@@ -583,7 +583,7 @@ func composeShowcaseSheet(layout showcaseLayout, hero *image.RGBA, tech [4]*imag
 	totalTextH := len(layout.SpecLines) * lineH
 	startY := layout.StripRect.Min.Y + max(1, (layout.StripRect.Dy()-totalTextH)/2)
 	for i, line := range layout.SpecLines {
-		media.DrawLabel(sheet, image.Pt(layout.Gap+2, startY+i*lineH), line, layout.SpecScale, showcaseLabelFG, showcaseStripBG)
+		mediacore.DrawLabel(sheet, image.Pt(layout.Gap+2, startY+i*lineH), line, layout.SpecScale, showcaseLabelFG, showcaseStripBG)
 	}
 
 	return sheet

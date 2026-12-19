@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var HeightbakeCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var HeightbakeCommand = &clikit.Command{
 
 type hbakResult struct {
 	clikit.Result
-	media.HeightBakeReport
+	mediatexpack.HeightBakeReport
 }
 
 func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -62,7 +62,7 @@ func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DefaultHeightBakeOptions()
+		opts := mediatexpack.DefaultHeightBakeOptions()
 		opts.Strength = strength
 		opts.DirectX = directX
 		opts.Tile = tile
@@ -70,7 +70,7 @@ func hbakDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.AOStrength = aoStrength
 		opts.CurvatureStrength = curvatureStrength
 
-		report, err := media.BakeHeightMapsFile(args[0], outDir, opts)
+		report, err := mediatexpack.BakeHeightMapsFile(args[0], outDir, opts)
 		if err != nil {
 			return err
 		}

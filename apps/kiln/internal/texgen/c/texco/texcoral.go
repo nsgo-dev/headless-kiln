@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcoralCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcoralCommand = &clikit.Command{
 
 type tcrlResult struct {
 	clikit.Result
-	media.TexCoralReport
+	mediatexdelight.TexCoralReport
 }
 
 func tcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCoralWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCoralDim, media.MaxTexCoralDim))
-	fs.IntVar(&height, "height", media.DefaultTexCoralHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCoralDim, media.MaxTexCoralDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexCoralPreset), "coral biological `preset` ("+strings.Join(media.ListTexCoralPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCoralMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexCoralModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexCoralScale, fmt.Sprintf("overall seamless tiling `scale` (%g..%g)", media.MinTexCoralScale, media.MaxTexCoralScale))
-	fs.Float64Var(&ridgeFreq, "ridge-freq", media.DefaultTexCoralRidgeFreq, fmt.Sprintf("labyrinth ridge and corallite `frequency` multiplier (%g..%g)", media.MinTexCoralRidgeFreq, media.MaxTexCoralRidgeFreq))
-	fs.Float64Var(&poreDepth, "pore-depth", media.DefaultTexCoralPoreDepth, fmt.Sprintf("calcareous pore, septa, and valley recess `depth` (%g..%g)", media.MinTexCoralPoreDepth, media.MaxTexCoralPoreDepth))
-	fs.Float64Var(&wetness, "wetness", media.DefaultTexCoralWetness, fmt.Sprintf("marine moisture sheen `wetness` lowering roughness (%g..%g)", media.MinTexCoralWetness, media.MaxTexCoralWetness))
-	fs.Float64Var(&colorVariation, "color-variation", media.DefaultTexCoralColorVariation, fmt.Sprintf("colony pigment hue and patch `variation` (%g..%g)", media.MinTexCoralColorVariation, media.MaxTexCoralColorVariation))
-	fs.Int64Var(&seed, "seed", media.DefaultTexCoralSeed, "deterministic integer `seed` for coral colony variation")
+	fs.IntVar(&width, "width", mediatexdelight.DefaultTexCoralWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim))
+	fs.IntVar(&height, "height", mediatexdelight.DefaultTexCoralHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCoralPreset), "coral biological `preset` ("+strings.Join(mediatexdelight.ListTexCoralPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexCoralMode), "primary output PBR channel `mode` ("+strings.Join(mediatexdelight.ListTexCoralModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexdelight.DefaultTexCoralScale, fmt.Sprintf("overall seamless tiling `scale` (%g..%g)", mediatexdelight.MinTexCoralScale, mediatexdelight.MaxTexCoralScale))
+	fs.Float64Var(&ridgeFreq, "ridge-freq", mediatexdelight.DefaultTexCoralRidgeFreq, fmt.Sprintf("labyrinth ridge and corallite `frequency` multiplier (%g..%g)", mediatexdelight.MinTexCoralRidgeFreq, mediatexdelight.MaxTexCoralRidgeFreq))
+	fs.Float64Var(&poreDepth, "pore-depth", mediatexdelight.DefaultTexCoralPoreDepth, fmt.Sprintf("calcareous pore, septa, and valley recess `depth` (%g..%g)", mediatexdelight.MinTexCoralPoreDepth, mediatexdelight.MaxTexCoralPoreDepth))
+	fs.Float64Var(&wetness, "wetness", mediatexdelight.DefaultTexCoralWetness, fmt.Sprintf("marine moisture sheen `wetness` lowering roughness (%g..%g)", mediatexdelight.MinTexCoralWetness, mediatexdelight.MaxTexCoralWetness))
+	fs.Float64Var(&colorVariation, "color-variation", mediatexdelight.DefaultTexCoralColorVariation, fmt.Sprintf("colony pigment hue and patch `variation` (%g..%g)", mediatexdelight.MinTexCoralColorVariation, mediatexdelight.MaxTexCoralColorVariation))
+	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexCoralSeed, "deterministic integer `seed` for coral colony variation")
 	fs.StringVar(&out, "o", "", "output coral PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func tcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcoral requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexCoralPreset(presetStr)
+		preset, err := mediatexdelight.ParseTexCoralPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexCoralMode(modeStr)
+		mode, err := mediatexdelight.ParseTexCoralMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tcrlCheckIntRange("width", width, media.MinTexCoralDim, media.MaxTexCoralDim); err != nil {
+		if err := tcrlCheckIntRange("width", width, mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim); err != nil {
 			return err
 		}
-		if err := tcrlCheckIntRange("height", height, media.MinTexCoralDim, media.MaxTexCoralDim); err != nil {
+		if err := tcrlCheckIntRange("height", height, mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim); err != nil {
 			return err
 		}
-		if err := tcrlCheckFloatRange("scale", scale, media.MinTexCoralScale, media.MaxTexCoralScale); err != nil {
+		if err := tcrlCheckFloatRange("scale", scale, mediatexdelight.MinTexCoralScale, mediatexdelight.MaxTexCoralScale); err != nil {
 			return err
 		}
-		if err := tcrlCheckFloatRange("ridge-freq", ridgeFreq, media.MinTexCoralRidgeFreq, media.MaxTexCoralRidgeFreq); err != nil {
+		if err := tcrlCheckFloatRange("ridge-freq", ridgeFreq, mediatexdelight.MinTexCoralRidgeFreq, mediatexdelight.MaxTexCoralRidgeFreq); err != nil {
 			return err
 		}
-		if err := tcrlCheckFloatRange("pore-depth", poreDepth, media.MinTexCoralPoreDepth, media.MaxTexCoralPoreDepth); err != nil {
+		if err := tcrlCheckFloatRange("pore-depth", poreDepth, mediatexdelight.MinTexCoralPoreDepth, mediatexdelight.MaxTexCoralPoreDepth); err != nil {
 			return err
 		}
-		if err := tcrlCheckFloatRange("wetness", wetness, media.MinTexCoralWetness, media.MaxTexCoralWetness); err != nil {
+		if err := tcrlCheckFloatRange("wetness", wetness, mediatexdelight.MinTexCoralWetness, mediatexdelight.MaxTexCoralWetness); err != nil {
 			return err
 		}
-		if err := tcrlCheckFloatRange("color-variation", colorVariation, media.MinTexCoralColorVariation, media.MaxTexCoralColorVariation); err != nil {
+		if err := tcrlCheckFloatRange("color-variation", colorVariation, mediatexdelight.MinTexCoralColorVariation, mediatexdelight.MaxTexCoralColorVariation); err != nil {
 			return err
 		}
 
-		opts := media.TexCoralOptions{
+		opts := mediatexdelight.TexCoralOptions{
 			Width:          width,
 			Height:         height,
 			Preset:         preset,
@@ -113,7 +113,7 @@ func tcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:          outAO,
 		}
 
-		report, err := media.GenerateCoralFile(out, opts)
+		report, err := mediatexdelight.GenerateCoralFile(out, opts)
 		if err != nil {
 			return err
 		}

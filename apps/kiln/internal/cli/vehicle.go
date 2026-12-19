@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -118,7 +118,7 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 					return err
 				}
 				filePath := filepath.Join(outDir, strings.ReplaceAll(vt, "-", "_")+".glb")
-				if err := media.WriteFile(filePath, glbBytes); err != nil {
+				if err := mediaexr.WriteFile(filePath, glbBytes); err != nil {
 					return err
 				}
 				if firstScale == 0 {
@@ -185,7 +185,7 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 

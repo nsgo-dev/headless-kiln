@@ -10,8 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func ppAppendBox(m *render3d.Mesh, lo, hi [3]float32) {
@@ -129,10 +128,10 @@ func TestPivotPainterHierarchyPivotsAndAxes(t *testing.T) {
 
 	// The textures survive a half-float EXR round trip with the parent index intact.
 	var buf bytes.Buffer
-	if err := media.EncodeEXR(&buf, pp.PivotPos); err != nil {
+	if err := mediaexr.EncodeEXR(&buf, pp.PivotPos); err != nil {
 		t.Fatal(err)
 	}
-	img, err := media.DecodeEXR(&buf)
+	img, err := mediaexr.DecodeEXR(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}

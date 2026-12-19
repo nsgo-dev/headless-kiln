@@ -19,7 +19,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/impostorshader"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -43,27 +44,27 @@ var billboardCommand = &command{
 
 type billboardResult struct {
 	result
-	Input       string                    `json:"input"`
-	Mode        string                    `json:"mode"`
-	OutDir      string                    `json:"outDir,omitempty"`
-	Albedo      string                    `json:"albedo,omitempty"`
-	Normal      string                    `json:"normal,omitempty"`
-	Depth       string                    `json:"depth,omitempty"`
-	Manifest    string                    `json:"manifest,omitempty"`
-	Shaders     []string                  `json:"shaders,omitempty"`
-	Mesh        string                    `json:"mesh,omitempty"`
-	Grid        int                       `json:"grid,omitempty"`
-	Hemisphere  bool                      `json:"hemisphere,omitempty"`
-	NormalSpace string                    `json:"normalSpace,omitempty"`
-	AtlasWidth  int                       `json:"atlasWidth"`
-	AtlasHeight int                       `json:"atlasHeight"`
-	CellWidth   int                       `json:"cellWidth"`
-	CellHeight  int                       `json:"cellHeight"`
-	Views       int                       `json:"views"`
-	Sphere      *media.ImpostorSphere     `json:"boundingSphere,omitempty"`
-	MeshStats   *scene.BillboardMeshStats `json:"meshStats,omitempty"`
-	Bytes       int                       `json:"bytes,omitempty"`
-	PixelSHA256 string                    `json:"pixelSha256,omitempty"`
+	Input       string                          `json:"input"`
+	Mode        string                          `json:"mode"`
+	OutDir      string                          `json:"outDir,omitempty"`
+	Albedo      string                          `json:"albedo,omitempty"`
+	Normal      string                          `json:"normal,omitempty"`
+	Depth       string                          `json:"depth,omitempty"`
+	Manifest    string                          `json:"manifest,omitempty"`
+	Shaders     []string                        `json:"shaders,omitempty"`
+	Mesh        string                          `json:"mesh,omitempty"`
+	Grid        int                             `json:"grid,omitempty"`
+	Hemisphere  bool                            `json:"hemisphere,omitempty"`
+	NormalSpace string                          `json:"normalSpace,omitempty"`
+	AtlasWidth  int                             `json:"atlasWidth"`
+	AtlasHeight int                             `json:"atlasHeight"`
+	CellWidth   int                             `json:"cellWidth"`
+	CellHeight  int                             `json:"cellHeight"`
+	Views       int                             `json:"views"`
+	Sphere      *mediatexdelight.ImpostorSphere `json:"boundingSphere,omitempty"`
+	MeshStats   *scene.BillboardMeshStats       `json:"meshStats,omitempty"`
+	Bytes       int                             `json:"bytes,omitempty"`
+	PixelSHA256 string                          `json:"pixelSha256,omitempty"`
 	deviceDoc
 	GOARCH string `json:"goarch"`
 	MS     int64  `json:"ms"`
@@ -100,11 +101,11 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mode, "mode", billboardModeOctahedral, "far-LOD bake `mode`: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris) or quad (1 card = 2 tris)")
 	fs.StringVar(&out, "o", "", "output `directory` for -mode octahedral (default out/<name>-impostor) or output `.glb` file for -mode cross|tri|quad (default out/<name>-billboard.glb)")
 	fs.StringVar(&meshOut, "mesh", "", "optional single-quad impostor card `.glb` file to write in -mode octahedral, sized to the bounding sphere")
-	fs.IntVar(&grid, "grid", media.ImpostorDefaultGrid, fmt.Sprintf("octahedral grid resolution `N` (%d-%d, produces NxN views) for -mode octahedral", media.ImpostorMinGrid, media.ImpostorMaxGrid))
+	fs.IntVar(&grid, "grid", mediatexdelight.ImpostorDefaultGrid, fmt.Sprintf("octahedral grid resolution `N` (%d-%d, produces NxN views) for -mode octahedral", mediatexdelight.ImpostorMinGrid, mediatexdelight.ImpostorMaxGrid))
 	fs.BoolVar(&hemi, "hemi", true, "bake upper-hemisphere octahedral directions (ground-based props/trees); set -hemi=false for full-sphere assets")
-	fs.IntVar(&atlasSize, "atlas-size", media.ImpostorDefaultAtlasSize, fmt.Sprintf("target atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
+	fs.IntVar(&atlasSize, "atlas-size", mediatexdelight.ImpostorDefaultAtlasSize, fmt.Sprintf("target atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
 	fs.BoolVar(&normals, "normals", true, "bake a pixel-aligned normal atlas (normal.png in octahedral mode, or <stem>_normal.png + embedded NormalTexture in cross-card modes)")
-	fs.StringVar(&normalSpace, "normal-space", media.ImpostorNormalSpaceTangent, "normal atlas coordinate `space` for -mode octahedral: tangent (camera/tangent space) or world (world space)")
+	fs.StringVar(&normalSpace, "normal-space", mediatexdelight.ImpostorNormalSpaceTangent, "normal atlas coordinate `space` for -mode octahedral: tangent (camera/tangent space) or world (world space)")
 	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime impostor shader `targets` to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader)")
 	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
 	fs.BoolVar(&depth, "depth", true, "bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral")
@@ -133,8 +134,8 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			return usagef("-mode must be octahedral, cross, tri or quad, got %q", mode)
 		}
-		if atlasSize < media.ImpostorMinAtlasSize || atlasSize > media.ImpostorMaxAtlasSize {
-			return usagef("-atlas-size must be between %d and %d, got %d", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize, atlasSize)
+		if atlasSize < mediatexdelight.ImpostorMinAtlasSize || atlasSize > mediatexdelight.ImpostorMaxAtlasSize {
+			return usagef("-atlas-size must be between %d and %d, got %d", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize, atlasSize)
 		}
 		if ss < 1 || ss > maxSS {
 			return usagef("-ss must be between 1 and %d, got %d", maxSS, ss)
@@ -146,7 +147,7 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-alpha-cutoff must be between 0 and 1, got %v", alphaCutoff)
 		}
 		normalSpace = strings.ToLower(strings.TrimSpace(normalSpace))
-		if normalSpace != media.ImpostorNormalSpaceTangent && normalSpace != media.ImpostorNormalSpaceWorld {
+		if normalSpace != mediatexdelight.ImpostorNormalSpaceTangent && normalSpace != mediatexdelight.ImpostorNormalSpaceWorld {
 			return usagef("-normal-space must be tangent or world, got %q", normalSpace)
 		}
 		preset, err := scene.ParseStudioPreset(studioPreset)
@@ -183,8 +184,8 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if mode == billboardModeOctahedral {
-			if grid < media.ImpostorMinGrid || grid > media.ImpostorMaxGrid {
-				return usagef("-grid must be between %d and %d, got %d", media.ImpostorMinGrid, media.ImpostorMaxGrid, grid)
+			if grid < mediatexdelight.ImpostorMinGrid || grid > mediatexdelight.ImpostorMaxGrid {
+				return usagef("-grid must be between %d and %d, got %d", mediatexdelight.ImpostorMinGrid, mediatexdelight.ImpostorMaxGrid, grid)
 			}
 			if atlasSize/grid < 4 {
 				return usagef("-atlas-size %d is too small for -grid %d (need at least %d)", atlasSize, grid, grid*4)
@@ -303,7 +304,7 @@ func (a *app) runOctahedralImpostor(
 	if err != nil {
 		return err
 	}
-	cells, err := media.OctahedralGrid(grid, hemi)
+	cells, err := mediatexdelight.OctahedralGrid(grid, hemi)
 	if err != nil {
 		return err
 	}
@@ -369,18 +370,18 @@ func (a *app) runOctahedralImpostor(
 		}
 	}
 
-	albedoAtlas, err := media.PackAtlasGrid(albedoCells, grid, grid)
+	albedoAtlas, err := mediatexdelight.PackAtlasGrid(albedoCells, grid, grid)
 	if err != nil {
 		return err
 	}
 	var normalAtlas, depthAtlas *image.RGBA
 	if wantNormals {
-		if normalAtlas, err = media.PackAtlasGrid(normalCells, grid, grid); err != nil {
+		if normalAtlas, err = mediatexdelight.PackAtlasGrid(normalCells, grid, grid); err != nil {
 			return err
 		}
 	}
 	if wantDepth {
-		if depthAtlas, err = media.PackAtlasGrid(depthCells, grid, grid); err != nil {
+		if depthAtlas, err = mediatexdelight.PackAtlasGrid(depthCells, grid, grid); err != nil {
 			return err
 		}
 	}
@@ -389,19 +390,19 @@ func (a *app) runOctahedralImpostor(
 		return err
 	}
 	albedoPath := filepath.Join(outDir, "albedo.png")
-	if err := media.WritePNG(albedoPath, albedoAtlas); err != nil {
+	if err := mediaexr.WritePNG(albedoPath, albedoAtlas); err != nil {
 		return err
 	}
 	var normalPath, depthPath string
 	if normalAtlas != nil {
 		normalPath = filepath.Join(outDir, "normal.png")
-		if err := media.WritePNG(normalPath, normalAtlas); err != nil {
+		if err := mediaexr.WritePNG(normalPath, normalAtlas); err != nil {
 			return err
 		}
 	}
 	if depthAtlas != nil {
 		depthPath = filepath.Join(outDir, "depth.png")
-		if err := media.WritePNG(depthPath, depthAtlas); err != nil {
+		if err := mediaexr.WritePNG(depthPath, depthAtlas); err != nil {
 			return err
 		}
 	}
@@ -418,7 +419,7 @@ func (a *app) runOctahedralImpostor(
 			AlphaCutoff: alphaCutoff,
 			Unlit:       unlit,
 		}
-		if normalAtlas != nil && normalSpace == media.ImpostorNormalSpaceTangent {
+		if normalAtlas != nil && normalSpace == mediatexdelight.ImpostorNormalSpaceTangent {
 			meshSpec.Normal = normalAtlas
 			meshSpec.NormalName = "normal.png"
 		}
@@ -433,7 +434,7 @@ func (a *app) runOctahedralImpostor(
 		if err := os.MkdirAll(filepath.Dir(meshOut), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(meshOut, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(meshOut, glbBytes); err != nil {
 			return err
 		}
 		doc.Mesh = meshOut
@@ -443,12 +444,12 @@ func (a *app) runOctahedralImpostor(
 
 	atlasW, atlasH := albedoAtlas.Bounds().Dx(), albedoAtlas.Bounds().Dy()
 	invGrid := 1.0 / float64(grid)
-	sphere := media.ImpostorSphere{
+	sphere := mediatexdelight.ImpostorSphere{
 		Center: [3]float64{billboardRound6(float64(center.X)), billboardRound6(float64(center.Y)), billboardRound6(float64(center.Z))},
 		Radius: billboardRound6(float64(radius)),
 	}
 	pixelHash := renderanime.PixelHash(albedoAtlas)
-	manifest := media.ImpostorManifest{
+	manifest := mediatexdelight.ImpostorManifest{
 		Version:        1,
 		Mode:           billboardModeOctahedral,
 		Grid:           grid,
@@ -460,7 +461,7 @@ func (a *app) runOctahedralImpostor(
 		UVCellSize:     [2]float64{billboardRound6(invGrid), billboardRound6(invGrid)},
 		BoundingSphere: sphere,
 		Albedo:         "albedo.png",
-		ShaderParams: media.ImpostorShaderParams{
+		ShaderParams: mediatexdelight.ImpostorShaderParams{
 			GridSize:     grid,
 			InvGridSize:  billboardRound6(invGrid),
 			Hemisphere:   hemi,
@@ -486,7 +487,7 @@ func (a *app) runOctahedralImpostor(
 	}
 
 	manifestPath := filepath.Join(outDir, "impostor.json")
-	if err := media.WriteImpostorManifest(manifestPath, manifest); err != nil {
+	if err := mediatexdelight.WriteImpostorManifest(manifestPath, manifest); err != nil {
 		return err
 	}
 	if len(shaderTargets) > 0 {
@@ -564,7 +565,7 @@ func writeImpostorShaders(dir string, targets []string, p impostorshader.Params)
 		}
 		for _, f := range files {
 			path := filepath.Join(dir, f.Name)
-			if err := media.WriteFile(path, f.Data); err != nil {
+			if err := mediaexr.WriteFile(path, f.Data); err != nil {
 				return nil, err
 			}
 			paths = append(paths, path)
@@ -699,17 +700,17 @@ func (a *app) bakeCrossCard(
 		albedoViews[i] = albedo
 
 		if wantNormals {
-			nImg, _ := renderBillboardCompanions(built, cam, albedo, center, radius, cellW, cellH, true, media.ImpostorNormalSpaceTangent, false)
+			nImg, _ := renderBillboardCompanions(built, cam, albedo, center, radius, cellW, cellH, true, mediatexdelight.ImpostorNormalSpaceTangent, false)
 			normalViews[i] = nImg
 		}
 	}
 
 	k := &crossCard{Mode: mode, Center: center, Width: cardW, Height: cardH, CellW: cellW, CellH: cellH, Views: nViews}
-	if k.Albedo, k.UVRects, err = media.PackBillboardStrip(albedoViews); err != nil {
+	if k.Albedo, k.UVRects, err = mediatexdelight.PackBillboardStrip(albedoViews); err != nil {
 		return nil, err
 	}
 	if wantNormals {
-		if k.Normal, _, err = media.PackBillboardStrip(normalViews); err != nil {
+		if k.Normal, _, err = mediatexdelight.PackBillboardStrip(normalViews); err != nil {
 			return nil, err
 		}
 	}
@@ -739,13 +740,13 @@ func (a *app) runCrossCardBillboard(
 	}
 	baseStem := strings.TrimSuffix(outGLB, filepath.Ext(outGLB))
 	albedoPath := baseStem + "_albedo.png"
-	if err := media.WritePNG(albedoPath, card.Albedo); err != nil {
+	if err := mediaexr.WritePNG(albedoPath, card.Albedo); err != nil {
 		return err
 	}
 	var normalPath string
 	if card.Normal != nil {
 		normalPath = baseStem + "_normal.png"
-		if err := media.WritePNG(normalPath, card.Normal); err != nil {
+		if err := mediaexr.WritePNG(normalPath, card.Normal); err != nil {
 			return err
 		}
 	}
@@ -758,14 +759,14 @@ func (a *app) runCrossCardBillboard(
 	if err != nil {
 		return err
 	}
-	if err := media.WriteFile(outGLB, glbBytes); err != nil {
+	if err := mediaexr.WriteFile(outGLB, glbBytes); err != nil {
 		return err
 	}
 
 	doc.Albedo = albedoPath
 	doc.Normal = normalPath
 	if normalPath != "" {
-		doc.NormalSpace = media.ImpostorNormalSpaceTangent
+		doc.NormalSpace = mediatexdelight.ImpostorNormalSpaceTangent
 	}
 	doc.Mesh = outGLB
 	doc.MeshStats = &stats
@@ -856,7 +857,7 @@ func renderBillboardCompanions(
 				if hit {
 					wn := gb.Normal[hi]
 					var enc math3d.Vec3
-					if normalSpace == media.ImpostorNormalSpaceWorld {
+					if normalSpace == mediatexdelight.ImpostorNormalSpaceWorld {
 						enc = wn
 					} else {
 						enc = math3d.Vec3{X: wn.Dot(right), Y: wn.Dot(up), Z: wn.Dot(negFwd)}

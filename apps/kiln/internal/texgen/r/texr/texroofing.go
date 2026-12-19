@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexroofingCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexroofingCommand = &clikit.Command{
 
 type trfgResult struct {
 	clikit.Result
-	media.TexRoofingReport
+	mediatexsandstone.TexRoofingReport
 }
 
 func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,18 +42,18 @@ func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexRoofingWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexRoofingDim, media.MaxTexRoofingDim))
-	fs.IntVar(&height, "height", media.DefaultTexRoofingHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexRoofingDim, media.MaxTexRoofingDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexRoofingStyle), "roofing tile `style` ("+strings.Join(media.ListTexRoofingStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexRoofingMode), "primary output `mode` ("+strings.Join(media.ListTexRoofingModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexRoofingRows, fmt.Sprintf("tile or shingle `rows` across Y (%d..%d)", media.MinTexRoofingRows, media.MaxTexRoofingRows))
-	fs.IntVar(&cols, "cols", media.DefaultTexRoofingCols, fmt.Sprintf("tile or shingle `columns` across X (%d..%d)", media.MinTexRoofingCols, media.MaxTexRoofingCols))
-	fs.Float64Var(&moss, "moss", media.DefaultTexRoofingMoss, fmt.Sprintf("moss and lichen overlap weathering `amount` (%g..%g)", media.MinTexRoofingMoss, media.MaxTexRoofingMoss))
-	fs.Float64Var(&wear, "wear", media.DefaultTexRoofingWear, fmt.Sprintf("surface chipping and weathering `variation` (%g..%g)", media.MinTexRoofingWear, media.MaxTexRoofingWear))
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRoofingWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRoofingHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim))
+	fs.StringVar(&styleStr, "style", string(mediatexsandstone.DefaultTexRoofingStyle), "roofing tile `style` ("+strings.Join(mediatexsandstone.ListTexRoofingStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRoofingMode), "primary output `mode` ("+strings.Join(mediatexsandstone.ListTexRoofingModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediatexsandstone.DefaultTexRoofingRows, fmt.Sprintf("tile or shingle `rows` across Y (%d..%d)", mediatexsandstone.MinTexRoofingRows, mediatexsandstone.MaxTexRoofingRows))
+	fs.IntVar(&cols, "cols", mediatexsandstone.DefaultTexRoofingCols, fmt.Sprintf("tile or shingle `columns` across X (%d..%d)", mediatexsandstone.MinTexRoofingCols, mediatexsandstone.MaxTexRoofingCols))
+	fs.Float64Var(&moss, "moss", mediatexsandstone.DefaultTexRoofingMoss, fmt.Sprintf("moss and lichen overlap weathering `amount` (%g..%g)", mediatexsandstone.MinTexRoofingMoss, mediatexsandstone.MaxTexRoofingMoss))
+	fs.Float64Var(&wear, "wear", mediatexsandstone.DefaultTexRoofingWear, fmt.Sprintf("surface chipping and weathering `variation` (%g..%g)", mediatexsandstone.MinTexRoofingWear, mediatexsandstone.MaxTexRoofingWear))
 	fs.StringVar(&color1, "color1", "", "primary tile `#RRGGBB` hex color (defaults to style palette)")
 	fs.StringVar(&color2, "color2", "", "secondary tile `#RRGGBB` hex color (defaults to style palette)")
-	fs.StringVar(&mossColor, "moss-color", media.DefaultTexRoofingMossColor, "moss and lichen `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexRoofingSeed, "deterministic integer `seed`")
+	fs.StringVar(&mossColor, "moss-color", mediatexsandstone.DefaultTexRoofingMossColor, "moss and lichen `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRoofingSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output primary roofing texture PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional grayscale roughness PNG `file`")
@@ -68,34 +68,34 @@ func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texroofing requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexRoofingStyle(styleStr)
+		style, err := mediatexsandstone.ParseTexRoofingStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexRoofingMode(modeStr)
+		mode, err := mediatexsandstone.ParseTexRoofingMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := trfgCheckIntRange("width", width, media.MinTexRoofingDim, media.MaxTexRoofingDim); err != nil {
+		if err := trfgCheckIntRange("width", width, mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim); err != nil {
 			return err
 		}
-		if err := trfgCheckIntRange("height", height, media.MinTexRoofingDim, media.MaxTexRoofingDim); err != nil {
+		if err := trfgCheckIntRange("height", height, mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim); err != nil {
 			return err
 		}
-		if err := trfgCheckIntRange("rows", rows, media.MinTexRoofingRows, media.MaxTexRoofingRows); err != nil {
+		if err := trfgCheckIntRange("rows", rows, mediatexsandstone.MinTexRoofingRows, mediatexsandstone.MaxTexRoofingRows); err != nil {
 			return err
 		}
-		if err := trfgCheckIntRange("cols", cols, media.MinTexRoofingCols, media.MaxTexRoofingCols); err != nil {
+		if err := trfgCheckIntRange("cols", cols, mediatexsandstone.MinTexRoofingCols, mediatexsandstone.MaxTexRoofingCols); err != nil {
 			return err
 		}
-		if err := trfgCheckFloatRange("moss", moss, media.MinTexRoofingMoss, media.MaxTexRoofingMoss); err != nil {
+		if err := trfgCheckFloatRange("moss", moss, mediatexsandstone.MinTexRoofingMoss, mediatexsandstone.MaxTexRoofingMoss); err != nil {
 			return err
 		}
-		if err := trfgCheckFloatRange("wear", wear, media.MinTexRoofingWear, media.MaxTexRoofingWear); err != nil {
+		if err := trfgCheckFloatRange("wear", wear, mediatexsandstone.MinTexRoofingWear, mediatexsandstone.MaxTexRoofingWear); err != nil {
 			return err
 		}
 
-		opts := media.TexRoofingOptions{
+		opts := mediatexsandstone.TexRoofingOptions{
 			Width:     width,
 			Height:    height,
 			Style:     style,
@@ -109,14 +109,14 @@ func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MossColor: mossColor,
 			Seed:      seed,
 		}
-		outputs := media.TexRoofingOutputs{
+		outputs := mediatexsandstone.TexRoofingOutputs{
 			Primary:   out,
 			Height:    outHeight,
 			Roughness: outRoughness,
 			Mask:      outMask,
 		}
 
-		report, err := media.GenerateTexRoofingFiles(outputs, opts)
+		report, err := mediatexsandstone.GenerateTexRoofingFiles(outputs, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid hex color") {
 				return clikit.Usagef("%v", err)

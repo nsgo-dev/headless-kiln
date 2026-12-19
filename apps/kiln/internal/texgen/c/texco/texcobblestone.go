@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcobblestoneCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexcobblestoneCommand = &clikit.Command{
 
 type tcblsResult struct {
 	clikit.Result
-	media.TexCobblestoneReport
+	mediaexr.TexCobblestoneReport
 }
 
 func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,19 +44,19 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCobblestoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCobblestoneDim, media.MaxTexCobblestoneDim))
-	fs.IntVar(&height, "height", media.DefaultTexCobblestoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCobblestoneDim, media.MaxTexCobblestoneDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexCobblestonePattern), "paving `pattern` ("+strings.Join(media.ListTexCobblestonePatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexCobblestoneMode), "primary output `mode` ("+strings.Join(media.ListTexCobblestoneModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexCobblestoneScale, fmt.Sprintf("tile cell grid `count` for seamless tiling (%d..%d)", media.MinTexCobblestoneScale, media.MaxTexCobblestoneScale))
-	fs.Float64Var(&jitter, "jitter", media.DefaultTexCobblestoneJitter, fmt.Sprintf("Voronoi and stone irregularity `amount` (%g..%g)", media.MinTexCobblestoneJitter, media.MaxTexCobblestoneJitter))
-	fs.Float64Var(&gap, "gap", media.DefaultTexCobblestoneGap, fmt.Sprintf("mortar joint `width` (%g..%g)", media.MinTexCobblestoneGap, media.MaxTexCobblestoneGap))
-	fs.Float64Var(&roundness, "roundness", media.DefaultTexCobblestoneRoundness, fmt.Sprintf("stone crown dome and bevel `rounding` (%g..%g)", media.MinTexCobblestoneRoundness, media.MaxTexCobblestoneRoundness))
-	fs.Float64Var(&moss, "moss", media.DefaultTexCobblestoneMoss, fmt.Sprintf("green `moss` growth inside mortar crevices (%g..%g)", media.MinTexCobblestoneMoss, media.MaxTexCobblestoneMoss))
-	fs.StringVar(&color1, "color1", media.DefaultTexCobblestoneColor1, "primary stone `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexCobblestoneColor2, "secondary stone `#RRGGBB` hex color")
-	fs.StringVar(&mortarColor, "mortar-color", media.DefaultTexCobblestoneMortarColor, "recessed mortar `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCobblestoneSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCobblestoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCobblestoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim))
+	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCobblestonePattern), "paving `pattern` ("+strings.Join(mediaexr.ListTexCobblestonePatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCobblestoneMode), "primary output `mode` ("+strings.Join(mediaexr.ListTexCobblestoneModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCobblestoneScale, fmt.Sprintf("tile cell grid `count` for seamless tiling (%d..%d)", mediaexr.MinTexCobblestoneScale, mediaexr.MaxTexCobblestoneScale))
+	fs.Float64Var(&jitter, "jitter", mediaexr.DefaultTexCobblestoneJitter, fmt.Sprintf("Voronoi and stone irregularity `amount` (%g..%g)", mediaexr.MinTexCobblestoneJitter, mediaexr.MaxTexCobblestoneJitter))
+	fs.Float64Var(&gap, "gap", mediaexr.DefaultTexCobblestoneGap, fmt.Sprintf("mortar joint `width` (%g..%g)", mediaexr.MinTexCobblestoneGap, mediaexr.MaxTexCobblestoneGap))
+	fs.Float64Var(&roundness, "roundness", mediaexr.DefaultTexCobblestoneRoundness, fmt.Sprintf("stone crown dome and bevel `rounding` (%g..%g)", mediaexr.MinTexCobblestoneRoundness, mediaexr.MaxTexCobblestoneRoundness))
+	fs.Float64Var(&moss, "moss", mediaexr.DefaultTexCobblestoneMoss, fmt.Sprintf("green `moss` growth inside mortar crevices (%g..%g)", mediaexr.MinTexCobblestoneMoss, mediaexr.MaxTexCobblestoneMoss))
+	fs.StringVar(&color1, "color1", mediaexr.DefaultTexCobblestoneColor1, "primary stone `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediaexr.DefaultTexCobblestoneColor2, "secondary stone `#RRGGBB` hex color")
+	fs.StringVar(&mortarColor, "mortar-color", mediaexr.DefaultTexCobblestoneMortarColor, "recessed mortar `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCobblestoneSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output texture PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
@@ -71,33 +71,33 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcobblestone requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexCobblestonePattern(patternStr)
+		pattern, err := mediaexr.ParseTexCobblestonePattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexCobblestoneMode(modeStr)
+		mode, err := mediaexr.ParseTexCobblestoneMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tcblsCheckIntRange("width", width, media.MinTexCobblestoneDim, media.MaxTexCobblestoneDim); err != nil {
+		if err := tcblsCheckIntRange("width", width, mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim); err != nil {
 			return err
 		}
-		if err := tcblsCheckIntRange("height", height, media.MinTexCobblestoneDim, media.MaxTexCobblestoneDim); err != nil {
+		if err := tcblsCheckIntRange("height", height, mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim); err != nil {
 			return err
 		}
-		if err := tcblsCheckIntRange("scale", scale, media.MinTexCobblestoneScale, media.MaxTexCobblestoneScale); err != nil {
+		if err := tcblsCheckIntRange("scale", scale, mediaexr.MinTexCobblestoneScale, mediaexr.MaxTexCobblestoneScale); err != nil {
 			return err
 		}
-		if err := tcblsCheckFloatRange("jitter", jitter, media.MinTexCobblestoneJitter, media.MaxTexCobblestoneJitter); err != nil {
+		if err := tcblsCheckFloatRange("jitter", jitter, mediaexr.MinTexCobblestoneJitter, mediaexr.MaxTexCobblestoneJitter); err != nil {
 			return err
 		}
-		if err := tcblsCheckFloatRange("gap", gap, media.MinTexCobblestoneGap, media.MaxTexCobblestoneGap); err != nil {
+		if err := tcblsCheckFloatRange("gap", gap, mediaexr.MinTexCobblestoneGap, mediaexr.MaxTexCobblestoneGap); err != nil {
 			return err
 		}
-		if err := tcblsCheckFloatRange("roundness", roundness, media.MinTexCobblestoneRoundness, media.MaxTexCobblestoneRoundness); err != nil {
+		if err := tcblsCheckFloatRange("roundness", roundness, mediaexr.MinTexCobblestoneRoundness, mediaexr.MaxTexCobblestoneRoundness); err != nil {
 			return err
 		}
-		if err := tcblsCheckFloatRange("moss", moss, media.MinTexCobblestoneMoss, media.MaxTexCobblestoneMoss); err != nil {
+		if err := tcblsCheckFloatRange("moss", moss, mediaexr.MinTexCobblestoneMoss, mediaexr.MaxTexCobblestoneMoss); err != nil {
 			return err
 		}
 		if err := tcblsCheckHexColor("color1", color1); err != nil {
@@ -110,7 +110,7 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexCobblestoneOptions{
+		opts := mediaexr.TexCobblestoneOptions{
 			Width:        width,
 			Height:       height,
 			Pattern:      pattern,
@@ -129,7 +129,7 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexCobblestoneFile(out, opts)
+		report, err := mediaexr.GenerateTexCobblestoneFile(out, opts)
 		if err != nil {
 			return err
 		}

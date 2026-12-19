@@ -14,8 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 const (
@@ -123,9 +122,9 @@ type VATBakeResult struct {
 	PositionImage image.Image
 	NormalImage   image.Image
 	RotationImage image.Image
-	PositionEXR   *media.LinearImage
-	NormalEXR     *media.LinearImage
-	RotationEXR   *media.LinearImage
+	PositionEXR   *mediaexr.LinearImage
+	NormalEXR     *mediaexr.LinearImage
+	RotationEXR   *mediaexr.LinearImage
 	StaticMeshGLB []byte
 }
 

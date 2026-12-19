@@ -1,11 +1,10 @@
 package spritesheet
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // AtlasPath is the atlas JSON written beside the sheet at png.
@@ -28,21 +27,21 @@ func (r *Result) Write(png, format string) (atlas, sidecar string, err error) {
 	if err := os.MkdirAll(filepath.Dir(png), 0o755); err != nil {
 		return "", "", err
 	}
-	if err := media.WritePNG(png, r.Sheet); err != nil {
+	if err := mediaexr.WritePNG(png, r.Sheet); err != nil {
 		return "", "", err
 	}
 	if r.NormalSheet != nil {
-		if err := media.WritePNG(NormalAtlasPath(png), r.NormalSheet); err != nil {
+		if err := mediaexr.WritePNG(NormalAtlasPath(png), r.NormalSheet); err != nil {
 			return "", "", err
 		}
 	}
 	if r.DepthSheet != nil {
-		if err := media.WritePNG(DepthAtlasPath(png), r.DepthSheet); err != nil {
+		if err := mediaexr.WritePNG(DepthAtlasPath(png), r.DepthSheet); err != nil {
 			return "", "", err
 		}
 	}
 	if r.MotionSheet != nil {
-		if err := media.WritePNG(MotionAtlasPath(png), r.MotionSheet); err != nil {
+		if err := mediaexr.WritePNG(MotionAtlasPath(png), r.MotionSheet); err != nil {
 			return "", "", err
 		}
 	}
@@ -54,7 +53,7 @@ func (r *Result) Write(png, format string) (atlas, sidecar string, err error) {
 		return "", "", err
 	}
 	atlas = AtlasPath(png)
-	if err := media.WriteFile(atlas, append(data, '\n')); err != nil {
+	if err := mediaexr.WriteFile(atlas, append(data, '\n')); err != nil {
 		return "", "", err
 	}
 	return atlas, sidecar, nil

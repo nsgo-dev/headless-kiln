@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var damageCommand = &command{
@@ -59,7 +60,7 @@ func defineDamage(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&dent, "dent", "auto", "dent depth on the last stage: auto (1.2% of the bounds' diagonal) or `metres` (0 for none)")
 	fs.Float64Var(&dentFreq, "dent-freq", 0, "spatial `frequency` of the dent noise (default 3 over the bounds' diagonal)")
 	fs.IntVar(&decals, "decals", author.DefaultDamageDecals, fmt.Sprintf("scorch and crack decals on the last stage `N` in [0, %d]; earlier stages carry a share", author.MaxDamageDecals))
-	fs.StringVar(&decalStyles, "decal-styles", strings.Join(author.DefaultDamageDecalStyles, ","), "texdamage `styles` the decals cycle through: "+strings.Join(media.ListTexDamageStyles(), ", "))
+	fs.StringVar(&decalStyles, "decal-styles", strings.Join(author.DefaultDamageDecalStyles, ","), "texdamage `styles` the decals cycle through: "+strings.Join(mediatexdelight.ListTexDamageStyles(), ", "))
 	fs.StringVar(&decalSize, "decal-size", "auto", "decal width: auto (25% of the bounds' diagonal) or `metres`")
 	fs.IntVar(&texSize, "tex-size", author.DefaultDamageTexSize, fmt.Sprintf("stamped base color texture `size` in [%d, %d]", author.MinDecalStampTexSize, author.MaxDecalStampTexSize))
 	fs.IntVar(&chunks, "chunks", author.DefaultDamageChunks, "Voronoi cells `N` of the partial fracture")
@@ -157,13 +158,13 @@ func defineDamage(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, f := range append(append([]author.DamageFile{}, res.Models...), res.Exports...) {
 			p := filepath.Join(outDir, f.Name)
-			if err := media.WriteFile(p, f.Data); err != nil {
+			if err := mediaexr.WriteFile(p, f.Data); err != nil {
 				return err
 			}
 			doc.Files = append(doc.Files, p)
 		}
 		doc.ManifestFile = filepath.Join(outDir, "damage.json")
-		if err := media.WriteFile(doc.ManifestFile, res.ManifestJSON); err != nil {
+		if err := mediaexr.WriteFile(doc.ManifestFile, res.ManifestJSON); err != nil {
 			return err
 		}
 		if !asJSON {

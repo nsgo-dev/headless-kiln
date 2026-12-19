@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexchannelmixCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexchannelmixCommand = &clikit.Command{
 
 type tcmxResult struct {
 	clikit.Result
-	media.TexChannelMixReport
+	mediatexpack.TexChannelMixReport
 }
 
 func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,7 +39,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&out, "out", "", "output PNG or JPEG `file` (required)")
-	fs.StringVar(&preset, "preset", media.TexChannelMixPresetCustom, "color-matrix `preset` ("+strings.Join(media.ListTexChannelMixPresets(), ", ")+")")
+	fs.StringVar(&preset, "preset", mediatexpack.TexChannelMixPresetCustom, "color-matrix `preset` ("+strings.Join(mediatexpack.ListTexChannelMixPresets(), ", ")+")")
 	fs.StringVar(&redStr, "red", "1,0,0", "output red row weights `r,g,b` (overrides preset)")
 	fs.StringVar(&greenStr, "green", "0,1,0", "output green row weights `r,g,b` (overrides preset)")
 	fs.StringVar(&blueStr, "blue", "0,0,1", "output blue row weights `r,g,b` (overrides preset)")
@@ -60,7 +60,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texchannelmix needs -out <output-image>")
 		}
 
-		opts, err := media.TexChannelMixPresetOptions(preset)
+		opts, err := mediatexpack.TexChannelMixPresetOptions(preset)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
@@ -110,7 +110,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Linear = linear
 		opts.NormalizeRows = normalizeRows
 
-		report, err := media.TexChannelMixFile(strings.TrimSpace(in), strings.TrimSpace(out), opts)
+		report, err := mediatexpack.TexChannelMixFile(strings.TrimSpace(in), strings.TrimSpace(out), opts)
 		if err != nil {
 			return err
 		}

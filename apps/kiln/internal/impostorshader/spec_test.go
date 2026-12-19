@@ -1,11 +1,10 @@
 package impostorshader
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"math"
 	"math/rand/v2"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var testGrids = []int{2, 3, 5, 8, 16, 32}
@@ -19,7 +18,7 @@ func dist3(a, b [3]float64) float64 {
 func TestBlendPicksBakedFrame(t *testing.T) {
 	for _, hemi := range []bool{true, false} {
 		for _, grid := range testGrids {
-			cells, err := media.OctahedralGrid(grid, hemi)
+			cells, err := mediatexdelight.OctahedralGrid(grid, hemi)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,7 +63,7 @@ func TestBlendWeights(t *testing.T) {
 					gu += f.Weight * float64(f.Col)
 					gv += f.Weight * float64(f.Row)
 				}
-				u, w := media.OctahedralEncode(v, hemi)
+				u, w := mediatexdelight.OctahedralEncode(v, hemi)
 				n := float64(grid - 1)
 				if math.Abs(sum-1) > 1e-12 || math.Abs(gu-u*n) > 1e-9 || math.Abs(gv-w*n) > 1e-9 {
 					t.Fatalf("hemi=%v grid=%d view %v: weights sum %v, interpolate (%v,%v), want 1 and (%v,%v)", hemi, grid, v, sum, gu, gv, u*n, w*n)

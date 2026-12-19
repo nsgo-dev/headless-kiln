@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/strokes"
@@ -124,7 +125,7 @@ func defineStrokes(a *app, fs *flag.FlagSet) func([]string) error {
 				if err := os.MkdirAll(filepath.Dir(emit), 0o755); err != nil {
 					return err
 				}
-				if err := media.WriteFile(emit, src); err != nil {
+				if err := mediaexr.WriteFile(emit, src); err != nil {
 					return err
 				}
 				doc.Emitted = emit
@@ -149,7 +150,7 @@ func defineStrokes(a *app, fs *flag.FlagSet) func([]string) error {
 		if out != "" {
 			c := cols
 			if c == 0 {
-				c, _ = media.SheetGrid(len(imgs))
+				c, _ = mediacore.SheetGrid(len(imgs))
 			}
 			sheet := spritesheet.Flipbook(imgs, nil, nil, spritesheet.FlipbookOptions{Name: name, Image: filepath.Base(out), Cols: c, FPS: d.FPS, Loop: d.Loop, PivotX: 0.5, PivotY: 0.5})
 			var err error
@@ -168,7 +169,7 @@ func defineStrokes(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			for i, img := range imgs {
-				if err := media.WritePNG(filepath.Join(framesDir, frameName(i, ".png")), img); err != nil {
+				if err := mediaexr.WritePNG(filepath.Join(framesDir, frameName(i, ".png")), img); err != nil {
 					return err
 				}
 			}
@@ -179,7 +180,7 @@ func defineStrokes(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			for i, f := range frames {
-				if err := media.WriteFile(filepath.Join(svgDir, frameName(i, ".svg")), f.SVG(scale)); err != nil {
+				if err := mediaexr.WriteFile(filepath.Join(svgDir, frameName(i, ".svg")), f.SVG(scale)); err != nil {
 					return err
 				}
 			}

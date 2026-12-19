@@ -12,8 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 // ClothMaxDistAttribute and ClothBackstopAttribute are the application-specific glTF vertex attributes kiln clothmask writes: the MaxDistance mask (FLOAT SCALAR, metres) and the backstop (FLOAT VEC2: distance to the body surface less the offset, and the backstop sphere radius, metres).
@@ -215,7 +214,7 @@ func ComputeClothMask(garment, body *scenemodel.Built, spec ClothMaskSpec) (Clot
 			if pinned[r] {
 				cp.Pinned++
 			} else if dmax > 0 {
-				x := vwFalloff(spec.Falloff, media.ToneCurve{}, false, vwDistanceWeight(dist[r], 0, dmax), 0)
+				x := vwFalloff(spec.Falloff, mediatexdelight.ToneCurve{}, false, vwDistanceWeight(dist[r], 0, dmax), 0)
 				cp.MaxDist[v] = float32(spec.MaxDist * x)
 			}
 			sum += float64(cp.MaxDist[v])

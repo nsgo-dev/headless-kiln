@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 // splatCommand generates normalized RGBA terrain splatmaps (4 layers, or 8 across two maps) from heightmaps
@@ -40,44 +42,44 @@ type splatTerrainStats struct {
 }
 
 type splatManifest struct {
-	Mode         string                 `json:"mode"`
-	Biome        string                 `json:"biome"`
-	Width        int                    `json:"width"`
-	Height       int                    `json:"height"`
-	Contrast     float64                `json:"contrast"`
-	Noise        float64                `json:"noise,omitempty"`
-	Tiling       float64                `json:"tiling,omitempty"`
-	Seed         int64                  `json:"seed"`
-	Layers       []splatLayerCoverage   `json:"layers"`
-	TerrainStats *splatTerrainStats     `json:"terrainStats,omitempty"`
-	PixelStats   *media.SplatPixelStats `json:"pixelStats,omitempty"`
-	Splatmap     string                 `json:"splatmap,omitempty"`
-	Splatmap1    string                 `json:"splatmap1,omitempty"`
-	Albedo       string                 `json:"albedo,omitempty"`
-	Normal       string                 `json:"normal,omitempty"`
-	ORM          string                 `json:"orm,omitempty"`
+	Mode         string                       `json:"mode"`
+	Biome        string                       `json:"biome"`
+	Width        int                          `json:"width"`
+	Height       int                          `json:"height"`
+	Contrast     float64                      `json:"contrast"`
+	Noise        float64                      `json:"noise,omitempty"`
+	Tiling       float64                      `json:"tiling,omitempty"`
+	Seed         int64                        `json:"seed"`
+	Layers       []splatLayerCoverage         `json:"layers"`
+	TerrainStats *splatTerrainStats           `json:"terrainStats,omitempty"`
+	PixelStats   *mediasprite.SplatPixelStats `json:"pixelStats,omitempty"`
+	Splatmap     string                       `json:"splatmap,omitempty"`
+	Splatmap1    string                       `json:"splatmap1,omitempty"`
+	Albedo       string                       `json:"albedo,omitempty"`
+	Normal       string                       `json:"normal,omitempty"`
+	ORM          string                       `json:"orm,omitempty"`
 }
 
 type splatResult struct {
 	result
-	Mode         string                 `json:"mode"`
-	Biome        string                 `json:"biome"`
-	Width        int                    `json:"width"`
-	Height       int                    `json:"height"`
-	Contrast     float64                `json:"contrast"`
-	Noise        float64                `json:"noise,omitempty"`
-	Tiling       float64                `json:"tiling,omitempty"`
-	Seed         int64                  `json:"seed"`
-	OutDir       string                 `json:"outDir"`
-	Splatmap     string                 `json:"splatmap,omitempty"`
-	Splatmap1    string                 `json:"splatmap1,omitempty"`
-	Albedo       string                 `json:"albedo,omitempty"`
-	Normal       string                 `json:"normal,omitempty"`
-	ORM          string                 `json:"orm,omitempty"`
-	ManifestFile string                 `json:"manifestFile"`
-	Layers       []splatLayerCoverage   `json:"layers"`
-	TerrainStats *splatTerrainStats     `json:"terrainStats,omitempty"`
-	PixelStats   *media.SplatPixelStats `json:"pixelStats,omitempty"`
+	Mode         string                       `json:"mode"`
+	Biome        string                       `json:"biome"`
+	Width        int                          `json:"width"`
+	Height       int                          `json:"height"`
+	Contrast     float64                      `json:"contrast"`
+	Noise        float64                      `json:"noise,omitempty"`
+	Tiling       float64                      `json:"tiling,omitempty"`
+	Seed         int64                        `json:"seed"`
+	OutDir       string                       `json:"outDir"`
+	Splatmap     string                       `json:"splatmap,omitempty"`
+	Splatmap1    string                       `json:"splatmap1,omitempty"`
+	Albedo       string                       `json:"albedo,omitempty"`
+	Normal       string                       `json:"normal,omitempty"`
+	ORM          string                       `json:"orm,omitempty"`
+	ManifestFile string                       `json:"manifestFile"`
+	Layers       []splatLayerCoverage         `json:"layers"`
+	TerrainStats *splatTerrainStats           `json:"terrainStats,omitempty"`
+	PixelStats   *mediasprite.SplatPixelStats `json:"pixelStats,omitempty"`
 }
 
 func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
@@ -101,21 +103,21 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&heightmapPath, "heightmap", "", "input 8-bit or 16-bit grayscale heightmap `.png` to generate a normalized RGBA splatmap (and optional macro normals for baking)")
 	fs.StringVar(&splatmapPath, "splatmap", "", "input RGBA splatmap `.png` to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers")
-	fs.StringVar(&biomeSpec, "biome", string(media.DefaultSplatBiome),
-		fmt.Sprintf("built-in biome `preset` for splatmap rules and procedural PBR layers: %s", strings.Join(media.SplatBiomes(), ", ")))
+	fs.StringVar(&biomeSpec, "biome", string(mediasprite.DefaultSplatBiome),
+		fmt.Sprintf("built-in biome `preset` for splatmap rules and procedural PBR layers: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
 	fs.StringVar(&rulesSpec, "rules", "", "optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
 	fs.StringVar(&layersSpec, "layers", "", "optional comma-separated custom PBR layers (up to 8: R/G/B/A of splatmap.png, then of splatmap1.png): a directory with albedo/height/normal/orm PNGs, `albedo=...;height=...;orm=...;normal=...`, `albedo;height;orm[;normal]`, or a single albedo image")
 	fs.BoolVar(&bakeComposite, "bake", false, "also bake height-lerp albedo.png, normal.png and orm.png when generating a splatmap from -heightmap")
-	fs.Float64Var(&noiseAmt, "noise", media.DefaultSplatNoise,
-		fmt.Sprintf("organic multi-octave fBM edge breakup strength `N` (%.2f-%.2f)", media.MinSplatNoise, media.MaxSplatNoise))
-	fs.Float64Var(&contrast, "contrast", media.DefaultSplatContrast,
-		fmt.Sprintf("height-lerp blend sharpness `N` (%.2f-%.2f; lower is sharper, 1.0 approaches linear)", media.MinSplatContrast, media.MaxSplatContrast))
-	fs.Float64Var(&heightScale, "height-scale", media.DefaultSplatHeightScale, "vertical elevation `scale` (> 0) for heightmap slope, concavity and macro normal derivation")
-	fs.Float64Var(&tiling, "tiling", media.DefaultSplatTiling, "material layer UV repeat `factor` (> 0) across the terrain")
-	fs.IntVar(&layerSize, "layer-size", media.DefaultSplatLayerSize,
-		fmt.Sprintf("procedural biome PBR tile resolution in `pixels` (%d-%d)", media.MinSplatLayerSize, media.MaxSplatLayerSize))
-	fs.Float64Var(&normalStrength, "normal-strength", media.DefaultSplatNormalStrength, "tangent-space normal slope `multiplier` (>= 0)")
-	fs.Int64Var(&seed, "seed", media.DefaultSplatSeed, "deterministic integer `seed` for edge breakup noise and procedural biome layers")
+	fs.Float64Var(&noiseAmt, "noise", mediasprite.DefaultSplatNoise,
+		fmt.Sprintf("organic multi-octave fBM edge breakup strength `N` (%.2f-%.2f)", mediasprite.MinSplatNoise, mediasprite.MaxSplatNoise))
+	fs.Float64Var(&contrast, "contrast", mediasprite.DefaultSplatContrast,
+		fmt.Sprintf("height-lerp blend sharpness `N` (%.2f-%.2f; lower is sharper, 1.0 approaches linear)", mediasprite.MinSplatContrast, mediasprite.MaxSplatContrast))
+	fs.Float64Var(&heightScale, "height-scale", mediasprite.DefaultSplatHeightScale, "vertical elevation `scale` (> 0) for heightmap slope, concavity and macro normal derivation")
+	fs.Float64Var(&tiling, "tiling", mediasprite.DefaultSplatTiling, "material layer UV repeat `factor` (> 0) across the terrain")
+	fs.IntVar(&layerSize, "layer-size", mediasprite.DefaultSplatLayerSize,
+		fmt.Sprintf("procedural biome PBR tile resolution in `pixels` (%d-%d)", mediasprite.MinSplatLayerSize, mediasprite.MaxSplatLayerSize))
+	fs.Float64Var(&normalStrength, "normal-strength", mediasprite.DefaultSplatNormalStrength, "tangent-space normal slope `multiplier` (>= 0)")
+	fs.Int64Var(&seed, "seed", mediasprite.DefaultSplatSeed, "deterministic integer `seed` for edge breakup noise and procedural biome layers")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -131,15 +133,15 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 		if !hasHeightmap && !hasSplatmap {
 			return usagef("splat needs -heightmap <height.png> and/or -splatmap <splatmap.png>")
 		}
-		biome, err := media.ParseSplatBiome(biomeSpec)
+		biome, err := mediasprite.ParseSplatBiome(biomeSpec)
 		if err != nil {
 			return usagef("-biome: %v", err)
 		}
-		if math.IsNaN(noiseAmt) || math.IsInf(noiseAmt, 0) || noiseAmt < media.MinSplatNoise || noiseAmt > media.MaxSplatNoise {
-			return usagef("-noise must be between %.2f and %.2f, got %v", media.MinSplatNoise, media.MaxSplatNoise, noiseAmt)
+		if math.IsNaN(noiseAmt) || math.IsInf(noiseAmt, 0) || noiseAmt < mediasprite.MinSplatNoise || noiseAmt > mediasprite.MaxSplatNoise {
+			return usagef("-noise must be between %.2f and %.2f, got %v", mediasprite.MinSplatNoise, mediasprite.MaxSplatNoise, noiseAmt)
 		}
-		if math.IsNaN(contrast) || math.IsInf(contrast, 0) || contrast < media.MinSplatContrast || contrast > media.MaxSplatContrast {
-			return usagef("-contrast must be between %.2f and %.2f, got %v", media.MinSplatContrast, media.MaxSplatContrast, contrast)
+		if math.IsNaN(contrast) || math.IsInf(contrast, 0) || contrast < mediasprite.MinSplatContrast || contrast > mediasprite.MaxSplatContrast {
+			return usagef("-contrast must be between %.2f and %.2f, got %v", mediasprite.MinSplatContrast, mediasprite.MaxSplatContrast, contrast)
 		}
 		if math.IsNaN(heightScale) || math.IsInf(heightScale, 0) || heightScale <= 0 {
 			return usagef("-height-scale must be > 0, got %v", heightScale)
@@ -147,23 +149,23 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 		if math.IsNaN(tiling) || math.IsInf(tiling, 0) || tiling <= 0 {
 			return usagef("-tiling must be > 0, got %v", tiling)
 		}
-		if layerSize < media.MinSplatLayerSize || layerSize > media.MaxSplatLayerSize {
-			return usagef("-layer-size must be between %d and %d, got %d", media.MinSplatLayerSize, media.MaxSplatLayerSize, layerSize)
+		if layerSize < mediasprite.MinSplatLayerSize || layerSize > mediasprite.MaxSplatLayerSize {
+			return usagef("-layer-size must be between %d and %d, got %d", mediasprite.MinSplatLayerSize, mediasprite.MaxSplatLayerSize, layerSize)
 		}
 		if math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength < 0 {
 			return usagef("-normal-strength must be >= 0, got %v", normalStrength)
 		}
 
-		var rules []media.SplatLayerRule
+		var rules []mediasprite.SplatLayerRule
 		if strings.TrimSpace(rulesSpec) != "" {
-			base := media.BiomeLayerRules(biome)
-			rules, err = media.ParseSplatLayerRules(rulesSpec, base[:])
+			base := mediasprite.BiomeLayerRules(biome)
+			rules, err = mediasprite.ParseSplatLayerRules(rulesSpec, base[:])
 			if err != nil {
 				return usagef("-rules: %v", err)
 			}
 		}
 
-		var customLayers []media.SplatMaterialLayer
+		var customLayers []mediasprite.SplatMaterialLayer
 		hasCustomLayers := strings.TrimSpace(layersSpec) != ""
 		if hasCustomLayers {
 			customLayers, err = loadSplatLayersSpec(layersSpec)
@@ -220,8 +222,8 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 
 		var (
 			width, height int
-			genRes        *media.SplatGenerateResult
-			bakeRes       *media.SplatBakeResult
+			genRes        *mediasprite.SplatGenerateResult
+			bakeRes       *mediasprite.SplatBakeResult
 			splatOutPath  string
 			splat1OutPath string
 			albedoOutPath string
@@ -230,7 +232,7 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 		)
 
 		if doGenerate {
-			genRes, err = media.GenerateSplatmap(media.SplatGenerateOptions{
+			genRes, err = mediasprite.GenerateSplatmap(mediasprite.SplatGenerateOptions{
 				Heightmap:   heightImg,
 				Biome:       biome,
 				Rules:       rules,
@@ -243,13 +245,13 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			splatOutPath = filepath.Join(outDir, "splatmap.png")
-			if err := media.WritePNG(splatOutPath, genRes.Splatmap); err != nil {
+			if err := mediaexr.WritePNG(splatOutPath, genRes.Splatmap); err != nil {
 				return err
 			}
 			splatImg = genRes.Splatmap
 			if genRes.Splatmap1 != nil {
 				splat1OutPath = filepath.Join(outDir, "splatmap1.png")
-				if err := media.WritePNG(splat1OutPath, genRes.Splatmap1); err != nil {
+				if err := mediaexr.WritePNG(splat1OutPath, genRes.Splatmap1); err != nil {
 					return err
 				}
 				splatImg1 = genRes.Splatmap1
@@ -258,7 +260,7 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if doBake {
-			bakeRes, err = media.BakeSplatPBR(media.SplatBakeOptions{
+			bakeRes, err = mediasprite.BakeSplatPBR(mediasprite.SplatBakeOptions{
 				Splatmap:       splatImg,
 				Splatmap1:      splatImg1,
 				Heightmap:      heightImg,
@@ -277,13 +279,13 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 			albedoOutPath = filepath.Join(outDir, "albedo.png")
 			normalOutPath = filepath.Join(outDir, "normal.png")
 			ormOutPath = filepath.Join(outDir, "orm.png")
-			if err := media.WritePNG(albedoOutPath, bakeRes.Albedo); err != nil {
+			if err := mediaexr.WritePNG(albedoOutPath, bakeRes.Albedo); err != nil {
 				return err
 			}
-			if err := media.WritePNG(normalOutPath, bakeRes.Normal); err != nil {
+			if err := mediaexr.WritePNG(normalOutPath, bakeRes.Normal); err != nil {
 				return err
 			}
-			if err := media.WritePNG(ormOutPath, bakeRes.ORM); err != nil {
+			if err := mediaexr.WritePNG(ormOutPath, bakeRes.ORM); err != nil {
 				return err
 			}
 			width, height = bakeRes.Width, bakeRes.Height
@@ -324,7 +326,7 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 				MeanConcavity: genRes.MeanConcavity,
 			}
 		}
-		var pixelStats *media.SplatPixelStats
+		var pixelStats *mediasprite.SplatPixelStats
 		if bakeRes != nil {
 			s := bakeRes.Stats
 			pixelStats = &s
@@ -363,7 +365,7 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(manifest); err != nil {
 			return fmt.Errorf("encode splat.json: %w", err)
 		}
-		if err := media.WriteFile(manifestPath, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 			return err
 		}
 
@@ -422,12 +424,12 @@ func defineSplat(a *app, fs *flag.FlagSet) func([]string) error {
 	}
 }
 
-func loadSplatLayersSpec(spec string) ([]media.SplatMaterialLayer, error) {
+func loadSplatLayersSpec(spec string) ([]mediasprite.SplatMaterialLayer, error) {
 	parts := strings.Split(spec, ",")
-	if len(parts) > media.MaxSplatLayers {
-		return nil, usagef("-layers accepts at most %d comma-separated layers, got %d", media.MaxSplatLayers, len(parts))
+	if len(parts) > mediasprite.MaxSplatLayers {
+		return nil, usagef("-layers accepts at most %d comma-separated layers, got %d", mediasprite.MaxSplatLayers, len(parts))
 	}
-	out := make([]media.SplatMaterialLayer, len(parts))
+	out := make([]mediasprite.SplatMaterialLayer, len(parts))
 	for i, raw := range parts {
 		entry := strings.TrimSpace(raw)
 		if entry == "" {
@@ -442,7 +444,7 @@ func loadSplatLayersSpec(spec string) ([]media.SplatMaterialLayer, error) {
 	return out, nil
 }
 
-func loadOneSplatLayer(entry string, idx int) (media.SplatMaterialLayer, error) {
+func loadOneSplatLayer(entry string, idx int) (mediasprite.SplatMaterialLayer, error) {
 	var (
 		albedoPath string
 		heightPath string
@@ -460,7 +462,7 @@ func loadOneSplatLayer(entry string, idx int) (media.SplatMaterialLayer, error) 
 			}
 			k, v, ok := strings.Cut(tok, "=")
 			if !ok {
-				return media.SplatMaterialLayer{}, usagef("expected key=value in %q", tok)
+				return mediasprite.SplatMaterialLayer{}, usagef("expected key=value in %q", tok)
 			}
 			v = strings.TrimSpace(v)
 			switch strings.ToLower(strings.TrimSpace(k)) {
@@ -477,17 +479,17 @@ func loadOneSplatLayer(entry string, idx int) (media.SplatMaterialLayer, error) 
 			case "bias":
 				b, err := strconv.ParseFloat(v, 64)
 				if err != nil || math.IsNaN(b) || math.IsInf(b, 0) {
-					return media.SplatMaterialLayer{}, usagef("invalid bias %q", v)
+					return mediasprite.SplatMaterialLayer{}, usagef("invalid bias %q", v)
 				}
 				bias = b
 			default:
-				return media.SplatMaterialLayer{}, usagef("unknown layer key %q (want albedo, height, normal, orm, name, bias)", k)
+				return mediasprite.SplatMaterialLayer{}, usagef("unknown layer key %q (want albedo, height, normal, orm, name, bias)", k)
 			}
 		}
 	} else if strings.Contains(entry, ";") {
 		toks := strings.Split(entry, ";")
 		if len(toks) > 4 {
-			return media.SplatMaterialLayer{}, usagef("expected at most 4 semicolon-separated paths (albedo;height;orm;normal), got %d", len(toks))
+			return mediasprite.SplatMaterialLayer{}, usagef("expected at most 4 semicolon-separated paths (albedo;height;orm;normal), got %d", len(toks))
 		}
 		albedoPath = strings.TrimSpace(toks[0])
 		if len(toks) >= 2 {
@@ -517,13 +519,13 @@ func loadOneSplatLayer(entry string, idx int) (media.SplatMaterialLayer, error) 
 	}
 
 	if albedoPath == "" {
-		return media.SplatMaterialLayer{}, usagef("layer %d requires an albedo image", idx)
+		return mediasprite.SplatMaterialLayer{}, usagef("layer %d requires an albedo image", idx)
 	}
 	albedoImg, err := decodeNRGBATexture(albedoPath)
 	if err != nil {
-		return media.SplatMaterialLayer{}, err
+		return mediasprite.SplatMaterialLayer{}, err
 	}
-	layer := media.SplatMaterialLayer{
+	layer := mediasprite.SplatMaterialLayer{
 		Name:       name,
 		Albedo:     albedoImg,
 		HeightBias: bias,
@@ -531,19 +533,19 @@ func loadOneSplatLayer(entry string, idx int) (media.SplatMaterialLayer, error) 
 	if heightPath != "" {
 		layer.Height, err = decodeNRGBATexture(heightPath)
 		if err != nil {
-			return media.SplatMaterialLayer{}, err
+			return mediasprite.SplatMaterialLayer{}, err
 		}
 	}
 	if normalPath != "" {
 		layer.Normal, err = decodeNRGBATexture(normalPath)
 		if err != nil {
-			return media.SplatMaterialLayer{}, err
+			return mediasprite.SplatMaterialLayer{}, err
 		}
 	}
 	if ormPath != "" {
 		layer.ORM, err = decodeNRGBATexture(ormPath)
 		if err != nil {
-			return media.SplatMaterialLayer{}, err
+			return mediasprite.SplatMaterialLayer{}, err
 		}
 	}
 	return layer, nil
@@ -557,5 +559,5 @@ func decodeNRGBATexture(path string) (*image.NRGBA, error) {
 	if n, ok := img.(*image.NRGBA); ok && n.Bounds().Min.X == 0 && n.Bounds().Min.Y == 0 {
 		return n, nil
 	}
-	return media.ResizeBilinearNRGBA(img, img.Bounds().Dx(), img.Bounds().Dy()), nil
+	return mediatexpack.ResizeBilinearNRGBA(img, img.Bounds().Dx(), img.Bounds().Dy()), nil
 }

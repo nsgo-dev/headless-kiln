@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexbambooCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexbambooCommand = &clikit.Command{
 
 type tbmbResult struct {
 	clikit.Result
-	media.TexBambooReport
+	mediaexr.TexBambooReport
 }
 
 func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -46,16 +46,16 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexBambooWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexBambooDim, media.MaxTexBambooDim))
-	fs.IntVar(&height, "height", media.DefaultTexBambooHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexBambooDim, media.MaxTexBambooDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexBambooPreset), "bamboo surface `preset` ("+strings.Join(media.ListTexBambooPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexBambooMode), "primary output channel `mode` ("+strings.Join(media.ListTexBambooModes(), ", ")+")")
-	fs.IntVar(&poles, "poles", media.DefaultTexBambooPoles, fmt.Sprintf("vertical bamboo poles or weave repeats across X (%d..%d)", media.MinTexBambooPoles, media.MaxTexBambooPoles))
-	fs.Float64Var(&nodeFreq, "node-freq", media.DefaultTexBambooNodeFreq, fmt.Sprintf("horizontal bamboo node ring `frequency` per tile (%g..%g)", media.MinTexBambooNodeFreq, media.MaxTexBambooNodeFreq))
-	fs.Float64Var(&fiberStrength, "fiber-strength", media.DefaultTexBambooFiberStrength, fmt.Sprintf("longitudinal vascular fiber grain `intensity` (%g..%g)", media.MinTexBambooFiberStrength, media.MaxTexBambooFiberStrength))
-	fs.Float64Var(&weathering, "weathering", media.DefaultTexBambooWeathering, fmt.Sprintf("age mottling, sun-bleach, and patina `intensity` (%g..%g)", media.MinTexBambooWeathering, media.MaxTexBambooWeathering))
-	fs.Float64Var(&gloss, "gloss", media.DefaultTexBambooGloss, fmt.Sprintf("natural waxy silica sheen `factor` (%g..%g)", media.MinTexBambooGloss, media.MaxTexBambooGloss))
-	fs.Int64Var(&seed, "seed", media.DefaultTexBambooSeed, "deterministic integer `seed` for pole variation and fiber detail")
+	fs.IntVar(&width, "width", mediaexr.DefaultTexBambooWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexBambooHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim))
+	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexBambooPreset), "bamboo surface `preset` ("+strings.Join(mediaexr.ListTexBambooPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBambooMode), "primary output channel `mode` ("+strings.Join(mediaexr.ListTexBambooModes(), ", ")+")")
+	fs.IntVar(&poles, "poles", mediaexr.DefaultTexBambooPoles, fmt.Sprintf("vertical bamboo poles or weave repeats across X (%d..%d)", mediaexr.MinTexBambooPoles, mediaexr.MaxTexBambooPoles))
+	fs.Float64Var(&nodeFreq, "node-freq", mediaexr.DefaultTexBambooNodeFreq, fmt.Sprintf("horizontal bamboo node ring `frequency` per tile (%g..%g)", mediaexr.MinTexBambooNodeFreq, mediaexr.MaxTexBambooNodeFreq))
+	fs.Float64Var(&fiberStrength, "fiber-strength", mediaexr.DefaultTexBambooFiberStrength, fmt.Sprintf("longitudinal vascular fiber grain `intensity` (%g..%g)", mediaexr.MinTexBambooFiberStrength, mediaexr.MaxTexBambooFiberStrength))
+	fs.Float64Var(&weathering, "weathering", mediaexr.DefaultTexBambooWeathering, fmt.Sprintf("age mottling, sun-bleach, and patina `intensity` (%g..%g)", mediaexr.MinTexBambooWeathering, mediaexr.MaxTexBambooWeathering))
+	fs.Float64Var(&gloss, "gloss", mediaexr.DefaultTexBambooGloss, fmt.Sprintf("natural waxy silica sheen `factor` (%g..%g)", mediaexr.MinTexBambooGloss, mediaexr.MaxTexBambooGloss))
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexBambooSeed, "deterministic integer `seed` for pole variation and fiber detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -66,37 +66,37 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texbamboo requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexBambooPreset(presetStr)
+		preset, err := mediaexr.ParseTexBambooPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexBambooMode(modeStr)
+		mode, err := mediaexr.ParseTexBambooMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tbmbCheckIntRange("width", width, media.MinTexBambooDim, media.MaxTexBambooDim); err != nil {
+		if err := tbmbCheckIntRange("width", width, mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim); err != nil {
 			return err
 		}
-		if err := tbmbCheckIntRange("height", height, media.MinTexBambooDim, media.MaxTexBambooDim); err != nil {
+		if err := tbmbCheckIntRange("height", height, mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim); err != nil {
 			return err
 		}
-		if err := tbmbCheckIntRange("poles", poles, media.MinTexBambooPoles, media.MaxTexBambooPoles); err != nil {
+		if err := tbmbCheckIntRange("poles", poles, mediaexr.MinTexBambooPoles, mediaexr.MaxTexBambooPoles); err != nil {
 			return err
 		}
-		if err := tbmbCheckFloatRange("node-freq", nodeFreq, media.MinTexBambooNodeFreq, media.MaxTexBambooNodeFreq); err != nil {
+		if err := tbmbCheckFloatRange("node-freq", nodeFreq, mediaexr.MinTexBambooNodeFreq, mediaexr.MaxTexBambooNodeFreq); err != nil {
 			return err
 		}
-		if err := tbmbCheckFloatRange("fiber-strength", fiberStrength, media.MinTexBambooFiberStrength, media.MaxTexBambooFiberStrength); err != nil {
+		if err := tbmbCheckFloatRange("fiber-strength", fiberStrength, mediaexr.MinTexBambooFiberStrength, mediaexr.MaxTexBambooFiberStrength); err != nil {
 			return err
 		}
-		if err := tbmbCheckFloatRange("weathering", weathering, media.MinTexBambooWeathering, media.MaxTexBambooWeathering); err != nil {
+		if err := tbmbCheckFloatRange("weathering", weathering, mediaexr.MinTexBambooWeathering, mediaexr.MaxTexBambooWeathering); err != nil {
 			return err
 		}
-		if err := tbmbCheckFloatRange("gloss", gloss, media.MinTexBambooGloss, media.MaxTexBambooGloss); err != nil {
+		if err := tbmbCheckFloatRange("gloss", gloss, mediaexr.MinTexBambooGloss, mediaexr.MaxTexBambooGloss); err != nil {
 			return err
 		}
 
-		opts := media.TexBambooOptions{
+		opts := mediaexr.TexBambooOptions{
 			Width:            width,
 			Height:           height,
 			Preset:           preset,
@@ -112,7 +112,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:             seed,
 		}
 
-		outputs := media.TexBambooOutputs{
+		outputs := mediaexr.TexBambooOutputs{
 			Primary:   out,
 			Normal:    outNormal,
 			Roughness: outRoughness,
@@ -120,7 +120,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:        outAO,
 		}
 
-		report, err := media.GenerateTexBambooFiles(outputs, opts)
+		report, err := mediaexr.GenerateTexBambooFiles(outputs, opts)
 		if err != nil {
 			return err
 		}

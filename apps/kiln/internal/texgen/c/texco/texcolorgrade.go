@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexcolorgradeCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexcolorgradeCommand = &clikit.Command{
 
 type tcgdResult struct {
 	clikit.Result
-	media.TexColorGradeReport
+	mediatexpack.TexColorGradeReport
 }
 
 func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,7 +40,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&out, "out", "", "output PNG or JPEG `file` (required)")
-	fs.StringVar(&preset, "preset", media.TexColorGradePresetNone, "look `preset` (none, cinematic, warm, cold, noir, vintage or cyberpunk)")
+	fs.StringVar(&preset, "preset", mediatexpack.TexColorGradePresetNone, "look `preset` (none, cinematic, warm, cold, noir, vintage or cyberpunk)")
 	fs.Float64Var(&exposure, "exposure", 0, "exposure shift in `stops` (-5..5)")
 	fs.Float64Var(&temperature, "temperature", 0, "white-balance temperature `shift` (-1 cool blue .. +1 warm amber)")
 	fs.Float64Var(&tint, "tint", 0, "white-balance tint `shift` (-1 green .. +1 magenta)")
@@ -63,7 +63,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcolorgrade needs -out <output-image>")
 		}
 
-		opts, err := media.TexColorGradePresetOptions(preset)
+		opts, err := mediatexpack.TexColorGradePresetOptions(preset)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
@@ -146,7 +146,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Vibrance = vibrance
 		}
 
-		report, err := media.TexColorGradeFile(strings.TrimSpace(in), strings.TrimSpace(out), opts)
+		report, err := mediatexpack.TexColorGradeFile(strings.TrimSpace(in), strings.TrimSpace(out), opts)
 		if err != nil {
 			return err
 		}

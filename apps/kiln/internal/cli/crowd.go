@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var crowdCommand = &command{
@@ -151,7 +151,7 @@ func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, art := range artifacts {
 			targetPath := filepath.Join(outDir, art.Record.Filename)
-			if err := media.WriteFile(targetPath, art.GLB); err != nil {
+			if err := mediaexr.WriteFile(targetPath, art.GLB); err != nil {
 				return err
 			}
 		}
@@ -162,7 +162,7 @@ func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		manifestBytes = append(manifestBytes, '\n')
-		if err := media.WriteFile(manifestPath, manifestBytes); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, manifestBytes); err != nil {
 			return err
 		}
 

@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -38,7 +40,7 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 		return nil, usagef("-collider and -weightmaps apply to -export nsgo only")
 	}
 	if layerBiome != "" {
-		if _, err := media.ParseSplatBiome(layerBiome); err != nil {
+		if _, err := mediasprite.ParseSplatBiome(layerBiome); err != nil {
 			return nil, usagef("-layer-biome: %v", err)
 		}
 	}
@@ -47,24 +49,24 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 
 // writeTerrainExport exports res for an engine into outDir. -layer-biome and -layer-rules regenerate the layers exactly as kiln splat -heightmap would from the terrain's 16-bit heightmap with default settings.
 func writeTerrainExport(res *scene.TerrainResult, opts scene.TerrainExportOptions, outDir, layerBiome, layerRules string, layerArray bool) (*scene.TerrainExport, error) {
-	biome := media.DefaultSplatBiome
+	biome := mediasprite.DefaultSplatBiome
 	if layerBiome != "" || layerRules != "" {
 		if layerBiome != "" {
-			biome = media.SplatBiome(layerBiome)
+			biome = mediasprite.SplatBiome(layerBiome)
 		}
-		base := media.BiomeLayerRules(biome)
-		rules, err := media.ParseSplatLayerRules(layerRules, base[:])
+		base := mediasprite.BiomeLayerRules(biome)
+		rules, err := mediasprite.ParseSplatLayerRules(layerRules, base[:])
 		if err != nil {
 			return nil, usagef("-layer-rules: %v", err)
 		}
-		gen, err := media.GenerateSplatmap(media.SplatGenerateOptions{
+		gen, err := mediasprite.GenerateSplatmap(mediasprite.SplatGenerateOptions{
 			Heightmap:   res.HeightImage,
 			Biome:       biome,
 			Rules:       rules,
-			Noise:       media.DefaultSplatNoise,
-			Contrast:    media.DefaultSplatContrast,
-			HeightScale: media.DefaultSplatHeightScale,
-			Seed:        media.DefaultSplatSeed,
+			Noise:       mediasprite.DefaultSplatNoise,
+			Contrast:    mediasprite.DefaultSplatContrast,
+			HeightScale: mediasprite.DefaultSplatHeightScale,
+			Seed:        mediasprite.DefaultSplatSeed,
 		})
 		if err != nil {
 			return nil, err
@@ -91,7 +93,7 @@ func writeTerrainExport(res *scene.TerrainResult, opts scene.TerrainExportOption
 		return nil, fmt.Errorf("create output directory %s: %w", outDir, err)
 	}
 	for _, f := range export.Files {
-		if err := media.WriteFile(filepath.Join(outDir, f.Name), f.Data); err != nil {
+		if err := mediaexr.WriteFile(filepath.Join(outDir, f.Name), f.Data); err != nil {
 			return nil, err
 		}
 	}
@@ -99,36 +101,36 @@ func writeTerrainExport(res *scene.TerrainResult, opts scene.TerrainExportOption
 }
 
 // addTerrainLayerArrays adds the albedo, normal and ORM sheets of the export's layers to its files: layer i takes the biome's procedural material i, as kiln splat -bake does for a layer without its own textures, so slice i matches weight channel i.
-func addTerrainLayerArrays(export *scene.TerrainExport, biome media.SplatBiome, name string) error {
-	mats, err := media.GenerateBiomeLayers(biome, media.DefaultSplatLayerSize, media.DefaultSplatSeed)
+func addTerrainLayerArrays(export *scene.TerrainExport, biome mediasprite.SplatBiome, name string) error {
+	mats, err := mediasprite.GenerateBiomeLayers(biome, mediasprite.DefaultSplatLayerSize, mediasprite.DefaultSplatSeed)
 	if err != nil {
 		return err
 	}
 	n := len(export.Layers)
-	cols, rows, err := media.TexArrayGrid(media.TexArrayLayoutColumns, n)
+	cols, rows, err := mediatexdelight.TexArrayGrid(mediatexdelight.TexArrayLayoutColumns, n)
 	if err != nil {
 		return err
 	}
-	la := &scene.TerrainLayerArray{Columns: cols, Rows: rows, LayerSize: media.DefaultSplatLayerSize, Layers: slices.Clone(export.Layers)}
+	la := &scene.TerrainLayerArray{Columns: cols, Rows: rows, LayerSize: mediasprite.DefaultSplatLayerSize, Layers: slices.Clone(export.Layers)}
 	for _, m := range []struct {
 		suffix string
 		file   *string
-		pick   func(media.SplatMaterialLayer) image.Image
+		pick   func(mediasprite.SplatMaterialLayer) image.Image
 	}{
-		{"albedo", &la.Albedo, func(l media.SplatMaterialLayer) image.Image { return l.Albedo }},
-		{"normal", &la.Normal, func(l media.SplatMaterialLayer) image.Image { return l.Normal }},
-		{"orm", &la.ORM, func(l media.SplatMaterialLayer) image.Image { return l.ORM }},
+		{"albedo", &la.Albedo, func(l mediasprite.SplatMaterialLayer) image.Image { return l.Albedo }},
+		{"normal", &la.Normal, func(l mediasprite.SplatMaterialLayer) image.Image { return l.Normal }},
+		{"orm", &la.ORM, func(l mediasprite.SplatMaterialLayer) image.Image { return l.ORM }},
 	} {
 		imgs := make([]image.Image, n)
 		for i := range imgs {
 			imgs[i] = m.pick(mats[i])
 		}
-		sheet, err := media.PackTexArray(imgs, cols, rows)
+		sheet, err := mediatexdelight.PackTexArray(imgs, cols, rows)
 		if err != nil {
 			return err
 		}
 		var buf bytes.Buffer
-		if err := media.EncodePNG(&buf, sheet); err != nil {
+		if err := mediaexr.EncodePNG(&buf, sheet); err != nil {
 			return err
 		}
 		*m.file = fmt.Sprintf("%s_layers_%s_array.png", name, m.suffix)

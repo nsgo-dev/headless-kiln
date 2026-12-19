@@ -11,12 +11,12 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestTrimPackCLIAllStylesAndTrimCompat(t *testing.T) {
-	for _, style := range media.TrimStyles() {
+	for _, style := range mediatrimsheet.TrimStyles() {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 
@@ -55,7 +55,7 @@ func TestTrimPackCLIAllStylesAndTrimCompat(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read trimsheet.json: %v", err)
 			}
-			var manifest media.TrimSheetManifest
+			var manifest mediatrimsheet.TrimSheetManifest
 			if err := json.Unmarshal(raw, &manifest); err != nil {
 				t.Fatalf("unmarshal trimsheet.json: %v", err)
 			}

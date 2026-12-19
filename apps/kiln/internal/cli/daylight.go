@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -172,7 +172,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(curvePath), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(curvePath, encodedCurve); err != nil {
+			if err := mediaexr.WriteFile(curvePath, encodedCurve); err != nil {
 				return err
 			}
 		}
@@ -229,7 +229,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
 					return err
 				}
-				if err := media.WriteFile(sceneOut, encodedScene); err != nil {
+				if err := mediaexr.WriteFile(sceneOut, encodedScene); err != nil {
 					return err
 				}
 				res.SceneReport = &report
@@ -253,7 +253,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 						return fmt.Errorf("encode scene snapshot: %w", err)
 					}
 					snapPath := filepath.Join(scenesDir, daylightSnapshotFilename(kf.Hour))
-					if err := media.WriteFile(snapPath, encodedScene); err != nil {
+					if err := mediaexr.WriteFile(snapPath, encodedScene); err != nil {
 						return err
 					}
 					snapshots = append(snapshots, daylightSnapshotEntry{

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexchannelCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexchannelCommand = &clikit.Command{
 
 type tchxResult struct {
 	clikit.Result
-	media.TexChannelRemapReport
+	mediatexpack.TexChannelRemapReport
 }
 
 func tchxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -54,7 +54,7 @@ func tchxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texchannel requires -out <output.png>")
 		}
 
-		opts := media.DefaultTexChannelRemapOptions()
+		opts := mediatexpack.DefaultTexChannelRemapOptions()
 		opts.R = rExpr
 		opts.G = gExpr
 		opts.B = bExpr
@@ -62,11 +62,11 @@ func tchxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Swizzle = swizzle
 		opts.Invert = invert
 
-		if err := media.ValidateTexChannelRemapOptions(opts); err != nil {
+		if err := mediatexpack.ValidateTexChannelRemapOptions(opts); err != nil {
 			return clikit.Usagef("%s", strings.TrimPrefix(err.Error(), "media: "))
 		}
 
-		report, err := media.TexChannelFile(inPath, outPath, opts)
+		report, err := mediatexpack.TexChannelFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

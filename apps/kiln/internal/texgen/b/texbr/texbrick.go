@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexbrickCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexbrickCommand = &clikit.Command{
 
 type tbrkResult struct {
 	clikit.Result
-	media.TexBrickReport
+	mediaexr.TexBrickReport
 }
 
 func tbrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -45,24 +45,24 @@ func tbrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexBrickMode), "output `mode` ("+strings.Join(media.ListTexBrickModes(), ", ")+")")
-	fs.IntVar(&size, "size", media.DefaultTexBrickSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", media.MinTexBrickDim, media.MaxTexBrickDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", media.MinTexBrickDim, media.MaxTexBrickDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", media.MinTexBrickDim, media.MaxTexBrickDim))
-	fs.IntVar(&cols, "cols", media.DefaultTexBrickCols, fmt.Sprintf("integer brick `columns` across X (%d..%d)", media.MinTexBrickCols, media.MaxTexBrickCols))
-	fs.IntVar(&rows, "rows", media.DefaultTexBrickRows, fmt.Sprintf("integer brick `rows` across Y (%d..%d)", media.MinTexBrickRows, media.MaxTexBrickRows))
-	fs.Float64Var(&offset, "offset", media.DefaultTexBrickOffset, fmt.Sprintf("running bond row stagger `offset` (%g..%g)", media.MinTexBrickOffset, media.MaxTexBrickOffset))
-	fs.IntVar(&offsetFreq, "offset-freq", media.DefaultTexBrickOffsetFreq, fmt.Sprintf("apply row stagger every `N` rows (%d..%d)", media.MinTexBrickOffsetFreq, media.MaxTexBrickOffsetFreq))
-	fs.Float64Var(&squash, "squash", media.DefaultTexBrickSquash, fmt.Sprintf("horizontal brick width `multiplier` on squash rows (%g..%g)", media.MinTexBrickSquash, media.MaxTexBrickSquash))
-	fs.IntVar(&squashFreq, "squash-freq", media.DefaultTexBrickSquashFreq, fmt.Sprintf("apply horizontal squash every `N` rows (%d..%d)", media.MinTexBrickSquashFreq, media.MaxTexBrickSquashFreq))
-	fs.Float64Var(&mortar, "mortar", media.DefaultTexBrickMortar, fmt.Sprintf("mortar joint `thickness` relative to cell (%g..%g)", media.MinTexBrickMortar, media.MaxTexBrickMortar))
-	fs.Float64Var(&mortarSmooth, "mortar-smooth", media.DefaultTexBrickMortarSmooth, fmt.Sprintf("mortar bevel smoothstep `falloff` (%g..%g)", media.MinTexBrickMortarSmooth, media.MaxTexBrickMortarSmooth))
-	fs.Float64Var(&bias, "bias", media.DefaultTexBrickBias, fmt.Sprintf("per-brick color `bias` toward -color-1 or -color-2 (%g..%g)", media.MinTexBrickBias, media.MaxTexBrickBias))
-	fs.StringVar(&color1, "color-1", media.DefaultTexBrickColor1, "primary brick `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color-2", media.DefaultTexBrickColor2, "secondary brick `#RRGGBB` hex color")
-	fs.StringVar(&mortarColor, "mortar-color", media.DefaultTexBrickMortarColor, "mortar joint `#RRGGBB` hex color")
-	fs.Float64Var(&wear, "wear", media.DefaultTexBrickWear, fmt.Sprintf("periodic micro-grain and edge roughness `amount` (%g..%g)", media.MinTexBrickWear, media.MaxTexBrickWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexBrickSeed, "deterministic integer `seed`")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBrickMode), "output `mode` ("+strings.Join(mediaexr.ListTexBrickModes(), ", ")+")")
+	fs.IntVar(&size, "size", mediaexr.DefaultTexBrickSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediaexr.MinTexBrickDim, mediaexr.MaxTexBrickDim))
+	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediaexr.MinTexBrickDim, mediaexr.MaxTexBrickDim))
+	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediaexr.MinTexBrickDim, mediaexr.MaxTexBrickDim))
+	fs.IntVar(&cols, "cols", mediaexr.DefaultTexBrickCols, fmt.Sprintf("integer brick `columns` across X (%d..%d)", mediaexr.MinTexBrickCols, mediaexr.MaxTexBrickCols))
+	fs.IntVar(&rows, "rows", mediaexr.DefaultTexBrickRows, fmt.Sprintf("integer brick `rows` across Y (%d..%d)", mediaexr.MinTexBrickRows, mediaexr.MaxTexBrickRows))
+	fs.Float64Var(&offset, "offset", mediaexr.DefaultTexBrickOffset, fmt.Sprintf("running bond row stagger `offset` (%g..%g)", mediaexr.MinTexBrickOffset, mediaexr.MaxTexBrickOffset))
+	fs.IntVar(&offsetFreq, "offset-freq", mediaexr.DefaultTexBrickOffsetFreq, fmt.Sprintf("apply row stagger every `N` rows (%d..%d)", mediaexr.MinTexBrickOffsetFreq, mediaexr.MaxTexBrickOffsetFreq))
+	fs.Float64Var(&squash, "squash", mediaexr.DefaultTexBrickSquash, fmt.Sprintf("horizontal brick width `multiplier` on squash rows (%g..%g)", mediaexr.MinTexBrickSquash, mediaexr.MaxTexBrickSquash))
+	fs.IntVar(&squashFreq, "squash-freq", mediaexr.DefaultTexBrickSquashFreq, fmt.Sprintf("apply horizontal squash every `N` rows (%d..%d)", mediaexr.MinTexBrickSquashFreq, mediaexr.MaxTexBrickSquashFreq))
+	fs.Float64Var(&mortar, "mortar", mediaexr.DefaultTexBrickMortar, fmt.Sprintf("mortar joint `thickness` relative to cell (%g..%g)", mediaexr.MinTexBrickMortar, mediaexr.MaxTexBrickMortar))
+	fs.Float64Var(&mortarSmooth, "mortar-smooth", mediaexr.DefaultTexBrickMortarSmooth, fmt.Sprintf("mortar bevel smoothstep `falloff` (%g..%g)", mediaexr.MinTexBrickMortarSmooth, mediaexr.MaxTexBrickMortarSmooth))
+	fs.Float64Var(&bias, "bias", mediaexr.DefaultTexBrickBias, fmt.Sprintf("per-brick color `bias` toward -color-1 or -color-2 (%g..%g)", mediaexr.MinTexBrickBias, mediaexr.MaxTexBrickBias))
+	fs.StringVar(&color1, "color-1", mediaexr.DefaultTexBrickColor1, "primary brick `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color-2", mediaexr.DefaultTexBrickColor2, "secondary brick `#RRGGBB` hex color")
+	fs.StringVar(&mortarColor, "mortar-color", mediaexr.DefaultTexBrickMortarColor, "mortar joint `#RRGGBB` hex color")
+	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexBrickWear, fmt.Sprintf("periodic micro-grain and edge roughness `amount` (%g..%g)", mediaexr.MinTexBrickWear, mediaexr.MaxTexBrickWear))
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexBrickSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output brick texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -73,7 +73,7 @@ func tbrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texbrick requires -o <output.png>")
 		}
-		mode, err := media.ParseTexBrickMode(modeStr)
+		mode, err := mediaexr.ParseTexBrickMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -87,55 +87,55 @@ func tbrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				heightSet = true
 			}
 		})
-		if err := tbrkCheckIntRange("size", size, media.MinTexBrickDim, media.MaxTexBrickDim); err != nil {
+		if err := tbrkCheckIntRange("size", size, mediaexr.MinTexBrickDim, mediaexr.MaxTexBrickDim); err != nil {
 			return err
 		}
 		w := size
 		if widthSet {
-			if err := tbrkCheckIntRange("width", width, media.MinTexBrickDim, media.MaxTexBrickDim); err != nil {
+			if err := tbrkCheckIntRange("width", width, mediaexr.MinTexBrickDim, mediaexr.MaxTexBrickDim); err != nil {
 				return err
 			}
 			w = width
 		}
 		h := size
 		if heightSet {
-			if err := tbrkCheckIntRange("height", height, media.MinTexBrickDim, media.MaxTexBrickDim); err != nil {
+			if err := tbrkCheckIntRange("height", height, mediaexr.MinTexBrickDim, mediaexr.MaxTexBrickDim); err != nil {
 				return err
 			}
 			h = height
 		}
-		if err := tbrkCheckIntRange("cols", cols, media.MinTexBrickCols, media.MaxTexBrickCols); err != nil {
+		if err := tbrkCheckIntRange("cols", cols, mediaexr.MinTexBrickCols, mediaexr.MaxTexBrickCols); err != nil {
 			return err
 		}
-		if err := tbrkCheckIntRange("rows", rows, media.MinTexBrickRows, media.MaxTexBrickRows); err != nil {
+		if err := tbrkCheckIntRange("rows", rows, mediaexr.MinTexBrickRows, mediaexr.MaxTexBrickRows); err != nil {
 			return err
 		}
-		if err := tbrkCheckFloatRange("offset", offset, media.MinTexBrickOffset, media.MaxTexBrickOffset); err != nil {
+		if err := tbrkCheckFloatRange("offset", offset, mediaexr.MinTexBrickOffset, mediaexr.MaxTexBrickOffset); err != nil {
 			return err
 		}
-		if err := tbrkCheckIntRange("offset-freq", offsetFreq, media.MinTexBrickOffsetFreq, media.MaxTexBrickOffsetFreq); err != nil {
+		if err := tbrkCheckIntRange("offset-freq", offsetFreq, mediaexr.MinTexBrickOffsetFreq, mediaexr.MaxTexBrickOffsetFreq); err != nil {
 			return err
 		}
-		if err := tbrkCheckFloatRange("squash", squash, media.MinTexBrickSquash, media.MaxTexBrickSquash); err != nil {
+		if err := tbrkCheckFloatRange("squash", squash, mediaexr.MinTexBrickSquash, mediaexr.MaxTexBrickSquash); err != nil {
 			return err
 		}
-		if err := tbrkCheckIntRange("squash-freq", squashFreq, media.MinTexBrickSquashFreq, media.MaxTexBrickSquashFreq); err != nil {
+		if err := tbrkCheckIntRange("squash-freq", squashFreq, mediaexr.MinTexBrickSquashFreq, mediaexr.MaxTexBrickSquashFreq); err != nil {
 			return err
 		}
-		if err := tbrkCheckFloatRange("mortar", mortar, media.MinTexBrickMortar, media.MaxTexBrickMortar); err != nil {
+		if err := tbrkCheckFloatRange("mortar", mortar, mediaexr.MinTexBrickMortar, mediaexr.MaxTexBrickMortar); err != nil {
 			return err
 		}
-		if err := tbrkCheckFloatRange("mortar-smooth", mortarSmooth, media.MinTexBrickMortarSmooth, media.MaxTexBrickMortarSmooth); err != nil {
+		if err := tbrkCheckFloatRange("mortar-smooth", mortarSmooth, mediaexr.MinTexBrickMortarSmooth, mediaexr.MaxTexBrickMortarSmooth); err != nil {
 			return err
 		}
-		if err := tbrkCheckFloatRange("bias", bias, media.MinTexBrickBias, media.MaxTexBrickBias); err != nil {
+		if err := tbrkCheckFloatRange("bias", bias, mediaexr.MinTexBrickBias, mediaexr.MaxTexBrickBias); err != nil {
 			return err
 		}
-		if err := tbrkCheckFloatRange("wear", wear, media.MinTexBrickWear, media.MaxTexBrickWear); err != nil {
+		if err := tbrkCheckFloatRange("wear", wear, mediaexr.MinTexBrickWear, mediaexr.MaxTexBrickWear); err != nil {
 			return err
 		}
 
-		opts := media.TexBrickOptions{
+		opts := mediaexr.TexBrickOptions{
 			Mode:         mode,
 			Width:        w,
 			Height:       h,
@@ -155,7 +155,7 @@ func tbrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexBrickFile(out, opts)
+		report, err := mediaexr.GenerateTexBrickFile(out, opts)
 		if err != nil {
 			return err
 		}

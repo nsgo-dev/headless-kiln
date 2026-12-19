@@ -16,7 +16,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -354,15 +354,15 @@ func BakeCutout(o CutoutOptions) (*CutoutResult, error) {
 
 	// Farthest first, so nearer parts draw over them.
 	slices.SortStableFunc(parts, func(a, b rendered) int { return cmp.Compare(b.part.Depth, a.part.Depth) })
-	inputs := make([]media.SpriteAtlasInput, len(parts))
+	inputs := make([]mediasprite.SpriteAtlasInput, len(parts))
 	for i, p := range parts {
-		inputs[i] = media.SpriteAtlasInput{Name: p.part.Name, Image: p.img}
+		inputs[i] = mediasprite.SpriteAtlasInput{Name: p.part.Name, Image: p.img}
 	}
-	packed, err := media.PackSpriteAtlas(inputs, media.SpriteAtlasOptions{MaxSize: media.MaxSpriteAtlasMaxSize, Pad: 2, Extrude: 1, Pow2: o.POT})
+	packed, err := mediasprite.PackSpriteAtlas(inputs, mediasprite.SpriteAtlasOptions{MaxSize: mediasprite.MaxSpriteAtlasMaxSize, Pad: 2, Extrude: 1, Pow2: o.POT})
 	if err != nil {
 		return res, fmt.Errorf("-cutout: %w", err)
 	}
-	at := map[string]media.SpriteRect{}
+	at := map[string]mediasprite.SpriteRect{}
 	for _, e := range packed.Entries {
 		at[e.Name] = e.Frame
 	}

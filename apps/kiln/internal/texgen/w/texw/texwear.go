@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwearCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexwearCommand = &clikit.Command{
 
 type twrResult struct {
 	clikit.Result
-	media.TexWearReport
+	mediatexwear.TexWearReport
 }
 
 func twrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexWearOptions()
+	defaults := mediatexwear.DefaultTexWearOptions()
 	var (
 		inPath    string
 		outPath   string
@@ -79,12 +79,12 @@ func twrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		switch strings.ToLower(strings.TrimSpace(style)) {
-		case media.TexWearStyleChips, media.TexWearStyleScuffs, media.TexWearStyleScratches, media.TexWearStyleRustEdge:
+		case mediatexwear.TexWearStyleChips, mediatexwear.TexWearStyleScuffs, mediatexwear.TexWearStyleScratches, mediatexwear.TexWearStyleRustEdge:
 		default:
 			return clikit.Usagef("-style must be chips, scuffs, scratches, or rust-edge, got %q", style)
 		}
 
-		opts := media.TexWearOptions{
+		opts := mediatexwear.TexWearOptions{
 			Width:         width,
 			Height:        height,
 			Style:         style,
@@ -96,7 +96,7 @@ func twrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:          seed,
 		}
 
-		report, err := media.TexWearFile(inPath, outPath, opts)
+		report, err := mediatexwear.TexWearFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

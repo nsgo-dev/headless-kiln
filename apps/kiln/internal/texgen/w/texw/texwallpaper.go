@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwallpaperCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexwallpaperCommand = &clikit.Command{
 
 type twlpResult struct {
 	clikit.Result
-	media.TexWallpaperReport
+	mediatexwear.TexWallpaperReport
 }
 
 func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -43,15 +43,15 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional extra grayscale metallic mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexWallpaperWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexWallpaperDim, media.MaxTexWallpaperDim))
-	fs.IntVar(&height, "height", media.DefaultTexWallpaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexWallpaperDim, media.MaxTexWallpaperDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexWallpaperPattern), "wallpaper motif `pattern` ("+strings.Join(media.ListTexWallpaperPatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexWallpaperMode), "primary output `mode` ("+strings.Join(media.ListTexWallpaperModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexWallpaperScale, fmt.Sprintf("motif tile repeat `count` (%d..%d)", media.MinTexWallpaperScale, media.MaxTexWallpaperScale))
-	fs.Float64Var(&age, "age", media.DefaultTexWallpaperAge, fmt.Sprintf("antique yellowing, damp stain, and wear `intensity` (%g..%g)", media.MinTexWallpaperAge, media.MaxTexWallpaperAge))
-	fs.StringVar(&bgColor, "bg-color", media.DefaultTexWallpaperBgColor, "base paper `#RRGGBB` hex color")
-	fs.StringVar(&patternColor, "pattern-color", media.DefaultTexWallpaperPatternColor, "embossed motif `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexWallpaperSeed, "deterministic integer `seed` for fiber grain and aging")
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexWallpaperWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexWallpaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexwear.DefaultTexWallpaperPattern), "wallpaper motif `pattern` ("+strings.Join(mediatexwear.ListTexWallpaperPatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexWallpaperMode), "primary output `mode` ("+strings.Join(mediatexwear.ListTexWallpaperModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexWallpaperScale, fmt.Sprintf("motif tile repeat `count` (%d..%d)", mediatexwear.MinTexWallpaperScale, mediatexwear.MaxTexWallpaperScale))
+	fs.Float64Var(&age, "age", mediatexwear.DefaultTexWallpaperAge, fmt.Sprintf("antique yellowing, damp stain, and wear `intensity` (%g..%g)", mediatexwear.MinTexWallpaperAge, mediatexwear.MaxTexWallpaperAge))
+	fs.StringVar(&bgColor, "bg-color", mediatexwear.DefaultTexWallpaperBgColor, "base paper `#RRGGBB` hex color")
+	fs.StringVar(&patternColor, "pattern-color", mediatexwear.DefaultTexWallpaperPatternColor, "embossed motif `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWallpaperSeed, "deterministic integer `seed` for fiber grain and aging")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -62,28 +62,28 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwallpaper requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexWallpaperPattern(patternStr)
+		pattern, err := mediatexwear.ParseTexWallpaperPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexWallpaperMode(modeStr)
+		mode, err := mediatexwear.ParseTexWallpaperMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := twlpCheckIntRange("width", width, media.MinTexWallpaperDim, media.MaxTexWallpaperDim); err != nil {
+		if err := twlpCheckIntRange("width", width, mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim); err != nil {
 			return err
 		}
-		if err := twlpCheckIntRange("height", height, media.MinTexWallpaperDim, media.MaxTexWallpaperDim); err != nil {
+		if err := twlpCheckIntRange("height", height, mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim); err != nil {
 			return err
 		}
-		if err := twlpCheckIntRange("scale", scale, media.MinTexWallpaperScale, media.MaxTexWallpaperScale); err != nil {
+		if err := twlpCheckIntRange("scale", scale, mediatexwear.MinTexWallpaperScale, mediatexwear.MaxTexWallpaperScale); err != nil {
 			return err
 		}
-		if err := twlpCheckFloatRange("age", age, media.MinTexWallpaperAge, media.MaxTexWallpaperAge); err != nil {
+		if err := twlpCheckFloatRange("age", age, mediatexwear.MinTexWallpaperAge, mediatexwear.MaxTexWallpaperAge); err != nil {
 			return err
 		}
 
-		opts := media.TexWallpaperOptions{
+		opts := mediatexwear.TexWallpaperOptions{
 			Width:        width,
 			Height:       height,
 			Pattern:      pattern,
@@ -98,7 +98,7 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMetallic:  outMetallic,
 		}
 
-		report, err := media.GenerateTexWallpaperFile(out, opts)
+		report, err := mediatexwear.GenerateTexWallpaperFile(out, opts)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexwoodCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexwoodCommand = &clikit.Command{
 
 type twodResult struct {
 	clikit.Result
-	media.TexWoodReport
+	mediatrimsheet.TexWoodReport
 }
 
 func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexWoodWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexWoodDim, media.MaxTexWoodDim))
-	fs.IntVar(&height, "height", media.DefaultTexWoodHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexWoodDim, media.MaxTexWoodDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexWoodPattern), "wood layout `pattern` ("+strings.Join(media.ListTexWoodPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexWoodPreset), "wood species color `preset` ("+strings.Join(media.ListTexWoodPresets(), ", ")+")")
-	fs.IntVar(&planksX, "planks-x", media.DefaultTexWoodPlanksX, fmt.Sprintf("plank `columns` across X for planks and herringbone (%d..%d)", media.MinTexWoodPlanksX, media.MaxTexWoodPlanksX))
-	fs.IntVar(&planksY, "planks-y", media.DefaultTexWoodPlanksY, fmt.Sprintf("plank `rows` across Y (%d..%d)", media.MinTexWoodPlanksY, media.MaxTexWoodPlanksY))
-	fs.Float64Var(&ringScale, "rings", media.DefaultTexWoodRingScale, fmt.Sprintf("annual wood ring `density` (%g..%g)", media.MinTexWoodRingScale, media.MaxTexWoodRingScale))
-	fs.Float64Var(&distortion, "distortion", media.DefaultTexWoodDistortion, fmt.Sprintf("fBm turbulence grain `distortion` (%g..%g)", media.MinTexWoodDistortion, media.MaxTexWoodDistortion))
-	fs.Float64Var(&seamWidth, "seam", media.DefaultTexWoodSeamWidth, fmt.Sprintf("plank bevel seam gap `fraction` (%g..%g)", media.MinTexWoodSeamWidth, media.MaxTexWoodSeamWidth))
+	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexWoodWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim))
+	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexWoodHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultTexWoodPattern), "wood layout `pattern` ("+strings.Join(mediatrimsheet.ListTexWoodPatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultTexWoodPreset), "wood species color `preset` ("+strings.Join(mediatrimsheet.ListTexWoodPresets(), ", ")+")")
+	fs.IntVar(&planksX, "planks-x", mediatrimsheet.DefaultTexWoodPlanksX, fmt.Sprintf("plank `columns` across X for planks and herringbone (%d..%d)", mediatrimsheet.MinTexWoodPlanksX, mediatrimsheet.MaxTexWoodPlanksX))
+	fs.IntVar(&planksY, "planks-y", mediatrimsheet.DefaultTexWoodPlanksY, fmt.Sprintf("plank `rows` across Y (%d..%d)", mediatrimsheet.MinTexWoodPlanksY, mediatrimsheet.MaxTexWoodPlanksY))
+	fs.Float64Var(&ringScale, "rings", mediatrimsheet.DefaultTexWoodRingScale, fmt.Sprintf("annual wood ring `density` (%g..%g)", mediatrimsheet.MinTexWoodRingScale, mediatrimsheet.MaxTexWoodRingScale))
+	fs.Float64Var(&distortion, "distortion", mediatrimsheet.DefaultTexWoodDistortion, fmt.Sprintf("fBm turbulence grain `distortion` (%g..%g)", mediatrimsheet.MinTexWoodDistortion, mediatrimsheet.MaxTexWoodDistortion))
+	fs.Float64Var(&seamWidth, "seam", mediatrimsheet.DefaultTexWoodSeamWidth, fmt.Sprintf("plank bevel seam gap `fraction` (%g..%g)", mediatrimsheet.MinTexWoodSeamWidth, mediatrimsheet.MaxTexWoodSeamWidth))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexWoodSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexWoodSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output wood texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,37 +60,37 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwood requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexWoodPattern(patternStr)
+		pattern, err := mediatrimsheet.ParseTexWoodPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexWoodPreset(presetStr)
+		preset, err := mediatrimsheet.ParseTexWoodPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := twodCheckIntRange("width", width, media.MinTexWoodDim, media.MaxTexWoodDim); err != nil {
+		if err := twodCheckIntRange("width", width, mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim); err != nil {
 			return err
 		}
-		if err := twodCheckIntRange("height", height, media.MinTexWoodDim, media.MaxTexWoodDim); err != nil {
+		if err := twodCheckIntRange("height", height, mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim); err != nil {
 			return err
 		}
-		if err := twodCheckIntRange("planks-x", planksX, media.MinTexWoodPlanksX, media.MaxTexWoodPlanksX); err != nil {
+		if err := twodCheckIntRange("planks-x", planksX, mediatrimsheet.MinTexWoodPlanksX, mediatrimsheet.MaxTexWoodPlanksX); err != nil {
 			return err
 		}
-		if err := twodCheckIntRange("planks-y", planksY, media.MinTexWoodPlanksY, media.MaxTexWoodPlanksY); err != nil {
+		if err := twodCheckIntRange("planks-y", planksY, mediatrimsheet.MinTexWoodPlanksY, mediatrimsheet.MaxTexWoodPlanksY); err != nil {
 			return err
 		}
-		if err := twodCheckFloatRange("rings", ringScale, media.MinTexWoodRingScale, media.MaxTexWoodRingScale); err != nil {
+		if err := twodCheckFloatRange("rings", ringScale, mediatrimsheet.MinTexWoodRingScale, mediatrimsheet.MaxTexWoodRingScale); err != nil {
 			return err
 		}
-		if err := twodCheckFloatRange("distortion", distortion, media.MinTexWoodDistortion, media.MaxTexWoodDistortion); err != nil {
+		if err := twodCheckFloatRange("distortion", distortion, mediatrimsheet.MinTexWoodDistortion, mediatrimsheet.MaxTexWoodDistortion); err != nil {
 			return err
 		}
-		if err := twodCheckFloatRange("seam", seamWidth, media.MinTexWoodSeamWidth, media.MaxTexWoodSeamWidth); err != nil {
+		if err := twodCheckFloatRange("seam", seamWidth, mediatrimsheet.MinTexWoodSeamWidth, mediatrimsheet.MaxTexWoodSeamWidth); err != nil {
 			return err
 		}
 
-		opts := media.TexWoodOptions{
+		opts := mediatrimsheet.TexWoodOptions{
 			Width:      width,
 			Height:     height,
 			Pattern:    pattern,
@@ -104,7 +104,7 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexWoodFile(out, opts)
+		report, err := mediatrimsheet.GenerateTexWoodFile(out, opts)
 		if err != nil {
 			return err
 		}

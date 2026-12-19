@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcurvesCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexcurvesCommand = &clikit.Command{
 
 type tcrvCurvesResult struct {
 	clikit.Result
-	media.TexCurvesReport
+	mediatexdelight.TexCurvesReport
 }
 
 func tcrvCurvesDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -53,7 +53,7 @@ func tcrvCurvesDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 			return clikit.Usagef("-mix must be between 0 and 1, got %v", mix)
 		}
 
-		opts := media.TexCurvesOptions{
+		opts := mediatexdelight.TexCurvesOptions{
 			Preset:      strings.TrimSpace(preset),
 			Points:      strings.TrimSpace(points),
 			RedPoints:   strings.TrimSpace(red),
@@ -62,11 +62,11 @@ func tcrvCurvesDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 			Mix:         mix,
 			MixSet:      true,
 		}
-		if err := media.ValidateTexCurvesOptions(opts); err != nil {
+		if err := mediatexdelight.ValidateTexCurvesOptions(opts); err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		report, err := media.ApplyTexCurvesFile(args[0], out, opts)
+		report, err := mediatexdelight.ApplyTexCurvesFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

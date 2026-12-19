@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/ktx2"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func tmipWriteTestPNG(t *testing.T, path string, w, h int) {
@@ -28,7 +28,7 @@ func tmipWriteTestPNG(t *testing.T, path string, w, h int) {
 			}
 		}
 	}
-	if err := media.WritePNG(path, img); err != nil {
+	if err := mediaexr.WritePNG(path, img); err != nil {
 		t.Fatalf("write test PNG %s: %v", path, err)
 	}
 }
@@ -156,7 +156,7 @@ func TestTexMipRoughnessFromNormal(t *testing.T) {
 	}
 	normalPath := filepath.Join(dir, "normal.png")
 	for p, img := range map[string]*image.NRGBA{ormPath: orm, normalPath: normal} {
-		if err := media.WritePNG(p, img); err != nil {
+		if err := mediaexr.WritePNG(p, img); err != nil {
 			t.Fatal(err)
 		}
 	}

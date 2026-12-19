@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexparquetCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexparquetCommand = &clikit.Command{
 
 type tpqtResult struct {
 	clikit.Result
-	media.TexParquetReport
+	mediatexpixelscale.TexParquetReport
 }
 
 func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -42,17 +42,17 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output parquet texture PNG `file` (required)")
-	fs.IntVar(&width, "width", media.DefaultTexParquetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexParquetDim, media.MaxTexParquetDim))
-	fs.IntVar(&height, "height", media.DefaultTexParquetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexParquetDim, media.MaxTexParquetDim))
-	fs.StringVar(&patternStr, "pattern", media.DefaultTexParquetPattern, "parquet layout `pattern` ("+strings.Join(media.ListTexParquetPatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", media.DefaultTexParquetMode, "primary output channel `mode` ("+strings.Join(media.ListTexParquetModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexParquetScale, fmt.Sprintf("tile repeat `count` across texture (%d..%d)", media.MinTexParquetScale, media.MaxTexParquetScale))
-	fs.Float64Var(&gap, "gap", media.DefaultTexParquetGap, fmt.Sprintf("joint seam `width` in tile units (%g..%g)", media.MinTexParquetGap, media.MaxTexParquetGap))
-	fs.Float64Var(&gloss, "gloss", media.DefaultTexParquetGloss, fmt.Sprintf("varnish polish `factor` affecting roughness (%g..%g)", media.MinTexParquetGloss, media.MaxTexParquetGloss))
-	fs.StringVar(&color1, "color1", media.DefaultTexParquetColor1, "primary hardwood hex RGB `color` (#RRGGBB)")
-	fs.StringVar(&color2, "color2", media.DefaultTexParquetColor2, "secondary contrasting hardwood hex RGB `color` (#RRGGBB)")
-	fs.StringVar(&gapColor, "gap-color", media.DefaultTexParquetGapColor, "joint seam hex RGB `color` (#RRGGBB)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexParquetSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexParquetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexParquetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim))
+	fs.StringVar(&patternStr, "pattern", mediatexpixelscale.DefaultTexParquetPattern, "parquet layout `pattern` ("+strings.Join(mediatexpixelscale.ListTexParquetPatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", mediatexpixelscale.DefaultTexParquetMode, "primary output channel `mode` ("+strings.Join(mediatexpixelscale.ListTexParquetModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexParquetScale, fmt.Sprintf("tile repeat `count` across texture (%d..%d)", mediatexpixelscale.MinTexParquetScale, mediatexpixelscale.MaxTexParquetScale))
+	fs.Float64Var(&gap, "gap", mediatexpixelscale.DefaultTexParquetGap, fmt.Sprintf("joint seam `width` in tile units (%g..%g)", mediatexpixelscale.MinTexParquetGap, mediatexpixelscale.MaxTexParquetGap))
+	fs.Float64Var(&gloss, "gloss", mediatexpixelscale.DefaultTexParquetGloss, fmt.Sprintf("varnish polish `factor` affecting roughness (%g..%g)", mediatexpixelscale.MinTexParquetGloss, mediatexpixelscale.MaxTexParquetGloss))
+	fs.StringVar(&color1, "color1", mediatexpixelscale.DefaultTexParquetColor1, "primary hardwood hex RGB `color` (#RRGGBB)")
+	fs.StringVar(&color2, "color2", mediatexpixelscale.DefaultTexParquetColor2, "secondary contrasting hardwood hex RGB `color` (#RRGGBB)")
+	fs.StringVar(&gapColor, "gap-color", mediatexpixelscale.DefaultTexParquetGapColor, "joint seam hex RGB `color` (#RRGGBB)")
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexParquetSeed, "deterministic integer `seed`")
 	fs.StringVar(&outHeight, "out-height", "", "optional extra output PNG `file` for grayscale heightmap")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra output PNG `file` for grayscale roughness map")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra output PNG `file` for wood-vs-seam mask")
@@ -65,31 +65,31 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texparquet requires -o <output.png>")
 		}
-		if err := tpqtCheckIntRange("width", width, media.MinTexParquetDim, media.MaxTexParquetDim); err != nil {
+		if err := tpqtCheckIntRange("width", width, mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim); err != nil {
 			return err
 		}
-		if err := tpqtCheckIntRange("height", height, media.MinTexParquetDim, media.MaxTexParquetDim); err != nil {
+		if err := tpqtCheckIntRange("height", height, mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim); err != nil {
 			return err
 		}
-		pattern, err := media.ParseTexParquetPattern(patternStr)
+		pattern, err := mediatexpixelscale.ParseTexParquetPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexParquetMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexParquetMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tpqtCheckIntRange("scale", scale, media.MinTexParquetScale, media.MaxTexParquetScale); err != nil {
+		if err := tpqtCheckIntRange("scale", scale, mediatexpixelscale.MinTexParquetScale, mediatexpixelscale.MaxTexParquetScale); err != nil {
 			return err
 		}
-		if err := tpqtCheckFloatRange("gap", gap, media.MinTexParquetGap, media.MaxTexParquetGap); err != nil {
+		if err := tpqtCheckFloatRange("gap", gap, mediatexpixelscale.MinTexParquetGap, mediatexpixelscale.MaxTexParquetGap); err != nil {
 			return err
 		}
-		if err := tpqtCheckFloatRange("gloss", gloss, media.MinTexParquetGloss, media.MaxTexParquetGloss); err != nil {
+		if err := tpqtCheckFloatRange("gloss", gloss, mediatexpixelscale.MinTexParquetGloss, mediatexpixelscale.MaxTexParquetGloss); err != nil {
 			return err
 		}
 
-		opts := media.TexParquetOptions{
+		opts := mediatexpixelscale.TexParquetOptions{
 			Width:        width,
 			Height:       height,
 			Pattern:      pattern,
@@ -106,7 +106,7 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexParquetFile(out, opts)
+		report, err := mediatexpixelscale.GenerateTexParquetFile(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid hex color") {
 				return clikit.Usagef("%v", err)

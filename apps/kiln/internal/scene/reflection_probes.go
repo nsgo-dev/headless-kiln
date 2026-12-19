@@ -14,8 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 const (
@@ -277,7 +276,7 @@ func EncodeReflectionProbeKTX2(pref *render3d.HDRCubemap) ([]byte, error) {
 		binary.LittleEndian.PutUint64(e[16:], uint64(lengths[lvl]))
 	}
 	copy(out[dfdOff:], dfd)
-	one := media.Float32ToHalf(1)
+	one := mediaexr.Float32ToHalf(1)
 	for lvl := range levels {
 		w := max(1, pref.Size>>lvl)
 		fs := faces(lvl)
@@ -288,9 +287,9 @@ func EncodeReflectionProbeKTX2(pref *render3d.HDRCubemap) ([]byte, error) {
 			}
 			for i, c := range fs[f] {
 				o := ((f * w * w) + i) * ktx2RGBA16FTexel
-				binary.LittleEndian.PutUint16(dst[o:], media.Float32ToHalf(c[0]))
-				binary.LittleEndian.PutUint16(dst[o+2:], media.Float32ToHalf(c[1]))
-				binary.LittleEndian.PutUint16(dst[o+4:], media.Float32ToHalf(c[2]))
+				binary.LittleEndian.PutUint16(dst[o:], mediaexr.Float32ToHalf(c[0]))
+				binary.LittleEndian.PutUint16(dst[o+2:], mediaexr.Float32ToHalf(c[1]))
+				binary.LittleEndian.PutUint16(dst[o+4:], mediaexr.Float32ToHalf(c[2]))
 				binary.LittleEndian.PutUint16(dst[o+6:], one)
 			}
 		}

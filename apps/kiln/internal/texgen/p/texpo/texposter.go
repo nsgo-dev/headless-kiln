@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexposterCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexposterCommand = &clikit.Command{
 
 type tpstResult struct {
 	clikit.Result
-	media.TexPosterReport
+	mediatexsandstone.TexPosterReport
 }
 
 func tpstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,10 +34,10 @@ func tpstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&palette, "palette", media.TexPosterPaletteLevels, "palette `mode`: levels (uniform channel steps), gameboy, pico8, sweetie16, cga, sepia, or custom")
+	fs.StringVar(&palette, "palette", mediatexsandstone.TexPosterPaletteLevels, "palette `mode`: levels (uniform channel steps), gameboy, pico8, sweetie16, cga, sepia, or custom")
 	fs.StringVar(&colors, "colors", "", "comma-separated #RRGGBB hex `colors` for -palette custom")
 	fs.IntVar(&levels, "levels", 6, "per-channel quantization `steps` for -palette levels (2..64)")
-	fs.StringVar(&dither, "dither", media.TexPosterDitherBayer4, "ordered dithering `matrix`: none, bayer2, bayer4, or bayer8")
+	fs.StringVar(&dither, "dither", mediatexsandstone.TexPosterDitherBayer4, "ordered dithering `matrix`: none, bayer2, bayer4, or bayer8")
 	fs.Float64Var(&ditherStrength, "dither-strength", 0.35, "ordered dithering `strength` (0..1)")
 	fs.IntVar(&pixelSize, "pixel-size", 1, "macro-pixel block `size` in pixels before palette mapping (>=1)")
 	fs.Float64Var(&alphaCut, "alpha-cut", 0.0, "alpha cutout `threshold` (0 preserves alpha; >0 snaps alpha to 0/255)")
@@ -54,17 +54,17 @@ func tpstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		palNorm := strings.ToLower(strings.TrimSpace(palette))
 		switch palNorm {
-		case media.TexPosterPaletteLevels,
-			media.TexPosterPaletteGameBoy,
-			media.TexPosterPalettePico8,
-			media.TexPosterPaletteSweetie16,
-			media.TexPosterPaletteCGA,
-			media.TexPosterPaletteSepia,
-			media.TexPosterPaletteCustom:
+		case mediatexsandstone.TexPosterPaletteLevels,
+			mediatexsandstone.TexPosterPaletteGameBoy,
+			mediatexsandstone.TexPosterPalettePico8,
+			mediatexsandstone.TexPosterPaletteSweetie16,
+			mediatexsandstone.TexPosterPaletteCGA,
+			mediatexsandstone.TexPosterPaletteSepia,
+			mediatexsandstone.TexPosterPaletteCustom:
 		default:
 			return clikit.Usagef("-palette must be levels, gameboy, pico8, sweetie16, cga, sepia, or custom, got %q", palette)
 		}
-		if palNorm == media.TexPosterPaletteCustom && strings.TrimSpace(colors) == "" {
+		if palNorm == mediatexsandstone.TexPosterPaletteCustom && strings.TrimSpace(colors) == "" {
 			return clikit.Usagef("-palette custom requires -colors with comma-separated #RRGGBB values")
 		}
 
@@ -74,7 +74,7 @@ func tpstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		ditherNorm := strings.ToLower(strings.TrimSpace(dither))
 		switch ditherNorm {
-		case media.TexPosterDitherNone, media.TexPosterDitherBayer2, media.TexPosterDitherBayer4, media.TexPosterDitherBayer8:
+		case mediatexsandstone.TexPosterDitherNone, mediatexsandstone.TexPosterDitherBayer2, mediatexsandstone.TexPosterDitherBayer4, mediatexsandstone.TexPosterDitherBayer8:
 		default:
 			return clikit.Usagef("-dither must be none, bayer2, bayer4, or bayer8, got %q", dither)
 		}
@@ -89,7 +89,7 @@ func tpstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-alpha-cut must be between 0 and 1, got %v", alphaCut)
 		}
 
-		opts := media.DefaultTexPosterOptions()
+		opts := mediatexsandstone.DefaultTexPosterOptions()
 		opts.Palette = palNorm
 		opts.Colors = colors
 		opts.Levels = levels
@@ -98,7 +98,7 @@ func tpstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.PixelSize = pixelSize
 		opts.AlphaCut = alphaCut
 
-		report, err := media.PosterTexFile(args[0], out, opts)
+		report, err := mediatexsandstone.PosterTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

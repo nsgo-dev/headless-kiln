@@ -10,8 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 // VWeightOp selects which of Blender's Vertex Weight Edit, Mix and Proximity modifiers ApplyVertexWeights runs.
@@ -166,7 +165,7 @@ type vwResolved struct {
 	target, b, mask   vwChannel
 	defA, defB        float64
 	falloff           VWeightFalloff
-	curve             media.ToneCurve
+	curve             mediatexdelight.ToneCurve
 	invert, normalize bool
 	doAdd, doRem      bool
 	addThr, remThr    float64
@@ -318,7 +317,7 @@ func (s VWeightSpec) resolve() (vwResolved, error) {
 		if strings.TrimSpace(s.Curve) == "" {
 			return r, errors.New("falloff curve needs curve control points such as 0:0,0.5:0.8,1:1")
 		}
-		if r.curve, err = media.ParseToneCurve(s.Curve); err != nil {
+		if r.curve, err = mediatexdelight.ParseToneCurve(s.Curve); err != nil {
 			return r, fmt.Errorf("curve: %w", err)
 		}
 	default:
@@ -388,7 +387,7 @@ func (s VWeightSpec) resolve() (vwResolved, error) {
 }
 
 // vwFalloff maps x in [0, 1] as Blender's weightvg_do_map does, then inverts it when asked; rnd is the vertex's uniform random number in [0, 1) for the random falloff.
-func vwFalloff(f VWeightFalloff, curve media.ToneCurve, invert bool, x, rnd float64) float64 {
+func vwFalloff(f VWeightFalloff, curve mediatexdelight.ToneCurve, invert bool, x, rnd float64) float64 {
 	switch f {
 	case VWeightCurve:
 		x = curve.Eval(x)

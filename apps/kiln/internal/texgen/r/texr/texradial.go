@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexradialCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexradialCommand = &clikit.Command{
 
 type tradResult struct {
 	clikit.Result
-	media.TexRadialReport
+	mediatexsandstone.TexRadialReport
 }
 
 func tradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func tradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexRadialWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", media.MinTexRadialDim, media.MaxTexRadialDim))
-	fs.IntVar(&height, "height", media.DefaultTexRadialHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", media.MinTexRadialDim, media.MaxTexRadialDim))
-	fs.StringVar(&shapeStr, "shape", string(media.DefaultTexRadialShape), "radial VFX `shape` ("+strings.Join(media.ListTexRadialShapes(), ", ")+")")
-	fs.Float64Var(&falloff, "falloff", media.DefaultTexRadialFalloff, fmt.Sprintf("radial falloff `exponent` (%g..%g)", media.MinTexRadialFalloff, media.MaxTexRadialFalloff))
-	fs.Float64Var(&radius, "radius", media.DefaultTexRadialRadius, fmt.Sprintf("ring or halo peak `radius` in normalized [0, 1] (%g..%g)", media.MinTexRadialRadius, media.MaxTexRadialRadius))
-	fs.Float64Var(&thickness, "thickness", media.DefaultTexRadialThickness, fmt.Sprintf("ring or halo radial `thickness` (%g..%g)", media.MinTexRadialThickness, media.MaxTexRadialThickness))
-	fs.IntVar(&rays, "rays", media.DefaultTexRadialRays, fmt.Sprintf("ray or arm `count` for starburst, vortex, and halo (%d..%d)", media.MinTexRadialRays, media.MaxTexRadialRays))
-	fs.Float64Var(&twist, "twist", media.DefaultTexRadialTwist, fmt.Sprintf("spiral `twist` factor for vortex (%g..%g)", media.MinTexRadialTwist, media.MaxTexRadialTwist))
-	fs.Float64Var(&noise, "noise", media.DefaultTexRadialNoise, fmt.Sprintf("organic angular/radial `noise` modulation (%g..%g)", media.MinTexRadialNoise, media.MaxTexRadialNoise))
-	fs.StringVar(&innerColor, "inner", media.DefaultTexRadialInnerColor, "hot core `#RRGGBB` hex color")
-	fs.StringVar(&outerColor, "outer", media.DefaultTexRadialOuterColor, "outer glow tint `#RRGGBB` hex color")
-	fs.BoolVar(&alpha, "alpha", media.DefaultTexRadialAlpha, "write intensity to alpha channel (false outputs additive RGB on opaque black)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexRadialSeed, "deterministic RNG `seed` for noise modulation")
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRadialWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexsandstone.MinTexRadialDim, mediatexsandstone.MaxTexRadialDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRadialHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexsandstone.MinTexRadialDim, mediatexsandstone.MaxTexRadialDim))
+	fs.StringVar(&shapeStr, "shape", string(mediatexsandstone.DefaultTexRadialShape), "radial VFX `shape` ("+strings.Join(mediatexsandstone.ListTexRadialShapes(), ", ")+")")
+	fs.Float64Var(&falloff, "falloff", mediatexsandstone.DefaultTexRadialFalloff, fmt.Sprintf("radial falloff `exponent` (%g..%g)", mediatexsandstone.MinTexRadialFalloff, mediatexsandstone.MaxTexRadialFalloff))
+	fs.Float64Var(&radius, "radius", mediatexsandstone.DefaultTexRadialRadius, fmt.Sprintf("ring or halo peak `radius` in normalized [0, 1] (%g..%g)", mediatexsandstone.MinTexRadialRadius, mediatexsandstone.MaxTexRadialRadius))
+	fs.Float64Var(&thickness, "thickness", mediatexsandstone.DefaultTexRadialThickness, fmt.Sprintf("ring or halo radial `thickness` (%g..%g)", mediatexsandstone.MinTexRadialThickness, mediatexsandstone.MaxTexRadialThickness))
+	fs.IntVar(&rays, "rays", mediatexsandstone.DefaultTexRadialRays, fmt.Sprintf("ray or arm `count` for starburst, vortex, and halo (%d..%d)", mediatexsandstone.MinTexRadialRays, mediatexsandstone.MaxTexRadialRays))
+	fs.Float64Var(&twist, "twist", mediatexsandstone.DefaultTexRadialTwist, fmt.Sprintf("spiral `twist` factor for vortex (%g..%g)", mediatexsandstone.MinTexRadialTwist, mediatexsandstone.MaxTexRadialTwist))
+	fs.Float64Var(&noise, "noise", mediatexsandstone.DefaultTexRadialNoise, fmt.Sprintf("organic angular/radial `noise` modulation (%g..%g)", mediatexsandstone.MinTexRadialNoise, mediatexsandstone.MaxTexRadialNoise))
+	fs.StringVar(&innerColor, "inner", mediatexsandstone.DefaultTexRadialInnerColor, "hot core `#RRGGBB` hex color")
+	fs.StringVar(&outerColor, "outer", mediatexsandstone.DefaultTexRadialOuterColor, "outer glow tint `#RRGGBB` hex color")
+	fs.BoolVar(&alpha, "alpha", mediatexsandstone.DefaultTexRadialAlpha, "write intensity to alpha channel (false outputs additive RGB on opaque black)")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRadialSeed, "deterministic RNG `seed` for noise modulation")
 	fs.StringVar(&out, "o", "", "output radial VFX sprite PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,36 +64,36 @@ func tradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texradial requires -o <output.png>")
 		}
 
-		shape, err := media.ParseTexRadialShape(shapeStr)
+		shape, err := mediatexsandstone.ParseTexRadialShape(shapeStr)
 		if err != nil {
 			return clikit.Usagef("-shape: %v", err)
 		}
-		if err := tradCheckIntRange("width", width, media.MinTexRadialDim, media.MaxTexRadialDim); err != nil {
+		if err := tradCheckIntRange("width", width, mediatexsandstone.MinTexRadialDim, mediatexsandstone.MaxTexRadialDim); err != nil {
 			return err
 		}
-		if err := tradCheckIntRange("height", height, media.MinTexRadialDim, media.MaxTexRadialDim); err != nil {
+		if err := tradCheckIntRange("height", height, mediatexsandstone.MinTexRadialDim, mediatexsandstone.MaxTexRadialDim); err != nil {
 			return err
 		}
-		if err := tradCheckFloatRange("falloff", falloff, media.MinTexRadialFalloff, media.MaxTexRadialFalloff); err != nil {
+		if err := tradCheckFloatRange("falloff", falloff, mediatexsandstone.MinTexRadialFalloff, mediatexsandstone.MaxTexRadialFalloff); err != nil {
 			return err
 		}
-		if err := tradCheckFloatRange("radius", radius, media.MinTexRadialRadius, media.MaxTexRadialRadius); err != nil {
+		if err := tradCheckFloatRange("radius", radius, mediatexsandstone.MinTexRadialRadius, mediatexsandstone.MaxTexRadialRadius); err != nil {
 			return err
 		}
-		if err := tradCheckFloatRange("thickness", thickness, media.MinTexRadialThickness, media.MaxTexRadialThickness); err != nil {
+		if err := tradCheckFloatRange("thickness", thickness, mediatexsandstone.MinTexRadialThickness, mediatexsandstone.MaxTexRadialThickness); err != nil {
 			return err
 		}
-		if err := tradCheckIntRange("rays", rays, media.MinTexRadialRays, media.MaxTexRadialRays); err != nil {
+		if err := tradCheckIntRange("rays", rays, mediatexsandstone.MinTexRadialRays, mediatexsandstone.MaxTexRadialRays); err != nil {
 			return err
 		}
-		if err := tradCheckFloatRange("twist", twist, media.MinTexRadialTwist, media.MaxTexRadialTwist); err != nil {
+		if err := tradCheckFloatRange("twist", twist, mediatexsandstone.MinTexRadialTwist, mediatexsandstone.MaxTexRadialTwist); err != nil {
 			return err
 		}
-		if err := tradCheckFloatRange("noise", noise, media.MinTexRadialNoise, media.MaxTexRadialNoise); err != nil {
+		if err := tradCheckFloatRange("noise", noise, mediatexsandstone.MinTexRadialNoise, mediatexsandstone.MaxTexRadialNoise); err != nil {
 			return err
 		}
 
-		opts := media.TexRadialOptions{
+		opts := mediatexsandstone.TexRadialOptions{
 			Width:      width,
 			Height:     height,
 			Shape:      shape,
@@ -109,7 +109,7 @@ func tradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.GenerateTexRadialFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexRadialFile(out, opts)
 		if err != nil {
 			return err
 		}

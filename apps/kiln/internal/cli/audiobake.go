@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sound"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var audiobakeCommand = &command{
@@ -233,5 +233,5 @@ func writeFileMkdir(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return media.WriteFile(path, data)
+	return mediaexr.WriteFile(path, data)
 }

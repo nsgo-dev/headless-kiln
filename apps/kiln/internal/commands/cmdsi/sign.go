@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -61,7 +62,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&signType, "type", scene.SignTypeRoadSign, "sign `type`: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone")
 	fs.StringVar(&text, "text", "", "display `text` rendered onto the sign face")
-	fs.StringVar(&icon, "icon", media.SignIconNone, "emblem `icon`: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard")
+	fs.StringVar(&icon, "icon", mediatrimsheet.SignIconNone, "emblem `icon`: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard")
 	fs.StringVar(&bgColor, "bg-color", "", "display background sRGB `#rrggbb` color (default per sign type)")
 	fs.StringVar(&fgColor, "fg-color", "", "display foreground/text sRGB `#rrggbb` color (default per sign type)")
 	fs.Float64Var(&emissive, "emissive", 0, "emissive `strength` for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset)")
@@ -113,7 +114,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 

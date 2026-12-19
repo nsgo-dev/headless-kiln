@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexflowmapCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexflowmapCommand = &clikit.Command{
 
 type tflwmResult struct {
 	clikit.Result
-	media.TexFlowmapReport
+	mediatexfoam.TexFlowmapReport
 }
 
 func tflwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexFlowmapOptions()
+	defaults := mediatexfoam.DefaultTexFlowmapOptions()
 	var (
 		out         string
 		width       int
@@ -88,7 +88,7 @@ func tflwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-turbulence must be between 0 and 1, got %v", turbulence)
 		}
 
-		opts := media.TexFlowmapOptions{
+		opts := mediatexfoam.TexFlowmapOptions{
 			Width:       width,
 			Height:      height,
 			Mode:        modeNorm,
@@ -102,7 +102,7 @@ func tflwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.TexFlowmapFile(out, opts)
+		report, err := mediatexfoam.TexFlowmapFile(out, opts)
 		if err != nil {
 			return err
 		}

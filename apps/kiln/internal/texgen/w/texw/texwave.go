@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwaveCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexwaveCommand = &clikit.Command{
 
 type twavResult struct {
 	clikit.Result
-	media.TexWaveReport
+	mediatexwear.TexWaveReport
 }
 
 func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,21 +44,21 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 
-	fs.StringVar(&typeStr, "type", string(media.DefaultTexWaveType), "wave `type` ("+strings.Join(media.ListTexWaveTypes(), ", ")+")")
-	fs.StringVar(&dirStr, "direction", string(media.DefaultTexWaveDirection), "wave orientation `axis` ("+strings.Join(media.ListTexWaveDirections(), ", ")+")")
-	fs.StringVar(&profileStr, "profile", string(media.DefaultTexWaveProfile), "periodic wave `profile` ("+strings.Join(media.ListTexWaveProfiles(), ", ")+")")
-	fs.IntVar(&width, "width", media.DefaultTexWaveWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", media.MinTexWaveDim, media.MaxTexWaveDim))
-	fs.IntVar(&height, "height", media.DefaultTexWaveHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", media.MinTexWaveDim, media.MaxTexWaveDim))
-	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", media.MinTexWaveDim, media.MaxTexWaveDim))
-	fs.IntVar(&scale, "scale", media.DefaultTexWaveScale, fmt.Sprintf("integer periodic wave `frequency` (%d..%d)", media.MinTexWaveScale, media.MaxTexWaveScale))
-	fs.Float64Var(&distortion, "distortion", media.DefaultTexWaveDistortion, fmt.Sprintf("periodic fBM phase warp `amount` (%g..%g)", media.MinTexWaveDistortion, media.MaxTexWaveDistortion))
-	fs.IntVar(&detail, "detail", media.DefaultTexWaveDetail, fmt.Sprintf("distortion fBM `octaves` (%d..%d)", media.MinTexWaveDetail, media.MaxTexWaveDetail))
-	fs.IntVar(&detailScale, "detail-scale", media.DefaultTexWaveDetailScale, fmt.Sprintf("integer distortion frequency `multiplier` (%d..%d)", media.MinTexWaveDetailScale, media.MaxTexWaveDetailScale))
-	fs.Float64Var(&detailRoughness, "detail-roughness", media.DefaultTexWaveDetailRoughness, fmt.Sprintf("distortion octave `roughness` (%g..%g)", media.MinTexWaveDetailRoughness, media.MaxTexWaveDetailRoughness))
-	fs.Float64Var(&phase, "phase", media.DefaultTexWavePhase, "wave phase `offset` in radians")
-	fs.Int64Var(&seed, "seed", media.DefaultTexWaveSeed, "deterministic RNG `seed` for distortion")
-	fs.StringVar(&colorA, "color-a", media.DefaultTexWaveColorA, "low-value hex `color` (#RRGGBB)")
-	fs.StringVar(&colorB, "color-b", media.DefaultTexWaveColorB, "high-value hex `color` (#RRGGBB)")
+	fs.StringVar(&typeStr, "type", string(mediatexwear.DefaultTexWaveType), "wave `type` ("+strings.Join(mediatexwear.ListTexWaveTypes(), ", ")+")")
+	fs.StringVar(&dirStr, "direction", string(mediatexwear.DefaultTexWaveDirection), "wave orientation `axis` ("+strings.Join(mediatexwear.ListTexWaveDirections(), ", ")+")")
+	fs.StringVar(&profileStr, "profile", string(mediatexwear.DefaultTexWaveProfile), "periodic wave `profile` ("+strings.Join(mediatexwear.ListTexWaveProfiles(), ", ")+")")
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexWaveWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexWaveHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim))
+	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim))
+	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexWaveScale, fmt.Sprintf("integer periodic wave `frequency` (%d..%d)", mediatexwear.MinTexWaveScale, mediatexwear.MaxTexWaveScale))
+	fs.Float64Var(&distortion, "distortion", mediatexwear.DefaultTexWaveDistortion, fmt.Sprintf("periodic fBM phase warp `amount` (%g..%g)", mediatexwear.MinTexWaveDistortion, mediatexwear.MaxTexWaveDistortion))
+	fs.IntVar(&detail, "detail", mediatexwear.DefaultTexWaveDetail, fmt.Sprintf("distortion fBM `octaves` (%d..%d)", mediatexwear.MinTexWaveDetail, mediatexwear.MaxTexWaveDetail))
+	fs.IntVar(&detailScale, "detail-scale", mediatexwear.DefaultTexWaveDetailScale, fmt.Sprintf("integer distortion frequency `multiplier` (%d..%d)", mediatexwear.MinTexWaveDetailScale, mediatexwear.MaxTexWaveDetailScale))
+	fs.Float64Var(&detailRoughness, "detail-roughness", mediatexwear.DefaultTexWaveDetailRoughness, fmt.Sprintf("distortion octave `roughness` (%g..%g)", mediatexwear.MinTexWaveDetailRoughness, mediatexwear.MaxTexWaveDetailRoughness))
+	fs.Float64Var(&phase, "phase", mediatexwear.DefaultTexWavePhase, "wave phase `offset` in radians")
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWaveSeed, "deterministic RNG `seed` for distortion")
+	fs.StringVar(&colorA, "color-a", mediatexwear.DefaultTexWaveColorA, "low-value hex `color` (#RRGGBB)")
+	fs.StringVar(&colorB, "color-b", mediatexwear.DefaultTexWaveColorB, "high-value hex `color` (#RRGGBB)")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - x)")
 	fs.StringVar(&out, "o", "", "output wave PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -87,37 +87,37 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		waveType, err := media.ParseTexWaveType(typeStr)
+		waveType, err := mediatexwear.ParseTexWaveType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
-		dir, err := media.ParseTexWaveDirection(dirStr)
+		dir, err := mediatexwear.ParseTexWaveDirection(dirStr)
 		if err != nil {
 			return clikit.Usagef("-direction: %v", err)
 		}
-		profile, err := media.ParseTexWaveProfile(profileStr)
+		profile, err := mediatexwear.ParseTexWaveProfile(profileStr)
 		if err != nil {
 			return clikit.Usagef("-profile: %v", err)
 		}
-		if err := twavCheckIntRange("width", width, media.MinTexWaveDim, media.MaxTexWaveDim); err != nil {
+		if err := twavCheckIntRange("width", width, mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim); err != nil {
 			return err
 		}
-		if err := twavCheckIntRange("height", height, media.MinTexWaveDim, media.MaxTexWaveDim); err != nil {
+		if err := twavCheckIntRange("height", height, mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim); err != nil {
 			return err
 		}
-		if err := twavCheckIntRange("scale", scale, media.MinTexWaveScale, media.MaxTexWaveScale); err != nil {
+		if err := twavCheckIntRange("scale", scale, mediatexwear.MinTexWaveScale, mediatexwear.MaxTexWaveScale); err != nil {
 			return err
 		}
-		if err := twavCheckFloatRange("distortion", distortion, media.MinTexWaveDistortion, media.MaxTexWaveDistortion); err != nil {
+		if err := twavCheckFloatRange("distortion", distortion, mediatexwear.MinTexWaveDistortion, mediatexwear.MaxTexWaveDistortion); err != nil {
 			return err
 		}
-		if err := twavCheckIntRange("detail", detail, media.MinTexWaveDetail, media.MaxTexWaveDetail); err != nil {
+		if err := twavCheckIntRange("detail", detail, mediatexwear.MinTexWaveDetail, mediatexwear.MaxTexWaveDetail); err != nil {
 			return err
 		}
-		if err := twavCheckIntRange("detail-scale", detailScale, media.MinTexWaveDetailScale, media.MaxTexWaveDetailScale); err != nil {
+		if err := twavCheckIntRange("detail-scale", detailScale, mediatexwear.MinTexWaveDetailScale, mediatexwear.MaxTexWaveDetailScale); err != nil {
 			return err
 		}
-		if err := twavCheckFloatRange("detail-roughness", detailRoughness, media.MinTexWaveDetailRoughness, media.MaxTexWaveDetailRoughness); err != nil {
+		if err := twavCheckFloatRange("detail-roughness", detailRoughness, mediatexwear.MinTexWaveDetailRoughness, mediatexwear.MaxTexWaveDetailRoughness); err != nil {
 			return err
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
@@ -130,7 +130,7 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexWaveOptions{
+		opts := mediatexwear.TexWaveOptions{
 			Type:            waveType,
 			Direction:       dir,
 			Profile:         profile,
@@ -148,7 +148,7 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Invert:          invert,
 		}
 
-		report, err := media.GenerateTexWaveFile(out, opts)
+		report, err := mediatexwear.GenerateTexWaveFile(out, opts)
 		if err != nil {
 			return err
 		}

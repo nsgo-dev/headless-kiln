@@ -3,14 +3,13 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
 	"math"
 	"os"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var texpackCommand = &command{
@@ -107,7 +106,7 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		hasPackFlags := preset != "" || rSpec != "" || gSpec != "" || bSpec != "" || aSpec != "" ||
 			aoSpec != "" || roughnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != ""
-		detail := strings.EqualFold(strings.TrimSpace(preset), media.TexPackPresetHDRPDetail)
+		detail := strings.EqualFold(strings.TrimSpace(preset), mediatexpack.TexPackPresetHDRPDetail)
 		hasNormal := normalPath != "" && !detail
 		hasIn := inPath != ""
 
@@ -152,7 +151,7 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 			if derr != nil {
 				return derr
 			}
-			opts := media.NormalMapOptions{
+			opts := mediatexpack.NormalMapOptions{
 				FlipY:       flipY,
 				Strength:    normalStrength,
 				StrengthSet: strengthSet,
@@ -162,7 +161,7 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 				POT:         pot,
 				Dilate:      dilate,
 			}
-			resultImg, err = media.ConvertNormalMap(img, opts)
+			resultImg, err = mediatexpack.ConvertNormalMap(img, opts)
 			if err != nil {
 				return err
 			}
@@ -187,12 +186,12 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 				th = img.Bounds().Dy()
 			}
 			if pot {
-				tw = media.NextPowerOfTwo(tw)
-				th = media.NextPowerOfTwo(th)
+				tw = mediatexpack.NextPowerOfTwo(tw)
+				th = mediatexpack.NextPowerOfTwo(th)
 			}
-			resultImg = media.ResizeBilinearNRGBA(img, tw, th)
+			resultImg = mediatexpack.ResizeBilinearNRGBA(img, tw, th)
 			if dilate > 0 {
-				resultImg = media.DilateAlpha(resultImg, dilate, 0)
+				resultImg = mediatexpack.DilateAlpha(resultImg, dilate, 0)
 			}
 			doc.Mode = "process"
 
@@ -205,15 +204,15 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 				return perr
 			}
 			rawSpecs := [4]string{rRaw, gRaw, bRaw, aRaw}
-			var sources [4]media.ChannelSource
+			var sources [4]mediatexpack.ChannelSource
 			imgCache := make(map[string]image.Image)
 			for i, raw := range rawSpecs {
-				spec, serr := media.ParseChannelSpec(raw)
+				spec, serr := mediatexpack.ParseChannelSpec(raw)
 				if serr != nil {
 					return usagef("channel %s: %v", []string{"r", "g", "b", "a"}[i], serr)
 				}
 				if spec.Constant != nil {
-					sources[i] = media.ChannelSource{Constant: *spec.Constant}
+					sources[i] = mediatexpack.ChannelSource{Constant: *spec.Constant}
 					continue
 				}
 				im, ok := imgCache[spec.Path]
@@ -224,13 +223,13 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					imgCache[spec.Path] = im
 				}
-				sources[i] = media.ChannelSource{
+				sources[i] = mediatexpack.ChannelSource{
 					Image:   im,
 					Channel: spec.Channel,
 					Invert:  spec.Invert,
 				}
 			}
-			resultImg, err = media.PackChannels(sources[0], sources[1], sources[2], sources[3], media.TexPackOptions{
+			resultImg, err = mediatexpack.PackChannels(sources[0], sources[1], sources[2], sources[3], mediatexpack.TexPackOptions{
 				Width:  w,
 				Height: h,
 				POT:    pot,
@@ -273,19 +272,19 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 		b = firstChannelSpec(bSpec, "0.0")
 		a = firstChannelSpec(aSpec, "1.0")
 		return r, g, b, a, "", nil
-	case media.TexPackPresetORM:
+	case mediatexpack.TexPackPresetORM:
 		r = firstChannelSpec(rSpec, aoSpec, "1.0")
 		g = firstChannelSpec(gSpec, roughnessSpec, "1.0")
 		b = firstChannelSpec(bSpec, metallicSpec, "0.0")
 		a = firstChannelSpec(aSpec, "1.0")
 		return r, g, b, a, p, nil
-	case media.TexPackPresetRMA:
+	case mediatexpack.TexPackPresetRMA:
 		r = firstChannelSpec(rSpec, roughnessSpec, "1.0")
 		g = firstChannelSpec(gSpec, metallicSpec, "0.0")
 		b = firstChannelSpec(bSpec, aoSpec, "1.0")
 		a = firstChannelSpec(aSpec, "1.0")
 		return r, g, b, a, p, nil
-	case media.TexPackPresetUnityMask:
+	case mediatexpack.TexPackPresetUnityMask:
 		r = firstChannelSpec(rSpec, metallicSpec, "0.0")
 		g = firstChannelSpec(gSpec, aoSpec, "1.0")
 		b = firstChannelSpec(bSpec, detailSpec, "1.0")
@@ -295,7 +294,7 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 		}
 		a = firstChannelSpec(aSpec, smooth)
 		return r, g, b, a, p, nil
-	case media.TexPackPresetAlbedoAlpha:
+	case mediatexpack.TexPackPresetAlbedoAlpha:
 		albedo := strings.TrimSpace(albedoSpec)
 		rDef, gDef, bDef := "1.0", "1.0", "1.0"
 		if albedo != "" {
@@ -308,7 +307,7 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 		b = firstChannelSpec(bSpec, bDef)
 		a = firstChannelSpec(aSpec, alphaSpec, "1.0")
 		return r, g, b, a, p, nil
-	case media.TexPackPresetHDRPDetail:
+	case mediatexpack.TexPackPresetHDRPDetail:
 		albedo, normal := strings.TrimSpace(albedoSpec), strings.TrimSpace(normalPath)
 		rDef, gDef, aDef := "0.5", "0.5", "0.5"
 		if albedo != "" {

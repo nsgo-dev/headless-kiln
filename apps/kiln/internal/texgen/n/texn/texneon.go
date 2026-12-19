@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexneonCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexneonCommand = &clikit.Command{
 
 type tnonResult struct {
 	clikit.Result
-	media.TexNeonReport
+	mediatexnormal2height.TexNeonReport
 }
 
 func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexNeonWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexNeonDim, media.MaxTexNeonDim))
-	fs.IntVar(&height, "height", media.DefaultTexNeonHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexNeonDim, media.MaxTexNeonDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexNeonMode), "neon sign `mode` ("+strings.Join(media.ListTexNeonModes(), ", ")+")")
-	fs.StringVar(&paletteStr, "palette", string(media.DefaultTexNeonPalette), "dual-color neon `palette` ("+strings.Join(media.ListTexNeonPalettes(), ", ")+")")
-	fs.Float64Var(&tubeWidth, "tube-width", media.DefaultTexNeonTubeWidth, fmt.Sprintf("neon glass tube core width in `pixels` (%g..%g)", media.MinTexNeonTubeWidth, media.MaxTexNeonTubeWidth))
-	fs.Float64Var(&glow, "glow", media.DefaultTexNeonGlow, fmt.Sprintf("outer neon bloom spread `radius` in pixels (%g..%g)", media.MinTexNeonGlow, media.MaxTexNeonGlow))
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNeonWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNeonHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexNeonMode), "neon sign `mode` ("+strings.Join(mediatexnormal2height.ListTexNeonModes(), ", ")+")")
+	fs.StringVar(&paletteStr, "palette", string(mediatexnormal2height.DefaultTexNeonPalette), "dual-color neon `palette` ("+strings.Join(mediatexnormal2height.ListTexNeonPalettes(), ", ")+")")
+	fs.Float64Var(&tubeWidth, "tube-width", mediatexnormal2height.DefaultTexNeonTubeWidth, fmt.Sprintf("neon glass tube core width in `pixels` (%g..%g)", mediatexnormal2height.MinTexNeonTubeWidth, mediatexnormal2height.MaxTexNeonTubeWidth))
+	fs.Float64Var(&glow, "glow", mediatexnormal2height.DefaultTexNeonGlow, fmt.Sprintf("outer neon bloom spread `radius` in pixels (%g..%g)", mediatexnormal2height.MinTexNeonGlow, mediatexnormal2height.MaxTexNeonGlow))
 	fs.StringVar(&primaryColor, "primary", "", "optional primary neon `#RRGGBB` hex color override")
 	fs.StringVar(&secondaryColor, "secondary", "", "optional secondary neon `#RRGGBB` hex color override")
 	fs.BoolVar(&transparent, "transparent", false, "render on a transparent alpha background for overlay decals")
-	fs.Float64Var(&scanlines, "scanlines", media.DefaultTexNeonScanlines, fmt.Sprintf("holographic scanline modulation `strength` (%g..%g)", media.MinTexNeonScanlines, media.MaxTexNeonScanlines))
-	fs.Int64Var(&seed, "seed", media.DefaultTexNeonSeed, "deterministic integer `seed` for tube flicker and segment accents")
+	fs.Float64Var(&scanlines, "scanlines", mediatexnormal2height.DefaultTexNeonScanlines, fmt.Sprintf("holographic scanline modulation `strength` (%g..%g)", mediatexnormal2height.MinTexNeonScanlines, mediatexnormal2height.MaxTexNeonScanlines))
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexNeonSeed, "deterministic integer `seed` for tube flicker and segment accents")
 	fs.StringVar(&out, "o", "", "output neon texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,31 +60,31 @@ func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texneon requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexNeonMode(modeStr)
+		mode, err := mediatexnormal2height.ParseTexNeonMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		palette, err := media.ParseTexNeonPalette(paletteStr)
+		palette, err := mediatexnormal2height.ParseTexNeonPalette(paletteStr)
 		if err != nil {
 			return clikit.Usagef("-palette: %v", err)
 		}
-		if err := tnonCheckIntRange("width", width, media.MinTexNeonDim, media.MaxTexNeonDim); err != nil {
+		if err := tnonCheckIntRange("width", width, mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim); err != nil {
 			return err
 		}
-		if err := tnonCheckIntRange("height", height, media.MinTexNeonDim, media.MaxTexNeonDim); err != nil {
+		if err := tnonCheckIntRange("height", height, mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim); err != nil {
 			return err
 		}
-		if err := tnonCheckFloatRange("tube-width", tubeWidth, media.MinTexNeonTubeWidth, media.MaxTexNeonTubeWidth); err != nil {
+		if err := tnonCheckFloatRange("tube-width", tubeWidth, mediatexnormal2height.MinTexNeonTubeWidth, mediatexnormal2height.MaxTexNeonTubeWidth); err != nil {
 			return err
 		}
-		if err := tnonCheckFloatRange("glow", glow, media.MinTexNeonGlow, media.MaxTexNeonGlow); err != nil {
+		if err := tnonCheckFloatRange("glow", glow, mediatexnormal2height.MinTexNeonGlow, mediatexnormal2height.MaxTexNeonGlow); err != nil {
 			return err
 		}
-		if err := tnonCheckFloatRange("scanlines", scanlines, media.MinTexNeonScanlines, media.MaxTexNeonScanlines); err != nil {
+		if err := tnonCheckFloatRange("scanlines", scanlines, mediatexnormal2height.MinTexNeonScanlines, mediatexnormal2height.MaxTexNeonScanlines); err != nil {
 			return err
 		}
 
-		opts := media.TexNeonOptions{
+		opts := mediatexnormal2height.TexNeonOptions{
 			Width:          width,
 			Height:         height,
 			Mode:           mode,
@@ -98,7 +98,7 @@ func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:           seed,
 		}
 
-		report, err := media.GenerateTexNeonFile(out, opts)
+		report, err := mediatexnormal2height.GenerateTexNeonFile(out, opts)
 		if err != nil {
 			return err
 		}

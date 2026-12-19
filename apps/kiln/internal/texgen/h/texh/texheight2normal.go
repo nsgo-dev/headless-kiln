@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var Texheight2normalCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var Texheight2normalCommand = &clikit.Command{
 
 type th2nResult struct {
 	clikit.Result
-	media.TexHeight2NormalReport
+	mediatexheight2normal.TexHeight2NormalReport
 }
 
 func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,8 +36,8 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&in, "in", "", "input heightmap `file` (PNG or JPEG, required)")
 	fs.StringVar(&out, "out", "", "output 8-bit RGBA PNG normal map `file` (required)")
-	fs.StringVar(&filter, "filter", media.TexHeight2NormalFilterSobel, "gradient `filter`: sobel, scharr, prewitt, or central")
-	fs.StringVar(&channel, "channel", media.TexHeight2NormalChannelLuma, "height source `channel`: luma, r, g, b, or a")
+	fs.StringVar(&filter, "filter", mediatexheight2normal.TexHeight2NormalFilterSobel, "gradient `filter`: sobel, scharr, prewitt, or central")
+	fs.StringVar(&channel, "channel", mediatexheight2normal.TexHeight2NormalChannelLuma, "height source `channel`: luma, r, g, b, or a")
 	fs.Float64Var(&strength, "strength", 2.0, "slope `multiplier` before normalization (> 0)")
 	fs.BoolVar(&flipY, "flip-y", false, "flip green channel from OpenGL (+Y up) to DirectX (-Y down)")
 	fs.BoolVar(&invert, "invert", false, "invert height values before differentiating")
@@ -58,14 +58,14 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		filterNorm := strings.ToLower(strings.TrimSpace(filter))
 		switch filterNorm {
-		case media.TexHeight2NormalFilterSobel, media.TexHeight2NormalFilterScharr, media.TexHeight2NormalFilterPrewitt, media.TexHeight2NormalFilterCentral:
+		case mediatexheight2normal.TexHeight2NormalFilterSobel, mediatexheight2normal.TexHeight2NormalFilterScharr, mediatexheight2normal.TexHeight2NormalFilterPrewitt, mediatexheight2normal.TexHeight2NormalFilterCentral:
 		default:
 			return clikit.Usagef("-filter must be sobel, scharr, prewitt, or central, got %q", filter)
 		}
 
 		channelNorm := strings.ToLower(strings.TrimSpace(channel))
 		switch channelNorm {
-		case media.TexHeight2NormalChannelLuma, media.TexHeight2NormalChannelR, media.TexHeight2NormalChannelG, media.TexHeight2NormalChannelB, media.TexHeight2NormalChannelA:
+		case mediatexheight2normal.TexHeight2NormalChannelLuma, mediatexheight2normal.TexHeight2NormalChannelR, mediatexheight2normal.TexHeight2NormalChannelG, mediatexheight2normal.TexHeight2NormalChannelB, mediatexheight2normal.TexHeight2NormalChannelA:
 		default:
 			return clikit.Usagef("-channel must be luma, r, g, b, or a, got %q", channel)
 		}
@@ -77,7 +77,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-blur must be >= 0, got %v", blur)
 		}
 
-		opts := media.DefaultTexHeight2NormalOptions()
+		opts := mediatexheight2normal.DefaultTexHeight2NormalOptions()
 		opts.Filter = filterNorm
 		opts.Channel = channelNorm
 		opts.Strength = strength
@@ -86,7 +86,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Wrap = wrap
 		opts.Blur = blur
 
-		report, err := media.TexHeight2NormalFile(in, out, opts)
+		report, err := mediatexheight2normal.TexHeight2NormalFile(in, out, opts)
 		if err != nil {
 			return err
 		}

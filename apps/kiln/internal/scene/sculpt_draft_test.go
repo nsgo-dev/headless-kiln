@@ -10,13 +10,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // fullFieldSilhouette evaluates the exact orthographic silhouette of f and all
 // of its separate shells (including single-sided mirrored shells) through cam.
-func fullFieldSilhouette(f *SculptField, cam *scene3d.Camera, w, h int) media.Mask {
-	out := media.NewMask(w, h)
+func fullFieldSilhouette(f *SculptField, cam *scene3d.Camera, w, h int) mediacore.Mask {
+	out := mediacore.NewMask(w, h)
 	merge := func(bits []bool) {
 		for i, on := range bits {
 			if on {
@@ -61,8 +61,8 @@ func fullFieldSilhouette(f *SculptField, cam *scene3d.Camera, w, h int) media.Ma
 
 // meshOrthoSilhouette rasterizes all triangles of sc into an orthographic mask
 // matching ReferenceCamera cam (pixel centres at x+0.5, y+0.5).
-func meshOrthoSilhouette(sc *Scene, cam *scene3d.Camera, w, h int) media.Mask {
-	out := media.NewMask(w, h)
+func meshOrthoSilhouette(sc *Scene, cam *scene3d.Camera, w, h int) mediacore.Mask {
+	out := mediacore.NewMask(w, h)
 	if sc == nil || sc.Built == nil {
 		return out
 	}
@@ -154,8 +154,8 @@ type draftSilhouetteSpec struct {
 	maxUnderDepth float64
 }
 
-func evaluateSilhouetteMatch(model, ref media.Mask, spec draftSilhouetteSpec) (ok bool, iou, recall, maxUnder float64) {
-	cmp := media.CompareMasks(model, ref, 0)
+func evaluateSilhouetteMatch(model, ref mediacore.Mask, spec draftSilhouetteSpec) (ok bool, iou, recall, maxUnder float64) {
+	cmp := mediacore.CompareMasks(model, ref, 0)
 	iou = cmp.IoU
 	if cmp.Reference > 0 {
 		recall = float64(cmp.Intersection) / float64(cmp.Reference)
@@ -163,7 +163,7 @@ func evaluateSilhouetteMatch(model, ref media.Mask, spec draftSilhouetteSpec) (o
 		recall = 1
 	}
 	for _, r := range cmp.Regions {
-		if r.Kind == media.RegionUnder && r.Depth > maxUnder {
+		if r.Kind == mediacore.RegionUnder && r.Depth > maxUnder {
 			maxUnder = r.Depth
 		}
 	}

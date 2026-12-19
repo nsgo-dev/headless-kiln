@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TextransformCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TextransformCommand = &clikit.Command{
 
 type txfmResult struct {
 	clikit.Result
-	media.TexTransformReport
+	mediatexwear.TexTransformReport
 }
 
 func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -55,7 +55,7 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("textransform needs -o <output-image>")
 		}
 
-		opts := media.DefaultTexTransformOptions()
+		opts := mediatexwear.DefaultTexTransformOptions()
 		opts.FlipH = flipH
 		opts.FlipV = flipV
 
@@ -101,13 +101,13 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Pad = pad
 		}
 
-		canonicalPadMode, err := media.ParseTexTransformPadMode(padMode)
+		canonicalPadMode, err := mediatexwear.ParseTexTransformPadMode(padMode)
 		if err != nil {
 			return clikit.Usagef("-pad-mode: %v", err)
 		}
 		opts.PadMode = canonicalPadMode
 
-		report, err := media.TransformTextureFile(args[0], out, opts)
+		report, err := mediatexwear.TransformTextureFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

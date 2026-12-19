@@ -13,7 +13,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // trimpackCommand synthesizes horizontally tileable procedural PBR trim-sheet texture packs and UV band manifests.
@@ -25,18 +26,18 @@ var TrimpackCommand = &clikit.Command{
 
 type trimpackResult struct {
 	clikit.Result
-	Style    media.TrimStyle       `json:"style"`
-	Size     int                   `json:"size"`
-	Width    float64               `json:"width"`
-	Seed     int64                 `json:"seed"`
-	BitDepth int                   `json:"bitDepth"`
-	OutDir   string                `json:"outDir"`
-	Albedo   string                `json:"albedo"`
-	Normal   string                `json:"normal"`
-	ORM      string                `json:"orm"`
-	Height   string                `json:"height"`
-	Manifest string                `json:"manifest"`
-	Strips   []media.TrimStripInfo `json:"strips"`
+	Style    mediatrimsheet.TrimStyle       `json:"style"`
+	Size     int                            `json:"size"`
+	Width    float64                        `json:"width"`
+	Seed     int64                          `json:"seed"`
+	BitDepth int                            `json:"bitDepth"`
+	OutDir   string                         `json:"outDir"`
+	Albedo   string                         `json:"albedo"`
+	Normal   string                         `json:"normal"`
+	ORM      string                         `json:"orm"`
+	Height   string                         `json:"height"`
+	Manifest string                         `json:"manifest"`
+	Strips   []mediatrimsheet.TrimStripInfo `json:"strips"`
 }
 
 func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -51,15 +52,15 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&styleRaw, "style", string(media.DefaultTrimPackStyle),
-		fmt.Sprintf("trim-sheet preset `style`: %s", strings.Join(media.TrimStyles(), ", ")))
+	fs.StringVar(&styleRaw, "style", string(mediatrimsheet.DefaultTrimPackStyle),
+		fmt.Sprintf("trim-sheet preset `style`: %s", strings.Join(mediatrimsheet.TrimStyles(), ", ")))
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for albedo.png, normal.png, orm.png, height.png and trimsheet.json (required)")
-	fs.IntVar(&sz, "size", media.DefaultTrimPackSize,
-		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", media.MinTrimPackSize, media.MaxTrimPackSize))
-	fs.Int64Var(&seed, "seed", media.DefaultTrimPackSeed, "deterministic integer `seed`")
-	fs.Float64Var(&worldWidth, "width", media.DefaultTrimPackWorldWidth, "world-space U=1 width in `meters` recorded in trimsheet.json for kiln trim (> 0)")
-	fs.Float64Var(&normalStrength, "normal-strength", media.DefaultTrimPackNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
-	fs.IntVar(&bitDepth, "bit-depth", media.DefaultTrimPackBitDepth, "height.png bit depth `N`: 8 or 16")
+	fs.IntVar(&sz, "size", mediatrimsheet.DefaultTrimPackSize,
+		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", mediatrimsheet.MinTrimPackSize, mediatrimsheet.MaxTrimPackSize))
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTrimPackSeed, "deterministic integer `seed`")
+	fs.Float64Var(&worldWidth, "width", mediatrimsheet.DefaultTrimPackWorldWidth, "world-space U=1 width in `meters` recorded in trimsheet.json for kiln trim (> 0)")
+	fs.Float64Var(&normalStrength, "normal-strength", mediatrimsheet.DefaultTrimPackNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
+	fs.IntVar(&bitDepth, "bit-depth", mediatrimsheet.DefaultTrimPackBitDepth, "height.png bit depth `N`: 8 or 16")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -79,12 +80,12 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-bit-depth must be 8 or 16, got %d", bitDepth)
 		}
 
-		style, err := media.ParseTrimStyle(styleRaw)
+		style, err := mediatrimsheet.ParseTrimStyle(styleRaw)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
 
-		res, err := media.GenerateTrimSheet(media.TrimSheetOptions{
+		res, err := mediatrimsheet.GenerateTrimSheet(mediatrimsheet.TrimSheetOptions{
 			Style:          style,
 			Size:           sz,
 			Seed:           seed,
@@ -106,20 +107,20 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		heightPath := filepath.Join(outDir, "height.png")
 		manifestPath := filepath.Join(outDir, "trimsheet.json")
 
-		if err := media.WritePNG(albedoPath, res.Albedo); err != nil {
+		if err := mediaexr.WritePNG(albedoPath, res.Albedo); err != nil {
 			return err
 		}
-		if err := media.WritePNG(normalPath, res.Normal); err != nil {
+		if err := mediaexr.WritePNG(normalPath, res.Normal); err != nil {
 			return err
 		}
-		if err := media.WritePNG(ormPath, res.ORM); err != nil {
+		if err := mediaexr.WritePNG(ormPath, res.ORM); err != nil {
 			return err
 		}
-		if err := media.WritePNG(heightPath, res.Height); err != nil {
+		if err := mediaexr.WritePNG(heightPath, res.Height); err != nil {
 			return err
 		}
 
-		manifest := media.TrimSheetManifest{
+		manifest := mediatrimsheet.TrimSheetManifest{
 			Style:    res.Style,
 			Size:     res.Size,
 			Width:    res.WorldWidth,
@@ -138,7 +139,7 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(manifest); err != nil {
 			return fmt.Errorf("encode trimsheet.json: %w", err)
 		}
-		if err := media.WriteFile(manifestPath, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 			return err
 		}
 

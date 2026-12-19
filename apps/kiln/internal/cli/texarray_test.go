@@ -16,8 +16,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/importsettings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 // writeTexArrayLayers writes n distinct w x h RGBA layers named layer<i>.png into dir and returns their paths.
@@ -30,7 +30,7 @@ func writeTexArrayLayers(t *testing.T, dir string, n, w, h int) []string {
 			img.Pix[j] = uint8(j*13 + i*71 + 3)
 		}
 		p := filepath.Join(dir, fmt.Sprintf("layer%d.png", i))
-		if err := media.WritePNG(p, img); err != nil {
+		if err := mediaexr.WritePNG(p, img); err != nil {
 			t.Fatal(err)
 		}
 		paths = append(paths, p)
@@ -72,7 +72,7 @@ func TestTexArrayRoundTripsLayersInOrder(t *testing.T) {
 				t.Fatalf("%s: layer %d reported as %+v", c.layout, i, doc.Layers[i])
 			}
 			want := decodeExportPNG(t, p)
-			got, err := media.TexArrayLayer(sheet, c.cols, c.rows, i)
+			got, err := mediatexdelight.TexArrayLayer(sheet, c.cols, c.rows, i)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,11 +106,11 @@ func TestTexArrayRejectsMismatchedLayers(t *testing.T) {
 	dir := t.TempDir()
 	layers := writeTexArrayLayers(t, dir, 2, 8, 4)
 	odd := filepath.Join(dir, "odd.png")
-	if err := media.WritePNG(odd, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+	if err := mediaexr.WritePNG(odd, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
 		t.Fatal(err)
 	}
 	gray := filepath.Join(dir, "gray.png")
-	if err := media.WritePNG(gray, image.NewGray(image.Rect(0, 0, 8, 4))); err != nil {
+	if err := mediaexr.WritePNG(gray, image.NewGray(image.Rect(0, 0, 8, 4))); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "out.png")

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexdotsCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexdotsCommand = &clikit.Command{
 
 type tdotResult struct {
 	clikit.Result
-	media.TexDotsReport
+	mediatexfoam.TexDotsReport
 }
 
 func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,18 +39,18 @@ func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexDotsWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexDotsDim, media.MaxTexDotsDim))
-	fs.IntVar(&height, "height", media.DefaultTexDotsHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexDotsDim, media.MaxTexDotsDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexDotsPattern), "dot `pattern` ("+strings.Join(media.ListTexDotsPatterns(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexDotsCols, fmt.Sprintf("dot grid `columns` across the tile (%d..%d)", media.MinTexDotsGrid, media.MaxTexDotsGrid))
-	fs.IntVar(&rows, "rows", media.DefaultTexDotsRows, fmt.Sprintf("dot grid `rows` across the tile (%d..%d; odd counts round up to even for hex-stagger)", media.MinTexDotsGrid, media.MaxTexDotsGrid))
-	fs.Float64Var(&radius, "radius", media.DefaultTexDotsRadius, fmt.Sprintf("dot `radius` as a fraction of cell pitch (%g..%g)", media.MinTexDotsRadius, media.MaxTexDotsRadius))
-	fs.Float64Var(&softness, "softness", media.DefaultTexDotsSoftness, fmt.Sprintf("anti-alias edge `softness` fraction (%g..%g)", media.MinTexDotsSoftness, media.MaxTexDotsSoftness))
-	fs.StringVar(&dotColor, "dot-color", media.DefaultTexDotsDotColor, "dot foreground `#RRGGBB` or `#RRGGBBAA` hex color")
-	fs.StringVar(&bgColor, "bg", media.DefaultTexDotsBgColor, "background `#RRGGBB` or `#RRGGBBAA` hex color (ignored with -transparent)")
+	fs.IntVar(&width, "width", mediatexfoam.DefaultTexDotsWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim))
+	fs.IntVar(&height, "height", mediatexfoam.DefaultTexDotsHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexfoam.DefaultTexDotsPattern), "dot `pattern` ("+strings.Join(mediatexfoam.ListTexDotsPatterns(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediatexfoam.DefaultTexDotsCols, fmt.Sprintf("dot grid `columns` across the tile (%d..%d)", mediatexfoam.MinTexDotsGrid, mediatexfoam.MaxTexDotsGrid))
+	fs.IntVar(&rows, "rows", mediatexfoam.DefaultTexDotsRows, fmt.Sprintf("dot grid `rows` across the tile (%d..%d; odd counts round up to even for hex-stagger)", mediatexfoam.MinTexDotsGrid, mediatexfoam.MaxTexDotsGrid))
+	fs.Float64Var(&radius, "radius", mediatexfoam.DefaultTexDotsRadius, fmt.Sprintf("dot `radius` as a fraction of cell pitch (%g..%g)", mediatexfoam.MinTexDotsRadius, mediatexfoam.MaxTexDotsRadius))
+	fs.Float64Var(&softness, "softness", mediatexfoam.DefaultTexDotsSoftness, fmt.Sprintf("anti-alias edge `softness` fraction (%g..%g)", mediatexfoam.MinTexDotsSoftness, mediatexfoam.MaxTexDotsSoftness))
+	fs.StringVar(&dotColor, "dot-color", mediatexfoam.DefaultTexDotsDotColor, "dot foreground `#RRGGBB` or `#RRGGBBAA` hex color")
+	fs.StringVar(&bgColor, "bg", mediatexfoam.DefaultTexDotsBgColor, "background `#RRGGBB` or `#RRGGBBAA` hex color (ignored with -transparent)")
 	fs.BoolVar(&transparent, "transparent", false, "render on a transparent alpha background for UI and decal overlays")
 	fs.BoolVar(&heightMap, "heightmap", false, "output a grayscale height/bump map (raised dots bright, background dark)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexDotsSeed, "deterministic RNG `seed` for scatter positions and subtle dot-size variation")
+	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexDotsSeed, "deterministic RNG `seed` for scatter positions and subtle dot-size variation")
 	fs.StringVar(&out, "o", "", "output texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -62,30 +62,30 @@ func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texdots requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexDotsPattern(patternStr)
+		pattern, err := mediatexfoam.ParseTexDotsPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		if err := tdotCheckIntRange("width", width, media.MinTexDotsDim, media.MaxTexDotsDim); err != nil {
+		if err := tdotCheckIntRange("width", width, mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim); err != nil {
 			return err
 		}
-		if err := tdotCheckIntRange("height", height, media.MinTexDotsDim, media.MaxTexDotsDim); err != nil {
+		if err := tdotCheckIntRange("height", height, mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim); err != nil {
 			return err
 		}
-		if err := tdotCheckIntRange("cols", cols, media.MinTexDotsGrid, media.MaxTexDotsGrid); err != nil {
+		if err := tdotCheckIntRange("cols", cols, mediatexfoam.MinTexDotsGrid, mediatexfoam.MaxTexDotsGrid); err != nil {
 			return err
 		}
-		if err := tdotCheckIntRange("rows", rows, media.MinTexDotsGrid, media.MaxTexDotsGrid); err != nil {
+		if err := tdotCheckIntRange("rows", rows, mediatexfoam.MinTexDotsGrid, mediatexfoam.MaxTexDotsGrid); err != nil {
 			return err
 		}
-		if err := tdotCheckFloatRange("radius", radius, media.MinTexDotsRadius, media.MaxTexDotsRadius); err != nil {
+		if err := tdotCheckFloatRange("radius", radius, mediatexfoam.MinTexDotsRadius, mediatexfoam.MaxTexDotsRadius); err != nil {
 			return err
 		}
-		if err := tdotCheckFloatRange("softness", softness, media.MinTexDotsSoftness, media.MaxTexDotsSoftness); err != nil {
+		if err := tdotCheckFloatRange("softness", softness, mediatexfoam.MinTexDotsSoftness, mediatexfoam.MaxTexDotsSoftness); err != nil {
 			return err
 		}
 
-		opts := media.TexDotsOptions{
+		opts := mediatexfoam.TexDotsOptions{
 			Width:       width,
 			Height:      height,
 			Pattern:     pattern,
@@ -101,7 +101,7 @@ func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexDotsFile(out, opts)
+		report, err := mediatexfoam.GenerateTexDotsFile(out, opts)
 		if err != nil {
 			return err
 		}

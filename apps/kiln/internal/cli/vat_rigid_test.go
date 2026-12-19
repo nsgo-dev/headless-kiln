@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -112,7 +112,7 @@ func TestVATCommandRigidClipsEXR(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	w, h, ch, err := media.DecodeMultiLayerEXR(f)
+	w, h, ch, err := mediaexr.DecodeMultiLayerEXR(f)
 	if err != nil {
 		t.Fatalf("decode pos.exr: %v", err)
 	}

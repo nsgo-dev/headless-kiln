@@ -8,14 +8,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 func vwNear(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 func TestVWeightFalloffCurves(t *testing.T) {
-	identity, err := media.ParseToneCurve("0:0,1:1")
+	identity, err := mediatexdelight.ParseToneCurve("0:0,1:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +52,7 @@ func TestVWeightFalloffCurves(t *testing.T) {
 			t.Errorf("%s(1) = %v, want 1", f, got)
 		}
 	}
-	bump, err := media.ParseToneCurve("0:0,0.5:1,1:0")
+	bump, err := mediatexdelight.ParseToneCurve("0:0,0.5:1,1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

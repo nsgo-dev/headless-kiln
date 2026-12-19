@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -197,7 +197,7 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 	if err != nil {
 		return fail(err)
 	}
-	if err := media.WriteFile(out, outBytes); err != nil {
+	if err := mediaexr.WriteFile(out, outBytes); err != nil {
 		return fail(err)
 	}
 	doc.Output, doc.Clip, doc.Replaced = out, name, replaced
@@ -374,7 +374,7 @@ func (f *clipEventsFlags) runBlend2D(a *app, in, out, name, clips string, clipsS
 	if err != nil {
 		return fail(err)
 	}
-	if err := media.WriteFile(out, outBytes); err != nil {
+	if err := mediaexr.WriteFile(out, outBytes); err != nil {
 		return fail(err)
 	}
 

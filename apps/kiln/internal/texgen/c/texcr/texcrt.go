@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcrtCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexcrtCommand = &clikit.Command{
 
 type tcrtResult struct {
 	clikit.Result
-	media.TexCRTReport
+	mediatexdelight.TexCRTReport
 }
 
 func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexCRTOptions()
+	defaults := mediatexdelight.DefaultTexCRTOptions()
 	var (
 		inPath        string
 		outPath       string
@@ -80,7 +80,7 @@ func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-brightness must be in (0, 4], got %v", brightness)
 		}
 
-		opts := media.TexCRTOptions{
+		opts := mediatexdelight.TexCRTOptions{
 			Curvature:     curvature,
 			Scanlines:     scanlines,
 			ScanlinePitch: scanlinePitch,
@@ -90,7 +90,7 @@ func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Brightness:    brightness,
 		}
 
-		report, err := media.TexCRTFile(inPath, outPath, opts)
+		report, err := mediatexdelight.TexCRTFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

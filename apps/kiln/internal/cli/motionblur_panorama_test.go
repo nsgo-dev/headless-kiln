@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // TestMotionBlurCLI covers #23: flag validation, static-scene equality, spinning-object golden smear + determinism, moving camera pan blur, partial-empty not failing, and manifest/JSON fields.
@@ -96,7 +96,7 @@ func TestMotionBlurCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +389,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexminimapCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexminimapCommand = &clikit.Command{
 
 type tmmpResult struct {
 	clikit.Result
-	media.TexMinimapReport
+	mediatexnormal2height.TexMinimapReport
 }
 
 func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexMinimapOptions()
+	defaults := mediatexnormal2height.DefaultTexMinimapOptions()
 	var (
 		inPath      string
 		outPath     string
@@ -81,7 +81,7 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-grid must be in [0, 32], got %d", gridLines)
 		}
 
-		opts := media.DefaultTexMinimapOptions()
+		opts := mediatexnormal2height.DefaultTexMinimapOptions()
 		opts.Style = normStyle
 		opts.WaterLevel = waterLevel
 		opts.Contours = contours
@@ -90,7 +90,7 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.SunAzimuth = sunAzimuth
 		opts.GridLines = gridLines
 
-		report, err := media.TexMinimapFile(inPath, outPath, opts)
+		report, err := mediatexnormal2height.TexMinimapFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

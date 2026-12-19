@@ -8,7 +8,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexchanCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexchanCommand = &clikit.Command{
 
 type tchnResult struct {
 	clikit.Result
-	media.TexChannelReport
+	mediaexr.TexChannelReport
 }
 
 func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -54,12 +54,12 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if premul && unpremul {
 			return clikit.Usagef("-premul and -unpremul are mutually exclusive")
 		}
-		canonicalSwizzle, err := media.ParseTexChannelSwizzle(swizzle)
+		canonicalSwizzle, err := mediaexr.ParseTexChannelSwizzle(swizzle)
 		if err != nil {
 			return clikit.Usagef("-swizzle: %v", err)
 		}
 
-		opts := media.TexChannelOptions{
+		opts := mediaexr.TexChannelOptions{
 			Swizzle:       canonicalSwizzle,
 			FlipNormalY:   flipNormalY,
 			Renormalize:   renormalize,
@@ -67,7 +67,7 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Premultiply:   premul,
 			Unpremultiply: unpremul,
 		}
-		rep, err := media.TransformTextureChannelsFile(args[0], out, opts)
+		rep, err := mediaexr.TransformTextureChannelsFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}
@@ -86,7 +86,7 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func tchnPrintSummary(w io.Writer, rep media.TexChannelReport) {
+func tchnPrintSummary(w io.Writer, rep mediaexr.TexChannelReport) {
 	var extras []string
 	if rep.FlipNormalY {
 		extras = append(extras, "flip-normal-y")

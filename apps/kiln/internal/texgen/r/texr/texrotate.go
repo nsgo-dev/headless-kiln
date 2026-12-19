@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexrotateCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexrotateCommand = &clikit.Command{
 
 type trotResult struct {
 	clikit.Result
-	media.TexRotateReport
+	mediatexsandstone.TexRotateReport
 }
 
 func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,8 +38,8 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.Float64Var(&angle, "angle", 0, "clockwise rotation `degrees`")
-	fs.StringVar(&filter, "filter", media.TexRotateFilterBilinear, "resampling `filter` (nearest, bilinear or bicubic)")
-	fs.StringVar(&border, "border", media.TexRotateBorderTransparent, "out-of-bounds `border` mode (transparent, clamp or wrap)")
+	fs.StringVar(&filter, "filter", mediatexsandstone.TexRotateFilterBilinear, "resampling `filter` (nearest, bilinear or bicubic)")
+	fs.StringVar(&border, "border", mediatexsandstone.TexRotateBorderTransparent, "out-of-bounds `border` mode (transparent, clamp or wrap)")
 	fs.BoolVar(&expand, "expand", false, "expand output canvas to the rotated bounding box")
 	fs.Float64Var(&pivotX, "pivot-x", 0.5, "normalized horizontal rotation `pivot` in [0..1]")
 	fs.Float64Var(&pivotY, "pivot-y", 0.5, "normalized vertical rotation `pivot` in [0..1]")
@@ -60,11 +60,11 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
-		normFilter, err := media.ParseTexRotateFilter(filter)
+		normFilter, err := mediatexsandstone.ParseTexRotateFilter(filter)
 		if err != nil {
 			return clikit.Usagef("-filter must be nearest, bilinear, or bicubic, got %q", filter)
 		}
-		normBorder, err := media.ParseTexRotateBorder(border)
+		normBorder, err := mediatexsandstone.ParseTexRotateBorder(border)
 		if err != nil {
 			return clikit.Usagef("-border must be transparent, clamp, or wrap, got %q", border)
 		}
@@ -75,7 +75,7 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-pivot-y must be in [0, 1], got %v", pivotY)
 		}
 
-		opts := media.DefaultTexRotateOptions()
+		opts := mediatexsandstone.DefaultTexRotateOptions()
 		opts.Angle = angle
 		opts.Filter = normFilter
 		opts.Border = normBorder
@@ -85,7 +85,7 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.NormalMap = normalMap
 		opts.DirectX = directX
 
-		report, err := media.TexRotateFile(inPath, outPath, opts)
+		report, err := mediatexsandstone.TexRotateFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexsliceCommand = &clikit.Command{
@@ -17,11 +17,11 @@ var TexsliceCommand = &clikit.Command{
 
 type tslcResult struct {
 	clikit.Result
-	media.TexSliceReport
+	mediatexspecaa.TexSliceReport
 }
 
 func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexSliceOptions()
+	defaults := mediatexspecaa.DefaultTexSliceOptions()
 	var (
 		inPath    string
 		outDir    string
@@ -75,7 +75,7 @@ func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if maxFrames < 0 {
 			return clikit.Usagef("-max-frames must be >= 0, got %d", maxFrames)
 		}
-		normOrder, err := media.ParseTexSliceOrder(order)
+		normOrder, err := mediatexspecaa.ParseTexSliceOrder(order)
 		if err != nil {
 			return clikit.Usagef("-order must be row-major or col-major, got %q", order)
 		}
@@ -83,7 +83,7 @@ func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-prefix must not contain path separators, got %q", prefix)
 		}
 
-		opts := media.TexSliceOptions{
+		opts := mediatexspecaa.TexSliceOptions{
 			Cols:      cols,
 			Rows:      rows,
 			Margin:    margin,
@@ -95,7 +95,7 @@ func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaxFrames: maxFrames,
 		}
 
-		report, err := media.TexSliceFile(inPath, outDir, opts)
+		report, err := mediatexspecaa.TexSliceFile(inPath, outDir, opts)
 		if err != nil {
 			return err
 		}

@@ -12,9 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/nsgo/gpu"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Supported procedural game signage prop types for BuildSign.
@@ -150,10 +149,10 @@ func resolveSignSpec(spec SignSpec) (resolvedSignSpec, error) {
 
 	icon := strings.ToLower(strings.TrimSpace(spec.Icon))
 	if icon == "" {
-		icon = media.SignIconNone
+		icon = mediatrimsheet.SignIconNone
 	}
-	if !media.ValidSignIcon(icon) {
-		return resolvedSignSpec{}, fmt.Errorf("scene: unsupported sign icon %q (want one of: %s)", spec.Icon, strings.Join(media.SignIcons(), ", "))
+	if !mediatrimsheet.ValidSignIcon(icon) {
+		return resolvedSignSpec{}, fmt.Errorf("scene: unsupported sign icon %q (want one of: %s)", spec.Icon, strings.Join(mediatrimsheet.SignIcons(), ", "))
 	}
 
 	def := defaultsForSignType(signType)
@@ -333,7 +332,7 @@ func BuildSign(spec SignSpec) (*Scene, SignStats, error) {
 		return nil, SignStats{}, err
 	}
 
-	texSet, err := media.RenderSignTexture(media.SignTextureOptions{
+	texSet, err := mediatrimsheet.RenderSignTexture(mediatrimsheet.SignTextureOptions{
 		Text:     norm.text,
 		Icon:     norm.icon,
 		Style:    norm.signType,

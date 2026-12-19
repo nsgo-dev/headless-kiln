@@ -12,8 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func vatQuad(size float32) render3d.Mesh {
@@ -318,12 +317,12 @@ func TestVATBakeEXRFloatRoundTrip(t *testing.T) {
 	if p := res.PositionEXR.At(2, 4); math.Abs(float64(p[1])-1.5) > 1e-5 || math.Abs(float64(p[2])-0.5) > 1e-5 {
 		t.Fatalf("frame 4 vertex 2 = %v, want Y 1.5, Z 0.5", p)
 	}
-	for _, img := range []*media.LinearImage{res.PositionEXR, res.NormalEXR} {
+	for _, img := range []*mediaexr.LinearImage{res.PositionEXR, res.NormalEXR} {
 		var buf bytes.Buffer
-		if err := media.EncodeLinearEXR(&buf, img, true); err != nil {
+		if err := mediaexr.EncodeLinearEXR(&buf, img, true); err != nil {
 			t.Fatalf("EncodeLinearEXR: %v", err)
 		}
-		w, h, ch, err := media.DecodeMultiLayerEXR(&buf)
+		w, h, ch, err := mediaexr.DecodeMultiLayerEXR(&buf)
 		if err != nil {
 			t.Fatalf("DecodeMultiLayerEXR: %v", err)
 		}
@@ -340,10 +339,10 @@ func TestVATBakeEXRFloatRoundTrip(t *testing.T) {
 	}
 	// Half floats keep the same values to half precision.
 	var buf bytes.Buffer
-	if err := media.EncodeLinearEXR(&buf, res.PositionEXR, false); err != nil {
+	if err := mediaexr.EncodeLinearEXR(&buf, res.PositionEXR, false); err != nil {
 		t.Fatalf("EncodeLinearEXR half: %v", err)
 	}
-	_, _, ch, err := media.DecodeMultiLayerEXR(&buf)
+	_, _, ch, err := mediaexr.DecodeMultiLayerEXR(&buf)
 	if err != nil {
 		t.Fatalf("DecodeMultiLayerEXR half: %v", err)
 	}

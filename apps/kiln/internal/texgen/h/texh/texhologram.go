@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexhologramCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexhologramCommand = &clikit.Command{
 
 type thlgResult struct {
 	clikit.Result
-	media.TexHologramReport
+	mediatexmagic.TexHologramReport
 }
 
 func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,16 +39,16 @@ func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexHologramWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexHologramDim, media.MaxTexHologramDim))
-	fs.IntVar(&height, "height", media.DefaultTexHologramHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexHologramDim, media.MaxTexHologramDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexHologramStyle), "hologram `style` ("+strings.Join(media.ListTexHologramStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexHologramMode), "primary output `mode` ("+strings.Join(media.ListTexHologramModes(), ", ")+")")
-	fs.Float64Var(&density, "density", media.DefaultTexHologramDensity, fmt.Sprintf("line, cell, or column `density` multiplier (%g..%g)", media.MinTexHologramDensity, media.MaxTexHologramDensity))
-	fs.Float64Var(&glitch, "glitch", media.DefaultTexHologramGlitch, fmt.Sprintf("horizontal scanline tear and chromatic aberration `intensity` (%g..%g)", media.MinTexHologramGlitch, media.MaxTexHologramGlitch))
-	fs.Float64Var(&phase, "phase", media.DefaultTexHologramPhase, fmt.Sprintf("animation scroll and pulse `phase` (%g..%g)", media.MinTexHologramPhase, media.MaxTexHologramPhase))
-	fs.StringVar(&colorHex, "color", media.DefaultTexHologramColor, "primary hologram `#RRGGBB` hex RGB `color`")
-	fs.StringVar(&accentHex, "accent-color", media.DefaultTexHologramAccentColor, "secondary highlight and glitch `#RRGGBB` hex RGB `color`")
-	fs.Int64Var(&seed, "seed", media.DefaultTexHologramSeed, "deterministic integer `seed` for glitch bands, glyphs, and impact ripples")
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHologramWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHologramHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim))
+	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexHologramStyle), "hologram `style` ("+strings.Join(mediatexmagic.ListTexHologramStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexHologramMode), "primary output `mode` ("+strings.Join(mediatexmagic.ListTexHologramModes(), ", ")+")")
+	fs.Float64Var(&density, "density", mediatexmagic.DefaultTexHologramDensity, fmt.Sprintf("line, cell, or column `density` multiplier (%g..%g)", mediatexmagic.MinTexHologramDensity, mediatexmagic.MaxTexHologramDensity))
+	fs.Float64Var(&glitch, "glitch", mediatexmagic.DefaultTexHologramGlitch, fmt.Sprintf("horizontal scanline tear and chromatic aberration `intensity` (%g..%g)", mediatexmagic.MinTexHologramGlitch, mediatexmagic.MaxTexHologramGlitch))
+	fs.Float64Var(&phase, "phase", mediatexmagic.DefaultTexHologramPhase, fmt.Sprintf("animation scroll and pulse `phase` (%g..%g)", mediatexmagic.MinTexHologramPhase, mediatexmagic.MaxTexHologramPhase))
+	fs.StringVar(&colorHex, "color", mediatexmagic.DefaultTexHologramColor, "primary hologram `#RRGGBB` hex RGB `color`")
+	fs.StringVar(&accentHex, "accent-color", mediatexmagic.DefaultTexHologramAccentColor, "secondary highlight and glitch `#RRGGBB` hex RGB `color`")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexHologramSeed, "deterministic integer `seed` for glitch bands, glyphs, and impact ripples")
 	fs.StringVar(&out, "o", "", "primary output hologram texture PNG `file` (required)")
 	fs.StringVar(&outEmissive, "out-emissive", "", "optional auxiliary opaque bloom-ready emissive PNG `file`")
 	fs.StringVar(&outAlpha, "out-alpha", "", "optional auxiliary grayscale opacity/energy mask PNG `file`")
@@ -62,31 +62,31 @@ func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texhologram requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexHologramStyle(styleStr)
+		style, err := mediatexmagic.ParseTexHologramStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexHologramMode(modeStr)
+		mode, err := mediatexmagic.ParseTexHologramMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := thlgCheckIntRange("width", width, media.MinTexHologramDim, media.MaxTexHologramDim); err != nil {
+		if err := thlgCheckIntRange("width", width, mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim); err != nil {
 			return err
 		}
-		if err := thlgCheckIntRange("height", height, media.MinTexHologramDim, media.MaxTexHologramDim); err != nil {
+		if err := thlgCheckIntRange("height", height, mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim); err != nil {
 			return err
 		}
-		if err := thlgCheckFloatRange("density", density, media.MinTexHologramDensity, media.MaxTexHologramDensity); err != nil {
+		if err := thlgCheckFloatRange("density", density, mediatexmagic.MinTexHologramDensity, mediatexmagic.MaxTexHologramDensity); err != nil {
 			return err
 		}
-		if err := thlgCheckFloatRange("glitch", glitch, media.MinTexHologramGlitch, media.MaxTexHologramGlitch); err != nil {
+		if err := thlgCheckFloatRange("glitch", glitch, mediatexmagic.MinTexHologramGlitch, mediatexmagic.MaxTexHologramGlitch); err != nil {
 			return err
 		}
-		if err := thlgCheckFloatRange("phase", phase, media.MinTexHologramPhase, media.MaxTexHologramPhase); err != nil {
+		if err := thlgCheckFloatRange("phase", phase, mediatexmagic.MinTexHologramPhase, mediatexmagic.MaxTexHologramPhase); err != nil {
 			return err
 		}
 
-		opts := media.TexHologramOptions{
+		opts := mediatexmagic.TexHologramOptions{
 			Width:       width,
 			Height:      height,
 			Style:       style,
@@ -98,13 +98,13 @@ func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentHex,
 			Seed:        seed,
 		}
-		paths := media.TexHologramOutputPaths{
+		paths := mediatexmagic.TexHologramOutputPaths{
 			Primary:  out,
 			Emissive: outEmissive,
 			Alpha:    outAlpha,
 		}
 
-		report, err := media.GenerateTexHologramFiles(paths, opts)
+		report, err := mediatexmagic.GenerateTexHologramFiles(paths, opts)
 		if err != nil {
 			return err
 		}

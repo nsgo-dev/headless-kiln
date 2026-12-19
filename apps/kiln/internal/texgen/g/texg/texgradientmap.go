@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexgradientmapCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgradientmapCommand = &clikit.Command{
 
 type tgrmpResult struct {
 	clikit.Result
-	media.TexGradientMapReport
+	mediatrimsheet.TexGradientMapReport
 }
 
 func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,10 +37,10 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input grayscale or color image `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&preset, "preset", media.TexGradientMapPresetCustom, "built-in ramp `preset` (custom, fire, ice, thermal, terrain, gold, toxic or sunset)")
+	fs.StringVar(&preset, "preset", mediatrimsheet.TexGradientMapPresetCustom, "built-in ramp `preset` (custom, fire, ice, thermal, terrain, gold, toxic or sunset)")
 	fs.StringVar(&stops, "stops", "", "custom ramp `stops` as pos:#RRGGBB,... or evenly spaced #RRGGBB,... (at least 2)")
-	fs.StringVar(&interp, "interp", media.TexGradientMapInterpLinear, "stop `interpolation` mode (linear, smooth or constant)")
-	fs.StringVar(&source, "source", media.TexGradientMapSourceLuma, "input scalar `channel` (luma, r, g, b or a)")
+	fs.StringVar(&interp, "interp", mediatrimsheet.TexGradientMapInterpLinear, "stop `interpolation` mode (linear, smooth or constant)")
+	fs.StringVar(&source, "source", mediatrimsheet.TexGradientMapSourceLuma, "input scalar `channel` (luma, r, g, b or a)")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` in [0, 1] between original RGB (0) and remapped ramp (1)")
 	fs.BoolVar(&invert, "invert", false, "reverse ramp lookup direction (t = 1 - t)")
 	fs.BoolVar(&linearLight, "linear", false, "interpolate stops and mix in linear RGB instead of sRGB")
@@ -59,31 +59,31 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		switch presetNorm {
-		case media.TexGradientMapPresetCustom,
-			media.TexGradientMapPresetFire,
-			media.TexGradientMapPresetIce,
-			media.TexGradientMapPresetThermal,
-			media.TexGradientMapPresetTerrain,
-			media.TexGradientMapPresetGold,
-			media.TexGradientMapPresetToxic,
-			media.TexGradientMapPresetSunset:
+		case mediatrimsheet.TexGradientMapPresetCustom,
+			mediatrimsheet.TexGradientMapPresetFire,
+			mediatrimsheet.TexGradientMapPresetIce,
+			mediatrimsheet.TexGradientMapPresetThermal,
+			mediatrimsheet.TexGradientMapPresetTerrain,
+			mediatrimsheet.TexGradientMapPresetGold,
+			mediatrimsheet.TexGradientMapPresetToxic,
+			mediatrimsheet.TexGradientMapPresetSunset:
 		default:
 			return clikit.Usagef("-preset must be custom, fire, ice, thermal, terrain, gold, toxic or sunset, got %q", preset)
 		}
-		if presetNorm == media.TexGradientMapPresetCustom && strings.TrimSpace(stops) == "" {
+		if presetNorm == mediatrimsheet.TexGradientMapPresetCustom && strings.TrimSpace(stops) == "" {
 			return clikit.Usagef("texgradientmap requires -stops when -preset is custom (or choose a named -preset)")
 		}
 
 		interpNorm := strings.ToLower(strings.TrimSpace(interp))
 		switch interpNorm {
-		case media.TexGradientMapInterpLinear, media.TexGradientMapInterpSmooth, media.TexGradientMapInterpConstant:
+		case mediatrimsheet.TexGradientMapInterpLinear, mediatrimsheet.TexGradientMapInterpSmooth, mediatrimsheet.TexGradientMapInterpConstant:
 		default:
 			return clikit.Usagef("-interp must be linear, smooth or constant, got %q", interp)
 		}
 
 		sourceNorm := strings.ToLower(strings.TrimSpace(source))
 		switch sourceNorm {
-		case media.TexGradientMapSourceLuma, media.TexGradientMapSourceR, media.TexGradientMapSourceG, media.TexGradientMapSourceB, media.TexGradientMapSourceA:
+		case mediatrimsheet.TexGradientMapSourceLuma, mediatrimsheet.TexGradientMapSourceR, mediatrimsheet.TexGradientMapSourceG, mediatrimsheet.TexGradientMapSourceB, mediatrimsheet.TexGradientMapSourceA:
 		default:
 			return clikit.Usagef("-source must be luma, r, g, b or a, got %q", source)
 		}
@@ -92,7 +92,7 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mix must be in [0, 1], got %v", mix)
 		}
 
-		opts := media.DefaultTexGradientMapOptions()
+		opts := mediatrimsheet.DefaultTexGradientMapOptions()
 		opts.Preset = presetNorm
 		opts.Stops = stops
 		opts.Interp = interpNorm
@@ -101,7 +101,7 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Invert = invert
 		opts.LinearLight = linearLight
 
-		report, err := media.TexGradientMapFile(inPath, outPath, opts)
+		report, err := mediatrimsheet.TexGradientMapFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

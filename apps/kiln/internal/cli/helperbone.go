@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -80,7 +80,7 @@ func defineHelperBone(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, outBytes); err != nil {
+		if err := mediaexr.WriteFile(out, outBytes); err != nil {
 			return fail(err)
 		}
 		doc.Output = out

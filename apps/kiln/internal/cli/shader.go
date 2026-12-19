@@ -13,7 +13,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // shaderCommand synthesizes stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs and Fresnel rim LUTs).
@@ -118,36 +119,36 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&modeStr, "type", string(media.DefaultShaderType),
-		fmt.Sprintf("shader LUT `mode`: %s", strings.Join(media.ShaderTypes(), ", ")))
+	fs.StringVar(&modeStr, "type", string(mediatrimsheet.DefaultShaderType),
+		fmt.Sprintf("shader LUT `mode`: %s", strings.Join(mediatrimsheet.ShaderTypes(), ", ")))
 	fs.StringVar(&out, "o", "", "output `.png` file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for pack (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json) or hatch (hatch_0..3.png + tam.png)")
 	fs.StringVar(&sizeStr, "size", "", "optional texture size `N` or `WxH` (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut)")
-	fs.IntVar(&bands, "bands", media.DefaultToonBands,
-		fmt.Sprintf("toon-ramp cel band count `N` (%d-%d)", media.MinToonBands, media.MaxToonBands))
-	fs.Float64Var(&softness, "softness", media.DefaultToonSoftness, "band / rim transition softness `0..1` (0 = crisp step)")
-	fs.StringVar(&shadowColor, "shadow-color", media.DefaultToonShadowColor, "toon-ramp shadow hex `#rrggbb`")
-	fs.StringVar(&midColor, "mid-color", media.DefaultToonMidColor, "toon-ramp midtone hex `#rrggbb`")
-	fs.StringVar(&litColor, "lit-color", media.DefaultToonLitColor, "toon-ramp lit hex `#rrggbb`")
+	fs.IntVar(&bands, "bands", mediatrimsheet.DefaultToonBands,
+		fmt.Sprintf("toon-ramp cel band count `N` (%d-%d)", mediatrimsheet.MinToonBands, mediatrimsheet.MaxToonBands))
+	fs.Float64Var(&softness, "softness", mediatrimsheet.DefaultToonSoftness, "band / rim transition softness `0..1` (0 = crisp step)")
+	fs.StringVar(&shadowColor, "shadow-color", mediatrimsheet.DefaultToonShadowColor, "toon-ramp shadow hex `#rrggbb`")
+	fs.StringVar(&midColor, "mid-color", mediatrimsheet.DefaultToonMidColor, "toon-ramp midtone hex `#rrggbb`")
+	fs.StringVar(&litColor, "lit-color", mediatrimsheet.DefaultToonLitColor, "toon-ramp lit hex `#rrggbb`")
 	fs.StringVar(&specularColor, "specular-color", "", "optional toon-ramp specular highlight hex `#rrggbb` (defaults to #ffffff for 4+ bands)")
 	fs.BoolVar(&twoD, "2d", false, "enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultMatCapPreset),
-		fmt.Sprintf("matcap `preset`: %s", strings.Join(media.MatCapPresets(), ", ")))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultHatchPattern),
-		fmt.Sprintf("seamless TAM hatch `pattern`: %s", strings.Join(media.HatchPatterns(), ", ")))
-	fs.IntVar(&scale, "scale", media.DefaultHatchScale,
-		fmt.Sprintf("integer tiling frequency `N` for hatch patterns (%d-%d)", media.MinHatchScale, media.MaxHatchScale))
-	fs.Int64Var(&seed, "seed", media.DefaultHatchSeed, "deterministic integer `seed` for hatch patterns")
-	fs.Float64Var(&power, "power", media.DefaultRimPower, "Fresnel rim exponent `N` (> 0)")
-	fs.Float64Var(&threshold, "threshold", media.DefaultRimThreshold, "stylized rim-light cutoff `0..1` (0 = smooth Fresnel)")
-	fs.StringVar(&rimColor, "rim-color", media.DefaultRimColor, "rim-lut highlight hex `#rrggbb`")
+	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultMatCapPreset),
+		fmt.Sprintf("matcap `preset`: %s", strings.Join(mediatrimsheet.MatCapPresets(), ", ")))
+	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultHatchPattern),
+		fmt.Sprintf("seamless TAM hatch `pattern`: %s", strings.Join(mediatrimsheet.HatchPatterns(), ", ")))
+	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultHatchScale,
+		fmt.Sprintf("integer tiling frequency `N` for hatch patterns (%d-%d)", mediatrimsheet.MinHatchScale, mediatrimsheet.MaxHatchScale))
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultHatchSeed, "deterministic integer `seed` for hatch patterns")
+	fs.Float64Var(&power, "power", mediatrimsheet.DefaultRimPower, "Fresnel rim exponent `N` (> 0)")
+	fs.Float64Var(&threshold, "threshold", mediatrimsheet.DefaultRimThreshold, "stylized rim-light cutoff `0..1` (0 = smooth Fresnel)")
+	fs.StringVar(&rimColor, "rim-color", mediatrimsheet.DefaultRimColor, "rim-lut highlight hex `#rrggbb`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
 			return usagef("shader takes no positional arguments, got %d", len(args))
 		}
-		mode, err := media.ParseShaderType(modeStr)
+		mode, err := mediatrimsheet.ParseShaderType(modeStr)
 		if err != nil {
 			return usagef("-type: %v", err)
 		}
@@ -161,16 +162,16 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		switch mode {
-		case media.ShaderToonRamp:
+		case mediatrimsheet.ShaderToonRamp:
 			if strings.TrimSpace(out) == "" {
 				return usagef("shader -type toon-ramp needs -o <toon_ramp.png>")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png, got %q", out)
 			}
-			w, h := media.DefaultToonRampWidth, media.DefaultToonRampHeight
+			w, h := mediatrimsheet.DefaultToonRampWidth, mediatrimsheet.DefaultToonRampHeight
 			if twoD {
-				h = media.DefaultToonRamp2DHeight
+				h = mediatrimsheet.DefaultToonRamp2DHeight
 			}
 			if hasSize {
 				w = reqW
@@ -180,7 +181,7 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 					h = reqW
 				}
 			}
-			res, err := media.GenerateToonRamp(media.ToonRampOptions{
+			res, err := mediatrimsheet.GenerateToonRamp(mediatrimsheet.ToonRampOptions{
 				Width:         w,
 				Height:        h,
 				Bands:         bands,
@@ -220,25 +221,25 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 					dim, res.Width, res.Height, res.Bands, res.Softness, out)
 			})
 
-		case media.ShaderMatCap:
+		case mediatrimsheet.ShaderMatCap:
 			if strings.TrimSpace(out) == "" {
 				return usagef("shader -type matcap needs -o <matcap.png>")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png, got %q", out)
 			}
-			preset, err := media.ParseMatCapPreset(presetStr)
+			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
 				return usagef("-preset: %v", err)
 			}
-			sz := media.DefaultMatCapSize
+			sz := mediatrimsheet.DefaultMatCapSize
 			if hasSize {
 				if reqH > 0 && reqW != reqH {
 					return usagef("matcap requires a square -size, got %dx%d", reqW, reqH)
 				}
 				sz = reqW
 			}
-			res, err := media.GenerateMatCap(media.MatCapOptions{
+			res, err := mediatrimsheet.GenerateMatCap(mediatrimsheet.MatCapOptions{
 				Preset: preset,
 				Size:   sz,
 			})
@@ -260,25 +261,25 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 				fmt.Fprintf(w, "generated %s matcap (%dx%d px) -> %s\n", res.Preset, res.Size, res.Size, out)
 			})
 
-		case media.ShaderHatch:
+		case mediatrimsheet.ShaderHatch:
 			if strings.TrimSpace(out) == "" && strings.TrimSpace(outDir) == "" {
 				return usagef("shader -type hatch needs -o <tam.png> or -out-dir <dir>")
 			}
 			if strings.TrimSpace(out) != "" && !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png, got %q", out)
 			}
-			pattern, err := media.ParseHatchPattern(patternStr)
+			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
 			if err != nil {
 				return usagef("-pattern: %v", err)
 			}
-			sz := media.DefaultHatchSize
+			sz := mediatrimsheet.DefaultHatchSize
 			if hasSize {
 				if reqH > 0 && reqW != reqH {
 					return usagef("hatch requires a square -size, got %dx%d", reqW, reqH)
 				}
 				sz = reqW
 			}
-			res, err := media.GenerateHatch(media.HatchOptions{
+			res, err := mediatrimsheet.GenerateHatch(mediatrimsheet.HatchOptions{
 				Pattern: pattern,
 				Size:    sz,
 				Scale:   scale,
@@ -295,13 +296,13 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 				for i := 0; i < 4; i++ {
 					p := filepath.Join(outDir, fmt.Sprintf("hatch_%d.png", i))
-					if err := media.WritePNG(p, res.Levels[i]); err != nil {
+					if err := mediaexr.WritePNG(p, res.Levels[i]); err != nil {
 						return err
 					}
 					files = append(files, p)
 				}
 				tamPath := filepath.Join(outDir, "tam.png")
-				if err := media.WritePNG(tamPath, res.Packed); err != nil {
+				if err := mediaexr.WritePNG(tamPath, res.Packed); err != nil {
 					return err
 				}
 				files = append(files, tamPath)
@@ -333,14 +334,14 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 					res.Pattern, res.Size, res.Size, res.Scale, res.Seed, target)
 			})
 
-		case media.ShaderRimLUT:
+		case mediatrimsheet.ShaderRimLUT:
 			if strings.TrimSpace(out) == "" {
 				return usagef("shader -type rim-lut needs -o <rim_lut.png>")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".png") {
 				return usagef("-o must end in .png, got %q", out)
 			}
-			w, h := media.DefaultRimLUTSize, media.DefaultRimLUTSize
+			w, h := mediatrimsheet.DefaultRimLUTSize, mediatrimsheet.DefaultRimLUTSize
 			if hasSize {
 				w = reqW
 				if reqH > 0 {
@@ -349,7 +350,7 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 					h = reqW
 				}
 			}
-			res, err := media.GenerateRimLUT(media.RimLUTOptions{
+			res, err := mediatrimsheet.GenerateRimLUT(mediatrimsheet.RimLUTOptions{
 				Width:     w,
 				Height:    h,
 				Power:     power,
@@ -379,26 +380,26 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 					res.Width, res.Height, res.Power, res.Threshold, out)
 			})
 
-		case media.ShaderPack:
+		case mediatrimsheet.ShaderPack:
 			if strings.TrimSpace(outDir) == "" {
 				return usagef("shader -type pack needs -out-dir <dir>")
 			}
-			preset, err := media.ParseMatCapPreset(presetStr)
+			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
 				return usagef("-preset: %v", err)
 			}
-			pattern, err := media.ParseHatchPattern(patternStr)
+			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
 			if err != nil {
 				return usagef("-pattern: %v", err)
 			}
 
-			rampW, rampH := media.DefaultToonRampWidth, media.DefaultToonRampHeight
+			rampW, rampH := mediatrimsheet.DefaultToonRampWidth, mediatrimsheet.DefaultToonRampHeight
 			if twoD {
-				rampH = media.DefaultToonRamp2DHeight
+				rampH = mediatrimsheet.DefaultToonRamp2DHeight
 			}
-			matcapSz := media.DefaultMatCapSize
-			hatchSz := media.DefaultHatchSize
-			rimW, rimH := media.DefaultRimLUTSize, media.DefaultRimLUTSize
+			matcapSz := mediatrimsheet.DefaultMatCapSize
+			hatchSz := mediatrimsheet.DefaultHatchSize
+			rimW, rimH := mediatrimsheet.DefaultRimLUTSize, mediatrimsheet.DefaultRimLUTSize
 			if hasSize {
 				if reqH > 0 && reqW != reqH {
 					return usagef("pack requires a square -size N, got %dx%d", reqW, reqH)
@@ -412,8 +413,8 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 				rimW, rimH = reqW, reqW
 			}
 
-			pack, err := media.GenerateShaderPack(media.ShaderPackOptions{
-				ToonRamp: media.ToonRampOptions{
+			pack, err := mediatrimsheet.GenerateShaderPack(mediatrimsheet.ShaderPackOptions{
+				ToonRamp: mediatrimsheet.ToonRampOptions{
 					Width:         rampW,
 					Height:        rampH,
 					Bands:         bands,
@@ -424,17 +425,17 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 					SpecularColor: specularColor,
 					TwoD:          twoD,
 				},
-				MatCap: media.MatCapOptions{
+				MatCap: mediatrimsheet.MatCapOptions{
 					Preset: preset,
 					Size:   matcapSz,
 				},
-				Hatch: media.HatchOptions{
+				Hatch: mediatrimsheet.HatchOptions{
 					Pattern: pattern,
 					Size:    hatchSz,
 					Scale:   scale,
 					Seed:    seed,
 				},
-				RimLUT: media.RimLUTOptions{
+				RimLUT: mediatrimsheet.RimLUTOptions{
 					Width:     rimW,
 					Height:    rimH,
 					Power:     power,
@@ -457,16 +458,16 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 			rimPath := filepath.Join(outDir, "rim_lut.png")
 			manifestPath := filepath.Join(outDir, "shader_pack.json")
 
-			if err := media.WritePNG(rampPath, pack.ToonRamp.Image); err != nil {
+			if err := mediaexr.WritePNG(rampPath, pack.ToonRamp.Image); err != nil {
 				return err
 			}
-			if err := media.WritePNG(matcapPath, pack.MatCap.Image); err != nil {
+			if err := mediaexr.WritePNG(matcapPath, pack.MatCap.Image); err != nil {
 				return err
 			}
-			if err := media.WritePNG(tamPath, pack.Hatch.Packed); err != nil {
+			if err := mediaexr.WritePNG(tamPath, pack.Hatch.Packed); err != nil {
 				return err
 			}
-			if err := media.WritePNG(rimPath, pack.RimLUT.Image); err != nil {
+			if err := mediaexr.WritePNG(rimPath, pack.RimLUT.Image); err != nil {
 				return err
 			}
 
@@ -515,7 +516,7 @@ func defineShader(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := enc.Encode(manifest); err != nil {
 				return fmt.Errorf("encode shader pack manifest: %w", err)
 			}
-			if err := media.WriteFile(manifestPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 				return err
 			}
 

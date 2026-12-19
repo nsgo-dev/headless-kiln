@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallax"
 )
 
@@ -298,10 +298,10 @@ func TestParallaxImageSlices(t *testing.T) {
 		}
 	}
 	bp, dp := filepath.Join(dir, "back.png"), filepath.Join(dir, "depth.png")
-	if err := media.WritePNG(bp, back); err != nil {
+	if err := mediaexr.WritePNG(bp, back); err != nil {
 		t.Fatal(err)
 	}
-	if err := media.WritePNG(dp, depth); err != nil {
+	if err := mediaexr.WritePNG(dp, depth); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "o")

@@ -2,13 +2,12 @@ package scene
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestBuildSignAllTypes(t *testing.T) {
@@ -22,7 +21,7 @@ func TestBuildSignAllTypes(t *testing.T) {
 			sc, stats, err := BuildSign(SignSpec{
 				Type: st,
 				Text: "INN",
-				Icon: media.SignIconShield,
+				Icon: mediatrimsheet.SignIconShield,
 				Seed: 7,
 			})
 			if err != nil {
@@ -114,7 +113,7 @@ func TestBuildSignWarBannerWindColors(t *testing.T) {
 	sc, stats, err := BuildSign(SignSpec{
 		Type: SignTypeWarBanner,
 		Text: "IRON",
-		Icon: media.SignIconSword,
+		Icon: mediatrimsheet.SignIconSword,
 		Seed: 3,
 	})
 	if err != nil {
@@ -178,7 +177,7 @@ func TestBuildSignGLBRoundTripAndDeterminism(t *testing.T) {
 	spec := SignSpec{
 		Type:     SignTypeNeonSign,
 		Text:     "OPEN",
-		Icon:     media.SignIconStar,
+		Icon:     mediatrimsheet.SignIconStar,
 		BgColor:  "#101420",
 		FgColor:  "#00ffcc",
 		Emissive: 2.5,

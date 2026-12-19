@@ -6,12 +6,11 @@ import (
 	"image/draw"
 	"math"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gomedium"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Preview size in units.
@@ -139,11 +138,11 @@ func (p *previewer) box(name string, x, y, w, h float64) bool {
 	x1, y1 := p.px(x+w+s.Pad[2]), p.px(y+h+s.Pad[3])
 	bd := s.scaledBorder(p.a.Scale)
 	img := p.a.Sprites[name]
-	opts := media.DefaultTex9SliceOptions()
+	opts := mediatexpack.DefaultTex9SliceOptions()
 	opts.Width, opts.Height = max(x1-x0, bd[0]+bd[2]), max(y1-y0, bd[1]+bd[3])
 	opts.Left, opts.Top, opts.Right, opts.Bottom = bd[0], bd[1], bd[2], bd[3]
 	opts.LeftSet, opts.TopSet, opts.RightSet, opts.BottomSet = true, true, true, true
-	out, _, err := media.Tex9Slice(img, opts)
+	out, _, err := mediatexpack.Tex9Slice(img, opts)
 	if err != nil {
 		return false
 	}

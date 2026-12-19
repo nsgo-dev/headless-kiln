@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -150,7 +150,7 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 				return err
 			}
 			doc := rockResult{
@@ -189,7 +189,7 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			filePath := filepath.Join(outDir, fmt.Sprintf("rock_%03d.glb", i))
-			if err := media.WriteFile(filePath, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(filePath, glbBytes); err != nil {
 				return err
 			}
 			totalBytes += len(glbBytes)

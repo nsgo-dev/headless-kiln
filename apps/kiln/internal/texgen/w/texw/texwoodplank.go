@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexwoodplankCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexwoodplankCommand = &clikit.Command{
 
 type twdpResult struct {
 	clikit.Result
-	media.TexWoodPlankReport
+	mediatrimsheet.TexWoodPlankReport
 }
 
 func twdpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -49,21 +49,21 @@ func twdpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale plank-vs-seam mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexWoodPlankWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexWoodPlankDim, media.MaxTexWoodPlankDim))
-	fs.IntVar(&height, "height", media.DefaultTexWoodPlankHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexWoodPlankDim, media.MaxTexWoodPlankDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexWoodPlankPattern), "plank layout `pattern` ("+strings.Join(media.ListTexWoodPlankPatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexWoodPlankMode), "primary output `mode` ("+strings.Join(media.ListTexWoodPlankModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexWoodPlankRows, fmt.Sprintf("plank `rows` across Y (%d..%d)", media.MinTexWoodPlankRows, media.MaxTexWoodPlankRows))
-	fs.IntVar(&cols, "cols", media.DefaultTexWoodPlankCols, fmt.Sprintf("plank `columns` across X (%d..%d)", media.MinTexWoodPlankCols, media.MaxTexWoodPlankCols))
-	fs.Float64Var(&gap, "gap", media.DefaultTexWoodPlankGap, fmt.Sprintf("plank seam `width` (%g..%g)", media.MinTexWoodPlankGap, media.MaxTexWoodPlankGap))
-	fs.Float64Var(&bevel, "bevel", media.DefaultTexWoodPlankBevel, fmt.Sprintf("plank edge `bevel` width (%g..%g)", media.MinTexWoodPlankBevel, media.MaxTexWoodPlankBevel))
-	fs.Float64Var(&grain, "grain", media.DefaultTexWoodPlankGrain, fmt.Sprintf("wood ring and fiber `contrast` (%g..%g)", media.MinTexWoodPlankGrain, media.MaxTexWoodPlankGrain))
-	fs.Float64Var(&knots, "knots", media.DefaultTexWoodPlankKnots, fmt.Sprintf("wood knot density and `intensity` (%g..%g)", media.MinTexWoodPlankKnots, media.MaxTexWoodPlankKnots))
+	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexWoodPlankWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatrimsheet.MinTexWoodPlankDim, mediatrimsheet.MaxTexWoodPlankDim))
+	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexWoodPlankHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatrimsheet.MinTexWoodPlankDim, mediatrimsheet.MaxTexWoodPlankDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultTexWoodPlankPattern), "plank layout `pattern` ("+strings.Join(mediatrimsheet.ListTexWoodPlankPatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.DefaultTexWoodPlankMode), "primary output `mode` ("+strings.Join(mediatrimsheet.ListTexWoodPlankModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediatrimsheet.DefaultTexWoodPlankRows, fmt.Sprintf("plank `rows` across Y (%d..%d)", mediatrimsheet.MinTexWoodPlankRows, mediatrimsheet.MaxTexWoodPlankRows))
+	fs.IntVar(&cols, "cols", mediatrimsheet.DefaultTexWoodPlankCols, fmt.Sprintf("plank `columns` across X (%d..%d)", mediatrimsheet.MinTexWoodPlankCols, mediatrimsheet.MaxTexWoodPlankCols))
+	fs.Float64Var(&gap, "gap", mediatrimsheet.DefaultTexWoodPlankGap, fmt.Sprintf("plank seam `width` (%g..%g)", mediatrimsheet.MinTexWoodPlankGap, mediatrimsheet.MaxTexWoodPlankGap))
+	fs.Float64Var(&bevel, "bevel", mediatrimsheet.DefaultTexWoodPlankBevel, fmt.Sprintf("plank edge `bevel` width (%g..%g)", mediatrimsheet.MinTexWoodPlankBevel, mediatrimsheet.MaxTexWoodPlankBevel))
+	fs.Float64Var(&grain, "grain", mediatrimsheet.DefaultTexWoodPlankGrain, fmt.Sprintf("wood ring and fiber `contrast` (%g..%g)", mediatrimsheet.MinTexWoodPlankGrain, mediatrimsheet.MaxTexWoodPlankGrain))
+	fs.Float64Var(&knots, "knots", mediatrimsheet.DefaultTexWoodPlankKnots, fmt.Sprintf("wood knot density and `intensity` (%g..%g)", mediatrimsheet.MinTexWoodPlankKnots, mediatrimsheet.MaxTexWoodPlankKnots))
 	fs.BoolVar(&nails, "nails", false, "add recessed nail-head or wood-plug dots near plank ends")
-	fs.StringVar(&color1, "color1", media.DefaultTexWoodPlankColor1, "primary earlywood `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexWoodPlankColor2, "secondary latewood `#RRGGBB` hex color")
-	fs.StringVar(&gapColor, "gap-color", media.DefaultTexWoodPlankGapColor, "plank seam or caulk `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexWoodPlankSeed, "deterministic integer `seed`")
+	fs.StringVar(&color1, "color1", mediatrimsheet.DefaultTexWoodPlankColor1, "primary earlywood `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediatrimsheet.DefaultTexWoodPlankColor2, "secondary latewood `#RRGGBB` hex color")
+	fs.StringVar(&gapColor, "gap-color", mediatrimsheet.DefaultTexWoodPlankGapColor, "plank seam or caulk `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexWoodPlankSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,40 +74,40 @@ func twdpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwoodplank requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexWoodPlankPattern(patternStr)
+		pattern, err := mediatrimsheet.ParseTexWoodPlankPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexWoodPlankMode(modeStr)
+		mode, err := mediatrimsheet.ParseTexWoodPlankMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := twdpCheckIntRange("width", width, media.MinTexWoodPlankDim, media.MaxTexWoodPlankDim); err != nil {
+		if err := twdpCheckIntRange("width", width, mediatrimsheet.MinTexWoodPlankDim, mediatrimsheet.MaxTexWoodPlankDim); err != nil {
 			return err
 		}
-		if err := twdpCheckIntRange("height", height, media.MinTexWoodPlankDim, media.MaxTexWoodPlankDim); err != nil {
+		if err := twdpCheckIntRange("height", height, mediatrimsheet.MinTexWoodPlankDim, mediatrimsheet.MaxTexWoodPlankDim); err != nil {
 			return err
 		}
-		if err := twdpCheckIntRange("rows", rows, media.MinTexWoodPlankRows, media.MaxTexWoodPlankRows); err != nil {
+		if err := twdpCheckIntRange("rows", rows, mediatrimsheet.MinTexWoodPlankRows, mediatrimsheet.MaxTexWoodPlankRows); err != nil {
 			return err
 		}
-		if err := twdpCheckIntRange("cols", cols, media.MinTexWoodPlankCols, media.MaxTexWoodPlankCols); err != nil {
+		if err := twdpCheckIntRange("cols", cols, mediatrimsheet.MinTexWoodPlankCols, mediatrimsheet.MaxTexWoodPlankCols); err != nil {
 			return err
 		}
-		if err := twdpCheckFloatRange("gap", gap, media.MinTexWoodPlankGap, media.MaxTexWoodPlankGap); err != nil {
+		if err := twdpCheckFloatRange("gap", gap, mediatrimsheet.MinTexWoodPlankGap, mediatrimsheet.MaxTexWoodPlankGap); err != nil {
 			return err
 		}
-		if err := twdpCheckFloatRange("bevel", bevel, media.MinTexWoodPlankBevel, media.MaxTexWoodPlankBevel); err != nil {
+		if err := twdpCheckFloatRange("bevel", bevel, mediatrimsheet.MinTexWoodPlankBevel, mediatrimsheet.MaxTexWoodPlankBevel); err != nil {
 			return err
 		}
-		if err := twdpCheckFloatRange("grain", grain, media.MinTexWoodPlankGrain, media.MaxTexWoodPlankGrain); err != nil {
+		if err := twdpCheckFloatRange("grain", grain, mediatrimsheet.MinTexWoodPlankGrain, mediatrimsheet.MaxTexWoodPlankGrain); err != nil {
 			return err
 		}
-		if err := twdpCheckFloatRange("knots", knots, media.MinTexWoodPlankKnots, media.MaxTexWoodPlankKnots); err != nil {
+		if err := twdpCheckFloatRange("knots", knots, mediatrimsheet.MinTexWoodPlankKnots, mediatrimsheet.MaxTexWoodPlankKnots); err != nil {
 			return err
 		}
 
-		opts := media.TexWoodPlankOptions{
+		opts := mediatrimsheet.TexWoodPlankOptions{
 			Width:        width,
 			Height:       height,
 			Pattern:      pattern,
@@ -128,7 +128,7 @@ func twdpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexWoodPlankFile(out, opts)
+		report, err := mediatrimsheet.GenerateTexWoodPlankFile(out, opts)
 		if err != nil {
 			return err
 		}

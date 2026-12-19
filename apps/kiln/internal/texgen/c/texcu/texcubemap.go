@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcubemapCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexcubemapCommand = &clikit.Command{
 
 type tcbmResult struct {
 	clikit.Result
-	media.TexCubemapReport
+	mediatexdelight.TexCubemapReport
 }
 
 func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexCubemapOptions()
+	defaults := mediatexdelight.DefaultTexCubemapOptions()
 	var (
 		inPath   string
 		outPath  string
@@ -39,7 +39,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "out", "", "output PNG `file` (required for hcross, vcross, strip, equirect)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for 6 face PNGs (required for faces)")
 	fs.StringVar(&layout, "layout", defaults.Layout, "output `layout`: hcross, vcross, strip, faces, or equirect")
-	fs.IntVar(&faceSize, "face-size", defaults.FaceSize, fmt.Sprintf("cubemap face `pixels` (0 = auto, or %d..%d)", media.MinTexCubemapFaceSize, media.MaxTexCubemapFaceSize))
+	fs.IntVar(&faceSize, "face-size", defaults.FaceSize, fmt.Sprintf("cubemap face `pixels` (0 = auto, or %d..%d)", mediatexdelight.MinTexCubemapFaceSize, mediatexdelight.MaxTexCubemapFaceSize))
 	fs.StringVar(&filter, "filter", defaults.Filter, "resampling `filter`: nearest or bilinear")
 	fs.Float64Var(&yaw, "yaw", defaults.RotateYaw, "horizontal skybox rotation in `degrees`")
 	fs.StringVar(&prefix, "prefix", defaults.Prefix, "filename `prefix` for faces layout (<prefix>_px.png, ...)")
@@ -52,16 +52,16 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(inPath) == "" {
 			return clikit.Usagef("texcubemap requires -in <image.png>")
 		}
-		normLayout, err := media.ParseTexCubemapLayout(layout)
+		normLayout, err := mediatexdelight.ParseTexCubemapLayout(layout)
 		if err != nil {
 			return clikit.Usagef("-layout: %v", err)
 		}
-		normFilter, err := media.ParseTexCubemapFilter(filter)
+		normFilter, err := mediatexdelight.ParseTexCubemapFilter(filter)
 		if err != nil {
 			return clikit.Usagef("-filter: %v", err)
 		}
-		if faceSize != 0 && (faceSize < media.MinTexCubemapFaceSize || faceSize > media.MaxTexCubemapFaceSize) {
-			return clikit.Usagef("-face-size must be 0 or in %d..%d, got %d", media.MinTexCubemapFaceSize, media.MaxTexCubemapFaceSize, faceSize)
+		if faceSize != 0 && (faceSize < mediatexdelight.MinTexCubemapFaceSize || faceSize > mediatexdelight.MaxTexCubemapFaceSize) {
+			return clikit.Usagef("-face-size must be 0 or in %d..%d, got %d", mediatexdelight.MinTexCubemapFaceSize, mediatexdelight.MaxTexCubemapFaceSize, faceSize)
 		}
 		if math.IsNaN(yaw) || math.IsInf(yaw, 0) {
 			return clikit.Usagef("-yaw must be finite, got %v", yaw)
@@ -71,7 +71,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		dst := outPath
-		if normLayout == media.TexCubemapLayoutFaces {
+		if normLayout == mediatexdelight.TexCubemapLayoutFaces {
 			if strings.TrimSpace(outDir) == "" {
 				return clikit.Usagef("texcubemap -layout faces requires -out-dir <directory>")
 			}
@@ -82,7 +82,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := media.TexCubemapOptions{
+		opts := mediatexdelight.TexCubemapOptions{
 			Layout:    normLayout,
 			FaceSize:  faceSize,
 			Filter:    normFilter,
@@ -90,7 +90,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Prefix:    prefix,
 		}
 
-		report, err := media.TexCubemapFile(inPath, dst, opts)
+		report, err := mediatexdelight.TexCubemapFile(inPath, dst, opts)
 		if err != nil {
 			return err
 		}
@@ -101,7 +101,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			target := report.Output
-			if report.Layout == media.TexCubemapLayoutFaces {
+			if report.Layout == mediatexdelight.TexCubemapLayoutFaces {
 				target = report.OutDir
 			}
 			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d, layout=%s, face=%d, filter=%s, yaw=%g)\n",

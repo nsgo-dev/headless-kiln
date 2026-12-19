@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexhexgridCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexhexgridCommand = &clikit.Command{
 
 type thxgResult struct {
 	clikit.Result
-	media.TexHexGridReport
+	mediatexmagic.TexHexGridReport
 }
 
 func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,17 +39,17 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "out", "", "output hex-grid texture PNG `file` (required)")
-	fs.IntVar(&width, "width", media.DefaultTexHexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexHexGridDim, media.MaxTexHexGridDim))
-	fs.IntVar(&height, "height", media.DefaultTexHexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexHexGridDim, media.MaxTexHexGridDim))
-	fs.StringVar(&styleStr, "style", media.DefaultTexHexGridStyle, "hex-grid visual `style` ("+strings.Join(media.ListTexHexGridStyles(), ", ")+")")
-	fs.IntVar(&cols, "cols", media.DefaultTexHexGridCols, fmt.Sprintf("horizontal hex `columns` (%d..%d; odd values round up to even for seamless tiling)", media.MinTexHexGridCols, media.MaxTexHexGridCols))
-	fs.IntVar(&rows, "rows", media.DefaultTexHexGridRows, fmt.Sprintf("vertical hex `rows` (%d..%d)", media.MinTexHexGridRows, media.MaxTexHexGridRows))
-	fs.Float64Var(&lineWidth, "line-width", media.DefaultTexHexGridLineWidth, "normalized hex groove or border `width` in (0, 0.5)")
-	fs.Float64Var(&bevel, "bevel", media.DefaultTexHexGridBevel, "edge bevel or glow falloff `width` in [0, 0.5]")
-	fs.Float64Var(&variation, "variation", media.DefaultTexHexGridVariation, "per-cell deterministic brightness and color `variation` in [0, 1]")
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
+	fs.StringVar(&styleStr, "style", mediatexmagic.DefaultTexHexGridStyle, "hex-grid visual `style` ("+strings.Join(mediatexmagic.ListTexHexGridStyles(), ", ")+")")
+	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexHexGridCols, fmt.Sprintf("horizontal hex `columns` (%d..%d; odd values round up to even for seamless tiling)", mediatexmagic.MinTexHexGridCols, mediatexmagic.MaxTexHexGridCols))
+	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexHexGridRows, fmt.Sprintf("vertical hex `rows` (%d..%d)", mediatexmagic.MinTexHexGridRows, mediatexmagic.MaxTexHexGridRows))
+	fs.Float64Var(&lineWidth, "line-width", mediatexmagic.DefaultTexHexGridLineWidth, "normalized hex groove or border `width` in (0, 0.5)")
+	fs.Float64Var(&bevel, "bevel", mediatexmagic.DefaultTexHexGridBevel, "edge bevel or glow falloff `width` in [0, 0.5]")
+	fs.Float64Var(&variation, "variation", mediatexmagic.DefaultTexHexGridVariation, "per-cell deterministic brightness and color `variation` in [0, 1]")
 	fs.StringVar(&lineColor, "line-color", "", "optional `#RRGGBB` hex border or groove color override")
 	fs.StringVar(&cellColor, "cell-color", "", "optional `#RRGGBB` hex cell interior color override")
-	fs.Int64Var(&seed, "seed", media.DefaultTexHexGridSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexHexGridSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -59,21 +59,21 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texhexgrid requires -out <output.png>")
 		}
-		if width < media.MinTexHexGridDim || width > media.MaxTexHexGridDim {
-			return clikit.Usagef("-width must be between %d and %d, got %d", media.MinTexHexGridDim, media.MaxTexHexGridDim, width)
+		if width < mediatexmagic.MinTexHexGridDim || width > mediatexmagic.MaxTexHexGridDim {
+			return clikit.Usagef("-width must be between %d and %d, got %d", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim, width)
 		}
-		if height < media.MinTexHexGridDim || height > media.MaxTexHexGridDim {
-			return clikit.Usagef("-height must be between %d and %d, got %d", media.MinTexHexGridDim, media.MaxTexHexGridDim, height)
+		if height < mediatexmagic.MinTexHexGridDim || height > mediatexmagic.MaxTexHexGridDim {
+			return clikit.Usagef("-height must be between %d and %d, got %d", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim, height)
 		}
-		style, err := media.ParseTexHexGridStyle(styleStr)
+		style, err := mediatexmagic.ParseTexHexGridStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if cols < media.MinTexHexGridCols || cols > media.MaxTexHexGridCols {
-			return clikit.Usagef("-cols must be between %d and %d, got %d", media.MinTexHexGridCols, media.MaxTexHexGridCols, cols)
+		if cols < mediatexmagic.MinTexHexGridCols || cols > mediatexmagic.MaxTexHexGridCols {
+			return clikit.Usagef("-cols must be between %d and %d, got %d", mediatexmagic.MinTexHexGridCols, mediatexmagic.MaxTexHexGridCols, cols)
 		}
-		if rows < media.MinTexHexGridRows || rows > media.MaxTexHexGridRows {
-			return clikit.Usagef("-rows must be between %d and %d, got %d", media.MinTexHexGridRows, media.MaxTexHexGridRows, rows)
+		if rows < mediatexmagic.MinTexHexGridRows || rows > mediatexmagic.MaxTexHexGridRows {
+			return clikit.Usagef("-rows must be between %d and %d, got %d", mediatexmagic.MinTexHexGridRows, mediatexmagic.MaxTexHexGridRows, rows)
 		}
 		if math.IsNaN(lineWidth) || math.IsInf(lineWidth, 0) || lineWidth <= 0 || lineWidth >= 0.5 {
 			return clikit.Usagef("-line-width must be in (0, 0.5), got %v", lineWidth)
@@ -85,7 +85,7 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-variation must be in [0, 1], got %v", variation)
 		}
 
-		opts := media.TexHexGridOptions{
+		opts := mediatexmagic.TexHexGridOptions{
 			Width:     width,
 			Height:    height,
 			Style:     style,
@@ -99,7 +99,7 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.TexHexGridFile(out, opts)
+		report, err := mediatexmagic.TexHexGridFile(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "line-color:") || strings.Contains(err.Error(), "cell-color:") {
 				return clikit.Usagef("%v", err)

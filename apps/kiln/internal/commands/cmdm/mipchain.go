@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var MipchainCommand = &clikit.Command{
@@ -22,7 +22,7 @@ var MipchainCommand = &clikit.Command{
 
 type mipcResult struct {
 	clikit.Result
-	media.MipChainReport
+	mediatexdelight.MipChainReport
 }
 
 func mipcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -73,7 +73,7 @@ func mipcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-alpha-cutoff must be in [0, 1], got %v", alphaCutoff)
 		}
 
-		opts := media.MipChainOptions{
+		opts := mediatexdelight.MipChainOptions{
 			Filter:      filter,
 			ColorSpace:  colorSpace,
 			MinSize:     minSize,
@@ -81,7 +81,7 @@ func mipcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AlphaCutoff: alphaCutoff,
 			StripPath:   stripPath,
 		}
-		rep, err := media.GenerateMipChainFile(args[0], outDir, opts)
+		rep, err := mediatexdelight.GenerateMipChainFile(args[0], outDir, opts)
 		if err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func mipcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func mipcPrintSummary(w io.Writer, rep media.MipChainReport) {
+func mipcPrintSummary(w io.Writer, rep mediatexdelight.MipChainReport) {
 	fmt.Fprintf(w, "wrote %d mip levels to %s (%s/%s, %d bytes)\n",
 		len(rep.Levels), rep.OutDir, rep.Filter, rep.ColorSpace, rep.TotalBytes)
 	if rep.StripPath != "" {

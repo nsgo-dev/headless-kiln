@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallax"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
@@ -379,7 +379,7 @@ func defineParallax(a *app, fs *flag.FlagSet) func(args []string) error {
 				ml.SeamError = &seam
 			}
 			ml.Coverage = parallax.Round6(parallax.Coverage(img))
-			if err := media.WritePNG(filepath.Join(out, ml.File), img); err != nil {
+			if err := mediaexr.WritePNG(filepath.Join(out, ml.File), img); err != nil {
 				return err
 			}
 			doc.Files = append(doc.Files, filepath.Join(out, ml.File))
@@ -400,7 +400,7 @@ func defineParallax(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			manifest.Preview = "preview.png"
-			if err := media.WritePNG(filepath.Join(out, manifest.Preview), strip); err != nil {
+			if err := mediaexr.WritePNG(filepath.Join(out, manifest.Preview), strip); err != nil {
 				return err
 			}
 		}
@@ -424,7 +424,7 @@ func defineParallax(a *app, fs *flag.FlagSet) func(args []string) error {
 			{"parallax.json", mj},
 		} {
 			p := filepath.Join(out, f.name)
-			if err := media.WriteFile(p, f.data); err != nil {
+			if err := mediaexr.WriteFile(p, f.data); err != nil {
 				return err
 			}
 			doc.Files = append(doc.Files, p)

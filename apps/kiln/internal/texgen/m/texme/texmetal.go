@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmetalCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmetalCommand = &clikit.Command{
 
 type tmtlResult struct {
 	clikit.Result
-	media.TexMetalReport
+	mediatexnormal2height.TexMetalReport
 }
 
 func tmtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tmtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexMetalWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMetalDim, media.MaxTexMetalDim))
-	fs.IntVar(&height, "height", media.DefaultTexMetalHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMetalDim, media.MaxTexMetalDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexMetalPattern), "metal surface `pattern` ("+strings.Join(media.ListTexMetalPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexMetalPreset), "metal alloy color `preset` ("+strings.Join(media.ListTexMetalPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexMetalScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", media.MinTexMetalScale, media.MaxTexMetalScale))
-	fs.Float64Var(&wear, "wear", media.DefaultTexMetalWear, fmt.Sprintf("patina, rust, grime, and micro-scratch `amount` (%g..%g)", media.MinTexMetalWear, media.MaxTexMetalWear))
+	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMetalWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim))
+	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMetalHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMetalPattern), "metal surface `pattern` ("+strings.Join(mediatexnormal2height.ListTexMetalPatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMetalPreset), "metal alloy color `preset` ("+strings.Join(mediatexnormal2height.ListTexMetalPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMetalScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", mediatexnormal2height.MinTexMetalScale, mediatexnormal2height.MaxTexMetalScale))
+	fs.Float64Var(&wear, "wear", mediatexnormal2height.DefaultTexMetalWear, fmt.Sprintf("patina, rust, grime, and micro-scratch `amount` (%g..%g)", mediatexnormal2height.MinTexMetalWear, mediatexnormal2height.MaxTexMetalWear))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMetalSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMetalSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output metal texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,28 +54,28 @@ func tmtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmetal requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexMetalPattern(patternStr)
+		pattern, err := mediatexnormal2height.ParseTexMetalPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexMetalPreset(presetStr)
+		preset, err := mediatexnormal2height.ParseTexMetalPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tmtlCheckIntRange("width", width, media.MinTexMetalDim, media.MaxTexMetalDim); err != nil {
+		if err := tmtlCheckIntRange("width", width, mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim); err != nil {
 			return err
 		}
-		if err := tmtlCheckIntRange("height", height, media.MinTexMetalDim, media.MaxTexMetalDim); err != nil {
+		if err := tmtlCheckIntRange("height", height, mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim); err != nil {
 			return err
 		}
-		if err := tmtlCheckIntRange("scale", scale, media.MinTexMetalScale, media.MaxTexMetalScale); err != nil {
+		if err := tmtlCheckIntRange("scale", scale, mediatexnormal2height.MinTexMetalScale, mediatexnormal2height.MaxTexMetalScale); err != nil {
 			return err
 		}
-		if err := tmtlCheckFloatRange("wear", wear, media.MinTexMetalWear, media.MaxTexMetalWear); err != nil {
+		if err := tmtlCheckFloatRange("wear", wear, mediatexnormal2height.MinTexMetalWear, mediatexnormal2height.MaxTexMetalWear); err != nil {
 			return err
 		}
 
-		opts := media.TexMetalOptions{
+		opts := mediatexnormal2height.TexMetalOptions{
 			Width:     width,
 			Height:    height,
 			Pattern:   pattern,
@@ -86,7 +86,7 @@ func tmtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexMetalFile(out, opts)
+		report, err := mediatexnormal2height.GenerateTexMetalFile(out, opts)
 		if err != nil {
 			return err
 		}

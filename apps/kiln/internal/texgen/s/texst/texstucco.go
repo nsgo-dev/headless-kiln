@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexstuccoCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexstuccoCommand = &clikit.Command{
 
 type tstcResult struct {
 	clikit.Result
-	media.TexStuccoReport
+	mediatexthatch.TexStuccoReport
 }
 
 func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -46,16 +46,16 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexStuccoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexStuccoDim, media.MaxTexStuccoDim))
-	fs.IntVar(&height, "height", media.DefaultTexStuccoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexStuccoDim, media.MaxTexStuccoDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexStuccoPreset), "stucco material `preset` ("+strings.Join(media.ListTexStuccoPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexStuccoMode), "primary output channel `mode` ("+strings.Join(media.ListTexStuccoModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexStuccoScale, fmt.Sprintf("spatial pattern repeat `scale` (%g..%g)", media.MinTexStuccoScale, media.MaxTexStuccoScale))
-	fs.Float64Var(&trowel, "trowel", media.DefaultTexStuccoTrowelStrength, fmt.Sprintf("hand-trowel sweep relief `strength` (%g..%g)", media.MinTexStuccoTrowelStrength, media.MaxTexStuccoTrowelStrength))
-	fs.Float64Var(&grit, "grit", media.DefaultTexStuccoGrit, fmt.Sprintf("fine mineral sand `grit` intensity (%g..%g)", media.MinTexStuccoGrit, media.MaxTexStuccoGrit))
-	fs.Float64Var(&cracks, "cracks", media.DefaultTexStuccoCrackDensity, fmt.Sprintf("hairline and shrinkage `crack` density (%g..%g)", media.MinTexStuccoCrackDensity, media.MaxTexStuccoCrackDensity))
-	fs.Float64Var(&weathering, "weathering", media.DefaultTexStuccoWeathering, fmt.Sprintf("patina, staining, and flaking `weathering` intensity (%g..%g)", media.MinTexStuccoWeathering, media.MaxTexStuccoWeathering))
-	fs.Int64Var(&seed, "seed", media.DefaultTexStuccoSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStuccoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStuccoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `preset` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStuccoMode), "primary output channel `mode` ("+strings.Join(mediatexthatch.ListTexStuccoModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexStuccoScale, fmt.Sprintf("spatial pattern repeat `scale` (%g..%g)", mediatexthatch.MinTexStuccoScale, mediatexthatch.MaxTexStuccoScale))
+	fs.Float64Var(&trowel, "trowel", mediatexthatch.DefaultTexStuccoTrowelStrength, fmt.Sprintf("hand-trowel sweep relief `strength` (%g..%g)", mediatexthatch.MinTexStuccoTrowelStrength, mediatexthatch.MaxTexStuccoTrowelStrength))
+	fs.Float64Var(&grit, "grit", mediatexthatch.DefaultTexStuccoGrit, fmt.Sprintf("fine mineral sand `grit` intensity (%g..%g)", mediatexthatch.MinTexStuccoGrit, mediatexthatch.MaxTexStuccoGrit))
+	fs.Float64Var(&cracks, "cracks", mediatexthatch.DefaultTexStuccoCrackDensity, fmt.Sprintf("hairline and shrinkage `crack` density (%g..%g)", mediatexthatch.MinTexStuccoCrackDensity, mediatexthatch.MaxTexStuccoCrackDensity))
+	fs.Float64Var(&weathering, "weathering", mediatexthatch.DefaultTexStuccoWeathering, fmt.Sprintf("patina, staining, and flaking `weathering` intensity (%g..%g)", mediatexthatch.MinTexStuccoWeathering, mediatexthatch.MaxTexStuccoWeathering))
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexStuccoSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -66,37 +66,37 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texstucco requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexStuccoPreset(presetStr)
+		preset, err := mediatexthatch.ParseTexStuccoPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexStuccoMode(modeStr)
+		mode, err := mediatexthatch.ParseTexStuccoMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tstcCheckIntRange("width", width, media.MinTexStuccoDim, media.MaxTexStuccoDim); err != nil {
+		if err := tstcCheckIntRange("width", width, mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim); err != nil {
 			return err
 		}
-		if err := tstcCheckIntRange("height", height, media.MinTexStuccoDim, media.MaxTexStuccoDim); err != nil {
+		if err := tstcCheckIntRange("height", height, mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim); err != nil {
 			return err
 		}
-		if err := tstcCheckFloatRange("scale", scale, media.MinTexStuccoScale, media.MaxTexStuccoScale); err != nil {
+		if err := tstcCheckFloatRange("scale", scale, mediatexthatch.MinTexStuccoScale, mediatexthatch.MaxTexStuccoScale); err != nil {
 			return err
 		}
-		if err := tstcCheckFloatRange("trowel", trowel, media.MinTexStuccoTrowelStrength, media.MaxTexStuccoTrowelStrength); err != nil {
+		if err := tstcCheckFloatRange("trowel", trowel, mediatexthatch.MinTexStuccoTrowelStrength, mediatexthatch.MaxTexStuccoTrowelStrength); err != nil {
 			return err
 		}
-		if err := tstcCheckFloatRange("grit", grit, media.MinTexStuccoGrit, media.MaxTexStuccoGrit); err != nil {
+		if err := tstcCheckFloatRange("grit", grit, mediatexthatch.MinTexStuccoGrit, mediatexthatch.MaxTexStuccoGrit); err != nil {
 			return err
 		}
-		if err := tstcCheckFloatRange("cracks", cracks, media.MinTexStuccoCrackDensity, media.MaxTexStuccoCrackDensity); err != nil {
+		if err := tstcCheckFloatRange("cracks", cracks, mediatexthatch.MinTexStuccoCrackDensity, mediatexthatch.MaxTexStuccoCrackDensity); err != nil {
 			return err
 		}
-		if err := tstcCheckFloatRange("weathering", weathering, media.MinTexStuccoWeathering, media.MaxTexStuccoWeathering); err != nil {
+		if err := tstcCheckFloatRange("weathering", weathering, mediatexthatch.MinTexStuccoWeathering, mediatexthatch.MaxTexStuccoWeathering); err != nil {
 			return err
 		}
 
-		opts := media.TexStuccoOptions{
+		opts := mediatexthatch.TexStuccoOptions{
 			Width:             width,
 			Height:            height,
 			Preset:            preset,
@@ -113,7 +113,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:              seed,
 		}
 
-		outputs := media.TexStuccoOutputs{
+		outputs := mediatexthatch.TexStuccoOutputs{
 			Primary:   out,
 			Normal:    outNormal,
 			Roughness: outRoughness,
@@ -121,7 +121,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:        outAO,
 		}
 
-		report, err := media.GenerateTexStuccoFiles(outputs, opts)
+		report, err := mediatexthatch.GenerateTexStuccoFiles(outputs, opts)
 		if err != nil {
 			return err
 		}

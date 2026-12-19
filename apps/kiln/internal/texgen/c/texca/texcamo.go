@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcamoCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcamoCommand = &clikit.Command{
 
 type tcamResult struct {
 	clikit.Result
-	media.TexCamoReport
+	mediaexr.TexCamoReport
 }
 
 func tcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,14 +35,14 @@ func tcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCamoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCamoDim, media.MaxTexCamoDim))
-	fs.IntVar(&height, "height", media.DefaultTexCamoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCamoDim, media.MaxTexCamoDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexCamoPattern), "camouflage `pattern` ("+strings.Join(media.ListTexCamoPatterns(), ", ")+")")
-	fs.StringVar(&paletteStr, "palette", string(media.DefaultTexCamoPalette), "4-color camouflage `palette` ("+strings.Join(media.ListTexCamoPalettes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexCamoScale, fmt.Sprintf("integer periodic base `frequency` for seamless tiling (%d..%d)", media.MinTexCamoScale, media.MaxTexCamoScale))
-	fs.Float64Var(&sharpness, "sharpness", media.DefaultTexCamoSharpness, fmt.Sprintf("edge `crispness` from soft spray (0) to hard paint (1) (%g..%g)", media.MinTexCamoSharpness, media.MaxTexCamoSharpness))
-	fs.Float64Var(&grain, "grain", media.DefaultTexCamoGrain, fmt.Sprintf("fabric or matte paint micro-grain `noise` (%g..%g)", media.MinTexCamoGrain, media.MaxTexCamoGrain))
-	fs.Int64Var(&seed, "seed", media.DefaultTexCamoSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCamoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCamoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim))
+	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCamoPattern), "camouflage `pattern` ("+strings.Join(mediaexr.ListTexCamoPatterns(), ", ")+")")
+	fs.StringVar(&paletteStr, "palette", string(mediaexr.DefaultTexCamoPalette), "4-color camouflage `palette` ("+strings.Join(mediaexr.ListTexCamoPalettes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCamoScale, fmt.Sprintf("integer periodic base `frequency` for seamless tiling (%d..%d)", mediaexr.MinTexCamoScale, mediaexr.MaxTexCamoScale))
+	fs.Float64Var(&sharpness, "sharpness", mediaexr.DefaultTexCamoSharpness, fmt.Sprintf("edge `crispness` from soft spray (0) to hard paint (1) (%g..%g)", mediaexr.MinTexCamoSharpness, mediaexr.MaxTexCamoSharpness))
+	fs.Float64Var(&grain, "grain", mediaexr.DefaultTexCamoGrain, fmt.Sprintf("fabric or matte paint micro-grain `noise` (%g..%g)", mediaexr.MinTexCamoGrain, mediaexr.MaxTexCamoGrain))
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCamoSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output camouflage texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,31 +54,31 @@ func tcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcamo requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexCamoPattern(patternStr)
+		pattern, err := mediaexr.ParseTexCamoPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		palette, err := media.ParseTexCamoPalette(paletteStr)
+		palette, err := mediaexr.ParseTexCamoPalette(paletteStr)
 		if err != nil {
 			return clikit.Usagef("-palette: %v", err)
 		}
-		if err := tcamCheckIntRange("width", width, media.MinTexCamoDim, media.MaxTexCamoDim); err != nil {
+		if err := tcamCheckIntRange("width", width, mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim); err != nil {
 			return err
 		}
-		if err := tcamCheckIntRange("height", height, media.MinTexCamoDim, media.MaxTexCamoDim); err != nil {
+		if err := tcamCheckIntRange("height", height, mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim); err != nil {
 			return err
 		}
-		if err := tcamCheckIntRange("scale", scale, media.MinTexCamoScale, media.MaxTexCamoScale); err != nil {
+		if err := tcamCheckIntRange("scale", scale, mediaexr.MinTexCamoScale, mediaexr.MaxTexCamoScale); err != nil {
 			return err
 		}
-		if err := tcamCheckFloatRange("sharpness", sharpness, media.MinTexCamoSharpness, media.MaxTexCamoSharpness); err != nil {
+		if err := tcamCheckFloatRange("sharpness", sharpness, mediaexr.MinTexCamoSharpness, mediaexr.MaxTexCamoSharpness); err != nil {
 			return err
 		}
-		if err := tcamCheckFloatRange("grain", grain, media.MinTexCamoGrain, media.MaxTexCamoGrain); err != nil {
+		if err := tcamCheckFloatRange("grain", grain, mediaexr.MinTexCamoGrain, mediaexr.MaxTexCamoGrain); err != nil {
 			return err
 		}
 
-		opts := media.TexCamoOptions{
+		opts := mediaexr.TexCamoOptions{
 			Width:        width,
 			Height:       height,
 			Pattern:      pattern,
@@ -90,7 +90,7 @@ func tcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexCamoFile(out, opts)
+		report, err := mediaexr.GenerateTexCamoFile(out, opts)
 		if err != nil {
 			return err
 		}

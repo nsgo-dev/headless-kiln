@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 // texbakeCommand synthesizes seamless tileable procedural PBR material sets (albedo, normal, ORM, height and material.json).
@@ -26,28 +27,28 @@ var TexbakeCommand = &clikit.Command{
 
 type texbakeListResult struct {
 	clikit.Result
-	Materials []media.PBRMaterialInfo `json:"materials"`
+	Materials []mediasprite.PBRMaterialInfo `json:"materials"`
 }
 
 type texbakeResult struct {
 	clikit.Result
-	Material         media.PBRMaterial     `json:"material"`
-	Description      string                `json:"description"`
-	Size             int                   `json:"size"`
-	Scale            int                   `json:"scale"`
-	Wear             float64               `json:"wear"`
-	NormalStrength   float64               `json:"normalStrength"`
-	Seed             int64                 `json:"seed"`
-	OutDir           string                `json:"outDir"`
-	Albedo           string                `json:"albedo"`
-	Normal           string                `json:"normal"`
-	ORM              string                `json:"orm"`
-	Height           string                `json:"height"`
-	Manifest         string                `json:"manifest"`
-	TileabilityError float64               `json:"tileabilityError"`
-	AO               media.PBRChannelStats `json:"ao"`
-	Roughness        media.PBRChannelStats `json:"roughness"`
-	Metallic         media.PBRChannelStats `json:"metallic"`
+	Material         mediasprite.PBRMaterial     `json:"material"`
+	Description      string                      `json:"description"`
+	Size             int                         `json:"size"`
+	Scale            int                         `json:"scale"`
+	Wear             float64                     `json:"wear"`
+	NormalStrength   float64                     `json:"normalStrength"`
+	Seed             int64                       `json:"seed"`
+	OutDir           string                      `json:"outDir"`
+	Albedo           string                      `json:"albedo"`
+	Normal           string                      `json:"normal"`
+	ORM              string                      `json:"orm"`
+	Height           string                      `json:"height"`
+	Manifest         string                      `json:"manifest"`
+	TileabilityError float64                     `json:"tileabilityError"`
+	AO               mediasprite.PBRChannelStats `json:"ao"`
+	Roughness        mediasprite.PBRChannelStats `json:"roughness"`
+	Metallic         mediasprite.PBRChannelStats `json:"metallic"`
 }
 
 func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -63,15 +64,15 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&materialRaw, "material", string(media.DefaultPBRMaterial),
-		fmt.Sprintf("PBR material `preset`: %s", strings.Join(media.PBRMaterials(), ", ")))
-	fs.IntVar(&size, "size", media.DefaultPBRSize,
-		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", media.MinPBRSize, media.MaxPBRSize))
-	fs.IntVar(&scale, "scale", media.DefaultPBRScale,
-		fmt.Sprintf("integer tiling repeat `count` (%d-%d)", media.MinPBRScale, media.MaxPBRScale))
-	fs.Float64Var(&wear, "wear", media.DefaultPBRWear, "weathering, grime and roughness boost `amount` (0-1)")
-	fs.Float64Var(&normalStrength, "normal-strength", media.DefaultPBRNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
-	fs.Int64Var(&seed, "seed", media.DefaultPBRSeed, "deterministic integer `seed`")
+	fs.StringVar(&materialRaw, "material", string(mediasprite.DefaultPBRMaterial),
+		fmt.Sprintf("PBR material `preset`: %s", strings.Join(mediasprite.PBRMaterials(), ", ")))
+	fs.IntVar(&size, "size", mediasprite.DefaultPBRSize,
+		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", mediasprite.MinPBRSize, mediasprite.MaxPBRSize))
+	fs.IntVar(&scale, "scale", mediasprite.DefaultPBRScale,
+		fmt.Sprintf("integer tiling repeat `count` (%d-%d)", mediasprite.MinPBRScale, mediasprite.MaxPBRScale))
+	fs.Float64Var(&wear, "wear", mediasprite.DefaultPBRWear, "weathering, grime and roughness boost `amount` (0-1)")
+	fs.Float64Var(&normalStrength, "normal-strength", mediasprite.DefaultPBRNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
+	fs.Int64Var(&seed, "seed", mediasprite.DefaultPBRSeed, "deterministic integer `seed`")
 	fs.BoolVar(&list, "list", false, "list all built-in procedural PBR materials and exit")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for albedo.png, normal.png, orm.png, height.png and material.json (required unless -list)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -82,7 +83,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if list {
-			catalog := media.PBRMaterialCatalog()
+			catalog := mediasprite.PBRMaterialCatalog()
 			doc := texbakeListResult{
 				Result: clikit.Result{
 					Version:     clikit.JSONVersion,
@@ -103,11 +104,11 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("texbake needs -out-dir <dir> (or -list)")
 		}
-		if size < media.MinPBRSize || size > media.MaxPBRSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", media.MinPBRSize, media.MaxPBRSize, size)
+		if size < mediasprite.MinPBRSize || size > mediasprite.MaxPBRSize {
+			return clikit.Usagef("-size must be between %d and %d, got %d", mediasprite.MinPBRSize, mediasprite.MaxPBRSize, size)
 		}
-		if scale < media.MinPBRScale || scale > media.MaxPBRScale {
-			return clikit.Usagef("-scale must be between %d and %d, got %d", media.MinPBRScale, media.MaxPBRScale, scale)
+		if scale < mediasprite.MinPBRScale || scale > mediasprite.MaxPBRScale {
+			return clikit.Usagef("-scale must be between %d and %d, got %d", mediasprite.MinPBRScale, mediasprite.MaxPBRScale, scale)
 		}
 		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
 			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
@@ -116,12 +117,12 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-normal-strength must be > 0, got %v", normalStrength)
 		}
 
-		mat, err := media.ParsePBRMaterial(materialRaw)
+		mat, err := mediasprite.ParsePBRMaterial(materialRaw)
 		if err != nil {
 			return clikit.Usagef("-material: %v", err)
 		}
 
-		res, err := media.BakePBRMaterial(media.PBRBakeOptions{
+		res, err := mediasprite.BakePBRMaterial(mediasprite.PBRBakeOptions{
 			Material:       mat,
 			Size:           size,
 			Scale:          scale,
@@ -143,20 +144,20 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		heightPath := filepath.Join(outDir, "height.png")
 		manifestPath := filepath.Join(outDir, "material.json")
 
-		if err := media.WritePNG(albedoPath, res.Albedo); err != nil {
+		if err := mediaexr.WritePNG(albedoPath, res.Albedo); err != nil {
 			return err
 		}
-		if err := media.WritePNG(normalPath, res.Normal); err != nil {
+		if err := mediaexr.WritePNG(normalPath, res.Normal); err != nil {
 			return err
 		}
-		if err := media.WritePNG(ormPath, res.ORM); err != nil {
+		if err := mediaexr.WritePNG(ormPath, res.ORM); err != nil {
 			return err
 		}
-		if err := media.WritePNG(heightPath, res.Height); err != nil {
+		if err := mediaexr.WritePNG(heightPath, res.Height); err != nil {
 			return err
 		}
 
-		manifest := media.PBRMaterialManifest{
+		manifest := mediasprite.PBRMaterialManifest{
 			Material:         res.Material,
 			Description:      res.Description,
 			Size:             res.Size,
@@ -180,7 +181,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(manifest); err != nil {
 			return fmt.Errorf("encode material.json: %w", err)
 		}
-		if err := media.WriteFile(manifestPath, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 			return err
 		}
 

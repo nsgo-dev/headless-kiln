@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 var TexmetalplateCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmetalplateCommand = &clikit.Command{
 
 type tmtpResult struct {
 	clikit.Result
-	media.TexMetalPlateReport
+	mediacore.TexMetalPlateReport
 }
 
 func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -43,19 +43,19 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexMetalPlatePattern), "metal plate `pattern` ("+strings.Join(media.ListTexMetalPlatePatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexMetalPlateMode), "primary output `mode` ("+strings.Join(media.ListTexMetalPlateModes(), ", ")+")")
-	fs.IntVar(&width, "width", media.DefaultTexMetalPlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexMetalPlateDim, media.MaxTexMetalPlateDim))
-	fs.IntVar(&height, "height", media.DefaultTexMetalPlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexMetalPlateDim, media.MaxTexMetalPlateDim))
-	fs.IntVar(&rows, "rows", media.DefaultTexMetalPlateRows, fmt.Sprintf("integer panel/pattern `rows` across Y (%d..%d)", media.MinTexMetalPlateGrid, media.MaxTexMetalPlateGrid))
-	fs.IntVar(&cols, "cols", media.DefaultTexMetalPlateCols, fmt.Sprintf("integer panel/pattern `columns` across X (%d..%d)", media.MinTexMetalPlateGrid, media.MaxTexMetalPlateGrid))
-	fs.Float64Var(&seam, "seam", media.DefaultTexMetalPlateSeam, fmt.Sprintf("panel seam groove `width` (%g..%g)", media.MinTexMetalPlateSeam, media.MaxTexMetalPlateSeam))
+	fs.StringVar(&patternStr, "pattern", string(mediacore.DefaultTexMetalPlatePattern), "metal plate `pattern` ("+strings.Join(mediacore.ListTexMetalPlatePatterns(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexMetalPlateMode), "primary output `mode` ("+strings.Join(mediacore.ListTexMetalPlateModes(), ", ")+")")
+	fs.IntVar(&width, "width", mediacore.DefaultTexMetalPlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim))
+	fs.IntVar(&height, "height", mediacore.DefaultTexMetalPlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim))
+	fs.IntVar(&rows, "rows", mediacore.DefaultTexMetalPlateRows, fmt.Sprintf("integer panel/pattern `rows` across Y (%d..%d)", mediacore.MinTexMetalPlateGrid, mediacore.MaxTexMetalPlateGrid))
+	fs.IntVar(&cols, "cols", mediacore.DefaultTexMetalPlateCols, fmt.Sprintf("integer panel/pattern `columns` across X (%d..%d)", mediacore.MinTexMetalPlateGrid, mediacore.MaxTexMetalPlateGrid))
+	fs.Float64Var(&seam, "seam", mediacore.DefaultTexMetalPlateSeam, fmt.Sprintf("panel seam groove `width` (%g..%g)", mediacore.MinTexMetalPlateSeam, mediacore.MaxTexMetalPlateSeam))
 	fs.BoolVar(&rivets, "rivets", false, "add raised perimeter dome rivets (defaults to true when -pattern riveted)")
-	fs.Float64Var(&rust, "rust", media.DefaultTexMetalPlateRust, fmt.Sprintf("oxidation and rust weathering `amount` (%g..%g)", media.MinTexMetalPlateRust, media.MaxTexMetalPlateRust))
-	fs.Float64Var(&scratches, "scratches", media.DefaultTexMetalPlateScratches, fmt.Sprintf("brushed metal and micro-scratch wear `intensity` (%g..%g)", media.MinTexMetalPlateScratches, media.MaxTexMetalPlateScratches))
-	fs.StringVar(&baseColor, "base-color", media.DefaultTexMetalPlateBaseColor, "base metallic `#RRGGBB` hex color")
-	fs.StringVar(&rustColor, "rust-color", media.DefaultTexMetalPlateRustColor, "rust oxidation `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexMetalPlateSeed, "deterministic integer `seed`")
+	fs.Float64Var(&rust, "rust", mediacore.DefaultTexMetalPlateRust, fmt.Sprintf("oxidation and rust weathering `amount` (%g..%g)", mediacore.MinTexMetalPlateRust, mediacore.MaxTexMetalPlateRust))
+	fs.Float64Var(&scratches, "scratches", mediacore.DefaultTexMetalPlateScratches, fmt.Sprintf("brushed metal and micro-scratch wear `intensity` (%g..%g)", mediacore.MinTexMetalPlateScratches, mediacore.MaxTexMetalPlateScratches))
+	fs.StringVar(&baseColor, "base-color", mediacore.DefaultTexMetalPlateBaseColor, "base metallic `#RRGGBB` hex color")
+	fs.StringVar(&rustColor, "rust-color", mediacore.DefaultTexMetalPlateRustColor, "rust oxidation `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediacore.DefaultTexMetalPlateSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional grayscale roughness PNG `file`")
@@ -70,34 +70,34 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texmetalplate requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexMetalPlatePattern(patternStr)
+		pattern, err := mediacore.ParseTexMetalPlatePattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		mode, err := media.ParseTexMetalPlateMode(modeStr)
+		mode, err := mediacore.ParseTexMetalPlateMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
 
-		if err := tmtpCheckIntRange("width", width, media.MinTexMetalPlateDim, media.MaxTexMetalPlateDim); err != nil {
+		if err := tmtpCheckIntRange("width", width, mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim); err != nil {
 			return err
 		}
-		if err := tmtpCheckIntRange("height", height, media.MinTexMetalPlateDim, media.MaxTexMetalPlateDim); err != nil {
+		if err := tmtpCheckIntRange("height", height, mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim); err != nil {
 			return err
 		}
-		if err := tmtpCheckIntRange("rows", rows, media.MinTexMetalPlateGrid, media.MaxTexMetalPlateGrid); err != nil {
+		if err := tmtpCheckIntRange("rows", rows, mediacore.MinTexMetalPlateGrid, mediacore.MaxTexMetalPlateGrid); err != nil {
 			return err
 		}
-		if err := tmtpCheckIntRange("cols", cols, media.MinTexMetalPlateGrid, media.MaxTexMetalPlateGrid); err != nil {
+		if err := tmtpCheckIntRange("cols", cols, mediacore.MinTexMetalPlateGrid, mediacore.MaxTexMetalPlateGrid); err != nil {
 			return err
 		}
-		if err := tmtpCheckFloatRange("seam", seam, media.MinTexMetalPlateSeam, media.MaxTexMetalPlateSeam); err != nil {
+		if err := tmtpCheckFloatRange("seam", seam, mediacore.MinTexMetalPlateSeam, mediacore.MaxTexMetalPlateSeam); err != nil {
 			return err
 		}
-		if err := tmtpCheckFloatRange("rust", rust, media.MinTexMetalPlateRust, media.MaxTexMetalPlateRust); err != nil {
+		if err := tmtpCheckFloatRange("rust", rust, mediacore.MinTexMetalPlateRust, mediacore.MaxTexMetalPlateRust); err != nil {
 			return err
 		}
-		if err := tmtpCheckFloatRange("scratches", scratches, media.MinTexMetalPlateScratches, media.MaxTexMetalPlateScratches); err != nil {
+		if err := tmtpCheckFloatRange("scratches", scratches, mediacore.MinTexMetalPlateScratches, mediacore.MaxTexMetalPlateScratches); err != nil {
 			return err
 		}
 
@@ -108,10 +108,10 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 		if !rivetsSet {
-			rivets = pattern == media.TexMetalPlateRiveted
+			rivets = pattern == mediacore.TexMetalPlateRiveted
 		}
 
-		opts := media.TexMetalPlateOptions{
+		opts := mediacore.TexMetalPlateOptions{
 			Pattern:    pattern,
 			Mode:       mode,
 			Width:      width,
@@ -130,13 +130,13 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RustColor:  rustColor,
 			Seed:       seed,
 		}
-		aux := media.TexMetalPlateAuxPaths{
+		aux := mediacore.TexMetalPlateAuxPaths{
 			Height:    strings.TrimSpace(outHeight),
 			Roughness: strings.TrimSpace(outRoughness),
 			Metallic:  strings.TrimSpace(outMetallic),
 		}
 
-		report, err := media.GenerateTexMetalPlateFile(out, opts, aux)
+		report, err := mediacore.GenerateTexMetalPlateFile(out, opts, aux)
 		if err != nil {
 			return err
 		}

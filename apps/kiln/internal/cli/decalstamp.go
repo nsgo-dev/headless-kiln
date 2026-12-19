@@ -15,7 +15,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -94,8 +95,8 @@ func defineDecalStamp(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outORM, "out-orm", "", "optional output stamped ORM PNG `file`")
 	fs.StringVar(&basePath, "base", "", "optional base albedo PNG `file` (defaults to the GLB's embedded baseColor texture or baseColorFactor)")
 	fs.StringVar(&decalPath, "decal", "", "custom RGBA decal PNG `file` to project")
-	fs.StringVar(&preset, "preset", "", fmt.Sprintf("procedural decal `preset` (%s)", strings.Join(media.DecalTypes(), ", ")))
-	fs.Int64Var(&seed, "seed", media.DefaultDecalSeed, "deterministic integer `seed` for -preset")
+	fs.StringVar(&preset, "preset", "", fmt.Sprintf("procedural decal `preset` (%s)", strings.Join(mediatrimsheet.DecalTypes(), ", ")))
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultDecalSeed, "deterministic integer `seed` for -preset")
 	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` for -preset")
 	fs.StringVar(&originStr, "origin", "", "3D world-space projector center `x,y,z` (default: mesh front surface center)")
 	fs.StringVar(&dirStr, "dir", "0,0,-1", "projection ray direction `x,y,z`")
@@ -174,7 +175,7 @@ func defineDecalStamp(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-decal and -preset are mutually exclusive")
 		}
 		if preset != "" {
-			if _, err := media.ParseDecalType(preset); err != nil {
+			if _, err := mediatrimsheet.ParseDecalType(preset); err != nil {
 				return usagef("-preset: %v", err)
 			}
 		}
@@ -298,7 +299,7 @@ func defineDecalStamp(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(outGLB), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(outGLB, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(outGLB, glbBytes); err != nil {
 				return err
 			}
 			doc.OutGLB = outGLB
@@ -352,7 +353,7 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (author.DecalStamp
 			cfg.preset = ""
 			decalSet = true
 		case "preset":
-			if _, err := media.ParseDecalType(v); err != nil {
+			if _, err := mediatrimsheet.ParseDecalType(v); err != nil {
 				return author.DecalStampSpec{}, err
 			}
 			cfg.preset = v
@@ -437,13 +438,13 @@ func parseDecalStampSpec(raw string, def stampSourceDefaults) (author.DecalStamp
 func buildDecalStampFromDefaults(cfg stampSourceDefaults) (author.DecalStampSpec, error) {
 	var albedo, normal, orm image.Image
 	if cfg.preset != "" {
-		dt, err := media.ParseDecalType(cfg.preset)
+		dt, err := mediatrimsheet.ParseDecalType(cfg.preset)
 		if err != nil {
 			return author.DecalStampSpec{}, err
 		}
-		res, err := media.GenerateDecal(media.DecalOptions{
+		res, err := mediatrimsheet.GenerateDecal(mediatrimsheet.DecalOptions{
 			Type:     dt,
-			CellSize: media.DefaultDecalCellSize,
+			CellSize: mediatrimsheet.DefaultDecalCellSize,
 			Seed:     cfg.seed,
 			Color:    cfg.colorHex,
 		})

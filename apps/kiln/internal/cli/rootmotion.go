@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var rootmotionCommand = &command{
@@ -176,7 +176,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if normMode != animrootmotion.RootMotionExtCurve {
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				return fail(err)
 			}
 			doc.Output = out
@@ -188,7 +188,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fail(err)
 			}
 			raw = append(raw, '\n')
-			if err := media.WriteFile(curveOut, raw); err != nil {
+			if err := mediaexr.WriteFile(curveOut, raw); err != nil {
 				return fail(err)
 			}
 			doc.Curve = curveOut

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -181,7 +181,7 @@ func (r *meshReport) write(path string, levels int) error {
 	if r.hasFace {
 		cols = 3
 	}
-	return writePNGFile(path, media.LabeledSheet(tiles, labels, cols))
+	return writePNGFile(path, mediacore.LabeledSheet(tiles, labels, cols))
 }
 
 // reportLabel is a row's label: its name, its triangle count and, for a level, its largest deviation from the source in millimetres.

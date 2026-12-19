@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"image/color"
 	"math"
@@ -13,8 +15,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // writeTexAtlasFixture writes a fixed set of sprites with gradients, trims and mixed aspect ratios that exercises trim, extrude and packing order.
@@ -38,7 +38,7 @@ func writeTexAtlasFixture(t *testing.T) string {
 				img.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 7), G: uint8(y * 5), B: uint8(40 * i), A: uint8(155 + (x+y)%100)})
 			}
 		}
-		if err := media.WritePNG(filepath.Join(dir, s.name+".png"), img); err != nil {
+		if err := mediaexr.WritePNG(filepath.Join(dir, s.name+".png"), img); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -149,7 +149,7 @@ func TestTexAtlasMultipackWritesPagesPerFormat(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if _, err := media.SpriteFrameRects(data, p.Width, p.Height); err != nil {
+					if _, err := mediasprite.SpriteFrameRects(data, p.Width, p.Height); err != nil {
 						t.Fatalf("page %d is not readable: %v", p.Page, err)
 					}
 				}
@@ -178,7 +178,7 @@ func TestTexAtlasScalesKeepRectsConsistent(t *testing.T) {
 	if len(doc.Pages) != 2 || doc.Pages[0].Scale != 1 || doc.Pages[1].Scale != 0.5 {
 		t.Fatalf("pages %+v", doc.Pages)
 	}
-	full := map[string]media.SpriteAtlasEntry{}
+	full := map[string]mediasprite.SpriteAtlasEntry{}
 	for _, e := range doc.Pages[0].Sprites {
 		full[e.Name] = e
 	}
@@ -224,11 +224,11 @@ func TestTexAtlasRotateAndAliasThroughReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	frames, err := media.SpriteAtlasFrames(data, doc.Width, doc.Height)
+	frames, err := mediasprite.SpriteAtlasFrames(data, doc.Width, doc.Height)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(frames) != 6 || !slices.ContainsFunc(frames, func(f media.SpriteAtlasFrame) bool { return f.Rotated }) {
+	if len(frames) != 6 || !slices.ContainsFunc(frames, func(f mediasprite.SpriteAtlasFrame) bool { return f.Rotated }) {
 		t.Fatalf("read %d frames, rotated among them: %+v", len(frames), frames)
 	}
 	if code, stdout, stderr := runCapture(t, "texspritelight", "-in", sheet, "-atlas", meta, "-out-dir", filepath.Join(out, "lit")); code == ExitOK || !strings.Contains(stdout+stderr, "rotated") {

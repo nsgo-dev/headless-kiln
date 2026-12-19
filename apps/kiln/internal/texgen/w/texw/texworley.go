@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexworleyCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexworleyCommand = &clikit.Command{
 
 type twrlResult struct {
 	clikit.Result
-	media.TexWorleyReport
+	mediatrimsheet.TexWorleyReport
 }
 
 func twrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexWorleyOptions()
+	defaults := mediatrimsheet.DefaultTexWorleyOptions()
 	var (
 		outPath    string
 		width      int
@@ -39,13 +39,13 @@ func twrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "out", "", "output cellular noise texture PNG `file` (required)")
-	fs.IntVar(&width, "width", defaults.Width, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.TexWorleyMinDim, media.TexWorleyMaxDim))
-	fs.IntVar(&height, "height", defaults.Height, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.TexWorleyMinDim, media.TexWorleyMaxDim))
+	fs.IntVar(&width, "width", defaults.Width, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatrimsheet.TexWorleyMinDim, mediatrimsheet.TexWorleyMaxDim))
+	fs.IntVar(&height, "height", defaults.Height, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatrimsheet.TexWorleyMinDim, mediatrimsheet.TexWorleyMaxDim))
 	fs.StringVar(&mode, "mode", defaults.Mode, "cellular synthesis `mode` (f1, f2, f2-f1, edge, smooth-f1, or cell-color)")
 	fs.StringVar(&metric, "metric", defaults.Metric, "distance `metric` (euclidean, manhattan, or chebyshev)")
-	fs.IntVar(&cells, "cells", defaults.Cells, fmt.Sprintf("periodic toroidal cell grid `count` (%d..%d)", media.TexWorleyMinCells, media.TexWorleyMaxCells))
+	fs.IntVar(&cells, "cells", defaults.Cells, fmt.Sprintf("periodic toroidal cell grid `count` (%d..%d)", mediatrimsheet.TexWorleyMinCells, mediatrimsheet.TexWorleyMaxCells))
 	fs.Float64Var(&jitter, "jitter", defaults.Jitter, "feature point randomness `jitter` inside each cell (0..1)")
-	fs.IntVar(&octaves, "octaves", defaults.Octaves, fmt.Sprintf("FBM `octaves` for scalar modes (%d..%d)", media.TexWorleyMinOctaves, media.TexWorleyMaxOctaves))
+	fs.IntVar(&octaves, "octaves", defaults.Octaves, fmt.Sprintf("FBM `octaves` for scalar modes (%d..%d)", mediatrimsheet.TexWorleyMinOctaves, mediatrimsheet.TexWorleyMaxOctaves))
 	fs.Float64Var(&smoothness, "smoothness", defaults.Smoothness, "smooth-minimum `smoothness` for smooth-f1 mode (0..1)")
 	fs.BoolVar(&invert, "invert", defaults.Invert, "invert output values")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic integer `seed`")
@@ -58,16 +58,16 @@ func twrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texworley needs -out <output.png>")
 		}
-		if err := twrlCheckIntRange("width", width, media.TexWorleyMinDim, media.TexWorleyMaxDim); err != nil {
+		if err := twrlCheckIntRange("width", width, mediatrimsheet.TexWorleyMinDim, mediatrimsheet.TexWorleyMaxDim); err != nil {
 			return err
 		}
-		if err := twrlCheckIntRange("height", height, media.TexWorleyMinDim, media.TexWorleyMaxDim); err != nil {
+		if err := twrlCheckIntRange("height", height, mediatrimsheet.TexWorleyMinDim, mediatrimsheet.TexWorleyMaxDim); err != nil {
 			return err
 		}
-		if err := twrlCheckIntRange("cells", cells, media.TexWorleyMinCells, media.TexWorleyMaxCells); err != nil {
+		if err := twrlCheckIntRange("cells", cells, mediatrimsheet.TexWorleyMinCells, mediatrimsheet.TexWorleyMaxCells); err != nil {
 			return err
 		}
-		if err := twrlCheckIntRange("octaves", octaves, media.TexWorleyMinOctaves, media.TexWorleyMaxOctaves); err != nil {
+		if err := twrlCheckIntRange("octaves", octaves, mediatrimsheet.TexWorleyMinOctaves, mediatrimsheet.TexWorleyMaxOctaves); err != nil {
 			return err
 		}
 		if err := twrlCheckFloatRange("jitter", jitter, 0.0, 1.0); err != nil {
@@ -77,17 +77,17 @@ func twrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		switch strings.ToLower(strings.TrimSpace(mode)) {
-		case media.TexWorleyModeF1, media.TexWorleyModeF2, media.TexWorleyModeF2F1, media.TexWorleyModeEdge, media.TexWorleyModeSmoothF1, media.TexWorleyModeCellColor:
+		case mediatrimsheet.TexWorleyModeF1, mediatrimsheet.TexWorleyModeF2, mediatrimsheet.TexWorleyModeF2F1, mediatrimsheet.TexWorleyModeEdge, mediatrimsheet.TexWorleyModeSmoothF1, mediatrimsheet.TexWorleyModeCellColor:
 		default:
 			return clikit.Usagef("-mode must be f1, f2, f2-f1, edge, smooth-f1, or cell-color, got %q", mode)
 		}
 		switch strings.ToLower(strings.TrimSpace(metric)) {
-		case media.TexWorleyMetricEuclidean, media.TexWorleyMetricManhattan, media.TexWorleyMetricChebyshev:
+		case mediatrimsheet.TexWorleyMetricEuclidean, mediatrimsheet.TexWorleyMetricManhattan, mediatrimsheet.TexWorleyMetricChebyshev:
 		default:
 			return clikit.Usagef("-metric must be euclidean, manhattan, or chebyshev, got %q", metric)
 		}
 
-		opts := media.TexWorleyOptions{
+		opts := mediatrimsheet.TexWorleyOptions{
 			Width:      width,
 			Height:     height,
 			Mode:       mode,
@@ -100,7 +100,7 @@ func twrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		report, err := media.TexWorleyFile(outPath, opts)
+		report, err := mediatrimsheet.TexWorleyFile(outPath, opts)
 		if err != nil {
 			return err
 		}

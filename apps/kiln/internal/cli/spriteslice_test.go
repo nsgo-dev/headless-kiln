@@ -3,14 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // spritesliceSheet draws two rows of figures on an opaque magenta backdrop, as an image generator delivers a sheet: idle (two frames) and walk (three, the middle one raised as a jump), and returns their rectangles in reading order.
@@ -93,7 +92,7 @@ func TestSpritesliceAtlas(t *testing.T) {
 			}
 		}
 	}
-	got, err := media.SpriteFrameRects(data, 120, 70)
+	got, err := mediasprite.SpriteFrameRects(data, 120, 70)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +108,7 @@ func TestSpritesliceAtlas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := media.SpriteFrameRects(kdata, 120, 70); err != nil || !reflect.DeepEqual(got, rects) {
+	if got, err := mediasprite.SpriteFrameRects(kdata, 120, 70); err != nil || !reflect.DeepEqual(got, rects) {
 		t.Fatalf("kiln format rects %v (%v), want %v", got, err, rects)
 	}
 	if code, stdout, stderr := runCapture(t, "texspritelight", "-in", sheetPath, "-atlas", atlasPath, "-out-dir", filepath.Join(dir, "lit")); code != ExitOK {

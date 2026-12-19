@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
@@ -78,7 +78,7 @@ func writeSmokeSixWay(out string, baked *smokesim.BakeResult, view string, cols,
 		cells []*image.RGBA
 	}{{positive, pos}, {negative, neg}} {
 		g := spritesheet.FlipbookGrid(m.cells, cols)
-		if err := media.WritePNG(m.path, &image.NRGBA{Pix: g.Pix, Stride: g.Stride, Rect: g.Rect}); err != nil {
+		if err := mediaexr.WritePNG(m.path, &image.NRGBA{Pix: g.Pix, Stride: g.Stride, Rect: g.Rect}); err != nil {
 			return "", "", "", err
 		}
 	}
@@ -104,7 +104,7 @@ func writeSmokeSixWay(out string, baked *smokesim.BakeResult, view string, cols,
 	if err != nil {
 		return "", "", "", err
 	}
-	if err := media.WriteFile(meta, append(b, '\n')); err != nil {
+	if err := mediaexr.WriteFile(meta, append(b, '\n')); err != nil {
 		return "", "", "", fmt.Errorf("smokesim: %w", err)
 	}
 	return positive, negative, meta, nil

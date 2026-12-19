@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexrustCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexrustCommand = &clikit.Command{
 
 type trstResult struct {
 	clikit.Result
-	media.TexRustReport
+	mediatexsandstone.TexRustReport
 }
 
 func trstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func trstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexRustWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexRustDim, media.MaxTexRustDim))
-	fs.IntVar(&height, "height", media.DefaultTexRustHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexRustDim, media.MaxTexRustDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexRustMode), "corrosion synthesis `mode` ("+strings.Join(media.ListTexRustModes(), ", ")+")")
-	fs.Float64Var(&coverage, "coverage", media.DefaultTexRustCoverage, fmt.Sprintf("rust or corrosion `coverage` fraction (%g..%g)", media.MinTexRustCoverage, media.MaxTexRustCoverage))
-	fs.IntVar(&scale, "scale", media.DefaultTexRustScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", media.MinTexRustScale, media.MaxTexRustScale))
-	fs.Float64Var(&drips, "drips", media.DefaultTexRustDrips, fmt.Sprintf("vertical downward streak bleeding `intensity` (%g..%g)", media.MinTexRustDrips, media.MaxTexRustDrips))
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRustWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRustHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRustMode), "corrosion synthesis `mode` ("+strings.Join(mediatexsandstone.ListTexRustModes(), ", ")+")")
+	fs.Float64Var(&coverage, "coverage", mediatexsandstone.DefaultTexRustCoverage, fmt.Sprintf("rust or corrosion `coverage` fraction (%g..%g)", mediatexsandstone.MinTexRustCoverage, mediatexsandstone.MaxTexRustCoverage))
+	fs.IntVar(&scale, "scale", mediatexsandstone.DefaultTexRustScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexsandstone.MinTexRustScale, mediatexsandstone.MaxTexRustScale))
+	fs.Float64Var(&drips, "drips", mediatexsandstone.DefaultTexRustDrips, fmt.Sprintf("vertical downward streak bleeding `intensity` (%g..%g)", mediatexsandstone.MinTexRustDrips, mediatexsandstone.MaxTexRustDrips))
 	fs.StringVar(&baseColor, "base", "", "base metal or paint `#RRGGBB` hex color override (defaults to mode palette)")
 	fs.StringVar(&rustColor, "rust", "", "primary oxide or patina `#RRGGBB` hex color override (defaults to mode palette)")
 	fs.BoolVar(&maskOnly, "mask", false, "output grayscale corrosion/roughness mask (0=clean metal/paint, 255=heavy corrosion)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexRustSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRustSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output rust texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,27 +58,27 @@ func trstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texrust requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexRustMode(modeStr)
+		mode, err := mediatexsandstone.ParseTexRustMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := trstCheckIntRange("width", width, media.MinTexRustDim, media.MaxTexRustDim); err != nil {
+		if err := trstCheckIntRange("width", width, mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim); err != nil {
 			return err
 		}
-		if err := trstCheckIntRange("height", height, media.MinTexRustDim, media.MaxTexRustDim); err != nil {
+		if err := trstCheckIntRange("height", height, mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim); err != nil {
 			return err
 		}
-		if err := trstCheckFloatRange("coverage", coverage, media.MinTexRustCoverage, media.MaxTexRustCoverage); err != nil {
+		if err := trstCheckFloatRange("coverage", coverage, mediatexsandstone.MinTexRustCoverage, mediatexsandstone.MaxTexRustCoverage); err != nil {
 			return err
 		}
-		if err := trstCheckIntRange("scale", scale, media.MinTexRustScale, media.MaxTexRustScale); err != nil {
+		if err := trstCheckIntRange("scale", scale, mediatexsandstone.MinTexRustScale, mediatexsandstone.MaxTexRustScale); err != nil {
 			return err
 		}
-		if err := trstCheckFloatRange("drips", drips, media.MinTexRustDrips, media.MaxTexRustDrips); err != nil {
+		if err := trstCheckFloatRange("drips", drips, mediatexsandstone.MinTexRustDrips, mediatexsandstone.MaxTexRustDrips); err != nil {
 			return err
 		}
 
-		opts := media.TexRustOptions{
+		opts := mediatexsandstone.TexRustOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -92,7 +92,7 @@ func trstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexRustFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexRustFile(out, opts)
 		if err != nil {
 			return err
 		}

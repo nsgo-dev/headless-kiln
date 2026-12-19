@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexemissiveCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexemissiveCommand = &clikit.Command{
 
 type temsResult struct {
 	clikit.Result
-	media.TexEmissiveReport
+	mediatexfoam.TexEmissiveReport
 }
 
 func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,7 +41,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input albedo image `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output opaque RGBA PNG emissive map `file` (required)")
-	fs.StringVar(&mode, "mode", media.TexEmissiveModeLuma, "extraction `mode` (luma, chroma or color)")
+	fs.StringVar(&mode, "mode", mediatexfoam.TexEmissiveModeLuma, "extraction `mode` (luma, chroma or color)")
 	fs.Float64Var(&threshold, "threshold", 0.75, "Rec.709 luminance `threshold` in [0, 1] for luma and chroma modes")
 	fs.Float64Var(&softness, "softness", 0.1, "smooth knee feather `width` in [0, 1]")
 	fs.Float64Var(&minSat, "min-sat", 0.4, "minimum HSV saturation `threshold` in [0, 1] for chroma mode")
@@ -67,7 +67,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexEmissiveModeLuma, media.TexEmissiveModeChroma, media.TexEmissiveModeColor:
+		case mediatexfoam.TexEmissiveModeLuma, mediatexfoam.TexEmissiveModeChroma, mediatexfoam.TexEmissiveModeColor:
 		default:
 			return clikit.Usagef("-mode must be luma, chroma or color, got %q", mode)
 		}
@@ -93,7 +93,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-glow-strength must be >= 0, got %v", glowStrength)
 		}
 
-		opts := media.DefaultTexEmissiveOptions()
+		opts := mediatexfoam.DefaultTexEmissiveOptions()
 		opts.Mode = modeNorm
 		opts.Threshold = threshold
 		opts.Softness = softness
@@ -106,7 +106,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.GlowStrength = glowStrength
 		opts.Wrap = wrap
 
-		report, err := media.TexEmissiveFile(inPath, outPath, opts)
+		report, err := mediatexfoam.TexEmissiveFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

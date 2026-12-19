@@ -13,7 +13,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 // texarrayCommand stacks same-size layers into the sliced sheet engines import as a 2D texture array.
@@ -66,7 +67,7 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.Var(&ins, "in", "layer `png` or quoted glob such as 'layer*.png' (sorted by name); further layers follow as arguments, or repeat -in; layers keep the order given")
 	fs.StringVar(&out, "o", "", "output sheet `file`: .png (required); .ktx2 is refused because NSGo Game's KTX2 encoder and loader have no array layers")
-	fs.StringVar(&layout, "layout", media.TexArrayLayoutColumns, "sheet `layout`: columns (one row), rows (one column) or grid (the factor pair of the layer count closest to square)")
+	fs.StringVar(&layout, "layout", mediatexdelight.TexArrayLayoutColumns, "sheet `layout`: columns (one row), rows (one column) or grid (the factor pair of the layer count closest to square)")
 	fs.BoolVar(&mips, "mips", true, "have the engines generate mipmaps for each slice")
 	fs.BoolVar(&srgb, "srgb", false, "the layers are sRGB color (the default when the PNGs carry no linear tag)")
 	fs.BoolVar(&linear, "linear", false, "the layers are linear data such as ORM or masks")
@@ -93,8 +94,8 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			out = filepath.Join(outDir, out)
 		}
-		if !slices.Contains(media.TexArrayLayouts, layout) {
-			return usagef("-layout must be one of %s, got %q", strings.Join(media.TexArrayLayouts, ", "), layout)
+		if !slices.Contains(mediatexdelight.TexArrayLayouts, layout) {
+			return usagef("-layout must be one of %s, got %q", strings.Join(mediatexdelight.TexArrayLayouts, ", "), layout)
 		}
 		if (srgb && linear) || (srgb && normal) || (linear && normal) {
 			return usagef("-srgb, -linear and -normal exclude each other")
@@ -122,11 +123,11 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		cols, rows, err := media.TexArrayGrid(layout, len(layers))
+		cols, rows, err := mediatexdelight.TexArrayGrid(layout, len(layers))
 		if err != nil {
 			return err
 		}
-		sheet, err := media.PackTexArray(layers, cols, rows)
+		sheet, err := mediatexdelight.PackTexArray(layers, cols, rows)
 		if err != nil {
 			return err
 		}
@@ -135,7 +136,7 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 				return fmt.Errorf("create output directory %s: %w", dir, err)
 			}
 		}
-		if err := media.WritePNG(out, sheet); err != nil {
+		if err := mediaexr.WritePNG(out, sheet); err != nil {
 			return err
 		}
 		lw, lh := layers[0].Bounds().Dx(), layers[0].Bounds().Dy()
@@ -239,7 +240,7 @@ func loadTexArrayLayers(paths []string) ([]image.Image, string, string, error) {
 		if err != nil {
 			return nil, "", "", err
 		}
-		c, err := media.TexArrayChannels(img)
+		c, err := mediatexdelight.TexArrayChannels(img)
 		if err != nil {
 			return nil, "", "", fmt.Errorf("%s: %w", p, err)
 		}

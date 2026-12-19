@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcircuitCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcircuitCommand = &clikit.Command{
 
 type tcrcResult struct {
 	clikit.Result
-	media.TexCircuitReport
+	mediaexr.TexCircuitReport
 }
 
 func tcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func tcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCircuitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCircuitDim, media.MaxTexCircuitDim))
-	fs.IntVar(&height, "height", media.DefaultTexCircuitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCircuitDim, media.MaxTexCircuitDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexCircuitPreset), "circuit palette `preset` ("+strings.Join(media.ListTexCircuitPresets(), ", ")+")")
-	fs.IntVar(&grid, "grid", media.DefaultTexCircuitGrid, fmt.Sprintf("toroidal routing grid `cells` per axis (%d..%d)", media.MinTexCircuitGrid, media.MaxTexCircuitGrid))
-	fs.Float64Var(&density, "density", media.DefaultTexCircuitDensity, fmt.Sprintf("trace population `density` (%g..%g)", media.MinTexCircuitDensity, media.MaxTexCircuitDensity))
-	fs.Float64Var(&traceWidth, "trace-width", media.DefaultTexCircuitTraceWidth, fmt.Sprintf("trace line width in `pixels` (%g..%g)", media.MinTexCircuitTraceWidth, media.MaxTexCircuitTraceWidth))
-	fs.IntVar(&chips, "chips", media.DefaultTexCircuitChips, fmt.Sprintf("number of IC microchip `blocks` with perimeter pins (%d..%d)", media.MinTexCircuitChips, media.MaxTexCircuitChips))
-	fs.Float64Var(&glow, "glow", media.DefaultTexCircuitGlow, fmt.Sprintf("outer emissive glow `radius` in pixels around traces and vias (%g..%g)", media.MinTexCircuitGlow, media.MaxTexCircuitGlow))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCircuitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCircuitDim, mediaexr.MaxTexCircuitDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCircuitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCircuitDim, mediaexr.MaxTexCircuitDim))
+	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexCircuitPreset), "circuit palette `preset` ("+strings.Join(mediaexr.ListTexCircuitPresets(), ", ")+")")
+	fs.IntVar(&grid, "grid", mediaexr.DefaultTexCircuitGrid, fmt.Sprintf("toroidal routing grid `cells` per axis (%d..%d)", mediaexr.MinTexCircuitGrid, mediaexr.MaxTexCircuitGrid))
+	fs.Float64Var(&density, "density", mediaexr.DefaultTexCircuitDensity, fmt.Sprintf("trace population `density` (%g..%g)", mediaexr.MinTexCircuitDensity, mediaexr.MaxTexCircuitDensity))
+	fs.Float64Var(&traceWidth, "trace-width", mediaexr.DefaultTexCircuitTraceWidth, fmt.Sprintf("trace line width in `pixels` (%g..%g)", mediaexr.MinTexCircuitTraceWidth, mediaexr.MaxTexCircuitTraceWidth))
+	fs.IntVar(&chips, "chips", mediaexr.DefaultTexCircuitChips, fmt.Sprintf("number of IC microchip `blocks` with perimeter pins (%d..%d)", mediaexr.MinTexCircuitChips, mediaexr.MaxTexCircuitChips))
+	fs.Float64Var(&glow, "glow", mediaexr.DefaultTexCircuitGlow, fmt.Sprintf("outer emissive glow `radius` in pixels around traces and vias (%g..%g)", mediaexr.MinTexCircuitGlow, mediaexr.MaxTexCircuitGlow))
 	fs.StringVar(&bgColor, "bg", "", "board solder-mask `#RRGGBB` hex color override")
 	fs.StringVar(&traceColor, "trace", "", "copper or neon trace `#RRGGBB` hex color override")
 	fs.StringVar(&padColor, "pad", "", "solder via pad `#RRGGBB` hex color override")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height and emissive mask (bright features on black)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCircuitSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCircuitSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output circuit texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,33 +64,33 @@ func tcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texcircuit requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexCircuitPreset(presetStr)
+		preset, err := mediaexr.ParseTexCircuitPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tcrcCheckIntRange("width", width, media.MinTexCircuitDim, media.MaxTexCircuitDim); err != nil {
+		if err := tcrcCheckIntRange("width", width, mediaexr.MinTexCircuitDim, mediaexr.MaxTexCircuitDim); err != nil {
 			return err
 		}
-		if err := tcrcCheckIntRange("height", height, media.MinTexCircuitDim, media.MaxTexCircuitDim); err != nil {
+		if err := tcrcCheckIntRange("height", height, mediaexr.MinTexCircuitDim, mediaexr.MaxTexCircuitDim); err != nil {
 			return err
 		}
-		if err := tcrcCheckIntRange("grid", grid, media.MinTexCircuitGrid, media.MaxTexCircuitGrid); err != nil {
+		if err := tcrcCheckIntRange("grid", grid, mediaexr.MinTexCircuitGrid, mediaexr.MaxTexCircuitGrid); err != nil {
 			return err
 		}
-		if err := tcrcCheckFloatRange("density", density, media.MinTexCircuitDensity, media.MaxTexCircuitDensity); err != nil {
+		if err := tcrcCheckFloatRange("density", density, mediaexr.MinTexCircuitDensity, mediaexr.MaxTexCircuitDensity); err != nil {
 			return err
 		}
-		if err := tcrcCheckFloatRange("trace-width", traceWidth, media.MinTexCircuitTraceWidth, media.MaxTexCircuitTraceWidth); err != nil {
+		if err := tcrcCheckFloatRange("trace-width", traceWidth, mediaexr.MinTexCircuitTraceWidth, mediaexr.MaxTexCircuitTraceWidth); err != nil {
 			return err
 		}
-		if err := tcrcCheckIntRange("chips", chips, media.MinTexCircuitChips, media.MaxTexCircuitChips); err != nil {
+		if err := tcrcCheckIntRange("chips", chips, mediaexr.MinTexCircuitChips, mediaexr.MaxTexCircuitChips); err != nil {
 			return err
 		}
-		if err := tcrcCheckFloatRange("glow", glow, media.MinTexCircuitGlow, media.MaxTexCircuitGlow); err != nil {
+		if err := tcrcCheckFloatRange("glow", glow, mediaexr.MinTexCircuitGlow, mediaexr.MaxTexCircuitGlow); err != nil {
 			return err
 		}
 
-		opts := media.TexCircuitOptions{
+		opts := mediaexr.TexCircuitOptions{
 			Width:         width,
 			Height:        height,
 			Preset:        preset,
@@ -110,7 +110,7 @@ func tcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeedSet:       true,
 		}
 
-		report, err := media.GenerateTexCircuitFile(out, opts)
+		report, err := mediaexr.GenerateTexCircuitFile(out, opts)
 		if err != nil {
 			return err
 		}

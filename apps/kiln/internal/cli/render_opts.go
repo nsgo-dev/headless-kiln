@@ -24,7 +24,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -89,7 +91,7 @@ type outputFlags struct {
 	guideStyleStr        string
 	passepartout         float64
 	passepartoutSet      bool
-	guideOpts            media.GuideOptions
+	guideOpts            mediacore.GuideOptions
 	stamp                bool
 	skeleton             bool
 	gizmos               bool
@@ -191,7 +193,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		bloomThreshold:       rendercore.DefaultBloomThreshold,
 		bloomRadius:          rendercore.DefaultBloomRadius,
 		saturation:           1.0,
-		passepartout:         media.DefaultPassepartoutOpacity,
+		passepartout:         mediacore.DefaultPassepartoutOpacity,
 		shadowCatcherOpacity: renderlookdev.DefaultShadowCatcherOpacity,
 		denoiseAlbedo:        true,
 		targetTD:             float64(rendercore.DefaultTargetTexelDensity),
@@ -240,7 +242,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.BoolVar(&o.bounds, "bounds", false, "overlay world-space AABB wireframes around every visible drawable object")
 	fs.BoolVar(&o.guides, "guides", false, "overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames")
 	fs.StringVar(&o.guideStyleStr, "guide-style", "", "comma-separated composition guide `styles`: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides)")
-	fs.Float64Var(&o.passepartout, "passepartout", media.DefaultPassepartoutOpacity, "dimmed outer border `opacity` in [0, 1] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides)")
+	fs.Float64Var(&o.passepartout, "passepartout", mediacore.DefaultPassepartoutOpacity, "dimmed outer border `opacity` in [0, 1] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides)")
 	fs.BoolVar(&o.stamp, "stamp", false, "burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame")
 	fs.BoolVar(&o.lookdevBalls, "lookdev-balls", false, "composite Blender-style lookdev calibration spheres (chrome mirror and 18% middle-grey matte) and a 6-chip Color Checker strip into the bottom-right corner")
 	fs.BoolVar(&o.lightGroups, "light-groups", false, "split direct lighting (diffuse and GGX specular) into separate per-light output images (<stem>_light_<name>.png or .exr) and record lightGroups in -json")
@@ -785,13 +787,13 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		return usagef("-passepartout must be in [0, 1], got %v", o.passepartout)
 	}
 	if strings.TrimSpace(o.guideStyleStr) != "" {
-		gopts, gerr := media.ParseGuideStyles(o.guideStyleStr)
+		gopts, gerr := mediacore.ParseGuideStyles(o.guideStyleStr)
 		if gerr != nil {
 			return usagef("-%v", gerr)
 		}
 		o.guideOpts = gopts
 	} else if o.guides {
-		o.guideOpts = media.DefaultGuideOptions()
+		o.guideOpts = mediacore.DefaultGuideOptions()
 	}
 	if o.passepartoutSet {
 		if o.passepartout > 0 {
@@ -1055,14 +1057,14 @@ func (o *outputFlags) guidesActive() bool {
 	return o.effectiveGuideOptions().Active()
 }
 
-func (o *outputFlags) effectiveGuideOptions() media.GuideOptions {
+func (o *outputFlags) effectiveGuideOptions() mediacore.GuideOptions {
 	if o.guideOpts.Active() {
 		return o.guideOpts
 	}
 	if o.guides {
-		return media.DefaultGuideOptions()
+		return mediacore.DefaultGuideOptions()
 	}
-	return media.GuideOptions{}
+	return mediacore.GuideOptions{}
 }
 
 func (o *outputFlags) skyActive() bool {
@@ -1292,11 +1294,11 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	}
 	if o.bgColorSet {
 		drawBoth(func(dst image.Image) {
-			media.CompositeOverColor(dst, o.bgColor)
+			mediacore.CompositeOverColor(dst, o.bgColor)
 		})
 	} else if o.bgImg != nil {
 		drawBoth(func(dst image.Image) {
-			media.CompositeOverImage(dst, o.bgImg)
+			mediacore.CompositeOverImage(dst, o.bgImg)
 		})
 	}
 	if compOpts.Active() {
@@ -1352,14 +1354,14 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 				}
 			}
 		}
-		mopts := media.MotionPathOptions{FPS: fps, Loop: loop, CurrentFrame: currentFrame}
+		mopts := mediacore.MotionPathOptions{FPS: fps, Loop: loop, CurrentFrame: currentFrame}
 		drawBoth(func(dst image.Image) {
-			media.DrawMotionPaths(dst, paths, mopts)
+			mediacore.DrawMotionPaths(dst, paths, mopts)
 		})
 	}
 	if gopts := o.effectiveGuideOptions(); gopts.Active() {
 		drawBoth(func(dst image.Image) {
-			media.DrawGuidesWith(dst, gopts)
+			mediacore.DrawGuidesWith(dst, gopts)
 		})
 	}
 	if o.lookdevBalls {
@@ -1385,7 +1387,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		outW, outH := o.outputSize(c)
 		txt := buildStampText(scenePath, outW, outH, currentFrame, tSec, camName, o.shading)
 		drawBoth(func(dst image.Image) {
-			media.DrawStamp(dst, txt)
+			mediacore.DrawStamp(dst, txt)
 		})
 	}
 }
@@ -1645,7 +1647,7 @@ func applyOnionSkin(sf *sampledFrame, sc *scene.Scene, clip *animimport.Clip, se
 	// Restore scene pose to the current frame so subsequent overlays and AOV passes see the current pose.
 	clip.Pose(curT)
 
-	composed := media.ComposeOnionSkin(curCopy, prevImgs, nextImgs, media.DefaultOnionSkinOptions())
+	composed := mediasprite.ComposeOnionSkin(curCopy, prevImgs, nextImgs, mediasprite.DefaultOnionSkinOptions())
 	sf.img = composed
 	sf.preview = composed
 	return nil
@@ -1689,8 +1691,8 @@ func writeLightGroupPasses(outPath string, sc *scene.Scene, cam *scene3d.Camera,
 		}
 		switch o.format {
 		case rendercore.FormatEXR:
-			exrImg := &media.LinearImage{Width: lg.Linear.Width, Height: lg.Linear.Height, Pix: lg.Linear.Pix}
-			if err := media.WriteEXR(lgPath, exrImg); err != nil {
+			exrImg := &mediaexr.LinearImage{Width: lg.Linear.Width, Height: lg.Linear.Height, Pix: lg.Linear.Pix}
+			if err := mediaexr.WriteEXR(lgPath, exrImg); err != nil {
 				return nil, err
 			}
 		case rendercore.FormatHDR:
@@ -1698,7 +1700,7 @@ func writeLightGroupPasses(outPath string, sc *scene.Scene, cam *scene3d.Camera,
 			if err := renderpasses.EncodeHDR(&buf, lg.Linear); err != nil {
 				return nil, err
 			}
-			if err := media.WriteFile(lgPath, buf.Bytes()); err != nil {
+			if err := mediaexr.WriteFile(lgPath, buf.Bytes()); err != nil {
 				return nil, err
 			}
 		default:
@@ -1792,29 +1794,29 @@ func prepareMotionPaths(sc *scene.Scene, clip *animimport.Clip, ids []string) (m
 }
 
 // projectMotionPaths projects swept world positions through cam into w x h screen coordinates.
-func projectMotionPaths(cam *scene3d.Camera, w, h int, ids []string, tracks map[string][][3]float32) []media.MotionPath {
+func projectMotionPaths(cam *scene3d.Camera, w, h int, ids []string, tracks map[string][][3]float32) []mediacore.MotionPath {
 	if cam == nil || len(ids) == 0 || len(tracks) == 0 {
 		return nil
 	}
 	view := cam.ViewMatrix()
 	fw, fh := float32(w), float32(h)
-	out := make([]media.MotionPath, 0, len(ids))
+	out := make([]mediacore.MotionPath, 0, len(ids))
 	for _, id := range ids {
 		worldPts := tracks[id]
-		pts := make([]media.MotionPathPoint, len(worldPts))
+		pts := make([]mediacore.MotionPathPoint, len(worldPts))
 		for i, wp := range worldPts {
 			p := math3d.Vec3{X: wp[0], Y: wp[1], Z: wp[2]}
 			inFront := view.TransformPoint(p).Z < -1e-6
 			if inFront {
 				sc, _, _ := cam.WorldToScreen(p, fw, fh)
-				pts[i] = media.MotionPathPoint{
+				pts[i] = mediacore.MotionPathPoint{
 					X:       int(math.Round(float64(sc.X))),
 					Y:       int(math.Round(float64(sc.Y))),
 					InFront: true,
 				}
 			}
 		}
-		out = append(out, media.MotionPath{ID: id, Points: pts})
+		out = append(out, mediacore.MotionPath{ID: id, Points: pts})
 	}
 	return out
 }
@@ -1851,22 +1853,22 @@ func applyMotionPathOverlay(img image.Image, preview *image.RGBA, cam *scene3d.C
 			}
 		}
 	}
-	opts := media.MotionPathOptions{FPS: fps, Loop: loop, CurrentFrame: currentFrame}
+	opts := mediacore.MotionPathOptions{FPS: fps, Loop: loop, CurrentFrame: currentFrame}
 	switch im := img.(type) {
 	case *image.RGBA:
 		cp := image.NewRGBA(im.Bounds())
 		copy(cp.Pix, im.Pix)
-		media.DrawMotionPaths(cp, paths, opts)
+		mediacore.DrawMotionPaths(cp, paths, opts)
 		return cp, cp
 	case *image.RGBA64:
 		cp := image.NewRGBA64(im.Bounds())
 		copy(cp.Pix, im.Pix)
-		media.DrawMotionPaths(cp, paths, opts)
+		mediacore.DrawMotionPaths(cp, paths, opts)
 		prev := preview
 		if preview != nil {
 			prev = image.NewRGBA(preview.Bounds())
 			copy(prev.Pix, preview.Pix)
-			media.DrawMotionPaths(prev, paths, opts)
+			mediacore.DrawMotionPaths(prev, paths, opts)
 		}
 		return cp, prev
 	default:
@@ -1979,18 +1981,18 @@ func writeSampledOutput(path, format string, sf *sampledFrame) (string, error) {
 		if err := renderpasses.EncodeHDR(&buf, sf.linear); err != nil {
 			return "", err
 		}
-		if err := media.WriteFile(path, buf.Bytes()); err != nil {
+		if err := mediaexr.WriteFile(path, buf.Bytes()); err != nil {
 			return "", err
 		}
 		return renderpasses.PixelHashLinear(sf.linear), nil
 	case rendercore.FormatEXR:
-		exrImg := &media.LinearImage{Width: sf.linear.Width, Height: sf.linear.Height, Pix: sf.linear.Pix}
-		if err := media.WriteEXR(path, exrImg); err != nil {
+		exrImg := &mediaexr.LinearImage{Width: sf.linear.Width, Height: sf.linear.Height, Pix: sf.linear.Pix}
+		if err := mediaexr.WriteEXR(path, exrImg); err != nil {
 			return "", err
 		}
 		return renderpasses.PixelHashLinear(sf.linear), nil
 	default:
-		if err := media.WritePNG(path, sf.img); err != nil {
+		if err := mediaexr.WritePNG(path, sf.img); err != nil {
 			return "", err
 		}
 		return renderanime.PixelHashImage(sf.img), nil
@@ -2011,7 +2013,7 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 		return "", err
 	}
 	var w, h int
-	var channels []media.EXRChannel
+	var channels []mediaexr.EXRChannel
 	var hash string
 	if o.wantsBeauty() && sf != nil && sf.linear != nil {
 		w, h = sf.linear.Width, sf.linear.Height
@@ -2027,10 +2029,10 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 			aCh[i] = sf.linear.Pix[i*4+3]
 		}
 		channels = append(channels,
-			media.EXRChannel{Name: "R", Data: rCh},
-			media.EXRChannel{Name: "G", Data: gCh},
-			media.EXRChannel{Name: "B", Data: bCh},
-			media.EXRChannel{Name: "A", Data: aCh},
+			mediaexr.EXRChannel{Name: "R", Data: rCh},
+			mediaexr.EXRChannel{Name: "G", Data: gCh},
+			mediaexr.EXRChannel{Name: "B", Data: bCh},
+			mediaexr.EXRChannel{Name: "A", Data: aCh},
 		)
 		hash = renderpasses.PixelHashLinear(sf.linear)
 	}
@@ -2047,7 +2049,7 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 		}
 		if fch := auxChans[p]; len(fch) > 0 {
 			for _, ch := range fch {
-				channels = append(channels, media.EXRChannel{Name: ch.Name, Data: ch.Data, Float32: ch.Float32})
+				channels = append(channels, mediaexr.EXRChannel{Name: ch.Name, Data: ch.Data, Float32: ch.Float32})
 			}
 			continue
 		}
@@ -2058,7 +2060,7 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 			for i := range n {
 				zCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
-			channels = append(channels, media.EXRChannel{Name: "depth.Z", Data: zCh})
+			channels = append(channels, mediaexr.EXRChannel{Name: "depth.Z", Data: zCh})
 		case renderpasses.PassNormal:
 			xCh := make([]float32, n)
 			yCh := make([]float32, n)
@@ -2069,9 +2071,9 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				zCh[i] = float32(img.Pix[i*4+2])/255.0*2.0 - 1.0
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "normal.X", Data: xCh},
-				media.EXRChannel{Name: "normal.Y", Data: yCh},
-				media.EXRChannel{Name: "normal.Z", Data: zCh},
+				mediaexr.EXRChannel{Name: "normal.X", Data: xCh},
+				mediaexr.EXRChannel{Name: "normal.Y", Data: yCh},
+				mediaexr.EXRChannel{Name: "normal.Z", Data: zCh},
 			)
 		case renderpasses.PassUnlit:
 			rCh := make([]float32, n)
@@ -2083,9 +2085,9 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				bCh[i] = srgbByteToLinear(img.Pix[i*4+2])
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "unlit.R", Data: rCh},
-				media.EXRChannel{Name: "unlit.G", Data: gCh},
-				media.EXRChannel{Name: "unlit.B", Data: bCh},
+				mediaexr.EXRChannel{Name: "unlit.R", Data: rCh},
+				mediaexr.EXRChannel{Name: "unlit.G", Data: gCh},
+				mediaexr.EXRChannel{Name: "unlit.B", Data: bCh},
 			)
 		case renderpasses.PassID:
 			rCh := make([]float32, n)
@@ -2097,16 +2099,16 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				bCh[i] = float32(img.Pix[i*4+2]) / 255.0
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "id.R", Data: rCh},
-				media.EXRChannel{Name: "id.G", Data: gCh},
-				media.EXRChannel{Name: "id.B", Data: bCh},
+				mediaexr.EXRChannel{Name: "id.R", Data: rCh},
+				mediaexr.EXRChannel{Name: "id.G", Data: gCh},
+				mediaexr.EXRChannel{Name: "id.B", Data: bCh},
 			)
 		case renderpasses.PassAO:
 			yCh := make([]float32, n)
 			for i := range n {
 				yCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
-			channels = append(channels, media.EXRChannel{Name: "ao.Y", Data: yCh})
+			channels = append(channels, mediaexr.EXRChannel{Name: "ao.Y", Data: yCh})
 		case renderpasses.PassMaterialID:
 			rCh := make([]float32, n)
 			gCh := make([]float32, n)
@@ -2117,9 +2119,9 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				bCh[i] = float32(img.Pix[i*4+2]) / 255.0
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "material-id.R", Data: rCh},
-				media.EXRChannel{Name: "material-id.G", Data: gCh},
-				media.EXRChannel{Name: "material-id.B", Data: bCh},
+				mediaexr.EXRChannel{Name: "material-id.R", Data: rCh},
+				mediaexr.EXRChannel{Name: "material-id.G", Data: gCh},
+				mediaexr.EXRChannel{Name: "material-id.B", Data: bCh},
 			)
 		case renderpasses.PassPosition:
 			xCh := make([]float32, n)
@@ -2131,9 +2133,9 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				zCh[i] = float32(img.Pix[i*4+2]) / 255.0
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "position.X", Data: xCh},
-				media.EXRChannel{Name: "position.Y", Data: yCh},
-				media.EXRChannel{Name: "position.Z", Data: zCh},
+				mediaexr.EXRChannel{Name: "position.X", Data: xCh},
+				mediaexr.EXRChannel{Name: "position.Y", Data: yCh},
+				mediaexr.EXRChannel{Name: "position.Z", Data: zCh},
 			)
 		case renderpasses.PassUV:
 			uCh := make([]float32, n)
@@ -2143,27 +2145,27 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				vCh[i] = float32(img.Pix[i*4+1]) / 255.0
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "uv.U", Data: uCh},
-				media.EXRChannel{Name: "uv.V", Data: vCh},
+				mediaexr.EXRChannel{Name: "uv.U", Data: uCh},
+				mediaexr.EXRChannel{Name: "uv.V", Data: vCh},
 			)
 		case renderpasses.PassMist:
 			yCh := make([]float32, n)
 			for i := range n {
 				yCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
-			channels = append(channels, media.EXRChannel{Name: "mist.Y", Data: yCh})
+			channels = append(channels, mediaexr.EXRChannel{Name: "mist.Y", Data: yCh})
 		case renderpasses.PassRoughness:
 			yCh := make([]float32, n)
 			for i := range n {
 				yCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
-			channels = append(channels, media.EXRChannel{Name: "roughness.Y", Data: yCh})
+			channels = append(channels, mediaexr.EXRChannel{Name: "roughness.Y", Data: yCh})
 		case renderpasses.PassMetallic:
 			yCh := make([]float32, n)
 			for i := range n {
 				yCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
-			channels = append(channels, media.EXRChannel{Name: "metallic.Y", Data: yCh})
+			channels = append(channels, mediaexr.EXRChannel{Name: "metallic.Y", Data: yCh})
 		case renderpasses.PassEmission, renderpasses.PassAlbedo, renderpasses.PassDiffuse, renderpasses.PassSpecular:
 			rCh := make([]float32, n)
 			gCh := make([]float32, n)
@@ -2174,9 +2176,9 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				bCh[i] = srgbByteToLinear(img.Pix[i*4+2])
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: p + ".R", Data: rCh},
-				media.EXRChannel{Name: p + ".G", Data: gCh},
-				media.EXRChannel{Name: p + ".B", Data: bCh},
+				mediaexr.EXRChannel{Name: p + ".R", Data: rCh},
+				mediaexr.EXRChannel{Name: p + ".G", Data: gCh},
+				mediaexr.EXRChannel{Name: p + ".B", Data: bCh},
 			)
 		case renderpasses.PassVelocity:
 			xCh := make([]float32, n)
@@ -2186,12 +2188,12 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				yCh[i] = float32(img.Pix[i*4+1])/255.0*2.0 - 1.0
 			}
 			channels = append(channels,
-				media.EXRChannel{Name: "velocity.X", Data: xCh},
-				media.EXRChannel{Name: "velocity.Y", Data: yCh},
+				mediaexr.EXRChannel{Name: "velocity.X", Data: xCh},
+				mediaexr.EXRChannel{Name: "velocity.Y", Data: yCh},
 			)
 		}
 	}
-	if err := media.WriteMultiLayerEXR(path, w, h, channels); err != nil {
+	if err := mediaexr.WriteMultiLayerEXR(path, w, h, channels); err != nil {
 		return "", err
 	}
 	return hash, nil

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func TestHDREXRFormatsCLI(t *testing.T) {
@@ -94,7 +94,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	exrImg, err := media.DecodeEXR(bytes.NewReader(exrBytes))
+	exrImg, err := mediaexr.DecodeEXR(bytes.NewReader(exrBytes))
 	if err != nil {
 		t.Fatalf("DecodeEXR: %v", err)
 	}
@@ -131,7 +131,7 @@ layers:
 	}
 	if ptBytes, err := os.ReadFile(ptOut); err != nil {
 		t.Fatal(err)
-	} else if _, err := media.DecodeEXR(bytes.NewReader(ptBytes)); err != nil {
+	} else if _, err := mediaexr.DecodeEXR(bytes.NewReader(ptBytes)); err != nil {
 		t.Fatalf("DecodeEXR(pt): %v", err)
 	}
 
@@ -149,7 +149,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	var man media.Manifest
+	var man mediacore.Manifest
 	if err := json.Unmarshal(mdata, &man); err != nil {
 		t.Fatal(err)
 	}

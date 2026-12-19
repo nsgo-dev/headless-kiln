@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwaternormalCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexwaternormalCommand = &clikit.Command{
 
 type twnmResult struct {
 	clikit.Result
-	media.TexWaterNormalReport
+	mediatexwear.TexWaterNormalReport
 }
 
 func twnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexWaterNormalOptions()
+	defaults := mediatexwear.DefaultTexWaterNormalOptions()
 	var (
 		outPath   string
 		size      int
@@ -76,7 +76,7 @@ func twnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
 
-		opts := media.TexWaterNormalOptions{
+		opts := mediatexwear.TexWaterNormalOptions{
 			Size:      size,
 			Preset:    p,
 			Waves:     waves,
@@ -87,7 +87,7 @@ func twnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.TexWaterNormalFile(outPath, opts)
+		report, err := mediatexwear.TexWaterNormalFile(outPath, opts)
 		if err != nil {
 			return err
 		}

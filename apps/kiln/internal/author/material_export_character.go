@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"math"
 	"os"
 	"path"
@@ -12,8 +13,6 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // ---- Character shading ----
@@ -289,11 +288,11 @@ func (x *matxExport) hdrpDiffusionProfile(m *matxMaterial) (string, error) {
 	fmt.Fprintf(&b, "    scatteringDistance: {r: %s, g: %s, b: %s, a: 1}\n    scatteringDistanceMultiplier: %s\n", matxFloat(shape[0]), matxFloat(shape[1]), matxFloat(shape[2]), matxFloat(mm))
 	fmt.Fprintf(&b, "    transmissionTint: {r: %s, g: %s, b: %s, a: 1}\n    texturingMode: 0\n    smoothnessMultipliers: {x: 1, y: 1}\n    lobeMix: 0.5\n    diffuseShadingPower: 1\n    borderAttenuationColor: {r: 0, g: 0, b: 0, a: 1}\n", matxFloat(c[0]), matxFloat(c[1]), matxFloat(c[2]))
 	fmt.Fprintf(&b, "    transmissionMode: 0\n    thicknessRemap: {x: 0, y: %s}\n    worldScale: 1\n    ior: %s\n    hash: %d\n  m_Version: 2\n", matxFloat(thickness), matxFloat(ior), unityDiffusionHash(guid))
-	if err := media.WriteFile(file, []byte(b.String())); err != nil {
+	if err := mediaexr.WriteFile(file, []byte(b.String())); err != nil {
 		return "", err
 	}
 	meta := fmt.Appendf(nil, "fileFormatVersion: 2\nguid: %s\nNativeFormatImporter:\n  externalObjects: {}\n  mainObjectFileID: 11400000\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n", guid)
-	if err := media.WriteFile(file+".meta", meta); err != nil {
+	if err := mediaexr.WriteFile(file+".meta", meta); err != nil {
 		return "", err
 	}
 	x.written = append(x.written, file, file+".meta")

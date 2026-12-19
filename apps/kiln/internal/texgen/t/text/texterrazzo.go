@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexterrazzoCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexterrazzoCommand = &clikit.Command{
 
 type ttrzResult struct {
 	clikit.Result
-	media.TexTerrazzoReport
+	mediatexthatch.TexTerrazzoReport
 }
 
 func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,15 +40,15 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexTerrazzoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexTerrazzoDim, media.MaxTexTerrazzoDim))
-	fs.IntVar(&height, "height", media.DefaultTexTerrazzoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexTerrazzoDim, media.MaxTexTerrazzoDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(media.ListTexTerrazzoStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexTerrazzoMode), "primary output `mode` ("+strings.Join(media.ListTexTerrazzoModes(), ", ")+")")
-	fs.Float64Var(&density, "density", media.DefaultTexTerrazzoDensity, fmt.Sprintf("stone chip scatter `density` multiplier (%g..%g)", media.MinTexTerrazzoDensity, media.MaxTexTerrazzoDensity))
-	fs.Float64Var(&chipScale, "chip-scale", media.DefaultTexTerrazzoChipScale, fmt.Sprintf("stone chip size `scale` multiplier (%g..%g)", media.MinTexTerrazzoChipScale, media.MaxTexTerrazzoChipScale))
-	fs.IntVar(&grid, "grid", media.DefaultTexTerrazzoGrid, fmt.Sprintf("brass divider strip panel `count` per tile axis for brass style (%d..%d)", media.MinTexTerrazzoGrid, media.MaxTexTerrazzoGrid))
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexTerrazzoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexTerrazzoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
+	fs.StringVar(&styleStr, "style", string(mediatexthatch.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(mediatexthatch.ListTexTerrazzoStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexTerrazzoMode), "primary output `mode` ("+strings.Join(mediatexthatch.ListTexTerrazzoModes(), ", ")+")")
+	fs.Float64Var(&density, "density", mediatexthatch.DefaultTexTerrazzoDensity, fmt.Sprintf("stone chip scatter `density` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoDensity, mediatexthatch.MaxTexTerrazzoDensity))
+	fs.Float64Var(&chipScale, "chip-scale", mediatexthatch.DefaultTexTerrazzoChipScale, fmt.Sprintf("stone chip size `scale` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoChipScale, mediatexthatch.MaxTexTerrazzoChipScale))
+	fs.IntVar(&grid, "grid", mediatexthatch.DefaultTexTerrazzoGrid, fmt.Sprintf("brass divider strip panel `count` per tile axis for brass style (%d..%d)", mediatexthatch.MinTexTerrazzoGrid, mediatexthatch.MaxTexTerrazzoGrid))
 	fs.StringVar(&baseColor, "base-color", "", "optional `#RRGGBB` hex override for cement binder color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexTerrazzoSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexTerrazzoSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output texture PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
@@ -63,27 +63,27 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texterrazzo requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexTerrazzoStyle(styleStr)
+		style, err := mediatexthatch.ParseTexTerrazzoStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexTerrazzoMode(modeStr)
+		mode, err := mediatexthatch.ParseTexTerrazzoMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := ttrzCheckIntRange("width", width, media.MinTexTerrazzoDim, media.MaxTexTerrazzoDim); err != nil {
+		if err := ttrzCheckIntRange("width", width, mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim); err != nil {
 			return err
 		}
-		if err := ttrzCheckIntRange("height", height, media.MinTexTerrazzoDim, media.MaxTexTerrazzoDim); err != nil {
+		if err := ttrzCheckIntRange("height", height, mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim); err != nil {
 			return err
 		}
-		if err := ttrzCheckFloatRange("density", density, media.MinTexTerrazzoDensity, media.MaxTexTerrazzoDensity); err != nil {
+		if err := ttrzCheckFloatRange("density", density, mediatexthatch.MinTexTerrazzoDensity, mediatexthatch.MaxTexTerrazzoDensity); err != nil {
 			return err
 		}
-		if err := ttrzCheckFloatRange("chip-scale", chipScale, media.MinTexTerrazzoChipScale, media.MaxTexTerrazzoChipScale); err != nil {
+		if err := ttrzCheckFloatRange("chip-scale", chipScale, mediatexthatch.MinTexTerrazzoChipScale, mediatexthatch.MaxTexTerrazzoChipScale); err != nil {
 			return err
 		}
-		if err := ttrzCheckIntRange("grid", grid, media.MinTexTerrazzoGrid, media.MaxTexTerrazzoGrid); err != nil {
+		if err := ttrzCheckIntRange("grid", grid, mediatexthatch.MinTexTerrazzoGrid, mediatexthatch.MaxTexTerrazzoGrid); err != nil {
 			return err
 		}
 		if strings.TrimSpace(baseColor) != "" {
@@ -92,7 +92,7 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := media.TexTerrazzoOptions{
+		opts := mediatexthatch.TexTerrazzoOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -107,7 +107,7 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexTerrazzoFile(out, opts)
+		report, err := mediatexthatch.GenerateTexTerrazzoFile(out, opts)
 		if err != nil {
 			return err
 		}

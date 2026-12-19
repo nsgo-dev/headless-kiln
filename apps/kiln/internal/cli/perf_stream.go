@@ -14,7 +14,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -63,9 +63,9 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 	if err != nil || w < 1 || h < 1 {
 		return usagef("-resolution: want WxH such as 1920x1080, got %q", f.resolution)
 	}
-	var format media.TextureFormat
+	var format mediatexpack.TextureFormat
 	if f.format != "" {
-		if format, err = media.ParseTextureFormat(f.format); err != nil {
+		if format, err = mediatexpack.ParseTextureFormat(f.format); err != nil {
 			return usagef("-format: %v", err)
 		}
 	}

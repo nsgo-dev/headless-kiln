@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwarpCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexwarpCommand = &clikit.Command{
 
 type twarpResult struct {
 	clikit.Result
-	media.TexWarpReport
+	mediatexwear.TexWarpReport
 }
 
 func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,14 +38,14 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&mode, "mode", media.TexWarpModeWave, "warp `mode`: wave, ripple, bulge, turbulence, polar, or cartesian")
+	fs.StringVar(&mode, "mode", mediatexwear.TexWarpModeWave, "warp `mode`: wave, ripple, bulge, turbulence, polar, or cartesian")
 	fs.Float64Var(&strength, "strength", 0.05, "distortion `strength` in [-2..2] (negative pinches in bulge mode)")
 	fs.Float64Var(&freq, "freq", 4.0, "wave, ripple, or turbulence `frequency` (>0)")
 	fs.Float64Var(&phase, "phase", 0, "phase `offset` in radians")
 	fs.Float64Var(&radius, "radius", 0.5, "normalized effect `radius` in (0..2] for bulge, polar, and cartesian modes")
 	fs.Float64Var(&centerX, "center-x", 0.5, "normalized horizontal `center` in [0..1]")
 	fs.Float64Var(&centerY, "center-y", 0.5, "normalized vertical `center` in [0..1]")
-	fs.StringVar(&border, "border", media.TexWarpBorderWrap, "out-of-bounds `border` mode: wrap, clamp, or transparent")
+	fs.StringVar(&border, "border", mediatexwear.TexWarpBorderWrap, "out-of-bounds `border` mode: wrap, clamp, or transparent")
 	fs.Int64Var(&seed, "seed", 1, "deterministic RNG `seed` for turbulence mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -59,11 +59,11 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texwarp needs -out for the output file")
 		}
-		normMode, err := media.ParseTexWarpMode(mode)
+		normMode, err := mediatexwear.ParseTexWarpMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode must be wave, ripple, bulge, turbulence, polar, or cartesian, got %q", mode)
 		}
-		normBorder, err := media.ParseTexWarpBorder(border)
+		normBorder, err := mediatexwear.ParseTexWarpBorder(border)
 		if err != nil {
 			return clikit.Usagef("-border must be wrap, clamp, or transparent, got %q", border)
 		}
@@ -86,7 +86,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-center-y must be in [0, 1], got %v", centerY)
 		}
 
-		opts := media.DefaultTexWarpOptions()
+		opts := mediatexwear.DefaultTexWarpOptions()
 		opts.Mode = normMode
 		opts.Strength = strength
 		opts.Frequency = freq
@@ -97,7 +97,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Border = normBorder
 		opts.Seed = seed
 
-		report, err := media.TexWarpFile(inPath, outPath, opts)
+		report, err := mediatexwear.TexWarpFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

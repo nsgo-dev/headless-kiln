@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexbrickwallCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexbrickwallCommand = &clikit.Command{
 
 type tbkwResult struct {
 	clikit.Result
-	media.TexBrickWallReport
+	mediaexr.TexBrickWallReport
 }
 
 func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,20 +44,20 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexBrickWallWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexBrickWallDim, media.MaxTexBrickWallDim))
-	fs.IntVar(&height, "height", media.DefaultTexBrickWallHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexBrickWallDim, media.MaxTexBrickWallDim))
-	fs.StringVar(&bondStr, "bond", string(media.DefaultTexBrickWallBond), "masonry `bond` pattern ("+strings.Join(media.ListTexBrickWallBonds(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexBrickWallMode), "primary PBR output `mode` ("+strings.Join(media.ListTexBrickWallModes(), ", ")+")")
-	fs.IntVar(&rows, "rows", media.DefaultTexBrickWallRows, fmt.Sprintf("brick grid `rows` across Y (%d..%d)", media.MinTexBrickWallRows, media.MaxTexBrickWallRows))
-	fs.IntVar(&cols, "cols", media.DefaultTexBrickWallCols, fmt.Sprintf("brick grid `cols` across X (%d..%d)", media.MinTexBrickWallCols, media.MaxTexBrickWallCols))
-	fs.Float64Var(&offset, "offset", media.DefaultTexBrickWallOffset, fmt.Sprintf("running bond row stagger `offset` (%g..%g)", media.MinTexBrickWallOffset, media.MaxTexBrickWallOffset))
-	fs.Float64Var(&mortar, "mortar", media.DefaultTexBrickWallMortar, fmt.Sprintf("mortar joint `thickness` (%g..%g)", media.MinTexBrickWallMortar, media.MaxTexBrickWallMortar))
-	fs.Float64Var(&bevel, "bevel", media.DefaultTexBrickWallBevel, fmt.Sprintf("edge smoothness and `bevel` width (%g..%g)", media.MinTexBrickWallBevel, media.MaxTexBrickWallBevel))
-	fs.StringVar(&color1, "color1", media.DefaultTexBrickWallColor1, "primary brick `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexBrickWallColor2, "secondary brick `#RRGGBB` hex color")
-	fs.StringVar(&mortarColor, "mortar-color", media.DefaultTexBrickWallMortarColor, "mortar joint `#RRGGBB` hex color")
-	fs.Float64Var(&wear, "wear", media.DefaultTexBrickWallWear, fmt.Sprintf("surface chipping and weathering `strength` (%g..%g)", media.MinTexBrickWallWear, media.MaxTexBrickWallWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexBrickWallSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediaexr.DefaultTexBrickWallWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexBrickWallHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim))
+	fs.StringVar(&bondStr, "bond", string(mediaexr.DefaultTexBrickWallBond), "masonry `bond` pattern ("+strings.Join(mediaexr.ListTexBrickWallBonds(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBrickWallMode), "primary PBR output `mode` ("+strings.Join(mediaexr.ListTexBrickWallModes(), ", ")+")")
+	fs.IntVar(&rows, "rows", mediaexr.DefaultTexBrickWallRows, fmt.Sprintf("brick grid `rows` across Y (%d..%d)", mediaexr.MinTexBrickWallRows, mediaexr.MaxTexBrickWallRows))
+	fs.IntVar(&cols, "cols", mediaexr.DefaultTexBrickWallCols, fmt.Sprintf("brick grid `cols` across X (%d..%d)", mediaexr.MinTexBrickWallCols, mediaexr.MaxTexBrickWallCols))
+	fs.Float64Var(&offset, "offset", mediaexr.DefaultTexBrickWallOffset, fmt.Sprintf("running bond row stagger `offset` (%g..%g)", mediaexr.MinTexBrickWallOffset, mediaexr.MaxTexBrickWallOffset))
+	fs.Float64Var(&mortar, "mortar", mediaexr.DefaultTexBrickWallMortar, fmt.Sprintf("mortar joint `thickness` (%g..%g)", mediaexr.MinTexBrickWallMortar, mediaexr.MaxTexBrickWallMortar))
+	fs.Float64Var(&bevel, "bevel", mediaexr.DefaultTexBrickWallBevel, fmt.Sprintf("edge smoothness and `bevel` width (%g..%g)", mediaexr.MinTexBrickWallBevel, mediaexr.MaxTexBrickWallBevel))
+	fs.StringVar(&color1, "color1", mediaexr.DefaultTexBrickWallColor1, "primary brick `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediaexr.DefaultTexBrickWallColor2, "secondary brick `#RRGGBB` hex color")
+	fs.StringVar(&mortarColor, "mortar-color", mediaexr.DefaultTexBrickWallMortarColor, "mortar joint `#RRGGBB` hex color")
+	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexBrickWallWear, fmt.Sprintf("surface chipping and weathering `strength` (%g..%g)", mediaexr.MinTexBrickWallWear, mediaexr.MaxTexBrickWallWear))
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexBrickWallSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "primary output PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
@@ -72,40 +72,40 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texbrickwall requires -o <output.png>")
 		}
 
-		bond, err := media.ParseTexBrickWallBond(bondStr)
+		bond, err := mediaexr.ParseTexBrickWallBond(bondStr)
 		if err != nil {
 			return clikit.Usagef("-bond: %v", err)
 		}
-		mode, err := media.ParseTexBrickWallMode(modeStr)
+		mode, err := mediaexr.ParseTexBrickWallMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tbkwCheckIntRange("width", width, media.MinTexBrickWallDim, media.MaxTexBrickWallDim); err != nil {
+		if err := tbkwCheckIntRange("width", width, mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim); err != nil {
 			return err
 		}
-		if err := tbkwCheckIntRange("height", height, media.MinTexBrickWallDim, media.MaxTexBrickWallDim); err != nil {
+		if err := tbkwCheckIntRange("height", height, mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim); err != nil {
 			return err
 		}
-		if err := tbkwCheckIntRange("rows", rows, media.MinTexBrickWallRows, media.MaxTexBrickWallRows); err != nil {
+		if err := tbkwCheckIntRange("rows", rows, mediaexr.MinTexBrickWallRows, mediaexr.MaxTexBrickWallRows); err != nil {
 			return err
 		}
-		if err := tbkwCheckIntRange("cols", cols, media.MinTexBrickWallCols, media.MaxTexBrickWallCols); err != nil {
+		if err := tbkwCheckIntRange("cols", cols, mediaexr.MinTexBrickWallCols, mediaexr.MaxTexBrickWallCols); err != nil {
 			return err
 		}
-		if err := tbkwCheckFloatRange("offset", offset, media.MinTexBrickWallOffset, media.MaxTexBrickWallOffset); err != nil {
+		if err := tbkwCheckFloatRange("offset", offset, mediaexr.MinTexBrickWallOffset, mediaexr.MaxTexBrickWallOffset); err != nil {
 			return err
 		}
-		if err := tbkwCheckFloatRange("mortar", mortar, media.MinTexBrickWallMortar, media.MaxTexBrickWallMortar); err != nil {
+		if err := tbkwCheckFloatRange("mortar", mortar, mediaexr.MinTexBrickWallMortar, mediaexr.MaxTexBrickWallMortar); err != nil {
 			return err
 		}
-		if err := tbkwCheckFloatRange("bevel", bevel, media.MinTexBrickWallBevel, media.MaxTexBrickWallBevel); err != nil {
+		if err := tbkwCheckFloatRange("bevel", bevel, mediaexr.MinTexBrickWallBevel, mediaexr.MaxTexBrickWallBevel); err != nil {
 			return err
 		}
-		if err := tbkwCheckFloatRange("wear", wear, media.MinTexBrickWallWear, media.MaxTexBrickWallWear); err != nil {
+		if err := tbkwCheckFloatRange("wear", wear, mediaexr.MinTexBrickWallWear, mediaexr.MaxTexBrickWallWear); err != nil {
 			return err
 		}
 
-		opts := media.TexBrickWallOptions{
+		opts := mediaexr.TexBrickWallOptions{
 			Width:        width,
 			Height:       height,
 			Bond:         bond,
@@ -125,7 +125,7 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexBrickWallFiles(out, opts)
+		report, err := mediaexr.GenerateTexBrickWallFiles(out, opts)
 		if err != nil {
 			return err
 		}

@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var animgraphCommand = &command{
@@ -135,7 +135,7 @@ func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if mermaidOut != "" {
 			mmd := animrootmotion.FormatAnimGraphMermaid(graph)
-			if err := media.WriteFile(mermaidOut, []byte(mmd)); err != nil {
+			if err := mediaexr.WriteFile(mermaidOut, []byte(mmd)); err != nil {
 				return fail(err)
 			}
 			doc.MermaidFile = mermaidOut

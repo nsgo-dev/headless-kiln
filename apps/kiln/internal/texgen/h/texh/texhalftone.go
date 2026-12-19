@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexhalftoneCommand = &clikit.Command{
@@ -20,7 +20,7 @@ var TexhalftoneCommand = &clikit.Command{
 
 type thlfResult struct {
 	clikit.Result
-	media.TexHalftoneReport
+	mediatexheight2normal.TexHalftoneReport
 }
 
 func thlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,8 +38,8 @@ func thlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&mode, "mode", media.TexHalftoneModeMono, "halftone screening `mode`: mono, cmyk, or color")
-	fs.StringVar(&shape, "shape", media.TexHalftoneShapeCircle, "halftone dot `shape`: circle, diamond, line, or square")
+	fs.StringVar(&mode, "mode", mediatexheight2normal.TexHalftoneModeMono, "halftone screening `mode`: mono, cmyk, or color")
+	fs.StringVar(&shape, "shape", mediatexheight2normal.TexHalftoneShapeCircle, "halftone dot `shape`: circle, diamond, line, or square")
 	fs.Float64Var(&cellSize, "cell-size", 8.0, "halftone screen cell `pitch` in pixels (2..128)")
 	fs.Float64Var(&angle, "angle", 45.0, "base screen rotation `angle` in degrees")
 	fs.Float64Var(&contrast, "contrast", 1.0, "tonal `contrast` curve applied before dot sizing (0.1..4.0)")
@@ -61,14 +61,14 @@ func thlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
-		case media.TexHalftoneModeMono, media.TexHalftoneModeCMYK, media.TexHalftoneModeColor:
+		case mediatexheight2normal.TexHalftoneModeMono, mediatexheight2normal.TexHalftoneModeCMYK, mediatexheight2normal.TexHalftoneModeColor:
 		default:
 			return clikit.Usagef("-mode must be mono, cmyk, or color, got %q", mode)
 		}
 
 		shapeNorm := strings.ToLower(strings.TrimSpace(shape))
 		switch shapeNorm {
-		case media.TexHalftoneShapeCircle, media.TexHalftoneShapeDiamond, media.TexHalftoneShapeLine, media.TexHalftoneShapeSquare:
+		case mediatexheight2normal.TexHalftoneShapeCircle, mediatexheight2normal.TexHalftoneShapeDiamond, mediatexheight2normal.TexHalftoneShapeLine, mediatexheight2normal.TexHalftoneShapeSquare:
 		default:
 			return clikit.Usagef("-shape must be circle, diamond, line, or square, got %q", shape)
 		}
@@ -95,7 +95,7 @@ func thlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-paper must be a #RRGGBB hex color, got %q", paper)
 		}
 
-		opts := media.DefaultTexHalftoneOptions()
+		opts := mediatexheight2normal.DefaultTexHalftoneOptions()
 		opts.Mode = modeNorm
 		opts.Shape = shapeNorm
 		opts.CellSize = cellSize
@@ -107,7 +107,7 @@ func thlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.PaperColor = strings.TrimSpace(paper)
 		opts.Invert = invert
 
-		report, err := media.ApplyTexHalftoneFile(args[0], out, opts)
+		report, err := mediatexheight2normal.ApplyTexHalftoneFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -14,11 +14,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Atlas types, named as msdf-atlas-gen names them except alpha, which it calls softmask.
@@ -68,7 +67,7 @@ type Glyph struct {
 	Advance float64 // ems
 	Plane   *Bounds // nil for glyphs without an outline, such as the space
 	Atlas   *Bounds
-	Rect    media.SpriteRect // texels from the top-left corner; zero without an outline
+	Rect    mediasprite.SpriteRect // texels from the top-left corner; zero without an outline
 	cell    cell
 	shape   shape
 }
@@ -422,12 +421,12 @@ func (a *Atlas) bake(opts Options) error {
 	wg.Wait()
 
 	// The packer only places the cells: its draw converts through premultiplied colour, which would lose the distance channels under a zero MTSDF alpha, so the cells are copied here.
-	inputs := make([]media.SpriteAtlasInput, 0, len(outlined))
+	inputs := make([]mediasprite.SpriteAtlasInput, 0, len(outlined))
 	for _, i := range outlined {
 		c := a.Glyphs[i].cell
-		inputs = append(inputs, media.SpriteAtlasInput{Name: glyphKey(i), Image: image.NewNRGBA(image.Rect(0, 0, c.w, c.h))})
+		inputs = append(inputs, mediasprite.SpriteAtlasInput{Name: glyphKey(i), Image: image.NewNRGBA(image.Rect(0, 0, c.w, c.h))})
 	}
-	packed, err := media.PackSpriteAtlas(inputs, media.SpriteAtlasOptions{MaxSize: opts.MaxSize, Pad: opts.Padding, Pow2: opts.Pow2})
+	packed, err := mediasprite.PackSpriteAtlas(inputs, mediasprite.SpriteAtlasOptions{MaxSize: opts.MaxSize, Pad: opts.Padding, Pow2: opts.Pow2})
 	if err != nil {
 		return err
 	}

@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -49,7 +49,7 @@ func tintTestGLB(t *testing.T, path string) [3][3]uint8 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := media.WriteFile(path, data); err != nil {
+	if err := mediaexr.WriteFile(path, data); err != nil {
 		t.Fatal(err)
 	}
 	return colors

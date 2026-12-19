@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/vectorfield"
@@ -126,7 +126,7 @@ func writeSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 	rep := &smokeVolumeReport{Dir: dir, Meta: filepath.Join(dir, "volume.json"), Frames: len(baked.Volumes), Resolution: dims}
 	write := func(pattern string, n int, data []byte) error {
 		rep.Files++
-		return media.WriteFile(filepath.Join(dir, fmt.Sprintf(pattern, n)), data)
+		return mediaexr.WriteFile(filepath.Join(dir, fmt.Sprintf(pattern, n)), data)
 	}
 	patterns := func(name string) map[string]string {
 		files := map[string]string{}
@@ -220,7 +220,7 @@ func writeSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 	if err != nil {
 		return nil, err
 	}
-	if err := media.WriteFile(rep.Meta, append(b, '\n')); err != nil {
+	if err := mediaexr.WriteFile(rep.Meta, append(b, '\n')); err != nil {
 		return nil, err
 	}
 	return rep, nil
@@ -231,7 +231,7 @@ func encodeScalarRaw(vals []float32, half bool) []byte {
 	if half {
 		b := make([]byte, 0, 2*len(vals))
 		for _, x := range vals {
-			b = binary.LittleEndian.AppendUint16(b, media.Float32ToHalf(x))
+			b = binary.LittleEndian.AppendUint16(b, mediaexr.Float32ToHalf(x))
 		}
 		return b
 	}
@@ -322,7 +322,7 @@ func loadSmokeVelocity(path string) (*vectorfield.Grid, error) {
 			for a := range 3 {
 				o := (3*c + a) * size
 				if size == 2 {
-					g.Vel[c][a] = media.HalfToFloat32(binary.LittleEndian.Uint16(data[o:]))
+					g.Vel[c][a] = mediaexr.HalfToFloat32(binary.LittleEndian.Uint16(data[o:]))
 				} else {
 					g.Vel[c][a] = math.Float32frombits(binary.LittleEndian.Uint32(data[o:]))
 				}

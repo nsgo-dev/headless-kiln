@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexlutCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexlutCommand = &clikit.Command{
 
 type tlutResult struct {
 	clikit.Result
-	media.TexLUTReport
+	mediatexmagic.TexLUTReport
 }
 
 func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -51,7 +51,7 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texlut needs -o <output-image>")
 		}
 
-		var report media.TexLUTReport
+		var report mediatexmagic.TexLUTReport
 		var err error
 
 		switch mode {
@@ -65,14 +65,14 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if size != 8 && size != 16 && size != 32 {
 				return clikit.Usagef("-size must be 8, 16 or 32, got %d", size)
 			}
-			preset := media.TexLUTPresetIdentity
+			preset := mediatexmagic.TexLUTPresetIdentity
 			if strings.TrimSpace(presetStr) != "" {
-				preset, err = media.ParseTexLUTPreset(presetStr)
+				preset, err = mediatexmagic.ParseTexLUTPreset(presetStr)
 				if err != nil {
 					return clikit.Usagef("-preset: %v", err)
 				}
 			}
-			report, err = media.GenerateStripLUTFile(out, media.TexLUTGenOptions{
+			report, err = mediatexmagic.GenerateStripLUTFile(out, mediatexmagic.TexLUTGenOptions{
 				Preset: preset,
 				Size:   size,
 			})
@@ -95,20 +95,20 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if lutClean == "" && presetClean == "" {
 				return clikit.Usagef("texlut -mode apply needs -lut <strip.png> or -preset <name>")
 			}
-			var preset media.TexLUTPreset
+			var preset mediatexmagic.TexLUTPreset
 			if presetClean != "" {
-				preset, err = media.ParseTexLUTPreset(presetClean)
+				preset, err = mediatexmagic.ParseTexLUTPreset(presetClean)
 				if err != nil {
 					return clikit.Usagef("-preset: %v", err)
 				}
 			}
-			opts := media.DefaultTexLUTApplyOptions()
+			opts := mediatexmagic.DefaultTexLUTApplyOptions()
 			opts.Preset = preset
 			opts.LUTPath = lutClean
 			opts.Strength = strength
 			opts.PreserveAlpha = preserveAlpha
 
-			report, err = media.ApplyLUTFile(args[0], out, opts)
+			report, err = mediatexmagic.ApplyLUTFile(args[0], out, opts)
 			if err != nil {
 				return err
 			}

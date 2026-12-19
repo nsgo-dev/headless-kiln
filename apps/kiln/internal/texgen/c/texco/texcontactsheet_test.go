@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit/clikittest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 func TestTexContactSheetCLIOperations(t *testing.T) {
@@ -57,7 +57,7 @@ func TestTexContactSheetCLIOperations(t *testing.T) {
 		doc.Cols != 2 || doc.Rows != 2 ||
 		doc.CellWidth != 8 || doc.CellHeight != 8 ||
 		doc.FrameCount != 4 || doc.Padding != 2 || doc.Margin != 4 ||
-		doc.Align != media.TexContactSheetAlignBottomCenter ||
+		doc.Align != mediatexpack.TexContactSheetAlignBottomCenter ||
 		len(doc.Cells) != 4 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -80,7 +80,7 @@ func TestTexContactSheetCLIOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	var mDoc media.TexContactSheetReport
+	var mDoc mediatexpack.TexContactSheetReport
 	if err := json.Unmarshal(rawManifest, &mDoc); err != nil {
 		t.Fatalf("unmarshal manifest: %v", err)
 	}

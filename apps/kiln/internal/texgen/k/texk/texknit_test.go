@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 func TestTexKnitCLIJSONAndCompanionMaps(t *testing.T) {
@@ -101,7 +101,7 @@ func TestTexKnitCLIJSONAndCompanionMaps(t *testing.T) {
 
 func TestTexKnitCLITextAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range media.ListTexKnitStyles() {
+	for _, style := range mediatexmagic.ListTexKnitStyles() {
 		out := filepath.Join(dir, style+".png")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexsplatCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexsplatCommand = &clikit.Command{
 
 type tsplResult struct {
 	clikit.Result
-	media.TexSplatReport
+	mediatexthatch.TexSplatReport
 }
 
 func tsplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +36,7 @@ func tsplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&preset, "preset", media.TexSplatPresetAlpine, "biome `preset`: alpine, desert, volcanic, coastal, or tundra")
+	fs.StringVar(&preset, "preset", mediatexthatch.TexSplatPresetAlpine, "biome `preset`: alpine, desert, volcanic, coastal, or tundra")
 	fs.Float64Var(&sandHeight, "sand-height", 0.25, "normalized elevation `threshold` in [0..1] below which sand/dirt dominates (overrides preset)")
 	fs.Float64Var(&snowHeight, "snow-height", 0.72, "normalized elevation `threshold` in [0..1] above which snow/peak dominates (overrides preset)")
 	fs.Float64Var(&rockSlope, "rock-slope", 0.35, "normalized Sobel slope `threshold` in [0..1] above which rock/cliff dominates (overrides preset)")
@@ -56,7 +56,7 @@ func tsplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texsplat needs -o for the output file")
 		}
 
-		normPreset, err := media.ParseTexSplatPreset(preset)
+		normPreset, err := mediatexthatch.ParseTexSplatPreset(preset)
 		if err != nil {
 			return clikit.Usagef("-preset must be alpine, desert, volcanic, coastal, or tundra, got %q", preset)
 		}
@@ -66,7 +66,7 @@ func tsplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			visited[f.Name] = true
 		})
 
-		opts := media.TexSplatOptions{
+		opts := mediatexthatch.TexSplatOptions{
 			Preset: normPreset,
 			Wrap:   wrap,
 		}
@@ -121,7 +121,7 @@ func tsplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.SeedSet = true
 		}
 
-		report, err := media.SynthesizeTexSplatFile(args[0], out, opts)
+		report, err := mediatexthatch.SynthesizeTexSplatFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -101,7 +101,7 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 		return err
 	}
 	for _, f := range files {
-		if err := media.WriteFile(filepath.Join(dir, f.Name), f.Data); err != nil {
+		if err := mediaexr.WriteFile(filepath.Join(dir, f.Name), f.Data); err != nil {
 			return err
 		}
 	}

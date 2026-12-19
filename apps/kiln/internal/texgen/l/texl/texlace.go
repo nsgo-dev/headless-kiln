@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexlaceCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexlaceCommand = &clikit.Command{
 
 type tlceResult struct {
 	clikit.Result
-	media.TexLaceReport
+	mediatexmagic.TexLaceReport
 }
 
 func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexLaceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexLaceDim, media.MaxTexLaceDim))
-	fs.IntVar(&height, "height", media.DefaultTexLaceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexLaceDim, media.MaxTexLaceDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexLacePreset), "lace fabric `preset` ("+strings.Join(media.ListTexLacePresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexLaceMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexLaceModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexLaceScale, fmt.Sprintf("pattern repeat `scale` (%g..%g)", media.MinTexLaceScale, media.MaxTexLaceScale))
-	fs.Float64Var(&threadThickness, "thread-thickness", media.DefaultTexLaceThreadThickness, fmt.Sprintf("thread and cordonnet `thickness` (%g..%g)", media.MinTexLaceThreadThickness, media.MaxTexLaceThreadThickness))
-	fs.Float64Var(&motifDensity, "motif-density", media.DefaultTexLaceMotifDensity, fmt.Sprintf("embroidered medallion and scroll `density` (%g..%g)", media.MinTexLaceMotifDensity, media.MaxTexLaceMotifDensity))
-	fs.Float64Var(&netDensity, "net-density", media.DefaultTexLaceNetDensity, fmt.Sprintf("backing tulle and lattice net `density` (%g..%g)", media.MinTexLaceNetDensity, media.MaxTexLaceNetDensity))
-	fs.Float64Var(&wear, "wear", media.DefaultTexLaceWear, fmt.Sprintf("fraying, aging, and patina `wear` (%g..%g)", media.MinTexLaceWear, media.MaxTexLaceWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexLaceSeed, "deterministic integer `seed` for thread tension and wear variation")
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLaceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLaceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexLacePreset), "lace fabric `preset` ("+strings.Join(mediatexmagic.ListTexLacePresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLaceMode), "primary output PBR channel `mode` ("+strings.Join(mediatexmagic.ListTexLaceModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexmagic.DefaultTexLaceScale, fmt.Sprintf("pattern repeat `scale` (%g..%g)", mediatexmagic.MinTexLaceScale, mediatexmagic.MaxTexLaceScale))
+	fs.Float64Var(&threadThickness, "thread-thickness", mediatexmagic.DefaultTexLaceThreadThickness, fmt.Sprintf("thread and cordonnet `thickness` (%g..%g)", mediatexmagic.MinTexLaceThreadThickness, mediatexmagic.MaxTexLaceThreadThickness))
+	fs.Float64Var(&motifDensity, "motif-density", mediatexmagic.DefaultTexLaceMotifDensity, fmt.Sprintf("embroidered medallion and scroll `density` (%g..%g)", mediatexmagic.MinTexLaceMotifDensity, mediatexmagic.MaxTexLaceMotifDensity))
+	fs.Float64Var(&netDensity, "net-density", mediatexmagic.DefaultTexLaceNetDensity, fmt.Sprintf("backing tulle and lattice net `density` (%g..%g)", mediatexmagic.MinTexLaceNetDensity, mediatexmagic.MaxTexLaceNetDensity))
+	fs.Float64Var(&wear, "wear", mediatexmagic.DefaultTexLaceWear, fmt.Sprintf("fraying, aging, and patina `wear` (%g..%g)", mediatexmagic.MinTexLaceWear, mediatexmagic.MaxTexLaceWear))
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexLaceSeed, "deterministic integer `seed` for thread tension and wear variation")
 	fs.StringVar(&out, "o", "", "output lace PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texlace requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexLacePreset(presetStr)
+		preset, err := mediatexmagic.ParseTexLacePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexLaceMode(modeStr)
+		mode, err := mediatexmagic.ParseTexLaceMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tlceCheckIntRange("width", width, media.MinTexLaceDim, media.MaxTexLaceDim); err != nil {
+		if err := tlceCheckIntRange("width", width, mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim); err != nil {
 			return err
 		}
-		if err := tlceCheckIntRange("height", height, media.MinTexLaceDim, media.MaxTexLaceDim); err != nil {
+		if err := tlceCheckIntRange("height", height, mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim); err != nil {
 			return err
 		}
-		if err := tlceCheckFloatRange("scale", scale, media.MinTexLaceScale, media.MaxTexLaceScale); err != nil {
+		if err := tlceCheckFloatRange("scale", scale, mediatexmagic.MinTexLaceScale, mediatexmagic.MaxTexLaceScale); err != nil {
 			return err
 		}
-		if err := tlceCheckFloatRange("thread-thickness", threadThickness, media.MinTexLaceThreadThickness, media.MaxTexLaceThreadThickness); err != nil {
+		if err := tlceCheckFloatRange("thread-thickness", threadThickness, mediatexmagic.MinTexLaceThreadThickness, mediatexmagic.MaxTexLaceThreadThickness); err != nil {
 			return err
 		}
-		if err := tlceCheckFloatRange("motif-density", motifDensity, media.MinTexLaceMotifDensity, media.MaxTexLaceMotifDensity); err != nil {
+		if err := tlceCheckFloatRange("motif-density", motifDensity, mediatexmagic.MinTexLaceMotifDensity, mediatexmagic.MaxTexLaceMotifDensity); err != nil {
 			return err
 		}
-		if err := tlceCheckFloatRange("net-density", netDensity, media.MinTexLaceNetDensity, media.MaxTexLaceNetDensity); err != nil {
+		if err := tlceCheckFloatRange("net-density", netDensity, mediatexmagic.MinTexLaceNetDensity, mediatexmagic.MaxTexLaceNetDensity); err != nil {
 			return err
 		}
-		if err := tlceCheckFloatRange("wear", wear, media.MinTexLaceWear, media.MaxTexLaceWear); err != nil {
+		if err := tlceCheckFloatRange("wear", wear, mediatexmagic.MinTexLaceWear, mediatexmagic.MaxTexLaceWear); err != nil {
 			return err
 		}
 
-		opts := media.TexLaceOptions{
+		opts := mediatexmagic.TexLaceOptions{
 			Width:           width,
 			Height:          height,
 			Preset:          preset,
@@ -113,7 +113,7 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:           outAO,
 		}
 
-		report, err := media.GenerateTexLaceFile(out, opts)
+		report, err := mediatexmagic.GenerateTexLaceFile(out, opts)
 		if err != nil {
 			return err
 		}

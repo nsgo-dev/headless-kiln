@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -175,12 +175,12 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return fail(err)
 			}
-			if err := media.WriteFile(glbOut, data); err != nil {
+			if err := mediaexr.WriteFile(glbOut, data); err != nil {
 				return fail(err)
 			}
 			doc.Clip, doc.GLB = clip, glbOut
 		}
-		if err := media.WriteFile(out, encoded); err != nil {
+		if err := mediaexr.WriteFile(out, encoded); err != nil {
 			return fail(err)
 		}
 		doc.Output = out

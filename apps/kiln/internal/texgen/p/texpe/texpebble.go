@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpebbleCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexpebbleCommand = &clikit.Command{
 
 type tpblResult struct {
 	clikit.Result
-	media.TexPebbleReport
+	mediatexpixelscale.TexPebbleReport
 }
 
 func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -49,17 +49,17 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexPebbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexPebbleDim, media.MaxTexPebbleDim))
-	fs.IntVar(&height, "height", media.DefaultTexPebbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexPebbleDim, media.MaxTexPebbleDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexPebblePreset), "pebble surface `preset` ("+strings.Join(media.ListTexPebblePresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexPebbleMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexPebbleModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexPebbleScale, fmt.Sprintf("tiling `scale` multiplier (%g..%g)", media.MinTexPebbleScale, media.MaxTexPebbleScale))
-	fs.Float64Var(&density, "density", media.DefaultTexPebbleDensity, fmt.Sprintf("pebble packing `density` (%g..%g)", media.MinTexPebbleDensity, media.MaxTexPebbleDensity))
-	fs.Float64Var(&roundness, "roundness", media.DefaultTexPebbleRoundness, fmt.Sprintf("pebble silhouette and crown `roundness` (%g..%g)", media.MinTexPebbleRoundness, media.MaxTexPebbleRoundness))
-	fs.Float64Var(&wetness, "wetness", media.DefaultTexPebbleWetness, fmt.Sprintf("surface `wetness` and specular sheen (%g..%g; uses preset default when omitted)", media.MinTexPebbleWetness, media.MaxTexPebbleWetness))
-	fs.Float64Var(&colorVariation, "color-variation", media.DefaultTexPebbleColorVariation, fmt.Sprintf("per-pebble color and mineral `variation` (%g..%g)", media.MinTexPebbleColorVariation, media.MaxTexPebbleColorVariation))
-	fs.Float64Var(&groutDepth, "grout-depth", media.DefaultTexPebbleGroutDepth, fmt.Sprintf("recessed sand/mortar bed `depth` (%g..%g)", media.MinTexPebbleGroutDepth, media.MaxTexPebbleGroutDepth))
-	fs.Int64Var(&seed, "seed", media.DefaultTexPebbleSeed, "deterministic integer `seed` for pebble placement and mineral variation")
+	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPebbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim))
+	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPebbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPebblePreset), "pebble surface `preset` ("+strings.Join(mediatexpixelscale.ListTexPebblePresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPebbleMode), "primary output PBR channel `mode` ("+strings.Join(mediatexpixelscale.ListTexPebbleModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexpixelscale.DefaultTexPebbleScale, fmt.Sprintf("tiling `scale` multiplier (%g..%g)", mediatexpixelscale.MinTexPebbleScale, mediatexpixelscale.MaxTexPebbleScale))
+	fs.Float64Var(&density, "density", mediatexpixelscale.DefaultTexPebbleDensity, fmt.Sprintf("pebble packing `density` (%g..%g)", mediatexpixelscale.MinTexPebbleDensity, mediatexpixelscale.MaxTexPebbleDensity))
+	fs.Float64Var(&roundness, "roundness", mediatexpixelscale.DefaultTexPebbleRoundness, fmt.Sprintf("pebble silhouette and crown `roundness` (%g..%g)", mediatexpixelscale.MinTexPebbleRoundness, mediatexpixelscale.MaxTexPebbleRoundness))
+	fs.Float64Var(&wetness, "wetness", mediatexpixelscale.DefaultTexPebbleWetness, fmt.Sprintf("surface `wetness` and specular sheen (%g..%g; uses preset default when omitted)", mediatexpixelscale.MinTexPebbleWetness, mediatexpixelscale.MaxTexPebbleWetness))
+	fs.Float64Var(&colorVariation, "color-variation", mediatexpixelscale.DefaultTexPebbleColorVariation, fmt.Sprintf("per-pebble color and mineral `variation` (%g..%g)", mediatexpixelscale.MinTexPebbleColorVariation, mediatexpixelscale.MaxTexPebbleColorVariation))
+	fs.Float64Var(&groutDepth, "grout-depth", mediatexpixelscale.DefaultTexPebbleGroutDepth, fmt.Sprintf("recessed sand/mortar bed `depth` (%g..%g)", mediatexpixelscale.MinTexPebbleGroutDepth, mediatexpixelscale.MaxTexPebbleGroutDepth))
+	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPebbleSeed, "deterministic integer `seed` for pebble placement and mineral variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,36 +70,36 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpebble requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexPebblePreset(presetStr)
+		preset, err := mediatexpixelscale.ParseTexPebblePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexPebbleMode(modeStr)
+		mode, err := mediatexpixelscale.ParseTexPebbleMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tpblCheckIntRange("width", width, media.MinTexPebbleDim, media.MaxTexPebbleDim); err != nil {
+		if err := tpblCheckIntRange("width", width, mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim); err != nil {
 			return err
 		}
-		if err := tpblCheckIntRange("height", height, media.MinTexPebbleDim, media.MaxTexPebbleDim); err != nil {
+		if err := tpblCheckIntRange("height", height, mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim); err != nil {
 			return err
 		}
-		if err := tpblCheckFloatRange("scale", scale, media.MinTexPebbleScale, media.MaxTexPebbleScale); err != nil {
+		if err := tpblCheckFloatRange("scale", scale, mediatexpixelscale.MinTexPebbleScale, mediatexpixelscale.MaxTexPebbleScale); err != nil {
 			return err
 		}
-		if err := tpblCheckFloatRange("density", density, media.MinTexPebbleDensity, media.MaxTexPebbleDensity); err != nil {
+		if err := tpblCheckFloatRange("density", density, mediatexpixelscale.MinTexPebbleDensity, mediatexpixelscale.MaxTexPebbleDensity); err != nil {
 			return err
 		}
-		if err := tpblCheckFloatRange("roundness", roundness, media.MinTexPebbleRoundness, media.MaxTexPebbleRoundness); err != nil {
+		if err := tpblCheckFloatRange("roundness", roundness, mediatexpixelscale.MinTexPebbleRoundness, mediatexpixelscale.MaxTexPebbleRoundness); err != nil {
 			return err
 		}
-		if err := tpblCheckFloatRange("wetness", wetness, media.MinTexPebbleWetness, media.MaxTexPebbleWetness); err != nil {
+		if err := tpblCheckFloatRange("wetness", wetness, mediatexpixelscale.MinTexPebbleWetness, mediatexpixelscale.MaxTexPebbleWetness); err != nil {
 			return err
 		}
-		if err := tpblCheckFloatRange("color-variation", colorVariation, media.MinTexPebbleColorVariation, media.MaxTexPebbleColorVariation); err != nil {
+		if err := tpblCheckFloatRange("color-variation", colorVariation, mediatexpixelscale.MinTexPebbleColorVariation, mediatexpixelscale.MaxTexPebbleColorVariation); err != nil {
 			return err
 		}
-		if err := tpblCheckFloatRange("grout-depth", groutDepth, media.MinTexPebbleGroutDepth, media.MaxTexPebbleGroutDepth); err != nil {
+		if err := tpblCheckFloatRange("grout-depth", groutDepth, mediatexpixelscale.MinTexPebbleGroutDepth, mediatexpixelscale.MaxTexPebbleGroutDepth); err != nil {
 			return err
 		}
 
@@ -110,7 +110,7 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.TexPebbleOptions{
+		opts := mediatexpixelscale.TexPebbleOptions{
 			Width:             width,
 			Height:            height,
 			Preset:            preset,
@@ -131,7 +131,7 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Wetness = 0
 		}
 
-		outputs := media.TexPebbleOutputs{
+		outputs := mediatexpixelscale.TexPebbleOutputs{
 			Primary:   strings.TrimSpace(out),
 			Albedo:    strings.TrimSpace(outAlbedo),
 			Normal:    strings.TrimSpace(outNormal),
@@ -140,7 +140,7 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:        strings.TrimSpace(outAO),
 		}
 
-		report, err := media.GenerateTexPebbleFiles(outputs, opts)
+		report, err := mediatexpixelscale.GenerateTexPebbleFiles(outputs, opts)
 		if err != nil {
 			return err
 		}

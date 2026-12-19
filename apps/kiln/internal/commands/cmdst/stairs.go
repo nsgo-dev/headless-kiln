@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -156,7 +156,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 
@@ -169,7 +169,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(collisionOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(collisionOut, colGLB); err != nil {
+			if err := mediaexr.WriteFile(collisionOut, colGLB); err != nil {
 				return err
 			}
 			colBytes = len(colGLB)

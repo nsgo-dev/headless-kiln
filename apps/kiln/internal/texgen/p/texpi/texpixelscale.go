@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpixelscaleCommand = &clikit.Command{
@@ -17,11 +17,11 @@ var TexpixelscaleCommand = &clikit.Command{
 
 type tpxsResult struct {
 	clikit.Result
-	media.TexPixelScaleReport
+	mediatexpixelscale.TexPixelScaleReport
 }
 
 func tpxsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexPixelScaleOptions()
+	defaults := mediatexpixelscale.DefaultTexPixelScaleOptions()
 	var (
 		inPath  string
 		outPath string
@@ -51,16 +51,16 @@ func tpxsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpixelscale needs -out <output.png>")
 		}
 
-		opts := media.TexPixelScaleOptions{
+		opts := mediatexpixelscale.TexPixelScaleOptions{
 			Algo:  algo,
 			Scale: scale,
 			Wrap:  wrap,
 		}
-		if _, _, err := media.ValidateTexPixelScaleOptions(opts); err != nil {
+		if _, _, err := mediatexpixelscale.ValidateTexPixelScaleOptions(opts); err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		report, err := media.TexPixelScaleFile(inPath, outPath, opts)
+		report, err := mediatexpixelscale.TexPixelScaleFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

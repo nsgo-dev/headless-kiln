@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var TexcarpetCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexcarpetCommand = &clikit.Command{
 
 type tcrpCarpetResult struct {
 	clikit.Result
-	media.TexCarpetReport
+	mediaexr.TexCarpetReport
 }
 
 func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		asJSON     bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexCarpetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexCarpetDim, media.MaxTexCarpetDim))
-	fs.IntVar(&height, "height", media.DefaultTexCarpetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexCarpetDim, media.MaxTexCarpetDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexCarpetPattern), "carpet or mat `pattern` ("+strings.Join(media.ListTexCarpetPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexCarpetPreset), "color palette `preset` ("+strings.Join(media.ListTexCarpetPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexCarpetScale, fmt.Sprintf("integer motif repeat `count` across the tile (%d..%d)", media.MinTexCarpetScale, media.MaxTexCarpetScale))
-	fs.Float64Var(&pile, "pile", media.DefaultTexCarpetPile, fmt.Sprintf("tufted yarn and pile micro-texture `amplitude` (%g..%g)", media.MinTexCarpetPile, media.MaxTexCarpetPile))
-	fs.Float64Var(&wear, "wear", media.DefaultTexCarpetWear, fmt.Sprintf("traffic-path fading and pile compression `wear` (%g..%g)", media.MinTexCarpetWear, media.MaxTexCarpetWear))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCarpetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCarpetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim))
+	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCarpetPattern), "carpet or mat `pattern` ("+strings.Join(mediaexr.ListTexCarpetPatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexCarpetPreset), "color palette `preset` ("+strings.Join(mediaexr.ListTexCarpetPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCarpetScale, fmt.Sprintf("integer motif repeat `count` across the tile (%d..%d)", mediaexr.MinTexCarpetScale, mediaexr.MaxTexCarpetScale))
+	fs.Float64Var(&pile, "pile", mediaexr.DefaultTexCarpetPile, fmt.Sprintf("tufted yarn and pile micro-texture `amplitude` (%g..%g)", mediaexr.MinTexCarpetPile, mediaexr.MaxTexCarpetPile))
+	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexCarpetWear, fmt.Sprintf("traffic-path fading and pile compression `wear` (%g..%g)", mediaexr.MinTexCarpetWear, mediaexr.MaxTexCarpetWear))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale pile/weave heightmap instead of RGB albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexCarpetSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCarpetSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output carpet texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 			return clikit.Usagef("texcarpet requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexCarpetPattern(patternStr)
+		pattern, err := mediaexr.ParseTexCarpetPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexCarpetPreset(presetStr)
+		preset, err := mediaexr.ParseTexCarpetPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tcrpCarpetCheckIntRange("width", width, media.MinTexCarpetDim, media.MaxTexCarpetDim); err != nil {
+		if err := tcrpCarpetCheckIntRange("width", width, mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim); err != nil {
 			return err
 		}
-		if err := tcrpCarpetCheckIntRange("height", height, media.MinTexCarpetDim, media.MaxTexCarpetDim); err != nil {
+		if err := tcrpCarpetCheckIntRange("height", height, mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim); err != nil {
 			return err
 		}
-		if err := tcrpCarpetCheckIntRange("scale", scale, media.MinTexCarpetScale, media.MaxTexCarpetScale); err != nil {
+		if err := tcrpCarpetCheckIntRange("scale", scale, mediaexr.MinTexCarpetScale, mediaexr.MaxTexCarpetScale); err != nil {
 			return err
 		}
-		if err := tcrpCarpetCheckFloatRange("pile", pile, media.MinTexCarpetPile, media.MaxTexCarpetPile); err != nil {
+		if err := tcrpCarpetCheckFloatRange("pile", pile, mediaexr.MinTexCarpetPile, mediaexr.MaxTexCarpetPile); err != nil {
 			return err
 		}
-		if err := tcrpCarpetCheckFloatRange("wear", wear, media.MinTexCarpetWear, media.MaxTexCarpetWear); err != nil {
+		if err := tcrpCarpetCheckFloatRange("wear", wear, mediaexr.MinTexCarpetWear, mediaexr.MaxTexCarpetWear); err != nil {
 			return err
 		}
 
-		opts := media.TexCarpetOptions{
+		opts := mediaexr.TexCarpetOptions{
 			Width:     width,
 			Height:    height,
 			Pattern:   pattern,
@@ -92,7 +92,7 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexCarpetFile(out, opts)
+		report, err := mediaexr.GenerateTexCarpetFile(out, opts)
 		if err != nil {
 			return err
 		}

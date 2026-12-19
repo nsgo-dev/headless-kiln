@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexroughnessCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexroughnessCommand = &clikit.Command{
 
 type trghRoughnessResult struct {
 	clikit.Result
-	media.TexRoughnessReport
+	mediatexsandstone.TexRoughnessReport
 }
 
 func trghRoughnessDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,7 +39,7 @@ func trghRoughnessDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 
 	fs.StringVar(&inPath, "in", "", "input albedo or height texture `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output grayscale RGBA PNG or JPEG `file` (required)")
-	fs.StringVar(&preset, "preset", "custom", "material roughness `preset` ("+strings.Join(media.ListTexRoughnessPresets(), ", ")+")")
+	fs.StringVar(&preset, "preset", "custom", "material roughness `preset` ("+strings.Join(mediatexsandstone.ListTexRoughnessPresets(), ", ")+")")
 	fs.Float64Var(&minVal, "min", 0.15, "minimum roughness `bound` in [0, 1] (overrides preset when set)")
 	fs.Float64Var(&maxVal, "max", 0.85, "maximum roughness `bound` in [0, 1] (overrides preset when set)")
 	fs.Float64Var(&variance, "variance", 0.30, "local micro-variance blend `weight` in [0, 1] (overrides preset when set)")
@@ -88,7 +88,7 @@ func trghRoughnessDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 			return clikit.Usagef("-contrast must be greater than 0, got %v", contrast)
 		}
 
-		opts := media.DefaultTexRoughnessOptions()
+		opts := mediatexsandstone.DefaultTexRoughnessOptions()
 		opts.Preset = preset
 		if setFlags["min"] {
 			opts.Min = minVal
@@ -116,7 +116,7 @@ func trghRoughnessDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 
-		report, err := media.TexRoughnessFile(inPath, outPath, opts)
+		report, err := mediatexsandstone.TexRoughnessFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}
@@ -142,20 +142,20 @@ func trghRoughnessCheckRange(name string, v, lo, hi float64) error {
 	return nil
 }
 
-func trghRoughnessValidatePresetAndBounds(opts media.TexRoughnessOptions) error {
+func trghRoughnessValidatePresetAndBounds(opts mediatexsandstone.TexRoughnessOptions) error {
 	valid := false
 	p := strings.ToLower(strings.TrimSpace(opts.Preset))
 	if p == "" {
 		p = "custom"
 	}
-	for _, name := range media.ListTexRoughnessPresets() {
+	for _, name := range mediatexsandstone.ListTexRoughnessPresets() {
 		if p == name {
 			valid = true
 			break
 		}
 	}
 	if !valid {
-		return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(media.ListTexRoughnessPresets(), ", "), opts.Preset)
+		return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(mediatexsandstone.ListTexRoughnessPresets(), ", "), opts.Preset)
 	}
 	if opts.MinSet && opts.MaxSet && opts.Min > opts.Max {
 		return clikit.Usagef("-min (%v) must be <= -max (%v)", opts.Min, opts.Max)

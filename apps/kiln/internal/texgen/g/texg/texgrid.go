@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgridCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgridCommand = &clikit.Command{
 
 type tgrdGridResult struct {
 	clikit.Result
-	media.TexGridReport
+	mediatexheight2normal.TexGridReport
 }
 
 func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,14 +39,14 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexGridDim, media.MaxTexGridDim))
-	fs.IntVar(&height, "height", media.DefaultTexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexGridDim, media.MaxTexGridDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexGridMode), "pattern `mode` ("+strings.Join(media.ListTexGridModes(), ", ")+")")
-	fs.IntVar(&cells, "cells", media.DefaultTexGridCells, fmt.Sprintf("major cell or polar ring `count` (%d..%d)", media.MinTexGridCells, media.MaxTexGridCells))
-	fs.IntVar(&subdivisions, "subdivisions", media.DefaultTexGridSubdivisions, fmt.Sprintf("minor subdivisions per major cell or polar spoke `multiplier` (%d..%d)", media.MinTexGridSubdivisions, media.MaxTexGridSubdivisions))
-	fs.Float64Var(&lineWidth, "line-width", media.DefaultTexGridLineWidth, fmt.Sprintf("major line thickness in `pixels` (%g..%g)", media.MinTexGridLineWidth, media.MaxTexGridLineWidth))
-	fs.Float64Var(&minorWidth, "minor-width", media.DefaultTexGridMinorWidth, fmt.Sprintf("minor line thickness in `pixels` (%g..%g; 0 hides minor lines)", media.MinTexGridMinorWidth, media.MaxTexGridMinorWidth))
-	fs.Float64Var(&glow, "glow", media.DefaultTexGridGlow, fmt.Sprintf("soft outer glow halo `radius` in pixels around major lines (%g..%g)", media.MinTexGridGlow, media.MaxTexGridGlow))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGridMode), "pattern `mode` ("+strings.Join(mediatexheight2normal.ListTexGridModes(), ", ")+")")
+	fs.IntVar(&cells, "cells", mediatexheight2normal.DefaultTexGridCells, fmt.Sprintf("major cell or polar ring `count` (%d..%d)", mediatexheight2normal.MinTexGridCells, mediatexheight2normal.MaxTexGridCells))
+	fs.IntVar(&subdivisions, "subdivisions", mediatexheight2normal.DefaultTexGridSubdivisions, fmt.Sprintf("minor subdivisions per major cell or polar spoke `multiplier` (%d..%d)", mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions))
+	fs.Float64Var(&lineWidth, "line-width", mediatexheight2normal.DefaultTexGridLineWidth, fmt.Sprintf("major line thickness in `pixels` (%g..%g)", mediatexheight2normal.MinTexGridLineWidth, mediatexheight2normal.MaxTexGridLineWidth))
+	fs.Float64Var(&minorWidth, "minor-width", mediatexheight2normal.DefaultTexGridMinorWidth, fmt.Sprintf("minor line thickness in `pixels` (%g..%g; 0 hides minor lines)", mediatexheight2normal.MinTexGridMinorWidth, mediatexheight2normal.MaxTexGridMinorWidth))
+	fs.Float64Var(&glow, "glow", mediatexheight2normal.DefaultTexGridGlow, fmt.Sprintf("soft outer glow halo `radius` in pixels around major lines (%g..%g)", mediatexheight2normal.MinTexGridGlow, mediatexheight2normal.MaxTexGridGlow))
 	fs.StringVar(&bgColor, "bg", "", "background `#RRGGBB` or `#RRGGBBAA` hex color (defaults to mode palette, or transparent with -transparent)")
 	fs.StringVar(&majorColor, "major", "", "major line `#RRGGBB` or `#RRGGBBAA` hex color (defaults to mode palette)")
 	fs.StringVar(&minorColor, "minor", "", "minor line `#RRGGBB` or `#RRGGBBAA` hex color (defaults to mode palette)")
@@ -62,33 +62,33 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgrid requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexGridMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexGridMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tgrdGridCheckIntRange("width", width, media.MinTexGridDim, media.MaxTexGridDim); err != nil {
+		if err := tgrdGridCheckIntRange("width", width, mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckIntRange("height", height, media.MinTexGridDim, media.MaxTexGridDim); err != nil {
+		if err := tgrdGridCheckIntRange("height", height, mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckIntRange("cells", cells, media.MinTexGridCells, media.MaxTexGridCells); err != nil {
+		if err := tgrdGridCheckIntRange("cells", cells, mediatexheight2normal.MinTexGridCells, mediatexheight2normal.MaxTexGridCells); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckIntRange("subdivisions", subdivisions, media.MinTexGridSubdivisions, media.MaxTexGridSubdivisions); err != nil {
+		if err := tgrdGridCheckIntRange("subdivisions", subdivisions, mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckFloatRange("line-width", lineWidth, media.MinTexGridLineWidth, media.MaxTexGridLineWidth); err != nil {
+		if err := tgrdGridCheckFloatRange("line-width", lineWidth, mediatexheight2normal.MinTexGridLineWidth, mediatexheight2normal.MaxTexGridLineWidth); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckFloatRange("minor-width", minorWidth, media.MinTexGridMinorWidth, media.MaxTexGridMinorWidth); err != nil {
+		if err := tgrdGridCheckFloatRange("minor-width", minorWidth, mediatexheight2normal.MinTexGridMinorWidth, mediatexheight2normal.MaxTexGridMinorWidth); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckFloatRange("glow", glow, media.MinTexGridGlow, media.MaxTexGridGlow); err != nil {
+		if err := tgrdGridCheckFloatRange("glow", glow, mediatexheight2normal.MinTexGridGlow, mediatexheight2normal.MaxTexGridGlow); err != nil {
 			return err
 		}
 
-		opts := media.TexGridOptions{
+		opts := mediatexheight2normal.TexGridOptions{
 			Width:         width,
 			Height:        height,
 			Mode:          mode,
@@ -104,7 +104,7 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Transparent:   transparent,
 		}
 
-		report, err := media.GenerateTexGridFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGridFile(out, opts)
 		if err != nil {
 			return err
 		}

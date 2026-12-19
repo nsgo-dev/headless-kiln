@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/ktx2"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 // specAATestGLB packs imgs as PNGs, each in its own buffer view and texture, under the given materials JSON array.
@@ -121,7 +121,7 @@ func TestCompactGLBTexturesSpecularAA(t *testing.T) {
 	// The paired image carries the raised mips: decode each level and compare with the chain built directly.
 	data := specAAGLBImage(t, out, 0)
 	levels := ktx2.GenerateMipmaps(orm, false)
-	if _, err := media.ApplySpecularAA(levels, bumpy, media.SpecularAAOptions{Channel: 1, Strength: 1, Wrap: true}); err != nil {
+	if _, err := mediatexspecaa.ApplySpecularAA(levels, bumpy, mediacore.SpecularAAOptions{Channel: 1, Strength: 1, Wrap: true}); err != nil {
 		t.Fatal(err)
 	}
 	plainData := specAAGLBImage(t, plainOut, 0)

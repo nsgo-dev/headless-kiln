@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexinvertCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexinvertCommand = &clikit.Command{
 
 type tinvResult struct {
 	clikit.Result
-	media.TexInvertReport
+	mediatexmagic.TexInvertReport
 }
 
 func tinvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -31,7 +31,7 @@ func tinvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out               string
 		asJSON            bool
 	)
-	fs.StringVar(&preset, "preset", media.TexInvertPresetCustom, "inversion `preset`: custom, normal-y (OpenGL<->DirectX Y-flip), rough-to-gloss, gloss-to-rough, alpha, rgb, or rgba")
+	fs.StringVar(&preset, "preset", mediatexmagic.TexInvertPresetCustom, "inversion `preset`: custom, normal-y (OpenGL<->DirectX Y-flip), rough-to-gloss, gloss-to-rough, alpha, rgb, or rgba")
 	fs.StringVar(&channels, "channels", "", "channels to invert as a subset of r,g,b,a (e.g. g, rgb, a, rgba; defaults to rgb when -preset is custom and -swizzle is empty)")
 	fs.StringVar(&swizzle, "swizzle", "", "4-character output channel `mapping` from r,g,b,a,R,G,B,A,0,1 (uppercase inverts, e.g. rGb1, bgra, rrr1)")
 	fs.BoolVar(&linear, "linear", false, "invert RGB channels in linear space using sRGB transfer curves")
@@ -47,30 +47,30 @@ func tinvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texinvert needs -o for the output file")
 		}
 
-		normPreset, err := media.ParseTexInvertPreset(preset)
+		normPreset, err := mediatexmagic.ParseTexInvertPreset(preset)
 		if err != nil {
 			return clikit.Usagef("-preset must be custom, normal-y, rough-to-gloss, gloss-to-rough, alpha, rgb, or rgba, got %q", preset)
 		}
-		if normPreset != media.TexInvertPresetCustom && strings.TrimSpace(channels) != "" {
+		if normPreset != mediatexmagic.TexInvertPresetCustom && strings.TrimSpace(channels) != "" {
 			return clikit.Usagef("-channels cannot be combined with -preset %q (use -preset custom)", normPreset)
 		}
-		normChannels, err := media.ParseTexInvertChannels(channels)
+		normChannels, err := mediatexmagic.ParseTexInvertChannels(channels)
 		if err != nil {
 			return clikit.Usagef("-channels %v", strings.TrimPrefix(err.Error(), "media: "))
 		}
-		normSwizzle, err := media.ParseTexInvertSwizzle(swizzle)
+		normSwizzle, err := mediatexmagic.ParseTexInvertSwizzle(swizzle)
 		if err != nil {
 			return clikit.Usagef("-swizzle %v", strings.TrimPrefix(err.Error(), "media: "))
 		}
 
-		opts := media.DefaultTexInvertOptions()
+		opts := mediatexmagic.DefaultTexInvertOptions()
 		opts.Preset = normPreset
 		opts.Channels = normChannels
 		opts.Swizzle = normSwizzle
 		opts.Linear = linear
 		opts.RenormalizeNormal = renormalizeNormal
 
-		report, err := media.InvertTexFile(args[0], out, opts)
+		report, err := mediatexmagic.InvertTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

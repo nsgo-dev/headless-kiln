@@ -25,7 +25,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var pipelineCommand = &command{
@@ -333,7 +333,7 @@ func (m *pipelineManifest) write(path string) error {
 	if err := writeJSON(&buf, m); err != nil {
 		return err
 	}
-	return media.WriteFile(path, buf.Bytes())
+	return mediaexr.WriteFile(path, buf.Bytes())
 }
 
 // pipelineBuild is one kiln pipeline build or dry run.

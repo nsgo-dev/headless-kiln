@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -362,7 +362,7 @@ func TestMaterialImportMeshScopesAndBackdropCLI(t *testing.T) {
 			plate.SetRGBA(x, y, color.RGBA{R: 20, G: 210, B: 60, A: 255})
 		}
 	}
-	if err := media.WritePNG(platePath, plate); err != nil {
+	if err := mediaexr.WritePNG(platePath, plate); err != nil {
 		t.Fatal(err)
 	}
 	outBgImg := filepath.Join(dir, "bg-img.png")

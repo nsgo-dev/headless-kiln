@@ -2,19 +2,19 @@ package lightcookie
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"image"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // ParseLayout checks a cubemap cookie layout: hcross, vcross, strip or faces, the layouts texcubemap writes.
 func ParseLayout(raw string) (string, error) {
 	l := strings.ToLower(strings.TrimSpace(raw))
 	switch l {
-	case media.TexCubemapLayoutHCross, media.TexCubemapLayoutVCross, media.TexCubemapLayoutStrip, media.TexCubemapLayoutFaces:
+	case mediatexdelight.TexCubemapLayoutHCross, mediatexdelight.TexCubemapLayoutVCross, mediatexdelight.TexCubemapLayoutStrip, mediatexdelight.TexCubemapLayoutFaces:
 		return l, nil
 	}
 	return "", fmt.Errorf("layout must be hcross, vcross, strip or faces, got %q", raw)
@@ -22,13 +22,13 @@ func ParseLayout(raw string) (string, error) {
 
 // WriteFaces writes cubemap faces laid out as layout to path, or, for layout faces, as <prefix>_<face>.png files in the directory path. It returns the files written and the size of each image.
 func WriteFaces(faces map[string]*image.NRGBA, path, layout, prefix string) (files []string, w, h int, err error) {
-	if layout == media.TexCubemapLayoutFaces {
+	if layout == mediatexdelight.TexCubemapLayoutFaces {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			return nil, 0, 0, err
 		}
-		for _, name := range media.CubeFaceNames() {
+		for _, name := range mediatexdelight.CubeFaceNames() {
 			f := filepath.Join(path, prefix+"_"+name+".png")
-			if err := media.WritePNG(f, faces[name]); err != nil {
+			if err := mediaexr.WritePNG(f, faces[name]); err != nil {
 				return nil, 0, 0, err
 			}
 			files = append(files, f)
@@ -36,7 +36,7 @@ func WriteFaces(faces map[string]*image.NRGBA, path, layout, prefix string) (fil
 		b := faces["px"].Bounds()
 		return files, b.Dx(), b.Dy(), nil
 	}
-	img, err := media.AssembleCubemap(faces, layout)
+	img, err := mediatexdelight.AssembleCubemap(faces, layout)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -52,7 +52,7 @@ func writePNG(path string, img image.Image) error {
 			return err
 		}
 	}
-	return media.WritePNG(path, img)
+	return mediaexr.WritePNG(path, img)
 }
 
 // CookieReport describes a written cookie.

@@ -11,7 +11,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -281,7 +282,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 				tilePath := filepath.Join(dir, v+".png")
-				if err := media.WritePNG(tilePath, cp); err != nil {
+				if err := mediaexr.WritePNG(tilePath, cp); err != nil {
 					return err
 				}
 				tr.File = tilePath
@@ -296,7 +297,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
 		diag.Sort(doc.Diagnostics)
-		sheet := media.LabeledSheet(tiles, labels, cols)
+		sheet := mediacore.LabeledSheet(tiles, labels, cols)
 		if err := writePNGFile(out, sheet); err != nil {
 			return err
 		}

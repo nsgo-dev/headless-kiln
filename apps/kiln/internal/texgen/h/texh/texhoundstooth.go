@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexhoundstoothCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexhoundstoothCommand = &clikit.Command{
 
 type thndResult struct {
 	clikit.Result
-	media.TexHoundstoothReport
+	mediatexmagic.TexHoundstoothReport
 }
 
 func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -41,16 +41,16 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexHoundstoothWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexHoundstoothDim, media.MaxTexHoundstoothDim))
-	fs.IntVar(&height, "height", media.DefaultTexHoundstoothHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexHoundstoothDim, media.MaxTexHoundstoothDim))
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexHoundstoothPreset), "houndstooth fabric `preset` ("+strings.Join(media.ListTexHoundstoothPresets(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexHoundstoothMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexHoundstoothModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexHoundstoothScale, fmt.Sprintf("houndstooth motif repeat `scale` per tile (%d..%d)", media.MinTexHoundstoothScale, media.MaxTexHoundstoothScale))
-	fs.IntVar(&threadCount, "thread-count", media.DefaultTexHoundstoothThreadCount, fmt.Sprintf("warp/weft yarns per motif `count` (%d..%d)", media.MinTexHoundstoothThreadCount, media.MaxTexHoundstoothThreadCount))
-	fs.Float64Var(&weaveDepth, "weave-depth", media.DefaultTexHoundstoothWeaveDepth, fmt.Sprintf("yarn twill relief and crevice `depth` (%g..%g)", media.MinTexHoundstoothWeaveDepth, media.MaxTexHoundstoothWeaveDepth))
-	fs.Float64Var(&fuzz, "fuzz", media.DefaultTexHoundstoothFuzz, fmt.Sprintf("wool micro-fiber nap and slub `fuzz` (%g..%g)", media.MinTexHoundstoothFuzz, media.MaxTexHoundstoothFuzz))
-	fs.Float64Var(&wear, "wear", media.DefaultTexHoundstoothWear, fmt.Sprintf("fabric pilling and dye fading `wear` (%g..%g)", media.MinTexHoundstoothWear, media.MaxTexHoundstoothWear))
-	fs.Int64Var(&seed, "seed", media.DefaultTexHoundstoothSeed, "deterministic integer `seed` for yarn slubs, fiber fuzz, and wear")
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHoundstoothWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHoundstoothHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim))
+	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexHoundstoothPreset), "houndstooth fabric `preset` ("+strings.Join(mediatexmagic.ListTexHoundstoothPresets(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexHoundstoothMode), "primary output PBR channel `mode` ("+strings.Join(mediatexmagic.ListTexHoundstoothModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexHoundstoothScale, fmt.Sprintf("houndstooth motif repeat `scale` per tile (%d..%d)", mediatexmagic.MinTexHoundstoothScale, mediatexmagic.MaxTexHoundstoothScale))
+	fs.IntVar(&threadCount, "thread-count", mediatexmagic.DefaultTexHoundstoothThreadCount, fmt.Sprintf("warp/weft yarns per motif `count` (%d..%d)", mediatexmagic.MinTexHoundstoothThreadCount, mediatexmagic.MaxTexHoundstoothThreadCount))
+	fs.Float64Var(&weaveDepth, "weave-depth", mediatexmagic.DefaultTexHoundstoothWeaveDepth, fmt.Sprintf("yarn twill relief and crevice `depth` (%g..%g)", mediatexmagic.MinTexHoundstoothWeaveDepth, mediatexmagic.MaxTexHoundstoothWeaveDepth))
+	fs.Float64Var(&fuzz, "fuzz", mediatexmagic.DefaultTexHoundstoothFuzz, fmt.Sprintf("wool micro-fiber nap and slub `fuzz` (%g..%g)", mediatexmagic.MinTexHoundstoothFuzz, mediatexmagic.MaxTexHoundstoothFuzz))
+	fs.Float64Var(&wear, "wear", mediatexmagic.DefaultTexHoundstoothWear, fmt.Sprintf("fabric pilling and dye fading `wear` (%g..%g)", mediatexmagic.MinTexHoundstoothWear, mediatexmagic.MaxTexHoundstoothWear))
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexHoundstoothSeed, "deterministic integer `seed` for yarn slubs, fiber fuzz, and wear")
 	fs.StringVar(&out, "o", "", "output houndstooth PNG `file` (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -66,37 +66,37 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texhoundstooth requires -o <output.png>")
 		}
 
-		preset, err := media.ParseTexHoundstoothPreset(presetStr)
+		preset, err := mediatexmagic.ParseTexHoundstoothPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		mode, err := media.ParseTexHoundstoothMode(modeStr)
+		mode, err := mediatexmagic.ParseTexHoundstoothMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := thndCheckIntRange("width", width, media.MinTexHoundstoothDim, media.MaxTexHoundstoothDim); err != nil {
+		if err := thndCheckIntRange("width", width, mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim); err != nil {
 			return err
 		}
-		if err := thndCheckIntRange("height", height, media.MinTexHoundstoothDim, media.MaxTexHoundstoothDim); err != nil {
+		if err := thndCheckIntRange("height", height, mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim); err != nil {
 			return err
 		}
-		if err := thndCheckIntRange("scale", scale, media.MinTexHoundstoothScale, media.MaxTexHoundstoothScale); err != nil {
+		if err := thndCheckIntRange("scale", scale, mediatexmagic.MinTexHoundstoothScale, mediatexmagic.MaxTexHoundstoothScale); err != nil {
 			return err
 		}
-		if err := thndCheckIntRange("thread-count", threadCount, media.MinTexHoundstoothThreadCount, media.MaxTexHoundstoothThreadCount); err != nil {
+		if err := thndCheckIntRange("thread-count", threadCount, mediatexmagic.MinTexHoundstoothThreadCount, mediatexmagic.MaxTexHoundstoothThreadCount); err != nil {
 			return err
 		}
-		if err := thndCheckFloatRange("weave-depth", weaveDepth, media.MinTexHoundstoothWeaveDepth, media.MaxTexHoundstoothWeaveDepth); err != nil {
+		if err := thndCheckFloatRange("weave-depth", weaveDepth, mediatexmagic.MinTexHoundstoothWeaveDepth, mediatexmagic.MaxTexHoundstoothWeaveDepth); err != nil {
 			return err
 		}
-		if err := thndCheckFloatRange("fuzz", fuzz, media.MinTexHoundstoothFuzz, media.MaxTexHoundstoothFuzz); err != nil {
+		if err := thndCheckFloatRange("fuzz", fuzz, mediatexmagic.MinTexHoundstoothFuzz, mediatexmagic.MaxTexHoundstoothFuzz); err != nil {
 			return err
 		}
-		if err := thndCheckFloatRange("wear", wear, media.MinTexHoundstoothWear, media.MaxTexHoundstoothWear); err != nil {
+		if err := thndCheckFloatRange("wear", wear, mediatexmagic.MinTexHoundstoothWear, mediatexmagic.MaxTexHoundstoothWear); err != nil {
 			return err
 		}
 
-		opts := media.TexHoundstoothOptions{
+		opts := mediatexmagic.TexHoundstoothOptions{
 			Width:        width,
 			Height:       height,
 			Preset:       preset,
@@ -113,7 +113,7 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutAO:        outAO,
 		}
 
-		report, err := media.GenerateTexHoundstoothFile(out, opts)
+		report, err := mediatexmagic.GenerateTexHoundstoothFile(out, opts)
 		if err != nil {
 			return err
 		}

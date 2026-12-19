@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexskinCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexskinCommand = &clikit.Command{
 
 type tsknResult struct {
 	clikit.Result
-	media.TexSkinReport
+	mediatexspecaa.TexSkinReport
 }
 
 func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexSkinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexSkinDim, media.MaxTexSkinDim))
-	fs.IntVar(&height, "height", media.DefaultTexSkinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexSkinDim, media.MaxTexSkinDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSkinMode), "skin surface `mode` ("+strings.Join(media.ListTexSkinModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexSkinPreset), "color palette `preset` ("+strings.Join(media.ListTexSkinPresets(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexSkinScale, fmt.Sprintf("periodic pore or scale repeat `scale` across the tile (%d..%d)", media.MinTexSkinScale, media.MaxTexSkinScale))
-	fs.Float64Var(&blemishes, "blemishes", media.DefaultTexSkinBlemishes, fmt.Sprintf("freckles, mottling, and vein/scar pigmentation `blemishes` (%g..%g)", media.MinTexSkinBlemishes, media.MaxTexSkinBlemishes))
-	fs.Float64Var(&depth, "depth", media.DefaultTexSkinDepth, fmt.Sprintf("pore and crease bump relief `depth` (%g..%g)", media.MinTexSkinDepth, media.MaxTexSkinDepth))
+	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSkinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim))
+	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSkinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSkinMode), "skin surface `mode` ("+strings.Join(mediatexspecaa.ListTexSkinModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSkinPreset), "color palette `preset` ("+strings.Join(mediatexspecaa.ListTexSkinPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSkinScale, fmt.Sprintf("periodic pore or scale repeat `scale` across the tile (%d..%d)", mediatexspecaa.MinTexSkinScale, mediatexspecaa.MaxTexSkinScale))
+	fs.Float64Var(&blemishes, "blemishes", mediatexspecaa.DefaultTexSkinBlemishes, fmt.Sprintf("freckles, mottling, and vein/scar pigmentation `blemishes` (%g..%g)", mediatexspecaa.MinTexSkinBlemishes, mediatexspecaa.MaxTexSkinBlemishes))
+	fs.Float64Var(&depth, "depth", mediatexspecaa.DefaultTexSkinDepth, fmt.Sprintf("pore and crease bump relief `depth` (%g..%g)", mediatexspecaa.MinTexSkinDepth, mediatexspecaa.MaxTexSkinDepth))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale micro-pore/bump heightmap instead of color albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexSkinSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSkinSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output skin texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texskin requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexSkinMode(modeStr)
+		mode, err := mediatexspecaa.ParseTexSkinMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexSkinPreset(presetStr)
+		preset, err := mediatexspecaa.ParseTexSkinPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tsknCheckIntRange("width", width, media.MinTexSkinDim, media.MaxTexSkinDim); err != nil {
+		if err := tsknCheckIntRange("width", width, mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim); err != nil {
 			return err
 		}
-		if err := tsknCheckIntRange("height", height, media.MinTexSkinDim, media.MaxTexSkinDim); err != nil {
+		if err := tsknCheckIntRange("height", height, mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim); err != nil {
 			return err
 		}
-		if err := tsknCheckIntRange("scale", scale, media.MinTexSkinScale, media.MaxTexSkinScale); err != nil {
+		if err := tsknCheckIntRange("scale", scale, mediatexspecaa.MinTexSkinScale, mediatexspecaa.MaxTexSkinScale); err != nil {
 			return err
 		}
-		if err := tsknCheckFloatRange("blemishes", blemishes, media.MinTexSkinBlemishes, media.MaxTexSkinBlemishes); err != nil {
+		if err := tsknCheckFloatRange("blemishes", blemishes, mediatexspecaa.MinTexSkinBlemishes, mediatexspecaa.MaxTexSkinBlemishes); err != nil {
 			return err
 		}
-		if err := tsknCheckFloatRange("depth", depth, media.MinTexSkinDepth, media.MaxTexSkinDepth); err != nil {
+		if err := tsknCheckFloatRange("depth", depth, mediatexspecaa.MinTexSkinDepth, mediatexspecaa.MaxTexSkinDepth); err != nil {
 			return err
 		}
 
-		opts := media.TexSkinOptions{
+		opts := mediatexspecaa.TexSkinOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -92,7 +92,7 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexSkinFile(out, opts)
+		report, err := mediatexspecaa.GenerateTexSkinFile(out, opts)
 		if err != nil {
 			return err
 		}

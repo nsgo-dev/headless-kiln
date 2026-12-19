@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var bvhCommand = &command{
@@ -108,7 +108,7 @@ func defineBVH(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return fail(err)
 		}
-		if err := media.WriteFile(out, data); err != nil {
+		if err := mediaexr.WriteFile(out, data); err != nil {
 			return fail(err)
 		}
 		doc.Output, doc.Bytes, doc.BVHExportReport = out, len(data), &rep

@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -105,7 +105,7 @@ func runExportAlembic(a *app, o exportAlembicOptions) error {
 	if err := os.MkdirAll(filepath.Dir(o.out), 0o755); err != nil {
 		return err
 	}
-	if err := media.WriteFile(o.out, data); err != nil {
+	if err := mediaexr.WriteFile(o.out, data); err != nil {
 		return err
 	}
 	doc.File, doc.Bytes, doc.Triangles, doc.Alembic = o.out, len(data), rep.Triangles, &rep

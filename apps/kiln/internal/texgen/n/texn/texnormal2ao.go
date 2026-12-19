@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var Texnormal2aoCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var Texnormal2aoCommand = &clikit.Command{
 
 type tn2aoResult struct {
 	clikit.Result
-	media.TexNormal2AOReport
+	mediatexnormal2height.TexNormal2AOReport
 }
 
 func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexNormal2AOOptions()
+	defaults := mediatexnormal2height.DefaultTexNormal2AOOptions()
 	var (
 		inPath     string
 		outPath    string
@@ -72,7 +72,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bias must be between 0 and 0.5, got %v", bias)
 		}
 
-		opts := media.DefaultTexNormal2AOOptions()
+		opts := mediatexnormal2height.DefaultTexNormal2AOOptions()
 		opts.Radius = radius
 		opts.Directions = directions
 		opts.Strength = strength
@@ -81,7 +81,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.FlipY = flipY
 		opts.Wrap = wrap
 
-		report, err := media.TexNormal2AOFile(strings.TrimSpace(inPath), strings.TrimSpace(outPath), opts)
+		report, err := mediatexnormal2height.TexNormal2AOFile(strings.TrimSpace(inPath), strings.TrimSpace(outPath), opts)
 		if err != nil {
 			return err
 		}

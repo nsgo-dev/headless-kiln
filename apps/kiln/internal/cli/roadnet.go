@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -202,7 +202,7 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 		carveBytes := 0
@@ -214,7 +214,7 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(carveOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(carveOut, cb); err != nil {
+			if err := mediaexr.WriteFile(carveOut, cb); err != nil {
 				return err
 			}
 			carveBytes = len(cb)
@@ -229,7 +229,7 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(laneGraph), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(laneGraph, raw); err != nil {
+			if err := mediaexr.WriteFile(laneGraph, raw); err != nil {
 				return err
 			}
 			graphBytes = len(raw)

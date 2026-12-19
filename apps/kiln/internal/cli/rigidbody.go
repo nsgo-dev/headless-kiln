@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -358,7 +358,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			doc.Decimated = &rep
 			doc.Bytes = rep.OutputBytes
 		} else {
-			if err := media.WriteFile(out, glb); err != nil {
+			if err := mediaexr.WriteFile(out, glb); err != nil {
 				return fail(err)
 			}
 			doc.Bytes = len(glb)

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexmagicCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexmagicCommand = &clikit.Command{
 
 type tmagResult struct {
 	clikit.Result
-	media.TexMagicReport
+	mediatexmagic.TexMagicReport
 }
 
 func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,16 +38,16 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexMagicMode), "output `mode` ("+strings.Join(media.ListTexMagicModes(), ", ")+")")
-	fs.IntVar(&size, "size", media.DefaultTexMagicSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", media.MinTexMagicDim, media.MaxTexMagicDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", media.MinTexMagicDim, media.MaxTexMagicDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", media.MinTexMagicDim, media.MaxTexMagicDim))
-	fs.IntVar(&scale, "scale", media.DefaultTexMagicScale, fmt.Sprintf("integer periodic torus `frequency` (%d..%d)", media.MinTexMagicScale, media.MaxTexMagicScale))
-	fs.IntVar(&depth, "depth", media.DefaultTexMagicDepth, fmt.Sprintf("trigonometric cascade `depth` (%d..%d)", media.MinTexMagicDepth, media.MaxTexMagicDepth))
-	fs.Float64Var(&distortion, "distortion", media.DefaultTexMagicDistortion, fmt.Sprintf("trigonometric cascade `distortion` (%g..%g)", media.MinTexMagicDistortion, media.MaxTexMagicDistortion))
-	fs.Float64Var(&zSlice, "z-slice", media.DefaultTexMagicZSlice, "phase `offset` along the Z slice")
-	fs.StringVar(&colorA, "color-a", media.DefaultTexMagicColorA, "low-value `#RRGGBB` hex tint for duotone mode")
-	fs.StringVar(&colorB, "color-b", media.DefaultTexMagicColorB, "high-value `#RRGGBB` hex tint for duotone mode")
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexMagicMode), "output `mode` ("+strings.Join(mediatexmagic.ListTexMagicModes(), ", ")+")")
+	fs.IntVar(&size, "size", mediatexmagic.DefaultTexMagicSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
+	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
+	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
+	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexMagicScale, fmt.Sprintf("integer periodic torus `frequency` (%d..%d)", mediatexmagic.MinTexMagicScale, mediatexmagic.MaxTexMagicScale))
+	fs.IntVar(&depth, "depth", mediatexmagic.DefaultTexMagicDepth, fmt.Sprintf("trigonometric cascade `depth` (%d..%d)", mediatexmagic.MinTexMagicDepth, mediatexmagic.MaxTexMagicDepth))
+	fs.Float64Var(&distortion, "distortion", mediatexmagic.DefaultTexMagicDistortion, fmt.Sprintf("trigonometric cascade `distortion` (%g..%g)", mediatexmagic.MinTexMagicDistortion, mediatexmagic.MaxTexMagicDistortion))
+	fs.Float64Var(&zSlice, "z-slice", mediatexmagic.DefaultTexMagicZSlice, "phase `offset` along the Z slice")
+	fs.StringVar(&colorA, "color-a", mediatexmagic.DefaultTexMagicColorA, "low-value `#RRGGBB` hex tint for duotone mode")
+	fs.StringVar(&colorB, "color-b", mediatexmagic.DefaultTexMagicColorB, "high-value `#RRGGBB` hex tint for duotone mode")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - v)")
 	fs.StringVar(&out, "o", "", "output Magic texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -59,7 +59,7 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texmagic requires -o <output.png>")
 		}
-		mode, err := media.ParseTexMagicMode(modeStr)
+		mode, err := mediatexmagic.ParseTexMagicMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -73,37 +73,37 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				heightSet = true
 			}
 		})
-		if err := tmagCheckIntRange("size", size, media.MinTexMagicDim, media.MaxTexMagicDim); err != nil {
+		if err := tmagCheckIntRange("size", size, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
 			return err
 		}
 		w := size
 		if widthSet {
-			if err := tmagCheckIntRange("width", width, media.MinTexMagicDim, media.MaxTexMagicDim); err != nil {
+			if err := tmagCheckIntRange("width", width, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
 				return err
 			}
 			w = width
 		}
 		h := size
 		if heightSet {
-			if err := tmagCheckIntRange("height", height, media.MinTexMagicDim, media.MaxTexMagicDim); err != nil {
+			if err := tmagCheckIntRange("height", height, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
 				return err
 			}
 			h = height
 		}
-		if err := tmagCheckIntRange("scale", scale, media.MinTexMagicScale, media.MaxTexMagicScale); err != nil {
+		if err := tmagCheckIntRange("scale", scale, mediatexmagic.MinTexMagicScale, mediatexmagic.MaxTexMagicScale); err != nil {
 			return err
 		}
-		if err := tmagCheckIntRange("depth", depth, media.MinTexMagicDepth, media.MaxTexMagicDepth); err != nil {
+		if err := tmagCheckIntRange("depth", depth, mediatexmagic.MinTexMagicDepth, mediatexmagic.MaxTexMagicDepth); err != nil {
 			return err
 		}
-		if err := tmagCheckFloatRange("distortion", distortion, media.MinTexMagicDistortion, media.MaxTexMagicDistortion); err != nil {
+		if err := tmagCheckFloatRange("distortion", distortion, mediatexmagic.MinTexMagicDistortion, mediatexmagic.MaxTexMagicDistortion); err != nil {
 			return err
 		}
 		if math.IsNaN(zSlice) || math.IsInf(zSlice, 0) {
 			return clikit.Usagef("-z-slice must be finite, got %v", zSlice)
 		}
 
-		opts := media.TexMagicOptions{
+		opts := mediatexmagic.TexMagicOptions{
 			Mode:       mode,
 			Width:      w,
 			Height:     h,
@@ -116,7 +116,7 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ColorB:     colorB,
 		}
 
-		report, err := media.GenerateTexMagicFile(out, opts)
+		report, err := mediatexmagic.GenerateTexMagicFile(out, opts)
 		if err != nil {
 			return err
 		}

@@ -12,8 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 func streamTestTexture(name string, size int, c color.RGBA) *scenemodel.Texture {
@@ -55,7 +54,9 @@ func streamTestLevel(t *testing.T) []PartitionChunk {
 	return chunks
 }
 
-func bc7(size int) int64 { return media.EstimateVRAMBytes(size, size, media.TextureFormatBC7, true) }
+func bc7(size int) int64 {
+	return mediatexpack.EstimateVRAMBytes(size, size, mediatexpack.TextureFormatBC7, true)
+}
 
 func TestStreamBudgetCountsSharedTexturesOnce(t *testing.T) {
 	chunks := streamTestLevel(t)
@@ -76,7 +77,7 @@ func TestStreamBudgetCountsSharedTexturesOnce(t *testing.T) {
 	if rep.UniqueTextures != 11 {
 		t.Fatalf("unique textures in level = %d, want 11", rep.UniqueTextures)
 	}
-	if rep.Format != media.TextureFormatBC7 || rep.Target != PerfTargetDesktop {
+	if rep.Format != mediatexpack.TextureFormatBC7 || rep.Target != PerfTargetDesktop {
 		t.Fatalf("format %s target %s, want bc7 on desktop", rep.Format, rep.Target)
 	}
 	for _, tex := range rep.WorstTextures {
@@ -195,7 +196,7 @@ func TestStreamBudgetWorstPositionAndBudgetFlags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StreamBudget: %v", err)
 	}
-	if tight.Passed || tight.Status != PerfStatusFail || tight.Format != media.TextureFormatASTC4 {
+	if tight.Passed || tight.Status != PerfStatusFail || tight.Format != mediatexpack.TextureFormatASTC4 {
 		t.Fatalf("tight budget: status %s passed %v format %s", tight.Status, tight.Passed, tight.Format)
 	}
 	var over []int

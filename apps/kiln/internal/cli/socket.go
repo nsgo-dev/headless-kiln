@@ -10,7 +10,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 var socketCommand = &command{
@@ -152,7 +152,7 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glb); err != nil {
+			if err := mediaexr.WriteFile(out, glb); err != nil {
 				return err
 			}
 			doc.Output = out
@@ -176,7 +176,7 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(manifest, mBytes); err != nil {
+			if err := mediaexr.WriteFile(manifest, mBytes); err != nil {
 				return err
 			}
 			doc.Manifest = manifest

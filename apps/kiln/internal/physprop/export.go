@@ -8,8 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 // Report is what Write found and wrote.
@@ -58,7 +57,7 @@ func Write(in, out string, opts Options) (Report, error) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(p, data); err != nil {
+		if err := mediaexr.WriteFile(p, data); err != nil {
 			return err
 		}
 		rep.Written = append(rep.Written, p)

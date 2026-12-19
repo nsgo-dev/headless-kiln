@@ -3,10 +3,9 @@ package spritephysics
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Defaults of Options.
@@ -119,7 +118,7 @@ func Trace(img image.Image, imageName string, frames []Frame, opts Options) (*Sh
 	if err := opts.Validate(); err != nil {
 		return nil, err
 	}
-	nrgba := media.ToNRGBA(img)
+	nrgba := mediasprite.ToNRGBA(img)
 	b := nrgba.Bounds()
 	sheet := &Sheet{Version: 1, Image: imageName, Width: b.Dx(), Height: b.Dy(), Threshold: opts.Threshold, Dilate: opts.Dilate, MinArea: opts.MinArea, Tolerance: opts.Tolerance, MaxVerts: opts.MaxVerts, PieceVerts: opts.PieceVerts}
 	for _, f := range frames {
@@ -210,7 +209,7 @@ func traceFrame(img *image.NRGBA, f Frame, opts Options) FrameShapes {
 }
 
 // AtlasFrames turns the frames media.SpriteAtlasFrames read into Frames, naming unnamed ones <stem>_<index>. pivot, a fraction of the untrimmed sprite from its top left with y down, overrides every frame's pivot when not nil; otherwise a frame takes the atlas's pivot, or its centre when the atlas gives none.
-func AtlasFrames(af []media.SpriteAtlasFrame, stem string, pivot *Vec) []Frame {
+func AtlasFrames(af []mediasprite.SpriteAtlasFrame, stem string, pivot *Vec) []Frame {
 	out := make([]Frame, len(af))
 	for i, a := range af {
 		f := Frame{Name: a.Name, Rect: a.Rect, OffsetX: a.OffsetX, OffsetY: a.OffsetY, SourceW: a.SourceW, SourceH: a.SourceH}
@@ -232,5 +231,5 @@ func AtlasFrames(af []media.SpriteAtlasFrame, stem string, pivot *Vec) []Frame {
 
 // WholeImage is the one frame of a w x h sprite without an atlas, named name, with its pivot as AtlasFrames sets it.
 func WholeImage(name string, w, h int, pivot *Vec) []Frame {
-	return AtlasFrames([]media.SpriteAtlasFrame{{Name: name, Rect: image.Rect(0, 0, w, h), SourceW: w, SourceH: h}}, name, pivot)
+	return AtlasFrames([]mediasprite.SpriteAtlasFrame{{Name: name, Rect: image.Rect(0, 0, w, h), SourceW: w, SourceH: h}}, name, pivot)
 }

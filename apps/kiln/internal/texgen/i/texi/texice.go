@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexiceCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexiceCommand = &clikit.Command{
 
 type ticeResult struct {
 	clikit.Result
-	media.TexIceReport
+	mediatexmagic.TexIceReport
 }
 
 func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexIceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexIceDim, media.MaxTexIceDim))
-	fs.IntVar(&height, "height", media.DefaultTexIceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexIceDim, media.MaxTexIceDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexIceMode), "ice synthesis `mode` ("+strings.Join(media.ListTexIceModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexIceScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", media.MinTexIceScale, media.MaxTexIceScale))
-	fs.Float64Var(&cracks, "cracks", media.DefaultTexIceCracks, fmt.Sprintf("fracture and fissure `density` (%g..%g)", media.MinTexIceCracks, media.MaxTexIceCracks))
-	fs.Float64Var(&frost, "frost", media.DefaultTexIceFrost, fmt.Sprintf("surface frost and snow dusting `intensity` (%g..%g)", media.MinTexIceFrost, media.MaxTexIceFrost))
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexIceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexIceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexIceMode), "ice synthesis `mode` ("+strings.Join(mediatexmagic.ListTexIceModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexIceScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexmagic.MinTexIceScale, mediatexmagic.MaxTexIceScale))
+	fs.Float64Var(&cracks, "cracks", mediatexmagic.DefaultTexIceCracks, fmt.Sprintf("fracture and fissure `density` (%g..%g)", mediatexmagic.MinTexIceCracks, mediatexmagic.MaxTexIceCracks))
+	fs.Float64Var(&frost, "frost", mediatexmagic.DefaultTexIceFrost, fmt.Sprintf("surface frost and snow dusting `intensity` (%g..%g)", mediatexmagic.MinTexIceFrost, mediatexmagic.MaxTexIceFrost))
 	fs.StringVar(&depthColor, "depth-color", "", "deep ice or water `#RRGGBB` hex color override (defaults to mode palette)")
 	fs.StringVar(&surfaceColor, "surface-color", "", "bright frost or fracture `#RRGGBB` hex color override (defaults to mode palette)")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/roughness map instead of albedo RGB")
-	fs.Int64Var(&seed, "seed", media.DefaultTexIceSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexIceSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output ice texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,27 +58,27 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texice requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexIceMode(modeStr)
+		mode, err := mediatexmagic.ParseTexIceMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := ticeCheckIntRange("width", width, media.MinTexIceDim, media.MaxTexIceDim); err != nil {
+		if err := ticeCheckIntRange("width", width, mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim); err != nil {
 			return err
 		}
-		if err := ticeCheckIntRange("height", height, media.MinTexIceDim, media.MaxTexIceDim); err != nil {
+		if err := ticeCheckIntRange("height", height, mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim); err != nil {
 			return err
 		}
-		if err := ticeCheckIntRange("scale", scale, media.MinTexIceScale, media.MaxTexIceScale); err != nil {
+		if err := ticeCheckIntRange("scale", scale, mediatexmagic.MinTexIceScale, mediatexmagic.MaxTexIceScale); err != nil {
 			return err
 		}
-		if err := ticeCheckFloatRange("cracks", cracks, media.MinTexIceCracks, media.MaxTexIceCracks); err != nil {
+		if err := ticeCheckFloatRange("cracks", cracks, mediatexmagic.MinTexIceCracks, mediatexmagic.MaxTexIceCracks); err != nil {
 			return err
 		}
-		if err := ticeCheckFloatRange("frost", frost, media.MinTexIceFrost, media.MaxTexIceFrost); err != nil {
+		if err := ticeCheckFloatRange("frost", frost, mediatexmagic.MinTexIceFrost, mediatexmagic.MaxTexIceFrost); err != nil {
 			return err
 		}
 
-		opts := media.TexIceOptions{
+		opts := mediatexmagic.TexIceOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -93,7 +93,7 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexIceFile(out, opts)
+		report, err := mediatexmagic.GenerateTexIceFile(out, opts)
 		if err != nil {
 			return err
 		}

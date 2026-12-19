@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 )
 
@@ -86,7 +86,7 @@ func TestTexmotionvecStillAndLoop(t *testing.T) {
 		draw.Draw(still, image.Rect(i%3*32, i/3*32, i%3*32+32, i/3*32+32), frame, image.Point{}, draw.Src)
 	}
 	sheet := filepath.Join(dir, "still.png")
-	if err := media.WritePNG(sheet, still); err != nil {
+	if err := mediaexr.WritePNG(sheet, still); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "still_motion.png")
@@ -107,7 +107,7 @@ func TestTexmotionvecStillAndLoop(t *testing.T) {
 		draw.Draw(moving, image.Rect(i*32+3*i, 0, i*32+32, 32), frame, image.Point{}, draw.Src)
 	}
 	sheet = filepath.Join(dir, "moving.png")
-	if err := media.WritePNG(sheet, moving); err != nil {
+	if err := mediaexr.WritePNG(sheet, moving); err != nil {
 		t.Fatal(err)
 	}
 	out = filepath.Join(dir, "moving_motion.png")
@@ -126,7 +126,7 @@ func TestTexmotionvecStillAndLoop(t *testing.T) {
 func TestTexmotionvecUsage(t *testing.T) {
 	dir := t.TempDir()
 	sheet := filepath.Join(dir, "s.png")
-	if err := media.WritePNG(sheet, image.NewRGBA(image.Rect(0, 0, 30, 20))); err != nil {
+	if err := mediaexr.WritePNG(sheet, image.NewRGBA(image.Rect(0, 0, 30, 20))); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "m.png")

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexmagic"
 )
 
 var TexhistCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexhistCommand = &clikit.Command{
 
 type thstResult struct {
 	clikit.Result
-	media.TexHistReport
+	mediatexmagic.TexHistReport
 }
 
 func thstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,7 +33,7 @@ func thstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&mapTypeStr, "type", media.TexHistMapAlbedo, "PBR texture map `type` (albedo, roughness, metallic, ao or generic)")
+	fs.StringVar(&mapTypeStr, "type", mediatexmagic.TexHistMapAlbedo, "PBR texture map `type` (albedo, roughness, metallic, ao or generic)")
 	fs.IntVar(&pbrMin, "pbr-min", 30, "minimum dielectric albedo sRGB `value` (0..254)")
 	fs.IntVar(&pbrMax, "pbr-max", 240, "maximum dielectric albedo sRGB `value` (1..255)")
 	fs.BoolVar(&fixPBR, "fix-pbr", false, "clamp out-of-range albedo RGB into [pbr-min, pbr-max] when writing -o")
@@ -47,7 +47,7 @@ func thstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return clikit.Usagef("texhist takes one image <input-image>, got %d arguments", len(args))
 		}
-		mapType, err := media.ParseTexHistMapType(mapTypeStr)
+		mapType, err := mediatexmagic.ParseTexHistMapType(mapTypeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
@@ -64,7 +64,7 @@ func thstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-auto-levels and -equalize are mutually exclusive")
 		}
 
-		opts := media.DefaultTexHistOptions()
+		opts := mediatexmagic.DefaultTexHistOptions()
 		opts.MapType = mapType
 		opts.PBRMinSRGB = pbrMin
 		opts.PBRMaxSRGB = pbrMax
@@ -72,7 +72,7 @@ func thstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.AutoLevels = autoLevels
 		opts.Equalize = equalize
 
-		report, err := media.AnalyzeTextureHistogramFile(args[0], strings.TrimSpace(out), opts)
+		report, err := mediatexmagic.AnalyzeTextureHistogramFile(args[0], strings.TrimSpace(out), opts)
 		if err != nil {
 			return err
 		}

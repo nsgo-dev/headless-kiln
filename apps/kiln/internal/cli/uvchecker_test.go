@@ -3,14 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func decodeUVCheckerPNG(t *testing.T, path string) image.Image {
@@ -30,7 +29,7 @@ func decodeUVCheckerPNG(t *testing.T, path string) image.Image {
 func TestUVCheckerCLIAllTypesAndJSON(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, typ := range media.UVCheckerTypes() {
+	for _, typ := range mediacore.UVCheckerTypes() {
 		out := filepath.Join(dir, typ+".png")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{

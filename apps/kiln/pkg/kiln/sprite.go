@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -178,7 +178,7 @@ func BakeSprite(opts SpriteOptions) (*SpriteResult, []Diagnostic, error) {
 			pa.Filter = "area"
 		}
 		if p.PaletteFile != "" {
-			pal, err := media.ReadPalette(p.PaletteFile)
+			pal, err := mediacore.ReadPalette(p.PaletteFile)
 			if err != nil {
 				return nil, nil, err
 			}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexcurvatureCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexcurvatureCommand = &clikit.Command{
 
 type tcrvMapResult struct {
 	clikit.Result
-	media.TexCurvatureReport
+	mediasprite.TexCurvatureReport
 }
 
 func tcrvMapDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexCurvatureOptions()
+	defaults := mediasprite.DefaultTexCurvatureOptions()
 	var (
 		inPath     string
 		outPath    string
@@ -41,7 +41,7 @@ func tcrvMapDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "out", "", "output 8-bit grayscale RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", defaults.Mode, "curvature output `mode`: both (0.5 flat), convex (edge wear), or concave (cavity)")
 	fs.Float64Var(&strength, "strength", defaults.Strength, "curvature contrast `strength` multiplier (>0)")
-	fs.IntVar(&radius, "radius", defaults.Radius, fmt.Sprintf("sample step `radius` in pixels (%d..%d)", media.TexCurvatureMinRadius, media.TexCurvatureMaxRadius))
+	fs.IntVar(&radius, "radius", defaults.Radius, fmt.Sprintf("sample step `radius` in pixels (%d..%d)", mediasprite.TexCurvatureMinRadius, mediasprite.TexCurvatureMaxRadius))
 	fs.BoolVar(&multiScale, "multi-scale", defaults.MultiScale, "combine dyadic sample scales (1, 2, 4, ...) up to -radius")
 	fs.BoolVar(&flipY, "flip-y", defaults.FlipY, "flip normal map green channel for DirectX (-Y) normal maps")
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "enable seamless toroidal border sampling")
@@ -62,23 +62,23 @@ func tcrvMapDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		normMode := strings.ToLower(strings.TrimSpace(mode))
 		switch normMode {
-		case media.TexCurvatureModeBoth, media.TexCurvatureModeConvex, media.TexCurvatureModeConcave:
+		case mediasprite.TexCurvatureModeBoth, mediasprite.TexCurvatureModeConvex, mediasprite.TexCurvatureModeConcave:
 		default:
 			return clikit.Usagef("-mode must be %q, %q, or %q, got %q",
-				media.TexCurvatureModeBoth, media.TexCurvatureModeConvex, media.TexCurvatureModeConcave, mode)
+				mediasprite.TexCurvatureModeBoth, mediasprite.TexCurvatureModeConvex, mediasprite.TexCurvatureModeConcave, mode)
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 {
 			return clikit.Usagef("-strength must be greater than 0, got %v", strength)
 		}
-		if radius < media.TexCurvatureMinRadius || radius > media.TexCurvatureMaxRadius {
+		if radius < mediasprite.TexCurvatureMinRadius || radius > mediasprite.TexCurvatureMaxRadius {
 			return clikit.Usagef("-radius must be between %d and %d, got %d",
-				media.TexCurvatureMinRadius, media.TexCurvatureMaxRadius, radius)
+				mediasprite.TexCurvatureMinRadius, mediasprite.TexCurvatureMaxRadius, radius)
 		}
 		if math.IsNaN(blur) || math.IsInf(blur, 0) || blur < 0 {
 			return clikit.Usagef("-blur must be >= 0, got %v", blur)
 		}
 
-		opts := media.TexCurvatureOptions{
+		opts := mediasprite.TexCurvatureOptions{
 			Mode:       normMode,
 			Strength:   strength,
 			Radius:     radius,
@@ -89,7 +89,7 @@ func tcrvMapDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Invert:     invert,
 		}
 
-		report, err := media.TexCurvatureFile(inPath, outPath, opts)
+		report, err := mediasprite.TexCurvatureFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

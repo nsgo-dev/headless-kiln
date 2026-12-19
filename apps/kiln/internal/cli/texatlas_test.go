@@ -3,14 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"image"
 	"image/color"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func writeTestSpritePNG(t *testing.T, path string, w, h, padL, padT, innerW, innerH int, col color.NRGBA) {
@@ -21,7 +20,7 @@ func writeTestSpritePNG(t *testing.T, path string, w, h, padL, padT, innerW, inn
 			img.SetNRGBA(x, y, col)
 		}
 	}
-	if err := media.WritePNG(path, img); err != nil {
+	if err := mediaexr.WritePNG(path, img); err != nil {
 		t.Fatalf("write test sprite %s: %v", path, err)
 	}
 }

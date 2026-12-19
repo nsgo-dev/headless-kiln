@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexstripesCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexstripesCommand = &clikit.Command{
 
 type tstrResult struct {
 	clikit.Result
-	media.TexStripesReport
+	mediatexthatch.TexStripesReport
 }
 
 func tstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,17 +38,17 @@ func tstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexStripesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexStripesDim, media.MaxTexStripesDim))
-	fs.IntVar(&height, "height", media.DefaultTexStripesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexStripesDim, media.MaxTexStripesDim))
-	fs.StringVar(&patternStr, "pattern", string(media.DefaultTexStripesPattern), "stripe `pattern` ("+strings.Join(media.ListTexStripesPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexStripesPreset), "color palette `preset` ("+strings.Join(media.ListTexStripesPresets(), ", ")+")")
-	fs.IntVar(&repeat, "repeat", media.DefaultTexStripesRepeat, fmt.Sprintf("integer tile `repeat` count for seamless tiling (%d..%d)", media.MinTexStripesRepeat, media.MaxTexStripesRepeat))
-	fs.Float64Var(&duty, "duty", media.DefaultTexStripesDuty, fmt.Sprintf("primary stripe width `fraction` (%g..%g)", media.MinTexStripesDuty, media.MaxTexStripesDuty))
-	fs.Float64Var(&wear, "wear", media.DefaultTexStripesWear, fmt.Sprintf("painted-wear chipping and tire-scuff grime `amount` (%g..%g)", media.MinTexStripesWear, media.MaxTexStripesWear))
+	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStripesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim))
+	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStripesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim))
+	fs.StringVar(&patternStr, "pattern", string(mediatexthatch.DefaultTexStripesPattern), "stripe `pattern` ("+strings.Join(mediatexthatch.ListTexStripesPatterns(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStripesPreset), "color palette `preset` ("+strings.Join(mediatexthatch.ListTexStripesPresets(), ", ")+")")
+	fs.IntVar(&repeat, "repeat", mediatexthatch.DefaultTexStripesRepeat, fmt.Sprintf("integer tile `repeat` count for seamless tiling (%d..%d)", mediatexthatch.MinTexStripesRepeat, mediatexthatch.MaxTexStripesRepeat))
+	fs.Float64Var(&duty, "duty", mediatexthatch.DefaultTexStripesDuty, fmt.Sprintf("primary stripe width `fraction` (%g..%g)", mediatexthatch.MinTexStripesDuty, mediatexthatch.MaxTexStripesDuty))
+	fs.Float64Var(&wear, "wear", mediatexthatch.DefaultTexStripesWear, fmt.Sprintf("painted-wear chipping and tire-scuff grime `amount` (%g..%g)", mediatexthatch.MinTexStripesWear, mediatexthatch.MaxTexStripesWear))
 	fs.StringVar(&colorA, "color-a", "", "primary stripe `#RRGGBB` or `#RRGGBBAA` hex color override")
 	fs.StringVar(&colorB, "color-b", "", "background stripe `#RRGGBB` or `#RRGGBBAA` hex color override (ignored with -transparent)")
 	fs.BoolVar(&transparent, "transparent", false, "make the background transparent alpha for trim-sheet and road-decal overlays")
-	fs.Int64Var(&seed, "seed", media.DefaultTexStripesSeed, "deterministic `seed` for -wear distress noise")
+	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexStripesSeed, "deterministic `seed` for -wear distress noise")
 	fs.StringVar(&out, "o", "", "output stripe texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,31 +60,31 @@ func tstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texstripes requires -o <output.png>")
 		}
 
-		pattern, err := media.ParseTexStripesPattern(patternStr)
+		pattern, err := mediatexthatch.ParseTexStripesPattern(patternStr)
 		if err != nil {
 			return clikit.Usagef("-pattern: %v", err)
 		}
-		preset, err := media.ParseTexStripesPreset(presetStr)
+		preset, err := mediatexthatch.ParseTexStripesPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tstrCheckIntRange("width", width, media.MinTexStripesDim, media.MaxTexStripesDim); err != nil {
+		if err := tstrCheckIntRange("width", width, mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim); err != nil {
 			return err
 		}
-		if err := tstrCheckIntRange("height", height, media.MinTexStripesDim, media.MaxTexStripesDim); err != nil {
+		if err := tstrCheckIntRange("height", height, mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim); err != nil {
 			return err
 		}
-		if err := tstrCheckIntRange("repeat", repeat, media.MinTexStripesRepeat, media.MaxTexStripesRepeat); err != nil {
+		if err := tstrCheckIntRange("repeat", repeat, mediatexthatch.MinTexStripesRepeat, mediatexthatch.MaxTexStripesRepeat); err != nil {
 			return err
 		}
-		if err := tstrCheckFloatRange("duty", duty, media.MinTexStripesDuty, media.MaxTexStripesDuty); err != nil {
+		if err := tstrCheckFloatRange("duty", duty, mediatexthatch.MinTexStripesDuty, mediatexthatch.MaxTexStripesDuty); err != nil {
 			return err
 		}
-		if err := tstrCheckFloatRange("wear", wear, media.MinTexStripesWear, media.MaxTexStripesWear); err != nil {
+		if err := tstrCheckFloatRange("wear", wear, mediatexthatch.MinTexStripesWear, mediatexthatch.MaxTexStripesWear); err != nil {
 			return err
 		}
 
-		opts := media.TexStripesOptions{
+		opts := mediatexthatch.TexStripesOptions{
 			Width:       width,
 			Height:      height,
 			Pattern:     pattern,
@@ -98,7 +98,7 @@ func tstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexStripesFile(out, opts)
+		report, err := mediatexthatch.GenerateTexStripesFile(out, opts)
 		if err != nil {
 			return err
 		}

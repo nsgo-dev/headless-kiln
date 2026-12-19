@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/aseprite"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 const asepriteFixture = "../aseprite/testdata/rgba.aseprite"
@@ -53,7 +53,7 @@ func TestAsepriteImport(t *testing.T) {
 	if p := at.Frames["rgba_0001"].Points["hit"]; p.X != 2 || p.Y != 3 {
 		t.Errorf("slice pivot point %+v", at.Frames["rgba_0001"].Points)
 	}
-	if rects, err := media.SpriteFrameRects(data, at.PageWidth, at.PageHeight); err != nil || len(rects) != 2 {
+	if rects, err := mediasprite.SpriteFrameRects(data, at.PageWidth, at.PageHeight); err != nil || len(rects) != 2 {
 		t.Errorf("SpriteFrameRects %v (%v)", rects, err)
 	}
 	if code, stdout, stderr := runCapture(t, "texspritelight", "-in", sheetPath, "-atlas", atlasPath, "-out-dir", filepath.Join(dir, "lit")); code != ExitOK {

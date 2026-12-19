@@ -15,8 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 
 // TestOrderedJobs commits every job once and in order whatever order the workers finish in, and stops committing after a commit returns false, with no job after it committed and none started once the stop is seen.
@@ -150,14 +149,14 @@ func TestFramesLODHysteresisSameFrames(t *testing.T) {
 	if in.sc.Built.LODHysteresis != 0.5 || !historyFree(in.sc.Built) {
 		t.Fatalf("LOD hysteresis %v, history free %v; want 0.5 and true", in.sc.Built.LODHysteresis, historyFree(in.sc.Built))
 	}
-	frames := func(extra ...string) (string, media.Manifest) {
+	frames := func(extra ...string) (string, mediacore.Manifest) {
 		t.Helper()
 		dir := filepath.Join(t.TempDir(), "out")
 		args := append([]string{"frames", scenePath, "-anim", cutPath, "-fps", "1", "-size", "32x32", "-o", dir}, extra...)
 		if code, _, stderr := runCapture(t, args...); code != ExitOK {
 			t.Fatalf("kiln %v: exit %d, stderr %s", args, code, stderr)
 		}
-		m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+		m, err := mediacore.ReadManifest(filepath.Join(dir, mediacore.ManifestName))
 		if err != nil {
 			t.Fatal(err)
 		}

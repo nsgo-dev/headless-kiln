@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgravelCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgravelCommand = &clikit.Command{
 
 type tgrvResult struct {
 	clikit.Result
-	media.TexGravelReport
+	mediatexheight2normal.TexGravelReport
 }
 
 func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,16 +44,16 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale stone-vs-soil mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexGravelWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexGravelDim, media.MaxTexGravelDim))
-	fs.IntVar(&height, "height", media.DefaultTexGravelHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexGravelDim, media.MaxTexGravelDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexGravelStyle), "gravel surface `style` ("+strings.Join(media.ListTexGravelStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexGravelMode), "primary output `mode` ("+strings.Join(media.ListTexGravelModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexGravelScale, fmt.Sprintf("primary stone grid `density` across tile (%d..%d)", media.MinTexGravelScale, media.MaxTexGravelScale))
-	fs.Float64Var(&wet, "wet", media.DefaultTexGravelWet, fmt.Sprintf("surface `wetness` darkening albedo and lowering roughness (%g..%g)", media.MinTexGravelWet, media.MaxTexGravelWet))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGravelWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGravelHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim))
+	fs.StringVar(&styleStr, "style", string(mediatexheight2normal.DefaultTexGravelStyle), "gravel surface `style` ("+strings.Join(mediatexheight2normal.ListTexGravelStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGravelMode), "primary output `mode` ("+strings.Join(mediatexheight2normal.ListTexGravelModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGravelScale, fmt.Sprintf("primary stone grid `density` across tile (%d..%d)", mediatexheight2normal.MinTexGravelScale, mediatexheight2normal.MaxTexGravelScale))
+	fs.Float64Var(&wet, "wet", mediatexheight2normal.DefaultTexGravelWet, fmt.Sprintf("surface `wetness` darkening albedo and lowering roughness (%g..%g)", mediatexheight2normal.MinTexGravelWet, mediatexheight2normal.MaxTexGravelWet))
 	fs.StringVar(&color1, "color1", "", "primary stone `#RRGGBB` hex color (defaults to style palette)")
 	fs.StringVar(&color2, "color2", "", "secondary stone `#RRGGBB` hex color (defaults to style palette)")
 	fs.StringVar(&soilColor, "soil-color", "", "substrate soil or sand `#RRGGBB` hex color (defaults to style palette)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexGravelSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGravelSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -64,28 +64,28 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgravel requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexGravelStyle(styleStr)
+		style, err := mediatexheight2normal.ParseTexGravelStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexGravelMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexGravelMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tgrvCheckIntRange("width", width, media.MinTexGravelDim, media.MaxTexGravelDim); err != nil {
+		if err := tgrvCheckIntRange("width", width, mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim); err != nil {
 			return err
 		}
-		if err := tgrvCheckIntRange("height", height, media.MinTexGravelDim, media.MaxTexGravelDim); err != nil {
+		if err := tgrvCheckIntRange("height", height, mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim); err != nil {
 			return err
 		}
-		if err := tgrvCheckIntRange("scale", scale, media.MinTexGravelScale, media.MaxTexGravelScale); err != nil {
+		if err := tgrvCheckIntRange("scale", scale, mediatexheight2normal.MinTexGravelScale, mediatexheight2normal.MaxTexGravelScale); err != nil {
 			return err
 		}
-		if err := tgrvCheckFloatRange("wet", wet, media.MinTexGravelWet, media.MaxTexGravelWet); err != nil {
+		if err := tgrvCheckFloatRange("wet", wet, mediatexheight2normal.MinTexGravelWet, mediatexheight2normal.MaxTexGravelWet); err != nil {
 			return err
 		}
 
-		opts := media.TexGravelOptions{
+		opts := mediatexheight2normal.TexGravelOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -101,7 +101,7 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexGravelFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGravelFile(out, opts)
 		if err != nil {
 			return err
 		}

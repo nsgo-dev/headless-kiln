@@ -3,12 +3,11 @@ package scene
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"math"
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestBuildTrackAllLayouts(t *testing.T) {
@@ -333,7 +332,7 @@ func TestBuildTrackGLBRoundTripAndDeterminism(t *testing.T) {
 
 	// Write GLB and reload it to verify glTF round-trip integrity.
 	outPath := filepath.Join(t.TempDir(), "kart.glb")
-	if err := media.WriteFile(outPath, glb1); err != nil {
+	if err := mediaexr.WriteFile(outPath, glb1); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 	reloaded, err := LoadDeformMesh(outPath)

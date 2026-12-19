@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/acoustics"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -121,7 +121,7 @@ func defineAcoustics(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		write := func(name string, data []byte) error {
 			p := filepath.Join(outDir, name)
-			if err := media.WriteFile(p, data); err != nil {
+			if err := mediaexr.WriteFile(p, data); err != nil {
 				return err
 			}
 			rep.Files = append(rep.Files, p)

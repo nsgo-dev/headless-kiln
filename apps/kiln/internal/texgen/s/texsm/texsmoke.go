@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
 )
 
 var TexsmokeCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexsmokeCommand = &clikit.Command{
 
 type tsmkResult struct {
 	clikit.Result
-	media.TexSmokeReport
+	mediatexspecaa.TexSmokeReport
 }
 
 func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexSmokeWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", media.MinTexSmokeDim, media.MaxTexSmokeDim))
-	fs.IntVar(&height, "height", media.DefaultTexSmokeHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", media.MinTexSmokeDim, media.MaxTexSmokeDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSmokeMode), "volumetric smoke `mode` ("+strings.Join(media.ListTexSmokeModes(), ", ")+")")
-	fs.Float64Var(&density, "density", media.DefaultTexSmokeDensity, fmt.Sprintf("peak smoke opacity `density` (%g..%g)", media.MinTexSmokeDensity, media.MaxTexSmokeDensity))
-	fs.Float64Var(&turbulence, "turbulence", media.DefaultTexSmokeTurbulence, fmt.Sprintf("curl/fBm billow `turbulence` distortion (%g..%g)", media.MinTexSmokeTurbulence, media.MaxTexSmokeTurbulence))
-	fs.Float64Var(&softness, "softness", media.DefaultTexSmokeSoftness, fmt.Sprintf("outer edge feather `softness` (%g..%g)", media.MinTexSmokeSoftness, media.MaxTexSmokeSoftness))
-	fs.Float64Var(&phase, "phase", media.DefaultTexSmokePhase, "periodic swirling turbulence `phase` in [0, 1) (0.0 and 1.0 match bit-for-bit)")
-	fs.StringVar(&lightColor, "light", media.DefaultTexSmokeLightColor, "lit highlight smoke tint `#RRGGBB` hex color")
-	fs.StringVar(&shadowColor, "shadow", media.DefaultTexSmokeShadowColor, "shadowed underside smoke tint `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexSmokeSeed, "deterministic RNG `seed`")
+	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSmokeWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim))
+	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSmokeHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSmokeMode), "volumetric smoke `mode` ("+strings.Join(mediatexspecaa.ListTexSmokeModes(), ", ")+")")
+	fs.Float64Var(&density, "density", mediatexspecaa.DefaultTexSmokeDensity, fmt.Sprintf("peak smoke opacity `density` (%g..%g)", mediatexspecaa.MinTexSmokeDensity, mediatexspecaa.MaxTexSmokeDensity))
+	fs.Float64Var(&turbulence, "turbulence", mediatexspecaa.DefaultTexSmokeTurbulence, fmt.Sprintf("curl/fBm billow `turbulence` distortion (%g..%g)", mediatexspecaa.MinTexSmokeTurbulence, mediatexspecaa.MaxTexSmokeTurbulence))
+	fs.Float64Var(&softness, "softness", mediatexspecaa.DefaultTexSmokeSoftness, fmt.Sprintf("outer edge feather `softness` (%g..%g)", mediatexspecaa.MinTexSmokeSoftness, mediatexspecaa.MaxTexSmokeSoftness))
+	fs.Float64Var(&phase, "phase", mediatexspecaa.DefaultTexSmokePhase, "periodic swirling turbulence `phase` in [0, 1) (0.0 and 1.0 match bit-for-bit)")
+	fs.StringVar(&lightColor, "light", mediatexspecaa.DefaultTexSmokeLightColor, "lit highlight smoke tint `#RRGGBB` hex color")
+	fs.StringVar(&shadowColor, "shadow", mediatexspecaa.DefaultTexSmokeShadowColor, "shadowed underside smoke tint `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSmokeSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output volumetric smoke sprite PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,30 +58,30 @@ func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texsmoke requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexSmokeMode(modeStr)
+		mode, err := mediatexspecaa.ParseTexSmokeMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tsmkCheckIntRange("width", width, media.MinTexSmokeDim, media.MaxTexSmokeDim); err != nil {
+		if err := tsmkCheckIntRange("width", width, mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim); err != nil {
 			return err
 		}
-		if err := tsmkCheckIntRange("height", height, media.MinTexSmokeDim, media.MaxTexSmokeDim); err != nil {
+		if err := tsmkCheckIntRange("height", height, mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim); err != nil {
 			return err
 		}
-		if err := tsmkCheckFloatRange("density", density, media.MinTexSmokeDensity, media.MaxTexSmokeDensity); err != nil {
+		if err := tsmkCheckFloatRange("density", density, mediatexspecaa.MinTexSmokeDensity, mediatexspecaa.MaxTexSmokeDensity); err != nil {
 			return err
 		}
-		if err := tsmkCheckFloatRange("turbulence", turbulence, media.MinTexSmokeTurbulence, media.MaxTexSmokeTurbulence); err != nil {
+		if err := tsmkCheckFloatRange("turbulence", turbulence, mediatexspecaa.MinTexSmokeTurbulence, mediatexspecaa.MaxTexSmokeTurbulence); err != nil {
 			return err
 		}
-		if err := tsmkCheckFloatRange("softness", softness, media.MinTexSmokeSoftness, media.MaxTexSmokeSoftness); err != nil {
+		if err := tsmkCheckFloatRange("softness", softness, mediatexspecaa.MinTexSmokeSoftness, mediatexspecaa.MaxTexSmokeSoftness); err != nil {
 			return err
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
 
-		opts := media.TexSmokeOptions{
+		opts := mediatexspecaa.TexSmokeOptions{
 			Width:       width,
 			Height:      height,
 			Mode:        mode,
@@ -94,7 +94,7 @@ func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		report, err := media.GenerateTexSmokeFile(out, opts)
+		report, err := mediatexspecaa.GenerateTexSmokeFile(out, opts)
 		if err != nil {
 			return err
 		}

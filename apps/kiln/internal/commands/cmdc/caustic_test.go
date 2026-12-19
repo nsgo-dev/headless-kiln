@@ -3,12 +3,11 @@ package cmdc
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestCausticCommandDefaultAndJSON(t *testing.T) {
@@ -37,7 +36,7 @@ func TestCausticCommandDefaultAndJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "caustic" {
 		t.Fatalf("unexpected envelope: %+v", doc)
 	}
-	if doc.Style != media.CausticStylePool || doc.Cols != 4 || doc.Rows != 4 || doc.Frames != 16 || doc.FrameSize != 32 || doc.FPS != 30 {
+	if doc.Style != mediatrimsheet.CausticStylePool || doc.Cols != 4 || doc.Rows != 4 || doc.Frames != 16 || doc.FrameSize != 32 || doc.FPS != 30 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if !doc.Tileable || !doc.Loopable || doc.ChromaticDispersion != 0.3 {
@@ -74,7 +73,7 @@ func TestCausticCommandDefaultAndJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read caustics.json: %v", err)
 	}
-	var manifest media.CausticManifest
+	var manifest mediatrimsheet.CausticManifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatalf("unmarshal caustics.json: %v", err)
 	}
@@ -85,7 +84,7 @@ func TestCausticCommandDefaultAndJSON(t *testing.T) {
 }
 
 func TestCausticCommandWithHeightAndStyles(t *testing.T) {
-	for _, style := range media.CausticStyles() {
+	for _, style := range mediatrimsheet.CausticStyles() {
 		outDir := filepath.Join(t.TempDir(), style)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -118,7 +117,7 @@ func TestCausticCommandWithHeightAndStyles(t *testing.T) {
 		if err != nil {
 			t.Fatalf("style %s: read caustics.json: %v", style, err)
 		}
-		var manifest media.CausticManifest
+		var manifest mediatrimsheet.CausticManifest
 		if err := json.Unmarshal(raw, &manifest); err != nil {
 			t.Fatalf("style %s: unmarshal caustics.json: %v", style, err)
 		}

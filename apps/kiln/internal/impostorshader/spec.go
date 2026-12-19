@@ -4,9 +4,8 @@
 package impostorshader
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Frame is one atlas frame a view blends: its column and row in the octahedral grid and its barycentric weight.
@@ -20,7 +19,7 @@ const minFacing = 0.1
 
 // Blend returns the three frames of a grid x grid octahedral atlas (hemisphere or full sphere, as baked) that the unit view direction view, pointing from the impostor's center toward the viewer in Kiln's Y-up bake space, blends, with barycentric weights summing to 1. The grid cell under the view's octahedral coordinates is split along its anti-diagonal and the triangle holding the view gives the frames.
 func Blend(view [3]float64, grid int, hemi bool) [3]Frame {
-	u, v := media.OctahedralEncode(view, hemi)
+	u, v := mediatexdelight.OctahedralEncode(view, hemi)
 	n := float64(grid - 1)
 	gx := clamp(u*n, 0, n)
 	gy := clamp(v*n, 0, n)
@@ -37,7 +36,7 @@ func Blend(view [3]float64, grid int, hemi bool) [3]Frame {
 // FrameDirection returns the unit direction from the impostor's center toward the camera that baked frame (col, row).
 func FrameDirection(col, row, grid int, hemi bool) [3]float64 {
 	n := float64(grid - 1)
-	return media.OctahedralDecode(float64(col)/n, float64(row)/n, hemi)
+	return mediatexdelight.OctahedralDecode(float64(col)/n, float64(row)/n, hemi)
 }
 
 // FrameBasis returns the right and up axes of the orthographic camera that baked the frame looking along -dir, as the baker's look-at builds them: world up is +Y, or -Z/+Z within 0.995 of the poles.

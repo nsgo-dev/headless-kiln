@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexsandstoneCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexsandstoneCommand = &clikit.Command{
 
 type tsndsResult struct {
 	clikit.Result
-	media.TexSandstoneReport
+	mediatexsandstone.TexSandstoneReport
 }
 
 func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,15 +39,15 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexSandstoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexSandstoneDim, media.MaxTexSandstoneDim))
-	fs.IntVar(&height, "height", media.DefaultTexSandstoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexSandstoneDim, media.MaxTexSandstoneDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexSandstoneStyle), "sandstone geological `style` ("+strings.Join(media.ListTexSandstoneStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSandstoneMode), "primary output PBR channel `mode` ("+strings.Join(media.ListTexSandstoneModes(), ", ")+")")
-	fs.IntVar(&strata, "strata", media.DefaultTexSandstoneStrata, fmt.Sprintf("horizontal sedimentary layer frequency `count` (%d..%d)", media.MinTexSandstoneStrata, media.MaxTexSandstoneStrata))
-	fs.Float64Var(&erosion, "erosion", media.DefaultTexSandstoneErosion, fmt.Sprintf("wind-warp and vertical fracture `intensity` (%g..%g)", media.MinTexSandstoneErosion, media.MaxTexSandstoneErosion))
-	fs.StringVar(&color1, "color1", media.DefaultTexSandstoneColor1, "primary hex RGB mineral `color` (e.g. #c86d3b)")
-	fs.StringVar(&color2, "color2", media.DefaultTexSandstoneColor2, "secondary hex RGB mineral `color` (e.g. #e2b07a)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexSandstoneSeed, "deterministic integer `seed` for geological strata and crack variation")
+	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexSandstoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim))
+	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexSandstoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim))
+	fs.StringVar(&styleStr, "style", string(mediatexsandstone.DefaultTexSandstoneStyle), "sandstone geological `style` ("+strings.Join(mediatexsandstone.ListTexSandstoneStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexSandstoneMode), "primary output PBR channel `mode` ("+strings.Join(mediatexsandstone.ListTexSandstoneModes(), ", ")+")")
+	fs.IntVar(&strata, "strata", mediatexsandstone.DefaultTexSandstoneStrata, fmt.Sprintf("horizontal sedimentary layer frequency `count` (%d..%d)", mediatexsandstone.MinTexSandstoneStrata, mediatexsandstone.MaxTexSandstoneStrata))
+	fs.Float64Var(&erosion, "erosion", mediatexsandstone.DefaultTexSandstoneErosion, fmt.Sprintf("wind-warp and vertical fracture `intensity` (%g..%g)", mediatexsandstone.MinTexSandstoneErosion, mediatexsandstone.MaxTexSandstoneErosion))
+	fs.StringVar(&color1, "color1", mediatexsandstone.DefaultTexSandstoneColor1, "primary hex RGB mineral `color` (e.g. #c86d3b)")
+	fs.StringVar(&color2, "color2", mediatexsandstone.DefaultTexSandstoneColor2, "secondary hex RGB mineral `color` (e.g. #e2b07a)")
+	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexSandstoneSeed, "deterministic integer `seed` for geological strata and crack variation")
 	fs.StringVar(&out, "o", "", "output sandstone PNG `file` (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
@@ -62,24 +62,24 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texsandstone requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexSandstoneStyle(styleStr)
+		style, err := mediatexsandstone.ParseTexSandstoneStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexSandstoneMode(modeStr)
+		mode, err := mediatexsandstone.ParseTexSandstoneMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tsndsCheckIntRange("width", width, media.MinTexSandstoneDim, media.MaxTexSandstoneDim); err != nil {
+		if err := tsndsCheckIntRange("width", width, mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim); err != nil {
 			return err
 		}
-		if err := tsndsCheckIntRange("height", height, media.MinTexSandstoneDim, media.MaxTexSandstoneDim); err != nil {
+		if err := tsndsCheckIntRange("height", height, mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim); err != nil {
 			return err
 		}
-		if err := tsndsCheckIntRange("strata", strata, media.MinTexSandstoneStrata, media.MaxTexSandstoneStrata); err != nil {
+		if err := tsndsCheckIntRange("strata", strata, mediatexsandstone.MinTexSandstoneStrata, mediatexsandstone.MaxTexSandstoneStrata); err != nil {
 			return err
 		}
-		if err := tsndsCheckFloatRange("erosion", erosion, media.MinTexSandstoneErosion, media.MaxTexSandstoneErosion); err != nil {
+		if err := tsndsCheckFloatRange("erosion", erosion, mediatexsandstone.MinTexSandstoneErosion, mediatexsandstone.MaxTexSandstoneErosion); err != nil {
 			return err
 		}
 		if strings.TrimSpace(color1) == "" {
@@ -89,7 +89,7 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-color2 must be a hex RGB color like #e2b07a")
 		}
 
-		opts := media.TexSandstoneOptions{
+		opts := mediatexsandstone.TexSandstoneOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -104,7 +104,7 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexSandstoneFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexSandstoneFile(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "invalid color1") {
 				return clikit.Usagef("-color1: %v", err)

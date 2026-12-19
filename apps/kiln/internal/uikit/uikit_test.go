@@ -18,9 +18,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sprite"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/nsgo/core"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var update = flag.Bool("update", false, "rewrite the text goldens")
@@ -51,11 +50,11 @@ func TestStretchMatchesDrawnBox(t *testing.T) {
 					w, h := s.Width+37, s.Height+23
 					src := a.Sprites[s.Name]
 					bd := s.scaledBorder(a.Scale)
-					opts := media.DefaultTex9SliceOptions()
+					opts := mediatexpack.DefaultTex9SliceOptions()
 					opts.Width, opts.Height = w*a.Scale, h*a.Scale
 					opts.Left, opts.Top, opts.Right, opts.Bottom = bd[0], bd[1], bd[2], bd[3]
 					opts.LeftSet, opts.TopSet, opts.RightSet, opts.BottomSet = true, true, true, true
-					stretched, _, err := media.Tex9Slice(src, opts)
+					stretched, _, err := mediatexpack.Tex9Slice(src, opts)
 					if err != nil {
 						t.Fatal(err)
 					}

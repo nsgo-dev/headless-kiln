@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -177,7 +177,7 @@ func defineHideMask(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		if err := media.WriteFile(out, data); err != nil {
+		if err := mediaexr.WriteFile(out, data); err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
@@ -195,7 +195,7 @@ func defineHideMask(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(sidecar, append(buf, '\n')); err != nil {
+			if err := mediaexr.WriteFile(sidecar, append(buf, '\n')); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}

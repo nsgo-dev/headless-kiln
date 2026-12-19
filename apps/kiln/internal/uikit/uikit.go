@@ -5,11 +5,10 @@ package uikit
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
 	"image/color"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Options configure a kit.
@@ -46,7 +45,7 @@ type Sprite struct {
 type Atlas struct {
 	Scale  int
 	Image  *image.NRGBA
-	Frames map[string]media.SpriteRect // by sprite name, in pixels from the top left
+	Frames map[string]mediasprite.SpriteRect // by sprite name, in pixels from the top left
 	// Sprites are each sprite's own image at this scale, before packing.
 	Sprites map[string]*image.NRGBA
 }
@@ -134,14 +133,14 @@ func Generate(opts Options) (*Kit, error) {
 		if sc < 1 || sc > MaxScale {
 			return nil, fmt.Errorf("uikit: scale %d is not from 1 to %d", sc, MaxScale)
 		}
-		a := Atlas{Scale: sc, Sprites: map[string]*image.NRGBA{}, Frames: map[string]media.SpriteRect{}}
-		inputs := make([]media.SpriteAtlasInput, 0, len(k.Sprites))
+		a := Atlas{Scale: sc, Sprites: map[string]*image.NRGBA{}, Frames: map[string]mediasprite.SpriteRect{}}
+		inputs := make([]mediasprite.SpriteAtlasInput, 0, len(k.Sprites))
 		for _, s := range k.Sprites {
 			img := k.draws[s.Name].render(sc)
 			a.Sprites[s.Name] = img
-			inputs = append(inputs, media.SpriteAtlasInput{Name: s.Name, Image: img})
+			inputs = append(inputs, mediasprite.SpriteAtlasInput{Name: s.Name, Image: img})
 		}
-		packed, err := media.PackSpriteAtlas(inputs, media.SpriteAtlasOptions{MaxSize: media.MaxSpriteAtlasMaxSize, Pad: atlasPad, Extrude: atlasExtrude, Pow2: true})
+		packed, err := mediasprite.PackSpriteAtlas(inputs, mediasprite.SpriteAtlasOptions{MaxSize: mediasprite.MaxSpriteAtlasMaxSize, Pad: atlasPad, Extrude: atlasExtrude, Pow2: true})
 		if err != nil {
 			return nil, fmt.Errorf("uikit: pack the %dx atlas: %w", sc, err)
 		}

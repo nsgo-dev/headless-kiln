@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -187,7 +187,7 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, outBytes); err != nil {
+			if err := mediaexr.WriteFile(out, outBytes); err != nil {
 				return err
 			}
 			doc.File = out
@@ -283,14 +283,14 @@ func bakeMorphWrinkles(b *scenemodel.Built, file string, opts scene.WrinkleOptio
 	}
 	for i, img := range wm.Masks {
 		p := fmt.Sprintf("%s_mask%d.png", base, i)
-		if err := media.WritePNG(p, img); err != nil {
+		if err := mediaexr.WritePNG(p, img); err != nil {
 			return nil, err
 		}
 		res.Masks = append(res.Masks, p)
 	}
 	if wm.Normal != nil {
 		res.Normal = base + "_normal.png"
-		if err := media.WritePNG(res.Normal, wm.Normal); err != nil {
+		if err := mediaexr.WritePNG(res.Normal, wm.Normal); err != nil {
 			return nil, err
 		}
 	}

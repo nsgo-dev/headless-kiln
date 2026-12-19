@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -110,7 +110,7 @@ func TestBillboardOctahedralHemiAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read impostor.json: %v", err)
 	}
-	var manifest media.ImpostorManifest
+	var manifest mediatexdelight.ImpostorManifest
 	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
 		t.Fatalf("unmarshal impostor.json: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestBillboardOctahedralFullSphereWorldNormals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read impostor.json: %v", err)
 	}
-	var m media.ImpostorManifest
+	var m mediatexdelight.ImpostorManifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		t.Fatalf("unmarshal impostor.json: %v", err)
 	}

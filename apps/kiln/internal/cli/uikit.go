@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/project"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/uikit"
 )
 
@@ -50,7 +51,7 @@ func uikitPalette(raw string) ([]color.RGBA, error) {
 		return nil, nil
 	}
 	if ext := strings.ToLower(filepath.Ext(raw)); ext == ".hex" || ext == ".png" {
-		pal, err := media.ReadPalette(raw)
+		pal, err := mediacore.ReadPalette(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -161,7 +162,7 @@ func defineUikit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(p, f.Data); err != nil {
+			if err := mediaexr.WriteFile(p, f.Data); err != nil {
 				return err
 			}
 		}

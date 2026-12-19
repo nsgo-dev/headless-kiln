@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexsplatmapCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexsplatmapCommand = &clikit.Command{
 
 type tsplmResult struct {
 	clikit.Result
-	media.TexSplatmapReport
+	mediatexthatch.TexSplatmapReport
 }
 
 func tsplmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexSplatmapOptions()
+	defaults := mediatexthatch.DefaultTexSplatmapOptions()
 	var (
 		inPath      string
 		outPath     string
@@ -80,7 +80,7 @@ func tsplmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-noise must be in [0, 0.5], got %v", noise)
 		}
 
-		opts := media.DefaultTexSplatmapOptions()
+		opts := mediatexthatch.DefaultTexSplatmapOptions()
 		opts.SandMax = sandMax
 		opts.SnowMin = snowMin
 		opts.RockSlope = rockSlope
@@ -90,7 +90,7 @@ func tsplmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Seed = seed
 		opts.Wrap = wrap
 
-		report, err := media.TexSplatmapFile(inPath, outPath, opts)
+		report, err := mediatexthatch.TexSplatmapFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -18,7 +18,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/project"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -456,7 +458,7 @@ func texSettingsPreview(t *TexSettingsTexture) error {
 		img := src
 		if w, h := src.Bounds().Dx(), src.Bounds().Dy(); tg.MaxSize > 0 && max(w, h) > tg.MaxSize {
 			s := float64(tg.MaxSize) / float64(max(w, h))
-			img = media.ResizeBilinearNRGBA(src, max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s))))
+			img = mediatexpack.ResizeBilinearNRGBA(src, max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s))))
 		}
 		data, err := ktx2.Encode(img, ktx2.Options{Format: ktx2.Format(tg.Format), SRGB: t.SRGB})
 		if err != nil {
@@ -466,9 +468,9 @@ func texSettingsPreview(t *TexSettingsTexture) error {
 		if err != nil {
 			return fmt.Errorf("texsettings: preview %s as %s: %w", t.File, tg.Format, err)
 		}
-		opts := media.DefaultTexDiffOptions()
+		opts := mediacore.DefaultTexDiffOptions()
 		opts.CompareAlpha = t.Alpha
-		_, d, err := media.DiffTextureImages(img, back, opts)
+		_, d, err := mediacore.DiffTextureImages(img, back, opts)
 		if err != nil {
 			return fmt.Errorf("texsettings: preview %s as %s: %w", t.File, tg.Format, err)
 		}
@@ -487,7 +489,7 @@ func texSettingsWrite(engine, model string, texs []TexSettingsTexture, targets [
 				continue
 			}
 			p := strings.TrimSuffix(t.File, filepath.Ext(t.File)) + "_texarray.py"
-			if err := media.WriteFile(p, unrealTexArrayScript(t, targets)); err != nil {
+			if err := mediaexr.WriteFile(p, unrealTexArrayScript(t, targets)); err != nil {
 				return nil, err
 			}
 			written = append(written, p)
@@ -499,7 +501,7 @@ func texSettingsWrite(engine, model string, texs []TexSettingsTexture, targets [
 			return nil, nil
 		}
 		p := strings.TrimSuffix(model, filepath.Ext(model)) + "_texsettings.py"
-		if err := media.WriteFile(p, unrealTexScript(model, texs, targets)); err != nil {
+		if err := mediaexr.WriteFile(p, unrealTexScript(model, texs, targets)); err != nil {
 			return nil, err
 		}
 		return []string{p}, nil
@@ -516,11 +518,11 @@ func texSettingsWrite(engine, model string, texs []TexSettingsTexture, targets [
 			p = t.File + ".meta"
 			var data []byte
 			if data, err = unityTexMeta(p, t, targets); err == nil {
-				err = media.WriteFile(p, data)
+				err = mediaexr.WriteFile(p, data)
 			}
 		case TexEngineGodot:
 			p = t.File + ".import"
-			err = media.WriteFile(p, godotTexImport(t, targets))
+			err = mediaexr.WriteFile(p, godotTexImport(t, targets))
 		}
 		if err != nil {
 			return nil, err

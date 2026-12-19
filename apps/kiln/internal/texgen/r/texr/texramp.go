@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexrampCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexrampCommand = &clikit.Command{
 
 type trmpResult struct {
 	clikit.Result
-	media.TexRampReport
+	mediatexsandstone.TexRampReport
 }
 
 func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&typeStr, "type", string(media.TexRampLinear), "ramp `type` (linear, radial, angular, diamond, checker or grid)")
+	fs.StringVar(&typeStr, "type", string(mediatexsandstone.TexRampLinear), "ramp `type` (linear, radial, angular, diamond, checker or grid)")
 	fs.IntVar(&width, "width", 256, "output width in `pixels` (1..4096)")
 	fs.IntVar(&height, "height", 256, "output height in `pixels` (1..4096)")
 	fs.StringVar(&stopsSpec, "stops", "", "comma-separated hex color `stops` (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff)")
@@ -54,7 +54,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texramp needs -o <output.png>")
 		}
-		rampType, err := media.ParseTexRampType(typeStr)
+		rampType, err := mediatexsandstone.ParseTexRampType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
@@ -77,7 +77,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-line-width must be between 1 and 16, got %d", lineWidth)
 		}
 
-		opts := media.DefaultTexRampOptions()
+		opts := mediatexsandstone.DefaultTexRampOptions()
 		opts.Type = rampType
 		opts.Width = width
 		opts.Height = height
@@ -88,14 +88,14 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Smooth = smooth
 
 		if strings.TrimSpace(stopsSpec) != "" {
-			stops, err := media.ParseTexRampStops(stopsSpec)
+			stops, err := mediatexsandstone.ParseTexRampStops(stopsSpec)
 			if err != nil {
 				return clikit.Usagef("-stops: %v", err)
 			}
 			opts.Stops = stops
 		}
 
-		report, err := media.GenerateTexRampFile(out, opts)
+		report, err := mediatexsandstone.GenerateTexRampFile(out, opts)
 		if err != nil {
 			return err
 		}

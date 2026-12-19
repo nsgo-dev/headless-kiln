@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -180,7 +180,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 				return err
 			}
 			if err := writeHairGroom(builtScene, groomOut); err != nil {
@@ -249,7 +249,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(out, glbBytes); err != nil {
+			if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 				return err
 			}
 
@@ -323,7 +323,7 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
-	if err := media.WriteFile(out, glbBytes); err != nil {
+	if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 		return err
 	}
 	if err := writeHairGroom(builtScene, groomOut); err != nil {
@@ -372,5 +372,5 @@ func writeHairGroom(sc *scene.Scene, path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return media.WriteFile(path, data)
+	return mediaexr.WriteFile(path, data)
 }

@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -228,7 +228,7 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(meshOut), 0o755); err != nil {
 				return err
 			}
-			if err := media.WriteFile(meshOut, glb); err != nil {
+			if err := mediaexr.WriteFile(meshOut, glb); err != nil {
 				return err
 			}
 			doc.Mesh, doc.Bytes, doc.Stats = meshOut, len(glb), &stats
@@ -288,11 +288,11 @@ func bakeOceanMaps(oc *scene.Ocean, doc *oceanResult, maps []string, frames int,
 			var err error
 			switch name {
 			case "displacement":
-				err = media.WritePNG(path, field.DisplacementMap(xyz, dispRange))
+				err = mediaexr.WritePNG(path, field.DisplacementMap(xyz, dispRange))
 			case "normal":
-				err = media.WritePNG(path, field.NormalMap())
+				err = mediaexr.WritePNG(path, field.NormalMap())
 			case "foam":
-				err = media.WritePNG(path, field.FoamMap(foamCoverage))
+				err = mediaexr.WritePNG(path, field.FoamMap(foamCoverage))
 			}
 			if err != nil {
 				return err
@@ -307,5 +307,5 @@ func bakeOceanMaps(oc *scene.Ocean, doc *oceanResult, maps []string, frames int,
 		return fmt.Errorf("encode ocean.json: %w", err)
 	}
 	doc.Manifest = filepath.Join(doc.OutDir, "ocean.json")
-	return media.WriteFile(doc.Manifest, buf.Bytes())
+	return mediaexr.WriteFile(doc.Manifest, buf.Bytes())
 }

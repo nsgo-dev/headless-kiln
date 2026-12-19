@@ -4,9 +4,8 @@ package vectorfield
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Vec is a position in metres or a velocity in metres per second, in glTF's right-handed Y-up frame.
@@ -80,7 +79,7 @@ func (f *Field) Validate() error {
 func (f *Field) At(p Vec) Vec {
 	v := f.Wind
 	if c := f.Curl; c.Strength != 0 {
-		x, y, z := media.CurlNoise3D(p[0]/c.Scale, p[1]/c.Scale, p[2]/c.Scale, c.Octaves, c.Seed)
+		x, y, z := mediatrimsheet.CurlNoise3D(p[0]/c.Scale, p[1]/c.Scale, p[2]/c.Scale, c.Octaves, c.Seed)
 		v = add(v, Vec{x * c.Strength, y * c.Strength, z * c.Strength})
 	}
 	for _, vx := range f.Vortices {

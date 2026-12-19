@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -172,7 +172,7 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
 		}
-		if err := media.WriteFile(outPath, data); err != nil {
+		if err := mediaexr.WriteFile(outPath, data); err != nil {
 			doc.Error = err.Error()
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
 		}

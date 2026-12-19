@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexglassCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexglassCommand = &clikit.Command{
 
 type tglsResult struct {
 	clikit.Result
-	media.TexGlassReport
+	mediatexheight2normal.TexGlassReport
 }
 
 func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,16 +37,16 @@ func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexGlassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexGlassDim, media.MaxTexGlassDim))
-	fs.IntVar(&height, "height", media.DefaultTexGlassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexGlassDim, media.MaxTexGlassDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexGlassMode), "glass synthesis `mode` ("+strings.Join(media.ListTexGlassModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", media.DefaultTexGlassScale, fmt.Sprintf("integer periodic droplet, flute, or cell `frequency` (%d..%d)", media.MinTexGlassScale, media.MaxTexGlassScale))
-	fs.Float64Var(&density, "density", media.DefaultTexGlassDensity, fmt.Sprintf("droplet, frost, or crack `density` (%g..%g)", media.MinTexGlassDensity, media.MaxTexGlassDensity))
-	fs.Float64Var(&phase, "phase", media.DefaultTexGlassPhase, "periodic downward rain-scroll `phase` in [0, 1) where 0 and 1 match identically")
-	fs.StringVar(&tint, "tint", media.DefaultTexGlassTint, "glass `#RRGGBB` hex tint color")
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGlassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGlassDim, mediatexheight2normal.MaxTexGlassDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGlassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGlassDim, mediatexheight2normal.MaxTexGlassDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGlassMode), "glass synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGlassModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGlassScale, fmt.Sprintf("integer periodic droplet, flute, or cell `frequency` (%d..%d)", mediatexheight2normal.MinTexGlassScale, mediatexheight2normal.MaxTexGlassScale))
+	fs.Float64Var(&density, "density", mediatexheight2normal.DefaultTexGlassDensity, fmt.Sprintf("droplet, frost, or crack `density` (%g..%g)", mediatexheight2normal.MinTexGlassDensity, mediatexheight2normal.MaxTexGlassDensity))
+	fs.Float64Var(&phase, "phase", mediatexheight2normal.DefaultTexGlassPhase, "periodic downward rain-scroll `phase` in [0, 1) where 0 and 1 match identically")
+	fs.StringVar(&tint, "tint", mediatexheight2normal.DefaultTexGlassTint, "glass `#RRGGBB` hex tint color")
 	fs.BoolVar(&normalMap, "normal-map", false, "output tangent-space RGB refraction normal map instead of tinted glass albedo")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/roughness map instead of tinted glass albedo")
-	fs.Int64Var(&seed, "seed", media.DefaultTexGlassSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGlassSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output glass texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,27 +61,27 @@ func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texglass cannot combine -normal-map and -heightmap")
 		}
 
-		mode, err := media.ParseTexGlassMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexGlassMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tglsCheckIntRange("width", width, media.MinTexGlassDim, media.MaxTexGlassDim); err != nil {
+		if err := tglsCheckIntRange("width", width, mediatexheight2normal.MinTexGlassDim, mediatexheight2normal.MaxTexGlassDim); err != nil {
 			return err
 		}
-		if err := tglsCheckIntRange("height", height, media.MinTexGlassDim, media.MaxTexGlassDim); err != nil {
+		if err := tglsCheckIntRange("height", height, mediatexheight2normal.MinTexGlassDim, mediatexheight2normal.MaxTexGlassDim); err != nil {
 			return err
 		}
-		if err := tglsCheckIntRange("scale", scale, media.MinTexGlassScale, media.MaxTexGlassScale); err != nil {
+		if err := tglsCheckIntRange("scale", scale, mediatexheight2normal.MinTexGlassScale, mediatexheight2normal.MaxTexGlassScale); err != nil {
 			return err
 		}
-		if err := tglsCheckFloatRange("density", density, media.MinTexGlassDensity, media.MaxTexGlassDensity); err != nil {
+		if err := tglsCheckFloatRange("density", density, mediatexheight2normal.MinTexGlassDensity, mediatexheight2normal.MaxTexGlassDensity); err != nil {
 			return err
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
 
-		opts := media.TexGlassOptions{
+		opts := mediatexheight2normal.TexGlassOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -94,7 +94,7 @@ func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexGlassFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGlassFile(out, opts)
 		if err != nil {
 			return err
 		}

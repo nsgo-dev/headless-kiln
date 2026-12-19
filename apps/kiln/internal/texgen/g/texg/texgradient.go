@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgradientCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgradientCommand = &clikit.Command{
 
 type tgradResult struct {
 	clikit.Result
-	media.TexGradientReport
+	mediatexheight2normal.TexGradientReport
 }
 
 func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&typeStr, "type", string(media.DefaultTexGradientType), "gradient `type` ("+strings.Join(media.ListTexGradientTypes(), ", ")+")")
-	fs.StringVar(&stops, "stops", media.DefaultTexGradientStops, "comma-separated `#RRGGBB`, `#RRGGBBAA`, or `pos:#RRGGBB` color ramp stops")
+	fs.StringVar(&typeStr, "type", string(mediatexheight2normal.DefaultTexGradientType), "gradient `type` ("+strings.Join(mediatexheight2normal.ListTexGradientTypes(), ", ")+")")
+	fs.StringVar(&stops, "stops", mediatexheight2normal.DefaultTexGradientStops, "comma-separated `#RRGGBB`, `#RRGGBBAA`, or `pos:#RRGGBB` color ramp stops")
 	fs.BoolVar(&dither, "dither", false, "apply ordered 4x4 Bayer dithering to reduce 8-bit banding")
-	fs.Float64Var(&angle, "angle", media.DefaultTexGradientAngle, "rotation `degrees` around gradient center")
-	fs.Float64Var(&centerX, "center-x", media.DefaultTexGradientCenterX, fmt.Sprintf("normalized center `x` coordinate (%g..%g)", media.MinTexGradientCenter, media.MaxTexGradientCenter))
-	fs.Float64Var(&centerY, "center-y", media.DefaultTexGradientCenterY, fmt.Sprintf("normalized center `y` coordinate (%g..%g)", media.MinTexGradientCenter, media.MaxTexGradientCenter))
-	fs.Float64Var(&scale, "scale", media.DefaultTexGradientScale, fmt.Sprintf("gradient coordinate `scale` (%g..%g)", media.MinTexGradientScale, media.MaxTexGradientScale))
-	fs.StringVar(&repeatStr, "repeat", string(media.DefaultTexGradientRepeat), "coordinate wrap `mode` ("+strings.Join(media.ListTexGradientRepeatModes(), ", ")+")")
+	fs.Float64Var(&angle, "angle", mediatexheight2normal.DefaultTexGradientAngle, "rotation `degrees` around gradient center")
+	fs.Float64Var(&centerX, "center-x", mediatexheight2normal.DefaultTexGradientCenterX, fmt.Sprintf("normalized center `x` coordinate (%g..%g)", mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter))
+	fs.Float64Var(&centerY, "center-y", mediatexheight2normal.DefaultTexGradientCenterY, fmt.Sprintf("normalized center `y` coordinate (%g..%g)", mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter))
+	fs.Float64Var(&scale, "scale", mediatexheight2normal.DefaultTexGradientScale, fmt.Sprintf("gradient coordinate `scale` (%g..%g)", mediatexheight2normal.MinTexGradientScale, mediatexheight2normal.MaxTexGradientScale))
+	fs.StringVar(&repeatStr, "repeat", string(mediatexheight2normal.DefaultTexGradientRepeat), "coordinate wrap `mode` ("+strings.Join(mediatexheight2normal.ListTexGradientRepeatModes(), ", ")+")")
 	fs.BoolVar(&invert, "invert", false, "invert gradient factor (1 - fac)")
 	fs.BoolVar(&alphaFromFac, "alpha-from-fac", false, "write gradient factor into the alpha channel for transparent particle masks")
-	fs.IntVar(&size, "size", media.DefaultTexGradientSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", media.MinTexGradientDim, media.MaxTexGradientDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", media.MinTexGradientDim, media.MaxTexGradientDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", media.MinTexGradientDim, media.MaxTexGradientDim))
+	fs.IntVar(&size, "size", mediatexheight2normal.DefaultTexGradientSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
+	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
+	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
 	fs.StringVar(&out, "o", "", "output gradient PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -63,11 +63,11 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texgradient requires -o <output.png>")
 		}
-		gradType, err := media.ParseTexGradientType(typeStr)
+		gradType, err := mediatexheight2normal.ParseTexGradientType(typeStr)
 		if err != nil {
 			return clikit.Usagef("-type: %v", err)
 		}
-		repeatMode, err := media.ParseTexGradientRepeat(repeatStr)
+		repeatMode, err := mediatexheight2normal.ParseTexGradientRepeat(repeatStr)
 		if err != nil {
 			return clikit.Usagef("-repeat: %v", err)
 		}
@@ -81,19 +81,19 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				heightSet = true
 			}
 		})
-		if err := tgradCheckIntRange("size", size, media.MinTexGradientDim, media.MaxTexGradientDim); err != nil {
+		if err := tgradCheckIntRange("size", size, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
 			return err
 		}
 		w := size
 		if widthSet {
-			if err := tgradCheckIntRange("width", width, media.MinTexGradientDim, media.MaxTexGradientDim); err != nil {
+			if err := tgradCheckIntRange("width", width, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
 				return err
 			}
 			w = width
 		}
 		h := size
 		if heightSet {
-			if err := tgradCheckIntRange("height", height, media.MinTexGradientDim, media.MaxTexGradientDim); err != nil {
+			if err := tgradCheckIntRange("height", height, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
 				return err
 			}
 			h = height
@@ -101,17 +101,17 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
-		if err := tgradCheckFloatRange("center-x", centerX, media.MinTexGradientCenter, media.MaxTexGradientCenter); err != nil {
+		if err := tgradCheckFloatRange("center-x", centerX, mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter); err != nil {
 			return err
 		}
-		if err := tgradCheckFloatRange("center-y", centerY, media.MinTexGradientCenter, media.MaxTexGradientCenter); err != nil {
+		if err := tgradCheckFloatRange("center-y", centerY, mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter); err != nil {
 			return err
 		}
-		if err := tgradCheckFloatRange("scale", scale, media.MinTexGradientScale, media.MaxTexGradientScale); err != nil {
+		if err := tgradCheckFloatRange("scale", scale, mediatexheight2normal.MinTexGradientScale, mediatexheight2normal.MaxTexGradientScale); err != nil {
 			return err
 		}
 
-		opts := media.TexGradientOptions{
+		opts := mediatexheight2normal.TexGradientOptions{
 			Type:         gradType,
 			Repeat:       repeatMode,
 			Width:        w,
@@ -126,7 +126,7 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AlphaFromFac: alphaFromFac,
 		}
 
-		report, err := media.GenerateTexGradientFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGradientFile(out, opts)
 		if err != nil {
 			return err
 		}

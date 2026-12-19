@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // flipbookCommand synthesizes procedural animated game VFX flipbook sprite sheets and optional companion normal maps.
@@ -49,14 +49,14 @@ func defineFlipbook(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&effect, "effect", string(media.DefaultFlipbookEffect),
-		fmt.Sprintf("procedural VFX `effect`: %s", strings.Join(media.FlipbookEffects(), ", ")))
+	fs.StringVar(&effect, "effect", string(mediatrimsheet.DefaultFlipbookEffect),
+		fmt.Sprintf("procedural VFX `effect`: %s", strings.Join(mediatrimsheet.FlipbookEffects(), ", ")))
 	fs.StringVar(&out, "o", "", "output RGBA sprite sheet `.png` file (required)")
 	fs.StringVar(&normalOut, "normal-out", "", "optional output companion tangent-space normal-map flipbook `.png`")
-	fs.Float64Var(&normalStrength, "normal-strength", media.DefaultFlipbookNormalStrength, "tangent slope `multiplier` for -normal-out (> 0)")
-	fs.StringVar(&gridStr, "grid", fmt.Sprintf("%dx%d", media.DefaultFlipbookCols, media.DefaultFlipbookRows), "flipbook frame grid `CxR` (e.g. 4x4, 8x4)")
-	fs.IntVar(&cellSize, "cell-size", media.DefaultFlipbookCellSize, fmt.Sprintf("square cell resolution in `pixels` (%d-%d)", media.MinFlipbookCellSize, media.MaxFlipbookCellSize))
-	fs.IntVar(&fps, "fps", media.DefaultFlipbookFPS, "playback frame rate `N` recorded in metadata (1-240)")
+	fs.Float64Var(&normalStrength, "normal-strength", mediatrimsheet.DefaultFlipbookNormalStrength, "tangent slope `multiplier` for -normal-out (> 0)")
+	fs.StringVar(&gridStr, "grid", fmt.Sprintf("%dx%d", mediatrimsheet.DefaultFlipbookCols, mediatrimsheet.DefaultFlipbookRows), "flipbook frame grid `CxR` (e.g. 4x4, 8x4)")
+	fs.IntVar(&cellSize, "cell-size", mediatrimsheet.DefaultFlipbookCellSize, fmt.Sprintf("square cell resolution in `pixels` (%d-%d)", mediatrimsheet.MinFlipbookCellSize, mediatrimsheet.MaxFlipbookCellSize))
+	fs.IntVar(&fps, "fps", mediatrimsheet.DefaultFlipbookFPS, "playback frame rate `N` recorded in metadata (1-240)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for procedural turbulence and particles")
 	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or `#rgb` (defaults to effect palette, e.g. #ff6622 for fire)")
 	fs.BoolVar(&loop, "loop", false, "seamlessly loop animation across frames (defaults to true for fire/smoke/ripple/magic-ring/caustics, false for explosion/sparks)")
@@ -82,7 +82,7 @@ func defineFlipbook(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-normal-strength must be > 0, got %v", normalStrength)
 		}
 
-		cols, rows, err := media.ParseFlipbookGrid(gridStr)
+		cols, rows, err := mediatrimsheet.ParseFlipbookGrid(gridStr)
 		if err != nil {
 			return usagef("-grid: %v", err)
 		}
@@ -94,13 +94,13 @@ func defineFlipbook(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 
-		eff := media.FlipbookEffect(strings.ToLower(strings.TrimSpace(effect)))
+		eff := mediatrimsheet.FlipbookEffect(strings.ToLower(strings.TrimSpace(effect)))
 		effectiveLoop := loop
 		if !loopSet {
-			effectiveLoop = media.DefaultFlipbookLoop(eff)
+			effectiveLoop = mediatrimsheet.DefaultFlipbookLoop(eff)
 		}
 
-		res, err := media.RenderFlipbook(media.FlipbookOptions{
+		res, err := mediatrimsheet.RenderFlipbook(mediatrimsheet.FlipbookOptions{
 			Effect:         eff,
 			Cols:           cols,
 			Rows:           rows,

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexthatch"
 )
 
 var TexstatsCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexstatsCommand = &clikit.Command{
 
 type tstsResult struct {
 	clikit.Result
-	media.TexStatsReport
+	mediatexthatch.TexStatsReport
 }
 
 func tstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -51,7 +51,7 @@ func tstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-seam-error must be in [0, 1], got %v", maxSeamError)
 		}
 
-		opts := media.TexStatsOptions{
+		opts := mediatexthatch.TexStatsOptions{
 			MaxSize:            maxSize,
 			RequirePOT:         requirePOT,
 			RequireSquare:      requireSq,
@@ -60,7 +60,7 @@ func tstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaxSeamError:       maxSeamError,
 		}
 
-		report, err := media.InspectTexStatsFile(args[0], opts)
+		report, err := mediatexthatch.InspectTexStatsFile(args[0], opts)
 		if err != nil {
 			return err
 		}
@@ -79,7 +79,7 @@ func tstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func tstsPrintReport(a *clikit.IO, r media.TexStatsReport) {
+func tstsPrintReport(a *clikit.IO, r mediatexthatch.TexStatsReport) {
 	verdict := "PASS"
 	if !r.Pass {
 		verdict = "FAIL"

@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 const (
@@ -140,7 +140,7 @@ func (c *buildCache) store(glbFile string, ds []diag.Diagnostic) {
 	}
 	glbPath, metaPath := c.paths()
 	// The .glb goes first: an entry counts only once its metadata exists.
-	if media.WriteFile(glbPath, glb) != nil || media.WriteFile(metaPath, meta) != nil {
+	if mediaexr.WriteFile(glbPath, glb) != nil || mediaexr.WriteFile(metaPath, meta) != nil {
 		return
 	}
 	pruneBuildCache(c.dir, buildCacheMaxBytes)

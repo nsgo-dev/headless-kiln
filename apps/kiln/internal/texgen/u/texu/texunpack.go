@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexunpackCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexunpackCommand = &clikit.Command{
 
 type tunpResult struct {
 	clikit.Result
-	media.TexUnpackReport
+	mediatexwear.TexUnpackReport
 }
 
 func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,7 +34,7 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input packed RGBA PNG or JPEG `file` (required)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for unpacked grayscale PNG files (required)")
-	fs.StringVar(&preset, "preset", media.TexUnpackPresetRGBA, "channel naming `preset`: rgba, orm (ao/roughness/metallic), maskmap (metallic/ao/detail/smoothness), or mra (metallic/roughness/ao)")
+	fs.StringVar(&preset, "preset", mediatexwear.TexUnpackPresetRGBA, "channel naming `preset`: rgba, orm (ao/roughness/metallic), maskmap (metallic/ao/detail/smoothness), or mra (metallic/roughness/ao)")
 	fs.StringVar(&prefix, "prefix", "", "output filename `prefix` (defaults to input filename stem)")
 	fs.StringVar(&channels, "channels", "", "optional channel subset `filter` from r, g, b, a (e.g. rgb or rg)")
 	fs.StringVar(&invert, "invert", "", "optional channels to `invert` as 255-v (e.g. a for Unity smoothness to roughness)")
@@ -54,7 +54,7 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		p := strings.ToLower(strings.TrimSpace(preset))
 		switch p {
-		case media.TexUnpackPresetRGBA, media.TexUnpackPresetORM, media.TexUnpackPresetMaskMap, media.TexUnpackPresetMRA:
+		case mediatexwear.TexUnpackPresetRGBA, mediatexwear.TexUnpackPresetORM, mediatexwear.TexUnpackPresetMaskMap, mediatexwear.TexUnpackPresetMRA:
 		default:
 			return clikit.Usagef("-preset must be rgba, orm, maskmap, or mra, got %q", preset)
 		}
@@ -68,14 +68,14 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-prefix must not contain path separators or '..', got %q", prefix)
 		}
 
-		opts := media.DefaultTexUnpackOptions()
+		opts := mediatexwear.DefaultTexUnpackOptions()
 		opts.Preset = p
 		opts.Prefix = prefix
 		opts.Channels = channels
 		opts.Invert = invert
 		opts.SkipOpaqueAlpha = skipOpaqueAlpha
 
-		report, err := media.TexUnpackFile(inPath, outDir, opts)
+		report, err := mediatexwear.TexUnpackFile(inPath, outDir, opts)
 		if err != nil {
 			return err
 		}

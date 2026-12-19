@@ -19,7 +19,7 @@ import (
 	"golang.org/x/image/draw"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -488,7 +488,7 @@ func positions(concept, model image.Image, cf, mf *faceart.Face) *positionScore 
 // skinMask is where img shows skin: light, warm pixels.
 func skinMask(img image.Image) *scoreMask {
 	b := img.Bounds()
-	m := &scoreMask{Mask: media.NewMask(b.Dx(), b.Dy()), Rect: b}
+	m := &scoreMask{Mask: mediacore.NewMask(b.Dx(), b.Dy()), Rect: b}
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			r, g, bb, _ := img.At(x, y).RGBA()
@@ -501,7 +501,7 @@ func skinMask(img image.Image) *scoreMask {
 
 // scoreMask is a figure's mask over its image's pixels.
 type scoreMask struct {
-	media.Mask
+	mediacore.Mask
 	Rect image.Rectangle
 }
 
@@ -512,8 +512,8 @@ func (m *scoreMask) at(x, y int) bool {
 
 // figureMask is the subject's mask in img, its background keyed out as faceart.Detect keys it.
 func figureMask(img image.Image) *scoreMask {
-	m, _ := media.KeyMask(img, img.Bounds(), media.KeyAuto, nil, media.ReferenceBackgroundTolerance)
-	media.DropSmallParts(m, 0.05)
+	m, _ := mediacore.KeyMask(img, img.Bounds(), mediacore.KeyAuto, nil, mediacore.ReferenceBackgroundTolerance)
+	mediacore.DropSmallParts(m, 0.05)
 	return &scoreMask{Mask: m, Rect: img.Bounds()}
 }
 

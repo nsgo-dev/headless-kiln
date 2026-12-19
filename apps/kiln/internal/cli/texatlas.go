@@ -14,7 +14,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 // texatlasCommand packs 2D sprites, icons and VFX frames into a MaxRects texture atlas.
@@ -27,21 +28,21 @@ var texatlasCommand = &command{
 
 type texatlasResult struct {
 	result
-	Name         string                   `json:"name"`
-	Format       string                   `json:"format"`
-	OutDir       string                   `json:"outDir"`
-	Image        string                   `json:"image"`
-	MetaFile     string                   `json:"metaFile"`
-	Width        int                      `json:"width"`
-	Height       int                      `json:"height"`
-	Count        int                      `json:"count"`
-	Efficiency   float64                  `json:"efficiency"`
-	TrimSavedPct float64                  `json:"trimSavedPct"`
-	Trimmed      bool                     `json:"trimmed"`
-	Pow2         bool                     `json:"pow2"`
-	Pad          int                      `json:"pad"`
-	Extrude      int                      `json:"extrude"`
-	Sprites      []media.SpriteAtlasEntry `json:"sprites"`
+	Name         string                         `json:"name"`
+	Format       string                         `json:"format"`
+	OutDir       string                         `json:"outDir"`
+	Image        string                         `json:"image"`
+	MetaFile     string                         `json:"metaFile"`
+	Width        int                            `json:"width"`
+	Height       int                            `json:"height"`
+	Count        int                            `json:"count"`
+	Efficiency   float64                        `json:"efficiency"`
+	TrimSavedPct float64                        `json:"trimSavedPct"`
+	Trimmed      bool                           `json:"trimmed"`
+	Pow2         bool                           `json:"pow2"`
+	Pad          int                            `json:"pad"`
+	Extrude      int                            `json:"extrude"`
+	Sprites      []mediasprite.SpriteAtlasEntry `json:"sprites"`
 	// Rotated and Aliases count the first scale's sprites stored turned and stored once for another name.
 	Rotated int `json:"rotated,omitempty"`
 	Aliases int `json:"aliases,omitempty"`
@@ -50,15 +51,15 @@ type texatlasResult struct {
 }
 
 type texatlasPage struct {
-	Scale      float64                  `json:"scale,omitempty"`
-	Page       int                      `json:"page"`
-	Image      string                   `json:"image"`
-	MetaFile   string                   `json:"metaFile"`
-	Width      int                      `json:"width"`
-	Height     int                      `json:"height"`
-	Count      int                      `json:"count"`
-	Efficiency float64                  `json:"efficiency"`
-	Sprites    []media.SpriteAtlasEntry `json:"sprites"`
+	Scale      float64                        `json:"scale,omitempty"`
+	Page       int                            `json:"page"`
+	Image      string                         `json:"image"`
+	MetaFile   string                         `json:"metaFile"`
+	Width      int                            `json:"width"`
+	Height     int                            `json:"height"`
+	Count      int                            `json:"count"`
+	Efficiency float64                        `json:"efficiency"`
+	Sprites    []mediasprite.SpriteAtlasEntry `json:"sprites"`
 }
 
 func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
@@ -80,13 +81,13 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the packed atlas PNG and metadata file (required)")
 	fs.StringVar(&name, "name", "atlas", "base `name` for output files (<name>.png and <name>.json, .tres, .atlas, .xml or .plist)")
-	fs.IntVar(&maxSize, "max-size", media.DefaultSpriteAtlasMaxSize,
-		fmt.Sprintf("maximum atlas width and height in `pixels` (%d-%d)", media.MinSpriteAtlasMaxSize, media.MaxSpriteAtlasMaxSize))
-	fs.IntVar(&pad, "pad", media.DefaultSpriteAtlasPad, "transparent padding gutter in `pixels` between packed sprites (>= 0)")
-	fs.IntVar(&extrude, "extrude", media.DefaultSpriteAtlasExtrude, "outer edge bleed extrusion in `pixels` around each sprite (>= 0)")
+	fs.IntVar(&maxSize, "max-size", mediasprite.DefaultSpriteAtlasMaxSize,
+		fmt.Sprintf("maximum atlas width and height in `pixels` (%d-%d)", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize))
+	fs.IntVar(&pad, "pad", mediasprite.DefaultSpriteAtlasPad, "transparent padding gutter in `pixels` between packed sprites (>= 0)")
+	fs.IntVar(&extrude, "extrude", mediasprite.DefaultSpriteAtlasExtrude, "outer edge bleed extrusion in `pixels` around each sprite (>= 0)")
 	fs.BoolVar(&trim, "trim", true, "auto-trim transparent alpha borders while preserving original pivot offsets")
 	fs.BoolVar(&pow2, "pow2", true, "round atlas width and height up to minimal power of two")
-	fs.StringVar(&format, "format", media.SpriteAtlasFormatJSON, "metadata `format`: json, phaser, godot, unity, libgdx, spine, starling or cocos2d")
+	fs.StringVar(&format, "format", mediasprite.SpriteAtlasFormatJSON, "metadata `format`: json, phaser, godot, unity, libgdx, spine, starling or cocos2d")
 	fs.BoolVar(&rotate, "rotate", false, "let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot or unity)")
 	fs.BoolVar(&multipack, "multipack", false, "start a new page <name>-<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file")
 	fs.BoolVar(&alias, "alias", false, "store pixel-identical sprites once, every name pointing at the shared rectangle")
@@ -104,8 +105,8 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 		if cleanName == "" || strings.ContainsAny(cleanName, `/\`) {
 			return usagef("-name must be a non-empty base file name without path separators, got %q", name)
 		}
-		if maxSize < media.MinSpriteAtlasMaxSize || maxSize > media.MaxSpriteAtlasMaxSize {
-			return usagef("-max-size must be between %d and %d, got %d", media.MinSpriteAtlasMaxSize, media.MaxSpriteAtlasMaxSize, maxSize)
+		if maxSize < mediasprite.MinSpriteAtlasMaxSize || maxSize > mediasprite.MaxSpriteAtlasMaxSize {
+			return usagef("-max-size must be between %d and %d, got %d", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize, maxSize)
 		}
 		if pad < 0 {
 			return usagef("-pad must be >= 0, got %d", pad)
@@ -113,11 +114,11 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 		if extrude < 0 {
 			return usagef("-extrude must be >= 0, got %d", extrude)
 		}
-		fmtName, err := media.ParseSpriteAtlasFormat(format)
+		fmtName, err := mediasprite.ParseSpriteAtlasFormat(format)
 		if err != nil {
 			return usagef("-format: %v", err)
 		}
-		opts := media.SpriteAtlasOptions{
+		opts := mediasprite.SpriteAtlasOptions{
 			MaxSize: maxSize,
 			Pad:     pad,
 			Extrude: extrude,
@@ -126,7 +127,7 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			Alias:   alias,
 		}
 		if rotate {
-			if opts.Rotate, err = media.SpriteAtlasFormatRotation(fmtName); err != nil {
+			if opts.Rotate, err = mediasprite.SpriteAtlasFormatRotation(fmtName); err != nil {
 				return usagef("-rotate: %v", err)
 			}
 		}
@@ -146,7 +147,7 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			return fmt.Errorf("no .png sprite files found in inputs")
 		}
 
-		inputs := make([]media.SpriteAtlasInput, 0, len(paths))
+		inputs := make([]mediasprite.SpriteAtlasInput, 0, len(paths))
 		for _, p := range paths {
 			img, derr := decodePNGSprite(p)
 			if derr != nil {
@@ -154,7 +155,7 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			base := filepath.Base(p)
 			stem := strings.TrimSuffix(base, filepath.Ext(base))
-			inputs = append(inputs, media.SpriteAtlasInput{
+			inputs = append(inputs, mediasprite.SpriteAtlasInput{
 				Name:  stem,
 				Image: img,
 			})
@@ -163,7 +164,7 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 		type variant struct {
 			scale  float64
 			suffix string
-			pages  []*media.SpriteAtlasResult
+			pages  []*mediasprite.SpriteAtlasResult
 		}
 		packed := make([]variant, 0, len(variants))
 		for _, s := range variants {
@@ -172,18 +173,18 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			if s != 0 {
 				v.suffix = "@" + strconv.FormatFloat(s, 'f', -1, 64) + "x"
 				if s != 1 {
-					ins = make([]media.SpriteAtlasInput, len(inputs))
+					ins = make([]mediasprite.SpriteAtlasInput, len(inputs))
 					for i, in := range inputs {
-						ins[i] = media.SpriteAtlasInput{Name: in.Name, Image: media.ScaleSpriteImage(in.Image, s)}
+						ins[i] = mediasprite.SpriteAtlasInput{Name: in.Name, Image: mediasprite.ScaleSpriteImage(in.Image, s)}
 					}
 				}
 			}
 			if multipack {
-				v.pages, err = media.PackSpriteAtlasPages(ins, opts)
+				v.pages, err = mediasprite.PackSpriteAtlasPages(ins, opts)
 			} else {
-				var res *media.SpriteAtlasResult
-				res, err = media.PackSpriteAtlas(ins, opts)
-				v.pages = []*media.SpriteAtlasResult{res}
+				var res *mediasprite.SpriteAtlasResult
+				res, err = mediasprite.PackSpriteAtlas(ins, opts)
+				v.pages = []*mediasprite.SpriteAtlasResult{res}
 			}
 			if err != nil {
 				if s != 0 {
@@ -213,18 +214,18 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			imageFiles := make([]string, len(v.pages))
 			for i, p := range v.pages {
 				imageFiles[i] = bases[i] + ".png"
-				if err := media.WritePNG(filepath.Join(outDir, imageFiles[i]), p.Image); err != nil {
+				if err := mediaexr.WritePNG(filepath.Join(outDir, imageFiles[i]), p.Image); err != nil {
 					return err
 				}
 			}
 			metaPaths := make([]string, len(v.pages))
-			if multipack && media.SpriteAtlasFormatMultiPage(fmtName) {
-				metaBytes, metaExt, err := media.EncodeSpriteAtlasPages(v.pages, fmtName, imageFiles)
+			if multipack && mediasprite.SpriteAtlasFormatMultiPage(fmtName) {
+				metaBytes, metaExt, err := mediasprite.EncodeSpriteAtlasPages(v.pages, fmtName, imageFiles)
 				if err != nil {
 					return err
 				}
 				metaPath := filepath.Join(outDir, cleanName+v.suffix+metaExt)
-				if err := media.WriteFile(metaPath, metaBytes); err != nil {
+				if err := mediaexr.WriteFile(metaPath, metaBytes); err != nil {
 					return err
 				}
 				for i := range metaPaths {
@@ -232,12 +233,12 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 			} else {
 				for i, p := range v.pages {
-					metaBytes, metaExt, err := media.EncodeSpriteAtlasMetadata(p, fmtName, imageFiles[i])
+					metaBytes, metaExt, err := mediasprite.EncodeSpriteAtlasMetadata(p, fmtName, imageFiles[i])
 					if err != nil {
 						return err
 					}
 					metaPaths[i] = filepath.Join(outDir, bases[i]+metaExt)
-					if err := media.WriteFile(metaPaths[i], metaBytes); err != nil {
+					if err := mediaexr.WriteFile(metaPaths[i], metaBytes); err != nil {
 						return err
 					}
 				}

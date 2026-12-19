@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexdirtCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexdirtCommand = &clikit.Command{
 
 type tdrtResult struct {
 	clikit.Result
-	media.TexDirtReport
+	mediatexfoam.TexDirtReport
 }
 
 func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -44,16 +44,16 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale clod/plate/pebble mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexDirtWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexDirtDim, media.MaxTexDirtDim))
-	fs.IntVar(&height, "height", media.DefaultTexDirtHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexDirtDim, media.MaxTexDirtDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexDirtStyle), "dirt terrain `style` ("+strings.Join(media.ListTexDirtStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexDirtMode), "primary output `mode` ("+strings.Join(media.ListTexDirtModes(), ", ")+")")
-	fs.Float64Var(&scale, "scale", media.DefaultTexDirtScale, fmt.Sprintf("primary soil, crack, or furrow `frequency` (%g..%g)", media.MinTexDirtScale, media.MaxTexDirtScale))
-	fs.Float64Var(&pebbles, "pebbles", media.DefaultTexDirtPebbles, fmt.Sprintf("embedded small pebble `density` (%g..%g)", media.MinTexDirtPebbles, media.MaxTexDirtPebbles))
-	fs.Float64Var(&wet, "wet", media.DefaultTexDirtWet, fmt.Sprintf("soil moisture and mud `wetness` (%g..%g)", media.MinTexDirtWet, media.MaxTexDirtWet))
-	fs.StringVar(&color1, "color1", media.DefaultTexDirtColor1, "primary topsoil `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexDirtColor2, "secondary dark soil or crevice `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexDirtSeed, "deterministic integer `seed`")
+	fs.IntVar(&width, "width", mediatexfoam.DefaultTexDirtWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim))
+	fs.IntVar(&height, "height", mediatexfoam.DefaultTexDirtHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim))
+	fs.StringVar(&styleStr, "style", string(mediatexfoam.DefaultTexDirtStyle), "dirt terrain `style` ("+strings.Join(mediatexfoam.ListTexDirtStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexDirtMode), "primary output `mode` ("+strings.Join(mediatexfoam.ListTexDirtModes(), ", ")+")")
+	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexDirtScale, fmt.Sprintf("primary soil, crack, or furrow `frequency` (%g..%g)", mediatexfoam.MinTexDirtScale, mediatexfoam.MaxTexDirtScale))
+	fs.Float64Var(&pebbles, "pebbles", mediatexfoam.DefaultTexDirtPebbles, fmt.Sprintf("embedded small pebble `density` (%g..%g)", mediatexfoam.MinTexDirtPebbles, mediatexfoam.MaxTexDirtPebbles))
+	fs.Float64Var(&wet, "wet", mediatexfoam.DefaultTexDirtWet, fmt.Sprintf("soil moisture and mud `wetness` (%g..%g)", mediatexfoam.MinTexDirtWet, mediatexfoam.MaxTexDirtWet))
+	fs.StringVar(&color1, "color1", mediatexfoam.DefaultTexDirtColor1, "primary topsoil `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediatexfoam.DefaultTexDirtColor2, "secondary dark soil or crevice `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexDirtSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -64,31 +64,31 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texdirt requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexDirtStyle(styleStr)
+		style, err := mediatexfoam.ParseTexDirtStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexDirtMode(modeStr)
+		mode, err := mediatexfoam.ParseTexDirtMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tdrtCheckIntRange("width", width, media.MinTexDirtDim, media.MaxTexDirtDim); err != nil {
+		if err := tdrtCheckIntRange("width", width, mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim); err != nil {
 			return err
 		}
-		if err := tdrtCheckIntRange("height", height, media.MinTexDirtDim, media.MaxTexDirtDim); err != nil {
+		if err := tdrtCheckIntRange("height", height, mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim); err != nil {
 			return err
 		}
-		if err := tdrtCheckFloatRange("scale", scale, media.MinTexDirtScale, media.MaxTexDirtScale); err != nil {
+		if err := tdrtCheckFloatRange("scale", scale, mediatexfoam.MinTexDirtScale, mediatexfoam.MaxTexDirtScale); err != nil {
 			return err
 		}
-		if err := tdrtCheckFloatRange("pebbles", pebbles, media.MinTexDirtPebbles, media.MaxTexDirtPebbles); err != nil {
+		if err := tdrtCheckFloatRange("pebbles", pebbles, mediatexfoam.MinTexDirtPebbles, mediatexfoam.MaxTexDirtPebbles); err != nil {
 			return err
 		}
-		if err := tdrtCheckFloatRange("wet", wet, media.MinTexDirtWet, media.MaxTexDirtWet); err != nil {
+		if err := tdrtCheckFloatRange("wet", wet, mediatexfoam.MinTexDirtWet, mediatexfoam.MaxTexDirtWet); err != nil {
 			return err
 		}
 
-		opts := media.TexDirtOptions{
+		opts := mediatexfoam.TexDirtOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -104,7 +104,7 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexDirtFile(out, opts)
+		report, err := mediatexfoam.GenerateTexDirtFile(out, opts)
 		if err != nil {
 			return err
 		}

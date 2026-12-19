@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -247,7 +247,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -317,7 +317,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, encoded); err != nil {
+			if err := mediaexr.WriteFile(out, encoded); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -378,7 +378,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -418,7 +418,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -478,7 +478,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -505,7 +505,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -539,7 +539,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -565,7 +565,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -592,7 +592,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -622,7 +622,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, ext := range rep.UnscaledExtensions {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath, Message: fmt.Sprintf("%s stores lengths that pose rescale leaves unscaled", ext)})
 			}
-			if err := media.WriteFile(out, outGLB); err != nil {
+			if err := mediaexr.WriteFile(out, outGLB); err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}

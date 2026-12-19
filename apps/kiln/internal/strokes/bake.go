@@ -1,9 +1,9 @@
 package strokes
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"image"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Bake evaluates and renders every frame of d from Start to End.
@@ -36,11 +36,11 @@ func OnionSheet(imgs []*image.RGBA, first, count int, loop bool) (*image.RGBA, e
 				next = append(next, imgs[j%n])
 			}
 		}
-		c := media.ComposeOnionSkin(imgs[i], prev, next, media.DefaultOnionSkinOptions())
+		c := mediasprite.ComposeOnionSkin(imgs[i], prev, next, mediasprite.DefaultOnionSkinOptions())
 		flatten(c, onionBackground)
 		cells[i], labels[i] = c, first+i
 	}
-	return media.ContactSheet(cells, labels, 0)
+	return mediacore.ContactSheet(cells, labels, 0)
 }
 
 // flatten composites the premultiplied img over an opaque colour in place.

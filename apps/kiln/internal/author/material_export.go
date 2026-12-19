@@ -14,7 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -257,7 +258,7 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	if err != nil {
 		return rep, err
 	}
-	if err := media.WriteFile(summary, append(data, '\n')); err != nil {
+	if err := mediaexr.WriteFile(summary, append(data, '\n')); err != nil {
 		return rep, err
 	}
 	return rep, nil
@@ -313,7 +314,7 @@ func (x *matxExport) load(model string) error {
 			}
 			base := filepath.Base(uri)
 			dst := filepath.Join(x.texDir, fmt.Sprintf("tex_%02d_%s%s", i, gtexSanitizeName(strings.TrimSuffix(base, filepath.Ext(base))), strings.ToLower(filepath.Ext(base))))
-			if err := media.WriteFile(dst, src); err != nil {
+			if err := mediaexr.WriteFile(dst, src); err != nil {
 				return err
 			}
 			files[i] = dst
@@ -630,16 +631,16 @@ func (x *matxExport) engineSettings(file, engine string) TexSettingsTexture {
 // matxChannel is one input of a packed map: a channel of a material texture, or a constant when tex is nil.
 type matxChannel struct {
 	tex      *matxTex
-	channel  media.ChannelSelect
+	channel  mediatexpack.ChannelSelect
 	constant float64
 	invert   bool
 }
 
 // pack writes the packed map name for m with texpack's channel packer, applies post to it and records its settings; it returns the file path.
 func (x *matxExport) pack(m *matxMaterial, name string, slots []string, ch [4]matxChannel, post func(*image.NRGBA)) (string, error) {
-	var srcs [4]media.ChannelSource
+	var srcs [4]mediatexpack.ChannelSource
 	for i, c := range ch {
-		srcs[i] = media.ChannelSource{Channel: c.channel, Constant: c.constant, Invert: c.invert}
+		srcs[i] = mediatexpack.ChannelSource{Channel: c.channel, Constant: c.constant, Invert: c.invert}
 		if c.tex == nil {
 			continue
 		}
@@ -658,7 +659,7 @@ func (x *matxExport) pack(m *matxMaterial, name string, slots []string, ch [4]ma
 		}
 		srcs[i].Image = img
 	}
-	out, err := media.PackChannels(srcs[0], srcs[1], srcs[2], srcs[3], media.TexPackOptions{})
+	out, err := mediatexpack.PackChannels(srcs[0], srcs[1], srcs[2], srcs[3], mediatexpack.TexPackOptions{})
 	if err != nil {
 		return "", fmt.Errorf("material export: %s: %w", m.name, err)
 	}
@@ -670,7 +671,7 @@ func (x *matxExport) pack(m *matxMaterial, name string, slots []string, ch [4]ma
 		return "", err
 	}
 	p := filepath.Join(x.texDir, m.stem+"_"+name+".png")
-	if err := media.WriteFile(p, buf.Bytes()); err != nil {
+	if err := mediaexr.WriteFile(p, buf.Bytes()); err != nil {
 		return "", err
 	}
 	x.written = append(x.written, p)
@@ -686,7 +687,7 @@ func matxMap(img *image.NRGBA, ch int, f func(v float64) float64) {
 }
 
 // texOr is the channel of t, or the constant when the material has no such texture.
-func texOr(t *matxTex, ch media.ChannelSelect, constant float64) matxChannel {
+func texOr(t *matxTex, ch mediatexpack.ChannelSelect, constant float64) matxChannel {
 	if t == nil {
 		return matxChannel{constant: constant}
 	}

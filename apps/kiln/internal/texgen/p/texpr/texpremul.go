@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexsandstone"
 )
 
 var TexpremulCommand = &clikit.Command{
@@ -17,7 +17,7 @@ var TexpremulCommand = &clikit.Command{
 
 type tprmResult struct {
 	clikit.Result
-	media.TexPremulReport
+	mediatexsandstone.TexPremulReport
 }
 
 func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,7 +33,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&modeStr, "mode", media.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, bleed, or flatten")
+	fs.StringVar(&modeStr, "mode", mediatexsandstone.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, bleed, or flatten")
 	fs.BoolVar(&linear, "linear", false, "perform premultiply, unpremultiply, and flatten in linear light (sRGB <-> linear)")
 	fs.IntVar(&bleed, "bleed", 0, "anti-halo RGB dilation `iterations` into alpha==0 pixels (>=0; defaults to 8 in bleed mode)")
 	fs.StringVar(&bgColor, "bg-color", "#000000", "matte background `#RRGGBB` color for flatten mode")
@@ -49,7 +49,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texpremul requires -out <output.png>")
 		}
-		mode, err := media.ParseTexPremulMode(modeStr)
+		mode, err := mediatexsandstone.ParseTexPremulMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -57,13 +57,13 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bleed must be >= 0, got %d", bleed)
 		}
 
-		opts := media.DefaultTexPremulOptions()
+		opts := mediatexsandstone.DefaultTexPremulOptions()
 		opts.Mode = mode
 		opts.Linear = linear
 		opts.Bleed = bleed
 		opts.BgColor = bgColor
 
-		report, err := media.TexPremulFile(inPath, outPath, opts)
+		report, err := mediatexsandstone.TexPremulFile(inPath, outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "bg-color") {
 				return clikit.Usagef("%v", err)

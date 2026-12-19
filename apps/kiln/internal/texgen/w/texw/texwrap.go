@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 var TexwrapCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexwrapCommand = &clikit.Command{
 
 type twrpResult struct {
 	clikit.Result
-	media.TexWrapReport
+	mediatrimsheet.TexWrapReport
 }
 
 func twrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func twrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out     string
 		asJSON  bool
 	)
-	fs.StringVar(&mode, "mode", media.TexWrapModeBlend, "wrap `mode`: blend (cross-seam feather heal), offset (toroidal roll), or mirror (2x2 mirrored tile)")
+	fs.StringVar(&mode, "mode", mediatrimsheet.TexWrapModeBlend, "wrap `mode`: blend (cross-seam feather heal), offset (toroidal roll), or mirror (2x2 mirrored tile)")
 	fs.Float64Var(&shiftX, "shift-x", 0.5, "horizontal toroidal offset `fraction` in [0..1) for offset mode")
 	fs.Float64Var(&shiftY, "shift-y", 0.5, "vertical toroidal offset `fraction` in [0..1) for offset mode")
 	fs.IntVar(&pxX, "px-x", 0, "horizontal toroidal offset in `pixels` for offset mode (overrides -shift-x when set)")
@@ -54,7 +54,7 @@ func twrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwrap needs -o for the output file")
 		}
 
-		normMode, err := media.ParseTexWrapMode(mode)
+		normMode, err := mediatrimsheet.ParseTexWrapMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode must be blend, offset, or mirror, got %q", mode)
 		}
@@ -79,7 +79,7 @@ func twrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := media.DefaultTexWrapOptions()
+		opts := mediatrimsheet.DefaultTexWrapOptions()
 		opts.Mode = normMode
 		opts.ShiftX = shiftX
 		opts.ShiftY = shiftY
@@ -91,7 +91,7 @@ func twrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Unroll = unroll
 		opts.Expand = expand
 
-		report, err := media.WrapTexFile(args[0], out, opts)
+		report, err := mediatrimsheet.WrapTexFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
 )
 
 var TexditherCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexditherCommand = &clikit.Command{
 
 type tdthResult struct {
 	clikit.Result
-	media.TexDitherReport
+	mediatexfoam.TexDitherReport
 }
 
 func tdthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,8 +33,8 @@ func tdthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.StringVar(&method, "method", media.TexDitherMethodFloydSteinberg, "dithering `algorithm`: floyd-steinberg, atkinson, stucki, sierra-lite, bayer4, or bayer8")
-	fs.StringVar(&palette, "palette", media.TexDitherPaletteUniform, "target color `palette`: uniform, 1bit, gameboy, pico8, cga, or c64")
+	fs.StringVar(&method, "method", mediatexfoam.TexDitherMethodFloydSteinberg, "dithering `algorithm`: floyd-steinberg, atkinson, stucki, sierra-lite, bayer4, or bayer8")
+	fs.StringVar(&palette, "palette", mediatexfoam.TexDitherPaletteUniform, "target color `palette`: uniform, 1bit, gameboy, pico8, cga, or c64")
 	fs.IntVar(&levels, "levels", 4, "per-channel quantization `levels` when -palette uniform (2..64)")
 	fs.Float64Var(&strength, "strength", 1.0, "error diffusion or ordered dither `strength` (0..1)")
 	fs.BoolVar(&serpentine, "serpentine", true, "alternate scanline direction on odd rows for error diffusion")
@@ -52,24 +52,24 @@ func tdthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		methodNorm := strings.ToLower(strings.TrimSpace(method))
 		switch methodNorm {
-		case media.TexDitherMethodFloydSteinberg,
-			media.TexDitherMethodAtkinson,
-			media.TexDitherMethodStucki,
-			media.TexDitherMethodSierraLite,
-			media.TexDitherMethodBayer4,
-			media.TexDitherMethodBayer8:
+		case mediatexfoam.TexDitherMethodFloydSteinberg,
+			mediatexfoam.TexDitherMethodAtkinson,
+			mediatexfoam.TexDitherMethodStucki,
+			mediatexfoam.TexDitherMethodSierraLite,
+			mediatexfoam.TexDitherMethodBayer4,
+			mediatexfoam.TexDitherMethodBayer8:
 		default:
 			return clikit.Usagef("-method must be floyd-steinberg, atkinson, stucki, sierra-lite, bayer4, or bayer8, got %q", method)
 		}
 
 		palNorm := strings.ToLower(strings.TrimSpace(palette))
 		switch palNorm {
-		case media.TexDitherPaletteUniform,
-			media.TexDitherPalette1Bit,
-			media.TexDitherPaletteGameBoy,
-			media.TexDitherPalettePico8,
-			media.TexDitherPaletteCGA,
-			media.TexDitherPaletteC64:
+		case mediatexfoam.TexDitherPaletteUniform,
+			mediatexfoam.TexDitherPalette1Bit,
+			mediatexfoam.TexDitherPaletteGameBoy,
+			mediatexfoam.TexDitherPalettePico8,
+			mediatexfoam.TexDitherPaletteCGA,
+			mediatexfoam.TexDitherPaletteC64:
 		default:
 			return clikit.Usagef("-palette must be uniform, 1bit, gameboy, pico8, cga, or c64, got %q", palette)
 		}
@@ -81,7 +81,7 @@ func tdthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-strength must be between 0 and 1, got %v", strength)
 		}
 
-		opts := media.DefaultTexDitherOptions()
+		opts := mediatexfoam.DefaultTexDitherOptions()
 		opts.Method = methodNorm
 		opts.Palette = palNorm
 		opts.Levels = levels
@@ -89,7 +89,7 @@ func tdthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Serpentine = serpentine
 		opts.AlphaDither = alphaDither
 
-		report, err := media.ApplyTexDitherFile(args[0], out, opts)
+		report, err := mediatexfoam.ApplyTexDitherFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

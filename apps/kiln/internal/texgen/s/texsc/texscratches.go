@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
 var TexscratchesCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexscratchesCommand = &clikit.Command{
 
 type tscrResult struct {
 	clikit.Result
-	media.TexScratchesReport
+	mediasprite.TexScratchesReport
 }
 
 func tscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,19 +40,19 @@ func tscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexScratchesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexScratchesDim, media.MaxTexScratchesDim))
-	fs.IntVar(&height, "height", media.DefaultTexScratchesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexScratchesDim, media.MaxTexScratchesDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexScratchesMode), "scratch synthesis `mode` ("+strings.Join(media.ListTexScratchesModes(), ", ")+")")
-	fs.IntVar(&count, "count", media.DefaultTexScratchesCount, fmt.Sprintf("number of scratches or crack branches `N` (%d..%d)", media.MinTexScratchesCount, media.MaxTexScratchesCount))
-	fs.Float64Var(&minLen, "min-len", media.DefaultTexScratchesMinLength, "minimum stroke `length` as fraction of image diagonal (0..1]")
-	fs.Float64Var(&maxLen, "max-len", media.DefaultTexScratchesMaxLength, "maximum stroke `length` as fraction of image diagonal (0..1]")
-	fs.Float64Var(&lineWidth, "line-width", media.DefaultTexScratchesLineWidth, fmt.Sprintf("peak scratch stroke `width` in pixels (%g..%g)", media.MinTexScratchesLineWidth, media.MaxTexScratchesLineWidth))
-	fs.Float64Var(&curvature, "curvature", media.DefaultTexScratchesCurvature, fmt.Sprintf("quadratic Bezier arc `bend` (%g..%g)", media.MinTexScratchesCurvature, media.MaxTexScratchesCurvature))
-	fs.Float64Var(&angle, "angle", media.DefaultTexScratchesAngle, "preferred orientation in `degrees` (used in directional mode)")
-	fs.Float64Var(&spread, "spread", media.DefaultTexScratchesSpread, fmt.Sprintf("angular `spread` in degrees for directional mode (%g..%g)", media.MinTexScratchesSpread, media.MaxTexScratchesSpread))
+	fs.IntVar(&width, "width", mediasprite.DefaultTexScratchesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim))
+	fs.IntVar(&height, "height", mediasprite.DefaultTexScratchesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim))
+	fs.StringVar(&modeStr, "mode", string(mediasprite.DefaultTexScratchesMode), "scratch synthesis `mode` ("+strings.Join(mediasprite.ListTexScratchesModes(), ", ")+")")
+	fs.IntVar(&count, "count", mediasprite.DefaultTexScratchesCount, fmt.Sprintf("number of scratches or crack branches `N` (%d..%d)", mediasprite.MinTexScratchesCount, mediasprite.MaxTexScratchesCount))
+	fs.Float64Var(&minLen, "min-len", mediasprite.DefaultTexScratchesMinLength, "minimum stroke `length` as fraction of image diagonal (0..1]")
+	fs.Float64Var(&maxLen, "max-len", mediasprite.DefaultTexScratchesMaxLength, "maximum stroke `length` as fraction of image diagonal (0..1]")
+	fs.Float64Var(&lineWidth, "line-width", mediasprite.DefaultTexScratchesLineWidth, fmt.Sprintf("peak scratch stroke `width` in pixels (%g..%g)", mediasprite.MinTexScratchesLineWidth, mediasprite.MaxTexScratchesLineWidth))
+	fs.Float64Var(&curvature, "curvature", mediasprite.DefaultTexScratchesCurvature, fmt.Sprintf("quadratic Bezier arc `bend` (%g..%g)", mediasprite.MinTexScratchesCurvature, mediasprite.MaxTexScratchesCurvature))
+	fs.Float64Var(&angle, "angle", mediasprite.DefaultTexScratchesAngle, "preferred orientation in `degrees` (used in directional mode)")
+	fs.Float64Var(&spread, "spread", mediasprite.DefaultTexScratchesSpread, fmt.Sprintf("angular `spread` in degrees for directional mode (%g..%g)", mediasprite.MinTexScratchesSpread, mediasprite.MaxTexScratchesSpread))
 	fs.BoolVar(&invert, "invert", false, "output dark scratches on white background instead of bright scratches on black")
 	fs.BoolVar(&alphaMask, "alpha-mask", false, "output transparent-background PNG where scratch intensity drives alpha")
-	fs.Int64Var(&seed, "seed", media.DefaultTexScratchesSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediasprite.DefaultTexScratchesSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output scratches texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,42 +64,42 @@ func tscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texscratches requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexScratchesMode(modeStr)
+		mode, err := mediasprite.ParseTexScratchesMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := tscrCheckIntRange("width", width, media.MinTexScratchesDim, media.MaxTexScratchesDim); err != nil {
+		if err := tscrCheckIntRange("width", width, mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim); err != nil {
 			return err
 		}
-		if err := tscrCheckIntRange("height", height, media.MinTexScratchesDim, media.MaxTexScratchesDim); err != nil {
+		if err := tscrCheckIntRange("height", height, mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim); err != nil {
 			return err
 		}
-		if err := tscrCheckIntRange("count", count, media.MinTexScratchesCount, media.MaxTexScratchesCount); err != nil {
+		if err := tscrCheckIntRange("count", count, mediasprite.MinTexScratchesCount, mediasprite.MaxTexScratchesCount); err != nil {
 			return err
 		}
-		if math.IsNaN(minLen) || math.IsInf(minLen, 0) || minLen <= 0 || minLen > media.MaxTexScratchesLength {
-			return clikit.Usagef("-min-len must be in (0, %g], got %v", media.MaxTexScratchesLength, minLen)
+		if math.IsNaN(minLen) || math.IsInf(minLen, 0) || minLen <= 0 || minLen > mediasprite.MaxTexScratchesLength {
+			return clikit.Usagef("-min-len must be in (0, %g], got %v", mediasprite.MaxTexScratchesLength, minLen)
 		}
-		if math.IsNaN(maxLen) || math.IsInf(maxLen, 0) || maxLen <= 0 || maxLen > media.MaxTexScratchesLength {
-			return clikit.Usagef("-max-len must be in (0, %g], got %v", media.MaxTexScratchesLength, maxLen)
+		if math.IsNaN(maxLen) || math.IsInf(maxLen, 0) || maxLen <= 0 || maxLen > mediasprite.MaxTexScratchesLength {
+			return clikit.Usagef("-max-len must be in (0, %g], got %v", mediasprite.MaxTexScratchesLength, maxLen)
 		}
 		if minLen > maxLen {
 			return clikit.Usagef("-min-len (%v) must be <= -max-len (%v)", minLen, maxLen)
 		}
-		if err := tscrCheckFloatRange("line-width", lineWidth, media.MinTexScratchesLineWidth, media.MaxTexScratchesLineWidth); err != nil {
+		if err := tscrCheckFloatRange("line-width", lineWidth, mediasprite.MinTexScratchesLineWidth, mediasprite.MaxTexScratchesLineWidth); err != nil {
 			return err
 		}
-		if err := tscrCheckFloatRange("curvature", curvature, media.MinTexScratchesCurvature, media.MaxTexScratchesCurvature); err != nil {
+		if err := tscrCheckFloatRange("curvature", curvature, mediasprite.MinTexScratchesCurvature, mediasprite.MaxTexScratchesCurvature); err != nil {
 			return err
 		}
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
-		if err := tscrCheckFloatRange("spread", spread, media.MinTexScratchesSpread, media.MaxTexScratchesSpread); err != nil {
+		if err := tscrCheckFloatRange("spread", spread, mediasprite.MinTexScratchesSpread, mediasprite.MaxTexScratchesSpread); err != nil {
 			return err
 		}
 
-		opts := media.TexScratchesOptions{
+		opts := mediasprite.TexScratchesOptions{
 			Width:        width,
 			Height:       height,
 			Mode:         mode,
@@ -117,7 +117,7 @@ func tscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		report, err := media.GenerateTexScratchesFile(out, opts)
+		report, err := mediasprite.GenerateTexScratchesFile(out, opts)
 		if err != nil {
 			return err
 		}

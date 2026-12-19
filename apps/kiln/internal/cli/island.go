@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -139,7 +139,7 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(out, glbBytes); err != nil {
 			return err
 		}
 
@@ -155,12 +155,12 @@ func defineIsland(a *app, fs *flag.FlagSet) func([]string) error {
 					return fmt.Errorf("export %s: %w", pa.Name, err)
 				}
 				pPath := filepath.Join(sceneDir, pa.Name)
-				if err := media.WriteFile(pPath, pBytes); err != nil {
+				if err := mediaexr.WriteFile(pPath, pBytes); err != nil {
 					return err
 				}
 				propFiles = append(propFiles, pPath)
 			}
-			if err := media.WriteFile(sceneOut, res.SceneYAML); err != nil {
+			if err := mediaexr.WriteFile(sceneOut, res.SceneYAML); err != nil {
 				return err
 			}
 		}

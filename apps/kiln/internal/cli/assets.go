@@ -22,7 +22,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -465,7 +465,7 @@ func convertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 	if err != nil {
 		return ds, err
 	}
-	return ds, media.WriteFile(dst, data)
+	return ds, mediaexr.WriteFile(dst, data)
 }
 
 // loadAssetScene loads the model at src as the only object of a scene, through the scene loader kiln import uses.

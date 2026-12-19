@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -45,7 +45,7 @@ type CardfitGLBReport struct {
 // CardfitGLB re-cuts the alpha-tested and blended quad cards of a model (foliage, hair cards, billboards) to the convex polygon of at most opts.Verts vertices around the opaque texels of each card's UV rectangle, and writes the model to outPath. A card is two triangles whose four corners take the four corners of an axis-aligned UV rectangle inside the texture. Each new vertex keeps the UV of its place in that rectangle exactly and takes its position, normal, tangent, colors and second UV bilinearly from the quad's corners, so on a flat parallelogram card every texel stays where it was; the polygon is drawn as a fan with the card's winding.
 func CardfitGLB(inPath, outPath string, opts CardfitGLBOptions) (CardfitGLBReport, error) {
 	rep := CardfitGLBReport{Input: inPath, Output: outPath}
-	if !media.CardfitVertsValid(opts.Verts) {
+	if !mediasprite.CardfitVertsValid(opts.Verts) {
 		return rep, fmt.Errorf("cardfit: vertices must be 4, 6 or 8, got %d", opts.Verts)
 	}
 	absIn, err := filepath.Abs(inPath)
@@ -163,7 +163,7 @@ func cardfitPart(p *scenemodel.Part, opts CardfitGLBOptions, rep *CardfitGLBRepo
 		}
 	}
 
-	img := media.ToNRGBA(p.Material.BaseColorTexture.Image)
+	img := mediasprite.ToNRGBA(p.Material.BaseColorTexture.Image)
 	iw, ih := float64(img.Bounds().Dx()), float64(img.Bounds().Dy())
 	used := make([]bool, nTri)
 	replace := map[int][]uint32{}
@@ -185,15 +185,15 @@ func cardfitPart(p *scenemodel.Part, opts CardfitGLBOptions, rep *CardfitGLBRepo
 				used[t], used[t2] = true, true
 				rep.Cards++
 				rep.AreaBefore += q.areaBefore
-				region := media.CardfitRegion{X0: float64(q.u0) * iw, Y0: float64(q.v0) * ih, X1: float64(q.u1) * iw, Y1: float64(q.v1) * ih}
-				pts, _, any := media.CardfitPoints(img, region, opts.Threshold, opts.Dilate)
+				region := mediasprite.CardfitRegion{X0: float64(q.u0) * iw, Y0: float64(q.v0) * ih, X1: float64(q.u1) * iw, Y1: float64(q.v1) * ih}
+				pts, _, any := mediasprite.CardfitPoints(img, region, opts.Threshold, opts.Dilate)
 				if !any {
 					rep.Empty++
 					rep.AreaAfter += q.areaBefore
 					break
 				}
-				poly := media.CardfitPolygon(pts, region.W(), region.H(), opts.Verts)
-				if len(poly) < 3 || media.CardfitArea(poly) >= region.W()*region.H()*(1-1e-9) {
+				poly := mediasprite.CardfitPolygon(pts, region.W(), region.H(), opts.Verts)
+				if len(poly) < 3 || mediasprite.CardfitArea(poly) >= region.W()*region.H()*(1-1e-9) {
 					rep.AreaAfter += q.areaBefore
 					break
 				}
@@ -305,7 +305,7 @@ func triArea3(a, b, c math3d.Vec3) float64 {
 }
 
 // cardfitEmit appends the polygon's vertices to p's mesh and returns its fan triangles, wound as the card was, and their area.
-func cardfitEmit(p *scenemodel.Part, q cfQuad, poly [][2]float64, region media.CardfitRegion) ([]uint32, float64) {
+func cardfitEmit(p *scenemodel.Part, q cfQuad, poly [][2]float64, region mediasprite.CardfitRegion) ([]uint32, float64) {
 	m := &p.Mesh
 	base := uint32(len(m.Positions))
 	c := q.corner
@@ -373,7 +373,7 @@ func cardfitEmit(p *scenemodel.Part, q cfQuad, poly [][2]float64, region media.C
 	flip := q.triOrient < 0
 	var tris []uint32
 	area := 0.0
-	for _, f := range media.CardfitFan(n) {
+	for _, f := range mediasprite.CardfitFan(n) {
 		i0, i1, i2 := base+uint32(f[0]), base+uint32(f[1]), base+uint32(f[2])
 		if flip {
 			i1, i2 = i2, i1

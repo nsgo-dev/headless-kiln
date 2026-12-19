@@ -23,7 +23,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -464,7 +464,7 @@ func writeSolidPNG(t *testing.T, path string, c color.RGBA) {
 			im.SetRGBA(x, y, c)
 		}
 	}
-	if err := media.WritePNG(path, im); err != nil {
+	if err := mediaexr.WritePNG(path, im); err != nil {
 		t.Fatal(err)
 	}
 }

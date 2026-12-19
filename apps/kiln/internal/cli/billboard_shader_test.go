@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/impostorshader"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 // TestImpostorShaderSpecMatchesBakeCamera holds impostorshader's frame basis and frame lookup to the orthographic cameras kiln billboard bakes each frame with: the same right and up axes, and a point lands where the camera projects it, v down.
@@ -23,7 +23,7 @@ func TestImpostorShaderSpecMatchesBakeCamera(t *testing.T) {
 	center := math3d.Vec3{X: 0.3, Y: 1.2, Z: -0.4}
 	const radius = 1.6
 	for _, hemi := range []bool{true, false} {
-		cells, err := media.OctahedralGrid(8, hemi)
+		cells, err := mediatexdelight.OctahedralGrid(8, hemi)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,7 +97,7 @@ func TestBillboardShaders(t *testing.T) {
 	if len(doc.Shaders) != len(wantNames) || len(again.Shaders) != len(wantNames) {
 		t.Fatalf("shaders = %v and %v, want %v", doc.Shaders, again.Shaders, wantNames)
 	}
-	var m media.ImpostorManifest
+	var m mediatexdelight.ImpostorManifest
 	raw, err := os.ReadFile(filepath.Join(withShaders, "impostor.json"))
 	if err != nil {
 		t.Fatal(err)

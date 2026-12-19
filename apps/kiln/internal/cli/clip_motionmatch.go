@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
 func init() {
@@ -112,7 +112,7 @@ func (f *motionMatchFlags) run(a *app, op, in, out, mapFile string, fps int, asJ
 			return fail(fmt.Errorf("marshal database: %w", err))
 		}
 		raw = append(raw, '\n')
-		if err := media.WriteFile(out, raw); err != nil {
+		if err := mediaexr.WriteFile(out, raw); err != nil {
 			return fail(err)
 		}
 		doc.Output = out

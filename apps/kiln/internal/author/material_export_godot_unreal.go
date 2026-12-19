@@ -2,10 +2,9 @@ package author
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // ---- Godot ----
@@ -153,7 +152,7 @@ func (x *matxExport) writeGodot() ([]MatExportAsset, error) {
 			b.WriteString(p + "\n")
 		}
 		p := filepath.Join(dir, m.stem+".tres")
-		if err := media.WriteFile(p, []byte(b.String())); err != nil {
+		if err := mediaexr.WriteFile(p, []byte(b.String())); err != nil {
 			return nil, err
 		}
 		x.written = append(x.written, p)
@@ -161,7 +160,7 @@ func (x *matxExport) writeGodot() ([]MatExportAsset, error) {
 		for _, bd := range bindings {
 			file := filepath.Join(x.outDir, filepath.FromSlash(bd.File))
 			imp := file + ".import"
-			if err := media.WriteFile(imp, godotTexImport(x.engineSettings(file, TexEngineGodot), x.targets)); err != nil {
+			if err := mediaexr.WriteFile(imp, godotTexImport(x.engineSettings(file, TexEngineGodot), x.targets)); err != nil {
 				return nil, err
 			}
 			x.written = append(x.written, imp)
@@ -349,7 +348,7 @@ create_materials(import_textures())
 	if len(shadings) > 0 {
 		b.WriteString("apply_shading(create_profiles())\n")
 	}
-	if err := media.WriteFile(script, []byte(b.String())); err != nil {
+	if err := mediaexr.WriteFile(script, []byte(b.String())); err != nil {
 		return nil, err
 	}
 	x.written = append(x.written, script)

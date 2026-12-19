@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpixelscale"
 )
 
 var TexpaletteswapCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var TexpaletteswapCommand = &clikit.Command{
 
 type tpswResult struct {
 	clikit.Result
-	media.TexPaletteSwapReport
+	mediatexpixelscale.TexPaletteSwapReport
 }
 
 func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexPaletteSwapOptions()
+	defaults := mediatexpixelscale.DefaultTexPaletteSwapOptions()
 	var (
 		inPath      string
 		outPath     string
@@ -58,13 +58,13 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texpaletteswap requires -out <output.png>")
 		}
 
-		normMode, err := media.ParseTexPaletteSwapMode(mode)
+		normMode, err := mediatexpixelscale.ParseTexPaletteSwapMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode must be %q, %q, or %q, got %q",
-				media.TexPaletteSwapModeExact, media.TexPaletteSwapModeNearest, media.TexPaletteSwapModePreserveLuma, mode)
+				mediatexpixelscale.TexPaletteSwapModeExact, mediatexpixelscale.TexPaletteSwapModeNearest, mediatexpixelscale.TexPaletteSwapModePreserveLuma, mode)
 		}
-		if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 || tolerance > media.TexPaletteSwapMaxTolerance {
-			return clikit.Usagef("-tolerance must be in [0, %.2f], got %v", media.TexPaletteSwapMaxTolerance, tolerance)
+		if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 || tolerance > mediatexpixelscale.TexPaletteSwapMaxTolerance {
+			return clikit.Usagef("-tolerance must be in [0, %.2f], got %v", mediatexpixelscale.TexPaletteSwapMaxTolerance, tolerance)
 		}
 		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > 1.0 {
 			return clikit.Usagef("-softness must be in [0, 1], got %v", softness)
@@ -86,24 +86,24 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-from-palette and -to-palette must both be specified")
 		}
 
-		opts := media.DefaultTexPaletteSwapOptions()
+		opts := mediatexpixelscale.DefaultTexPaletteSwapOptions()
 		opts.Mode = normMode
 		opts.Tolerance = tolerance
 		opts.Softness = softness
 		opts.Strength = strength
 
 		if hasMap {
-			pairs, err := media.ParseTexPaletteSwapMap(mapSpec)
+			pairs, err := mediatexpixelscale.ParseTexPaletteSwapMap(mapSpec)
 			if err != nil {
 				return clikit.Usagef("-map: %v", err)
 			}
 			opts.Pairs = pairs
 		} else {
-			fromList, err := media.ParseTexPaletteSwapPalette(fromPalette)
+			fromList, err := mediatexpixelscale.ParseTexPaletteSwapPalette(fromPalette)
 			if err != nil {
 				return clikit.Usagef("-from-palette: %v", err)
 			}
-			toList, err := media.ParseTexPaletteSwapPalette(toPalette)
+			toList, err := mediatexpixelscale.ParseTexPaletteSwapPalette(toPalette)
 			if err != nil {
 				return clikit.Usagef("-to-palette: %v", err)
 			}
@@ -114,7 +114,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.ToPalette = toList
 		}
 
-		report, err := media.TexPaletteSwapFile(inPath, outPath, opts)
+		report, err := mediatexpixelscale.TexPaletteSwapFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}

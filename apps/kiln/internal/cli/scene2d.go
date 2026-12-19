@@ -19,7 +19,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -187,18 +188,18 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 		return err
 	}
 	if f.mp4 {
-		next := filepath.Join(f.out, media.FrameName(frames[len(frames)-1]+1))
+		next := filepath.Join(f.out, mediaexr.FrameName(frames[len(frames)-1]+1))
 		if _, err := os.Stat(next); err == nil {
 			return fmt.Errorf("%s is left from an earlier run and ffmpeg would encode it too; remove it or choose another -o", next)
 		}
 	}
-	m := media.NewManifest()
+	m := mediacore.NewManifest()
 	m.Renderer = renderer2D
 	info := c.cpuDevice(reason2D)
 	m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
 	a.warnDevice(info)
-	m.Scene, m.SceneSHA256 = scenePath, media.SHA256(in.sc.Data)
-	m.Anim, m.AnimSHA256 = c.anim, media.SHA256(clip.Data)
+	m.Scene, m.SceneSHA256 = scenePath, mediacore.SHA256(in.sc.Data)
+	m.Anim, m.AnimSHA256 = c.anim, mediacore.SHA256(clip.Data)
 	m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
 	m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
 	m.Format, m.Transparent = rendercore.FormatPNG, o.transparent
@@ -211,11 +212,11 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 		if blank {
 			empty = append(empty, n)
 		}
-		name := media.FrameName(n)
-		if err := media.WritePNG(filepath.Join(f.out, name), img); err != nil {
+		name := mediaexr.FrameName(n)
+		if err := mediaexr.WritePNG(filepath.Join(f.out, name), img); err != nil {
 			return err
 		}
-		mf := media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: clip.CameraTrack(t), PixelSHA256: renderanime.PixelHash(img), MS: time.Since(t0).Milliseconds()}
+		mf := mediacore.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: clip.CameraTrack(t), PixelSHA256: renderanime.PixelHash(img), MS: time.Since(t0).Milliseconds()}
 		m.Rendered = append(m.Rendered, mf)
 		if f.gif || f.sheet {
 			imgs = append(imgs, img)
@@ -228,17 +229,17 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 		doc.Diagnostics = append(doc.Diagnostics, emptyRender2DDiag(scenePath, empty))
 	}
 	if f.sheet {
-		sheet, err := media.ContactSheet(imgs, frames, sheetMaxEdge)
+		sheet, err := mediacore.ContactSheet(imgs, frames, sheetMaxEdge)
 		if err != nil {
 			return err
 		}
-		if err := media.WritePNG(filepath.Join(f.out, contactName), sheet); err != nil {
+		if err := mediaexr.WritePNG(filepath.Join(f.out, contactName), sheet); err != nil {
 			return err
 		}
 		m.ContactSheet = contactName
 	}
 	if f.gif {
-		if err := media.WriteGIF(filepath.Join(f.out, gifName), imgs, clip.FPS, clip.Loop); err != nil {
+		if err := mediacore.WriteGIF(filepath.Join(f.out, gifName), imgs, clip.FPS, clip.Loop); err != nil {
 			return err
 		}
 		m.GIF = gifName
@@ -248,7 +249,7 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 		if lookPath == nil {
 			lookPath = exec.LookPath
 		}
-		cmdline, err := media.EncodeMP4(context.Background(), lookPath, f.out, frames[0], clip.FPS, filepath.Join(f.out, mp4Name))
+		cmdline, err := mediaexr.EncodeMP4(context.Background(), lookPath, f.out, frames[0], clip.FPS, filepath.Join(f.out, mp4Name))
 		m.FFmpeg = cmdline
 		if err != nil {
 			doc.Error = err.Error()
@@ -256,7 +257,7 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 			m.MP4 = mp4Name
 		}
 	}
-	if err := m.Write(filepath.Join(f.out, media.ManifestName)); err != nil {
+	if err := m.Write(filepath.Join(f.out, mediacore.ManifestName)); err != nil {
 		return err
 	}
 	doc.Manifest = &m

@@ -23,7 +23,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
@@ -130,7 +130,7 @@ type referenceView struct {
 	spec  scene.ReferenceView
 	img   image.Image
 	rect  image.Rectangle
-	mask  media.Mask
+	mask  mediacore.Mask
 }
 
 // directRefFlags holds the direct orthographic reference-image flags shared by kiln compare and kiln fit.
@@ -240,7 +240,7 @@ func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []
 			})
 			continue
 		}
-		mask, _ := media.ReferenceMask(img, rect, nil)
+		mask, _ := mediacore.ReferenceMask(img, rect, nil)
 		minX, minY, maxX, maxY, ok := maskBounds(mask)
 		if !ok {
 			ds = append(ds, diag.Diagnostic{
@@ -315,7 +315,7 @@ func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []
 	return views, ds
 }
 
-func maskBounds(m media.Mask) (minX, minY, maxX, maxY int, ok bool) {
+func maskBounds(m mediacore.Mask) (minX, minY, maxX, maxY int, ok bool) {
 	minX, minY = m.W, m.H
 	for y := range m.H {
 		row := y * m.W
@@ -538,7 +538,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			c, v := compareView1(m, rv, cam, mask)
 			doc.Views = append(doc.Views, v)
-			tiles = append(tiles, media.DrawSilhouetteOverlay(rv.img, rv.rect, mask, rv.mask, c))
+			tiles = append(tiles, mediacore.DrawSilhouetteOverlay(rv.img, rv.rect, mask, rv.mask, c))
 			labels = append(labels, fmt.Sprintf("%s IOU %.2f", strings.ToUpper(rv.spec.View), c.IoU))
 		}
 		if suggest {
@@ -546,7 +546,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			sg := suggestVary(sm.doc, sm.data, doc.Views, fitMaxParams)
 			doc.Suggest = &sg
 		}
-		sheet := media.LabeledSheet(padTiles(tiles), labels, min(3, len(tiles)))
+		sheet := mediacore.LabeledSheet(padTiles(tiles), labels, min(3, len(tiles)))
 		if err := writePNGFile(out, sheet); err != nil {
 			return err
 		}
@@ -571,8 +571,8 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // compareView1 compares the model's mask in rv's view, rendered by cam, with the reference's and attributes each region to the model's part there.
-func compareView1(m compareModel, rv referenceView, cam *scene3d.Camera, mask media.Mask) (*media.MaskComparison, compareView) {
-	c := media.CompareMasks(mask, rv.mask, compareMaxRegions)
+func compareView1(m compareModel, rv referenceView, cam *scene3d.Camera, mask mediacore.Mask) (*mediacore.MaskComparison, compareView) {
+	c := mediacore.CompareMasks(mask, rv.mask, compareMaxRegions)
 	v := newCompareView(rv, cam, c)
 	for k, r := range c.Regions {
 		v.Regions[k].Part = m.attribute(cam, mask.W, mask.H, r.Attribution)
@@ -691,7 +691,7 @@ func loadReferenceViews(refPath string, data []byte, doc *scene.ReferenceDoc) ([
 			}
 			bg = &c
 		}
-		mask, _ := media.ReferenceMask(img, rect, bg)
+		mask, _ := mediacore.ReferenceMask(img, rect, bg)
 		views = append(views, referenceView{index: i, spec: v, img: img, rect: rect, mask: mask})
 	}
 	return views, ds
@@ -715,7 +715,7 @@ func readImage(path string) (image.Image, error) {
 type compareModel interface {
 	bounds() math3d.AABB
 	// silhouette renders the model's mask in a w x h view of cam and keeps what attribute reads.
-	silhouette(cam *scene3d.Camera, w, h int) (media.Mask, error)
+	silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, error)
 	// attribute names the part at pixel px of the last silhouette.
 	attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart
 	close()
@@ -750,10 +750,10 @@ func loadSculptModel(path string) (compareModel, []diag.Diagnostic, error) {
 
 func (s *sculptModel) bounds() math3d.AABB { return s.field.Bounds() }
 
-func (s *sculptModel) silhouette(cam *scene3d.Camera, w, h int) (media.Mask, error) {
+func (s *sculptModel) silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, error) {
 	bits, depth := s.field.Silhouette(cam, w, h)
 	s.depth = depth
-	return media.Mask{W: w, H: h, Bits: bits}, nil
+	return mediacore.Mask{W: w, H: h, Bits: bits}, nil
 }
 
 func (s *sculptModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart {
@@ -822,11 +822,11 @@ func loadCADModel(path, target string, params paramFlag) (compareModel, []diag.D
 
 func (c *cadModel) bounds() math3d.AABB { return c.asm.AABB() }
 
-func (c *cadModel) silhouette(cam *scene3d.Camera, w, h int) (media.Mask, error) {
+func (c *cadModel) silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, error) {
 	bits, depth, partIdx := c.asm.Silhouette(cam, w, h)
 	c.depth = depth
 	c.partIdx = partIdx
-	return media.Mask{W: w, H: h, Bits: bits}, nil
+	return mediacore.Mask{W: w, H: h, Bits: bits}, nil
 }
 
 func (c *cadModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart {
@@ -1056,18 +1056,18 @@ func objectIDColors(b *scenemodel.Built) []idColor {
 
 func (s *sceneModel) bounds() math3d.AABB { return s.box }
 
-func (s *sceneModel) silhouette(cam *scene3d.Camera, w, h int) (media.Mask, error) {
+func (s *sceneModel) silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, error) {
 	sess, err := renderanime.NewSession(s.sc.Built, rendercore.Options{W: w, H: h})
 	if err != nil {
-		return media.Mask{}, err
+		return mediacore.Mask{}, err
 	}
 	defer sess.Close()
 	img, err := sess.FramePass(cam, renderpasses.PassID)
 	if err != nil {
-		return media.Mask{}, err
+		return mediacore.Mask{}, err
 	}
 	s.idImg = img
-	mask := media.NewMask(w, h)
+	mask := mediacore.NewMask(w, h)
 	for y := range h {
 		for x := range w {
 			i := img.PixOffset(x, y)
@@ -1171,7 +1171,7 @@ func (f viewFrame) world(x, y float64) (r, u float64) {
 }
 
 // extent is a mask box's [min, max] on the right and up axes.
-func (f viewFrame) extent(b *media.MaskBox) (r, u *[2]float64) {
+func (f viewFrame) extent(b *mediacore.MaskBox) (r, u *[2]float64) {
 	if b == nil {
 		return nil, nil
 	}
@@ -1180,7 +1180,7 @@ func (f viewFrame) extent(b *media.MaskBox) (r, u *[2]float64) {
 	return &[2]float64{r4f(math.Min(r0, r1)), r4f(math.Max(r0, r1))}, &[2]float64{r4f(math.Min(u0, u1)), r4f(math.Max(u0, u1))}
 }
 
-func newCompareView(rv referenceView, cam *scene3d.Camera, c *media.MaskComparison) compareView {
+func newCompareView(rv referenceView, cam *scene3d.Camera, c *mediacore.MaskComparison) compareView {
 	f := newViewFrame(rv, cam)
 	mpp2 := f.mpp * f.mpp
 	v := compareView{

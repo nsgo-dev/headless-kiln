@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -184,7 +184,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := media.WriteFile(out, outBytes); err != nil {
+		if err := mediaexr.WriteFile(out, outBytes); err != nil {
 			return err
 		}
 		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
@@ -194,9 +194,9 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 			base := strings.TrimSuffix(out, filepath.Ext(out))
 			for _, tex := range []struct {
 				path string
-				img  *media.LinearImage
+				img  *mediaexr.LinearImage
 			}{{base + "-pivot-pos.exr", pp.PivotPos}, {base + "-xvector.exr", pp.XVector}} {
-				if err := media.WriteEXR(tex.path, tex.img); err != nil {
+				if err := mediaexr.WriteEXR(tex.path, tex.img); err != nil {
 					return err
 				}
 				doc.PivotTextures = append(doc.PivotTextures, tex.path)

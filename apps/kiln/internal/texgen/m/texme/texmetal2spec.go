@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var Texmetal2specCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var Texmetal2specCommand = &clikit.Command{
 
 type tm2sResult struct {
 	clikit.Result
-	media.TexMetal2SpecReport
+	mediatexnormal2height.TexMetal2SpecReport
 }
 
 func tm2sDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexMetal2SpecOptions()
+	defaults := mediatexnormal2height.DefaultTexMetal2SpecOptions()
 	var (
 		baseColorPath    string
 		metallicPath     string
@@ -69,7 +69,7 @@ func tm2sDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.TexMetal2SpecOptions{
+		opts := mediatexnormal2height.TexMetal2SpecOptions{
 			DielectricF0:     f0,
 			DefaultMetallic:  defaultMetallic,
 			DefaultRoughness: defaultRoughness,
@@ -77,7 +77,7 @@ func tm2sDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Prefix:           prefix,
 		}
 
-		report, err := media.TexMetal2SpecFiles(baseColorPath, metallicPath, roughnessPath, ormPath, outDir, opts)
+		report, err := mediatexnormal2height.TexMetal2SpecFiles(baseColorPath, metallicPath, roughnessPath, ormPath, outDir, opts)
 		if err != nil {
 			return err
 		}

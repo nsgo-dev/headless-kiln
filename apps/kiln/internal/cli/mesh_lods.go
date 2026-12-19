@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -255,7 +255,7 @@ func writeLODManifest(dir, input, format string, lods []lodLevelResult) (string,
 		return "", err
 	}
 	p := filepath.Join(dir, "lods.json")
-	return p, media.WriteFile(p, append(data, '\n'))
+	return p, mediaexr.WriteFile(p, append(data, '\n'))
 }
 
 // writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as a <node>_LOD<n> node its finest level lists as an MSFT_lod alternate, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error. keepSeams stops a level that misses its target from being decimated across the UV seams, and layout is -lod-layout (see layoutLODChain).
@@ -294,7 +294,7 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 		diag.Sort(doc.Diagnostics)
 		return a.finish(asJSON, doc, &doc.result)
 	}
-	if err := media.WriteFile(path, data); err != nil {
+	if err := mediaexr.WriteFile(path, data); err != nil {
 		return err
 	}
 	if err := finishLODChain(a, path, len(data), stats, thresholds, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {

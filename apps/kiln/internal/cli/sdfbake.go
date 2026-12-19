@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -165,7 +165,7 @@ func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		file := filepath.Join(out, meta.File)
-		if err := media.WriteFile(file, data); err != nil {
+		if err := mediaexr.WriteFile(file, data); err != nil {
 			return err
 		}
 		metaBytes, err := json.MarshalIndent(meta, "", "  ")
@@ -173,7 +173,7 @@ func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		metaPath := filepath.Join(out, "sdf.json")
-		if err := media.WriteFile(metaPath, append(metaBytes, '\n')); err != nil {
+		if err := mediaexr.WriteFile(metaPath, append(metaBytes, '\n')); err != nil {
 			return err
 		}
 
@@ -290,7 +290,7 @@ func encodeAtlas16(chans [][]float32, dims [3]int, columns, rows int, quant func
 		}
 	}
 	var buf bytes.Buffer
-	if err := media.EncodePNG(&buf, img); err != nil {
+	if err := mediaexr.EncodePNG(&buf, img); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

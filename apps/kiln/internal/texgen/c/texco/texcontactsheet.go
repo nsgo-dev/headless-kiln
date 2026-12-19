@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
 )
 
 var TexcontactsheetCommand = &clikit.Command{
@@ -21,11 +21,11 @@ var TexcontactsheetCommand = &clikit.Command{
 
 type tcshResult struct {
 	clikit.Result
-	media.TexContactSheetReport
+	mediatexpack.TexContactSheetReport
 }
 
 func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexContactSheetOptions()
+	defaults := mediatexpack.DefaultTexContactSheetOptions()
 	var (
 		outPath      string
 		inDir        string
@@ -76,11 +76,11 @@ func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if margin < 0 {
 			return clikit.Usagef("-margin must be >= 0, got %d", margin)
 		}
-		normAlign, err := media.ParseTexContactSheetAlign(align)
+		normAlign, err := mediatexpack.ParseTexContactSheetAlign(align)
 		if err != nil {
 			return clikit.Usagef("-align must be center, top-left or bottom-center, got %q", align)
 		}
-		if _, _, err := media.ParseTexContactSheetBgColor(bgColor); err != nil {
+		if _, _, err := mediatexpack.ParseTexContactSheetBgColor(bgColor); err != nil {
 			return clikit.Usagef("-bg-color must be transparent, #RRGGBB or #RRGGBBAA, got %q", bgColor)
 		}
 
@@ -97,7 +97,7 @@ func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("no PNG/JPEG frames found in %s", inDir)
 		}
 
-		opts := media.TexContactSheetOptions{
+		opts := mediatexpack.TexContactSheetOptions{
 			Cols:         cols,
 			CellWidth:    cellWidth,
 			CellHeight:   cellHeight,
@@ -109,7 +109,7 @@ func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ManifestPath: manifestPath,
 		}
 
-		report, err := media.TexContactSheetFiles(inPaths, outPath, opts)
+		report, err := mediatexpack.TexContactSheetFiles(inPaths, outPath, opts)
 		if err != nil {
 			return err
 		}

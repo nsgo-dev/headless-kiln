@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/quakemap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -211,7 +211,7 @@ func runExportMap(a *app, o exportMapOptions) error {
 		doc.Error = err.Error()
 		return a.finish(o.asJSON, &doc, &doc.result)
 	}
-	if err := media.WriteFile(o.out, data); err != nil {
+	if err := mediaexr.WriteFile(o.out, data); err != nil {
 		return err
 	}
 	doc.File, doc.Bytes = o.out, len(data)

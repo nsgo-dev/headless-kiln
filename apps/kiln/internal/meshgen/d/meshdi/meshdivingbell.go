@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -154,7 +154,7 @@ func mdblBellDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 			return fmt.Errorf("meshdivingbell: mkdir: %w", err)
 		}
-		if err := media.WriteFile(outPath, glbBytes); err != nil {
+		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
 			return fmt.Errorf("meshdivingbell: write %s: %w", outPath, err)
 		}
 

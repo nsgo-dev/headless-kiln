@@ -16,8 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/world3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 const eightLayerRules = ",,,,e=0-0.3:0-1,f=0.3-0.6:0-1,g=0.6-1:0-0.5,h=0-1:0.5-1"
@@ -275,27 +275,27 @@ func TestTerrainExportLayerArrayMatchesWeightOrder(t *testing.T) {
 	dir := t.TempDir()
 	doc := runTerrainExport(t, "-res", "33", "-export", "unity", "-out-dir", dir, "-layer-biome", "desert", "-layer-array")
 	la := doc.Export.LayerArray
-	if la == nil || la.Columns != 4 || la.Rows != 1 || la.LayerSize != media.DefaultSplatLayerSize {
+	if la == nil || la.Columns != 4 || la.Rows != 1 || la.LayerSize != mediasprite.DefaultSplatLayerSize {
 		t.Fatalf("layer array report: %+v", la)
 	}
 	if !slices.Equal(la.Layers, doc.Export.Layers) || !slices.Equal(la.Layers, []string{"sand", "sandstone", "dry_clay", "gravel"}) {
 		t.Fatalf("array layers %v, weight layers %v", la.Layers, doc.Export.Layers)
 	}
-	mats, err := media.GenerateBiomeLayers(media.SplatBiomeDesert, media.DefaultSplatLayerSize, media.DefaultSplatSeed)
+	mats, err := mediasprite.GenerateBiomeLayers(mediasprite.SplatBiomeDesert, mediasprite.DefaultSplatLayerSize, mediasprite.DefaultSplatSeed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range []struct {
 		file string
-		pick func(media.SplatMaterialLayer) *image.NRGBA
+		pick func(mediasprite.SplatMaterialLayer) *image.NRGBA
 	}{
-		{la.Albedo, func(l media.SplatMaterialLayer) *image.NRGBA { return l.Albedo }},
-		{la.Normal, func(l media.SplatMaterialLayer) *image.NRGBA { return l.Normal }},
-		{la.ORM, func(l media.SplatMaterialLayer) *image.NRGBA { return l.ORM }},
+		{la.Albedo, func(l mediasprite.SplatMaterialLayer) *image.NRGBA { return l.Albedo }},
+		{la.Normal, func(l mediasprite.SplatMaterialLayer) *image.NRGBA { return l.Normal }},
+		{la.ORM, func(l mediasprite.SplatMaterialLayer) *image.NRGBA { return l.ORM }},
 	} {
 		sheet := decodeExportPNG(t, filepath.Join(dir, s.file))
 		for i := range la.Layers {
-			got, err := media.TexArrayLayer(sheet, la.Columns, la.Rows, i)
+			got, err := mediatexdelight.TexArrayLayer(sheet, la.Columns, la.Rows, i)
 			if err != nil {
 				t.Fatal(err)
 			}

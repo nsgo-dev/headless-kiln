@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // noiseCommand synthesizes seamless tileable procedural game shader noise textures and 4-channel RGBA masks.
@@ -49,21 +49,21 @@ func defineNoise(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&noiseType, "type", string(media.DefaultNoiseType),
-		fmt.Sprintf("seamless tileable noise `pattern`: %s", strings.Join(media.NoiseTypes(), ", ")))
+	fs.StringVar(&noiseType, "type", string(mediatrimsheet.DefaultNoiseType),
+		fmt.Sprintf("seamless tileable noise `pattern`: %s", strings.Join(mediatrimsheet.NoiseTypes(), ", ")))
 	fs.StringVar(&packRGBA, "pack-rgba", "",
 		"pack 4 seamless noise patterns into R,G,B,A of one RGBA PNG, e.g. `fbm,voronoi,ridged,curl`")
 	fs.StringVar(&out, "o", "", "output `.png` file (required)")
-	fs.IntVar(&size, "size", media.DefaultNoiseSize,
-		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", media.MinNoiseSize, media.MaxNoiseSize))
-	fs.IntVar(&scale, "scale", media.DefaultNoiseScale,
-		fmt.Sprintf("integer tiling frequency `N` for exact seamless wrap (%d-%d)", media.MinNoiseScale, media.MaxNoiseScale))
-	fs.IntVar(&octaves, "octaves", media.DefaultNoiseOctaves,
-		fmt.Sprintf("octave count `N` for multi-octave patterns (%d-%d)", media.MinNoiseOctaves, media.MaxNoiseOctaves))
-	fs.Int64Var(&seed, "seed", media.DefaultNoiseSeed, "deterministic integer `seed`")
+	fs.IntVar(&size, "size", mediatrimsheet.DefaultNoiseSize,
+		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", mediatrimsheet.MinNoiseSize, mediatrimsheet.MaxNoiseSize))
+	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultNoiseScale,
+		fmt.Sprintf("integer tiling frequency `N` for exact seamless wrap (%d-%d)", mediatrimsheet.MinNoiseScale, mediatrimsheet.MaxNoiseScale))
+	fs.IntVar(&octaves, "octaves", mediatrimsheet.DefaultNoiseOctaves,
+		fmt.Sprintf("octave count `N` for multi-octave patterns (%d-%d)", mediatrimsheet.MinNoiseOctaves, mediatrimsheet.MaxNoiseOctaves))
+	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultNoiseSeed, "deterministic integer `seed`")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - v)")
-	fs.Float64Var(&contrast, "contrast", media.DefaultNoiseContrast, "contrast `multiplier` around 0.5 (> 0)")
-	fs.IntVar(&bitDepth, "bit-depth", media.DefaultNoiseBitDepth, "PNG bit depth `N`: 8 or 16")
+	fs.Float64Var(&contrast, "contrast", mediatrimsheet.DefaultNoiseContrast, "contrast `multiplier` around 0.5 (> 0)")
+	fs.IntVar(&bitDepth, "bit-depth", mediatrimsheet.DefaultNoiseBitDepth, "PNG bit depth `N`: 8 or 16")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -83,7 +83,7 @@ func defineNoise(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-bit-depth must be 8 or 16, got %d", bitDepth)
 		}
 
-		opts := media.NoiseOptions{
+		opts := mediatrimsheet.NoiseOptions{
 			Size:     size,
 			Scale:    scale,
 			Octaves:  octaves,
@@ -94,20 +94,20 @@ func defineNoise(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if strings.TrimSpace(packRGBA) != "" {
-			pack, err := media.ParsePackRGBA(packRGBA)
+			pack, err := mediatrimsheet.ParsePackRGBA(packRGBA)
 			if err != nil {
 				return usagef("-pack-rgba: %v", err)
 			}
 			opts.PackRGBA = pack
 		} else {
-			nt, err := media.ParseNoiseType(noiseType)
+			nt, err := mediatrimsheet.ParseNoiseType(noiseType)
 			if err != nil {
 				return usagef("-type: %v", err)
 			}
 			opts.Type = nt
 		}
 
-		res, err := media.GenerateNoise(opts)
+		res, err := mediatrimsheet.GenerateNoise(opts)
 		if err != nil {
 			return usagef("%v", err)
 		}

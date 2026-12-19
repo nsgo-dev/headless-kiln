@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexwarningCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexwarningCommand = &clikit.Command{
 
 type twrnResult struct {
 	clikit.Result
-	media.TexWarningReport
+	mediatexwear.TexWarningReport
 }
 
 func twrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -43,15 +43,15 @@ func twrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional extra grayscale metallic mask PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale stripe pattern mask PNG `file`")
-	fs.IntVar(&width, "width", media.DefaultTexWarningWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexWarningDim, media.MaxTexWarningDim))
-	fs.IntVar(&height, "height", media.DefaultTexWarningHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexWarningDim, media.MaxTexWarningDim))
-	fs.StringVar(&styleStr, "style", string(media.DefaultTexWarningStyle), "hazard layout `style` ("+strings.Join(media.ListTexWarningStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexWarningMode), "primary output `mode` ("+strings.Join(media.ListTexWarningModes(), ", ")+")")
-	fs.IntVar(&stripes, "stripes", media.DefaultTexWarningStripes, fmt.Sprintf("stripe repeat `count` per tile (%d..%d)", media.MinTexWarningStripes, media.MaxTexWarningStripes))
-	fs.Float64Var(&wear, "wear", media.DefaultTexWarningWear, fmt.Sprintf("chipped paint and scuffing `intensity` (%g..%g)", media.MinTexWarningWear, media.MaxTexWarningWear))
-	fs.StringVar(&color1, "color1", media.DefaultTexWarningColor1, "primary safety hazard `#RRGGBB` hex color")
-	fs.StringVar(&color2, "color2", media.DefaultTexWarningColor2, "secondary contrast `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", media.DefaultTexWarningSeed, "deterministic integer `seed` for paint chipping and scuff variation")
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexWarningWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexWarningHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim))
+	fs.StringVar(&styleStr, "style", string(mediatexwear.DefaultTexWarningStyle), "hazard layout `style` ("+strings.Join(mediatexwear.ListTexWarningStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexWarningMode), "primary output `mode` ("+strings.Join(mediatexwear.ListTexWarningModes(), ", ")+")")
+	fs.IntVar(&stripes, "stripes", mediatexwear.DefaultTexWarningStripes, fmt.Sprintf("stripe repeat `count` per tile (%d..%d)", mediatexwear.MinTexWarningStripes, mediatexwear.MaxTexWarningStripes))
+	fs.Float64Var(&wear, "wear", mediatexwear.DefaultTexWarningWear, fmt.Sprintf("chipped paint and scuffing `intensity` (%g..%g)", mediatexwear.MinTexWarningWear, mediatexwear.MaxTexWarningWear))
+	fs.StringVar(&color1, "color1", mediatexwear.DefaultTexWarningColor1, "primary safety hazard `#RRGGBB` hex color")
+	fs.StringVar(&color2, "color2", mediatexwear.DefaultTexWarningColor2, "secondary contrast `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWarningSeed, "deterministic integer `seed` for paint chipping and scuff variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -62,28 +62,28 @@ func twrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texwarning requires -o <output.png>")
 		}
 
-		style, err := media.ParseTexWarningStyle(styleStr)
+		style, err := mediatexwear.ParseTexWarningStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		mode, err := media.ParseTexWarningMode(modeStr)
+		mode, err := mediatexwear.ParseTexWarningMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := twrnCheckIntRange("width", width, media.MinTexWarningDim, media.MaxTexWarningDim); err != nil {
+		if err := twrnCheckIntRange("width", width, mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim); err != nil {
 			return err
 		}
-		if err := twrnCheckIntRange("height", height, media.MinTexWarningDim, media.MaxTexWarningDim); err != nil {
+		if err := twrnCheckIntRange("height", height, mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim); err != nil {
 			return err
 		}
-		if err := twrnCheckIntRange("stripes", stripes, media.MinTexWarningStripes, media.MaxTexWarningStripes); err != nil {
+		if err := twrnCheckIntRange("stripes", stripes, mediatexwear.MinTexWarningStripes, mediatexwear.MaxTexWarningStripes); err != nil {
 			return err
 		}
-		if err := twrnCheckFloatRange("wear", wear, media.MinTexWarningWear, media.MaxTexWarningWear); err != nil {
+		if err := twrnCheckFloatRange("wear", wear, mediatexwear.MinTexWarningWear, mediatexwear.MaxTexWarningWear); err != nil {
 			return err
 		}
 
-		opts := media.TexWarningOptions{
+		opts := mediatexwear.TexWarningOptions{
 			Width:        width,
 			Height:       height,
 			Style:        style,
@@ -98,7 +98,7 @@ func twrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutMask:      outMask,
 		}
 
-		report, err := media.GenerateTexWarningFile(out, opts)
+		report, err := mediatexwear.GenerateTexWarningFile(out, opts)
 		if err != nil {
 			return err
 		}

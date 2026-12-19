@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestFlipbookCLIJSONAndNormalMap(t *testing.T) {
@@ -65,7 +64,7 @@ func TestFlipbookCLIJSONAndNormalMap(t *testing.T) {
 
 func TestFlipbookCLIAllEffectsAndDefaultLoop(t *testing.T) {
 	dir := t.TempDir()
-	for _, eff := range media.FlipbookEffects() {
+	for _, eff := range mediatrimsheet.FlipbookEffects() {
 		out := filepath.Join(dir, eff+".png")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -83,7 +82,7 @@ func TestFlipbookCLIAllEffectsAndDefaultLoop(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json for %s: %v", eff, err)
 		}
-		wantLoop := media.DefaultFlipbookLoop(media.FlipbookEffect(eff))
+		wantLoop := mediatrimsheet.DefaultFlipbookLoop(mediatrimsheet.FlipbookEffect(eff))
 		if doc.Loop != wantLoop {
 			t.Fatalf("effect %s default loop = %t, want %t", eff, doc.Loop, wantLoop)
 		}

@@ -3,12 +3,12 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
 	"image"
 	"image/color"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var dilateCommand = &command{
@@ -22,7 +22,7 @@ type dilateResult struct {
 	result
 	Input string `json:"input"`
 	File  string `json:"file"`
-	media.DilateReport
+	mediatexfoam.DilateReport
 	Wrap bool `json:"wrap,omitempty"`
 }
 
@@ -42,12 +42,12 @@ func defineDilate(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
-	fs.IntVar(&margin, "margin", media.DefaultDilateMargin, "dilation margin in `pixels` (0 fills the entire image)")
-	fs.StringVar(&modeStr, "mode", string(media.DilateModeAlpha), "foreground detection `mode`: alpha, color or mask")
-	fs.StringVar(&methodStr, "method", string(media.DilateMethodDiffusion), "color propagation `method`: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi)")
+	fs.IntVar(&margin, "margin", mediatexfoam.DefaultDilateMargin, "dilation margin in `pixels` (0 fills the entire image)")
+	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DilateModeAlpha), "foreground detection `mode`: alpha, color or mask")
+	fs.StringVar(&methodStr, "method", string(mediatexfoam.DilateMethodDiffusion), "color propagation `method`: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi)")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 0, "alpha threshold `0..254` for alpha mode (pixels with A > threshold are foreground)")
 	fs.StringVar(&bgStr, "bg", "#000000", "background gutter hex `color` (#RRGGBB) for color mode")
-	fs.Float64Var(&bgTolerance, "bg-tolerance", media.DefaultDilateBGTolerance, "RGB distance `tolerance` from -bg for color mode")
+	fs.Float64Var(&bgTolerance, "bg-tolerance", mediatexfoam.DefaultDilateBGTolerance, "RGB distance `tolerance` from -bg for color mode")
 	fs.StringVar(&maskPath, "mask", "", "foreground mask PNG `file` for mask mode (luminance > 0.5 is foreground)")
 	fs.BoolVar(&keepAlpha, "keep-alpha", true, "preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes)")
 	fs.BoolVar(&wrap, "wrap", false, "wrap coordinates toroidally across texture edges for seamless tiling")
@@ -60,11 +60,11 @@ func defineDilate(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return usagef("dilate needs -o <out.png>")
 		}
-		mode, err := media.ParseDilateMode(modeStr)
+		mode, err := mediatexfoam.ParseDilateMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		method, err := media.ParseDilateMethod(methodStr)
+		method, err := mediatexfoam.ParseDilateMethod(methodStr)
 		if err != nil {
 			return usagef("-method: %v", err)
 		}
@@ -92,8 +92,8 @@ func defineDilate(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var bgColor color.NRGBA
-		if mode == media.DilateModeColor || bgSet {
-			r, g, b, perr := media.ParseHexColor(bgStr)
+		if mode == mediatexfoam.DilateModeColor || bgSet {
+			r, g, b, perr := mediatrimsheet.ParseHexColor(bgStr)
 			if perr != nil {
 				return usagef("-bg: %v", perr)
 			}
@@ -106,7 +106,7 @@ func defineDilate(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var maskImg image.Image
-		if mode == media.DilateModeMask {
+		if mode == mediatexfoam.DilateModeMask {
 			if strings.TrimSpace(maskPath) == "" {
 				return usagef("-mode mask needs -mask <mask.png>")
 			}
@@ -121,7 +121,7 @@ func defineDilate(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := media.DilateOptions{
+		opts := mediatexfoam.DilateOptions{
 			Mode:           mode,
 			Method:         method,
 			Margin:         margin,
@@ -136,7 +136,7 @@ func defineDilate(a *app, fs *flag.FlagSet) func(args []string) error {
 			Wrap:           wrap,
 		}
 
-		resultImg, rep, err := media.DilateTexture(img, opts)
+		resultImg, rep, err := mediatexfoam.DilateTexture(img, opts)
 		if err != nil {
 			return err
 		}

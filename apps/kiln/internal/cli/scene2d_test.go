@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -88,7 +89,7 @@ func TestHop2DFrames(t *testing.T) {
 	if m.Rendered[0].PixelSHA256 == m.Rendered[1].PixelSHA256 {
 		t.Errorf("frames 1 and 2 have the same pixels; the coin should have moved")
 	}
-	for _, name := range []string{gifName, contactName, media.ManifestName, media.FrameName(4)} {
+	for _, name := range []string{gifName, contactName, mediacore.ManifestName, mediaexr.FrameName(4)} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Error(err)
 		}
@@ -226,7 +227,7 @@ func TestSpritePixelArt(t *testing.T) {
 		switch p[3] {
 		case 0:
 		case 255:
-			c := media.HexColor(img.RGBAAt(i/4%img.Rect.Dx(), i/4/img.Rect.Dx()))
+			c := mediacore.HexColor(img.RGBAAt(i/4%img.Rect.Dx(), i/4/img.Rect.Dx()))
 			if !allowed[c] {
 				t.Fatalf("pixel %d is %s, outside the palette %v", i/4, c, doc.Palette)
 			}
@@ -258,8 +259,8 @@ func TestSpritePixelArt(t *testing.T) {
 	img = readPNG(t, out)
 	for y := range img.Rect.Dy() {
 		for x := range img.Rect.Dx() {
-			if c := img.RGBAAt(x, y); c.A == 255 && !fixed[media.HexColor(c)] {
-				t.Fatalf("pixel (%d, %d) is %s, outside the fixed palette", x, y, media.HexColor(c))
+			if c := img.RGBAAt(x, y); c.A == 255 && !fixed[mediacore.HexColor(c)] {
+				t.Fatalf("pixel (%d, %d) is %s, outside the fixed palette", x, y, mediacore.HexColor(c))
 			}
 		}
 	}

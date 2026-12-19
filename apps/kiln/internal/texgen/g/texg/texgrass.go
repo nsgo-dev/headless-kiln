@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexheight2normal"
 )
 
 var TexgrassCommand = &clikit.Command{
@@ -18,7 +18,7 @@ var TexgrassCommand = &clikit.Command{
 
 type tgrsResult struct {
 	clikit.Result
-	media.TexGrassReport
+	mediatexheight2normal.TexGrassReport
 }
 
 func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +36,15 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.IntVar(&width, "width", media.DefaultTexGrassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexGrassDim, media.MaxTexGrassDim))
-	fs.IntVar(&height, "height", media.DefaultTexGrassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexGrassDim, media.MaxTexGrassDim))
-	fs.StringVar(&modeStr, "mode", string(media.DefaultTexGrassMode), "ground foliage synthesis `mode` ("+strings.Join(media.ListTexGrassModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(media.DefaultTexGrassPreset), "foliage color palette `preset` ("+strings.Join(media.ListTexGrassPresets(), ", ")+")")
-	fs.Float64Var(&density, "density", media.DefaultTexGrassDensity, fmt.Sprintf("blade, leaf, or clump coverage `density` (%g..%g)", media.MinTexGrassDensity, media.MaxTexGrassDensity))
-	fs.IntVar(&scale, "scale", media.DefaultTexGrassScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", media.MinTexGrassScale, media.MaxTexGrassScale))
-	fs.Float64Var(&flowers, "flowers", media.DefaultTexGrassFlowers, fmt.Sprintf("scattered wildflower or clover accent `density` (%g..%g)", media.MinTexGrassFlowers, media.MaxTexGrassFlowers))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGrassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGrassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim))
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGrassMode), "ground foliage synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGrassModes(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGrassPreset), "foliage color palette `preset` ("+strings.Join(mediatexheight2normal.ListTexGrassPresets(), ", ")+")")
+	fs.Float64Var(&density, "density", mediatexheight2normal.DefaultTexGrassDensity, fmt.Sprintf("blade, leaf, or clump coverage `density` (%g..%g)", mediatexheight2normal.MinTexGrassDensity, mediatexheight2normal.MaxTexGrassDensity))
+	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGrassScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexGrassScale, mediatexheight2normal.MaxTexGrassScale))
+	fs.Float64Var(&flowers, "flowers", mediatexheight2normal.DefaultTexGrassFlowers, fmt.Sprintf("scattered wildflower or clover accent `density` (%g..%g)", mediatexheight2normal.MinTexGrassFlowers, mediatexheight2normal.MaxTexGrassFlowers))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (bright raised tips/leaves/tufts, dark soil gaps)")
-	fs.Int64Var(&seed, "seed", media.DefaultTexGrassSeed, "deterministic integer `seed`")
+	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGrassSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output grass texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,31 +56,31 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texgrass requires -o <output.png>")
 		}
 
-		mode, err := media.ParseTexGrassMode(modeStr)
+		mode, err := mediatexheight2normal.ParseTexGrassMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		preset, err := media.ParseTexGrassPreset(presetStr)
+		preset, err := mediatexheight2normal.ParseTexGrassPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := tgrsCheckIntRange("width", width, media.MinTexGrassDim, media.MaxTexGrassDim); err != nil {
+		if err := tgrsCheckIntRange("width", width, mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim); err != nil {
 			return err
 		}
-		if err := tgrsCheckIntRange("height", height, media.MinTexGrassDim, media.MaxTexGrassDim); err != nil {
+		if err := tgrsCheckIntRange("height", height, mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim); err != nil {
 			return err
 		}
-		if err := tgrsCheckFloatRange("density", density, media.MinTexGrassDensity, media.MaxTexGrassDensity); err != nil {
+		if err := tgrsCheckFloatRange("density", density, mediatexheight2normal.MinTexGrassDensity, mediatexheight2normal.MaxTexGrassDensity); err != nil {
 			return err
 		}
-		if err := tgrsCheckIntRange("scale", scale, media.MinTexGrassScale, media.MaxTexGrassScale); err != nil {
+		if err := tgrsCheckIntRange("scale", scale, mediatexheight2normal.MinTexGrassScale, mediatexheight2normal.MaxTexGrassScale); err != nil {
 			return err
 		}
-		if err := tgrsCheckFloatRange("flowers", flowers, media.MinTexGrassFlowers, media.MaxTexGrassFlowers); err != nil {
+		if err := tgrsCheckFloatRange("flowers", flowers, mediatexheight2normal.MinTexGrassFlowers, mediatexheight2normal.MaxTexGrassFlowers); err != nil {
 			return err
 		}
 
-		opts := media.TexGrassOptions{
+		opts := mediatexheight2normal.TexGrassOptions{
 			Width:     width,
 			Height:    height,
 			Mode:      mode,
@@ -92,7 +92,7 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		report, err := media.GenerateTexGrassFile(out, opts)
+		report, err := mediatexheight2normal.GenerateTexGrassFile(out, opts)
 		if err != nil {
 			return err
 		}

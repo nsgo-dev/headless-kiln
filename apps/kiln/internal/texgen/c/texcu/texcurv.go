@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
 
 var TexcurvCommand = &clikit.Command{
@@ -19,7 +19,7 @@ var TexcurvCommand = &clikit.Command{
 
 type tcrvResult struct {
 	clikit.Result
-	media.TexCurvReport
+	mediatexdelight.TexCurvReport
 }
 
 func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,8 +34,8 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&inputMode, "input", media.TexCurvInputHeight, "input map `kind`: height (luminance heightmap) or normal (tangent-space normal map)")
-	fs.StringVar(&outputMode, "mode", media.TexCurvModeSigned, "output curvature `mode`: signed (0.5 flat), convex (edge-wear mask), or concave (cavity grime mask)")
+	fs.StringVar(&inputMode, "input", mediatexdelight.TexCurvInputHeight, "input map `kind`: height (luminance heightmap) or normal (tangent-space normal map)")
+	fs.StringVar(&outputMode, "mode", mediatexdelight.TexCurvModeSigned, "output curvature `mode`: signed (0.5 flat), convex (edge-wear mask), or concave (cavity grime mask)")
 	fs.IntVar(&radius, "radius", 2, "multi-scale curvature sampling `radius` in pixels (1..16)")
 	fs.Float64Var(&strength, "strength", 4.0, "curvature amplitude `strength` multiplier (>0)")
 	fs.Float64Var(&contrast, "contrast", 1.0, "output tonal `contrast` (>0)")
@@ -54,16 +54,16 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		inMode := strings.ToLower(strings.TrimSpace(inputMode))
 		switch inMode {
-		case media.TexCurvInputHeight, media.TexCurvInputNormal:
+		case mediatexdelight.TexCurvInputHeight, mediatexdelight.TexCurvInputNormal:
 		default:
-			return clikit.Usagef("-input must be %q or %q, got %q", media.TexCurvInputHeight, media.TexCurvInputNormal, inputMode)
+			return clikit.Usagef("-input must be %q or %q, got %q", mediatexdelight.TexCurvInputHeight, mediatexdelight.TexCurvInputNormal, inputMode)
 		}
 
 		outMode := strings.ToLower(strings.TrimSpace(outputMode))
 		switch outMode {
-		case media.TexCurvModeSigned, media.TexCurvModeConvex, media.TexCurvModeConcave:
+		case mediatexdelight.TexCurvModeSigned, mediatexdelight.TexCurvModeConvex, mediatexdelight.TexCurvModeConcave:
 		default:
-			return clikit.Usagef("-mode must be %q, %q, or %q, got %q", media.TexCurvModeSigned, media.TexCurvModeConvex, media.TexCurvModeConcave, outputMode)
+			return clikit.Usagef("-mode must be %q, %q, or %q, got %q", mediatexdelight.TexCurvModeSigned, mediatexdelight.TexCurvModeConvex, mediatexdelight.TexCurvModeConcave, outputMode)
 		}
 
 		if radius < 1 || radius > 16 {
@@ -76,7 +76,7 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-contrast must be greater than 0, got %v", contrast)
 		}
 
-		opts := media.DefaultTexCurvOptions()
+		opts := mediatexdelight.DefaultTexCurvOptions()
 		opts.InputMode = inMode
 		opts.OutputMode = outMode
 		opts.Radius = radius
@@ -85,7 +85,7 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.DirectX = directX
 		opts.Tileable = tile
 
-		report, err := media.BakeTexCurvFile(args[0], out, opts)
+		report, err := mediatexdelight.BakeTexCurvFile(args[0], out, opts)
 		if err != nil {
 			return err
 		}

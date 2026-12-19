@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var Texnormal2heightCommand = &clikit.Command{
@@ -18,11 +18,11 @@ var Texnormal2heightCommand = &clikit.Command{
 
 type tn2hResult struct {
 	clikit.Result
-	media.TexNormal2HeightReport
+	mediatexnormal2height.TexNormal2HeightReport
 }
 
 func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := media.DefaultTexNormal2HeightOptions()
+	defaults := mediatexnormal2height.DefaultTexNormal2HeightOptions()
 	var (
 		inPath     string
 		outPath    string
@@ -62,7 +62,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be finite and greater than 0, got %v", scale)
 		}
 
-		opts := media.TexNormal2HeightOptions{
+		opts := mediatexnormal2height.TexNormal2HeightOptions{
 			Iterations: iterations,
 			FlipY:      flipY,
 			Wrap:       wrap,
@@ -71,7 +71,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Invert:     invert,
 		}
 
-		report, err := media.TexNormal2HeightFile(inPath, outPath, opts)
+		report, err := mediatexnormal2height.TexNormal2HeightFile(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}
