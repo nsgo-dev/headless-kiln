@@ -48,6 +48,9 @@ type rigidbodyResult struct {
 	Breaks      []scene.RigidBreakFrame       `json:"breaks,omitempty"`
 	// Fields appear only when force fields act on the world.
 	Fields []scene.ForceField `json:"fields,omitempty"`
+	// Contacts appear only with -contact-events.
+	Contacts *scene.RigidContactReport `json:"contacts,omitempty"`
+	Sidecars []string                  `json:"sidecars,omitempty"`
 }
 
 func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
@@ -84,8 +87,14 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		connectTol   float64
 		fields       forceFieldFlags
 		collStr      string
+		contactEvs   bool
+		contactSpeed float64
+		contactWin   float64
+		contactMax   int
+		groundSurf   string
+		eventsFor    string
 	)
-	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
+	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections, surface}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the input with the baked clip added (default out/<name>-rigidbody.glb)")
 	fs.StringVar(&clipName, "clip", "rigidbody", "`name` of the baked clip")
 	fs.StringVar(&sourceClip, "source-clip", "", "input clip `name` that animated passive bodies follow (default the first)")
@@ -116,6 +125,12 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&connectPat, "connect-pattern", scene.RigidConnectAll, "-connect `pattern`: all links every touching pair, nearest only the shortest links that still join each touching cluster")
 	fs.Float64Var(&connectTol, "connect-tolerance", scene.DefaultRigidConnectTolerance, "widest gap in `metres` between two colliders that -connect still treats as touching")
 	fs.Var(&fields, "field", forceFieldUsage+"; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list")
+	fs.BoolVar(&contactEvs, "contact-events", false, "add a contact clip event each time two bodies, one of them active, begin touching, for impact sounds and debris: the surface pair as payload (Unity's string), the approach speed as its float, and the bodies, surface types, speed, impulse, point and normal as data; a passive mesh body makes none")
+	fs.Float64Var(&contactSpeed, "contact-min-speed", scene.DefaultRigidContactMinSpeed, "-contact-events: slowest approach `speed` in m/s along the contact normal that makes an event")
+	fs.Float64Var(&contactWin, "contact-window", scene.DefaultRigidContactWindow, "-contact-events: `seconds` within which a pair's next contact begin folds into its last event instead of making another")
+	fs.IntVar(&contactMax, "contact-max-per-frame", scene.DefaultRigidContactMaxPerFrame, "-contact-events: most new events `N` a frame keeps, the fastest; 0 keeps all")
+	fs.StringVar(&groundSurf, "ground-surface", "default", "-contact-events: surface type `name` of the -ground plane; a body's comes from a bodies rule's surface or its materials' kiln surfacetype tags")
+	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the output's clip events for an engine's importer, as clip events -export does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -162,6 +177,26 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-decimate-rot must be > 0, got %v", decimateRot)
 		case strings.TrimSpace(clipName) == "":
 			return usagef("-clip must not be empty")
+		case !contactEvs && (contactSpeed != scene.DefaultRigidContactMinSpeed || contactWin != scene.DefaultRigidContactWindow || contactMax != scene.DefaultRigidContactMaxPerFrame || groundSurf != "default"):
+			return usagef("-contact-min-speed, -contact-window, -contact-max-per-frame and -ground-surface need -contact-events")
+		case !finite(contactSpeed) || contactSpeed < 0:
+			return usagef("-contact-min-speed must be >= 0, got %v", contactSpeed)
+		case !finite(contactWin) || contactWin < 0:
+			return usagef("-contact-window must be >= 0, got %v", contactWin)
+		case contactMax < 0:
+			return usagef("-contact-max-per-frame must be >= 0, got %d", contactMax)
+		}
+		if err := scene.ValidateRigidSurface(groundSurf); err != nil {
+			return usagef("-ground-surface: %v", err)
+		}
+		if eventsFor != "" {
+			if err := checkEngine("events-sidecar", eventsFor); err != nil {
+				return err
+			}
+		}
+		var contacts *scene.RigidContactOptions
+		if contactEvs {
+			contacts = &scene.RigidContactOptions{MinSpeed: contactSpeed, Window: contactWin, MaxPerFrame: contactMax, GroundSurface: groundSurf}
 		}
 		vel, err := parseRigidVec("-velocity", velStr)
 		if err != nil {
@@ -286,6 +321,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			Force:       force,
 			SourceClip:  sourceClip,
 			ClipName:    clipName,
+			Contacts:    contacts,
 		})
 		if err != nil {
 			return fail(err)
@@ -295,6 +331,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		doc.SettledAt = bake.SettledAt
 		doc.Keys = len(bake.Animation.Times)
 		doc.Constraints, doc.Broken, doc.Breaks = bake.Constraints, bake.Broken, bake.Breaks
+		doc.Contacts = bake.Contacts
 
 		var anims []scenemodel.GLBAnimation
 		clips, _ := scene.ModelClips(sc.Built, fps)
@@ -325,6 +362,13 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			doc.Bytes = len(glb)
 		}
+		if eventsFor != "" {
+			files, err := writeEngineEvents(eventsFor, anim.EngineClipsFromAnimations(anims), anim.EngineEventsOptions{Model: filepath.Base(out), FPS: float64(fps)}, engineEventsPath(out, eventsFor))
+			if err != nil {
+				return fail(err)
+			}
+			doc.Sidecars = files
+		}
 		doc.File = out
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 			settled := "still moving at the end"
@@ -343,6 +387,12 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 					}
 					fmt.Fprintf(w, "  frame %d: %d broke: %s\n", br.Frame, br.Count, strings.Join(names, ", "))
 				}
+			}
+			if c := bake.Contacts; c != nil {
+				fmt.Fprintf(w, "%d contact events (%d slower than -contact-min-speed, %d coalesced, %d past -contact-max-per-frame)\n", len(c.Events), c.Slow, c.Coalesced, c.Dropped)
+			}
+			for _, f := range doc.Sidecars {
+				fmt.Fprintln(w, f)
 			}
 		})
 	}
