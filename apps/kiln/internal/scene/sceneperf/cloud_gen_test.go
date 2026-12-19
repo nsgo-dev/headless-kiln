@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func TestBuildCloudAllTypesDeterminismAndGLBRoundTrip(t *testing.T) {
@@ -39,8 +41,12 @@ func TestBuildCloudAllTypesDeterminismAndGLBRoundTrip(t *testing.T) {
 			if stA.Type != kind || stA.Vertices == 0 || stA.Triangles == 0 {
 				t.Fatalf("unexpected empty geometry: %+v", stA)
 			}
-			if !stA.HasUVs || !stA.HasNormals || !stA.HasTangents || !stA.HasVertexColors {
+			if !stA.HasUVs || !stA.HasNormals || !stA.HasTangents || stA.MaskAttribute != CloudMaskAttribute {
 				t.Fatalf("missing required attributes: %+v", stA)
+			}
+			// Only alpha-blended cirrus keeps COLOR_0, as white carrying the edge fade.
+			if stA.HasVertexColors != (kind == CloudTypeCirrus) {
+				t.Fatalf("%s hasVertexColors = %v", kind, stA.HasVertexColors)
 			}
 			if math.Abs(stA.Bounds.Min[1]) > 1e-4 {
 				t.Fatalf("expected bottom-anchored minY=0, got %.6f", stA.Bounds.Min[1])
@@ -52,10 +58,10 @@ func TestBuildCloudAllTypesDeterminismAndGLBRoundTrip(t *testing.T) {
 			part := scA.Built.Drawables[0].Parts[0]
 			if len(part.Mesh.Positions) != len(part.Mesh.Normals) ||
 				len(part.Mesh.Positions) != len(part.Mesh.UVs) ||
-				len(part.Mesh.Positions) != len(part.Mesh.Tangents) ||
-				len(part.Mesh.Positions) != len(part.Mesh.LinearColors) {
+				len(part.Mesh.Positions) != len(part.Mesh.Tangents) {
 				t.Fatalf("attribute length mismatch on %s", kind)
 			}
+			mask := cloudMask(t, part)
 
 			for i, n := range part.Mesh.Normals {
 				l := math.Sqrt(float64(n.X*n.X + n.Y*n.Y + n.Z*n.Z))
@@ -69,15 +75,15 @@ func TestBuildCloudAllTypesDeterminismAndGLBRoundTrip(t *testing.T) {
 				}
 			}
 
-			// Verify COLOR_0.R vertical sun-lit gradient: top band strictly brighter than bottom band.
+			// Verify the mask's R vertical sun-lit gradient: top band strictly brighter than bottom band.
 			minY := stA.Bounds.Min[1]
 			spanY := stA.Bounds.Max[1] - minY
 			var topSum, botSum float64
 			var topCount, botCount int
 			for i, p := range part.Mesh.Positions {
-				r := float64(part.Mesh.LinearColors[i].X)
+				r := float64(mask[i].X)
 				if r < -1e-4 || r > 1.0001 {
-					t.Fatalf("vertex %d COLOR_0.R out of [0,1]: %v", i, r)
+					t.Fatalf("vertex %d mask R out of [0,1]: %v", i, r)
 				}
 				h := (float64(p.Y) - minY) / spanY
 				if h >= 0.75 {
@@ -94,7 +100,7 @@ func TestBuildCloudAllTypesDeterminismAndGLBRoundTrip(t *testing.T) {
 			topAvg := topSum / float64(topCount)
 			botAvg := botSum / float64(botCount)
 			if topAvg <= botAvg+0.4 {
-				t.Fatalf("%s COLOR_0.R top avg (%.3f) should be substantially higher than bottom avg (%.3f)", kind, topAvg, botAvg)
+				t.Fatalf("%s mask R top avg (%.3f) should be substantially higher than bottom avg (%.3f)", kind, topAvg, botAvg)
 			}
 
 			// GLB export determinism + reload round-trip.
@@ -130,6 +136,12 @@ func TestBuildCloudAllTypesDeterminismAndGLBRoundTrip(t *testing.T) {
 			}
 			if len(rp.Mesh.Indices)/3 != stA.Triangles {
 				t.Fatalf("round-trip triangle count mismatch: got %d, want %d", len(rp.Mesh.Indices)/3, stA.Triangles)
+			}
+			if a, ok := rp.Mesh.Custom[CloudMaskAttribute]; !ok || a.Components != 4 || len(a.Data) != 4*stA.Vertices {
+				t.Fatalf("round-trip lost the %s attribute", CloudMaskAttribute)
+			}
+			if bytes.Contains(glbA, []byte(`"COLOR_0"`)) != stA.HasVertexColors {
+				t.Fatalf("%s GLB COLOR_0 presence disagrees with hasVertexColors=%v", kind, stA.HasVertexColors)
 			}
 		})
 	}
@@ -218,8 +230,16 @@ func TestBuildCloudCirrusFeatheredAlpha(t *testing.T) {
 	if part.Material.AlphaMode != render3d.AlphaBlend || !part.Material.DoubleSided {
 		t.Fatalf("cirrus expected AlphaBlend + DoubleSided, got mode=%v doubleSided=%v", part.Material.AlphaMode, part.Material.DoubleSided)
 	}
+	// The fade is the mask's A and, on this alpha-blended part, the alpha of an otherwise white COLOR_0.
+	mask := cloudMask(t, part)
+	if len(part.VertexColors) != len(mask) {
+		t.Fatalf("cirrus has %d vertex colours for %d vertices", len(part.VertexColors), len(mask))
+	}
 	minA, maxA := 1.0, 0.0
-	for _, c := range part.Mesh.LinearColors {
+	for i, c := range part.VertexColors {
+		if c.X != 1 || c.Y != 1 || c.Z != 1 || c.W != mask[i].W {
+			t.Fatalf("cirrus vertex %d COLOR_0 = %+v, want white with the mask's fade %v", i, c, mask[i].W)
+		}
 		a := float64(c.W)
 		if a < minA {
 			minA = a
@@ -252,6 +272,11 @@ func TestBuildCloudStormAnvilGlow(t *testing.T) {
 	if len(st.Materials) != 2 || st.Materials[1] != "storm_glow" {
 		t.Fatalf("expected storm_glow material, got %v", st.Materials)
 	}
+	if len(parts[0].VertexColors) > 0 || len(parts[1].VertexColors) != len(parts[1].Mesh.Positions) || !st.HasVertexColors {
+		t.Fatalf("expected COLOR_0 only on the alpha-blended storm glow")
+	}
+	cloudMask(t, parts[0])
+	cloudMask(t, parts[1])
 	em := parts[1].Material.Emissive
 	if em.X <= 0.5 && em.Y <= 0.5 && em.Z <= 0.5 {
 		t.Fatalf("expected bright emissive on storm_glow, got %v", em)
@@ -319,4 +344,23 @@ func TestBuildCloudValidationErrors(t *testing.T) {
 			t.Fatalf("case %d (%+v): expected error, got nil", i, tc)
 		}
 	}
+}
+
+// cloudMask returns part's CloudMaskAttribute values, failing when it has no four-float mask or its colours carry anything but white.
+func cloudMask(t *testing.T, part scenemodel.Part) []math3d.Vec4 {
+	t.Helper()
+	a, ok := part.Mesh.Custom[CloudMaskAttribute]
+	if !ok || a.Components != 4 || a.Validate(len(part.Mesh.Positions)) != nil {
+		t.Fatalf("part has no valid four-float %s attribute", CloudMaskAttribute)
+	}
+	for i, c := range part.VertexColors {
+		if c.X != 1 || c.Y != 1 || c.Z != 1 {
+			t.Fatalf("vertex %d COLOR_0 = %+v tints the cloud", i, c)
+		}
+	}
+	out := make([]math3d.Vec4, len(part.Mesh.Positions))
+	for i := range out {
+		out[i] = math3d.Vec4{X: a.Data[4*i], Y: a.Data[4*i+1], Z: a.Data[4*i+2], W: a.Data[4*i+3]}
+	}
+	return out
 }
