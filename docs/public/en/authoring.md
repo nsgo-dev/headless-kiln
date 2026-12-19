@@ -515,6 +515,24 @@ kiln splat -heightmap out/valley.height.png -maps flow=out/valley.flow.png,depos
 - A splat rule may end in conditions on these maps, `map>t` or `map<t` with 0 < t < 1, softened by the rule's falloff like its altitude and slope bands. `-layer-rules` tests the terrain's own maps without writing them; `kiln splat` reads them back with `-maps`, and the same maps give the same splatmap.
 - `kiln terraintile` does not erode, so it has no erosion maps.
 
+### Planets
+
+`kiln planet` builds a whole planet as Blender's planet add-ons, Houdini's planet HDAs and Unity's or Godot's planetary terrain plugins do: a cube whose six faces are split into quadtree tiles and bent onto a sphere, each tile a chain of LOD meshes, with an ocean shell, biome splatmaps and a scene that places it all.
+
+```sh
+kiln planet -seed 3 -noise ridged -ocean 0.6 -out-dir out/planet -json
+kiln planet -radius 5000 -max-elevation 250 -level 2 -lods 4 -atmosphere golden-hour -out-dir out/moon
+kiln render out/planet/planet.scene.yaml -device cpu -o out/planet.png
+```
+
+- Faces are bent by the spherified cube mapping, which keeps every cell within about 1.3 times the area of the others where normalizing the cube would leave 5 times. Vertices on shared edges come out bit-identical from both tiles at the same LOD, across face seams too.
+- Each tile's LODs halve its resolution and keep every other vertex. A skirt hangs from every tile edge toward the centre, by default 1.5 times as deep as the widest gap any pairing of LODs opens along an edge, so neighbours at different LODs never show a crack. `planet.json` lists each tile's bounds, neighbours and LODs with their geometric error and the screen size to switch at, as `kiln terraintile` does.
+- Relief is seeded 3D noise on the unit sphere, so it has no seams or pole pinches. The sea level is set so `-ocean` of the surface lies under it, measured on directions spread evenly over the sphere, and every surface point stays between `-radius` and `-radius` plus `-max-elevation`.
+- Biomes use `kiln splat -rules`: altitude is the fraction of `-max-elevation`, and latitude, 0 at the equator and 1 at the poles, is the one data map (`ice=0.4-1:0-0.8:0:2:latitude>0.82`). Each tile carries the weights in its vertices (`_SPLAT`, then `_SPLAT1` past four layers) and in `tiles/<tile>_splat<N>.png`, and its vertex colours blend the layers' preview colours; `preview.png` maps the whole planet.
+- `preview.glb` merges every tile's coarsest LOD and the ocean into one model.
+- `-atmosphere` records a Nishita sky preset, its atmosphere scaled to the planet, on the scene's `atmosphere` object and in `planet.json`, for renders from the surface (`kiln render -sky-preset`) and for engines. NSGo Game's own physical sky cannot take them: it always draws Earth's atmosphere seen from the ground.
+- Planets are not eroded: droplet erosion runs on one flat grid, and eroding six faces apart would tear their seams.
+
 ### Streaming budget
 
 `kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
