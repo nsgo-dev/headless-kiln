@@ -45,6 +45,8 @@ type MaterialAtlasOptions struct {
 	Mode MaterialAtlasMode
 	// Emissive and Opacity add an emissive atlas and a grayscale opacity atlas to the basecolor, normal and ORM ones.
 	Emissive, Opacity bool
+	// Normal, in rebake mode, bakes a normal atlas even when no source material has a normal texture, so it carries the source's geometric detail onto a coarser surface baked from it.
+	Normal bool
 	// RebakeSource, in rebake mode, is the scene the atlas is baked from instead of b's own parts, such as the parts b was decimated from, with RebakeReach the distance in metres each texel's ray reaches out from and in past b's surface to find it.
 	RebakeSource *scenemodel.Built
 	RebakeReach  float64
