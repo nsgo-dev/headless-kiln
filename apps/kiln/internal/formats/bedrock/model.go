@@ -1,6 +1,6 @@
 // Package bedrock writes Minecraft Bedrock entity models as the public Bedrock schemas describe them: `minecraft:geometry` (format 1.12.0, or 1.16.0 with poly meshes) of bones, cubes with per-face or box UVs and poly meshes, the texture atlas their UVs address, `*.animation.json` clips of bone rotation, position and scale keyframes, and Blockbench's `.bbmodel` of the same model.
 //
-// It takes a Model in glTF's frame (Y up, metres) and writes Bedrock's: 16 units a metre, and X mirrored, so that a model reads in Blockbench as it does in a glTF viewer. Within a bone, a closed axis-aligned box becomes one cube, and every other surface either a poly mesh or cubes merged greedily from its voxels.
+// It takes a Model in glTF's frame (Y up, metres, front at +Z) and writes Bedrock's: 16 units a metre, turned half a turn about Y so that the model's front is the entity's front, north, and X mirrored as Bedrock's files are (see turn). Within a bone, a closed axis-aligned box becomes one cube, and every other surface either a poly mesh or cubes merged greedily from its voxels.
 package bedrock
 
 import (

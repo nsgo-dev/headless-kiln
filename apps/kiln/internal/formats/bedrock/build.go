@@ -5,7 +5,7 @@ import (
 	"math"
 )
 
-// Faces in Bedrock's order. Their names are those of Kiln's frame, as Blockbench shows them: east is +X there, which Bedrock's mirrored X puts at its own -X.
+// Faces in Bedrock's order. Their names are those of Blockbench's frame, where north is -Z, the entity's front, and east is +X, its right; Bedrock's files keep the names and mirror X, so east lies at their -X.
 const (
 	north = iota
 	east
@@ -20,7 +20,7 @@ var faceNames = [6]string{"north", "east", "south", "west", "up", "down"}
 // faceNormal is each face's outward axis and sign.
 var faceNormal = [6]struct{ axis, sign int }{{2, -1}, {0, 1}, {2, 1}, {0, -1}, {1, 1}, {1, -1}}
 
-// geo is the converted model in Kiln's frame, in Bedrock units: what both the Bedrock files and the .bbmodel are written from.
+// geo is the converted model in Blockbench's frame, in Bedrock units: what both the Bedrock files and the .bbmodel are written from.
 type geo struct {
 	id     string
 	bones  []geoBone
@@ -35,7 +35,7 @@ type geoBone struct {
 	name   string
 	parent int
 	pivot  Vec3
-	// rot is the rest rotation relative to the parent, ZYX degrees in Kiln's frame.
+	// rot is the rest rotation relative to the parent, ZYX degrees in Blockbench's frame.
 	rot   Vec3
 	cubes []geoCube
 	poly  *geoPoly
@@ -65,7 +65,7 @@ type geoPoly struct {
 	src  []Tri
 }
 
-// build places m's bones in Bedrock units and turns their triangles into cubes and poly meshes.
+// build places m's bones in Blockbench's frame and Bedrock units and turns their triangles into cubes and poly meshes.
 func build(m *Model, o Options) (*geo, error) {
 	g := &geo{id: o.Identifier}
 	g.report.Identifier = o.Identifier
@@ -76,19 +76,19 @@ func build(m *Model, o Options) (*geo, error) {
 		gb := geoBone{name: b.Name, parent: b.Parent}
 		local := b.Rot
 		if b.Parent < 0 {
-			gb.pivot = scale(b.Origin, UnitsPerMetre)
+			gb.pivot = scale(turn(b.Origin), UnitsPerMetre)
 		} else {
 			p := &m.Bones[b.Parent]
-			gb.pivot = add(g.bones[b.Parent].pivot, scale(qrot(qconj(p.Rot), sub(b.Origin, p.Origin)), UnitsPerMetre))
+			gb.pivot = add(g.bones[b.Parent].pivot, scale(turn(qrot(qconj(p.Rot), sub(b.Origin, p.Origin))), UnitsPerMetre))
 			local = qmul(qconj(p.Rot), b.Rot)
 		}
-		g.rest = append(g.rest, eulerNear(local, Vec3{}))
+		g.rest = append(g.rest, eulerNear(turnQ(local), Vec3{}))
 		gb.rot = degrees(g.rest[i])
 		tris := make([]Tri, len(b.Tris))
 		for ti, t := range b.Tris {
 			tris[ti] = t
 			for k := range 3 {
-				tris[ti].P[k] = add(gb.pivot, scale(t.P[k], UnitsPerMetre))
+				tris[ti].P[k] = add(gb.pivot, scale(turn(t.P[k]), UnitsPerMetre))
 			}
 		}
 		if len(tris) > 0 {

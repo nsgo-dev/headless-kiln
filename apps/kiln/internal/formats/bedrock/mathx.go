@@ -94,10 +94,20 @@ func round4(v float64) float64 {
 
 func round4v(v Vec3) Vec3 { return Vec3{round4(v[0]), round4(v[1]), round4(v[2])} }
 
-// mirror takes a point or direction between Kiln's frame and Bedrock's, whose X axis is mirrored.
+// Frames. A glTF asset is right-handed, +Y up, and "the front of a glTF asset faces +Z" with -X its right (glTF 2.0, section 3.4, https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units). A Bedrock entity's front is north: the geometry schema names the face looking along -Z north (https://learn.microsoft.com/en-us/minecraft/creator/reference/content/schemasreference/schemas/minecraftschema_geometry_1.21.0), and the vanilla player (geometry.humanoid.custom in Mojang's bedrock-samples, resource_pack/models/entity/humanoid.custom.geo.json) hangs its cape behind the body at +Z, puts rightArm at -X and leftArm at +X of the file, and lays its head cube's box UV [0, 0] out so the skin's face, texels 8..16 by 8..16, is the north face (Blockbench's box UV, js/outliner/types/cube.js updateUV, puts north at [dz, dz] and east, the head's right side, at [0, dz]). Blockbench (https://github.com/JannisX11/blockbench) shows that file right-handed by negating X: js/formats/bedrock/bedrock.js reads a bone pivot or cube as X negated and a rotation as its X and Y negated, keeping face names, and js/formats/bedrock/bedrock_animation.js reads rotation keys with X and Y negated and position keys with X negated.
+//
+// So the geometry is built in Blockbench's frame, Kiln's turned half a turn about Y so that a glTF front at +Z becomes the entity's front at -Z (north) and its right at -X becomes east, as the player's right is; the turn is a rotation, so handedness, winding and every face's texture orientation stay as they were. The Bedrock files then take Blockbench's frame with X mirrored, which leaves them Kiln's frame with Z mirrored.
+
+// turn takes a point or direction from Kiln's frame to Blockbench's: half a turn about Y.
+func turn(v Vec3) Vec3 { return Vec3{-v[0], v[1], -v[2]} }
+
+// turnQ is turn for a rotation, q conjugated by the half turn about Y: about X and Z it turns the other way, about Y the same.
+func turnQ(q Quat) Quat { return Quat{-q[0], q[1], -q[2], q[3]} }
+
+// mirror takes a point or direction between Blockbench's frame and Bedrock's, whose X axis is mirrored.
 func mirror(v Vec3) Vec3 { return Vec3{-v[0], v[1], v[2]} }
 
-// mirrorRot takes ZYX angles in Kiln's frame to Bedrock's: mirroring X turns the X and Y rotations the other way.
+// mirrorRot takes ZYX angles in Blockbench's frame to Bedrock's: Blockbench reads a Bedrock rotation with its X and Y negated.
 func mirrorRot(e Vec3) Vec3 { return Vec3{-e[0], -e[1], e[2]} }
 
 // closestOnTri returns the barycentric weights of the point of triangle abc closest to p.

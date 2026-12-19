@@ -42,14 +42,14 @@ func (g *geo) keys(m *Model) []clipKeys {
 				q := qnorm(p.Rot)
 				var off Vec3
 				if b.parent < 0 {
-					off = sub(scale(p.Origin, UnitsPerMetre), b.pivot)
+					off = sub(scale(turn(p.Origin), UnitsPerMetre), b.pivot)
 				} else {
 					pp := pose[b.parent]
 					pq := qnorm(pp.Rot)
 					q = qmul(qconj(pq), q)
-					off = sub(scale(qrot(qconj(pq), sub(p.Origin, pp.Origin)), UnitsPerMetre), sub(b.pivot, g.bones[b.parent].pivot))
+					off = sub(scale(turn(qrot(qconj(pq), sub(p.Origin, pp.Origin))), UnitsPerMetre), sub(b.pivot, g.bones[b.parent].pivot))
 				}
-				e := eulerNear(q, prev[i])
+				e := eulerNear(turnQ(q), prev[i])
 				prev[i] = e
 				rot[i] = append(rot[i], round4v(mirrorRot(degrees(sub(e, g.rest[i])))))
 				pos[i] = append(pos[i], round4v(mirror(off)))
