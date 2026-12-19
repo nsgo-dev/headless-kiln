@@ -116,14 +116,15 @@ type Region struct {
 	Loops [][]Vec `json:"-"`
 }
 
-// Rig is a built rig: the canvas size, the bones and a mesh per part with pixels, back to front. Warnings name the islands left out of the meshes for being under Options.MinArea.
+// Rig is a built rig: the canvas size, the bones and a mesh per part with pixels, back to front. Warnings name the islands left out of the meshes for being under Options.MinArea. Animations, which Build leaves empty, are the clips the Spine and NSGo Game files carry.
 type Rig struct {
-	Width    int      `json:"width"`
-	Height   int      `json:"height"`
-	Bones    []Bone   `json:"bones"`
-	Meshes   []Mesh   `json:"meshes"`
-	Skipped  []string `json:"skipped,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
+	Width      int         `json:"width"`
+	Height     int         `json:"height"`
+	Bones      []Bone      `json:"bones"`
+	Meshes     []Mesh      `json:"meshes"`
+	Skipped    []string    `json:"skipped,omitempty"`
+	Warnings   []string    `json:"warnings,omitempty"`
+	Animations []Animation `json:"-"`
 }
 
 // Origin is where the skeleton's origin sits on the canvas: the root bone's head.

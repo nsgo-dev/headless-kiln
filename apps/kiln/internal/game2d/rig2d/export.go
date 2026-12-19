@@ -79,10 +79,13 @@ func round4(v float64) float64 {
 type frame2D struct{ wx, wy, wa, lx, ly, la float64 }
 
 // frames poses the bones with the root's head at the origin; flip turns y up (Spine) and makes angles counter-clockwise.
-func (r *Rig) frames(flip bool) []frame2D {
-	o := r.Origin()
-	out := make([]frame2D, len(r.Bones))
-	for i, b := range r.Bones {
+func (r *Rig) frames(flip bool) []frame2D { return boneFrames(r.Bones, flip) }
+
+// boneFrames poses bones, parents first, with the root's head at the origin; flip turns y up and makes angles counter-clockwise.
+func boneFrames(bones []Bone, flip bool) []frame2D {
+	o := bones[0].Head
+	out := make([]frame2D, len(bones))
+	for i, b := range bones {
 		f := frame2D{wx: b.Head[0] - o[0], wy: b.Head[1] - o[1], wa: b.Angle()}
 		if flip {
 			f.wy, f.wa = -f.wy, -f.wa
@@ -117,7 +120,7 @@ func wrapRad(a float64) float64 {
 
 func deg(rad float64) float64 { return round4(rad * 180 / math.Pi) }
 
-// SpineJSON returns the Spine 4 skeleton as Esoteric's JSON format describes it: the bones in setup pose, y up with the root's head at the origin, one slot per part back to front, and each part as a weighted mesh attachment whose vertices list, per vertex, its bone count and each bone's index, the vertex's position in that bone's space and its weight.
+// SpineJSON returns the Spine 4 skeleton as Esoteric's JSON format describes it: the bones in setup pose, y up with the root's head at the origin, one slot per part back to front, each part as a weighted mesh attachment whose vertices list, per vertex, its bone count and each bone's index, the vertex's position in that bone's space and its weight, and the rig's Animations with a key per frame on every channel that moves.
 //
 // A Spine mesh has one hull, its first vertices, and a slot shows one attachment at a time, so a part's second and later regions each get a slot of their own right after the part's (RegionSlots names them) on the same bone, their attachment textured from the part's atlas region through its path.
 func (r *Rig) SpineJSON() ([]byte, error) {
@@ -158,14 +161,17 @@ func (r *Rig) SpineJSON() ([]byte, error) {
 		Images string  `json:"images"`
 	}
 	type doc struct {
-		Skeleton skeleton `json:"skeleton"`
-		Bones    []bone   `json:"bones"`
-		Slots    []slot   `json:"slots"`
-		Skins    []skin   `json:"skins"`
+		Skeleton   skeleton                  `json:"skeleton"`
+		Bones      []bone                    `json:"bones"`
+		Slots      []slot                    `json:"slots"`
+		Skins      []skin                    `json:"skins"`
+		Events     map[string]struct{}       `json:"events,omitempty"`
+		Animations map[string]spineAnimation `json:"animations,omitempty"`
 	}
 	fr := r.frames(true)
 	o := r.Origin()
 	d := doc{Skeleton: skeleton{Spine: SpineVersion, Images: "./"}, Skins: []skin{{Name: "default", Attachments: map[string]map[string]mesh{}}}}
+	d.Animations, d.Events = r.spineAnimations()
 	for i, b := range r.Bones {
 		d.Bones = append(d.Bones, bone{Name: b.Name, Parent: b.ParentName, Length: round4(b.Length()), Rotation: deg(fr[i].la), X: round4(fr[i].lx), Y: round4(fr[i].ly)})
 	}

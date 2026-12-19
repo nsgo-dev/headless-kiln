@@ -3,6 +3,7 @@ package rig2d
 import (
 	"reflect"
 	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
@@ -21,6 +22,7 @@ func SkeletonFormat() (*formspec.Format, error) {
 			"SkeletonBone.tail":   {Required: true, Doc: "at least half a pixel from head"},
 			"SkeletonPart.bones":  {Doc: "the only bones that may move the part; default all"},
 			"SkeletonPart.bone":   {Doc: "its slot's bone; default the one carrying most of its weight"},
+			"Skeleton.roles":      {Doc: "by bone name: its role in -clips, " + strings.Join(BoneRoles, ", ") + "; default inferred from the bone names and hierarchy"},
 		},
 	})
 	if err != nil {
@@ -43,4 +45,6 @@ const skeletonExample = `bones:
   - {name: arm_l, parent: chest, head: [52, 44], tail: [30, 60]}
 parts:
   arm: {bones: [arm_l, chest], bone: arm_l}
+roles:
+  arm_l: upper_arm_l
 `
