@@ -175,14 +175,18 @@ kiln texatlas [flags] <dir-or-png...>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-alias` |  | store pixel-identical sprites once, every name pointing at the shared rectangle |
 | `-extrude pixels` | `1` | outer edge bleed extrusion in pixels around each sprite (>= 0) |
-| `-format format` | `json` | metadata format: json, phaser, godot or unity |
+| `-format format` | `json` | metadata format: json, phaser, godot, unity, libgdx, spine, starling or cocos2d |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
-| `-name name` | `atlas` | base name for output files (\<name>.png and \<name>.json or \<name>.tres) |
+| `-multipack` |  | start a new page \<name>-\<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file |
+| `-name name` | `atlas` | base name for output files (\<name>.png and \<name>.json, .tres, .atlas, .xml or .plist) |
 | `-out-dir directory` |  | output directory for the packed atlas PNG and metadata file (required) |
 | `-pad pixels` | `2` | transparent padding gutter in pixels between packed sprites (>= 0) |
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
+| `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot or unity) |
+| `-scales scales` |  | comma-separated scales, such as 1,0.5: pack each scale of the sprites as its own \<name>@\<scale>x variant |
 | `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |
 
 ## kiln texarray
