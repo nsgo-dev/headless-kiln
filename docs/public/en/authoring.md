@@ -1896,7 +1896,8 @@ kiln lip face.glb -lang ja -subtitles line-ja.vtt -set visemes -o out/face-line-
 kiln lip face.glb -lang zh -text "你好{ni3 hao3}, huan1ying2!" -srt out/line-zh.srt -o out/face-line-zh.glb
 ```
 
-- `-subtitles` takes a `.srt` or `.vtt` file in place of `-text`: each cue's visemes are spread over its time span, the mouth closing on its end and resting between cues. Cues must not overlap, and a cue with nothing speakable, such as `♪`, is skipped.
+- Japanese, Korean and Mandarin are timed by the syllable, a mora, a Hangul block or a pinyin syllable each, so `ni3 hao3` and `ni3hao3` speak alike. `-wpm` still sets the pace: at 3, 2.4 and 2 syllables a word, the default 150 is 7.5 morae, 6 and 5 syllables a second.
+- `-subtitles` takes a `.srt` or `.vtt` file in place of `-text`: each line is spoken from its cue's start, compressed to close the mouth on the end of a shorter cue and stretched by at most 1.2 times for a longer one, the mouth resting for the rest of the cue and between cues. `-subtitle-fill` stretches every line over its whole cue, for spotting lists that give the slot a dub fills. Cues must not overlap, and a cue with nothing speakable, such as `♪`, is skipped.
 - `-srt` and `-vtt` write the dialogue back as subtitles from whatever timed it, `-text`, `-audio` with `-text`, or `-subtitles`: a cue per phrase, from its first viseme to the next pause of at least 0.3 seconds, so sentences split and commas do not. Visemes with no words, from `-cues` without them or `-audio` alone, have nothing to write.
 
 #### Animation from music
