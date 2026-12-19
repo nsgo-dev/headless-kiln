@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func makeKitbashBoxScene(name, matName string, minPt, maxPt math3d.Vec3, socketName string, socketPos math3d.Vec3, socketRot math3d.Quat) *sceneclothedit1.Scene {

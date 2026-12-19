@@ -7,9 +7,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
@@ -18,6 +15,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // CleanupOptions choose the passes of cleanupMeshes, which drop what an image-to-3D generator tends to leave on a model.

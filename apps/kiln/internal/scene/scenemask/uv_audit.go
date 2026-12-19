@@ -7,8 +7,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
@@ -17,6 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvstretch"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvtransform"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // RenderUVLayout renders the 2D [0,1]x[0,1] UV wireframe layout of s (or objectID and its descendants when non-empty) to a square size x size RGBA image and computes per-object UV audit statistics.

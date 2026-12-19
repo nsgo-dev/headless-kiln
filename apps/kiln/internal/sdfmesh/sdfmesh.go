@@ -4,7 +4,7 @@ package sdfmesh
 import (
 	"errors"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // Func meshes the solid whose signed distance is sdf (negative inside, changing by at most 1 per unit of distance) and which lies within lo..hi, at res voxels along the box's longest side.

@@ -4,13 +4,13 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // repairPart is one part of an object being repaired, with the offset of its vertices in the object's welded input.

@@ -8,9 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
@@ -20,6 +17,9 @@ import (
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // ApplyFCurve applies Blender-style F-Curve modifiers (smooth, noise, rotation limits, stepped holds) and RDP keyframe decimation to a clip.

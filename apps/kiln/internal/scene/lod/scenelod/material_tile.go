@@ -3,10 +3,10 @@ package scenelod
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // DefaultTileSize is the metres one repeat of a tileable material covers across its width on a model when nothing sets it.

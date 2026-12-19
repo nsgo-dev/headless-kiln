@@ -4,16 +4,16 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneskinweights"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func makeTestSkinnedScene(jointNames []string, positions []math3d.Vec3, indices []uint32, joints [][4]uint16, weights []math3d.Vec4) *scenemodel.Built {

@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // MaxReplicas bounds the scene replicas kiln sprite and kiln frames render on in parallel, and so their memory: each replica is a whole copy of the loaded scene and its renderer, about 1.3 GB for the 540,000-triangle pelican demo.

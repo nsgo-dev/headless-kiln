@@ -6,8 +6,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
@@ -16,6 +14,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvabf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // PreflightProfile selects the target game-engine budget profile for RunPreflight and PreflightFix.

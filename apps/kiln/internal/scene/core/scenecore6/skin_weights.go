@@ -3,9 +3,9 @@ package scenecore6
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // unpackInfluences extracts positive finite influences from a vertex's 4-slot skin entry, merging duplicates and sorting deterministically by weight descending then joint ascending.

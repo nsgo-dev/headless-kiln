@@ -7,10 +7,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
@@ -20,6 +16,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ProjectView is one concept image a projection bake paints from: an orthographic view of the model, its colour and subject mask over a W x H rectangle, and where it sits in model space. MetresPerPixel 0 derives the placement from the model: the scale that makes the subject's height (its depth for top and bottom) the model's, with the bottom centre of the subject's box on the bottom centre of the model's.

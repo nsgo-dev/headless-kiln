@@ -3,8 +3,8 @@ package animbvh
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // The sweep measures poses in float64, so its checks do not pick up float32 noise. NSGo Game's timeline player does the posing and the IK solve; these helpers only measure.

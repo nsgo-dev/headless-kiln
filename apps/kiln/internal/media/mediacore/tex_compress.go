@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/ktx2"
+	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 )
 
 // Block-compressed GPU texture formats TexMip writes to DDS and KTX2. BC1, BC3, BC7, ETC2 and ASTC 4x4 blocks come from NSGo Game's ktx2 encoders (BC7 is its mode 6 encoder, ASTC 4x4 its single-partition encoder). BC4 and BC5 blocks are BC3 alpha blocks, which the BC specification defines identically, so they come from NSGo Game's BC3 alpha encoder too. EAC R11 and RG11, which NSGo Game has no encoder for, are encoded here.

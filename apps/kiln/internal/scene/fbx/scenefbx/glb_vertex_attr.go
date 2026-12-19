@@ -1,7 +1,7 @@
 package scenefbx
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // RasterUVTriangle calls fn for every texel of an iw x ih image covered by the UV triangle uv, with the texel's barycentric weights; see rasterUVTriangle.

@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestScaffoldCLIDeterminismAndJSON(t *testing.T) {

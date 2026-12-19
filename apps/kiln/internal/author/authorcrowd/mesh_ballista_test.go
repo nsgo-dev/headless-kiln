@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func mblsCheckMeshQuality(t *testing.T, style string, p []math3d.Vec3, n []math3d.Vec3, uv []math3d.Vec2, idx []uint32) {

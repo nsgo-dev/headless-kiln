@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // dollyCamera is a camera that dollies from 8 m out to 3 m looking at a rising point while its lens zooms from 35 mm to 85 mm on a 36 mm gate at 16:9, keyed at 10 fps for 1 s.

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // mcTestSide is the vertex grid side of mcFaceGLB; its 400 vertices need 16-bit sparse indices.

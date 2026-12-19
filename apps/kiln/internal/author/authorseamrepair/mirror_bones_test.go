@@ -4,10 +4,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // seamSkinnedHalfBoxBuilt skins the open half box x in [0, 1] with joints spine, left and right: the x == 1 vertices to left alone and the x == 0 seam vertices half to left and half to spine, so a rebound seam copy would show.

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func buildTestVariantGLB(t *testing.T) []byte {

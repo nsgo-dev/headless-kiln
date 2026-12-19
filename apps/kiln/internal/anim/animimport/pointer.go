@@ -3,8 +3,8 @@ package animimport
 import (
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 )
 
 // bindPointers keeps the animation tracks, as the timeline player plays them, whose glTF clips have KHR_animation_pointer channels the scene plays.

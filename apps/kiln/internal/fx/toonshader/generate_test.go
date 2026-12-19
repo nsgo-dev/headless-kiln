@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 var update = flag.Bool("update", false, "rewrite the engine goldens in testdata")

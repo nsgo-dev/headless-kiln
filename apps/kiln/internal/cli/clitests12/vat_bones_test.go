@@ -9,12 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -22,6 +16,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // writeTestBonesGLBForVAT writes a skinned "body" on a skeleton with two roots, hips (with a spine child) and tail_root (with a non-uniformly scaled tail_tip child), plus an unskinned "hat" parented to the spine.

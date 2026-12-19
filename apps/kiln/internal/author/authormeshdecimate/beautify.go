@@ -6,11 +6,11 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // BeautifyMethod picks which diagonal of a flippable triangle pair BeautifyBuilt prefers.

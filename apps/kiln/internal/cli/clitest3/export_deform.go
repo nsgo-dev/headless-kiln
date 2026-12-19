@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // writeControlRigGLB writes a skinned bar whose weighted bones lower > upper hang under the animated, unweighted control bone ctrl, beside the animated IK target ik_upper, with the unweighted socket tip under upper, and one clip, swing.

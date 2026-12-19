@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // apropHoldFixture writes a clip whose key at 0.25 was edited to x=5 while the keys at 0.5 and 0.75 still hold the old x=1.

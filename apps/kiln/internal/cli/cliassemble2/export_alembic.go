@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
@@ -19,6 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 )
 
 // runExportAlembic writes the scene to an Alembic geometry cache: the one -anim cutscene sampled at -fps, else the embedded clip -clip names (the first by default), else, with -model-clips drop or no clips, the scene as it stands.

@@ -3,7 +3,7 @@ package clitest2
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func AssertSolidSubsurface(t *testing.T, m gltf.Material, amount, radius float32) {

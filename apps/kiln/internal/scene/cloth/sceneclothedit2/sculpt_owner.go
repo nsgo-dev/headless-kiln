@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // mainFragments splits the main solid's triangles of sc (surface tag 0, positions mapped to sculpt space by inv) into pieces and returns every piece but the largest as a fragment.

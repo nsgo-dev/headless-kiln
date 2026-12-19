@@ -9,11 +9,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/jsonschema"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/jsonschema"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"go.yaml.in/yaml/v3"
 )
 

@@ -8,13 +8,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // liveLinkDoc is a head turned off the model axes at rest, a left eye under it and a face mesh with four morph targets, the last resting at 0.3.

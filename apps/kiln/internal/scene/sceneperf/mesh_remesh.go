@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -15,6 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshtransfer"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // RemeshBuilt converts any visible triangle mesh in src into a clean, watertight,

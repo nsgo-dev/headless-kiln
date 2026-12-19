@@ -11,7 +11,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -19,6 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // cameraCommand builds calibrated game-genre camera rigs, frustums and controller manifests for a 3D asset or scene YAML.

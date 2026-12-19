@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestBuildPathPlacementStraightExactArcLength(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // validateSculptDeforms validates a document or group's deform list.

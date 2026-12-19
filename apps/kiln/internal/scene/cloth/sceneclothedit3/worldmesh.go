@@ -9,12 +9,12 @@ import (
 	"path"
 	"path/filepath"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // WorldMeshes returns one WorldMesh per visible object that draws triangles, owned as AnalyzeTopology owns them (the drawable's object, else its node's name), in the order the scene first draws each.

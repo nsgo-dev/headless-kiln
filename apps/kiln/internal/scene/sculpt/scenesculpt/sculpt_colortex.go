@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // SculptColorTexture reports the base-colour texture BakeSculptColors baked from a sculpt's field.

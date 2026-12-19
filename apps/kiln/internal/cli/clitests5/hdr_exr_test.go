@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -15,6 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func TestHDREXRFormatsCLI(t *testing.T) {

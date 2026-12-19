@@ -3,12 +3,12 @@ package sceneprojectbake
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneinspect"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestDirShadowRegionCoversPosedGLTFSkin checks that the directional shadow region the inspector predicts covers a glTF-skinned mesh where its joints put it, as scenemodel.Renderer fits the map to the posed bounds of the visible drawables. The fixture's skin is drawn 5 m away from its mesh node, so bounds taken at the node would miss it.

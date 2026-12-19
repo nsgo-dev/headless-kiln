@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func mkeyVerifyBuilt(t *testing.T, style string, opts MeshKeyOptions) MeshKeyReport {

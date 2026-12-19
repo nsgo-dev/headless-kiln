@@ -1,10 +1,10 @@
 package scenecore5
 
 import (
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // HasCharacterParts reports whether the drawables under the object root (every drawable when root is "") include a skinned or toon-shaded part: the models kiln turntable lights from the camera by default, since a character is judged from every side by the same key light and toon bands put whatever faces away from a fixed light in the darkest band.

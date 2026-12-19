@@ -6,7 +6,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
@@ -16,6 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // clothAccessories are the garment library's pieces rebuilt clothing takes in place of the model's own: small, hard-edged pieces the reconstruction renders as blobs, and the boots, whose shafts it wrinkles. They are fitted to the model's clothing, and the trinkets ride their bones rigidly.

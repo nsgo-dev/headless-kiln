@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func mdcmWriteTestSphereGLB(t *testing.T, path string) {

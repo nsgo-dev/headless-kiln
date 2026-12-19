@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // readSidecar parses the import sidecar at path with importsettings.Parse, as the engine does.

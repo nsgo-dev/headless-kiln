@@ -3,7 +3,7 @@ package pathexport
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // nsgoScene is an NSGo Game scene with one object per path, each a path3d (sceneformat.Path3DDoc) in Kiln's own axes and metres: points with handles relative to them and tilts in degrees. The path's attributes are string properties and its per-point width, scale, look-at targets and data lists in the pointData property, indexed like the points.

@@ -11,14 +11,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // Mesh deform follows Blender's Mesh Deform modifier: a closed cage binds every target vertex to the cage's vertices, and moving the cage moves each vertex by the bound weighted sum of the cage vertices' offsets. The binding is mean value coordinates over the cage's triangles (Ju, Schaefer and Warren 2005), with the dihedral sines taken from the triple product rather than sqrt(1-c^2) so points close to a cage face keep full precision. Mean value coordinates reproduce any affine map of the cage and extrapolate smoothly to vertices outside it.

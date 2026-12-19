@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenebodyshapes"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // sameFile reports whether a and b name the same file, by absolute path or, when both exist, by identity.

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	gametilemap "github.com/nsgo-dev/game/pkg/tilemap"
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritephysics"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"

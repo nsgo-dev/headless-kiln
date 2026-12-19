@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestFirestationCLIAllPresets(t *testing.T) {

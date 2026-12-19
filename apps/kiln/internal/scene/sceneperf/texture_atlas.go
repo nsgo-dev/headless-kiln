@@ -8,10 +8,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // BuildMaterialAtlas packs all unique materials across b's drawables (both textured PBR

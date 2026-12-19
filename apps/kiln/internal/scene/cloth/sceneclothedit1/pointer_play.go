@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // PointerPlayer plays the KHR_animation_pointer channels of a scene's models (see PointerChannel) on the built materials, lights and cameras: the material factors, the base color texture's offset and scale, light intensity and color and camera yfov. A cutscene's player calls Begin, Add for each glTF clip it plays and Flush, so every pose is a function of time alone.

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
@@ -19,6 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // imstRig is autorig's template humanoid with a walk that travels and loops and a death that does neither.

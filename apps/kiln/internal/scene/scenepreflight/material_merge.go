@@ -1,10 +1,10 @@
 package scenepreflight
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // MergeSculptMaterials merges the parts of a painted sculpt, PaintSculpt's one drawable, whose materials have become identical, as every part's do once its colours, ORM and normals are baked into one shared atlas, so the sculpt draws one mesh primitive per distinct material instead of one per declared material. A merged part holds its parts' triangles and vertices in order, so it draws what they drew. paint.GLBMaterialNames, when set, becomes one name per remaining part: its material's when it merged one, the object's when it merged every part, and else its first material's. sc.MaterialNames then names each part's material. It runs after the maps are baked and before skinning, morph targets and ownership, which read the final parts.

@@ -4,8 +4,6 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvabf"
@@ -13,6 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlscm"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // makeCurvedRoadMesh is a road of rows x cols quads curving around the Y axis and climbing as it goes, its columns of uneven angular width, each quad split into triangles (b0, b1, t1) and (b0, t1, t0).

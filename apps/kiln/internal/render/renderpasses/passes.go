@@ -3,7 +3,7 @@ package renderpasses
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // Pass names accepted by -passes.

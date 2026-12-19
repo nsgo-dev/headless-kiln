@@ -4,15 +4,15 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenemask"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvaudit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlightmap"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func makeTiledOverlappingBoxMesh() render3d.Mesh {

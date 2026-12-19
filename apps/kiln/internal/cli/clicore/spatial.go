@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -16,6 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // contactPair is one pair of objects: its state, the exact clearance between their meshes (0 when they intersect) and the nearest point of each.

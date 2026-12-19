@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -31,6 +30,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 )
 
 var MaterialCommand = &cliassemble2.Command{

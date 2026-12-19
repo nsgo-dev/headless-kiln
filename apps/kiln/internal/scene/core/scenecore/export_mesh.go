@@ -1,11 +1,11 @@
 package scenecore
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // skinnedRestMesh returns a copy of the skinned part p of d with its positions and normals at their rest world pose, the way the renderer places them, and the winding of the triangles a mirroring rest matrix reverses put back, caching each skin's rest joint matrices in jms; it reports false for a rigid part, which the caller places with its node's world matrix.

@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/quakemap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // defineMapScale adds -map-scale, the metres one .map unit spans, to a command that reads or writes .map files.

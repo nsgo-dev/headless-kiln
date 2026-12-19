@@ -4,9 +4,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestTerrainGLBKeepsSplatWeightsOutOfColor0 holds that an exported terrain .glb carries its splat weights in TerrainSplatAttribute and a terrain preview colour in COLOR_0, which glTF viewers and kiln render multiply into the base colour.

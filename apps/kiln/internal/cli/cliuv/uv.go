@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
@@ -33,6 +32,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvproject"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvstitch"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvtransform"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var UvCommand = &cliassemble2.Command{

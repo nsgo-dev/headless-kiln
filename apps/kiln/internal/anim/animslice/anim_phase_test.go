@@ -10,8 +10,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // aphsBuildPeriodicTestGLB builds a valid GLB with a 1.0s periodic sine-wave "walk" clip:

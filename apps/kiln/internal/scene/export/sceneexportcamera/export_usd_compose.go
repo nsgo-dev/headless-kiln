@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // prepareComposition checks the composition options and finds what the root prim's variant sets hold, before it is opened with them: the longest LOD chain among tops' rigid meshes and the variants of opts.USDVariants, which must pair with b.

@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // RagdollUnityScriptName is the file name of the Unity editor script ExportRagdoll writes beside the Unity sidecar.

@@ -4,11 +4,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // writeSkinnedHalfBoxGLBWith writes the half box x in [0, 1] with joints spine, left at x = 1 and right at x = -1, binding the x == 1 vertices to left and the x == 0 seam vertices to seamJoints with seamWeights.

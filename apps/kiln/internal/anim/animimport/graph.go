@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/cutscene"
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // bindActorGraph samples the graph once, letting the native glTF player handle seeking, morph weights, IK and export without mutating the shared asset.

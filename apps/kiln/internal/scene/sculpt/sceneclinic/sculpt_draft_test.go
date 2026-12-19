@@ -6,14 +6,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func TestSculptDraftExamplesConnected(t *testing.T) {

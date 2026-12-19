@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func hmapCLIWriteHeightmapPNG(t *testing.T, path string, w, h int) {

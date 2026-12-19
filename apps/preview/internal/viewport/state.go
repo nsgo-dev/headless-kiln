@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"

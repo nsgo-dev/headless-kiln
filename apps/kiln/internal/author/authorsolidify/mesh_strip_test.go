@@ -13,7 +13,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // mstpBuildRichTestGLB constructs a valid glTF 2.0 GLB with positions, normals,

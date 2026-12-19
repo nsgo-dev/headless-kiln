@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 func thcTestOptions() mediatrimsheet.TexHairCardOptions {

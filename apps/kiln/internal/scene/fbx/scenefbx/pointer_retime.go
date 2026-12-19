@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // PointerChannelsGLB returns the KHR_animation_pointer channels of every clip of glb, in file order. A file that never names the extension has none and is not decoded, so the anim edits can ask about an intermediate GLB gltf.Load would refuse.

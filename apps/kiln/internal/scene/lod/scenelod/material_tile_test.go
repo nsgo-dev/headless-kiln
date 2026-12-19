@@ -3,8 +3,8 @@ package scenelod
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // TestTileProjectUV projects a 2 m x 1 m wall facing +Z and a 2 m x 0.5 m floor: each face's UVs span its size in repeats, the wall reads unmirrored with its top up, and the floor follows Z.

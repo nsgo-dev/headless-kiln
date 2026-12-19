@@ -8,8 +8,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // triangle is a world-space triangle of a part with its vertices' linear colours (material base colour times vertex colour) and, with a base colour texture, its UVs.

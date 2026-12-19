@@ -5,12 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestExportedSkipsDropsEncodedToonLooks checks that the toon shading and outline ExportGLB reports dropping are not reported for a material EncodeGLBToon writes its look into, but are for a toon material it has no look for, under the name the material is exported with.

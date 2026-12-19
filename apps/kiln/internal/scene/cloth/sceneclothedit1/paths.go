@@ -3,8 +3,8 @@ package sceneclothedit1
 import (
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // ObjectPath returns the loaderr path of the object id in the scene file, such as "layers[0].objects[3].children[1]". An id that an instanced scene introduced ("outer/inner") resolves to the instancing object "outer", the closest place in this file. It reports false for an id the file does not hold.

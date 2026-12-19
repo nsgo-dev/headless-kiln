@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ApplyTiledProcTex puts res on every part of b. With a TileSize every part gets world-scale box-projected UVs (TileProjectUV) at that many metres per repeat across the texture's width, replacing any UVs it had, and repeating samplers; with a Strip, UVs that map every face onto the strip (TrimProjectUV). With neither the texture stretches once over the part's UVs, unwrapped into charts packed for an atlas of AtlasSize texels on parts without them.

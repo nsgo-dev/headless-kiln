@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map), which kiln mesh and sculpt write with EncodeGLBFull rather than flattened, so a skinned or mapped asset keeps its hierarchy, skin and maps.

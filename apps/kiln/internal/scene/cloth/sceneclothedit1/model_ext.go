@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // checkModelExtensions warns about the glTF extensions o's model uses that Kiln drops, since a generated model's look can depend on them (a specular colour factor of 2, say) while nothing else would say they were lost.

@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // qzAnimTestGLB writes a node turning about a tilted axis over keys rotation keys, moving, and blending two morph weights, plus a cubic-spline rotation clip on a second node. It returns the file and the accessor indices of the linear rotation, translation and weights outputs and of the cubic output.

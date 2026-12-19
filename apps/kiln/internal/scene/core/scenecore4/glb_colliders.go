@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // AppendGLBColliders adds nodes as root nodes of the binary glTF glb's default scene, or as children of their Parent, each with a mesh of its own and no material, leaving every other part of the file as it was.

@@ -7,9 +7,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
@@ -20,6 +17,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ProjectBake paints views onto the visible parts of b: every texel of a Size x Size atlas over the parts' UVs takes, from each view that sees its surface point (in front of the camera, not hidden by other surface, inside the subject), the view's colour there weighted by (normal · view)^Sharpness, faded towards the angle limit and the subject's outline, so views blend without seams. What no view sees is filled by diffusing the seen colours over the welded mesh, or with ProjectFillOriginal by the model's own colour there, which also gives a faint prior that weakly seen texels lean towards. Each view is first registered to the model's silhouette within the options' bounds. The parts then sample the atlas with a white base colour and lose their vertex colours; unwrapping replaces their UVs and drops the texture maps they sampled through the old ones, each a diagnostic. Every loop writes only its own outputs in a fixed order, so the atlas depends only on the inputs.

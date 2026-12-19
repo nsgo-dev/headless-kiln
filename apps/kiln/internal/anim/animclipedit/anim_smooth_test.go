@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func asmtWriteTestGLB(t *testing.T, path string, animations []map[string]any, accessors []map[string]any, bufferViews []map[string]any, bin []byte) {

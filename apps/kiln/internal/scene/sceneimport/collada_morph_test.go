@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // morphDAE is a Collada 1.4.1 document in metres with Y up: a face quad morphed by a NORMALIZED controller with two targets, smile (its top edge raised, with normals of its own) and frown (its bottom edge lowered), the second keyed through its MORPH_WEIGHT source's id and the first through the controller's id; and a lid quad morphed by a RELATIVE controller whose target lifts its top edge, skinned through the morph with a bind shape that doubles it.

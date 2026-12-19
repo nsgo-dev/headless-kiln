@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestCamTrackFlythroughCustomPoints(t *testing.T) {

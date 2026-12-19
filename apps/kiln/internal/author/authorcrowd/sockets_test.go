@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // makeTestBoxGLB builds a valid binary glTF with a single box mesh spanning [min..max],

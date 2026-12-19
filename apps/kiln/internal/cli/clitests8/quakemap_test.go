@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -18,6 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/spawns"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // testQuakeMap is a small TrenchBroom level: a Valve 220 floor slab, a classic-format door, a player start facing north, a light and a monster.

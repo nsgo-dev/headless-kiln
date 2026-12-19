@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"

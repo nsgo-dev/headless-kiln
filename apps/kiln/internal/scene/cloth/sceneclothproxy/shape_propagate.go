@@ -1,11 +1,11 @@
 package sceneclothproxy
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenebodyshapes"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/surface/scenesurfacedeform"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // PropagateMorphShapes carries the body's morph targets names onto outfit, each a same-named morph target written as TransferMorphShapes writes it, binding every outfit vertex to the body's surface at rest, so the outfit follows the body's sliders without poking through; offsets are the bone offsets that play with the targets, by name, as BodyShapeOffsets gives them. It then measures, at rest and with each target and its offsets at weight 1 on both, how deep the outfit's vertices lie inside the body, by the signed distance kiln clothmask's backstop uses.

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestMeshFountainCLIAllStylesJSON(t *testing.T) {

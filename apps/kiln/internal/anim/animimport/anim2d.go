@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/cutscene"
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // load2D binds the parsed timeline cutscene to a 2D scene (sc.Built2D) through cutscene.TimelineTarget.Scene, where actor clips move objects' x and y, animation clips key 2D properties such as sprite.frame, and camera clips move the scene's 2D camera. It reports a track or clip target the scene lacks as anim-node-missing and a 3D-only track as anim-rejected; whatever else the player refuses is anim-rejected on the clip or track at fault. Animation files are read by the player from the cutscene's root.

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // SetVertexVec4AttributeGLB writes a FLOAT VEC4 vertex attribute called name (a further COLOR_n set or an underscore-prefixed name) into every primitive of glb, taking each vertex's value from value at the vertex's world position and unit world normal (hasNrm false when the primitive has no NORMAL) in the space of the first node that draws its mesh, and returns the new GLB and the number of primitives written. It exists because NSGo Game's scenemodel export writes the underscore-prefixed attributes of render3d.Mesh.Custom (https://github.com/nsgo-dev/nsgo-game/issues/4030) but no colour set beyond COLOR_0. A primitive that already has the attribute has it replaced.

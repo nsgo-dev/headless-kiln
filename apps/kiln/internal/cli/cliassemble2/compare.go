@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -21,6 +20,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // compareCommand compares a model's orthographic silhouettes with reference images framed by the reference's own scale and anchor.

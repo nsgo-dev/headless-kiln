@@ -3,8 +3,8 @@ package authormeshdecimate
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvfollow"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // UVQuadPairs is the scene.UVQuadPairer that Follow Active Quads (scene.UVProjectFollowQuads) uses: the Catmull-Clark quad reconstruction's pairing of adjacent triangles into convex, best-shaped quads, with Blender's Tris to Quads 40 degree face angle limit so curved strips still pair.

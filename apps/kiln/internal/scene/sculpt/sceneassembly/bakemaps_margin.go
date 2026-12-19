@@ -6,8 +6,8 @@ import (
 	"math/cmplx"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // BakeMarginType chooses how BakeMaps fills the margin texels around each UV island, as Blender Cycles' bake margin type does.

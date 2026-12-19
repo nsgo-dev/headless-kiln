@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // SculptStrands turns a tube into Count strands filling the sheet its Guides span, for hair, fur and fringes. Each guide is a centre line from root to tip; strand i lies a fraction of the way across the guides, interpolated by a Catmull-Rom spline through them (around a loop when Closed), so a few guides drawn over a scalp make a whole head of hair. Clumps strands share a clump centre each, and Clump pulls them towards it by Clump·t along their length, so roots stay spread and tips meet in locks. Length scales each strand's length by a fraction drawn from its range, Flyaway[0] of the strands stray by up to Flyaway[1] metres towards their tips, and Jitter moves every strand by up to that many metres, growing from the root. Seed, with the document's seed, picks each strand's draws.

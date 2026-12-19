@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestModifiersKeepGLTFTangentHandedness builds a normal-mapped sphere through NSGo Game, which gives the part the tangents its renderer shades the normal map with (W negated from GenerateTangents' convention), and checks that a modifier that only moves the mesh regenerates MikkTSpace tangents with the handedness NSGo Game shades with, so kiln mesh exports TANGENT with glTF's handedness.

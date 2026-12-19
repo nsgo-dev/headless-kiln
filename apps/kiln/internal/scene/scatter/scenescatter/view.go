@@ -1,11 +1,11 @@
 package scenescatter
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // SubjectBounds is TargetBounds for orbiting a whole scene: with objectID empty it leaves out every drawable whose world bounds are flat along an axis (at most FlatY thick), such as the floor kiln import lays under a model, a ground plane, a wall or a backdrop, so the stage does not set the framing. It falls back to TargetBounds when nothing else is visible or objectID names an object.

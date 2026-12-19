@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // arnmMakeTestGLB builds a valid skinned GLB with nodes, a mesh, a skin, and animation clips.

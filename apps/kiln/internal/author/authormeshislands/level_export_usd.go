@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing/fstest"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -15,6 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // LevelUSDPlacements is the part of a USD level LevelOptions.USDLayers can split off besides scene.USDLayerParts: the placements under the level's root prim.

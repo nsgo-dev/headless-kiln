@@ -1,8 +1,8 @@
 package scenesculpt
 
 import (
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // ModelCollider is a collision node of a model: a glTF node whose name suffix (such as -convcolonly) or extras.collider declares a physics collider, as NSGo Game's gltf.ParseNodeCollider reads it.

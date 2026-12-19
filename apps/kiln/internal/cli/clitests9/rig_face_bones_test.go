@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -20,6 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneautorig"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // faceEyeVerts is how many vertices each eye has once loaded, a corner of each triangle apiece as an OBJ without normals loads: a sphere of 12 bands of 16, and an iris cap of 10 triangles.

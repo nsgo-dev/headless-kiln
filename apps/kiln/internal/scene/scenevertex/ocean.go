@@ -6,14 +6,14 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // Tessendorf FFT ocean after Blender's Ocean modifier (intern/ocean): a seeded wave spectrum on a periodic grid of wavenumbers, advanced in time by the depth-aware dispersion relation and turned into height, choppy horizontal displacement, slopes and the displacement Jacobian by inverse FFTs. Unlike kiln water's handful of Gerstner waves, every grid wavenumber carries energy, and the grid's period makes every output tile exactly.

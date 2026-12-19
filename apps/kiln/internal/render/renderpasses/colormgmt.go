@@ -5,8 +5,8 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // FalseColorImage converts a LinearImage into an 8-bit False Color exposure heatmap image.

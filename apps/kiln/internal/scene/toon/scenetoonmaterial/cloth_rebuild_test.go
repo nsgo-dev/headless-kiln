@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestSheerGarmentKeepsToonLook checks that a sheer piece with an outline still exports its toon look: a blended surface draws no outline, so a look with one would not match the material and the file would carry the piece unshaded.

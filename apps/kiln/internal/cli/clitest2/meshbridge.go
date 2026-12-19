@@ -3,8 +3,8 @@ package clitest2
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func MbrgCLIMakeHalfCylinder(cx, cz, radius, capY, openY float64, sides int) render3d.Mesh {

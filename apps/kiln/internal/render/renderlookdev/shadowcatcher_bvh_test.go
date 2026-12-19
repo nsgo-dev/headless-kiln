@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // A ray parallel to a slab of a box and starting exactly on that face lies in the slab for every t, so the shadow catcher's box test must not reject it, and one beside the slab must still miss.

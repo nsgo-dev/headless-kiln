@@ -2,7 +2,7 @@
 package animcore
 
 import (
-	"github.com/nsgo-dev/game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
 // Frame rates kiln accepts.

@@ -4,11 +4,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // writeHandRigGLB writes a forearm, palm and two two-joint fingers as one grid up Y, skinned to lowerarm_l, a lowerarm_twist_01_l that weighs 0.02 on the forearm, hand_l, which alone poses the palm (1 <= y <= 2), and the index (x < 0.5) and thumb finger joints above it. With clip it also writes a "wave" clip that turns hand_l, index_01_l and thumb_01_l.

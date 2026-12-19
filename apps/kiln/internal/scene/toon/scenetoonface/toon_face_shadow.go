@@ -4,12 +4,12 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // faceShadowFromFace returns the threshold map, w by h texels, of a mesh lying on the face, such as the face decals: triangles idx, at rest world points pos, whose UVs uvs lie in the map's left half, each texel taking the thresholds of the face's map faceMap at the closest point of the face's surfaces faces, for a light on the right from there and for a light on the left from its mirror. So the mesh's shadow lies exactly where the face's beneath it does.

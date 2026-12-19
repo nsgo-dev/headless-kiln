@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // puff is a still domain of 24 cells a side holding a dense ball of smoke at its centre.

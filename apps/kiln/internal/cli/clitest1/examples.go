@@ -3,7 +3,7 @@ package clitest1
 import (
 	"flag"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // update rewrites the goldens under testdata/golden. It is the package's one -update flag; every golden test in package cli reads it.

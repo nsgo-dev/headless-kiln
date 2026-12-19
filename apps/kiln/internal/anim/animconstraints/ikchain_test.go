@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // ikcTestGLB builds Root > B0 > B1 > B2 > B3, four bones a metre long along +Y with B3's tail virtual, a Ball and a Pole beside Root, and the clip "wave": B1 bends about z by 10 then 30 degrees over 1 s and Ball turns 30 degrees about z.

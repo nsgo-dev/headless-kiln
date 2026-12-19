@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
-	gametilemap "github.com/nsgo-dev/game/pkg/tilemap"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 )
 
 // nsgoSceneVersion is the scene schema version the map is written in, the first with layered tile grids and the one NSGo Game's 2D scenes use.

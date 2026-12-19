@@ -3,9 +3,9 @@ package scenemesh
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 )
 
 // A quad of two triangles sharing an edge: welded inside one chart its shared corners stay one vertex each, across a seam they split, and unwelded every corner has its own vertex, each keeping its own UV and source vertex.

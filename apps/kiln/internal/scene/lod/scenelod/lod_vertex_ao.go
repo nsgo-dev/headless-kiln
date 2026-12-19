@@ -1,9 +1,9 @@
 package scenelod
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // Sources of BakeLODVertexAO.

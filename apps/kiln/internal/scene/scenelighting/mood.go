@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // MoodLightSpec describes one calibrated directional light in a mood preset.

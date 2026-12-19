@@ -3,13 +3,13 @@ package sceneuvminimize
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvabf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlscm"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvproject"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvstretch"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func signedCornerArea(uv [][2]float64, t int) float64 {

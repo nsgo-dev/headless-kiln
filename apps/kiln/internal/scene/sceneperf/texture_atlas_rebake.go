@@ -6,9 +6,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
@@ -19,6 +16,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetextureatlas"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // rebakeMaterialAtlas is BuildMaterialAtlas in MaterialAtlasRebake mode. It freezes the visible parts with their materials and UVs as the bake source, gives every visible part one placeholder material, joins them, unwraps and packs a fresh UV0 across all of them, and bakes the source onto it with BakeMaps: each texel finds the surface point it covers and reads the source material there through the source UVs and sampler, so a material tiled across a triangle repeats as it did instead of smearing.

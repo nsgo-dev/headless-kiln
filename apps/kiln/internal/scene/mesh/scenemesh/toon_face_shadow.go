@@ -5,11 +5,11 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // toonFaceShadow moves the face parts, whose material names face names, into a face texture laid out for a face shadow map and gives them the map in their occlusion texture at strength 0, for a head h facing its facing and a face look whose darkest band ends at N·L th. It returns false, changing nothing, when a face part has no UVs, a UV transform or a base colour texture without an image.

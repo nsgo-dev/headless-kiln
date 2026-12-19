@@ -8,14 +8,14 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // EncodeSTEP serializes every visible drawable in b to an ISO 10303-21 file in the AP214 AUTOMOTIVE_DESIGN schema, Z-up as CAD tools expect. Each scene object is a product, named after it, holding one MANIFOLD_SOLID_BREP per shell in the object's own frame; objects nested in other objects are their components, and several top-level objects are the components of one assembly named opts.Name, each placed by the rotation and translation of its node.

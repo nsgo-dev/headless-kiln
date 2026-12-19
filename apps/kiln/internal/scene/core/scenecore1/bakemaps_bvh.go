@@ -3,7 +3,7 @@ package scenecore1
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // bakeCoord is where a hit reads its material's textures: one UV, or for a triplanar material the three box-projection UVs and their blend weights.

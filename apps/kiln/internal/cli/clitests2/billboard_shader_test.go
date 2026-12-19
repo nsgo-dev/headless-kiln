@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestImpostorShaderSpecMatchesBakeCamera holds impostorshader's frame basis and frame lookup to the orthographic cameras kiln billboard bakes each frame with: the same right and up axes, and a point lands where the camera projects it, v down.

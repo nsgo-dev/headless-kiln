@@ -4,7 +4,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Epsilon is the length, in the mesh's own units, below which a smear delta counts as none: a vertex displaced less stays still and a frame displacing none smears nothing. Frames whose deltas are scaled copies of each other share a target when they agree within Epsilon, or within Epsilon of their largest delta when that is above 1.

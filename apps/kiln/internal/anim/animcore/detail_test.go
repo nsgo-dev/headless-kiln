@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 )
 
 // TestIdleShiftAndBlink checks the idle's weight path loops and gathers before crossing, and a blink shuts and opens within a quarter second.

@@ -3,8 +3,8 @@ package clitest2
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func MakeCLILODSphereMesh(rings, segs int, radius float32) render3d.Mesh {

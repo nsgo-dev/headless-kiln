@@ -6,11 +6,11 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // BakeTiling makes BakeMaps bake a tileable texture: the high-poly geometry repeats every PeriodU along the texture's U axis and every PeriodV along V, so rays leaving one edge of the tile meet the geometry that crosses in from the opposite edge.

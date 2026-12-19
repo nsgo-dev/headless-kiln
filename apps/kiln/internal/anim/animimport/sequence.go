@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/cutscene"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Sequence is a cutscene as an engine cinematic: its cameras sampled one by one, which of them is live over which span, the scene objects each track drives and the signal markers, for EncodeSequence to write as a Godot scene, a Unity clip or an Unreal Level Sequence.

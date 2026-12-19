@@ -6,12 +6,12 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Unreal's mannequin carries unskinned IK bones beside its deforming skeleton: root > ik_foot_root > ik_foot_l and ik_foot_r, and root > ik_hand_root > ik_hand_gun > ik_hand_l and ik_hand_r, ik_hand_gun following the right hand. Epic's docs describe the pattern, a bone parented to the root that follows a hand or foot, in https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-bones-in-unreal-engine without listing the mannequin's names; the names and parenting are the mannequin asset's, as described in https://forums.unrealengine.com/t/explanation-of-the-mannequin-ik-bones/45166.

@@ -1,8 +1,8 @@
 package sceneclothedit2
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // tubeParam is the fraction of prim i's tube length nearest (x, y, z), on the tube or, for a mirrored primitive, on whichever of it and its reflection is nearer.

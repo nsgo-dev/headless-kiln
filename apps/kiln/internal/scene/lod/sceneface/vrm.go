@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // EncodeVRM writes b, a humanoid kiln rig rigged and standing along +Y facing +Z, as a VRM 1.0 binary glTF: VRMC_vrm with o.Meta, the humanoid bones its skin's joints are named for and the preset expressions its morph targets drive, VRMC_springBone from o.Source, and VRMC_materials_mtoon on every material, from its toon shading when it has some and o.Look otherwise.

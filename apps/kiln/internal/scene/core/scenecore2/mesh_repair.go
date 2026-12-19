@@ -1,7 +1,7 @@
 package scenecore2
 
 import (
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // forEachTriangle calls f with the vertex indices of every triangle of m, indexed or not, skipping indices out of range.

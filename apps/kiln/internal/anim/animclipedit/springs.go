@@ -1,8 +1,8 @@
 package animclipedit
 
 import (
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // restSkin calls fn with the rest model-space position of every skinned vertex of doc, the rig joint weighted most to it and that weight.

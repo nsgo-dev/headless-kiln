@@ -3,10 +3,10 @@ package scenedistillery
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/sdfmesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func init() { sdfmesh.Register(PolygonizeSDF) }

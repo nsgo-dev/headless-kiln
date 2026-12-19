@@ -7,9 +7,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
@@ -19,6 +16,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // A face texture is painted at projectFaceTexelsPerPixel texels for every pixel of the finest view across, so it holds every pixel the concept draws of the eyes, lashes, brows and mouth with room for the bicubic read between them, and a close-up enlarges only the concept, never the atlas too. It is the smallest power of two from projectFaceMinSize that reaches that density, and no larger than the atlas. With redrawn eyes it is painted at projectFaceEyesTexelsPerPixel, so a close-up shows the eyes' drawn edges at the texture's own density rather than enlarged.

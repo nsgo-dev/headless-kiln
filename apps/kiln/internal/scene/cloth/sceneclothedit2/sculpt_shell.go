@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // sculptShell is one separate shell: the group it belongs to, the member it is made of (-1 for a shell of the whole group), its field, the axis it is sampled on one side of and reflected across (-1 for none), its Taubin iterations, and the field path its diagnostics go on.

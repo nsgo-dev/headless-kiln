@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // FBXSmoothing selects the smoothing EncodeFBX writes beside the split normals, which Unreal warns about when it is missing. Both modes derive hard edges from the normals: an edge is hard where the polygons on either side of it disagree on the normal at one of its ends, or where more than two polygons share it, comparing vertices by position so that the copies a mesh splits for normals, UVs or materials meet.

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
-	gametilemap "github.com/nsgo-dev/game/pkg/tilemap"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"

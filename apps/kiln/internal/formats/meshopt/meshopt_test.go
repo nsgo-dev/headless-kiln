@@ -11,7 +11,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // decode runs stream through NSGo Game's glTF loader, the round-trip oracle: a document whose one bufferView is compressed into a fallback buffer.

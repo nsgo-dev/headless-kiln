@@ -1,7 +1,7 @@
 package scenecore3
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // drawableSkinJoints returns the joint count for d if it is skinned.

@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
@@ -14,6 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // loadGLBOptInput is loadMeshInput for kiln glbopt, which keeps every LOD chain of its input. A .glb's chain, MSFT_lod alternates or <node>_LOD<n> nodes, loads with each coarser level a drawable of its own (scene.UnpackGLBLODs), with every level's material, skin and morph targets; the import sidecar beside the file loads without its lods, which name the levels by the names they load without. Any other input, or a .glb without a chain, loads as loadMeshInput loads it, and the levels NSGo Game loaded as Part.LODs, such as a .gltf's <node>_LOD<n> nodes, become drawables of their own the same way (scene.UnpackPartLODs). author.OptimizeBuiltGLBLevels optimizes the levels and scene.RepackGLBLODs writes them back.

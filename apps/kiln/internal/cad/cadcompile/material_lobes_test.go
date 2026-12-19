@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
 // TestCompileMaterialCoatSheenSubsurface compiles clearcoat, sheen and subsurface into the material a part draws with: the sheen colour times its strength in linear light, the defaults of a material file for keys left out, and a solid subsurface's radius in metres.

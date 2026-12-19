@@ -1,9 +1,9 @@
 package scenecore5
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func NewBakeTex(tex *scenemodel.Texture) (*scenecore4.BakeTex, error) {

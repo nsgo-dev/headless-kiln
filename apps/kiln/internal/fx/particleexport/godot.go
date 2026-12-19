@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/particles"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 )
 
 // Godot enum values, from the Godot 4 class reference (ParticleProcessMaterial.EmissionShape, BaseMaterial3D.Transparency, BlendMode, ShadingMode, CullMode and BillboardMode, GPUParticles3D.TransformAlign and DrawOrder, Curve.TangentMode).

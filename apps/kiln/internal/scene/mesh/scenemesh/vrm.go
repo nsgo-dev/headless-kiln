@@ -4,10 +4,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // vrmLookAt aims the eyes by the eye joints when the model has both, else by the look expressions from a point between the eyes: forward of the head joint and up from it by the share of the head's height anime eyes sit at. It is nil when the model has neither.

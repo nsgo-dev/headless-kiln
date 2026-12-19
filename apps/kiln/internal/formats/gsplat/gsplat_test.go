@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // testCloud is a seeded cloud of n splats of degree 3 in the unit cube, rotations, scales and opacities random.

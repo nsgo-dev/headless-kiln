@@ -1,9 +1,9 @@
 package scenecore2
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // OrbitLights replaces b's visible lights with copies on nodes of their own, at the lights' world placement, and returns turn, which swings every copy by angle radians about the vertical axis through center, and restore, which puts b's lights back. A turntable that turns the lights with its camera shows each side of the model lit as its first frame shows the front, instead of turning the back toward the dark.

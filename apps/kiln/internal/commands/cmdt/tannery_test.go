@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestTanneryCLISingleJSONAndScene(t *testing.T) {

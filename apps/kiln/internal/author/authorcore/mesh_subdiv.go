@@ -3,8 +3,8 @@ package authorcore
 import (
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func BlendSkinWeights(skin *scenemodel.PartSkin, src []uint32) ([4]uint16, math3d.Vec4) {

@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/expr"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // Exported drivers live in the extras of the node each one writes, so a corrective travels with the mesh instance an engine animates and any tool that keeps node extras keeps its drivers.

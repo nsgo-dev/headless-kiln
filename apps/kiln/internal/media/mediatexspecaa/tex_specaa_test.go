@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 )
 
 func specAAFill(w, h int, f func(x, y int) color.NRGBA) *image.NRGBA {

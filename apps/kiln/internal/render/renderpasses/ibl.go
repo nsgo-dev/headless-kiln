@@ -11,8 +11,8 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // SH9 holds the 9 cosine-convolved L2 real spherical harmonic RGB coefficients

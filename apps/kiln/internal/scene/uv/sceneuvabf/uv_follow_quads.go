@@ -4,14 +4,14 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvfollow"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlscm"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // followQuadsProjectCharts lays every region of quads paired from m out on an axis-aligned grid, walking from the region's first quad across shared edges and extending each quad along the direction it was reached in, as Blender's Follow Active Quads does; triangles left out of quads are unwrapped with LSCM. It returns per-corner UVs in metres (units for UVEdgeLengthEven, scaled to the region's area), per-triangle chart ids, the number of quad regions (charts 0 to regions-1) and the number of quads.

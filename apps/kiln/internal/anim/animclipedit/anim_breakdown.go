@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // Pose sliding modes for BreakdownAnimGLB, after Blender's Pose Breakdowner, Push Pose from Breakdown and Relax Pose to Breakdown, and the Graph Editor's Blend to Neighbor and Ease.

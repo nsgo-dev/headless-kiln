@@ -1,10 +1,10 @@
 package sceneexportcamera
 
 import (
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // writeMtlx writes g as the UsdShade prims of the Material at path: the surface shader MtlxSurface and the node graph MtlxGraph it reads.

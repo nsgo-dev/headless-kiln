@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ShapeSetReport is how a model's morph target names meet a named set that face capture and engines bind by name, such as ARKit's 52.

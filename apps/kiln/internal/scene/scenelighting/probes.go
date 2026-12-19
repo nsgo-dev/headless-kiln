@@ -16,17 +16,17 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/resource"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-const gameModulePath = "github.com/nsgo-dev/game"
+const gameModulePath = "github.com/nsgo-dev/nsgo-game"
 
 // ProbeBakeOptions configures BakeProbes.
 type ProbeBakeOptions struct {
@@ -34,7 +34,7 @@ type ProbeBakeOptions struct {
 	BakeOptions scenemodel.ProbeBakeOptions
 	// CacheDir overrides the root probe cache directory (default os.UserCacheDir()/kiln/probes). Set to "-" to disable disk caching.
 	CacheDir string
-	// GameVersion overrides the github.com/nsgo-dev/game module version included in the cache key (default from debug.ReadBuildInfo).
+	// GameVersion overrides the github.com/nsgo-dev/nsgo-game module version included in the cache key (default from debug.ReadBuildInfo).
 	GameVersion string
 	// BakeReflection optionally replaces scenemodel.BakeReflectionProbe in tests.
 	BakeReflection func(*scenemodel.Built, *scenemodel.ReflectionProbe, scenemodel.ProbeBakeOptions) (*render3d.HDRCubemap, error)
@@ -42,7 +42,7 @@ type ProbeBakeOptions struct {
 	BakeLightGrid func(*scenemodel.Built, *scenemodel.LightProbeGrid, scenemodel.ProbeBakeOptions) (*render3d.LightProbeGrid, error)
 }
 
-// GameModuleVersion returns the pinned github.com/nsgo-dev/game module version from build info, or "devel" when unavailable.
+// GameModuleVersion returns the pinned github.com/nsgo-dev/nsgo-game module version from build info, or "devel" when unavailable.
 func GameModuleVersion() string {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {

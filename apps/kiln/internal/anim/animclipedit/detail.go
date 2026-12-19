@@ -4,10 +4,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // detail is the layer Gait lays over a humanoid's body for the joints the 17 roles a gait drives leave still on a full VRM skeleton: the fingers, the wrists, the eyes and the jaw, and the face's blink shape. Each part is found by its VRM name and left out when the rig lacks it.

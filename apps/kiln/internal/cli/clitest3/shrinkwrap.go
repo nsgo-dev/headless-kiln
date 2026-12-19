@@ -3,8 +3,8 @@ package clitest3
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func MakeShrinkwrapSphere(radius float64, rings, sectors int) render3d.Mesh {

@@ -3,7 +3,7 @@ package renderlookdev
 import (
 	"image/color"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // A rank starts at a glass interface and includes the ordinary alpha layers up to the next interface. Rank zero is the alpha behind all glass.

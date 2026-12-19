@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // columnDAE is a Collada 1.4.1 document in metres with Z up: a square tube 2 m tall of three rings, the bottom ring on Bone, the middle one shared half and half and the top one on Bone.001, a metre above Bone, which the clip turns a quarter about X over a second.

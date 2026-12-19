@@ -3,8 +3,8 @@ package rendercore
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Keep the complete posed surface in view space, including faces removed by clipping or backface culling. All tile workers share this read-only hierarchy.

@@ -1,9 +1,9 @@
 package scenecore6
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // filePoint maps a world point (metres, Y up) into the coordinates of a mesh file in frame f, and fileDir a direction.

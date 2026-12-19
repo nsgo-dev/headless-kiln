@@ -10,10 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
@@ -21,6 +17,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // EncodeUSDA serializes every visible drawable in b to a Universal Scene Description text layer the way Blender's USD export writes one for real-time pipelines: metres with Y up, an Xform per node leading to geometry with each rigid drawable's parts merged into one Mesh in its node's frame (opts.Quads pairs written as four-vertex faces), a GeomSubset per material, UsdPreviewSurface materials, a MaterialX network in the mtlx render context instead or beside them as opts.USDMaterial asks (written inline as UsdShade prims, so no MaterialX file-format plugin is needed to read it) and, for skinned parts, a SkelRoot per skin holding its Skeleton and meshes with their blend shapes. opts.Animation, when set, is written as time samples at opts.FPS: a SkelAnimation per skin it moves and translate, orient and scale ops on the rigid nodes it moves. opts.Cameras of that clip become Camera prims (writeCameras). The material maps are returned as PNG files to write beside the layer, named opts.Sidecar+"_"+material+"_"+map+".png".

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // PointerChannel is a KHR_animation_pointer channel of a model's clip, as gltf.Load reads it (gltf.PointerChannel) with the clip it belongs to. NSGo Game loads these channels but does not play them on a built scene, so PointerPlayer does.

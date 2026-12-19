@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // rdTestBones are the test skeleton: name, parent and local translation, every rest rotation identity, the Hips a metre up and the feet 5 cm above the floor.

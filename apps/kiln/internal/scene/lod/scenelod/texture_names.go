@@ -6,7 +6,7 @@ import (
 	"sync"
 	"weak"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // unwrappedTextures holds the textures unwrapTextureNames has named, so a texture two materials share, or NSGo Game's asset cache hands to a later build, loses its wrapper once.

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/skeletal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/nsgo-game/pkg/skeletal"
 )
 
 // SpineVersion is the Spine editor version the skeleton JSON declares; Spine 4.x runtimes read it.

@@ -441,7 +441,7 @@ func legacyV1DraftBaseKey(entryPath string, entryBytes []byte) string {
 			}
 		}
 		for _, d := range info.Deps {
-			if d.Path == "github.com/nsgo-dev/game" {
+			if d.Path == "github.com/nsgo-dev/nsgo-game" {
 				if d.Replace != nil && d.Replace.Version != "" {
 					gameVer = d.Replace.Version
 				} else if d.Version != "" {

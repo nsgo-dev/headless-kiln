@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // glbLODLevels reads the LOD chains of the .glb at path: for every finest-level node, the triangles each of its levels draws, finest first, and under MSFT_lod its MSFT_screencoverage.
