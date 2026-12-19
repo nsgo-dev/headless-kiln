@@ -9436,6 +9436,28 @@ kiln audiobake [flags] [input.glb]
 | `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
 | `-target target` |  | target keyed from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z, \<node>/morph:\<name>, a node glob such as 'Bar\*' driving every match, or a single-value pointer such as material:\<name>.emissiveStrength or light:\<node>.intensity |
 
+## kiln audiopack
+
+Prepare game audio as Wwise and FMOD do on import: normalize to a BS.1770 loudness under a true-peak ceiling, trim silence at zero crossings, crossfade loops written as smpl loop points, downmix, resample and dither to 16 bits, and pack clips into a WAV audio sprite with Howler.js, Phaser and Kiln JSON.
+
+```sh
+kiln audiopack [flags] <file.wav|dir>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-gap duration` | `250ms` | duration of silence between clips in -sprite |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop spec` |  | make each clip loop by spec: crossfade:\<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope |
+| `-lufs loudness` |  | normalize to this integrated loudness in LUFS (ITU-R BS.1770-4, EBU R128), such as -16 for mobile or -23 for broadcast |
+| `-mono` |  | mix stereo clips down to mono |
+| `-o dir` |  | output dir for the processed clips, one \<name>.wav each; -o or -sprite is required |
+| `-preroll duration` | `10ms` | duration kept before the first frame above -trim |
+| `-rate rate` |  | resample to this sample rate in Hz with a band-limited windowed-sinc filter (0 keeps each clip's) |
+| `-sprite file` |  | also concatenate the processed clips into this audio sprite file (.wav), with \<name>.json, \<name>.howler.json and \<name>.phaser.json beside it |
+| `-trim level` |  | trim leading and trailing silence below this level, such as -60dB, cutting at zero crossings |
+| `-true-peak dBTP` |  | true-peak ceiling in dBTP (4x oversampled); a limiter acts only where the gain alone would pass it (default -1 with -lufs, none without) |
+
 ## kiln buildmod
 
 Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip.
