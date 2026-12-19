@@ -35,10 +35,10 @@ Before a `.glb` or `.gltf` leaves for an engine or a store, `kiln gltfcheck mode
 
 ### CI reports
 
-`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit` and `rigcheck` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
+`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck` and `pixellint` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
 
 - JUnit has one testcase per checked file and rule, named by the code: an error fails it with one `<failure>` listing every error, and warnings and infos go in its `<system-out>`. A file without findings is one passing testcase named after the command.
-- SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material or clip they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1.
+- SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material, clip or sprite frame they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1. A `pixellint` finding's region is its first pixel: `startLine` is y + 1 and `startColumn` x + 1.
 - The same findings give the same bytes: findings are sorted, a report holds no timestamps, and paths under the working directory are written relative to it.
 
 Run the checks from the repository root so the paths match the checkout:
@@ -3169,6 +3169,31 @@ kiln rotsprite sword.png -angles 0,45,90,135 -pivot 3,28 -crop -o sprites/swing.
 - The canvas grows to hold the rotated sprite unless `-crop` keeps the input's size. Fully transparent pixels count as one colour, and partly transparent pixels are kept as colours of their own, never blended.
 - `-angles` takes `start:stop:step`, with the stop left out, or a list. It writes a sheet with one cell per angle, `-columns` to a row, every cell the same size with the pivot at the same place. A JSON file beside it (`-meta`, default the sheet's name with `.json`) lists each frame's angle and rectangle, the cell's pivot, and where the cell lies on the input's canvas.
 - `-tolerance` lets opaque colours that differ by up to that much per channel match while enlarging, for art with near-duplicate shades. Inputs are limited to 512x512 pixels.
+
+### Pixel art lint
+
+`kiln pixellint` checks pixel-art sprites for the mistakes pixel artists look for by eye. It reads a PNG, a sprite sheet's atlas JSON (`kiln sprite`'s, `kiln rotsprite -angles`' or any with `image` and `frames` of `x`, `y`, `w` and `h`), or a directory of PNGs at any depth, and lints each sprite on its own.
+
+```sh
+kiln pixellint hero.png -palette endesga-32.hex -overlay hero-lint.png
+kiln pixellint sprites/ -max-colors 16 -strict
+kiln pixellint sheet.png -cell 32x32 -rules orphans,jaggies,doubles -report sarif -report-out pixellint.sarif
+```
+
+| Rule | Severity | Flags |
+| --- | --- | --- |
+| `palette` | error | Colours outside `-palette`, or past `-max-colors` (32) without one: the rarest colours' pixels. |
+| `orphans` | warning | Single visible pixels whose colour matches none of their 8 neighbours. |
+| `jaggies` | warning | Steps of the outline that break their staircase's rhythm, such as 1-2-1-3: a step longer or shorter than both neighbours, unless it alternates with them by one pixel as a straight line does. |
+| `doubles` | warning | The corner pixel of an L in a 1-pixel line, whose two neighbours already touch diagonally. Square corners are kept. |
+| `mixels` | error | Pixels off the art pixel grid, and sprites upscaled by a factor that is not a whole number. |
+| `aa-edges` | warning | Semi-transparent pixels beside clear ones, and outline pixels that blend the outline colour into the fill. |
+| `banding` | warning | A band of one to four pixels of a shade between a darker and a lighter one that keeps its width along a stair-step for three rows or more. |
+
+- `-scale auto` finds the art pixel size as the largest scale dividing the run-length GCD of most rows and columns, and the grid's offset from the runs' starts; `-scale N` gives it. The other rules then see one sample per art pixel, so a 2x orphan is one issue. At 1x, colour changes one or two pixels apart in a regular rhythm reveal a non-whole-number upscale.
+- `-palette` reads `.hex` as Lospec exports it, GIMP `.gpl`, JASC `.pal` or a `.png` of the colours, as `kiln sprite -pixel-art -palette` does.
+- Errors fail the run, and `-strict` fails warnings too. A rule reports at most 100 issues per sprite and counts the rest; `-json` lists each issue's rule, severity, first pixel, pixel count and up to 64 of its pixels in image coordinates.
+- `-overlay` draws one input enlarged by `-zoom` with nearest-neighbour sampling over a checkerboard, and outlines each flagged art pixel in its rule's colour: palette magenta, orphans red, jaggies orange, doubles yellow, mixels cyan, aa-edges blue and banding green.
 
 ### Stacked sprites
 
