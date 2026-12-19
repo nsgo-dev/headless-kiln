@@ -10064,6 +10064,8 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-columns N` |  | layers per sheet row N (0 lays every layer in one strip) |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate, stage included |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer-height metres` |  | height of a layer in metres instead of -layers |
 | `-layers N` |  | N layers the model's height is cut into (1-1024; default one pixel's size each) |
@@ -10075,6 +10077,8 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 | `-res-path directory` | `res://` | Godot directory the sheet and script sit in, as the scene references them |
 | `-size pixels` | `32` | layer width in pixels along the model's longer horizontal side (1-1024) |
 | `-step pixels` | `1` | pixels each layer is drawn above the one below, recorded in the sidecar and drawn by the Godot script, the GameMaker snippet and -preview |
+| `-target id` |  | optional object id (and descendants) to slice instead of the scene's subject: every visible object except flat ones, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
+| `-vox-scale N` | `1` | scale N of a .vox file: a whole number makes each voxel NxNxN pixels, 1/N (or 0.5, 0.25 ...) samples every NxNxN block's middle voxel |
 
 ## kiln spritephysics
 

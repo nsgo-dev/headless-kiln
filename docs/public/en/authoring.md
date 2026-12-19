@@ -2810,13 +2810,15 @@ kiln spriteslice -in props.png -o sprites/props.json -min-area 64 -merge-gap 6
 ```sh
 kiln spritestack tower.cad.yaml -size 48 -preview
 kiln spritestack car.glb -ppm 32 -layer-height 0.05 -columns 16 -res-path res://props
-kiln spritestack crate.vox -step 2
+kiln spritestack beach.scene.yaml -target pelican -size 48
+kiln spritestack crate.vox -vox-scale 2 -step 2
 ```
 
-- Each layer is a slice of the model's height seen from above, its front (+Z) at the bottom of the image, coloured from the model's materials, vertex colours and base colour textures at the surface nearest each filled pixel; empty space is transparent. Where faces of two materials touch, a pixel takes the material it lies inside, so a red box on a blue one keeps its colours layer by layer.
+- Each layer is a slice of the model's height seen from above, its front (+Z) at the bottom of the image, coloured from the model's materials, vertex colours and base colour textures at the surface nearest each filled pixel; empty space is transparent. A pixel inside a closed part (one material of one object) takes its colour from that part's surface or an open surface on it, never another closed part's, so where parts meet or overlap neither speckles the other.
 - `-size` is the width in pixels of the model's longer horizontal side, `-ppm` pixels per metre instead. Layers are one pixel thick unless `-layers` cuts the height into that many or `-layer-height` sets their thickness.
-- A closed mesh is solid inside; an open surface fills only the pixels its faces cross, and a vertical sheet thinner than a pixel does not show from above. Every object of a scene is sliced, a ground plane included, so slice a model or a scene of the one object.
-- A `.vox` file is sliced voxel for voxel: one voxel layer is one image layer and one voxel one pixel in its exact palette colour, and the resolution flags are refused.
+- A closed part is solid inside, even where an open surface crosses it; an open surface fills only the pixels its faces cross, and a vertical sheet thinner than a pixel does not show from above.
+- A scene is sliced without its stage, the objects flat along an axis such as a ground plane, floor, wall or backdrop, which the result lists as `skipped`, unless the stage is all there is. As in `kiln sprite`, `-target` slices one object and its children, `-isolate` the objects named, stage included, and `-hide` leaves objects out.
+- A `.vox` file is sliced voxel for voxel: one voxel layer is one image layer and one voxel one pixel in its exact palette colour, and the resolution flags are refused. `-vox-scale 2` makes each voxel 2x2x2 pixels and `-vox-scale 1/2` keeps the middle voxel of each 2x2x2 block, so colours stay exact either way.
 - The sheet `<out>.png` lays the layers bottom first, left to right, in one strip or `-columns` to a row. `<out>.json` gives the layer count and size, the order, each layer's rectangle and drawing offset (`-step` pixels up per layer), the pivot (the layer's centre) and the scale, with how to draw it in `manual`: a GameMaker Draw event loop and how to use the Godot files. `<out>.gd` and `<out>.tscn` are a Godot 4 `Node2D` that draws the stack; its `angle` turns it, while the node's own rotation would turn the step off the vertical.
 - `-preview` writes `<out>-preview.png`, the stack drawn as a game draws it at each of `-preview-angles`, through NSGo Game's software canvas, `-preview-scale` screen pixels to a layer pixel. Nothing renders on a GPU, so every file is the same on every run on one architecture.
 
