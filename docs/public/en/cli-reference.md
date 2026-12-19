@@ -1868,7 +1868,7 @@ kiln splat [flags]
 | `-noise N` | `0.15` | organic multi-octave fBM edge breakup strength N (0.00-1.00) |
 | `-normal-strength multiplier` | `1` | tangent-space normal slope multiplier (>= 0) |
 | `-out-dir directory` |  | output directory for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required) |
-| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t\|:map<t...]` |  | optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png), each optionally ending in conditions on -maps data maps (flow, wear, deposition, talus; deposit is short for deposition) with a threshold in (0, 1): \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\]\[:map>t\|:map\<t...\] |
+| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t\|:map<t...]` |  | optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png), each optionally ending in conditions on -maps data maps (flow, wear, deposition, talus, latitude; deposit is short for deposition) with a threshold in (0, 1): \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\]\[:map>t\|:map\<t...\] |
 | `-seed seed` | `42` | deterministic integer seed for edge breakup noise and procedural biome layers |
 | `-splatmap .png` |  | input RGBA splatmap .png to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers |
 | `-tiling factor` | `4` | material layer UV repeat factor (> 0) across the terrain |
@@ -6569,6 +6569,35 @@ kiln islands [flags] <input.glb>
 | `-o file` |  | output file (.glb) containing all kept shells merged together |
 | `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
 | `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
+
+## kiln planet
+
+Generate a procedural cube-sphere planet of LOD tiles with an ocean, biome splatmaps and a scene.
+
+```sh
+kiln planet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atmosphere preset` |  | write Nishita sky parameters from a kiln render -sky-preset preset (noon, golden-hour, sunset, overcast or twilight) into the scene and manifest, the atmosphere scaled to the planet |
+| `-frequency features` | `1.6` | noise features per planet radius; higher makes more, smaller continents |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level level` | `1` | quadtree level: 2^level tiles along each cube face edge (0-4) |
+| `-lods count` | `3` | LOD count per tile, each half the resolution of the last (1-6) |
+| `-max-elevation metres` | `60` | height of the highest peaks above -radius in metres |
+| `-noise basis` | `fbm` | relief basis: fbm, or ridged for fBm continents with ridged mountain ranges |
+| `-ocean share` | `0.6` | share of the surface under the sea (0-0.95; 0 for no ocean) |
+| `-octaves count` | `6` | noise octave count (1-12) |
+| `-out-dir directory` | `out/planet` | output directory for planet.scene.yaml, planet.json, preview.glb, preview.png, ocean.glb and tiles/ |
+| `-preview-size pixels` | `256` | width in pixels of the equirectangular biome preview map preview.png; its height is half |
+| `-radius metres` | `1000` | distance from the centre to the deepest ocean floor in metres |
+| `-roughness gain` | `0.5` | fBm gain in \[0, 1\]: how much each finer octave adds |
+| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:latitude>t\|:latitude<t]` |  | comma-separated overrides of the biome layers seabed, sand, grass, desert, rock, snow and ice in kiln splat -rules grammar, where altitude is the fraction of -max-elevation and the only data map is latitude, 0 at the equator to 1 at the poles: \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\]\[:latitude>t\|:latitude\<t\] |
+| `-sea-level fraction` | `0.4` | sea level as a fraction of -max-elevation above -radius (above 0, at most 0.8) |
+| `-seed seed` |  | deterministic seed of the relief |
+| `-skirt metres` |  | skirt depth in metres hiding cracks between tiles at different LODs (0 sizes it from the widest crack the LOD chain opens) |
+| `-tile-res cells` | `32` | LOD0 cells along each tile edge, a power of two (4-128) |
 
 ## kiln planetarium
 
