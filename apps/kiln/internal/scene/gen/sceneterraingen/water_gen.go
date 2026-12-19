@@ -211,7 +211,11 @@ type WaterMeshStats struct {
 	Triangles       int     `json:"triangles"`
 	HasTangents     bool    `json:"hasTangents"`
 	HasVertexColors bool    `json:"hasVertexColors"`
+	MaskAttribute   string  `json:"maskAttribute,omitempty"` // custom vertex attribute holding the wave mask (R height, G foam and crest, B slope, A 1), kept out of COLOR_0
 }
+
+// WaveMaskAttribute is the custom vertex attribute (glTF `_WAVE_MASK`, four floats) on the mesh kiln water builds, holding the mask a game's water shader reads: R the height normalized over the mesh, G the Jacobian foam and crest mask, B the slope and A 1.
+const WaveMaskAttribute = "_WAVE_MASK"
 
 // WaterMeshResult holds the built water scene and summary statistics.
 type WaterMeshResult struct {
@@ -266,8 +270,7 @@ type gerstnerSample struct {
 }
 
 // BuildWaterMesh constructs a deterministic multi-component Gerstner wave water mesh
-// with analytical normals, seamless tiling UV0, glTF tangents, and COLOR_0 vertex colors
-// encoding R=normalized height, G=Jacobian foam/crest mask, B=slope, A=1.0.
+// with analytical normals, seamless tiling UV0, glTF tangents, and the WaveMaskAttribute custom attribute, not COLOR_0, which glTF multiplies into the base colour, encoding R=normalized height, G=Jacobian foam/crest mask, B=slope, A=1.0.
 func BuildWaterMesh(opts WaterMeshOptions) (*WaterMeshResult, error) {
 	norm, err := normalizeWaterMeshOptions(opts)
 	if err != nil {
@@ -369,11 +372,10 @@ func BuildWaterMesh(opts WaterMeshOptions) (*WaterMeshResult, error) {
 		return nil, err
 	}
 	part := scenemodel.Part{
-		Mesh:         mesh,
-		MeshID:       1,
-		MaterialID:   1,
-		Material:     mat,
-		VertexColors: vcolors,
+		Mesh:       scenescatter.MaskMesh(mesh, WaveMaskAttribute),
+		MeshID:     1,
+		MaterialID: 1,
+		Material:   mat,
 	}
 	built := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -413,7 +415,8 @@ func BuildWaterMesh(opts WaterMeshOptions) (*WaterMeshResult, error) {
 		Vertices:        len(mesh.Positions),
 		Triangles:       len(mesh.Indices) / 3,
 		HasTangents:     len(mesh.Tangents) == len(mesh.Positions),
-		HasVertexColors: true,
+		HasVertexColors: len(part.VertexColors) == len(mesh.Positions),
+		MaskAttribute:   scenescatter.MaskAttributeName(part.Mesh, WaveMaskAttribute),
 	}
 	return &WaterMeshResult{Scene: sc, Stats: stats}, nil
 }

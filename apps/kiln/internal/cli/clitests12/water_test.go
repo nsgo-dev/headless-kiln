@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 func TestWaterCLIMeshAndMapsExport(t *testing.T) {
@@ -53,7 +54,7 @@ func TestWaterCLIMeshAndMapsExport(t *testing.T) {
 	if doc.Bytes <= 0 || doc.Meshes != 1 || doc.Materials != 1 {
 		t.Fatalf("unexpected export report: bytes=%d meshes=%d materials=%d", doc.Bytes, doc.Meshes, doc.Materials)
 	}
-	if doc.Stats == nil || doc.Stats.Preset != "choppy" || doc.Stats.ResX != 32 || doc.Stats.ResZ != 32 || !doc.Stats.HasTangents || !doc.Stats.HasVertexColors {
+	if doc.Stats == nil || doc.Stats.Preset != "choppy" || doc.Stats.ResX != 32 || doc.Stats.ResZ != 32 || !doc.Stats.HasTangents || doc.Stats.HasVertexColors || doc.Stats.MaskAttribute != sceneterraingen.WaveMaskAttribute {
 		t.Fatalf("unexpected mesh stats: %+v", doc.Stats)
 	}
 	if doc.TexSize != 64 || doc.FlowMode != "vortex" {
@@ -66,6 +67,9 @@ func TestWaterCLIMeshAndMapsExport(t *testing.T) {
 	}
 	if len(glbData) < 12 || string(glbData[:4]) != "glTF" {
 		t.Fatalf("output is not a valid GLB file")
+	}
+	if !bytes.Contains(glbData, []byte(`"`+sceneterraingen.WaveMaskAttribute+`"`)) || bytes.Contains(glbData, []byte(`"COLOR_0"`)) {
+		t.Fatalf("water GLB must carry %s and no COLOR_0", sceneterraingen.WaveMaskAttribute)
 	}
 
 	for _, p := range []string{normalPath, causticsPath, flowPath} {

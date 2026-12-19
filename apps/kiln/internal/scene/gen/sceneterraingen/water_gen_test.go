@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestWaterMeshPresetsPhysicsAndSeamlessBounds(t *testing.T) {
@@ -32,16 +33,28 @@ func TestWaterMeshPresetsPhysicsAndSeamlessBounds(t *testing.T) {
 		if res.Stats.Vertices != 32*32 || res.Stats.Triangles != 31*31*2 {
 			t.Fatalf("preset %q: unexpected topology verts=%d tris=%d", preset, res.Stats.Vertices, res.Stats.Triangles)
 		}
-		if !res.Stats.HasTangents || !res.Stats.HasVertexColors {
-			t.Fatalf("preset %q: expected tangents and vertex colors", preset)
+		if !res.Stats.HasTangents || res.Stats.HasVertexColors || res.Stats.MaskAttribute != WaveMaskAttribute {
+			t.Fatalf("preset %q: expected tangents, no vertex colors and the %s mask: %+v", preset, WaveMaskAttribute, res.Stats)
 		}
 		if res.Stats.MaxHeight <= res.Stats.MinHeight {
 			t.Fatalf("preset %q: flat wave height range [%.4f, %.4f]", preset, res.Stats.MinHeight, res.Stats.MaxHeight)
 		}
 
 		part := res.Scene.Built.Drawables[0].Parts[0]
-		if len(part.Mesh.Normals) != len(part.Mesh.Positions) || len(part.VertexColors) != len(part.Mesh.Positions) {
+		if len(part.Mesh.Normals) != len(part.Mesh.Positions) {
 			t.Fatalf("preset %q: attribute length mismatch", preset)
+		}
+		// The wave mask stays out of COLOR_0, which glTF multiplies into the base colour.
+		if len(part.VertexColors) > 0 || len(part.Mesh.LinearColors) > 0 {
+			t.Fatalf("preset %q: water carries vertex colours", preset)
+		}
+		maskAttr, ok := part.Mesh.Custom[WaveMaskAttribute]
+		if !ok || maskAttr.Components != 4 || maskAttr.Validate(len(part.Mesh.Positions)) != nil {
+			t.Fatalf("preset %q: no valid four-float %s attribute", preset, WaveMaskAttribute)
+		}
+		mask := func(i int) math3d.Vec4 {
+			d := maskAttr.Data[4*i : 4*i+4]
+			return math3d.Vec4{X: d[0], Y: d[1], Z: d[2], W: d[3]}
 		}
 
 		var sig float64
@@ -53,9 +66,9 @@ func TestWaterMeshPresetsPhysicsAndSeamlessBounds(t *testing.T) {
 			if n.Y <= 0 {
 				t.Fatalf("preset %q: vertex %d normal not upward: %v", preset, i, n)
 			}
-			c := part.VertexColors[i]
+			c := mask(i)
 			if c.X < -1e-5 || c.X > 1+1e-5 || c.Y < -1e-5 || c.Y > 1+1e-5 || c.Z < -1e-5 || c.Z > 1+1e-5 {
-				t.Fatalf("preset %q: vertex %d COLOR_0 out of [0,1]: %v", preset, i, c)
+				t.Fatalf("preset %q: vertex %d mask out of [0,1]: %v", preset, i, c)
 			}
 			if math.Abs(float64(c.W)-1.0) > 1e-5 {
 				t.Fatalf("preset %q: vertex %d alpha = %f, want 1.0", preset, i, c.W)
@@ -75,7 +88,7 @@ func TestWaterMeshPresetsPhysicsAndSeamlessBounds(t *testing.T) {
 			if math.Abs(float64(part.Mesh.Positions[i0].Y-part.Mesh.Positions[i1].Y)) > 1e-4 {
 				t.Fatalf("preset %q: X seam height mismatch at row %d: %f vs %f", preset, iz, part.Mesh.Positions[i0].Y, part.Mesh.Positions[i1].Y)
 			}
-			if math.Abs(float64(part.VertexColors[i0].Y-part.VertexColors[i1].Y)) > 1e-4 {
+			if math.Abs(float64(mask(i0).Y-mask(i1).Y)) > 1e-4 {
 				t.Fatalf("preset %q: X seam foam mismatch at row %d", preset, iz)
 			}
 		}
@@ -130,6 +143,9 @@ func TestWaterMeshDeterminismAndTimeEvolution(t *testing.T) {
 	}
 	if !bytes.Equal(glbA, glbB) {
 		t.Fatalf("non-deterministic water GLB output (%d vs %d bytes)", len(glbA), len(glbB))
+	}
+	if !bytes.Contains(glbA, []byte(`"`+WaveMaskAttribute+`"`)) || bytes.Contains(glbA, []byte(`"COLOR_0"`)) {
+		t.Fatalf("water GLB must carry %s and no COLOR_0", WaveMaskAttribute)
 	}
 
 	// Advancing time must move the wave surface.
