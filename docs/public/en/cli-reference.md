@@ -10048,6 +10048,31 @@ kiln spritephysics [flags]
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be solid |
 | `-tolerance pixels` | `1` | farthest pixels a simplified outline may stray from the traced one |
 
+## kiln rig2d
+
+Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file and bone-heat weights, as Spine weighted meshes and a Godot Skeleton2D with Polygon2Ds.
+
+```sh
+kiln rig2d [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engine files` | `spine,godot` | comma-separated engine files: spine (\<name>.spine.json and its \<name>.atlas) and godot (\<name>.tscn), both on the \<name>.png atlas page |
+| `-frame frame` |  | Aseprite frame whose layers are the parts |
+| `-in file` |  | character sprite file: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required) |
+| `-influences bones` | `4` | most bones moving a vertex (1-4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-area pixels` | `4` | drop islands and holes smaller than this many square pixels |
+| `-min-weight weight` | `0.01` | drop influences under this weight before normalizing |
+| `-name name` |  | name of the files and of the Godot scene's root (default: -in's file name without extension) |
+| `-o directory` |  | output directory (default out/\<name>-rig2d) |
+| `-preview file` |  | write a PNG file of the parts with the mesh tinted by bone weights and the bones drawn over it |
+| `-skeleton file` |  | skeleton YAML file: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones (required) |
+| `-spacing pixels` |  | pixels between interior vertices and the longest outline edge (0: a tenth of the part's longer side, at least 4) |
+| `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be inside a mesh |
+| `-tolerance pixels` | `1` | farthest pixels a mesh outline may stray from the traced one |
+
 ## kiln aseprite
 
 Pack an Aseprite file's frames, tags and slices into a sprite atlas, or write a sprite atlas back as an Aseprite file.
