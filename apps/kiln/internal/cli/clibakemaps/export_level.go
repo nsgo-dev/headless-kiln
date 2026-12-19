@@ -17,7 +17,7 @@ type LevelFlags struct {
 }
 
 func (l *LevelFlags) Define(fs *flag.FlagSet) {
-	fs.StringVar(&l.Engines, "level", "", "write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb with its import settings, placed by comma-separated `engines`: unity (<name>.unity.json and the editor script <name>.unity.cs), unreal (<name>.unreal.json and <name>.unreal.py), godot (<name>.tscn), nsgo (<name>.scene.yaml) or usd (<name>.level.usda referencing a <prototype>.usda layer of each prototype, instanceable where it is placed more than once)")
+	fs.StringVar(&l.Engines, "level", "", "write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb, with its import settings when it has animation clips or a skin, placed by comma-separated `engines`: unity (<name>.unity.json and the editor script <name>.unity.cs), unreal (<name>.unreal.json and <name>.unreal.py), godot (<name>.tscn), nsgo (<name>.scene.yaml) or usd (<name>.level.usda referencing a <prototype>.usda layer of each prototype, instanceable where it is placed more than once)")
 	fs.StringVar(&l.OutDir, "out-dir", "", "-level: output `directory` (default out/<scene name>-level)")
 	fs.IntVar(&l.Threshold, "instance-threshold", authormeshislands.DefaultLevelInstanceThreshold, "-level unreal: draw a prototype placed more than `N` times from one Hierarchical Instanced Static Mesh component")
 }

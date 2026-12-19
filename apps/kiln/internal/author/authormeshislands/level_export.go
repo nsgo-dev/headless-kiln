@@ -55,6 +55,8 @@ type LevelPrototypeReport struct {
 	Source    string `json:"source"`
 	Instances int    `json:"instances"`
 	Triangles int    `json:"triangles"`
+	// ImportSettings are the engine import settings written beside the prototype's .glb, named relative to the level's directory: only a prototype with animation clips or a skin gets them, since a static prop's would carry nothing an engine's defaults lack.
+	ImportSettings []string `json:"importSettings,omitempty"`
 }
 
 // LevelEngineReport is one engine's level: its files and what it leaves out.
