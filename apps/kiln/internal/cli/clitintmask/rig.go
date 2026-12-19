@@ -45,7 +45,7 @@ import (
 
 var RigCommand = &cliassemble2.Command{
 	Name:    "rig",
-	Args:    "<model.glb|.gltf|.obj|.stl|.fbx>",
+	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae>",
 	Summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it",
 	Define:  defineRig,
 }
@@ -162,7 +162,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&outfit, "outfit", "", "experimental, opt-in: with -body, build the outfit from the garment library's `pieces`, comma-separated, fitted to the body and, with -body-front, the concept, in place of the model's clothing: "+strings.Join(garment.Pieces, ", ")+"; "+scenegarments.PieceGenerated+" keeps the model's clothing that lies away from every piece built. The body's faces under the opaque pieces go; the skirt hangs from the Skirt chains, the boots, cuffs, buttons, brooch, bow and bracelet each wholly from one bone. With -body-overlay, the outfit's comparison with the concept's clothing goes to prefix-outfit-front.png and -back.png")
 	fs.StringVar(&clothFrom, "cloth-from", "", "with -body, `mode` "+sceneobject.ClothFromMesh+" rebuilds the model's own clothing as clean cel clothing: shards dropped, its shading smoothed and the texture redrawn in flat colours with clean trim lines; not with -outfit")
 	fs.StringVar(&outfitFit, "outfit-fit", "", "with -outfit, `mode` "+scenegarmentref.OutfitFitMesh+" fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours")
-	fs.StringVar(&transferWeights, "transfer-weights", "", "transfer skeleton and vertex skin weights from a rigged `source.glb` (.glb, .gltf or .fbx) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging")
+	fs.StringVar(&transferWeights, "transfer-weights", "", "transfer skeleton and vertex skin weights from a rigged `source.glb` (.glb, .gltf, .fbx, .usda, .usdz or .dae) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging")
 	fs.IntVar(&limitWeights, "limit-weights", 0, "keep at most `N` bone influences per vertex (1-4; 4 for glTF/game engines) and renormalize the remaining weights to 1.0")
 	fs.Float64Var(&cleanWeights, "clean-weights", 0, "drop bone influences strictly below `threshold` (0-1) while preserving each vertex's strongest influence, then renormalize to 1.0")
 	fs.BoolVar(&normalizeWeights, "normalize-weights", false, "ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0")
@@ -304,9 +304,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		if transferWeights != "" {
 			switch strings.ToLower(filepath.Ext(transferWeights)) {
-			case ".glb", ".gltf", ".fbx":
+			case ".glb", ".gltf", ".fbx", ".usda", ".usdz", ".usd", ".dae":
 			default:
-				return clicore.Usagef("-transfer-weights takes a .glb, .gltf or .fbx model, got %q", transferWeights)
+				return clicore.Usagef("-transfer-weights takes a .glb, .gltf, .fbx, .usda, .usdz or .dae model, got %q", transferWeights)
 			}
 			if body {
 				return clicore.Usagef("-transfer-weights cannot be combined with -body")
@@ -386,7 +386,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		inPath := args[0]
 		if !clicore.IsMeshModel(inPath) {
-			return clicore.Usagef("rig takes a .glb, .gltf, .obj, .stl or .fbx model, got %q", inPath)
+			return clicore.Usagef("rig takes a .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply or .map model, got %q", inPath)
 		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		if out == "" {
@@ -453,7 +453,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 			transferred, wrep, err := sceneface.TransferSkinWeights(srcScene.Built, sc.Built, scenelod.TransferWeightsOptions{})
 			if err != nil {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "pass a rigged .glb, .gltf or .fbx model to -transfer-weights"})
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "pass a rigged .glb, .gltf, .fbx, .usda, .usdz or .dae model to -transfer-weights"})
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
 			sc.Built = transferred

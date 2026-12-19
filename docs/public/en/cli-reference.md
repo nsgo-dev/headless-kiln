@@ -2570,7 +2570,7 @@ kiln export [flags] <scene.yaml>
 Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map.
 
 ```sh
-kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.bvh> -to <rig.glb> -o <out.glb>
+kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <rig.glb> -o <out.glb>
 ```
 
 | Flag | Default | Description |
@@ -2578,7 +2578,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.bvh> -to <rig.glb> -o <out.gl
 | `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file |
 | `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
-| `-from file` |  | source model file (.glb, .gltf or .fbx, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
+| `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz or .dae, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
 | `-hand-target target` | `source-relative` | with -ik hands, the target the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=\<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space |
 | `-ik passes` |  | contact passes to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target |
@@ -2775,7 +2775,7 @@ kiln clothsim [flags] [input]
 Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it.
 
 ```sh
-kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx>
+kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae>
 ```
 
 | Flag | Default | Description |
@@ -2816,7 +2816,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx>
 | `-smooth-factor factor` | `0.5` | blend factor (0-1) per iteration for -smooth-weights |
 | `-smooth-weights iterations` |  | run iterations passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0 |
 | `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis |
-| `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf or .fbx) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
+| `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf, .fbx, .usda, .usdz or .dae) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
@@ -4071,7 +4071,7 @@ kiln modular [flags]
 Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb.
 
 ```sh
-kiln skinbind [flags] <model.glb|.gltf|.obj|.stl>
+kiln skinbind [flags] <model.glb|.gltf|.obj|.stl|.usda|.usdz|.dae>
 ```
 
 | Flag | Default | Description |
@@ -4082,7 +4082,7 @@ kiln skinbind [flags] <model.glb|.gltf|.obj|.stl>
 | `-max-influences N` | `4` | maximum bone influences per vertex N (1-4) |
 | `-method method` | `heat` | skin-weight solver method: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone) |
 | `-o .glb` |  | output skinned .glb \`file\` (default out/\<name>-skinned.glb) |
-| `-rig .glb` |  | copy the skeleton hierarchy from an existing rigged .glb or \`.gltf\` \`file\` and bind the input mesh to it |
+| `-rig .glb` |  | copy the skeleton hierarchy from an existing rigged .glb, \`.gltf\`, \`.usda\`, \`.usdz\` or \`.dae\` \`file\` and bind the input mesh to it |
 | `-skeleton preset` | `humanoid` | skeleton preset to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis) |
 | `-smooth-iters N` | `6` | Laplacian mesh-graph heat-diffusion passes N (>= 0) |
 
@@ -9266,7 +9266,7 @@ kiln bvh [flags] <input.glb|.gltf>
 Run Blender's Corrective Smooth (delta mush) on a skinned model to undo candy-wrapper and elbow collapse: freeze one pose into a static mesh, or bake a whole clip into per-frame morph targets that keep the skin.
 
 ```sh
-kiln corrective [flags] <rig.glb|.gltf>
+kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 ```
 
 | Flag | Default | Description |
@@ -9477,7 +9477,7 @@ kiln vbake [flags] <scene.yaml|model>
 Skin a model by dual quaternions, Blender's Armature modifier with Preserve Volume, so twisted and bent joints keep their volume: freeze one pose into a static mesh, or bake a whole clip's difference from linear blend skinning into per-frame morph targets that keep the skin.
 
 ```sh
-kiln dqs [flags] <rig.glb|.gltf>
+kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 ```
 
 | Flag | Default | Description |

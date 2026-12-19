@@ -23,7 +23,7 @@ import (
 
 var RetargetCommand = &cliassemble2.Command{
 	Name:    "retarget",
-	Args:    "-from <clips.glb|.gltf|.fbx|.bvh> -to <rig.glb> -o <out.glb>",
+	Args:    "-from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <rig.glb> -o <out.glb>",
 	Summary: "Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map",
 	Define:  defineRetarget,
 }
@@ -50,7 +50,7 @@ func defineRetarget(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		handTarget       string
 		asJSON           bool
 	)
-	fs.StringVar(&from, "from", "", "source model `file` (.glb, .gltf or .fbx, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture")
+	fs.StringVar(&from, "from", "", "source model `file` (.glb, .gltf, .fbx, .usda, .usdz or .dae, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture")
 	fs.StringVar(&to, "to", "", "target rigged model `file` (.glb)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the target with the retargeted clips added (default <target stem>.retargeted.glb)")
 	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
@@ -71,8 +71,8 @@ func defineRetarget(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("retarget needs -from and -to")
 		}
 		ext := strings.ToLower(filepath.Ext(from))
-		if ext != ".glb" && ext != ".gltf" && ext != ".fbx" && ext != ".bvh" {
-			return clicore.Usagef("-from %q must end with .glb, .gltf, .fbx or .bvh", from)
+		if ext != ".glb" && ext != ".gltf" && ext != ".fbx" && ext != ".bvh" && !climesh.IsUSD(from) && !climesh.IsCollada(from) {
+			return clicore.Usagef("-from %q must end with .glb, .gltf, .fbx, .usda, .usdz, .dae or .bvh", from)
 		}
 		if ext == ".bvh" && strings.Contains(clips, ",") {
 			return clicore.Usagef("-clip names the one clip a .bvh is written as, got %q", clips)

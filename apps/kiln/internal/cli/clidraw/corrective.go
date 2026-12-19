@@ -22,7 +22,7 @@ import (
 
 var CorrectiveCommand = &cliassemble2.Command{
 	Name:    "corrective",
-	Args:    "<rig.glb|.gltf>",
+	Args:    "<rig.glb|.gltf|.usda|.usdz|.dae>",
 	Summary: "Run Blender's Corrective Smooth (delta mush) on a skinned model to undo candy-wrapper and elbow collapse: freeze one pose into a static mesh, or bake a whole clip into per-frame morph targets that keep the skin",
 	Define:  defineCorrective,
 }
@@ -67,11 +67,11 @@ func defineCorrective(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("corrective takes one skinned .glb or .gltf, got %d arguments", len(args))
+			return clicore.Usagef("corrective takes one skinned .glb, .gltf, .usda, .usdz or .dae, got %d arguments", len(args))
 		}
 		in := args[0]
-		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
-			return clicore.Usagef("corrective input %q must be a .glb or .gltf", in)
+		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" && !climesh.IsUSD(in) && !climesh.IsCollada(in) {
+			return clicore.Usagef("corrective input %q must be a .glb, .gltf, .usda, .usdz or .dae", in)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
