@@ -9,15 +9,20 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritestack"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 var SpritestackCommand = &cliassemble2.Command{
@@ -35,6 +40,8 @@ type SpritestackResult struct {
 	GodotScript string `json:"godotScript,omitempty"`
 	GodotScene  string `json:"godotScene,omitempty"`
 	Preview     string `json:"preview,omitempty"`
+	// Skipped lists the objects left out as the stage (flat floors, ground planes, walls and backdrops) when no -target or -isolate chose what to slice.
+	Skipped []string `json:"skipped,omitempty"`
 	// Source is mesh, for a model or scene sliced at the asked resolution, or vox, for a .vox file sliced voxel by voxel.
 	Source         string    `json:"source,omitempty"`
 	Layers         int       `json:"layers"`
@@ -53,6 +60,8 @@ type SpritestackResult struct {
 func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, resPath, anglesArg string
+		target, isolateStr      string
+		hideStr, voxScaleArg    string
 		width, layers, columns  int
 		previewScale            int
 		ppm, layerHeight, step  float64
@@ -69,6 +78,10 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.BoolVar(&preview, "preview", false, "also draw the stack at each -preview-angles as a game draws it, side by side, into <out>-preview.png")
 	fs.StringVar(&anglesArg, "preview-angles", "0,45,90,135,180,225,270,315", "comma-separated `degrees` -preview turns the stack to, clockwise on screen")
 	fs.IntVar(&previewScale, "preview-scale", 4, "screen `pixels` per layer pixel in -preview (1-16)")
+	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to slice instead of the scene's subject: every visible object except flat ones, such as a floor, ground, wall or backdrop, unless the scene holds nothing else")
+	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate, stage included")
+	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
+	fs.StringVar(&voxScaleArg, "vox-scale", "1", "scale `N` of a .vox file: a whole number makes each voxel NxNxN pixels, 1/N (or 0.5, 0.25 ...) samples every NxNxN block's middle voxel")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -81,7 +94,11 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		isVox := strings.EqualFold(filepath.Ext(in), ".vox")
 		switch {
 		case isVox && (set["size"] || set["ppm"] || set["layers"] || set["layer-height"]):
-			return clicore.Usagef("a .vox file slices one voxel to a pixel and one voxel layer to a layer; -size, -ppm, -layers and -layer-height apply to meshes")
+			return clicore.Usagef("a .vox file slices voxel by voxel, scaled by -vox-scale; -size, -ppm, -layers and -layer-height apply to meshes")
+		case isVox && (set["target"] || set["isolate"] || set["hide"]):
+			return clicore.Usagef("a .vox file holds one model; -target, -isolate and -hide choose objects of a scene")
+		case !isVox && set["vox-scale"]:
+			return clicore.Usagef("-vox-scale scales a .vox file; a mesh's resolution is -size or -ppm")
 		case set["size"] && set["ppm"]:
 			return clicore.Usagef("-size and -ppm both set the scale; pass one")
 		case set["layers"] && set["layer-height"]:
@@ -95,6 +112,18 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		}
 		if !set["size"] {
 			width = 0
+		}
+		voxUp, voxDown, err := parseVoxScale(voxScaleArg)
+		if err != nil {
+			return err
+		}
+		lists := map[string][]string{}
+		for name, s := range map[string]string{"isolate": isolateStr, "hide": hideStr} {
+			for v := range strings.SplitSeq(s, ",") {
+				if v = strings.TrimSpace(v); v != "" {
+					lists[name] = append(lists[name], v)
+				}
+			}
 		}
 		var angles []float64
 		if preview {
@@ -123,7 +152,12 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			if err != nil {
 				return err
 			}
-			if st, err = spritestack.FromVox(data); err != nil {
+			st, err = spritestack.FromVox(data, voxUp, voxDown)
+			var ue *spritestack.UsageError
+			if errors.As(err, &ue) {
+				return clicore.Usagef("%s", ue.Msg)
+			}
+			if err != nil {
 				return err
 			}
 		} else {
@@ -137,7 +171,18 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			if diag.HasErrors(rin.Ds) || rin.Sc == nil || rin.Sc.Built == nil {
 				return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
 			}
-			st, err = spritestack.FromBuilt(rin.Sc.Built, spritestack.Options{PPM: ppm, Width: width, Layers: layers, LayerHeight: layerHeight})
+			b := rin.Sc.Built
+			restore, err := scenecore6.ApplyVisibility(b, lists["isolate"], lists["hide"])
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			defer restore()
+			sel, skipped, err := stackSubject(b, target, len(lists["isolate"]) > 0)
+			if err != nil {
+				return err
+			}
+			doc.Skipped = skipped
+			st, err = spritestack.FromBuilt(b, spritestack.Options{PPM: ppm, Width: width, Layers: layers, LayerHeight: layerHeight, Select: sel})
 			var ue *spritestack.UsageError
 			if errors.As(err, &ue) {
 				return clicore.Usagef("%s", ue.Msg)
@@ -178,6 +223,9 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		doc.Voxels, doc.PixelsPerMetre, doc.SliceHeight, doc.Step = st.Voxels, sc.PixelsPerMetre, sc.SliceHeight, step
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "%s: %d layers of %dx%d (%d voxels, %v px/m, %v m a layer)\n", out, doc.Layers, doc.LayerWidth, doc.LayerHeight, doc.Voxels, doc.PixelsPerMetre, doc.SliceHeight)
+			if len(doc.Skipped) > 0 {
+				fmt.Fprintf(w, "  left out as the stage: %s\n", strings.Join(doc.Skipped, ", "))
+			}
 			for _, p := range []string{doc.Sidecar, doc.GodotScript, doc.GodotScene, doc.Preview} {
 				if p != "" {
 					fmt.Fprintf(w, "  %s\n", p)
@@ -194,4 +242,71 @@ func godotNodeName(name string) string {
 		return n
 	}
 	return "SpriteStack"
+}
+
+// stackSubject picks the drawables spritestack slices: those under target, every one left after -isolate, or else every visible one except the stage (scenescatter.IsStage), whose object ids it returns sorted, unless the stage is all there is.
+func stackSubject(b *scenemodel.Built, target string, isolated bool) (func(*scenemodel.Drawable) bool, []string, error) {
+	if target != "" {
+		root := b.Objects[target]
+		if root == nil {
+			return nil, nil, clicore.Usagef("-target: unknown object id %q", target)
+		}
+		return func(d *scenemodel.Drawable) bool { return scenecore4.IsDescendantOrSelf(d.Node, root) }, nil, nil
+	}
+	if isolated {
+		return nil, nil, nil
+	}
+	stage := map[*scenemodel.Drawable]bool{}
+	subject := false
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			continue
+		}
+		if scenescatter.IsStage(d) {
+			stage[d] = true
+		} else {
+			subject = true
+		}
+	}
+	if !subject || len(stage) == 0 {
+		return nil, nil, nil
+	}
+	var skipped []string
+	for id, n := range b.Objects {
+		for d := range stage {
+			if d.Node == n {
+				skipped = append(skipped, id)
+				break
+			}
+		}
+	}
+	slices.Sort(skipped)
+	return func(d *scenemodel.Drawable) bool { return !stage[d] }, skipped, nil
+}
+
+// parseVoxScale reads -vox-scale: a whole number N is (N, 1), and 1/N or a decimal equal to it (1, N).
+func parseVoxScale(s string) (up, down int, err error) {
+	bad := clicore.Usagef("-vox-scale takes a whole number from 1 or one over a whole number, such as 2 or 1/2, got %q", s)
+	s = strings.TrimSpace(s)
+	if d, ok := strings.CutPrefix(s, "1/"); ok {
+		n, err := strconv.Atoi(strings.TrimSpace(d))
+		if err != nil || n < 1 {
+			return 0, 0, bad
+		}
+		return 1, n, nil
+	}
+	v, perr := strconv.ParseFloat(s, 64)
+	switch {
+	case perr != nil || !(v > 0) || math.IsInf(v, 0):
+		return 0, 0, bad
+	case v >= 1:
+		if n := math.Round(v); math.Abs(v-n) < 1e-9 && n <= spritestack.MaxSide {
+			return int(n), 1, nil
+		}
+	default:
+		if n := math.Round(1 / v); math.Abs(v*n-1) < 1e-6 && n <= spritestack.MaxSide {
+			return 1, int(n), nil
+		}
+	}
+	return 0, 0, bad
 }

@@ -12,20 +12,23 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// triangle is a world-space triangle with its vertices' linear colours (material base colour times vertex colour) and, with a base colour texture, its UVs.
+// triangle is a world-space triangle of a part with its vertices' linear colours (material base colour times vertex colour) and, with a base colour texture, its UVs.
 type triangle struct {
-	v   [3][3]float64
-	col [3][3]float64
-	uv  [3][2]float64
-	tex image.Image
+	v    [3][3]float64
+	col  [3][3]float64
+	uv   [3][2]float64
+	tex  image.Image
+	part int32
 }
 
-func extractTriangles(b *scenemodel.Built) ([]triangle, [3]float64, [3]float64) {
+// extractTriangles returns the visible triangles of the drawables sel accepts (all when nil), numbering each drawable's parts in order, with the number of parts and the triangles' bounds.
+func extractTriangles(b *scenemodel.Built, sel func(*scenemodel.Drawable) bool) ([]triangle, int, [3]float64, [3]float64) {
 	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	var tris []triangle
+	parts := 0
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !chainVisible(d.Node) {
+		if d == nil || d.Node == nil || !chainVisible(d.Node) || (sel != nil && !sel(d)) {
 			continue
 		}
 		wm := d.Node.WorldMatrix()
@@ -36,6 +39,8 @@ func extractTriangles(b *scenemodel.Built) ([]triangle, [3]float64, [3]float64) 
 			if n == 0 {
 				continue
 			}
+			part := int32(parts)
+			parts++
 			bc := p.Material.BaseColor
 			base := [3]float64{float64(bc.X), float64(bc.Y), float64(bc.Z)}
 			var tex image.Image
@@ -68,7 +73,7 @@ func extractTriangles(b *scenemodel.Built) ([]triangle, [3]float64, [3]float64) 
 				if i0 < 0 || i1 < 0 || i2 < 0 || i0 >= n || i1 >= n || i2 >= n {
 					return
 				}
-				t := triangle{v: [3][3]float64{pos[i0], pos[i1], pos[i2]}, col: [3][3]float64{col[i0], col[i1], col[i2]}, tex: tex}
+				t := triangle{v: [3][3]float64{pos[i0], pos[i1], pos[i2]}, col: [3][3]float64{col[i0], col[i1], col[i2]}, tex: tex, part: part}
 				if tex != nil {
 					for c, i := range [3]int{i0, i1, i2} {
 						t.uv[c] = [2]float64{float64(m.UVs[i].X), float64(m.UVs[i].Y)}
@@ -87,7 +92,7 @@ func extractTriangles(b *scenemodel.Built) ([]triangle, [3]float64, [3]float64) 
 			}
 		}
 	}
-	return tris, lo, hi
+	return tris, parts, lo, hi
 }
 
 func chainVisible(n *scene3d.Node) bool {
@@ -99,18 +104,37 @@ func chainVisible(n *scene3d.Node) bool {
 	return true
 }
 
-// crossing is where a column's vertical line meets a face: dir is +1 where the face looks down (the line enters the model going up) and -1 where it looks up.
+// crossing is where a column's vertical line meets a face of a part: dir is +1 where the face looks down (the line enters the model going up) and -1 where it looks up.
 type crossing struct {
-	col int
-	y   float64
-	dir int
+	col  int
+	y    float64
+	dir  int
+	part int32
+}
+
+// ownerAmbiguous marks a cell inside several closed parts until colorCells picks one.
+const ownerAmbiguous = -2
+
+// ambCell is a cell inside the closed parts listed, in ascending order.
+type ambCell struct {
+	v     int
+	parts []int32
+}
+
+// fill is fillColumns' result: the solid cells; each cell's owner, the closed part its centre lies inside (-1 for none); the cells inside several, in cell order; for each cell a crossing filled, the part of the first such crossing; and which parts are closed.
+type fill struct {
+	solid   []bool
+	owner   []int32
+	amb     []ambCell
+	crossed map[int]int32
+	closed  []bool
 }
 
 // edgeIncludes is the top-left rule: a column centre exactly on an edge belongs to one of the two triangles sharing it, never both or neither.
 func edgeIncludes(dx, dz float64) bool { return dz < 0 || (dz == 0 && dx > 0) }
 
-// fillColumns marks the solid cells: see FromBuilt.
-func fillColumns(g *grid, tris []triangle) []bool {
+// fillColumns marks the solid cells and their owners: see FromBuilt.
+func fillColumns(g *grid, tris []triangle, nparts int) *fill {
 	var hits []crossing
 	for ti := range tris {
 		a, b, c := tris[ti].v[0], tris[ti].v[1], tris[ti].v[2]
@@ -150,7 +174,7 @@ func fillColumns(g *grid, tris []triangle) []bool {
 					continue
 				}
 				y := (w[0]*a[1] + w[1]*b[1] + w[2]*c[1]) / area
-				hits = append(hits, crossing{col: k*g.w + i, y: y, dir: dir})
+				hits = append(hits, crossing{col: k*g.w + i, y: y, dir: dir, part: tris[ti].part})
 			}
 		}
 	}
@@ -161,44 +185,111 @@ func fillColumns(g *grid, tris []triangle) []bool {
 		if c := cmp.Compare(p.y, q.y); c != 0 {
 			return c
 		}
-		return cmp.Compare(p.dir, q.dir)
+		if c := cmp.Compare(p.dir, q.dir); c != 0 {
+			return c
+		}
+		return cmp.Compare(p.part, q.part)
 	})
+	var runs [][2]int
+	for s := 0; s < len(hits); {
+		e := s
+		for e < len(hits) && hits[e].col == hits[s].col {
+			e++
+		}
+		runs = append(runs, [2]int{s, e})
+		s = e
+	}
 
-	solid := make([]bool, g.w*g.h*g.n)
+	// A part is closed when its crossings close in every column it crosses.
+	f := &fill{closed: make([]bool, nparts), crossed: map[int]int32{}}
+	open := make([]bool, nparts)
+	wind := make([]int, nparts)
+	for _, r := range runs {
+		run := hits[r[0]:r[1]]
+		for _, h := range run {
+			wind[h.part] += h.dir
+		}
+		for _, h := range run {
+			f.closed[h.part] = true
+			if wind[h.part] != 0 {
+				open[h.part] = true
+			}
+		}
+		for _, h := range run {
+			wind[h.part] = 0
+		}
+	}
+	for p := range f.closed {
+		f.closed[p] = f.closed[p] && !open[p]
+	}
+
+	total := g.w * g.h * g.n
+	f.solid, f.owner = make([]bool, total), make([]int32, total)
+	for v := range f.owner {
+		f.owner[v] = -1
+	}
 	layerOf := func(y float64) int {
 		return min(g.n-1, max(0, int(math.Floor((y-g.origin[1])/g.lh))))
 	}
 	eps := g.lh * 1e-7
-	for s := 0; s < len(hits); {
-		e := s
-		sum := 0
-		for e < len(hits) && hits[e].col == hits[s].col {
-			sum += hits[e].dir
-			e++
-		}
-		col := hits[s].col
+	var closedIn []int32
+	for _, r := range runs {
+		run := hits[r[0]:r[1]]
+		col := run[0].col
 		i, k := col%g.w, col/g.w
-		run := hits[s:e]
+		sum := 0
+		closedIn = closedIn[:0]
 		for _, h := range run {
+			sum += h.dir
 			// The cell on the model's side of the face.
-			solid[g.index(i, layerOf(h.y+float64(h.dir)*eps), k)] = true
-		}
-		if sum == 0 {
-			wind, next := 0, 0
-			for j := range g.n {
-				yc := g.origin[1] + (float64(j)+0.5)*g.lh
-				for next < len(run) && run[next].y < yc {
-					wind += run[next].dir
-					next++
-				}
-				if wind != 0 {
-					solid[g.index(i, j, k)] = true
-				}
+			v := g.index(i, layerOf(h.y+float64(h.dir)*eps), k)
+			f.solid[v] = true
+			if _, ok := f.crossed[v]; !ok {
+				f.crossed[v] = h.part
+			}
+			if f.closed[h.part] && !slices.Contains(closedIn, h.part) {
+				closedIn = append(closedIn, h.part)
 			}
 		}
-		s = e
+		slices.Sort(closedIn)
+		if sum != 0 && len(closedIn) == 0 {
+			continue
+		}
+		all, next := 0, 0
+		for j := range g.n {
+			yc := g.origin[1] + (float64(j)+0.5)*g.lh
+			for next < len(run) && run[next].y < yc {
+				all += run[next].dir
+				wind[run[next].part] += run[next].dir
+				next++
+			}
+			v := g.index(i, j, k)
+			n := 0
+			for _, p := range closedIn {
+				if wind[p] != 0 {
+					n++
+					f.owner[v] = p
+				}
+			}
+			if n > 0 || (sum == 0 && all != 0) {
+				f.solid[v] = true
+			}
+			if n > 1 {
+				a := ambCell{v: v}
+				for _, p := range closedIn {
+					if wind[p] != 0 {
+						a.parts = append(a.parts, p)
+					}
+				}
+				f.owner[v] = ownerAmbiguous
+				f.amb = append(f.amb, a)
+			}
+		}
+		for _, h := range run {
+			wind[h.part] = 0
+		}
 	}
-	return solid
+	return f
 }
 
 // triBins buckets triangles by the cells of a coarse lattice their bounds touch, for nearest-surface queries.
@@ -243,11 +334,11 @@ func (tb *triBins) bin(a int, v float64) int {
 	return min(tb.n[a]-1, max(0, int(math.Floor((v-tb.origin[a])/tb.size[a]))))
 }
 
-// nearest returns the triangle nearest p and the barycentric weights of its closest point; at equal distance (within tol) it prefers a triangle p lies behind.
-func (tb *triBins) nearest(p [3]float64, tris []triangle, tol float64) (int, [3]float64) {
+// nearest returns the triangle nearest p among those whose part accept takes (all when nil), and the barycentric weights of its closest point, or -1 when it takes none; at equal distance (within tol) it prefers a triangle of part prefer, then one p lies behind.
+func (tb *triBins) nearest(p [3]float64, tris []triangle, tol float64, accept func(int32) bool, prefer int32) (int, [3]float64) {
 	tb.query++
 	c := [3]int{tb.bin(0, p[0]), tb.bin(1, p[1]), tb.bin(2, p[2])}
-	best, bestD, bestIn := -1, math.Inf(1), false
+	best, bestD, bestRank := -1, math.Inf(1), 0
 	var bestW [3]float64
 	minSize := min(tb.size[0], tb.size[1], tb.size[2])
 	maxR := max(tb.n[0], tb.n[1], tb.n[2])
@@ -267,11 +358,20 @@ func (tb *triBins) nearest(p [3]float64, tris []triangle, tol float64) (int, [3]
 						}
 						tb.stamp[ti] = tb.query
 						t := &tris[ti]
+						if accept != nil && !accept(t.part) {
+							continue
+						}
 						q, w := closestOnTriangle(p, t.v[0], t.v[1], t.v[2])
 						d := math.Sqrt(dist2(p, q))
-						in := behind(p, q, t)
-						if d < bestD-tol || (d <= bestD+tol && in && !bestIn) {
-							best, bestD, bestIn, bestW = int(ti), d, in, w
+						rank := 0
+						if t.part == prefer {
+							rank = 2
+						}
+						if behind(p, q, t) {
+							rank++
+						}
+						if d < bestD-tol || (d <= bestD+tol && rank > bestRank) {
+							best, bestD, bestRank, bestW = int(ti), d, rank, w
 						}
 					}
 				}
@@ -387,7 +487,8 @@ func linearToSRGB8(c float64) uint8 {
 }
 
 // colorCells colours the solid cells: see FromBuilt.
-func colorCells(g *grid, tris []triangle, solid []bool) []color.NRGBA {
+func colorCells(g *grid, tris []triangle, f *fill) []color.NRGBA {
+	solid, owner := f.solid, f.owner
 	total := len(solid)
 	colors := make([]color.NRGBA, total)
 	seed := make([]int32, total)
@@ -395,11 +496,21 @@ func colorCells(g *grid, tris []triangle, solid []bool) []color.NRGBA {
 	for v := range seed {
 		seed[v], dist[v] = -1, math.Inf(1)
 	}
-	isSolid := func(i, j, k int) bool {
-		return i >= 0 && j >= 0 && k >= 0 && i < g.w && j < g.n && k < g.h && solid[g.index(i, j, k)]
-	}
 	tb := newTriBins(g, tris)
 	tol := 1e-6 * min(g.px, g.lh)
+	// A cell inside several closed parts belongs to the one whose surface is nearest.
+	for _, a := range f.amb {
+		ti, _ := tb.nearest(g.center(a.v), tris, tol, func(p int32) bool { return slices.Contains(a.parts, p) }, -1)
+		owner[a.v] = tris[ti].part
+	}
+	// A cell is a seed where it meets empty space or a cell of another owner.
+	open := func(v, i, j, k int) bool {
+		if i < 0 || j < 0 || k < 0 || i >= g.w || j >= g.n || k >= g.h {
+			return true
+		}
+		n := g.index(i, j, k)
+		return !solid[n] || owner[n] != owner[v]
+	}
 	q := &cellHeap{}
 	for j := range g.n {
 		for k := range g.h {
@@ -408,17 +519,25 @@ func colorCells(g *grid, tris []triangle, solid []bool) []color.NRGBA {
 				if !solid[v] {
 					continue
 				}
-				if isSolid(i-1, j, k) && isSolid(i+1, j, k) && isSolid(i, j-1, k) && isSolid(i, j+1, k) && isSolid(i, j, k-1) && isSolid(i, j, k+1) {
+				if !open(v, i-1, j, k) && !open(v, i+1, j, k) && !open(v, i, j-1, k) && !open(v, i, j+1, k) && !open(v, i, j, k-1) && !open(v, i, j, k+1) {
 					continue
 				}
-				ti, w := tb.nearest(g.center(v), tris, tol)
+				own := owner[v]
+				var accept func(int32) bool
+				prefer := own
+				if own >= 0 {
+					accept = func(p int32) bool { return p == own || !f.closed[p] }
+				} else if p, ok := f.crossed[v]; ok {
+					prefer = p
+				}
+				ti, w := tb.nearest(g.center(v), tris, tol, accept, prefer)
 				colors[v] = surfaceColor(&tris[ti], w)
 				seed[v], dist[v] = int32(v), 0
 				heap.Push(q, cellItem{0, int32(v)})
 			}
 		}
 	}
-	// Grow the boundary cells' colours inward, each cell taking the boundary cell nearest it among its neighbours' (Dijkstra over the 26-neighbourhood).
+	// Grow the seeds' colours inward through cells of the same owner, each cell taking the seed nearest it among its neighbours' (Dijkstra over the 26-neighbourhood).
 	for q.Len() > 0 {
 		it := heap.Pop(q).(cellItem)
 		v := int(it.v)
@@ -431,7 +550,7 @@ func colorCells(g *grid, tris []triangle, solid []bool) []color.NRGBA {
 		for dj := -1; dj <= 1; dj++ {
 			for dk := -1; dk <= 1; dk++ {
 				for di := -1; di <= 1; di++ {
-					if (di == 0 && dj == 0 && dk == 0) || !isSolid(i+di, j+dj, k+dk) {
+					if (di == 0 && dj == 0 && dk == 0) || open(v, i+di, j+dj, k+dk) {
 						continue
 					}
 					n := g.index(i+di, j+dj, k+dk)

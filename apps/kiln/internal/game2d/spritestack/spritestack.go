@@ -23,7 +23,7 @@ const (
 	MaxVoxels = 1 << 24
 )
 
-// Options sets a mesh's slicing resolution; a .vox file always slices one voxel to one pixel and one voxel layer to one image layer.
+// Options sets a mesh's slicing resolution and the drawables it slices; a .vox file slices voxel by voxel at FromVox's scale.
 type Options struct {
 	// PPM is pixels per metre; when 0, Width sets the scale.
 	PPM float64
@@ -33,6 +33,8 @@ type Options struct {
 	Layers int
 	// LayerHeight is the height of a layer in metres.
 	LayerHeight float64
+	// Select, when set, slices only the drawables it accepts.
+	Select func(*scenemodel.Drawable) bool
 }
 
 // Stack is a model's layers, bottom first, each a top-down cross-section: image x runs along +X and image y along +Z, the model's front at the bottom of the image.
@@ -55,22 +57,31 @@ func (e *UsageError) Error() string { return e.Msg }
 
 func usagef(format string, a ...any) error { return &UsageError{Msg: fmt.Sprintf(format, a...)} }
 
-// FromVox slices a MagicaVoxel .vox file: each voxel layer, bottom first, becomes one layer with every voxel one pixel in its palette colour.
-func FromVox(data []byte) (*Stack, error) {
+// FromVox slices a MagicaVoxel .vox file: each voxel layer, bottom first, becomes one layer with every voxel one pixel in its palette colour. With up above 1 every voxel becomes up×up×up voxels; with down above 1 every down×down×down block becomes one voxel, the one nearest the block's centre (the upper middle voxel for an even size), so every pixel keeps an exact palette colour. At most one of up and down may exceed 1.
+func FromVox(data []byte, up, down int) (*Stack, error) {
+	if up < 1 || down < 1 || (up > 1 && down > 1) {
+		return nil, usagef("the .vox scale must be a whole number or one over a whole number, got %d/%d", up, down)
+	}
 	g, err := sceneboids.ReadVoxGrid(data)
 	if err != nil {
 		return nil, err
 	}
-	w, h, n := g.Size[0], g.Size[2], g.Size[1]
-	if w > MaxSide || h > MaxSide || n > MaxLayers {
-		return nil, fmt.Errorf("spritestack: the .vox file's voxels span %dx%dx%d, beyond %d pixels a side or %d layers", w, n, h, MaxSide, MaxLayers)
+	// Source voxel s of output voxel o along an axis.
+	src := func(o, size int) int { return min(size-1, (o*down+down/2)/up) }
+	scaled := func(size int) int { return (size*up + down - 1) / down }
+	w, h, n := scaled(g.Size[0]), scaled(g.Size[2]), scaled(g.Size[1])
+	if w > MaxSide || h > MaxSide || n > MaxLayers || w*h*n > MaxVoxels {
+		return nil, usagef("the .vox file's voxels scale to %dx%dx%d, beyond %d pixels a side, %d layers or %d voxels", w, n, h, MaxSide, MaxLayers, MaxVoxels)
 	}
-	st := &Stack{W: w, H: h, PPM: 1 / sceneboids.DefaultVoxelSize, SliceHeight: sceneboids.DefaultVoxelSize, Source: "vox"}
+	scale := float64(up) / float64(down)
+	st := &Stack{W: w, H: h, PPM: scale / sceneboids.DefaultVoxelSize, SliceHeight: sceneboids.DefaultVoxelSize / scale, Source: "vox"}
 	for y := range n {
 		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		sy := src(y, g.Size[1])
 		for z := range h {
+			sz := src(z, g.Size[2])
 			for x := range w {
-				idx := g.At(x, y, z)
+				idx := g.At(src(x, g.Size[0]), sy, sz)
 				if idx == 0 {
 					continue
 				}
@@ -100,12 +111,14 @@ func (g *grid) center(v int) [3]float64 {
 	return [3]float64{g.origin[0] + (float64(i)+0.5)*g.px, g.origin[1] + (float64(j)+0.5)*g.lh, g.origin[2] + (float64(k)+0.5)*g.px}
 }
 
-// FromBuilt slices every visible triangle of b. A column whose crossings close (as many faces entering the model as leaving it) is solid between them, so a closed mesh fills; every crossing also fills the cell on the model's side of its face, so open surfaces and shells thinner than a layer still show. Each solid cell next to empty space takes the colour of the nearest surface point, preferring at equal distance a face it lies behind, and cells inside take the colour of the nearest of those.
+// FromBuilt slices every visible triangle of b that opts.Select accepts. A part (one material primitive of a drawable) whose crossings close in every column is closed, and solid between them; a column whose crossings close across every part is solid between them too, so open parts that together close a mesh fill; every crossing also fills the cell on the model's side of its face, so open surfaces and shells thinner than a layer still show.
+//
+// A cell whose centre lies inside closed parts belongs to the one among them whose surface is nearest, and takes its colour from that part's surface or an open part's, never another closed part's, so where parts meet or overlap no pixel takes the colour of a part it is not inside. Each solid cell next to empty space or a cell of another part takes the colour of the nearest such surface point, preferring at equal distance its own part and then a face it lies behind, and cells inside take the colour of the nearest of those of their own part.
 func FromBuilt(b *scenemodel.Built, opts Options) (*Stack, error) {
 	if b == nil {
 		return nil, errors.New("spritestack: no built geometry")
 	}
-	tris, lo, hi := extractTriangles(b)
+	tris, parts, lo, hi := extractTriangles(b, opts.Select)
 	if len(tris) == 0 {
 		return nil, errors.New("spritestack: the model has no visible triangles")
 	}
@@ -113,8 +126,9 @@ func FromBuilt(b *scenemodel.Built, opts Options) (*Stack, error) {
 	if err != nil {
 		return nil, err
 	}
-	solid := fillColumns(g, tris)
-	colors := colorCells(g, tris, solid)
+	f := fillColumns(g, tris, parts)
+	colors := colorCells(g, tris, f)
+	solid := f.solid
 	st := &Stack{W: g.w, H: g.h, PPM: 1 / g.px, SliceHeight: g.lh, Source: "mesh"}
 	for j := range g.n {
 		img := image.NewNRGBA(image.Rect(0, 0, g.w, g.h))
