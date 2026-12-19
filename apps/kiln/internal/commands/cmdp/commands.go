@@ -20,6 +20,7 @@ var Commands = []*clikit.Command{
 	PowerplantCommand,
 	PrintshopCommand,
 	PrisonCommand,
+	PromptsCommand,
 	PropCommand,
 	PyramidCommand,
 }

@@ -175,6 +175,7 @@ var (
 	powerplantCommand   = cliassemble2.FromKit(cmdp.PowerplantCommand)
 	PrintshopCommand    = cliassemble2.FromKit(cmdp.PrintshopCommand)
 	prisonCommand       = cliassemble2.FromKit(cmdp.PrisonCommand)
+	PromptsCommand      = cliassemble2.FromKit(cmdp.PromptsCommand)
 	PropCommand         = cliassemble2.FromKit(cmdp.PropCommand)
 	pyramidCommand      = cliassemble2.FromKit(cmdp.PyramidCommand)
 	QuarryCommand       = cliassemble2.FromKit(cmdq.QuarryCommand)
