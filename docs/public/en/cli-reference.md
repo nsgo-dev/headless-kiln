@@ -3305,6 +3305,20 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | viewport WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
 
+## kiln gltfcheck
+
+Validate glTF 2.0 files strictly against the specification and the ratified extensions Kiln writes, reporting the Khronos glTF-Validator's issue codes and report shape; exit 1 on any error.
+
+```sh
+kiln gltfcheck [flags] <file.glb | file.gltf>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ignore codes` |  | comma-separated issue codes to leave out of the report and the exit status |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-severity severity` | `hint` | report issues up to this severity: error, warning, info or hint |
+
 ## kiln assetgraph
 
 Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT.
