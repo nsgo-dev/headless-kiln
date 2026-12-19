@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshmausoleumCommand = &clikit.Command{
 
 type mmslResult struct {
 	clikit.Result
-	author.MeshMausoleumReport
+	authormeshobservatory.MeshMausoleumReport
 }
 
 func mmslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMausoleumOptions()
+	defaults := authormeshobservatory.DefaultMeshMausoleumOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +97,7 @@ func mmslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshMausoleumOptions{
+		opts := authormeshobservatory.MeshMausoleumOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -114,7 +114,7 @@ func mmslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshMausoleumGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMausoleumGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

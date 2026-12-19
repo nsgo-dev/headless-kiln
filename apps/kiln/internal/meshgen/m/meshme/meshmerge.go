@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshmergeCommand = &clikit.Command{
 
 type mmrgModResult struct {
 	clikit.Result
-	author.MeshMergeModReport
+	authormeshobservatory.MeshMergeModReport
 }
 
 func mmrgModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMergeModOptions()
+	defaults := authormeshobservatory.DefaultMeshMergeModOptions()
 	var (
 		outPath          string
 		batchByMaterial  bool
@@ -54,7 +54,7 @@ func mmrgModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-spacing must be finite and >= 0, got %v", spacing)
 		}
 
-		opts := author.MeshMergeModOptions{
+		opts := authormeshobservatory.MeshMergeModOptions{
 			BatchByMaterial:     batchByMaterial,
 			Recenter:            recenter,
 			DeduplicateVertices: dedupVerts,
@@ -63,7 +63,7 @@ func mmrgModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Spacing:             spacing,
 		}
 
-		rep, err := author.MergeMeshesGLB(args, outPath, opts)
+		rep, err := authormeshobservatory.MergeMeshesGLB(args, outPath, opts)
 		if err != nil {
 			return err
 		}

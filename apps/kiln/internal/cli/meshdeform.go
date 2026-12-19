@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -32,11 +32,11 @@ type meshdeformResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.MeshDeformReport
+	authormeshchair.MeshDeformReport
 }
 
 func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDeformOptions()
+	defaults := authormeshchair.DefaultMeshDeformOptions()
 	var (
 		out      string
 		cagePath string
@@ -53,7 +53,7 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&defPath, "deformed", "", "deformed cage `file`: the -cage mesh with its vertices moved, same parts, vertex counts and triangles")
 	fs.BoolVar(&animate, "anim", false, "bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed")
 	fs.StringVar(&clip, "clip", "", "cage clip `name` to bake with -anim (default the first)")
-	fs.IntVar(&fps, "fps", author.MeshDeformDefaultFPS, "sample `rate` of the -anim bake in frames per second (1-240)")
+	fs.IntVar(&fps, "fps", authormeshchair.MeshDeformDefaultFPS, "sample `rate` of the -anim bake in frames per second (1-240)")
 	fs.StringVar(&opts.Bind, "bind", defaults.Bind, "binding `method`: mvc (mean value coordinates)")
 	fs.Float64Var(&opts.Strength, "strength", defaults.Strength, "blend `factor` in [0, 1] between the input and the full deformation")
 	fs.StringVar(&opts.VGroup, "vgroup", "", "limit the deformation by a per-vertex weight `channel`: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
@@ -70,20 +70,20 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		if animate == (defPath != "") {
 			return usagef("meshdeform needs exactly one of -deformed <file> and -anim")
 		}
-		if !animate && (clip != "" || fps != author.MeshDeformDefaultFPS) {
+		if !animate && (clip != "" || fps != authormeshchair.MeshDeformDefaultFPS) {
 			return usagef("-clip and -fps apply only with -anim")
 		}
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be in [1, 240], got %d", fps)
 		}
 		var err error
-		if opts.Bind, err = author.ParseMeshDeformBind(opts.Bind); err != nil {
+		if opts.Bind, err = authormeshchair.ParseMeshDeformBind(opts.Bind); err != nil {
 			return usagef("-bind: %v", err)
 		}
 		if math.IsNaN(opts.Strength) || opts.Strength < 0 || opts.Strength > 1 {
 			return usagef("-strength must be in [0, 1], got %v", opts.Strength)
 		}
-		if err := author.ParseMeshDeformVGroup(opts.VGroup); err != nil {
+		if err := authormeshchair.ParseMeshDeformVGroup(opts.VGroup); err != nil {
 			return usagef("-vgroup: %v", err)
 		}
 
@@ -125,9 +125,9 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		var cage *author.MeshDeformCage
+		var cage *authormeshchair.MeshDeformCage
 		if animate {
-			if cage, err = author.NewMeshDeformCageClip(cageSc.Built, clip, fps); err != nil {
+			if cage, err = authormeshchair.NewMeshDeformCageClip(cageSc.Built, clip, fps); err != nil {
 				return usagef("%v", err)
 			}
 		} else {
@@ -138,7 +138,7 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			if cage, err = author.NewMeshDeformCage(cageSc.Built, defSc.Built); err != nil {
+			if cage, err = authormeshchair.NewMeshDeformCage(cageSc.Built, defSc.Built); err != nil {
 				return usagef("%v", err)
 			}
 		}
@@ -150,7 +150,7 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		rep, err := author.MeshDeformBuilt(sc.Built, cage, opts)
+		rep, err := authormeshchair.MeshDeformBuilt(sc.Built, cage, opts)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -168,13 +168,13 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			if outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
 				return err
 			}
-			if outBytes, err = author.MeshDeformClipGLB(outBytes, cage); err != nil {
+			if outBytes, err = authormeshchair.MeshDeformClipGLB(outBytes, cage); err != nil {
 				return err
 			}
 		default:
 			// The baked clip leads, so that a .usda or .usdz, which writes one clip, writes it.
 			var anims []scenemodel.GLBAnimation
-			if bake, ok, err := author.MeshDeformClip(sc.Built, cage); err != nil {
+			if bake, ok, err := authormeshchair.MeshDeformClip(sc.Built, cage); err != nil {
 				return err
 			} else if ok {
 				anims = append(anims, bake)

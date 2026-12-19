@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,7 +28,7 @@ type meshcleanResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	author.MeshCleanReport
+	authornormal.MeshCleanReport
 }
 
 func defineMeshClean(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,12 +48,12 @@ func defineMeshClean(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON               bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-cleaned.glb)")
-	fs.Float64Var(&weld, "weld", author.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
-	fs.Float64Var(&uvEps, "uv-eps", author.DefaultMeshCleanUVEps, "UV seam threshold for -weld")
-	fs.Float64Var(&normalAngle, "normal-angle", author.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld")
+	fs.Float64Var(&weld, "weld", authornormal.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
+	fs.Float64Var(&uvEps, "uv-eps", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld")
+	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld")
 	fs.BoolVar(&ignoreSeams, "ignore-seams", false, "weld vertices within -weld distance even across hard edges and UV seams")
 	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove repeated-index, near-zero-area, and exact duplicate triangles")
-	fs.Float64Var(&minArea, "min-area", author.DefaultMeshCleanMinArea, "minimum triangle area in `m^2` kept by -remove-degenerate")
+	fs.Float64Var(&minArea, "min-area", authornormal.DefaultMeshCleanMinArea, "minimum triangle area in `m^2` kept by -remove-degenerate")
 	fs.BoolVar(&removeLoose, "remove-loose", true, "remove unreferenced loose vertices and compact vertex buffers")
 	fs.BoolVar(&fixWinding, "fix-winding", true, "flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute unit vertex normals and glTF tangents on all primitives")
@@ -110,7 +110,7 @@ func defineMeshClean(a *app, fs *flag.FlagSet) func(args []string) error {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 
-		opts := author.MeshCleanOptions{
+		opts := authornormal.MeshCleanOptions{
 			Weld:                 weld,
 			UVEps:                uvEps,
 			NormalAngleDeg:       normalAngle,
@@ -124,7 +124,7 @@ func defineMeshClean(a *app, fs *flag.FlagSet) func(args []string) error {
 			DropEmpty:            dropEmpty,
 		}
 
-		rep, err := author.CleanBuiltMesh(sc.Built, opts)
+		rep, err := authornormal.CleanBuiltMesh(sc.Built, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshhangarCommand = &clikit.Command{
 
 type mhngResult struct {
 	clikit.Result
-	author.MeshHangarReport
+	authormeshhydrant.MeshHangarReport
 }
 
 func mhngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHangarOptions()
+	defaults := authormeshhydrant.DefaultMeshHangarOptions()
 	var (
 		outPath    string
 		preset     string
@@ -92,7 +92,7 @@ func mhngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshHangarOptions{
+		opts := authormeshhydrant.MeshHangarOptions{
 			Preset:     preset,
 			Length:     length,
 			Width:      width,
@@ -108,7 +108,7 @@ func mhngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor: lightColor,
 		}
 
-		rep, err := author.WriteMeshHangarGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHangarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -22,20 +22,20 @@ var WorksiteCommand = &clikit.Command{
 
 type wrksResult struct {
 	clikit.Result
-	Kind        author.WorksiteKind `json:"kind"`
-	Width       float64             `json:"width"`
-	Depth       float64             `json:"depth"`
-	Height      float64             `json:"height"`
-	Seed        int64               `json:"seed"`
-	File        string              `json:"file"`
-	Bytes       int                 `json:"bytes"`
-	Meshes      int                 `json:"meshes"`
-	Materials   []string            `json:"materials"`
-	Vertices    int                 `json:"vertices"`
-	Triangles   int                 `json:"triangles"`
-	Bounds      scene.Box           `json:"bounds"`
-	HasUVs      bool                `json:"hasUVs"`
-	HasTangents bool                `json:"hasTangents"`
+	Kind        authormeshdecimate.WorksiteKind `json:"kind"`
+	Width       float64                         `json:"width"`
+	Depth       float64                         `json:"depth"`
+	Height      float64                         `json:"height"`
+	Seed        int64                           `json:"seed"`
+	File        string                          `json:"file"`
+	Bytes       int                             `json:"bytes"`
+	Meshes      int                             `json:"meshes"`
+	Materials   []string                        `json:"materials"`
+	Vertices    int                             `json:"vertices"`
+	Triangles   int                             `json:"triangles"`
+	Bounds      scene.Box                       `json:"bounds"`
+	HasUVs      bool                            `json:"hasUVs"`
+	HasTangents bool                            `json:"hasTangents"`
 }
 
 func wrksDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -49,12 +49,12 @@ func wrksDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(author.DefaultWorksiteKind),
-		fmt.Sprintf("construction worksite prop `kind`: %s", strings.Join(author.WorksiteKindNames(), ", ")))
+	fs.StringVar(&kind, "kind", string(authormeshdecimate.DefaultWorksiteKind),
+		fmt.Sprintf("construction worksite prop `kind`: %s", strings.Join(authormeshdecimate.WorksiteKindNames(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
-	fs.Int64Var(&seed, "seed", author.DefaultWorksiteSeed,
+	fs.Int64Var(&seed, "seed", authormeshdecimate.DefaultWorksiteSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -95,15 +95,15 @@ func wrksDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := author.WorksiteOptions{
-			Kind:   author.WorksiteKind(kind),
+		opts := authormeshdecimate.WorksiteOptions{
+			Kind:   authormeshdecimate.WorksiteKind(kind),
 			Width:  width,
 			Depth:  depth,
 			Height: height,
 			Seed:   seed,
 		}
 
-		report, nBytes, err := author.WriteWorksiteGLB(out, opts)
+		report, nBytes, err := authormeshdecimate.WriteWorksiteGLB(out, opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}

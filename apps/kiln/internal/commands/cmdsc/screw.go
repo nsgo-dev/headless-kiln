@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -26,7 +27,7 @@ type screwResult struct {
 	clikit.Result
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	author.ScrewReport
+	authorcrowd.ScrewReport
 }
 
 func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -48,25 +49,25 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&preset, "preset", author.DefaultScrewPreset,
-		fmt.Sprintf("built-in lathe/helical profile `preset` (ignored when -profile is set): %s", strings.Join(author.ScrewPresets(), ", ")))
+	fs.StringVar(&preset, "preset", authorcrowd.DefaultScrewPreset,
+		fmt.Sprintf("built-in lathe/helical profile `preset` (ignored when -profile is set): %s", strings.Join(authorcrowd.ScrewPresets(), ", ")))
 	fs.StringVar(&profile, "profile", "",
 		"custom semicolon-separated 2D `r,y` profile points in metres (e.g. \"0.5,0;0.3,0.5;0.4,1.0\")")
-	fs.IntVar(&steps, "steps", author.DefaultScrewSteps,
-		fmt.Sprintf("angular segments `N` per turn (clamped %d-%d)", author.MinScrewSteps, author.MaxScrewSteps))
-	fs.Float64Var(&angleDeg, "angle", author.DefaultScrewAngleDeg,
+	fs.IntVar(&steps, "steps", authorcrowd.DefaultScrewSteps,
+		fmt.Sprintf("angular segments `N` per turn (clamped %d-%d)", authorcrowd.MinScrewSteps, authorcrowd.MaxScrewSteps))
+	fs.Float64Var(&angleDeg, "angle", authorcrowd.DefaultScrewAngleDeg,
 		"sweep angle per iteration in `degrees` (> 0; supports partial arcs like 180 or 270)")
-	fs.Float64Var(&screwPitch, "screw", author.DefaultScrewPitch,
-		fmt.Sprintf("axial translation per turn in `metres` for helical coils/threads (defaults to %.2f for spring-coil)", author.DefaultSpringCoilPitch))
-	fs.IntVar(&iterations, "iterations", author.DefaultScrewIterations,
-		fmt.Sprintf("number of revolution `turns` (clamped %d-%d; defaults to %d for spring-coil)", author.MinScrewIterations, author.MaxScrewIterations, author.DefaultSpringCoilIterations))
-	fs.StringVar(&axis, "axis", author.DefaultScrewAxis,
+	fs.Float64Var(&screwPitch, "screw", authorcrowd.DefaultScrewPitch,
+		fmt.Sprintf("axial translation per turn in `metres` for helical coils/threads (defaults to %.2f for spring-coil)", authorcrowd.DefaultSpringCoilPitch))
+	fs.IntVar(&iterations, "iterations", authorcrowd.DefaultScrewIterations,
+		fmt.Sprintf("number of revolution `turns` (clamped %d-%d; defaults to %d for spring-coil)", authorcrowd.MinScrewIterations, authorcrowd.MaxScrewIterations, authorcrowd.DefaultSpringCoilIterations))
+	fs.StringVar(&axis, "axis", authorcrowd.DefaultScrewAxis,
 		"revolution `axis`: y, x, or z")
 	fs.BoolVar(&capEnds, "cap-ends", true,
 		"cap open top/bottom rings at r > 0 and partial-angle or helical end faces")
 	fs.BoolVar(&smoothNormals, "smooth-normals", true,
 		"smooth radial and profile normals with crease preservation at sharp profile corners")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultScrewHardAngleDeg,
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authorcrowd.DefaultScrewHardAngleDeg,
 		"profile corner crease angle threshold in `degrees` (0-180) when -smooth-normals is enabled")
 	fs.StringVar(&colorHex, "color", "",
 		"optional sRGB hex material tint `#RRGGBB` overriding the preset material colour")
@@ -111,7 +112,7 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-roughness must be in [0, 1], got %v", roughness)
 		}
 		if setFlags["color"] && colorHex != "" {
-			if _, err := author.ParseScrewColor(colorHex); err != nil {
+			if _, err := authorcrowd.ParseScrewColor(colorHex); err != nil {
 				return clikit.Usagef("-color %q must be a 6-digit hex colour (#RRGGBB)", colorHex)
 			}
 		}
@@ -120,7 +121,7 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !setFlags["iterations"] {
 			iterVal = 0
 		}
-		opts := author.ScrewOptions{
+		opts := authorcrowd.ScrewOptions{
 			Preset:           preset,
 			Profile:          profile,
 			Steps:            steps,
@@ -143,7 +144,7 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RoughnessSet:     setFlags["roughness"],
 		}
 
-		built, rep, err := author.GenerateScrew(opts)
+		built, rep, err := authorcrowd.GenerateScrew(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}

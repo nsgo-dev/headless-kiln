@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshmirrorCommand = &command{
@@ -18,7 +17,7 @@ var meshmirrorCommand = &command{
 
 type mmirModResult struct {
 	result
-	author.MeshMirrorReport
+	authormeshchair.MeshMirrorReport
 }
 
 func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -35,10 +34,10 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON           bool
 	)
 
-	fs.StringVar(&axes, "axes", author.DefaultMeshMirrorAxes, "mirror `axes`: combination of x, y, z (e.g. x, xz, xyz)")
+	fs.StringVar(&axes, "axes", authormeshchair.DefaultMeshMirrorAxes, "mirror `axes`: combination of x, y, z (e.g. x, xz, xyz)")
 	fs.Float64Var(&plane, "plane", 0.0, "mirror plane `offset` along the mirrored axis in metres")
 	fs.BoolVar(&clip, "clip", false, "snap vertices within -merge-threshold of the mirror plane onto the exact plane")
-	fs.Float64Var(&mergeThreshold, "merge-threshold", author.DefaultMeshMirrorMergeThreshold, "center-plane snap/clip `distance` in metres (>= 0)")
+	fs.Float64Var(&mergeThreshold, "merge-threshold", authormeshchair.DefaultMeshMirrorMergeThreshold, "center-plane snap/clip `distance` in metres (>= 0)")
 	fs.BoolVar(&flipU, "flip-u", false, "mirror TEXCOORD_0.u -> 1 - u on mirrored copies")
 	fs.BoolVar(&flipV, "flip-v", false, "mirror TEXCOORD_0.v -> 1 - v on mirrored copies")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recompute smooth normals across the center seam after mirroring")
@@ -54,7 +53,7 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return usagef("meshmirror needs -o <output.glb>")
 		}
-		parsedAxes, err := author.ParseMeshMirrorAxes(axes)
+		parsedAxes, err := authormeshchair.ParseMeshMirrorAxes(axes)
 		if err != nil {
 			return usagef("-axes: %v", err)
 		}
@@ -65,7 +64,7 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-merge-threshold must be >= 0 and finite, got %v", mergeThreshold)
 		}
 
-		opts := author.DefaultMeshMirrorOptions()
+		opts := authormeshchair.DefaultMeshMirrorOptions()
 		opts.Axes = parsedAxes
 		opts.Plane = plane
 		opts.Clip = clip
@@ -76,7 +75,7 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.RecomputeNormals = recomputeNormals
 		opts.Bones, _ = mirrorBonesMode(fs, groups)
 
-		rep, err := author.MirrorMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchair.MirrorMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

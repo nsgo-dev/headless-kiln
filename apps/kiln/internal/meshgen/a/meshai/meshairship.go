@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -23,11 +23,11 @@ var MeshairshipCommand = &clikit.Command{
 
 type mashResult struct {
 	clikit.Result
-	author.MeshAirshipReport
+	authormeshbathtub.MeshAirshipReport
 }
 
 func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	defaults := author.DefaultMeshAirshipOptions()
+	defaults := authormeshbathtub.DefaultMeshAirshipOptions()
 	var (
 		styleStr     string
 		length       float64
@@ -41,7 +41,7 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&styleStr, "style", string(defaults.Style),
-		fmt.Sprintf("airship `style`: %s", strings.Join(author.AirshipStyleNames(), ", ")))
+		fmt.Sprintf("airship `style`: %s", strings.Join(authormeshbathtub.AirshipStyleNames(), ", ")))
 	fs.Float64Var(&length, "length", defaults.Length, "overall ship length in `metres` (or total height, default 12.0, for balloon)")
 	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier)")
 	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "envelope or primary hull sRGB `#RRGGBB` colour")
@@ -63,7 +63,7 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
-		style, err := author.ParseAirshipStyle(styleStr)
+		style, err := authormeshbathtub.ParseAirshipStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
@@ -80,18 +80,18 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		effLength := length
 		if !lengthSet {
-			effLength = author.DefaultAirshipLengthForStyle(style)
+			effLength = authormeshbathtub.DefaultAirshipLengthForStyle(style)
 		}
-		if math.IsNaN(effLength) || math.IsInf(effLength, 0) || effLength < author.MinAirshipLength || effLength > author.MaxAirshipLength {
-			return clikit.Usagef("-length must be in [%.1f, %.1f], got %v", author.MinAirshipLength, author.MaxAirshipLength, effLength)
+		if math.IsNaN(effLength) || math.IsInf(effLength, 0) || effLength < authormeshbathtub.MinAirshipLength || effLength > authormeshbathtub.MaxAirshipLength {
+			return clikit.Usagef("-length must be in [%.1f, %.1f], got %v", authormeshbathtub.MinAirshipLength, authormeshbathtub.MaxAirshipLength, effLength)
 		}
 
 		effGlow := glow
 		if !glowSet {
-			effGlow = author.DefaultAirshipGlowForStyle(style)
+			effGlow = authormeshbathtub.DefaultAirshipGlowForStyle(style)
 		}
 
-		opts := author.MeshAirshipOptions{
+		opts := authormeshbathtub.MeshAirshipOptions{
 			Style:        style,
 			Length:       effLength,
 			Glow:         effGlow,
@@ -101,7 +101,7 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:         seed,
 		}
 
-		report, err := author.WriteMeshAirshipGLB(outPath, opts)
+		report, err := authormeshbathtub.WriteMeshAirshipGLB(outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "must be #RRGGBB") || strings.Contains(err.Error(), "invalid hex") {
 				return clikit.Usagef("%v", err)

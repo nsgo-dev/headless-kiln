@@ -3,12 +3,11 @@ package cmdw
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestWorksiteCLIJSON(t *testing.T) {
@@ -30,7 +29,7 @@ func TestWorksiteCLIJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "worksite" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected wrksResult: %+v", doc)
 	}
-	if doc.Kind != author.WorksiteCraneBase || doc.Seed != 19 {
+	if doc.Kind != authormeshdecimate.WorksiteCraneBase || doc.Seed != 19 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if doc.Triangles <= 0 || len(doc.Materials) < 3 || !doc.HasUVs || !doc.HasTangents {
@@ -48,7 +47,7 @@ func TestWorksiteCLIJSON(t *testing.T) {
 
 func TestWorksiteCLIAllKinds(t *testing.T) {
 	dir := t.TempDir()
-	for _, kind := range author.WorksiteKinds() {
+	for _, kind := range authormeshdecimate.WorksiteKinds() {
 		out := filepath.Join(dir, string(kind)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -85,7 +84,7 @@ func TestWorksiteCLIDimensions(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Kind != author.WorksiteScaffoldFrame || doc.Width != 6.0 || doc.Depth != 2.0 || doc.Height != 6.2 {
+	if doc.Kind != authormeshdecimate.WorksiteScaffoldFrame || doc.Width != 6.0 || doc.Depth != 2.0 || doc.Height != 6.2 {
 		t.Fatalf("unexpected overrides: %+v", doc)
 	}
 }

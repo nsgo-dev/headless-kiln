@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshscrewCommand = &clikit.Command{
 
 type mscrResult struct {
 	clikit.Result
-	author.MeshScrewReport
+	authormeshshrinkwrap.MeshScrewReport
 }
 
 func mscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshScrewOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshScrewOptions()
 	var (
 		preset     string
 		profile    string
@@ -42,7 +42,7 @@ func mscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("built-in lathe/helical profile `preset` (ignored when -profile is set): %s", strings.Join(author.MeshScrewPresets(), ", ")))
+		fmt.Sprintf("built-in lathe/helical profile `preset` (ignored when -profile is set): %s", strings.Join(authormeshshrinkwrap.MeshScrewPresets(), ", ")))
 	fs.StringVar(&profile, "profile", "",
 		"custom comma-separated 2D `r:y` profile points in meters (e.g. \"0.5:0,0.2:0.5,0.4:1.0\")")
 	fs.StringVar(&axisStr, "axis", defaults.Axis,
@@ -81,7 +81,7 @@ func mscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
-		axis, err := author.ParseMeshScrewAxis(axisStr)
+		axis, err := authormeshshrinkwrap.ParseMeshScrewAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
@@ -103,7 +103,7 @@ func mscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(roughness) || math.IsInf(roughness, 0) || roughness < 0 || roughness > 1 {
 			return clikit.Usagef("-roughness must be in [0, 1], got %v", roughness)
 		}
-		if _, err := author.ParseMeshScrewColor(colorHex); err != nil {
+		if _, err := authormeshshrinkwrap.ParseMeshScrewColor(colorHex); err != nil {
 			return clikit.Usagef("-color: %v", err)
 		}
 
@@ -120,7 +120,7 @@ func mscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			iterVal = iterations
 		}
 
-		opts := author.MeshScrewOptions{
+		opts := authormeshshrinkwrap.MeshScrewOptions{
 			Preset:        preset,
 			Profile:       profile,
 			Axis:          axis,
@@ -136,7 +136,7 @@ func mscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:     roughness,
 		}
 
-		rep, err := author.ScrewMeshGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.ScrewMeshGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

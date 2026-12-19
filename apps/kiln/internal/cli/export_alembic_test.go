@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/alembic"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -66,13 +66,13 @@ func abcFrames(t *testing.T, path string, world bool) (*alembic.ArchiveInfo, [][
 	return a, frames
 }
 
-func readPC2(t *testing.T, path string) *author.MeshCache {
+func readPC2(t *testing.T, path string) *authorbuild.MeshCache {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := author.ParseMeshCache(data, author.MeshCachePC2)
+	c, err := authorbuild.ParseMeshCache(data, authorbuild.MeshCachePC2)
 	if err != nil {
 		t.Fatal(err)
 	}

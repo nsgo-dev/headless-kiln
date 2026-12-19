@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgreenhouseCommand = &clikit.Command{
 
 type mgrhResult struct {
 	clikit.Result
-	author.MeshGreenhouseReport
+	authormeshhydrant.MeshGreenhouseReport
 }
 
 func mgrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGreenhouseOptions()
+	defaults := authormeshhydrant.DefaultMeshGreenhouseOptions()
 	var (
 		outPath    string
 		style      string
@@ -65,8 +65,8 @@ func mgrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 
-		opts := author.MeshGreenhouseOptions{
-			Style:      author.MeshGreenhouseStyle(strings.TrimSpace(style)),
+		opts := authormeshhydrant.MeshGreenhouseOptions{
+			Style:      authormeshhydrant.MeshGreenhouseStyle(strings.TrimSpace(style)),
 			Width:      width,
 			Depth:      depth,
 			Height:     height,
@@ -76,7 +76,7 @@ func mgrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlassColor: glassColor,
 		}
 
-		rep, err := author.WriteMeshGreenhouseGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshGreenhouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

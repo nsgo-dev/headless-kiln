@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshwaterwheelCommand = &clikit.Command{
 
 type mwwlResult struct {
 	clikit.Result
-	author.MeshWaterwheelReport
+	authormeshweld.MeshWaterwheelReport
 }
 
 func mwwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWaterwheelOptions()
+	defaults := authormeshweld.DefaultMeshWaterwheelOptions()
 	var (
 		outPath    string
 		style      string
@@ -78,7 +78,7 @@ func mwwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
 
-		opts := author.MeshWaterwheelOptions{
+		opts := authormeshweld.MeshWaterwheelOptions{
 			Style:      style,
 			Radius:     radius,
 			Width:      width,
@@ -90,7 +90,7 @@ func mwwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MetalColor: metalColor,
 		}
 
-		rep, err := author.WriteMeshWaterwheelGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshWaterwheelGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

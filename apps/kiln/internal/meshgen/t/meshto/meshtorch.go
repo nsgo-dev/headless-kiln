@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +18,11 @@ var MeshtorchCommand = &clikit.Command{
 
 type mtrcResult struct {
 	clikit.Result
-	author.MeshTorchReport
+	authormeshbook.MeshTorchReport
 }
 
 func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTorchOptions()
+	defaults := authormeshbook.DefaultMeshTorchOptions()
 	var (
 		style      string
 		length     float64
@@ -70,7 +71,7 @@ func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			resolvedBracket = s == "sconce" || s == "cage"
 		}
 
-		opts := author.MeshTorchOptions{
+		opts := authormeshbook.MeshTorchOptions{
 			Style:      style,
 			Length:     length,
 			Lit:        lit,
@@ -81,7 +82,7 @@ func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshTorchGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshTorchGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshtorch:") {
 				return clikit.Usagef("%v", err)

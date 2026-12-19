@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshgarbageCommand = &clikit.Command{
 
 type mgrbResult struct {
 	clikit.Result
-	author.MeshGarbageReport
+	authormeshglobe.MeshGarbageReport
 }
 
 func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGarbageOptions()
+	defaults := authormeshglobe.DefaultMeshGarbageOptions()
 	var (
 		outPath       string
 		preset        string
@@ -99,7 +100,7 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshGarbageOptions{
+		opts := authormeshglobe.MeshGarbageOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -117,7 +118,7 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:    lightColor,
 		}
 
-		rep, err := author.WriteMeshGarbageGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshGarbageGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

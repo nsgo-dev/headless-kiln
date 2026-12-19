@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshlaunchsiteCommand = &clikit.Command{
 
 type mlchResult struct {
 	clikit.Result
-	author.MeshLaunchsiteReport
+	authormeshlightmap.MeshLaunchsiteReport
 }
 
 func mlchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLaunchsiteOptions()
+	defaults := authormeshlightmap.DefaultMeshLaunchsiteOptions()
 	var (
 		outPath       string
 		preset        string
@@ -92,7 +92,7 @@ func mlchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshLaunchsiteOptions{
+		opts := authormeshlightmap.MeshLaunchsiteOptions{
 			Preset:        preset,
 			PadRadius:     padRadius,
 			TowerHeight:   towerHeight,
@@ -108,7 +108,7 @@ func mlchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:     glowColor,
 		}
 
-		rep, err := author.WriteMeshLaunchsiteGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshLaunchsiteGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshcenterCommand = &clikit.Command{
 
 type mctrResult struct {
 	clikit.Result
-	author.MeshCenterReport
+	authormeshchest.MeshCenterReport
 }
 
 func mctrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCenterOptions()
+	defaults := authormeshchest.DefaultMeshCenterOptions()
 	var (
 		anchorStr  string
 		modeStr    string
@@ -55,18 +56,18 @@ func mctrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshcenter needs -o <output.glb>")
 		}
 
-		anchor, err := author.ParseMeshCenterAnchor(anchorStr)
+		anchor, err := authormeshchest.ParseMeshCenterAnchor(anchorStr)
 		if err != nil {
 			return clikit.Usagef("-anchor: %v", err)
 		}
-		mode, err := author.ParseMeshCenterMode(modeStr)
+		mode, err := authormeshchest.ParseMeshCenterMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
 		if math.IsNaN(fitSize) || math.IsInf(fitSize, 0) || fitSize < 0 {
 			return clikit.Usagef("-fit-size must be non-negative and finite, got %v", fitSize)
 		}
-		fitAxis, err := author.ParseMeshCenterFitAxis(fitAxisStr)
+		fitAxis, err := authormeshchest.ParseMeshCenterFitAxis(fitAxisStr)
 		if err != nil {
 			return clikit.Usagef("-fit-axis: %v", err)
 		}
@@ -83,7 +84,7 @@ func mctrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.MeshCenterOptions{
+		opts := authormeshchest.MeshCenterOptions{
 			Anchor:  anchor,
 			Mode:    mode,
 			FitSize: fitSize,
@@ -91,7 +92,7 @@ func mctrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Offset:  [3]float64{offsetX, offsetY, offsetZ},
 		}
 
-		rep, err := author.CenterMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchest.CenterMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

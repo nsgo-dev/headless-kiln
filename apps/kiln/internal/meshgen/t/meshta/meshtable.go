@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -21,11 +22,11 @@ var MeshtableCommand = &clikit.Command{
 
 type mtblResult struct {
 	clikit.Result
-	author.MeshTableReport
+	authormeshtelevision.MeshTableReport
 }
 
 func mtblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTableOptions()
+	defaults := authormeshtelevision.DefaultMeshTableOptions()
 	var (
 		outPath     string
 		style       string
@@ -48,7 +49,7 @@ func mtblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&length, "length", defaults.Length, "overall table `length` along X in metres")
 	fs.Float64Var(&width, "width", defaults.Width, "overall table `width` along Z in metres")
 	fs.Float64Var(&height, "height", defaults.Height, "tabletop surface `height` along Y in metres")
-	fs.IntVar(&planks, "planks", defaults.Planks, fmt.Sprintf("number of tabletop wood `planks` (%d-%d) for tavern, workbench, and banquet styles", author.MinMeshTablePlanks, author.MaxMeshTablePlanks))
+	fs.IntVar(&planks, "planks", defaults.Planks, fmt.Sprintf("number of tabletop wood `planks` (%d-%d) for tavern, workbench, and banquet styles", authormeshtelevision.MinMeshTablePlanks, authormeshtelevision.MaxMeshTablePlanks))
 	fs.BoolVar(&shelf, "shelf", false, "add a lower storage shelf between the legs (defaults to true for workbench)")
 	fs.BoolVar(&backboard, "backboard", false, "add a rear tool-pegboard backboard on workbench tables (defaults to true for workbench)")
 	fs.BoolVar(&runner, "runner", false, "add a draped cloth table runner on banquet tables (defaults to true for banquet)")
@@ -76,7 +77,7 @@ func mtblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			visited[f.Name] = true
 		})
 
-		opts := author.DefaultMeshTableOptionsForStyle(style)
+		opts := authormeshtelevision.DefaultMeshTableOptionsForStyle(style)
 		opts.Length = length
 		opts.Width = width
 		opts.Height = height
@@ -95,7 +96,7 @@ func mtblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Runner = runner
 		}
 
-		rep, err := author.BuildMeshTableGLB(outPath, opts)
+		rep, err := authormeshtelevision.BuildMeshTableGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshtable:") ||
 				strings.HasPrefix(err.Error(), "top color:") ||

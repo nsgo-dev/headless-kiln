@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type unwrapResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.UVUnwrapReport
+	authoruv.UVUnwrapReport
 }
 
 func defineUnwrap(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -45,8 +45,8 @@ func defineUnwrap(a *app, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&mode, "mode", author.UVUnwrapModeCylinder, "UV projection `mode`: cylinder, sphere, or planar")
-	fs.StringVar(&axis, "axis", author.UVUnwrapAxisY, "projection `axis`: y, x, or z")
+	fs.StringVar(&mode, "mode", authoruv.UVUnwrapModeCylinder, "UV projection `mode`: cylinder, sphere, or planar")
+	fs.StringVar(&axis, "axis", authoruv.UVUnwrapAxisY, "projection `axis`: y, x, or z")
 	fs.Float64Var(&seamAngleDeg, "seam-angle", 0, "seam azimuth rotation around -axis in `degrees` (cylinder/sphere)")
 	fs.StringVar(&tileStr, "tile", "1,1", "UV repeat multiplier as `u,v` or single float")
 	fs.Float64Var(&tileSize, "tile-size", 0, "world-space `metres` per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to [0, 1])")
@@ -62,20 +62,20 @@ func defineUnwrap(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		normMode := strings.ToLower(strings.TrimSpace(mode))
 		switch normMode {
-		case author.UVUnwrapModeCylinder, author.UVUnwrapModeSphere, author.UVUnwrapModePlanar:
+		case authoruv.UVUnwrapModeCylinder, authoruv.UVUnwrapModeSphere, authoruv.UVUnwrapModePlanar:
 		default:
 			return usagef("-mode must be cylinder, sphere, or planar, got %q", mode)
 		}
 		normAxis := strings.ToLower(strings.TrimSpace(axis))
 		switch normAxis {
-		case author.UVUnwrapAxisX, author.UVUnwrapAxisY, author.UVUnwrapAxisZ:
+		case authoruv.UVUnwrapAxisX, authoruv.UVUnwrapAxisY, authoruv.UVUnwrapAxisZ:
 		default:
 			return usagef("-axis must be x, y, or z, got %q", axis)
 		}
 		if math.IsNaN(seamAngleDeg) || math.IsInf(seamAngleDeg, 0) {
 			return usagef("-seam-angle must be finite, got %v", seamAngleDeg)
 		}
-		tile, err := author.ParseUVUnwrapTile(tileStr)
+		tile, err := authoruv.ParseUVUnwrapTile(tileStr)
 		if err != nil {
 			return usagef("-tile: %v", err)
 		}
@@ -114,7 +114,7 @@ func defineUnwrap(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.UnwrapBuiltUV(sc.Built, author.UVUnwrapOptions{
+		rep, err := authoruv.UnwrapBuiltUV(sc.Built, authoruv.UVUnwrapOptions{
 			Mode:           normMode,
 			Axis:           normAxis,
 			SeamAngleDeg:   seamAngleDeg,

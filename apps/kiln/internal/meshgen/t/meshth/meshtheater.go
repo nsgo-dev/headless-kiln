@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshtheaterCommand = &clikit.Command{
 
 type mthtResult struct {
 	clikit.Result
-	author.MeshTheaterReport
+	authormeshuvcopy.MeshTheaterReport
 }
 
 func mthtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTheaterOptions()
+	defaults := authormeshuvcopy.DefaultMeshTheaterOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +98,7 @@ func mthtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshTheaterOptions{
+		opts := authormeshuvcopy.MeshTheaterOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -114,7 +115,7 @@ func mthtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshTheaterGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTheaterGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

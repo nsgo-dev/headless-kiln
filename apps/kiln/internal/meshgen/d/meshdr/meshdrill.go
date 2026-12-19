@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshdrillCommand = &clikit.Command{
 
 type mdrlResult struct {
 	clikit.Result
-	author.MeshDrillReport
+	authormeshfiretruck.MeshDrillReport
 }
 
 func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDrillOptions()
+	defaults := authormeshfiretruck.DefaultMeshDrillOptions()
 	var (
 		outPath     string
 		preset      string
@@ -92,7 +93,7 @@ func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshDrillOptions{
+		opts := authormeshfiretruck.MeshDrillOptions{
 			Preset:      preset,
 			Radius:      radius,
 			Length:      length,
@@ -108,7 +109,7 @@ func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshDrillGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshDrillGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

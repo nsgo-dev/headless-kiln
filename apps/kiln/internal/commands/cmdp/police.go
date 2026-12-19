@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -23,20 +24,20 @@ var PoliceCommand = &clikit.Command{
 
 type polcResult struct {
 	clikit.Result
-	Kind        author.PoliceKind `json:"kind"`
-	Width       float64           `json:"width"`
-	Depth       float64           `json:"depth"`
-	Height      float64           `json:"height"`
-	Seed        int64             `json:"seed"`
-	File        string            `json:"file"`
-	Bytes       int               `json:"bytes"`
-	Meshes      int               `json:"meshes"`
-	Materials   []string          `json:"materials"`
-	Vertices    int               `json:"vertices"`
-	Triangles   int               `json:"triangles"`
-	Bounds      scene.Box         `json:"bounds"`
-	HasUVs      bool              `json:"hasUVs"`
-	HasTangents bool              `json:"hasTangents"`
+	Kind        authorcore.PoliceKind `json:"kind"`
+	Width       float64               `json:"width"`
+	Depth       float64               `json:"depth"`
+	Height      float64               `json:"height"`
+	Seed        int64                 `json:"seed"`
+	File        string                `json:"file"`
+	Bytes       int                   `json:"bytes"`
+	Meshes      int                   `json:"meshes"`
+	Materials   []string              `json:"materials"`
+	Vertices    int                   `json:"vertices"`
+	Triangles   int                   `json:"triangles"`
+	Bounds      scene.Box             `json:"bounds"`
+	HasUVs      bool                  `json:"hasUVs"`
+	HasTangents bool                  `json:"hasTangents"`
 }
 
 func polcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -50,12 +51,12 @@ func polcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(author.DefaultPoliceKind),
-		fmt.Sprintf("police precinct prop `kind`: %s", strings.Join(author.PoliceKinds(), ", ")))
+	fs.StringVar(&kind, "kind", string(authorcore.DefaultPoliceKind),
+		fmt.Sprintf("police precinct prop `kind`: %s", strings.Join(authorcore.PoliceKinds(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
-	fs.Int64Var(&seed, "seed", author.DefaultPoliceSeed,
+	fs.Int64Var(&seed, "seed", authorcore.DefaultPoliceSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -96,14 +97,14 @@ func polcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := author.PoliceOptions{
-			Kind:   author.PoliceKind(kind),
+		opts := authorcore.PoliceOptions{
+			Kind:   authorcore.PoliceKind(kind),
 			Width:  width,
 			Depth:  depth,
 			Height: height,
 			Seed:   seed,
 		}
-		report, nBytes, err := author.WritePoliceGLB(out, opts)
+		report, nBytes, err := authorcore.WritePoliceGLB(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "unsupported police prop kind") ||
 				strings.Contains(err.Error(), "must be positive") {

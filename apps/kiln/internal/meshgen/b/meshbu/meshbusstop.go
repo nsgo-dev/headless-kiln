@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbusstopCommand = &clikit.Command{
 
 type mbstResult struct {
 	clikit.Result
-	author.MeshBusstopReport
+	authorcrowd.MeshBusstopReport
 }
 
 func mbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBusstopOptions()
+	defaults := authorcrowd.DefaultMeshBusstopOptions()
 	var (
 		outPath    string
 		style      string
@@ -77,7 +77,7 @@ func mbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 
-		opts := author.MeshBusstopOptions{
+		opts := authorcrowd.MeshBusstopOptions{
 			Style:      style,
 			Width:      width,
 			Depth:      depth,
@@ -89,7 +89,7 @@ func mbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  glowColor,
 			Seed:       seed,
 		}
-		rep, err := author.WriteMeshBusstopGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshBusstopGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

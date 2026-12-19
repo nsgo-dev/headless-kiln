@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshscatterCommand = &clikit.Command{
 
 type msctResult struct {
 	clikit.Result
-	author.MeshScatterReport
+	authormeshshrinkwrap.MeshScatterReport
 }
 
 func msctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshScatterOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshScatterOptions()
 	var (
 		surfacePath    string
 		propPath       string
@@ -117,7 +117,7 @@ func msctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-sink must be finite, got %v", sink)
 		}
 
-		opts := author.MeshScatterOptions{
+		opts := authormeshshrinkwrap.MeshScatterOptions{
 			Count:          count,
 			Seed:           seed,
 			MinDistance:    minDist,
@@ -134,7 +134,7 @@ func msctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			IncludeSurface: includeSurface,
 		}
 
-		rep, err := author.ScatterMeshGLB(surfacePath, propPath, outPath, opts)
+		rep, err := authormeshshrinkwrap.ScatterMeshGLB(surfacePath, propPath, outPath, opts)
 		if err != nil {
 			return err
 		}

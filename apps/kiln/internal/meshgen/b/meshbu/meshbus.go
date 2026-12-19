@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshbusCommand = &clikit.Command{
 
 type mbusResult struct {
 	clikit.Result
-	author.MeshBusReport
+	authormeshbook.MeshBusReport
 }
 
 func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBusOptions()
+	defaults := authormeshbook.DefaultMeshBusOptions()
 	var (
 		outPath    string
 		style      string
@@ -61,7 +61,7 @@ func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshbus: -length must be > 0, got %v", length)
 		}
 
-		opts := author.MeshBusOptions{
+		opts := authormeshbook.MeshBusOptions{
 			Style:      style,
 			Length:     length,
 			Lit:        lit,
@@ -70,7 +70,7 @@ func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:  trimColor,
 		}
 
-		rep, err := author.WriteMeshBusGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshBusGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshbus: ") &&
 				!strings.Contains(err.Error(), "export glb") &&

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshclockCommand = &clikit.Command{
 
 type mclkResult struct {
 	clikit.Result
-	author.MeshClockReport
+	authormeshdam.MeshClockReport
 }
 
 func mclkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshClockOptions()
+	defaults := authormeshdam.DefaultMeshClockOptions()
 	var (
 		outPath   string
 		style     string
@@ -80,7 +81,7 @@ func mclkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshClockOptions{
+		opts := authormeshdam.MeshClockOptions{
 			Style:     style,
 			Hour:      hour,
 			Minute:    minute,
@@ -91,7 +92,7 @@ func mclkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			DialColor: dialColor,
 			HandColor: handColor,
 		}
-		rep, err := author.WriteMeshClockGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshClockGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

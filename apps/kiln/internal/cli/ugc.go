@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,22 +29,22 @@ type ugcResult struct {
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
 	// The report is the model's, or with -fix the written file's; Before is the model's before the fixes.
-	author.UGCReport
-	Before  *author.UGCReport `json:"before,omitempty"`
-	Applied []string          `json:"applied,omitempty"`
-	Renamed map[string]string `json:"renamed,omitempty"`
-	Folded  []string          `json:"folded,omitempty"`
-	Added   []string          `json:"added,omitempty"`
+	authorglb.UGCReport
+	Before  *authorglb.UGCReport `json:"before,omitempty"`
+	Applied []string             `json:"applied,omitempty"`
+	Renamed map[string]string    `json:"renamed,omitempty"`
+	Folded  []string             `json:"folded,omitempty"`
+	Added   []string             `json:"added,omitempty"`
 }
 
 func defineUGC(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		o           author.UGCOptions
+		o           authorglb.UGCOptions
 		fix, asJSON bool
 		out         string
 	)
-	fs.StringVar(&o.Platform, "platform", "", "target `platform`: "+strings.Join(author.UGCPlatforms, " or ")+" (required)")
-	fs.StringVar(&o.Kind, "kind", author.UGCAvatar, "`kind` of asset: avatar, or for roblox accessory (rigid) or clothing (layered)")
+	fs.StringVar(&o.Platform, "platform", "", "target `platform`: "+strings.Join(authorglb.UGCPlatforms, " or ")+" (required)")
+	fs.StringVar(&o.Kind, "kind", authorglb.UGCAvatar, "`kind` of asset: avatar, or for roblox accessory (rigid) or clothing (layered)")
 	fs.StringVar(&o.Attachment, "attachment", "", "roblox accessory and clothing: the `attachment` it fits to, such as HatAttachment or BodyFrontAttachment")
 	fs.StringVar(&o.Fit, "fit", "", "vrchat: the `platform`, pc or mobile, whose rank -rank names and -fix downscales textures toward (default pc)")
 	fs.StringVar(&o.Rank, "rank", "", "vrchat: the performance `rank` to reach on -fit: excellent, good, medium or poor (default good)")
@@ -56,9 +56,9 @@ func defineUGC(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("ugc takes one model or scene file, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(o.Platform) == "" {
-			return usagef("-platform is required: %s", strings.Join(author.UGCPlatforms, " or "))
+			return usagef("-platform is required: %s", strings.Join(authorglb.UGCPlatforms, " or "))
 		}
-		if err := author.NormalizeUGCOptions(&o); err != nil {
+		if err := authorglb.NormalizeUGCOptions(&o); err != nil {
 			return usagef("%v", err)
 		}
 		if !fix && out != "" {
@@ -72,14 +72,14 @@ func defineUGC(a *app, fs *flag.FlagSet) func(args []string) error {
 		if fix {
 			if out == "" {
 				ext := ".glb"
-				if o.Platform == author.UGCVRChat {
+				if o.Platform == authorglb.UGCVRChat {
 					ext = ".fbx"
 				}
 				out = filepath.Join("out", stem+"-"+o.Platform+ext)
 			}
 			ext := strings.ToLower(filepath.Ext(out))
-			if ext != ".glb" && (o.Platform == author.UGCRoblox || ext != ".fbx") {
-				if o.Platform == author.UGCRoblox {
+			if ext != ".glb" && (o.Platform == authorglb.UGCRoblox || ext != ".fbx") {
+				if o.Platform == authorglb.UGCRoblox {
 					return usagef("-o must end in .glb for roblox, got %q", out)
 				}
 				return usagef("-o must end in .fbx or .glb, got %q", out)
@@ -96,7 +96,7 @@ func defineUGC(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if !fix {
-			rep, err := author.CheckUGC(glb, o)
+			rep, err := authorglb.CheckUGC(glb, o)
 			if err != nil {
 				return err
 			}
@@ -106,7 +106,7 @@ func defineUGC(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		fixed, fr, err := author.FixUGC(glb, o)
+		fixed, fr, err := authorglb.FixUGC(glb, o)
 		if err != nil {
 			return fmt.Errorf("ugc -fix: %w", err)
 		}
@@ -172,7 +172,7 @@ func ugcInputGLB(path string) ([]byte, []diag.Diagnostic, error) {
 	return glb, ds, err
 }
 
-func printUGCReport(a *app, rep author.UGCReport) {
+func printUGCReport(a *app, rep authorglb.UGCReport) {
 	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "RULE\tSTATUS\tVALUE\tLIMIT\tFIXABLE\tMESSAGE")
 	for _, r := range rep.Rules {

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -29,19 +29,19 @@ var meshcacheFlags = map[string][]string{
 
 type meshcacheResult struct {
 	result
-	Op     string                        `json:"op"`
-	Input  string                        `json:"input"`
-	Cache  string                        `json:"cache,omitempty"`
-	File   string                        `json:"file,omitempty"`
-	Bytes  int                           `json:"bytes,omitempty"`
-	Apply  *author.MeshCacheApplyReport  `json:"apply,omitempty"`
-	Export *author.MeshCacheExportReport `json:"export,omitempty"`
+	Op     string                             `json:"op"`
+	Input  string                             `json:"input"`
+	Cache  string                             `json:"cache,omitempty"`
+	File   string                             `json:"file,omitempty"`
+	Bytes  int                                `json:"bytes,omitempty"`
+	Apply  *authorbuild.MeshCacheApplyReport  `json:"apply,omitempty"`
+	Export *authorbuild.MeshCacheExportReport `json:"export,omitempty"`
 	// Alembic is what an export to .abc wrote.
-	Alembic *author.AlembicExportReport `json:"alembic,omitempty"`
+	Alembic *authorbuild.AlembicExportReport `json:"alembic,omitempty"`
 }
 
 func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
-	o := author.DefaultMeshCacheApplyOptions()
+	o := authorbuild.DefaultMeshCacheApplyOptions()
 	var (
 		cache  string
 		clip   string
@@ -93,7 +93,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 				return usagef("meshcache apply needs -cache <file.pc2|file.mdd>")
 			}
 			var err error
-			if cacheFormat, err = author.MeshCacheFormatFromPath(cache); err != nil {
+			if cacheFormat, err = authorbuild.MeshCacheFormatFromPath(cache); err != nil {
 				return usagef("-cache: %v", err)
 			}
 			if set["eval-frame"] && !strings.EqualFold(strings.TrimSpace(o.PlayMode), "custom") {
@@ -107,7 +107,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 			}
 			o.Clip = clip
-			if err := author.NormalizeMeshCacheApplyOptions(&o); err != nil {
+			if err := authorbuild.NormalizeMeshCacheApplyOptions(&o); err != nil {
 				return usagef("%v", err)
 			}
 			if out == "" {
@@ -127,7 +127,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 						return usagef("-%s does not apply to an .abc, which keeps Kiln's axes, Y up", name)
 					}
 				}
-			} else if f, err := author.MeshCacheFormatFromPath(out); err != nil {
+			} else if f, err := authorbuild.MeshCacheFormatFromPath(out); err != nil {
 				return usagef("-o: %v (or .abc)", err)
 			} else {
 				cacheFormat = f
@@ -138,7 +138,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 			if o.Space != "object" && o.Space != "world" {
 				return usagef("-space must be object or world, got %q", o.Space)
 			}
-			if err := author.CheckMeshCacheAxes(o.ForwardAxis, o.UpAxis, o.FlipAxis); err != nil {
+			if err := authorbuild.CheckMeshCacheAxes(o.ForwardAxis, o.UpAxis, o.FlipAxis); err != nil {
 				return usagef("%v", err)
 			}
 		}
@@ -158,7 +158,7 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if op == "export" && cacheFormat == "abc" {
-			data, rep, err := author.ExportAlembic(sc.Built, author.AlembicExportOptions{Clip: clip, FPS: o.FPS, Space: o.Space})
+			data, rep, err := authorbuild.ExportAlembic(sc.Built, authorbuild.AlembicExportOptions{Clip: clip, FPS: o.FPS, Space: o.Space})
 			if err != nil {
 				return fail(err)
 			}
@@ -179,14 +179,14 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if op == "export" {
-			c, rep, err := author.ExportMeshCache(sc.Built, author.MeshCacheExportOptions{
+			c, rep, err := authorbuild.ExportMeshCache(sc.Built, authorbuild.MeshCacheExportOptions{
 				Format: cacheFormat, Clip: clip, FPS: o.FPS, Space: o.Space,
 				ForwardAxis: o.ForwardAxis, UpAxis: o.UpAxis, FlipAxis: o.FlipAxis,
 			})
 			if err != nil {
 				return fail(err)
 			}
-			data, err := author.EncodeMeshCache(c)
+			data, err := authorbuild.EncodeMeshCache(c)
 			if err != nil {
 				return fail(err)
 			}
@@ -212,12 +212,12 @@ func defineMeshCache(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return fail(err)
 		}
-		c, err := author.ParseMeshCache(data, cacheFormat)
+		c, err := authorbuild.ParseMeshCache(data, cacheFormat)
 		if err != nil {
 			return fail(err)
 		}
-		glb, rep, err := author.ApplyMeshCacheGLB(sc.Built, c, o)
-		if errors.Is(err, author.ErrMeshCacheVertexCount) {
+		glb, rep, err := authorbuild.ApplyMeshCacheGLB(sc.Built, c, o)
+		if errors.Is(err, authorbuild.ErrMeshCacheVertexCount) {
 			return usagef("%v", err)
 		}
 		if err != nil {

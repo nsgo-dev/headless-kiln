@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var dirtyvcCommand = &command{
@@ -19,19 +18,19 @@ var dirtyvcCommand = &command{
 
 type dirtyvcResult struct {
 	result
-	author.DirtyVCReport
+	authormeshcolorbake.DirtyVCReport
 }
 
 func dirtyvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	d := author.DefaultDirtyVCOptions()
+	d := authormeshcolorbake.DefaultDirtyVCOptions()
 	var (
 		opts    = d
 		modeStr string
 		outPath string
 		asJSON  bool
 	)
-	fs.Float64Var(&opts.BlurStrength, "blur-strength", d.BlurStrength, fmt.Sprintf("`weight` of the neighbours in each blur pass (%g-%g)", author.MinDirtyVCBlurStrength, author.MaxDirtyVCBlurStrength))
-	fs.IntVar(&opts.BlurIterations, "blur-iterations", d.BlurIterations, fmt.Sprintf("blur `passes` over mesh edges (0-%d)", author.MaxDirtyVCBlurIterations))
+	fs.Float64Var(&opts.BlurStrength, "blur-strength", d.BlurStrength, fmt.Sprintf("`weight` of the neighbours in each blur pass (%g-%g)", authormeshcolorbake.MinDirtyVCBlurStrength, authormeshcolorbake.MaxDirtyVCBlurStrength))
+	fs.IntVar(&opts.BlurIterations, "blur-iterations", d.BlurIterations, fmt.Sprintf("blur `passes` over mesh edges (0-%d)", authormeshcolorbake.MaxDirtyVCBlurIterations))
 	fs.Float64Var(&opts.CleanAngle, "clean-angle", d.CleanAngle, "`degrees` at and above which a ridge is fully clean (0-180)")
 	fs.Float64Var(&opts.DirtAngle, "dirt-angle", d.DirtAngle, "`degrees` at and below which a crevice is fully dirty (0-180, below -clean-angle)")
 	fs.BoolVar(&opts.DirtOnly, "dirt-only", false, "keep only the dirt: everything at or above the midpoint becomes white")
@@ -39,7 +38,7 @@ func dirtyvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&modeStr, "mode", string(d.Mode), "combine `mode` with existing COLOR_0: replace or multiply")
 	fs.StringVar(&opts.Attr, "attr", "", "write the mask as this FLOAT vertex attribute `name` (leading underscore, e.g. _DIRT) and keep COLOR_0")
 	fs.StringVar(&opts.BakePath, "bake", "", "also bake the mask through UV0 into this grayscale `png`")
-	fs.IntVar(&opts.BakeSize, "size", d.BakeSize, fmt.Sprintf("bake `pixels` per side (%d-%d)", author.MinDirtyVCBakeSize, author.MaxDirtyVCBakeSize))
+	fs.IntVar(&opts.BakeSize, "size", d.BakeSize, fmt.Sprintf("bake `pixels` per side (%d-%d)", authormeshcolorbake.MinDirtyVCBakeSize, authormeshcolorbake.MaxDirtyVCBakeSize))
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,7 +53,7 @@ func dirtyvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return usagef("-o %q must end with .glb", outPath)
 		}
-		mode, err := author.ParseDirtyVCMode(modeStr)
+		mode, err := authormeshcolorbake.ParseDirtyVCMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -70,25 +69,25 @@ func dirtyvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-size needs -bake <out.png>")
 		}
 		switch {
-		case math.IsNaN(opts.BlurStrength) || opts.BlurStrength < author.MinDirtyVCBlurStrength || opts.BlurStrength > author.MaxDirtyVCBlurStrength:
-			return usagef("-blur-strength must be between %g and %g, got %v", author.MinDirtyVCBlurStrength, author.MaxDirtyVCBlurStrength, opts.BlurStrength)
-		case opts.BlurIterations < 0 || opts.BlurIterations > author.MaxDirtyVCBlurIterations:
-			return usagef("-blur-iterations must be between 0 and %d, got %d", author.MaxDirtyVCBlurIterations, opts.BlurIterations)
-		case math.IsNaN(opts.CleanAngle) || opts.CleanAngle < 0 || opts.CleanAngle > author.MaxDirtyVCAngle:
-			return usagef("-clean-angle must be between 0 and %g, got %v", author.MaxDirtyVCAngle, opts.CleanAngle)
-		case math.IsNaN(opts.DirtAngle) || opts.DirtAngle < 0 || opts.DirtAngle > author.MaxDirtyVCAngle:
-			return usagef("-dirt-angle must be between 0 and %g, got %v", author.MaxDirtyVCAngle, opts.DirtAngle)
+		case math.IsNaN(opts.BlurStrength) || opts.BlurStrength < authormeshcolorbake.MinDirtyVCBlurStrength || opts.BlurStrength > authormeshcolorbake.MaxDirtyVCBlurStrength:
+			return usagef("-blur-strength must be between %g and %g, got %v", authormeshcolorbake.MinDirtyVCBlurStrength, authormeshcolorbake.MaxDirtyVCBlurStrength, opts.BlurStrength)
+		case opts.BlurIterations < 0 || opts.BlurIterations > authormeshcolorbake.MaxDirtyVCBlurIterations:
+			return usagef("-blur-iterations must be between 0 and %d, got %d", authormeshcolorbake.MaxDirtyVCBlurIterations, opts.BlurIterations)
+		case math.IsNaN(opts.CleanAngle) || opts.CleanAngle < 0 || opts.CleanAngle > authormeshcolorbake.MaxDirtyVCAngle:
+			return usagef("-clean-angle must be between 0 and %g, got %v", authormeshcolorbake.MaxDirtyVCAngle, opts.CleanAngle)
+		case math.IsNaN(opts.DirtAngle) || opts.DirtAngle < 0 || opts.DirtAngle > authormeshcolorbake.MaxDirtyVCAngle:
+			return usagef("-dirt-angle must be between 0 and %g, got %v", authormeshcolorbake.MaxDirtyVCAngle, opts.DirtAngle)
 		case opts.DirtAngle >= opts.CleanAngle:
 			return usagef("-dirt-angle (%v) must be below -clean-angle (%v)", opts.DirtAngle, opts.CleanAngle)
 		case opts.Attr != "" && !strings.HasPrefix(opts.Attr, "_"):
 			return usagef("-attr %q must start with an underscore, as glTF requires of application-specific attributes", opts.Attr)
-		case opts.Attr != "" && opts.Mode == author.DirtyVCMultiply:
+		case opts.Attr != "" && opts.Mode == authormeshcolorbake.DirtyVCMultiply:
 			return usagef("-mode multiply combines with COLOR_0; drop -attr or use -mode replace")
-		case opts.BakePath != "" && (opts.BakeSize < author.MinDirtyVCBakeSize || opts.BakeSize > author.MaxDirtyVCBakeSize):
-			return usagef("-size must be between %d and %d, got %d", author.MinDirtyVCBakeSize, author.MaxDirtyVCBakeSize, opts.BakeSize)
+		case opts.BakePath != "" && (opts.BakeSize < authormeshcolorbake.MinDirtyVCBakeSize || opts.BakeSize > authormeshcolorbake.MaxDirtyVCBakeSize):
+			return usagef("-size must be between %d and %d, got %d", authormeshcolorbake.MinDirtyVCBakeSize, authormeshcolorbake.MaxDirtyVCBakeSize, opts.BakeSize)
 		}
 
-		rep, err := author.DirtyVertexColorsGLB(args[0], outPath, opts)
+		rep, err := authormeshcolorbake.DirtyVertexColorsGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcarnivalCommand = &clikit.Command{
 
 type mcrvResult struct {
 	clikit.Result
-	author.MeshCarnivalReport
+	authormeshcatapult.MeshCarnivalReport
 }
 
 func mcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCarnivalOptions()
+	defaults := authormeshcatapult.DefaultMeshCarnivalOptions()
 	var (
 		outPath  string
 		preset   string
@@ -97,7 +97,7 @@ func mcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshCarnivalOptions{
+		opts := authormeshcatapult.MeshCarnivalOptions{
 			Preset:   preset,
 			Width:    width,
 			Depth:    depth,
@@ -114,7 +114,7 @@ func mcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Light:    light,
 		}
 
-		rep, err := author.WriteMeshCarnivalGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCarnivalGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

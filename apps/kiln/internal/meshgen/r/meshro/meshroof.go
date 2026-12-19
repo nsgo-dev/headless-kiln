@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshroofCommand = &clikit.Command{
 
 type mrofResult struct {
 	clikit.Result
-	author.MeshRoofReport
+	authormeshshrinkwrap.MeshRoofReport
 }
 
 func mrofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRoofOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshRoofOptions()
 	var (
 		outPath   string
 		style     string
@@ -86,7 +86,7 @@ func mrofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-uv-scale must be finite and > 0, got %v", uvScale)
 		}
 
-		opts := author.MeshRoofOptions{
+		opts := authormeshshrinkwrap.MeshRoofOptions{
 			Style:     style,
 			Width:     width,
 			Depth:     depth,
@@ -99,7 +99,7 @@ func mrofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor: trimColor,
 		}
 
-		rep, err := author.WriteMeshRoofGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshRoofGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

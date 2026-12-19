@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshkayakCommand = &clikit.Command{
 
 type mkykResult struct {
 	clikit.Result
-	author.MeshKayakReport
+	authormeshlightmap.MeshKayakReport
 }
 
 func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshKayakOptions()
+	defaults := authormeshlightmap.DefaultMeshKayakOptions()
 	var (
 		outPath     string
 		preset      string
@@ -94,7 +95,7 @@ func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshKayakOptions{
+		opts := authormeshlightmap.MeshKayakOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -111,7 +112,7 @@ func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			PaddleColor: paddleColor,
 		}
 
-		rep, err := author.WriteMeshKayakGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshKayakGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

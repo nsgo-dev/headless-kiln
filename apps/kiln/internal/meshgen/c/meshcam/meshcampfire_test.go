@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshCampfireCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshCampfireStyles() {
+	for _, style := range authormeshcatapult.MeshCampfireStyles() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer

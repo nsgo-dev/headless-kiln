@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshviaductCommand = &clikit.Command{
 
 type mvdcResult struct {
 	clikit.Result
-	author.MeshViaductReport
+	authormeshweld.MeshViaductReport
 }
 
 func mvdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshViaductOptions()
+	defaults := authormeshweld.DefaultMeshViaductOptions()
 	var (
 		outPath     string
 		preset      string
@@ -95,7 +95,7 @@ func mvdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshViaductOptions{
+		opts := authormeshweld.MeshViaductOptions{
 			Preset:      preset,
 			Spans:       spans,
 			SpanLength:  spanLength,
@@ -111,7 +111,7 @@ func mvdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshViaductGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshViaductGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

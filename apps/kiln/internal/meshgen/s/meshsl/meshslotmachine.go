@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshslotmachineCommand = &clikit.Command{
 
 type msltResult struct {
 	clikit.Result
-	author.MeshSlotmachineReport
+	authormeshsplit.MeshSlotmachineReport
 }
 
 func msltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSlotmachineOptions()
+	defaults := authormeshsplit.DefaultMeshSlotmachineOptions()
 	var (
 		outPath      string
 		preset       string
@@ -94,7 +94,7 @@ func msltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSlotmachineOptions{
+		opts := authormeshsplit.MeshSlotmachineOptions{
 			Preset:       preset,
 			Width:        width,
 			Depth:        depth,
@@ -111,7 +111,7 @@ func msltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			NeonBColor:   neonBColor,
 		}
 
-		rep, err := author.WriteMeshSlotmachineGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSlotmachineGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

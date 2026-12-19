@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +20,7 @@ var MeshtransformCommand = &clikit.Command{
 
 type mtrnResult struct {
 	clikit.Result
-	author.MeshTransformReport
+	authormeshuvcopy.MeshTransformReport
 }
 
 func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -65,16 +65,16 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		axis, err := author.ParseMeshTransformAxisConvert(axisStr)
+		axis, err := authormeshuvcopy.ParseMeshTransformAxisConvert(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis-convert: %v", err)
 		}
-		units, err := author.ParseMeshTransformUnits(unitsStr)
+		units, err := authormeshuvcopy.ParseMeshTransformUnits(unitsStr)
 		if err != nil {
 			return clikit.Usagef("-units: %v", err)
 		}
 
-		opts := author.DefaultMeshTransformOptions()
+		opts := authormeshuvcopy.DefaultMeshTransformOptions()
 		opts.Translate = translate
 		opts.RotateDeg = rotateDeg
 		opts.Scale = scale
@@ -82,7 +82,7 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Units = units
 		opts.Ground = ground
 
-		rep, err := author.TransformMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshuvcopy.TransformMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

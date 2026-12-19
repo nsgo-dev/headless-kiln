@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 // realizeCommand expands GPU instances into real nodes, like Blender's Realize Instances node, so a model from kiln instancer renders, bakes and merges like any other.
@@ -19,7 +18,7 @@ var realizeCommand = &command{
 
 type realizeResult struct {
 	result
-	author.RealizeReport
+	authorsolidify.RealizeReport
 }
 
 func defineRealize(a *app, fs *flag.FlagSet) func([]string) error {
@@ -45,7 +44,7 @@ func defineRealize(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-o must end in .glb, got %q", outPath)
 		}
 
-		rep, err := author.RealizeInstancesFile(in, outPath)
+		rep, err := authorsolidify.RealizeInstancesFile(in, outPath)
 		if err != nil {
 			return err
 		}

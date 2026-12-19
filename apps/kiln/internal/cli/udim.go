@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -23,14 +23,14 @@ var udimCommand = &command{
 
 type udimResult struct {
 	result
-	Input    string                     `json:"input"`
-	File     string                     `json:"file,omitempty"`
-	Format   string                     `json:"format,omitempty"`
-	Bytes    int                        `json:"bytes,omitempty"`
-	Pack     *author.UDIMPackReport     `json:"pack,omitempty"`
-	Audit    *author.UDIMAuditReport    `json:"audit,omitempty"`
-	Split    *author.UDIMSplitReport    `json:"split,omitempty"`
-	Collapse *author.UDIMCollapseReport `json:"collapse,omitempty"`
+	Input    string                       `json:"input"`
+	File     string                       `json:"file,omitempty"`
+	Format   string                       `json:"format,omitempty"`
+	Bytes    int                          `json:"bytes,omitempty"`
+	Pack     *authoruv.UDIMPackReport     `json:"pack,omitempty"`
+	Audit    *authoruv.UDIMAuditReport    `json:"audit,omitempty"`
+	Split    *authoruv.UDIMSplitReport    `json:"split,omitempty"`
+	Collapse *authoruv.UDIMCollapseReport `json:"collapse,omitempty"`
 }
 
 func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,9 +47,9 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 	fs.BoolVar(&packFlag, "pack", false, "auto-assign and pack TEXCOORD_0 UV islands into UDIM tiles (1001..100N)")
-	fs.StringVar(&splitByStr, "split-by", string(author.UDIMSplitAuto), "island grouping `mode` for -pack: material, island or auto")
-	fs.IntVar(&maxTiles, "max-tiles", author.DefaultUDIMMaxTiles, "maximum number of UDIM `tiles` (1-100) for -pack")
-	fs.Float64Var(&margin, "margin", author.DefaultUDIMMargin, "UV-space `margin` in [0, 0.25) between packed islands and UDIM tile borders")
+	fs.StringVar(&splitByStr, "split-by", string(authoruv.UDIMSplitAuto), "island grouping `mode` for -pack: material, island or auto")
+	fs.IntVar(&maxTiles, "max-tiles", authoruv.DefaultUDIMMaxTiles, "maximum number of UDIM `tiles` (1-100) for -pack")
+	fs.Float64Var(&margin, "margin", authoruv.DefaultUDIMMargin, "UV-space `margin` in [0, 0.25) between packed islands and UDIM tile borders")
 	fs.BoolVar(&equalizeTD, "equalize-td", false, "equalize texel density across all UDIM tiles during -pack")
 	fs.BoolVar(&auditFlag, "audit", false, "audit TEXCOORD_0 UVs for UDIM tile occupancy, coverage and integer boundary crossings (exits non-zero when crossings exist)")
 	fs.BoolVar(&splitMeshes, "split-meshes", false, "split multi-UDIM geometry into one mesh and material per UDIM tile with UVs normalized to [0,1]^2")
@@ -66,7 +66,7 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 			visited[f.Name] = true
 		})
 
-		splitBy, err := author.ParseUDIMSplitMode(splitByStr)
+		splitBy, err := authoruv.ParseUDIMSplitMode(splitByStr)
 		if err != nil {
 			return usagef("-split-by: %v", err)
 		}
@@ -78,7 +78,7 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		collapseSet := visited["collapse-tile"] || collapseTile != 0
 		if collapseSet {
-			if _, _, ok := author.UDIMTileCoords(collapseTile); !ok {
+			if _, _, ok := authoruv.UDIMTileCoords(collapseTile); !ok {
 				return usagef("-collapse-tile must be a valid UDIM tile >= 1001, got %d", collapseTile)
 			}
 		}
@@ -118,7 +118,7 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		built := sc.Built
 		if packFlag {
-			packRep, err := author.PackBuiltUDIMLayout(built, author.UDIMPackOptions{
+			packRep, err := authoruv.PackBuiltUDIMLayout(built, authoruv.UDIMPackOptions{
 				SplitBy:    splitBy,
 				MaxTiles:   maxTiles,
 				Margin:     margin,
@@ -131,7 +131,7 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if auditFlag {
-			auditRep, err := author.AuditBuiltUDIM(built)
+			auditRep, err := authoruv.AuditBuiltUDIM(built)
 			if err != nil {
 				return err
 			}
@@ -143,14 +143,14 @@ func defineUDIM(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if collapseSet {
-			collapsed, cRep, err := author.CollapseBuiltUDIMTile(built, collapseTile)
+			collapsed, cRep, err := authoruv.CollapseBuiltUDIMTile(built, collapseTile)
 			if err != nil {
 				return err
 			}
 			built = collapsed
 			doc.Collapse = &cRep
 		} else if splitMeshes {
-			splitBuilt, sRep, err := author.SplitBuiltUDIMMeshes(built)
+			splitBuilt, sRep, err := authoruv.SplitBuiltUDIMMeshes(built)
 			if err != nil {
 				return err
 			}

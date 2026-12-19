@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -33,7 +33,7 @@ type foliageResult struct {
 	Bytes    int      `json:"bytes,omitempty"`
 	// PivotTextures are the Pivot Painter 2 pivot-position and X-vector EXR files.
 	PivotTextures []string `json:"pivotTextures,omitempty"`
-	author.FoliageWindReport
+	authorsolidify.FoliageWindReport
 }
 
 func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,14 +49,14 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		out              string
 		asJSON           bool
 	)
-	fs.Float64Var(&swayPower, "sway-power", author.DefaultFoliageSwayPower, "vertical root-to-canopy sway exponent `p` for COLOR_0.R (R = h^p)")
-	fs.Float64Var(&bendPower, "bend-power", author.DefaultFoliageBendPower, "radial trunk-to-tip branch bend exponent `p` for COLOR_0.G (G = r^p)")
+	fs.Float64Var(&swayPower, "sway-power", authorsolidify.DefaultFoliageSwayPower, "vertical root-to-canopy sway exponent `p` for COLOR_0.R (R = h^p)")
+	fs.Float64Var(&bendPower, "bend-power", authorsolidify.DefaultFoliageBendPower, "radial trunk-to-tip branch bend exponent `p` for COLOR_0.G (G = r^p)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic `seed` for per-island phase offsets in COLOR_0.B")
 	fs.BoolVar(&bakePivot, "bake-pivot", false, "encode each connected leaf island's pivot position into TEXCOORD_1")
-	fs.StringVar(&pivotModeStr, "pivot-mode", string(author.FoliagePivotXZ), "TEXCOORD_1 pivot encoding `mode`: xz (normalized local XZ) or height-radius")
+	fs.StringVar(&pivotModeStr, "pivot-mode", string(authorsolidify.FoliagePivotXZ), "TEXCOORD_1 pivot encoding `mode`: xz (normalized local XZ) or height-radius")
 	fs.BoolVar(&pivotPainter, "pivot-painter", false, "write Pivot Painter 2 textures (<out>-pivot-pos.exr, <out>-xvector.exr) for the trunk/branch/leaf hierarchy and each vertex's element texel in TEXCOORD_1; .glb only")
 	fs.BoolVar(&sphericalNormals, "spherical-normals", false, "blend vertex normals toward outward radial normals from the canopy center")
-	fs.Float64Var(&normalBlend, "normal-blend", author.DefaultFoliageNormalBlend, "blend weight `factor` (0-1) for -spherical-normals")
+	fs.Float64Var(&normalBlend, "normal-blend", authorsolidify.DefaultFoliageNormalBlend, "blend weight `factor` (0-1) for -spherical-normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-foliage.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -73,7 +73,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(bendPower) || math.IsInf(bendPower, 0) || bendPower <= 0 {
 			return usagef("-bend-power must be positive, got %v", bendPower)
 		}
-		pivotMode, err := author.ParseFoliagePivotMode(pivotModeStr)
+		pivotMode, err := authorsolidify.ParseFoliagePivotMode(pivotModeStr)
 		if err != nil {
 			return usagef("-pivot-mode: %v", err)
 		}
@@ -114,7 +114,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.BakeFoliageWind(inScene.Built, author.FoliageWindOptions{
+		rep, err := authorsolidify.BakeFoliageWind(inScene.Built, authorsolidify.FoliageWindOptions{
 			SwayPower:        swayPower,
 			BendPower:        bendPower,
 			Seed:             seed,

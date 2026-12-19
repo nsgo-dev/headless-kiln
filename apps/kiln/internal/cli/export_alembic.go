@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -74,7 +74,7 @@ func runExportAlembic(a *app, o exportAlembicOptions) error {
 	}
 	defer restoreVis()
 
-	opts := author.AlembicExportOptions{Clip: strings.TrimSpace(o.clip), FPS: o.fps, Space: "object", Static: o.clipMode == "drop"}
+	opts := authorbuild.AlembicExportOptions{Clip: strings.TrimSpace(o.clip), FPS: o.fps, Space: "object", Static: o.clipMode == "drop"}
 	name := ""
 	if len(o.anims) == 1 {
 		spec := o.anims[0]
@@ -95,7 +95,7 @@ func runExportAlembic(a *app, o exportAlembicOptions) error {
 		opts.Duration = clip.Length().Seconds()
 		opts.Pose = func(t float64) { clip.Pose(min(time.Duration(t*float64(time.Second)+0.5), clip.Length())) }
 	}
-	data, rep, err := author.ExportAlembic(sc.Built, opts)
+	data, rep, err := authorbuild.ExportAlembic(sc.Built, opts)
 	if err != nil {
 		return fmt.Errorf("export: %w", err)
 	}

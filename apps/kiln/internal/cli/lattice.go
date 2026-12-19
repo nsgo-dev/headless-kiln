@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,11 +30,11 @@ type latticeResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.LatticeDeformReport
+	authormeshchair.LatticeDeformReport
 }
 
 func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultLatticeDeformOptions()
+	defaults := authormeshchair.DefaultLatticeDeformOptions()
 	var (
 		out        string
 		resStr     string
@@ -63,12 +63,12 @@ func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("lattice takes one model or scene file, got %d arguments", len(args))
 		}
-		opts := author.LatticeDeformOptions{Interp: interp, Preset: preset, Axis: axis, Strength: strength}
+		opts := authormeshchair.LatticeDeformOptions{Interp: interp, Preset: preset, Axis: axis, Strength: strength}
 		var err error
-		if opts.Res, err = author.ParseLatticeRes(resStr); err != nil {
+		if opts.Res, err = authormeshchair.ParseLatticeRes(resStr); err != nil {
 			return usagef("-res: %v", err)
 		}
-		if opts.Points, err = author.ParseLatticePoints(pointsStr); err != nil {
+		if opts.Points, err = authormeshchair.ParseLatticePoints(pointsStr); err != nil {
 			return usagef("-points: %v", err)
 		}
 		if pointsFile != "" {
@@ -76,7 +76,7 @@ func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return usagef("-points-file: %v", err)
 			}
-			var filePoints []author.LatticePointOffset
+			var filePoints []authormeshchair.LatticePointOffset
 			if err := json.Unmarshal(data, &filePoints); err != nil {
 				return usagef("-points-file %s: %v", pointsFile, err)
 			}
@@ -85,7 +85,7 @@ func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
 		if group != "" {
 			opts.Groups = strings.Split(group, ",")
 		}
-		if err := author.NormalizeLatticeDeformOptions(&opts); err != nil {
+		if err := authormeshchair.NormalizeLatticeDeformOptions(&opts); err != nil {
 			return usagef("%v", err)
 		}
 
@@ -117,7 +117,7 @@ func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.LatticeDeformBuilt(sc.Built, opts)
+		rep, err := authormeshchair.LatticeDeformBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

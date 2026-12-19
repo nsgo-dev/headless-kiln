@@ -7,7 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshroadCommand = &clikit.Command{
 
 type mrodResult struct {
 	clikit.Result
-	author.MeshRoadReport
+	authormeshrocket.MeshRoadReport
 }
 
 func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRoadOptions()
+	defaults := authormeshrocket.DefaultMeshRoadOptions()
 	var (
 		outPath   string
 		pointsRaw string
@@ -102,7 +103,7 @@ func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-uv-tile-v must be finite and > 0, got %v", uvTileV)
 		}
 
-		opts := author.MeshRoadOptions{
+		opts := authormeshrocket.MeshRoadOptions{
 			Points:          pts,
 			Preset:          preset,
 			StepsPerSegment: steps,
@@ -116,7 +117,7 @@ func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CurbColor:       curbColor,
 		}
 
-		rep, err := author.WriteMeshRoadGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRoadGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

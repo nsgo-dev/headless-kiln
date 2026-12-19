@@ -10,18 +10,18 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // MeshGLB encodes the acoustic mesh with one material per preset, named after it and shaded by its absorption.
 func MeshGLB(lv *Level) ([]byte, error) {
-	mats := make([]author.AcousticGLBMaterial, len(lv.Presets))
+	mats := make([]authormeshdecimate.AcousticGLBMaterial, len(lv.Presets))
 	for i, p := range lv.Presets {
 		r, g, b := presetColor(p)
-		mats[i] = author.AcousticGLBMaterial{Name: p.Name, Color: [3]float64{r, g, b}}
+		mats[i] = authormeshdecimate.AcousticGLBMaterial{Name: p.Name, Color: [3]float64{r, g, b}}
 	}
-	return author.EncodeAcousticGLB(lv.Mesh, mats)
+	return authormeshdecimate.EncodeAcousticGLB(lv.Mesh, mats)
 }
 
 // rt60Color ramps a mid-band RT60 on a log scale from blue at 0.2 s or less through green at about 1 s to red at 5 s or more.

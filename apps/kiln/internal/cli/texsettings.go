@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"slices"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var texsettingsCommand = &command{
@@ -19,7 +18,7 @@ var texsettingsCommand = &command{
 
 type texsettingsResult struct {
 	result
-	*author.TexSettingsReport
+	*authorglb.TexSettingsReport
 }
 
 func defineTexsettings(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -32,27 +31,27 @@ func defineTexsettings(a *app, fs *flag.FlagSet) func(args []string) error {
 		role       string
 		asJSON     bool
 	)
-	fs.StringVar(&engine, "engine", author.TexEngineNSGo, "`engine` to write settings for: nsgo (<tex>.import.yaml), unity (<tex>.meta), unreal (<model>_texsettings.py) or godot (<tex>.import)")
-	fs.StringVar(&targetsStr, "targets", author.DefaultTexTargets, "per-platform `formats` as name=format[:maxSize] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc")
+	fs.StringVar(&engine, "engine", authorglb.TexEngineNSGo, "`engine` to write settings for: nsgo (<tex>.import.yaml), unity (<tex>.meta), unreal (<model>_texsettings.py) or godot (<tex>.import)")
+	fs.StringVar(&targetsStr, "targets", authorglb.DefaultTexTargets, "per-platform `formats` as name=format[:maxSize] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc")
 	fs.BoolVar(&preview, "preview", false, "encode each texture in each target format with NSGo Game's KTX2 encoder and report the PSNR")
 	fs.BoolVar(&specAA, "specular-aa", false, "turn on the engine's import-time specular anti-aliasing for each metallic-roughness texture with a normal map: Godot's roughness/mode and roughness/src_normal (needs a project.godot above the textures), Unreal's composite texture (CompositeTexture, CompositeTextureMode); NSGo Game and Unity have none and get a note")
 	fs.StringVar(&shape, "shape", "2d", "texture `shape`: 2d for the textures of models, or array:COLUMNSxROWS for .png or .jpg sheets of equal slices, cut row by row from the top left, that Unity and Godot import as a 2D texture array")
-	fs.StringVar(&role, "role", author.TexRoleColor, "`role` of -shape array sheets: color (sRGB), normal or data (linear)")
+	fs.StringVar(&role, "role", authorglb.TexRoleColor, "`role` of -shape array sheets: color (sRGB), normal or data (linear)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) == 0 {
 			return usagef("texsettings takes one or more .glb files or directories")
 		}
-		targets, err := author.ParseTexTargets(targetsStr)
+		targets, err := authorglb.ParseTexTargets(targetsStr)
 		if err != nil {
 			return usagef("-targets: %v", err)
 		}
 		engine = strings.ToLower(strings.TrimSpace(engine))
-		if !slices.Contains(author.TexEngines, engine) {
-			return usagef("-engine must be one of %s, got %q", strings.Join(author.TexEngines, ", "), engine)
+		if !slices.Contains(authorglb.TexEngines, engine) {
+			return usagef("-engine must be one of %s, got %q", strings.Join(authorglb.TexEngines, ", "), engine)
 		}
-		opts := author.TexSettingsOptions{Engine: engine, Targets: targets, Preview: preview, SpecularAA: specAA}
+		opts := authorglb.TexSettingsOptions{Engine: engine, Targets: targets, Preview: preview, SpecularAA: specAA}
 		arr, err := parseTexShape(shape)
 		if err != nil {
 			return err
@@ -62,10 +61,10 @@ func defineTexsettings(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-specular-aa applies to the textures of models, not -shape array sheets")
 			}
 			opts.Array, opts.Role = arr, strings.ToLower(strings.TrimSpace(role))
-		} else if role != author.TexRoleColor {
+		} else if role != authorglb.TexRoleColor {
 			return usagef("-role applies to -shape array sheets; the textures of models take their role from their material slots")
 		}
-		rep, err := author.TexSettings(args, opts)
+		rep, err := authorglb.TexSettings(args, opts)
 		if err != nil {
 			return err
 		}
@@ -78,7 +77,7 @@ func defineTexsettings(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // parseTexShape parses -shape: nil for 2d, else the grid of array:COLUMNSxROWS.
-func parseTexShape(s string) (*author.TexArray, error) {
+func parseTexShape(s string) (*authorglb.TexArray, error) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	if s == "2d" {
 		return nil, nil
@@ -93,10 +92,10 @@ func parseTexShape(s string) (*author.TexArray, error) {
 	if !ok || cols < 1 || rows < 1 {
 		return nil, usagef("-shape must be 2d or array:COLUMNSxROWS such as array:4x2, got %q", s)
 	}
-	return &author.TexArray{Columns: cols, Rows: rows}, nil
+	return &authorglb.TexArray{Columns: cols, Rows: rows}, nil
 }
 
-func printTexsettings(a *app, rep author.TexSettingsReport, preview bool) {
+func printTexsettings(a *app, rep authorglb.TexSettingsReport, preview bool) {
 	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	header := "TEXTURE\tROLE\tSRGB\tALPHA"
 	for _, t := range rep.Targets {

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -24,7 +24,7 @@ type mnoiMeshNoiseResult struct {
 	result
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	author.MeshNoiseReport
+	authormeshcolorbake.MeshNoiseReport
 }
 
 func mnoiDefineMeshNoise(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -42,21 +42,21 @@ func mnoiDefineMeshNoise(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&typeStr, "type", string(author.MeshNoiseTypeFBM),
+	fs.StringVar(&typeStr, "type", string(authormeshcolorbake.MeshNoiseTypeFBM),
 		"procedural 3D noise `type`: fbm, ridged, voronoi or turbulence")
-	fs.StringVar(&axisStr, "axis", string(author.MeshNoiseAxisNormal),
+	fs.StringVar(&axisStr, "axis", string(authormeshcolorbake.MeshNoiseAxisNormal),
 		"displacement `axis`: normal, x, y, z or radial")
-	fs.Float64Var(&amp, "amp", author.DefaultMeshNoiseAmplitude,
+	fs.Float64Var(&amp, "amp", authormeshcolorbake.DefaultMeshNoiseAmplitude,
 		"displacement amplitude in `metres` (>= 0)")
-	fs.Float64Var(&freq, "freq", author.DefaultMeshNoiseFrequency,
+	fs.Float64Var(&freq, "freq", authormeshcolorbake.DefaultMeshNoiseFrequency,
 		"spatial `frequency` of the 3D noise field (> 0)")
-	fs.IntVar(&octaves, "octaves", author.DefaultMeshNoiseOctaves,
-		fmt.Sprintf("fractal octave `count` (%d-%d)", author.MinMeshNoiseOctaves, author.MaxMeshNoiseOctaves))
+	fs.IntVar(&octaves, "octaves", authormeshcolorbake.DefaultMeshNoiseOctaves,
+		fmt.Sprintf("fractal octave `count` (%d-%d)", authormeshcolorbake.MinMeshNoiseOctaves, authormeshcolorbake.MaxMeshNoiseOctaves))
 	fs.BoolVar(&pinBottom, "pin-bottom", false,
 		"keep minY vertices flush on the ground with a smooth height ramp")
-	fs.Float64Var(&pinMargin, "pin-margin", author.DefaultMeshNoisePinMargin,
-		fmt.Sprintf("normalized bottom height `fraction` (%.2f-%.2f) for -pin-bottom ramp", author.MinMeshNoisePinMargin, author.MaxMeshNoisePinMargin))
-	fs.Int64Var(&seed, "seed", author.DefaultMeshNoiseSeed,
+	fs.Float64Var(&pinMargin, "pin-margin", authormeshcolorbake.DefaultMeshNoisePinMargin,
+		fmt.Sprintf("normalized bottom height `fraction` (%.2f-%.2f) for -pin-bottom ramp", authormeshcolorbake.MinMeshNoisePinMargin, authormeshcolorbake.MaxMeshNoisePinMargin))
+	fs.Int64Var(&seed, "seed", authormeshcolorbake.DefaultMeshNoiseSeed,
 		"deterministic noise `seed`")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true,
 		"recompute smooth normals and glTF tangents after displacement")
@@ -76,11 +76,11 @@ func mnoiDefineMeshNoise(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 
-		noiseType, err := author.ParseMeshNoiseType(typeStr)
+		noiseType, err := authormeshcolorbake.ParseMeshNoiseType(typeStr)
 		if err != nil {
 			return usagef("-type: %v", err)
 		}
-		noiseAxis, err := author.ParseMeshNoiseAxis(axisStr)
+		noiseAxis, err := authormeshcolorbake.ParseMeshNoiseAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
@@ -90,16 +90,16 @@ func mnoiDefineMeshNoise(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(freq) || math.IsInf(freq, 0) || freq <= 0 {
 			return usagef("-freq must be finite and > 0, got %v", freq)
 		}
-		if octaves < author.MinMeshNoiseOctaves || octaves > author.MaxMeshNoiseOctaves {
-			return usagef("-octaves must be between %d and %d, got %d", author.MinMeshNoiseOctaves, author.MaxMeshNoiseOctaves, octaves)
+		if octaves < authormeshcolorbake.MinMeshNoiseOctaves || octaves > authormeshcolorbake.MaxMeshNoiseOctaves {
+			return usagef("-octaves must be between %d and %d, got %d", authormeshcolorbake.MinMeshNoiseOctaves, authormeshcolorbake.MaxMeshNoiseOctaves, octaves)
 		}
 		if math.IsNaN(pinMargin) || math.IsInf(pinMargin, 0) ||
-			pinMargin < author.MinMeshNoisePinMargin || pinMargin > author.MaxMeshNoisePinMargin {
-			return usagef("-pin-margin must be in [%.2f, %.2f], got %v", author.MinMeshNoisePinMargin, author.MaxMeshNoisePinMargin, pinMargin)
+			pinMargin < authormeshcolorbake.MinMeshNoisePinMargin || pinMargin > authormeshcolorbake.MaxMeshNoisePinMargin {
+			return usagef("-pin-margin must be in [%.2f, %.2f], got %v", authormeshcolorbake.MinMeshNoisePinMargin, authormeshcolorbake.MaxMeshNoisePinMargin, pinMargin)
 		}
 
 		inPath := args[0]
-		rep, err := author.ApplyMeshNoiseGLB(inPath, out, author.MeshNoiseOptions{
+		rep, err := authormeshcolorbake.ApplyMeshNoiseGLB(inPath, out, authormeshcolorbake.MeshNoiseOptions{
 			Type:             noiseType,
 			Axis:             noiseAxis,
 			Amplitude:        amp,

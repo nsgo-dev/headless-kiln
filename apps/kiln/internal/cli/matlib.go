@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -23,10 +23,10 @@ var matlibCommand = &command{
 
 type matlibListResult struct {
 	result
-	Operation string                  `json:"operation"`
-	Category  string                  `json:"category,omitempty"`
-	Count     int                     `json:"count"`
-	Presets   []author.MaterialPreset `json:"presets"`
+	Operation string                        `json:"operation"`
+	Category  string                        `json:"category,omitempty"`
+	Count     int                           `json:"count"`
+	Presets   []authornormal.MaterialPreset `json:"presets"`
 }
 
 type matlibApplyResult struct {
@@ -35,7 +35,7 @@ type matlibApplyResult struct {
 	Model     string `json:"model"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	author.MaterialApplyReport
+	authornormal.MaterialApplyReport
 }
 
 type matlibSwatchResult struct {
@@ -43,7 +43,7 @@ type matlibSwatchResult struct {
 	Operation string `json:"operation"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	author.SwatchReport
+	authornormal.SwatchReport
 }
 
 func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -62,7 +62,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	fs.BoolVar(&list, "list", false, "list physically calibrated PBR material presets and exit")
 	fs.StringVar(&categoryRaw, "category", "", "list: filter presets by `category`: metals, natural, scifi or character")
-	fs.StringVar(&applyPreset, "apply", "", "apply calibrated PBR `preset` to <input.glb> ("+strings.Join(author.MaterialPresetNames(), ", ")+")")
+	fs.StringVar(&applyPreset, "apply", "", "apply calibrated PBR `preset` to <input.glb> ("+strings.Join(authornormal.MaterialPresetNames(), ", ")+")")
 	fs.StringVar(&swatchPreset, "swatch", "", "generate a lookdev shader-ball swatch GLB for `preset`")
 	fs.StringVar(&slot, "slot", "", "apply: target material slot `name-or-index` (default updates all slots)")
 	fs.StringVar(&tint, "tint", "", "apply/swatch: sRGB hex base color multiplier `#RRGGBB` or `#RRGGBBAA`")
@@ -101,11 +101,11 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 					return usagef("-%s is not used with -list", f)
 				}
 			}
-			cat, err := author.ParseMaterialCategory(categoryRaw)
+			cat, err := authornormal.ParseMaterialCategory(categoryRaw)
 			if err != nil {
 				return usagef("-category: %v", err)
 			}
-			presets := author.MaterialPresets(cat)
+			presets := authornormal.MaterialPresets(cat)
 			doc := matlibListResult{
 				result: result{
 					Version:     jsonVersion,
@@ -135,7 +135,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 
-		adj := author.MaterialAdjustOptions{
+		adj := authornormal.MaterialAdjustOptions{
 			Tint:             tint,
 			RoughnessDelta:   roughnessDelta,
 			EmissiveScale:    emissiveScale,
@@ -149,11 +149,11 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 			if set["slot"] {
 				return usagef("-slot is only used with -apply")
 			}
-			preset, ok := author.LookupMaterialPreset(swatchPreset)
+			preset, ok := authornormal.LookupMaterialPreset(swatchPreset)
 			if !ok {
 				return usagef("-swatch: unknown material preset %q", swatchPreset)
 			}
-			built, rep, err := author.BuildMaterialSwatch(preset.Name, adj)
+			built, rep, err := authornormal.BuildMaterialSwatch(preset.Name, adj)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -165,7 +165,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("matlib swatch export: %w", err)
 			}
 			if preset.Shading != nil {
-				if glbBytes, err = author.TagShadingGLB(glbBytes, []string{preset.Name}, preset.Shading.Role); err != nil {
+				if glbBytes, err = authornormal.TagShadingGLB(glbBytes, []string{preset.Name}, preset.Shading.Role); err != nil {
 					return fmt.Errorf("matlib swatch export: %w", err)
 				}
 			}
@@ -193,11 +193,11 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("matlib -apply takes one input model file, got %d arguments", len(args))
 		}
-		preset, ok := author.LookupMaterialPreset(applyPreset)
+		preset, ok := authornormal.LookupMaterialPreset(applyPreset)
 		if !ok {
 			return usagef("-apply: unknown material preset %q", applyPreset)
 		}
-		if _, err := author.ResolveMaterialPreset(preset, adj); err != nil {
+		if _, err := authornormal.ResolveMaterialPreset(preset, adj); err != nil {
 			return usagef("%v", err)
 		}
 
@@ -219,7 +219,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.ApplyMaterialPreset(sc.Built, author.MaterialApplyOptions{
+		rep, err := authornormal.ApplyMaterialPreset(sc.Built, authornormal.MaterialApplyOptions{
 			Preset:                preset.Name,
 			Slot:                  slot,
 			MaterialAdjustOptions: adj,
@@ -232,7 +232,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if preset.Shading != nil {
-			if glbBytes, err = author.TagShadingGLB(glbBytes, rep.MatchedSlots, preset.Shading.Role); err != nil {
+			if glbBytes, err = authornormal.TagShadingGLB(glbBytes, rep.MatchedSlots, preset.Shading.Role); err != nil {
 				return fmt.Errorf("matlib apply: %w", err)
 			}
 		}
@@ -249,13 +249,13 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func printMatLibList(w io.Writer, presets []author.MaterialPreset) {
-	byCat := map[author.MaterialCategory][]author.MaterialPreset{}
+func printMatLibList(w io.Writer, presets []authornormal.MaterialPreset) {
+	byCat := map[authornormal.MaterialCategory][]authornormal.MaterialPreset{}
 	for _, p := range presets {
 		byCat[p.Category] = append(byCat[p.Category], p)
 	}
 	first := true
-	for _, cat := range author.MaterialCategories() {
+	for _, cat := range authornormal.MaterialCategories() {
 		group := byCat[cat]
 		if len(group) == 0 {
 			continue

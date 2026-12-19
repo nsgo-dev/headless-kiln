@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type unsubdivResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.UnsubdivReport
+	authormorph.UnsubdivReport
 }
 
 func defineUnsubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -40,15 +40,15 @@ func defineUnsubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-unsubdiv.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.IntVar(&iterations, "iterations", author.DefaultUnsubdivIterations, fmt.Sprintf("subdivision levels `n` to reverse (1-%d); one equals two of Blender's Un-Subdivide iterations", author.MaxUnsubdivIterations))
+	fs.IntVar(&iterations, "iterations", authormorph.DefaultUnsubdivIterations, fmt.Sprintf("subdivision levels `n` to reverse (1-%d); one equals two of Blender's Un-Subdivide iterations", authormorph.MaxUnsubdivIterations))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("unsubdiv takes one model or scene file, got %d arguments", len(args))
 		}
-		if iterations < 1 || iterations > author.MaxUnsubdivIterations {
-			return usagef("-iterations must be in [1, %d], got %d", author.MaxUnsubdivIterations, iterations)
+		if iterations < 1 || iterations > authormorph.MaxUnsubdivIterations {
+			return usagef("-iterations must be in [1, %d], got %d", authormorph.MaxUnsubdivIterations, iterations)
 		}
 
 		inPath := args[0]
@@ -79,7 +79,7 @@ func defineUnsubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.UnsubdivBuilt(sc.Built, author.UnsubdivOptions{Iterations: iterations})
+		rep, err := authormorph.UnsubdivBuilt(sc.Built, authormorph.UnsubdivOptions{Iterations: iterations})
 		if err != nil {
 			return err
 		}

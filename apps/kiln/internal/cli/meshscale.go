@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshscaleCommand = &command{
@@ -18,7 +17,7 @@ var meshscaleCommand = &command{
 
 type msclResult struct {
 	result
-	author.MeshScaleReport
+	authornormal.MeshScaleReport
 }
 
 func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,8 +36,8 @@ func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&sx, "sx", 0, "optional X-axis scale `factor` overriding -scale")
 	fs.Float64Var(&sy, "sy", 0, "optional Y-axis scale `factor` overriding -scale")
 	fs.Float64Var(&sz, "sz", 0, "optional Z-axis scale `factor` overriding -scale")
-	fs.StringVar(&unitStr, "unit", string(author.MeshScaleUnitNone), "physical unit conversion `preset`: none, cm-to-m, mm-to-m, inch-to-m, ft-to-m, m-to-cm or m-to-mm")
-	fs.StringVar(&pivotStr, "pivot", string(author.MeshScalePivotOrigin), "scaling reference `pivot`: origin, center or bottom-center")
+	fs.StringVar(&unitStr, "unit", string(authornormal.MeshScaleUnitNone), "physical unit conversion `preset`: none, cm-to-m, mm-to-m, inch-to-m, ft-to-m, m-to-cm or m-to-mm")
+	fs.StringVar(&pivotStr, "pivot", string(authornormal.MeshScalePivotOrigin), "scaling reference `pivot`: origin, center or bottom-center")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -50,11 +49,11 @@ func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return usagef("meshscale needs -o <output.glb>")
 		}
-		unit, err := author.ParseMeshScaleUnit(unitStr)
+		unit, err := authornormal.ParseMeshScaleUnit(unitStr)
 		if err != nil {
 			return usagef("-unit: %v", err)
 		}
-		pivot, err := author.ParseMeshScalePivot(pivotStr)
+		pivot, err := authornormal.ParseMeshScalePivot(pivotStr)
 		if err != nil {
 			return usagef("-pivot: %v", err)
 		}
@@ -97,7 +96,7 @@ func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-scale must be non-zero, got %v", scale)
 		}
 
-		rig, err := author.LoadRigInput(args[0])
+		rig, err := authornormal.LoadRigInput(args[0])
 		if err != nil {
 			return err
 		}
@@ -114,7 +113,7 @@ func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.DefaultMeshScaleOptions()
+		opts := authornormal.DefaultMeshScaleOptions()
 		opts.Unit = unit
 		opts.Pivot = pivot
 		opts.Scale = scale
@@ -122,7 +121,7 @@ func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.SY, opts.HasSY = sy, hasSY
 		opts.SZ, opts.HasSZ = sz, hasSZ
 
-		rep, err := author.ScaleMeshGLB(args[0], outPath, opts)
+		rep, err := authornormal.ScaleMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

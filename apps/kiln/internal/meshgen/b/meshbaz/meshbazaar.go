@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbazaarCommand = &clikit.Command{
 
 type mbzrResult struct {
 	clikit.Result
-	author.MeshBazaarReport
+	authorseamrepair.MeshBazaarReport
 }
 
 func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBazaarOptions()
+	defaults := authorseamrepair.DefaultMeshBazaarOptions()
 	var (
 		outPath      string
 		preset       string
@@ -91,7 +92,7 @@ func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 32], got %d", segments)
 		}
 
-		opts := author.MeshBazaarOptions{
+		opts := authorseamrepair.MeshBazaarOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -108,7 +109,7 @@ func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshBazaarGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBazaarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

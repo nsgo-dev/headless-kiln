@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcathedralCommand = &clikit.Command{
 
 type mcthResult struct {
 	clikit.Result
-	author.MeshCathedralReport
+	authormeshchest.MeshCathedralReport
 }
 
 func mcthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCathedralOptions()
+	defaults := authormeshchest.DefaultMeshCathedralOptions()
 	var (
 		outPath     string
 		preset      string
@@ -95,7 +95,7 @@ func mcthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshCathedralOptions{
+		opts := authormeshchest.MeshCathedralOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -111,7 +111,7 @@ func mcthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:   trimColor,
 		}
 
-		rep, err := author.WriteMeshCathedralGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshCathedralGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

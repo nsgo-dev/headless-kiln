@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -223,7 +224,7 @@ func TestMaterialBands(t *testing.T) {
 		t.Error("ParseMap accepted an unknown preset")
 	}
 	// Every surface type maps to a preset in the table.
-	for _, st := range author.BuiltinSurfaceTypes() {
+	for _, st := range authorglb.BuiltinSurfaceTypes() {
 		if p, ok := surfacePresets[st.Name]; ok && presetIndex(p) < 0 {
 			t.Errorf("surface %s maps to unknown preset %s", st.Name, p)
 		}
@@ -304,7 +305,7 @@ func goldenLevel() *Level {
 	lv := &Level{
 		Enclosed: true,
 		Presets:  []Preset{presets[presetIndex("concrete")], presets[presetIndex("carpet")]},
-		Mesh: &author.AcousticMesh{
+		Mesh: &authormeshdecimate.AcousticMesh{
 			Positions:   [][3]float64{{0, 0, 0}, {8, 0, 0}, {8, 0, 4}, {0, 0, 4}, {0, 3, 0}, {8, 3, 0}},
 			Indices:     []uint32{0, 2, 1, 0, 3, 2, 0, 1, 5, 0, 5, 4},
 			TriMaterial: []int{1, 1, 0, 0},

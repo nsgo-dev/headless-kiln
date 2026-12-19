@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshyachtCommand = &clikit.Command{
 
 type mychResult struct {
 	clikit.Result
-	author.MeshYachtReport
+	authornormal.MeshYachtReport
 }
 
 func mychDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshYachtOptions()
+	defaults := authornormal.DefaultMeshYachtOptions()
 	var (
 		outPath     string
 		preset      string
@@ -99,7 +100,7 @@ func mychDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshYachtOptions{
+		opts := authornormal.MeshYachtOptions{
 			Preset:      preset,
 			Length:      length,
 			Beam:        beam,
@@ -119,7 +120,7 @@ func mychDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Sails = &v
 		}
 
-		rep, err := author.WriteMeshYachtGLB(outPath, opts)
+		rep, err := authornormal.WriteMeshYachtGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

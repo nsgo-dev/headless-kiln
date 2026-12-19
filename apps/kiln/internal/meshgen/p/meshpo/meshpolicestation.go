@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshpolicestationCommand = &clikit.Command{
 
 type mpolResult struct {
 	clikit.Result
-	author.MeshPolicestationReport
+	authormeshpotion.MeshPolicestationReport
 }
 
 func mpolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPolicestationOptions()
+	defaults := authormeshpotion.DefaultMeshPolicestationOptions()
 	var (
 		outPath       string
 		preset        string
@@ -97,7 +97,7 @@ func mpolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshPolicestationOptions{
+		opts := authormeshpotion.MeshPolicestationOptions{
 			Preset:        preset,
 			Width:         width,
 			Depth:         depth,
@@ -114,7 +114,7 @@ func mpolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:    lightColor,
 		}
 
-		rep, err := author.WriteMeshPolicestationGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPolicestationGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

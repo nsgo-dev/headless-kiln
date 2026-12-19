@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshstagecoachCommand = &clikit.Command{
 
 type mstcResult struct {
 	clikit.Result
-	author.MeshStagecoachReport
+	authormeshbook.MeshStagecoachReport
 }
 
 func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshStagecoachOptions()
+	defaults := authormeshbook.DefaultMeshStagecoachOptions()
 	var (
 		outPath          string
 		preset           string
@@ -76,11 +76,11 @@ func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case author.MeshStagecoachPresetWestern,
-			author.MeshStagecoachPresetRoyal,
-			author.MeshStagecoachPresetGothic,
-			author.MeshStagecoachPresetArmored,
-			author.MeshStagecoachPresetMail:
+		case authormeshbook.MeshStagecoachPresetWestern,
+			authormeshbook.MeshStagecoachPresetRoyal,
+			authormeshbook.MeshStagecoachPresetGothic,
+			authormeshbook.MeshStagecoachPresetArmored,
+			authormeshbook.MeshStagecoachPresetMail:
 		default:
 			return clikit.Usagef("-preset must be western, royal, gothic, armored, or mail, got %q", preset)
 		}
@@ -107,7 +107,7 @@ func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshStagecoachOptions{
+		opts := authormeshbook.MeshStagecoachOptions{
 			Preset:           preset,
 			Length:           length,
 			Width:            width,
@@ -127,7 +127,7 @@ func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:       lightColor,
 		}
 
-		rep, err := author.WriteStagecoachGLB(outPath, opts)
+		rep, err := authormeshbook.WriteStagecoachGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

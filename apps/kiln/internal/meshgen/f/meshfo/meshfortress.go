@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshfortressCommand = &clikit.Command{
 
 type mfrtResult struct {
 	clikit.Result
-	author.MeshFortressReport
+	authormeshglobe.MeshFortressReport
 }
 
 func mfrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFortressOptions()
+	defaults := authormeshglobe.DefaultMeshFortressOptions()
 	var (
 		outPath      string
 		preset       string
@@ -87,7 +87,7 @@ func mfrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 64], got %d", segments)
 		}
 
-		opts := author.MeshFortressOptions{
+		opts := authormeshglobe.MeshFortressOptions{
 			Preset:       preset,
 			Radius:       radius,
 			WallHeight:   wallHeight,
@@ -102,7 +102,7 @@ func mfrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor:  accentColor,
 		}
 
-		rep, err := author.WriteFortressGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteFortressGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

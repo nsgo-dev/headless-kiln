@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshpierCommand = &clikit.Command{
 
 type mpirResult struct {
 	clikit.Result
-	author.MeshPierReport
+	authormeshpotion.MeshPierReport
 }
 
 func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPierOptions()
+	defaults := authormeshpotion.DefaultMeshPierOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +97,7 @@ func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshPierOptions{
+		opts := authormeshpotion.MeshPierOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -114,7 +114,7 @@ func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshPierGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPierGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

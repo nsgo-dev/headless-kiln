@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshTableCLIAllStyles(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.ValidMeshTableStyles() {
+	for _, style := range authormeshtelevision.ValidMeshTableStyles() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
@@ -48,10 +49,10 @@ func TestMeshTableCLIAllStyles(t *testing.T) {
 			if math.Abs(doc.BoundsMin[1]) > 1e-5 {
 				t.Fatalf("expected grounded minY=0, got %v", doc.BoundsMin[1])
 			}
-			if style == author.MeshTableStyleWorkbench && (!doc.Shelf || !doc.Backboard) {
+			if style == authormeshtelevision.MeshTableStyleWorkbench && (!doc.Shelf || !doc.Backboard) {
 				t.Fatalf("expected workbench defaults shelf=true backboard=true, got shelf=%v backboard=%v", doc.Shelf, doc.Backboard)
 			}
-			if style == author.MeshTableStyleBanquet && !doc.Runner {
+			if style == authormeshtelevision.MeshTableStyleBanquet && !doc.Runner {
 				t.Fatalf("expected banquet default runner=true")
 			}
 

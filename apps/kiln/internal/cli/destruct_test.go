@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
@@ -86,7 +86,7 @@ func TestDestructCLIBundleAndJSON(t *testing.T) {
 		t.Errorf("reported byte sizes do not match files on disk")
 	}
 
-	var diskManifest author.DestructManifest
+	var diskManifest authormeshislands.DestructManifest
 	if err := json.Unmarshal(manifestBytes, &diskManifest); err != nil {
 		t.Fatalf("unmarshal destruct.json: %v", err)
 	}
@@ -116,10 +116,10 @@ func TestDestructCLIBundleAndJSON(t *testing.T) {
 	}
 	hasOuter, hasInner := false, false
 	for _, m := range glbDoc.Materials {
-		if m.Name == author.DestructOuterMaterialName {
+		if m.Name == authormeshislands.DestructOuterMaterialName {
 			hasOuter = true
 		}
-		if m.Name == author.DestructInnerMaterialName {
+		if m.Name == authormeshislands.DestructInnerMaterialName {
 			hasInner = true
 		}
 	}

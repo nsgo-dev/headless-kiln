@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
@@ -91,7 +92,7 @@ func fp(v float64) *float64 { return &v }
 var zero = fp(0)
 
 // khrCombine maps Kiln's surface combine modes onto the extension's names.
-var khrCombine = map[string]string{author.SurfaceCombineAverage: "average", author.SurfaceCombineMin: "minimum", author.SurfaceCombineMax: "maximum", author.SurfaceCombineMultiply: "multiply"}
+var khrCombine = map[string]string{authorglb.SurfaceCombineAverage: "average", authorglb.SurfaceCombineMin: "minimum", authorglb.SurfaceCombineMax: "maximum", authorglb.SurfaceCombineMultiply: "multiply"}
 
 // jointDescription builds j's limits and drives in the joint frame, whose X axis is j.Axis: a hinge turns and a slider moves along X only.
 func jointDescription(j Joint) khrJoint {
@@ -245,8 +246,8 @@ func writeKHR(glb []byte, an *Analysis) ([]byte, error) {
 	}
 	ext := make([]khrNode, len(nodes))
 	root := khrRoot{}
-	surfaces := map[string]author.SurfaceType{}
-	for _, s := range author.BuiltinSurfaceTypes() {
+	surfaces := map[string]authorglb.SurfaceType{}
+	for _, s := range authorglb.BuiltinSurfaceTypes() {
 		surfaces[s.Name] = s
 	}
 	matIndex := map[string]int{}

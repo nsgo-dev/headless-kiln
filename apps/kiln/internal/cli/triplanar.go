@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type triplanarResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.TriplanarUVReport
+	authoruv.TriplanarUVReport
 }
 
 func defineTriplanar(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -46,7 +46,7 @@ func defineTriplanar(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-triplanar.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.Float64Var(&tileSize, "tile-size", author.DefaultTriplanarTileSize, "world-space `metres` per 0..1 UV tile (must be > 0)")
+	fs.Float64Var(&tileSize, "tile-size", authoruv.DefaultTriplanarTileSize, "world-space `metres` per 0..1 UV tile (must be > 0)")
 	fs.Float64Var(&rotateDeg, "rotate", 0, "UV rotation in `degrees`")
 	fs.StringVar(&offsetStr, "offset", "0,0", "UV offset as `u,v`")
 	fs.IntVar(&channel, "channel", 0, "target UV `channel`: 0 (TEXCOORD_0) or 1 (TEXCOORD_1)")
@@ -64,7 +64,7 @@ func defineTriplanar(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(rotateDeg) || math.IsInf(rotateDeg, 0) {
 			return usagef("-rotate must be finite, got %v", rotateDeg)
 		}
-		offset, err := author.ParseTriplanarUVOffset(offsetStr)
+		offset, err := authoruv.ParseTriplanarUVOffset(offsetStr)
 		if err != nil {
 			return usagef("-offset: %v", err)
 		}
@@ -100,7 +100,7 @@ func defineTriplanar(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.ProjectBuiltTriplanarUV(sc.Built, author.TriplanarUVOptions{
+		rep, err := authoruv.ProjectBuiltTriplanarUV(sc.Built, authoruv.TriplanarUVOptions{
 			TileSize:       tileSize,
 			RotateDeg:      rotateDeg,
 			Offset:         offset,

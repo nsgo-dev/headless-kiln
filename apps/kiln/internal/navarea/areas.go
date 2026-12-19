@@ -9,7 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -138,7 +139,7 @@ func Resolve(in scene.NavMeshInput, opts Options) (scene.NavAreaTags, []Material
 	for i, m := range in.Materials {
 		mat := Material{Name: m.Name, Surface: m.Surface, From: "tag"}
 		if mat.Surface == "" {
-			mat.Surface, mat.From = author.InferSurface(m.Name), "name"
+			mat.Surface, mat.From = authorglb.InferSurface(m.Name), "name"
 		}
 		mat.Area = Walk
 		if a, ok := surfaceAreas[mat.Surface]; ok {

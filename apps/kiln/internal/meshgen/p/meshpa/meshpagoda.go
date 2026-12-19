@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshpagodaCommand = &clikit.Command{
 
 type mpgdResult struct {
 	clikit.Result
-	author.MeshPagodaReport
+	authormeshpotion.MeshPagodaReport
 }
 
 func mpgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPagodaOptions()
+	defaults := authormeshpotion.DefaultMeshPagodaOptions()
 	var (
 		outPath   string
 		style     string
@@ -85,7 +86,7 @@ func mpgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and in [1.0, 80.0], got %v", height)
 		}
 
-		opts := author.MeshPagodaOptions{
+		opts := authormeshpotion.MeshPagodaOptions{
 			Style:     style,
 			Tiers:     tiers,
 			Width:     width,
@@ -96,7 +97,7 @@ func mpgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor: trimColor,
 		}
 
-		rep, err := author.WriteMeshPagodaGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPagodaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcameraCommand = &clikit.Command{
 
 type mcamResult struct {
 	clikit.Result
-	author.MeshCameraReport
+	authormeshcatapult.MeshCameraReport
 }
 
 func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCameraOptions()
+	defaults := authormeshcatapult.DefaultMeshCameraOptions()
 	var (
 		outPath      string
 		preset       string
@@ -96,7 +97,7 @@ func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshCameraOptions{
+		opts := authormeshcatapult.MeshCameraOptions{
 			Preset:       preset,
 			Scale:        scale,
 			LensLength:   lensLength,
@@ -114,7 +115,7 @@ func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Tripod = &tripod
 		}
 
-		rep, err := author.WriteMeshCameraGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCameraGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

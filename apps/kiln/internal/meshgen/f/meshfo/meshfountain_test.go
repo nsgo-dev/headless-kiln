@@ -9,12 +9,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 )
 
 func TestMeshFountainCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshFountainStyleNames() {
+	for _, style := range authormeshglobe.MeshFountainStyleNames() {
 		t.Run(style, func(t *testing.T) {
 			out := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer

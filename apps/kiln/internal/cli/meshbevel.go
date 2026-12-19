@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshbevelCommand = &command{
@@ -18,11 +17,11 @@ var meshbevelCommand = &command{
 
 type mbvlModResult struct {
 	result
-	author.MeshBevelReport
+	authorsolidify.MeshBevelReport
 }
 
 func mbvlModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBevelOptions()
+	defaults := authorsolidify.DefaultMeshBevelOptions()
 	var (
 		width         float64
 		angleDeg      float64
@@ -54,14 +53,14 @@ func mbvlModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-angle must be finite and in [0, 180], got %v", angleDeg)
 		}
 
-		opts := author.MeshBevelOptions{
+		opts := authorsolidify.MeshBevelOptions{
 			Width:         width,
 			AngleDeg:      angleDeg,
 			ClampOverlap:  clampOverlap,
 			SmoothNormals: smoothNormals,
 		}
 
-		rep, err := author.BevelMeshGLB(args[0], outPath, opts)
+		rep, err := authorsolidify.BevelMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

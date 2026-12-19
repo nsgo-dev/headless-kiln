@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestCLIProxy_VHACDAndManifestAndGLB(t *testing.T) {
@@ -70,7 +69,7 @@ func TestCLIProxy_VHACDAndManifestAndGLB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	var diskManifest author.PhysicsProxyManifest
+	var diskManifest authormeshchest.PhysicsProxyManifest
 	if err := json.Unmarshal(mBytes, &diskManifest); err != nil {
 		t.Fatalf("decode disk manifest: %v", err)
 	}

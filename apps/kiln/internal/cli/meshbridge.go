@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshbridgeCommand = &command{
@@ -18,11 +17,11 @@ var meshbridgeCommand = &command{
 
 type mbrgResult struct {
 	result
-	author.MeshBridgeReport
+	authormeshcolorbake.MeshBridgeReport
 }
 
 func mbrgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBridgeOptions()
+	defaults := authormeshcolorbake.DefaultMeshBridgeOptions()
 	var (
 		segments         int
 		smooth           float64
@@ -64,7 +63,7 @@ func mbrgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-merge-factor must be in [0, 1], got %v", mergeFactor)
 		}
 
-		opts := author.MeshBridgeOptions{
+		opts := authormeshcolorbake.MeshBridgeOptions{
 			Segments:         segments,
 			Smooth:           smooth,
 			Twist:            twist,
@@ -74,7 +73,7 @@ func mbrgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			MergeFactor:      mergeFactor,
 		}
 
-		rep, err := author.BridgeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshcolorbake.BridgeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

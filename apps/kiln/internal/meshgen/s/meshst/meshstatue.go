@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -23,11 +23,11 @@ var MeshstatueCommand = &clikit.Command{
 
 type msttResult struct {
 	clikit.Result
-	author.MeshStatueReport
+	authorcore.MeshStatueReport
 }
 
 func msttDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	defaults := author.DefaultMeshStatueOptions()
+	defaults := authorcore.DefaultMeshStatueOptions()
 	var (
 		styleStr    string
 		height      float64
@@ -43,7 +43,7 @@ func msttDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&styleStr, "style", string(defaults.Style),
-		fmt.Sprintf("monument `style`: %s", strings.Join(author.StatueStyleNames(), ", ")))
+		fmt.Sprintf("monument `style`: %s", strings.Join(authorcore.StatueStyleNames(), ", ")))
 	fs.Float64Var(&height, "height", defaults.Height, "total monument height including plinth in `metres`")
 	fs.BoolVar(&plinth, "plinth", defaults.Plinth, "include stepped base pedestal under the sculpture")
 	fs.BoolVar(&glow, "glow", defaults.Glow, "add subtle emissive glow on runes, eyes or gems")
@@ -67,18 +67,18 @@ func msttDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
-		style, err := author.ParseStatueStyle(styleStr)
+		style, err := authorcore.ParseStatueStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < author.MinStatueHeight || height > author.MaxStatueHeight {
-			return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", author.MinStatueHeight, author.MaxStatueHeight, height)
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < authorcore.MinStatueHeight || height > authorcore.MaxStatueHeight {
+			return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", authorcore.MinStatueHeight, authorcore.MaxStatueHeight, height)
 		}
 		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
 			return clikit.Usagef("-wear must be in [0, 1], got %v", wear)
 		}
 
-		opts := author.MeshStatueOptions{
+		opts := authorcore.MeshStatueOptions{
 			Style:       style,
 			Height:      height,
 			Plinth:      plinth,
@@ -90,7 +90,7 @@ func msttDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:        seed,
 		}
 
-		report, err := author.WriteMeshStatueGLB(outPath, opts)
+		report, err := authorcore.WriteMeshStatueGLB(outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "must be #RRGGBB") || strings.Contains(err.Error(), "invalid hex") {
 				return clikit.Usagef("%v", err)

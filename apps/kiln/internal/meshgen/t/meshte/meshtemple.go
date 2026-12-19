@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtempleCommand = &clikit.Command{
 
 type mtmpResult struct {
 	clikit.Result
-	author.MeshTempleReport
+	authormeshuvcopy.MeshTempleReport
 }
 
 func mtmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTempleOptions()
+	defaults := authormeshuvcopy.DefaultMeshTempleOptions()
 	var (
 		outPath     string
 		preset      string
@@ -100,7 +100,7 @@ func mtmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshTempleOptions{
+		opts := authormeshuvcopy.MeshTempleOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -117,7 +117,7 @@ func mtmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshTempleGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTempleGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

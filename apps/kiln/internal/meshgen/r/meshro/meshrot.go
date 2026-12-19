@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var MeshrotCommand = &clikit.Command{
 
 type mrotResult struct {
 	clikit.Result
-	author.MeshRotReport
+	authormeshshrinkwrap.MeshRotReport
 }
 
 func mrotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,11 +33,11 @@ func mrotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(author.MeshRotPresetNone), "axis-up or cardinal `preset` applied before Euler angles: none, z-up-to-y-up, y-up-to-z-up, flip-front, quarter-y or neg-quarter-y")
+	fs.StringVar(&presetStr, "preset", string(authormeshshrinkwrap.MeshRotPresetNone), "axis-up or cardinal `preset` applied before Euler angles: none, z-up-to-y-up, y-up-to-z-up, flip-front, quarter-y or neg-quarter-y")
 	fs.Float64Var(&rx, "rx", 0, "extrinsic X-axis Euler rotation in `degrees`")
 	fs.Float64Var(&ry, "ry", 0, "extrinsic Y-axis Euler rotation in `degrees`")
 	fs.Float64Var(&rz, "rz", 0, "extrinsic Z-axis Euler rotation in `degrees`")
-	fs.StringVar(&pivotStr, "pivot", string(author.MeshRotPivotOrigin), "rotation `pivot`: origin, center or bottom-center")
+	fs.StringVar(&pivotStr, "pivot", string(authormeshshrinkwrap.MeshRotPivotOrigin), "rotation `pivot`: origin, center or bottom-center")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -49,11 +49,11 @@ func mrotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshrot needs -o <output.glb>")
 		}
-		preset, err := author.ParseMeshRotPreset(presetStr)
+		preset, err := authormeshshrinkwrap.ParseMeshRotPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		pivot, err := author.ParseMeshRotPivot(pivotStr)
+		pivot, err := authormeshshrinkwrap.ParseMeshRotPivot(pivotStr)
 		if err != nil {
 			return clikit.Usagef("-pivot: %v", err)
 		}
@@ -70,14 +70,14 @@ func mrotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.DefaultMeshRotOptions()
+		opts := authormeshshrinkwrap.DefaultMeshRotOptions()
 		opts.Preset = preset
 		opts.RX = rx
 		opts.RY = ry
 		opts.RZ = rz
 		opts.Pivot = pivot
 
-		rep, err := author.RotateMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshshrinkwrap.RotateMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

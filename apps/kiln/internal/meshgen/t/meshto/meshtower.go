@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtowerCommand = &clikit.Command{
 
 type mtwrResult struct {
 	clikit.Result
-	author.MeshTowerReport
+	authorcrowd.MeshTowerReport
 }
 
 func mtwrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTowerOptions()
+	defaults := authorcrowd.DefaultMeshTowerOptions()
 	var (
 		outPath     string
 		style       string
@@ -67,8 +67,8 @@ func mtwrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-merlons must be in [6, 24], got %d", merlons)
 		}
 
-		opts := author.MeshTowerOptions{
-			Style:       author.MeshTowerStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshTowerOptions{
+			Style:       authorcrowd.MeshTowerStyle(strings.TrimSpace(style)),
 			Height:      height,
 			Radius:      radius,
 			Roof:        roof,
@@ -79,7 +79,7 @@ func mtwrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshTowerGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshTowerGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

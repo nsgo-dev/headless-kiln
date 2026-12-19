@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsplitCommand = &clikit.Command{
 
 type msplModResult struct {
 	clikit.Result
-	author.MeshSplitModReport
+	authormeshsplit.MeshSplitModReport
 }
 
 func msplModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSplitModOptions()
+	defaults := authormeshsplit.DefaultMeshSplitModOptions()
 	var (
 		outDir   string
 		modeStr  string
@@ -47,7 +47,7 @@ func msplModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outDir == "" {
 			return clikit.Usagef("meshsplit needs -out-dir <directory>")
 		}
-		mode, err := author.ParseMeshSplitModMode(modeStr)
+		mode, err := authormeshsplit.ParseMeshSplitModMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -55,14 +55,14 @@ func msplModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-min-tris must be >= 1, got %d", minTris)
 		}
 
-		opts := author.MeshSplitModOptions{
+		opts := authormeshsplit.MeshSplitModOptions{
 			Mode:     mode,
 			Prefix:   prefix,
 			Recenter: recenter,
 			MinTris:  minTris,
 		}
 
-		rep, err := author.SplitMeshGLB(args[0], outDir, opts)
+		rep, err := authormeshsplit.SplitMeshGLB(args[0], outDir, opts)
 		if err != nil {
 			return err
 		}

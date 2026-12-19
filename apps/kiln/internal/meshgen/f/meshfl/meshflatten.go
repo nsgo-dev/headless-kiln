@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshflattenCommand = &clikit.Command{
 
 type mfltResult struct {
 	clikit.Result
-	author.MeshFlattenReport
+	authormeshglobe.MeshFlattenReport
 }
 
 func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFlattenOptions()
+	defaults := authormeshglobe.DefaultMeshFlattenOptions()
 	var (
 		axisStr          string
 		sideStr          string
@@ -64,11 +64,11 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		axis, err := author.ParseMeshFlattenAxis(axisStr)
+		axis, err := authormeshglobe.ParseMeshFlattenAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
-		side, err := author.ParseMeshFlattenSide(sideStr)
+		side, err := authormeshglobe.ParseMeshFlattenSide(sideStr)
 		if err != nil {
 			return clikit.Usagef("-side: %v", err)
 		}
@@ -85,7 +85,7 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-falloff must be finite and >= 0, got %v", falloff)
 		}
 
-		opts := author.MeshFlattenOptions{
+		opts := authormeshglobe.MeshFlattenOptions{
 			Axis:             axis,
 			Side:             side,
 			Plane:            plane,
@@ -97,7 +97,7 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.FlattenMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshglobe.FlattenMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

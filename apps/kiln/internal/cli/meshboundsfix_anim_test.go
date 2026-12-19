@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"math"
 	"os"
 	"path/filepath"
@@ -10,14 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 // mbfxPositionBounds returns the min and max of every POSITION accessor in a GLB, in accessor order.
 func mbfxPositionBounds(t *testing.T, glb []byte) string {
 	t.Helper()
-	_, rep, err := author.FixMeshBoundsGLBBytes(glb, author.MeshBoundsFixOptions{CheckOnly: true})
+	_, rep, err := authorbuild.FixMeshBoundsGLBBytes(glb, authorbuild.MeshBoundsFixOptions{CheckOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +68,7 @@ func TestMeshBoundsFixAnimCLI(t *testing.T) {
 	if got, want := mbfxPositionBounds(t, glb), mbfxPositionBounds(t, in); got != want {
 		t.Fatalf("POSITION bounds changed:\n%s\n%s", got, want)
 	}
-	var jump *author.AnimBoundsClip
+	var jump *authorbuild.AnimBoundsClip
 	for i, c := range ab.Clips {
 		if strings.HasPrefix(c.Name, "jump") {
 			jump = &ab.Clips[i]
@@ -171,10 +170,10 @@ func TestMeshBoundsFixAnimCLI(t *testing.T) {
 		t.Fatalf("pad: exit %d\n%s", code, stderr)
 	}
 	padded, _ := os.ReadFile(padOut)
-	if bytes.Contains(padded, []byte(author.AnimBoundsExtrasKey)) {
+	if bytes.Contains(padded, []byte(authorbuild.AnimBoundsExtrasKey)) {
 		t.Fatal("plain -pad wrote animated bounds")
 	}
-	want, _, err := author.FixMeshBoundsGLBBytes(in, author.MeshBoundsFixOptions{Pad: 0.5})
+	want, _, err := authorbuild.FixMeshBoundsGLBBytes(in, authorbuild.MeshBoundsFixOptions{Pad: 0.5})
 	if err != nil || !bytes.Equal(padded, want) {
 		t.Fatalf("plain -pad output differs from FixMeshBoundsGLBBytes (%v)", err)
 	}

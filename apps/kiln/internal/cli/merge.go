@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,7 +28,7 @@ type mergeResult struct {
 	Files []string `json:"files"`
 	File  string   `json:"file,omitempty"`
 	Bytes int      `json:"bytes,omitempty"`
-	author.MeshMergeReport
+	authormeshobservatory.MeshMergeReport
 }
 
 func defineMerge(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -43,8 +43,8 @@ func defineMerge(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 
-	fs.StringVar(&layoutStr, "layout", string(author.MeshMergeLayoutOrigin), "placement `layout`: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0)")
-	fs.Float64Var(&spacing, "spacing", author.DefaultMeshMergeSpacing, "gap in `metres` between bounding boxes for row and grid layouts (>= 0)")
+	fs.StringVar(&layoutStr, "layout", string(authormeshobservatory.MeshMergeLayoutOrigin), "placement `layout`: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0)")
+	fs.Float64Var(&spacing, "spacing", authormeshobservatory.DefaultMeshMergeSpacing, "gap in `metres` between bounding boxes for row and grid layouts (>= 0)")
 	fs.BoolVar(&dedupMaterials, "dedup-materials", true, "deduplicate identical PBR materials (including embedded texture bytes) across inputs")
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "merge compatible primitives sharing the same material into one draw call")
 	fs.BoolVar(&ground, "ground", false, "snap the final combined mesh minY to y=0")
@@ -68,7 +68,7 @@ func defineMerge(a *app, fs *flag.FlagSet) func(args []string) error {
 			visited[f.Name] = true
 		})
 
-		layout, err := author.ParseMeshMergeLayout(layoutStr)
+		layout, err := authormeshobservatory.ParseMeshMergeLayout(layoutStr)
 		if err != nil {
 			return usagef("-layout: %v", err)
 		}
@@ -94,7 +94,7 @@ func defineMerge(a *app, fs *flag.FlagSet) func(args []string) error {
 			builts[i] = sc.Built
 		}
 
-		opts := author.MeshMergeOptions{
+		opts := authormeshobservatory.MeshMergeOptions{
 			Layout:          layout,
 			Spacing:         spacing,
 			HasSpacing:      visited["spacing"],
@@ -104,7 +104,7 @@ func defineMerge(a *app, fs *flag.FlagSet) func(args []string) error {
 			Center:          center,
 		}
 
-		merged, rep, err := author.MergeBuiltMeshes(builts, opts)
+		merged, rep, err := authormeshobservatory.MergeBuiltMeshes(builts, opts)
 		if err != nil {
 			return err
 		}

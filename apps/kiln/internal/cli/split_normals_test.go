@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 // A unit cube bevelled with one segment has faces, chamfer strips at 45 degrees to them and corner triangles about 35.26 degrees from the strips, so each -angle picks a different grouping.
@@ -46,7 +45,7 @@ func TestSplitCLIByNormalsBevelledCube(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal: %v\n%s", err, stdout.String())
 			}
-			if doc.Mode != author.MeshSplitNormals || doc.PartsCount != len(tc.tris) {
+			if doc.Mode != authormeshsplit.MeshSplitNormals || doc.PartsCount != len(tc.tris) {
 				t.Fatalf("mode=%q parts=%d, want normals, %d", doc.Mode, doc.PartsCount, len(tc.tris))
 			}
 			got := make([]int, 0, len(doc.Parts))

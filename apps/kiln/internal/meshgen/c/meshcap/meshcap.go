@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcapCommand = &clikit.Command{
 
 type mcapResult struct {
 	clikit.Result
-	author.MeshCapReport
+	authormeshcatapult.MeshCapReport
 }
 
 func mcapDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCapOptions()
+	defaults := authormeshcatapult.DefaultMeshCapOptions()
 	var (
 		maxSides int
 		method   string
@@ -53,13 +54,13 @@ func mcapDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-method must be fan or earclip, got %q", method)
 		}
 
-		opts := author.MeshCapOptions{
+		opts := authormeshcatapult.MeshCapOptions{
 			MaxSides: maxSides,
 			Method:   m,
 			Flip:     flip,
 		}
 
-		rep, err := author.CapMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshcatapult.CapMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

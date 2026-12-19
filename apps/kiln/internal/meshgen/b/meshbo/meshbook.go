@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshbookCommand = &clikit.Command{
 
 type mbokResult struct {
 	clikit.Result
-	author.MeshBookReport
+	authormeshbook.MeshBookReport
 }
 
 func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBookOptions()
+	defaults := authormeshbook.DefaultMeshBookOptions()
 	var (
 		style      string
 		width      float64
@@ -70,7 +70,7 @@ func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			effectiveGlow = true
 		}
 
-		opts := author.MeshBookOptions{
+		opts := authormeshbook.MeshBookOptions{
 			Style:      style,
 			Width:      width,
 			Height:     height,
@@ -83,7 +83,7 @@ func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshBookGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshBookGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshbook:") {
 				return clikit.Usagef("%v", err)

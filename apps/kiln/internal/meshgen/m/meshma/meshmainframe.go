@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshmainframeCommand = &clikit.Command{
 
 type mmfrResult struct {
 	clikit.Result
-	author.MeshMainframeReport
+	authormeshobservatory.MeshMainframeReport
 }
 
 func mmfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMainframeOptions()
+	defaults := authormeshobservatory.DefaultMeshMainframeOptions()
 	var (
 		outPath      string
 		preset       string
@@ -99,7 +99,7 @@ func mmfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshMainframeOptions{
+		opts := authormeshobservatory.MeshMainframeOptions{
 			Preset:       preset,
 			Width:        width,
 			Depth:        depth,
@@ -117,7 +117,7 @@ func mmfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LedBColor:    ledBColor,
 		}
 
-		rep, err := author.WriteMeshMainframeGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMainframeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

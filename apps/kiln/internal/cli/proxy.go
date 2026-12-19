@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -24,12 +24,12 @@ var proxyCommand = &command{
 
 type proxyCommandResult struct {
 	result
-	Input        string                       `json:"input"`
-	Mode         author.ProxyMode             `json:"mode"`
-	Output       string                       `json:"output,omitempty"`
-	ManifestPath string                       `json:"manifestPath,omitempty"`
-	HullCount    int                          `json:"hullCount"`
-	Manifest     *author.PhysicsProxyManifest `json:"manifest,omitempty"`
+	Input        string                                `json:"input"`
+	Mode         authormeshchest.ProxyMode             `json:"mode"`
+	Output       string                                `json:"output,omitempty"`
+	ManifestPath string                                `json:"manifestPath,omitempty"`
+	HullCount    int                                   `json:"hullCount"`
+	Manifest     *authormeshchest.PhysicsProxyManifest `json:"manifest,omitempty"`
 }
 
 func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,12 +44,12 @@ func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 		outPath      string
 		jsonOut      bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.ProxyModeVHACD), "collider decomposition `mode`: vhacd (recursive BSP/voxel-PCA convex hulls), boxes (compound oriented boxes) or capsules (compound capsules/spheres)")
-	fs.IntVar(&maxHulls, "max-hulls", author.DefaultProxyMaxHulls, fmt.Sprintf("maximum number of compound colliders `N` (1-%d)", author.MaxProxyHulls))
-	fs.IntVar(&maxHullVerts, "max-hull-verts", author.DefaultProxyMaxHullVerts, fmt.Sprintf("maximum vertices per convex hull `N` (%d-%d, 64 for PhysX/Jolt/Bullet compliance)", author.MinProxyHullVerts, author.MaxProxyHullVerts))
-	fs.Float64Var(&concavity, "concavity", author.DefaultProxyConcavity, "stop splitting a part when `(hullVolume - voxelVolume) / hullVolume` drops below `threshold` (0-1)")
-	fs.IntVar(&resolution, "resolution", author.DefaultProxyResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", author.MinProxyResolution, author.MaxProxyResolution))
-	fs.StringVar(&prefix, "prefix", author.DefaultProxyPrefix, "node name `prefix` for exported colliders (e.g. UCX -> UCX_<base>_00)")
+	fs.StringVar(&modeStr, "mode", string(authormeshchest.ProxyModeVHACD), "collider decomposition `mode`: vhacd (recursive BSP/voxel-PCA convex hulls), boxes (compound oriented boxes) or capsules (compound capsules/spheres)")
+	fs.IntVar(&maxHulls, "max-hulls", authormeshchest.DefaultProxyMaxHulls, fmt.Sprintf("maximum number of compound colliders `N` (1-%d)", authormeshchest.MaxProxyHulls))
+	fs.IntVar(&maxHullVerts, "max-hull-verts", authormeshchest.DefaultProxyMaxHullVerts, fmt.Sprintf("maximum vertices per convex hull `N` (%d-%d, 64 for PhysX/Jolt/Bullet compliance)", authormeshchest.MinProxyHullVerts, authormeshchest.MaxProxyHullVerts))
+	fs.Float64Var(&concavity, "concavity", authormeshchest.DefaultProxyConcavity, "stop splitting a part when `(hullVolume - voxelVolume) / hullVolume` drops below `threshold` (0-1)")
+	fs.IntVar(&resolution, "resolution", authormeshchest.DefaultProxyResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", authormeshchest.MinProxyResolution, authormeshchest.MaxProxyResolution))
+	fs.StringVar(&prefix, "prefix", authormeshchest.DefaultProxyPrefix, "node name `prefix` for exported colliders (e.g. UCX -> UCX_<base>_00)")
 	fs.StringVar(&manifestPath, "manifest", "", "optional output collider manifest JSON `file` (e.g. colliders.json)")
 	fs.StringVar(&outPath, "o", "", "output multi-node collider `.glb` `file` (e.g. colliders.glb)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -58,21 +58,21 @@ func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("proxy takes one model file, got %d arguments", len(args))
 		}
-		mode, err := author.ParseProxyMode(modeStr)
+		mode, err := authormeshchest.ParseProxyMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		if maxHulls < 1 || maxHulls > author.MaxProxyHulls {
-			return usagef("-max-hulls must be between 1 and %d, got %d", author.MaxProxyHulls, maxHulls)
+		if maxHulls < 1 || maxHulls > authormeshchest.MaxProxyHulls {
+			return usagef("-max-hulls must be between 1 and %d, got %d", authormeshchest.MaxProxyHulls, maxHulls)
 		}
-		if maxHullVerts < author.MinProxyHullVerts || maxHullVerts > author.MaxProxyHullVerts {
-			return usagef("-max-hull-verts must be between %d and %d, got %d", author.MinProxyHullVerts, author.MaxProxyHullVerts, maxHullVerts)
+		if maxHullVerts < authormeshchest.MinProxyHullVerts || maxHullVerts > authormeshchest.MaxProxyHullVerts {
+			return usagef("-max-hull-verts must be between %d and %d, got %d", authormeshchest.MinProxyHullVerts, authormeshchest.MaxProxyHullVerts, maxHullVerts)
 		}
 		if math.IsNaN(concavity) || math.IsInf(concavity, 0) || concavity < 0 || concavity > 1 {
 			return usagef("-concavity must be between 0 and 1, got %v", concavity)
 		}
-		if resolution < author.MinProxyResolution || resolution > author.MaxProxyResolution {
-			return usagef("-resolution must be between %d and %d, got %d", author.MinProxyResolution, author.MaxProxyResolution, resolution)
+		if resolution < authormeshchest.MinProxyResolution || resolution > authormeshchest.MaxProxyResolution {
+			return usagef("-resolution must be between %d and %d, got %d", authormeshchest.MinProxyResolution, authormeshchest.MaxProxyResolution, resolution)
 		}
 		if outPath != "" && !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return usagef("-o expects a .glb output path, got %q", outPath)
@@ -97,7 +97,7 @@ func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		manifest, err := author.BakePhysicsProxy(sc, author.ProxyOptions{
+		manifest, err := authormeshchest.BakePhysicsProxy(sc, authormeshchest.ProxyOptions{
 			Mode:         mode,
 			MaxHulls:     maxHulls,
 			MaxHullVerts: maxHullVerts,
@@ -111,7 +111,7 @@ func defineProxy(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if outPath != "" {
-			glb, err := author.EncodePhysicsProxyGLB(manifest)
+			glb, err := authormeshchest.EncodePhysicsProxyGLB(manifest)
 			if err != nil {
 				return err
 			}

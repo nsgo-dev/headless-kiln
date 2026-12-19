@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshsolidifyCommand = &clikit.Command{
 
 type msldResult struct {
 	clikit.Result
-	author.MeshSolidifyReport
+	authorcore.MeshSolidifyReport
 }
 
 func msldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSolidifyOptions()
+	defaults := authorcore.DefaultMeshSolidifyOptions()
 	var (
 		thickness     float64
 		offset        float64
@@ -57,7 +57,7 @@ func msldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-offset must be finite and in [-1, 1], got %v", offset)
 		}
 
-		opts := author.MeshSolidifyOptions{
+		opts := authorcore.MeshSolidifyOptions{
 			Thickness:     thickness,
 			Offset:        offset,
 			FillRim:       fillRim,
@@ -65,7 +65,7 @@ func msldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FlipNormals:   flipNormals,
 		}
 
-		rep, err := author.SolidifyMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.SolidifyMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

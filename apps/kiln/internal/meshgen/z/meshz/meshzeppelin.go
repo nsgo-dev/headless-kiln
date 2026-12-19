@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshzeppelinCommand = &clikit.Command{
 
 type mzplResult struct {
 	clikit.Result
-	author.MeshZeppelinReport
+	authornormal.MeshZeppelinReport
 }
 
 func mzplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshZeppelinOptions()
+	defaults := authornormal.DefaultMeshZeppelinOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +98,7 @@ func mzplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshZeppelinOptions{
+		opts := authornormal.MeshZeppelinOptions{
 			Preset:       preset,
 			Length:       length,
 			Radius:       radius,
@@ -114,7 +115,7 @@ func mzplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshZeppelinGLB(outPath, opts)
+		rep, err := authornormal.WriteMeshZeppelinGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

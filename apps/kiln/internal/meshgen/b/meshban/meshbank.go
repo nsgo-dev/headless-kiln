@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbankCommand = &clikit.Command{
 
 type mbankResult struct {
 	clikit.Result
-	author.MeshBankReport
+	authormeshbathtub.MeshBankReport
 }
 
 func mbankDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBankOptions()
+	defaults := authormeshbathtub.DefaultMeshBankOptions()
 	var (
 		outPath     string
 		preset      string
@@ -80,7 +81,7 @@ func mbankDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			setFlags[f.Name] = true
 		})
 
-		defW, defD, defH, defCols, defSteps := author.MeshBankPresetDefaults(preset)
+		defW, defD, defH, defCols, defSteps := authormeshbathtub.MeshBankPresetDefaults(preset)
 		if !setFlags["width"] {
 			width = defW
 		}
@@ -119,7 +120,7 @@ func mbankDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshBankOptions{
+		opts := authormeshbathtub.MeshBankOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -136,7 +137,7 @@ func mbankDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshBankGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBankGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

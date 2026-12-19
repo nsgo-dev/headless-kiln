@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshexcavatorCommand = &clikit.Command{
 
 type mexcResult struct {
 	clikit.Result
-	author.MeshExcavatorReport
+	authormeshfiretruck.MeshExcavatorReport
 }
 
 func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshExcavatorOptions()
+	defaults := authormeshfiretruck.DefaultMeshExcavatorOptions()
 	var (
 		outPath     string
 		presetStr   string
@@ -44,8 +45,8 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&presetStr, "preset", author.DefaultMeshExcavatorPreset,
-		fmt.Sprintf("excavator `preset`: %s", strings.Join(author.MeshExcavatorPresets(), ", ")))
+	fs.StringVar(&presetStr, "preset", authormeshfiretruck.DefaultMeshExcavatorPreset,
+		fmt.Sprintf("excavator `preset`: %s", strings.Join(authormeshfiretruck.MeshExcavatorPresets(), ", ")))
 	fs.Float64Var(&length, "length", 0, "undercarriage length in `meters` (0 uses preset default)")
 	fs.Float64Var(&width, "width", 0, "undercarriage width in `meters` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "cab/house height in `meters` (0 uses preset default)")
@@ -53,8 +54,8 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&stickAngle, "stick-angle", defaults.StickAngle, "stick pitch relative to boom in `degrees` (-150..30; omit for preset default)")
 	fs.Float64Var(&bucketAngle, "bucket-angle", defaults.BucketAngle, "bucket/breaker curl relative to stick in `degrees` (-140..60; omit for preset default)")
 	fs.Float64Var(&cabYaw, "cab-yaw", 0, "upper house turret yaw in `degrees` (-360..360)")
-	fs.IntVar(&segments, "segments", author.DefaultMeshExcavatorSegments, "radial `segments` for cylinders, wheels and beacons (6..48)")
-	fs.Int64Var(&seed, "seed", author.DefaultMeshExcavatorSeed, "deterministic PRNG `seed` for subtle hardware detail")
+	fs.IntVar(&segments, "segments", authormeshfiretruck.DefaultMeshExcavatorSegments, "radial `segments` for cylinders, wheels and beacons (6..48)")
+	fs.Int64Var(&seed, "seed", authormeshfiretruck.DefaultMeshExcavatorSeed, "deterministic PRNG `seed` for subtle hardware detail")
 	fs.StringVar(&paintColor, "paint-color", "", "painted body/boom sRGB `#RRGGBB` color (empty uses preset default)")
 	fs.StringVar(&trackColor, "track-color", "", "tracks/tires/undercarriage sRGB `#RRGGBB` color (empty uses preset default)")
 	fs.StringVar(&steelColor, "steel-color", "", "chrome piston rods/teeth/rims sRGB `#RRGGBB` color (empty uses preset default)")
@@ -71,7 +72,7 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshexcavator needs -o <output.glb>")
 		}
 
-		preset, err := author.ParseMeshExcavatorPreset(presetStr)
+		preset, err := authormeshfiretruck.ParseMeshExcavatorPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
@@ -114,7 +115,7 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-cab-yaw must be in [-360, 360], got %v", cabYaw)
 		}
 
-		opts := author.MeshExcavatorOptions{
+		opts := authormeshfiretruck.MeshExcavatorOptions{
 			Preset:         preset,
 			Length:         length,
 			Width:          width,
@@ -141,7 +142,7 @@ func mexcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.BucketAngle = bucketAngle
 		}
 
-		rep, err := author.WriteMeshExcavatorGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshExcavatorGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

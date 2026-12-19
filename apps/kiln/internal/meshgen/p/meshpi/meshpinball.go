@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshpinballCommand = &clikit.Command{
 
 type mpnbResult struct {
 	clikit.Result
-	author.MeshPinballReport
+	authormeshpotion.MeshPinballReport
 }
 
 func mpnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPinballOptions()
+	defaults := authormeshpotion.DefaultMeshPinballOptions()
 	var (
 		outPath        string
 		preset         string
@@ -97,7 +97,7 @@ func mpnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshPinballOptions{
+		opts := authormeshpotion.MeshPinballOptions{
 			Preset:         preset,
 			Length:         length,
 			Width:          width,
@@ -114,7 +114,7 @@ func mpnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			NeonBColor:     neonBColor,
 		}
 
-		rep, err := author.WriteMeshPinballGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPinballGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

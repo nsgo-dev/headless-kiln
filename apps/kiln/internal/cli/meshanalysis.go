@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -23,15 +23,15 @@ var meshanalysisCommand = &command{
 
 type manResult struct {
 	result
-	author.MeshAnalysisReport
+	authormeshcolorbake.MeshAnalysisReport
 	Preview string `json:"preview,omitempty"`
 	Show    string `json:"show,omitempty"`
 }
 
 func manDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := author.DefaultMeshAnalysisOptions()
+	opts := authormeshcolorbake.DefaultMeshAnalysisOptions()
 	var (
-		analyses = strings.Join(author.MeshAnalyses, ",")
+		analyses = strings.Join(authormeshcolorbake.MeshAnalyses, ",")
 		failOn   string
 		out      string
 		show     string
@@ -39,7 +39,7 @@ func manDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		az, el   float64
 		asJSON   bool
 	)
-	fs.StringVar(&analyses, "analyses", analyses, "comma-separated `list` of analyses to run: "+strings.Join(author.MeshAnalyses, ", "))
+	fs.StringVar(&analyses, "analyses", analyses, "comma-separated `list` of analyses to run: "+strings.Join(authormeshcolorbake.MeshAnalyses, ", "))
 	fs.StringVar(&opts.OverhangAxis, "axis", opts.OverhangAxis, "overhang `axis`, such as -y (faces looking down) or +x")
 	fs.Float64Var(&opts.OverhangMin, "overhang-min", opts.OverhangMin, "flag faces whose normal is at least this many `degrees` from the axis")
 	fs.Float64Var(&opts.OverhangMax, "overhang-max", opts.OverhangMax, "and at most this many `degrees`")
@@ -88,10 +88,10 @@ func manDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-size must be between 16x16 and 4096x4096, got %dx%d", sz.W, sz.H)
 		}
 
-		if err := author.ValidateMeshAnalysisOptions(opts); err != nil {
+		if err := authormeshcolorbake.ValidateMeshAnalysisOptions(opts); err != nil {
 			return usagef("%s", strings.TrimPrefix(err.Error(), "meshanalysis: "))
 		}
-		rep, heat, built, err := author.AnalyzeMeshGLB(args[0], opts)
+		rep, heat, built, err := authormeshcolorbake.AnalyzeMeshGLB(args[0], opts)
 		if err != nil {
 			return err
 		}
@@ -135,7 +135,7 @@ func manPrint(a *app, doc *manResult) {
 	}
 	fmt.Fprintf(a.stdout, "meshanalysis: %s — %s (%d parts)\n", status, doc.Input, len(doc.Parts))
 	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
-	rng := func(name, unit string, r *author.MeshAnalysisRange) {
+	rng := func(name, unit string, r *authormeshcolorbake.MeshAnalysisRange) {
 		if r == nil {
 			return
 		}

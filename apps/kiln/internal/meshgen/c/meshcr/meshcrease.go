@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshcreaseCommand = &clikit.Command{
 
 type mcrsResult struct {
 	clikit.Result
-	author.MeshCreaseReport
+	authorcore.MeshCreaseReport
 }
 
 func mcrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCreaseOptions()
+	defaults := authorcore.DefaultMeshCreaseOptions()
 	var (
 		angleDeg          float64
 		weight            string
@@ -58,14 +58,14 @@ func mcrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-weight must be area-angle, area, or uniform, got %q", weight)
 		}
 
-		opts := author.MeshCreaseOptions{
+		opts := authorcore.MeshCreaseOptions{
 			AngleDeg:          angleDeg,
 			Weight:            w,
 			PreserveUVSeams:   preserveUVSeams,
 			RecomputeTangents: recomputeTangents,
 		}
 
-		rep, err := author.CreaseMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.CreaseMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

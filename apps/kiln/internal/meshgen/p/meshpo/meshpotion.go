@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshpotionCommand = &clikit.Command{
 
 type mptnResult struct {
 	clikit.Result
-	author.MeshPotionReport
+	authormeshpotion.MeshPotionReport
 }
 
 func mptnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPotionOptions()
+	defaults := authormeshpotion.DefaultMeshPotionOptions()
 	var (
 		style       string
 		height      float64
@@ -57,7 +57,7 @@ func mptnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshpotion needs -o <output.glb>")
 		}
 
-		opts := author.MeshPotionOptions{
+		opts := authormeshpotion.MeshPotionOptions{
 			Style:       style,
 			Height:      height,
 			Fill:        fill,
@@ -69,7 +69,7 @@ func mptnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshPotionGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPotionGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshpotion:") {
 				return clikit.Usagef("%v", err)

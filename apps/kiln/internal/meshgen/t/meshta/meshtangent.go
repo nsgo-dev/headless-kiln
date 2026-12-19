@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtangentCommand = &clikit.Command{
 
 type mtanModResult struct {
 	clikit.Result
-	author.MeshTangentReport
+	authormeshtelevision.MeshTangentReport
 }
 
 func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTangentOptions()
+	defaults := authormeshtelevision.DefaultMeshTangentOptions()
 	var (
 		weightMode       string
 		flipHandedness   bool
@@ -58,13 +58,13 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-uv-channel must be 0 or 1, got %d", uvChannel)
 		}
 
-		opts := author.DefaultMeshTangentOptions()
+		opts := authormeshtelevision.DefaultMeshTangentOptions()
 		opts.WeightMode = w
 		opts.FlipHandedness = flipHandedness
 		opts.RecomputeNormals = recomputeNormals
 		opts.UVChannel = uvChannel
 
-		rep, err := author.ComputeMeshTangentGLB(args[0], outPath, opts)
+		rep, err := authormeshtelevision.ComputeMeshTangentGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spawns"
 )
@@ -49,11 +50,11 @@ func TestSpawnsCLIArenaGLB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sockets, err := author.ListSockets(glb)
+	sockets, err := authorcrowd.ListSockets(glb)
 	if err != nil {
 		t.Fatal(err)
 	}
-	byName := map[string]author.SocketEntry{}
+	byName := map[string]authormeshislands.SocketEntry{}
 	for _, s := range sockets {
 		byName[s.Name] = s
 	}

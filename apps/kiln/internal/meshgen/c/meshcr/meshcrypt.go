@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcryptCommand = &clikit.Command{
 
 type mcrpResult struct {
 	clikit.Result
-	author.MeshCryptReport
+	authormeshdam.MeshCryptReport
 }
 
 func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCryptOptions()
+	defaults := authormeshdam.DefaultMeshCryptOptions()
 	var (
 		outPath     string
 		preset      string
@@ -91,7 +91,7 @@ func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshCryptOptions{
+		opts := authormeshdam.MeshCryptOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -108,7 +108,7 @@ func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshCryptGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCryptGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

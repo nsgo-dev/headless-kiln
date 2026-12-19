@@ -6,7 +6,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshsubmeshCommand = &clikit.Command{
 
 type msbmResult struct {
 	clikit.Result
-	author.MeshSubmeshReport
+	authormeshtelevision.MeshSubmeshReport
 }
 
 func msbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSubmeshOptions()
+	defaults := authormeshtelevision.DefaultMeshSubmeshOptions()
 	var (
 		outPath string
 		keepStr string
@@ -44,7 +44,7 @@ func msbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return clikit.Usagef("meshsubmesh takes one input GLB file, got %d arguments", len(args))
 		}
-		sortMode, err := author.ParseMeshSubmeshSort(sortStr)
+		sortMode, err := authormeshtelevision.ParseMeshSubmeshSort(sortStr)
 		if err != nil {
 			return clikit.Usagef("-sort: %v", err)
 		}
@@ -57,14 +57,14 @@ func msbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-keep and -drop are mutually exclusive")
 		}
 
-		opts := author.MeshSubmeshOptions{
+		opts := authormeshtelevision.MeshSubmeshOptions{
 			Keep:    keep,
 			Drop:    drop,
 			Sort:    sortMode,
 			MinTris: minTris,
 		}
 
-		rep, err := author.FilterMeshSubmeshesGLB(args[0], strings.TrimSpace(outPath), opts)
+		rep, err := authormeshtelevision.FilterMeshSubmeshesGLB(args[0], strings.TrimSpace(outPath), opts)
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func msbmSplitCSV(raw string) []string {
 	return out
 }
 
-func msbmPrintReport(a *clikit.IO, rep author.MeshSubmeshReport) {
+func msbmPrintReport(a *clikit.IO, rep authormeshtelevision.MeshSubmeshReport) {
 	if rep.Output != "" {
 		fmt.Fprintf(a.Stdout, "%s (%d/%d submeshes, %d/%d tris, sort=%s)\n",
 			rep.Output, rep.OutputSubmeshes, rep.InputSubmeshes, rep.OutputTriangles, rep.InputTriangles, rep.Sort)

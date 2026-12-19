@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsupercomputerCommand = &clikit.Command{
 
 type mspcResult struct {
 	clikit.Result
-	author.MeshSupercomputerReport
+	authormeshtelevision.MeshSupercomputerReport
 }
 
 func mspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSupercomputerOptions()
+	defaults := authormeshtelevision.DefaultMeshSupercomputerOptions()
 	var (
 		outPath      string
 		preset       string
@@ -92,7 +92,7 @@ func mspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSupercomputerOptions{
+		opts := authormeshtelevision.MeshSupercomputerOptions{
 			Preset:       preset,
 			Radius:       radius,
 			Height:       height,
@@ -108,7 +108,7 @@ func mspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:    glowColor,
 		}
 
-		rep, err := author.WriteMeshSupercomputerGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshSupercomputerGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

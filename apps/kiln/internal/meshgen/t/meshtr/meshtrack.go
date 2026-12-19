@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshtrackCommand = &clikit.Command{
 
 type mtrkResult struct {
 	clikit.Result
-	author.MeshTrackReport
+	authormeshuvcopy.MeshTrackReport
 }
 
 func mtrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTrackOptions()
+	defaults := authormeshuvcopy.DefaultMeshTrackOptions()
 	var (
 		outPath      string
 		style        string
@@ -96,7 +97,7 @@ func mtrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			glowPtr = &v
 		}
 
-		opts := author.MeshTrackOptions{
+		opts := authormeshuvcopy.MeshTrackOptions{
 			Style:        style,
 			Length:       length,
 			Gauge:        gauge,
@@ -108,7 +109,7 @@ func mtrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BallastColor: ballastColor,
 		}
 
-		rep, err := author.WriteMeshTrackGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTrackGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

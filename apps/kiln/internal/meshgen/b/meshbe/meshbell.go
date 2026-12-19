@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbellCommand = &clikit.Command{
 
 type mbelResult struct {
 	clikit.Result
-	author.MeshBellReport
+	authorseamrepair.MeshBellReport
 }
 
 func mbelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBellOptions()
+	defaults := authorseamrepair.DefaultMeshBellOptions()
 	var (
 		outPath   string
 		style     string
@@ -66,7 +66,7 @@ func mbelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-swing must be between -45 and 45 degrees, got %v", swing)
 		}
 
-		opts := author.MeshBellOptions{
+		opts := authorseamrepair.MeshBellOptions{
 			Style:     style,
 			Radius:    radius,
 			Swing:     swing,
@@ -74,7 +74,7 @@ func mbelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BellColor: bellColor,
 			WoodColor: woodColor,
 		}
-		rep, err := author.WriteMeshBellGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBellGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

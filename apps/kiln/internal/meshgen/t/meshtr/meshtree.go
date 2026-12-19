@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtreeCommand = &clikit.Command{
 
 type mtreResult struct {
 	clikit.Result
-	author.MeshTreeReport
+	authormeshuvcopy.MeshTreeReport
 }
 
 func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTreeOptions()
+	defaults := authormeshuvcopy.DefaultMeshTreeOptions()
 	var (
 		outPath     string
 		species     string
@@ -73,7 +73,7 @@ func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-crown-radius must be finite and > 0, got %v", crownRadius)
 		}
 
-		opts := author.MeshTreeOptions{
+		opts := authormeshuvcopy.MeshTreeOptions{
 			Species:     species,
 			Height:      height,
 			TrunkRadius: trunkRadius,
@@ -84,7 +84,7 @@ func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshTreeGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTreeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

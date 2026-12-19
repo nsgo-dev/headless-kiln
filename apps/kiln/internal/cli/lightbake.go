@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -26,7 +26,7 @@ type lightbakeResult struct {
 	File       string `json:"file,omitempty"`
 	AOFile     string `json:"aoFile,omitempty"`
 	DirectFile string `json:"directFile,omitempty"`
-	author.LightmapBakeReport
+	authormeshbook.LightmapBakeReport
 }
 
 func defineLightbake(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -54,18 +54,18 @@ func defineLightbake(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output lightmap PNG `file` (default out/<name>-lightmap.png)")
 	fs.StringVar(&aoOut, "ao", "", "optional standalone grayscale ambient occlusion PNG `file`")
 	fs.StringVar(&directOut, "direct", "", "optional standalone direct sun shadow map PNG `file`")
-	fs.IntVar(&size, "size", author.DefaultLightmapSize, fmt.Sprintf("square lightmap resolution in `pixels` (%d..%d)", author.MinLightmapSize, author.MaxLightmapSize))
+	fs.IntVar(&size, "size", authormeshbook.DefaultLightmapSize, fmt.Sprintf("square lightmap resolution in `pixels` (%d..%d)", authormeshbook.MinLightmapSize, authormeshbook.MaxLightmapSize))
 	fs.BoolVar(&autoUV2, "auto-uv2", false, "generate non-overlapping UV2 (TEXCOORD_1) lightmap charts before baking")
 	fs.StringVar(&sunDirStr, "sun-dir", "0.4,0.85,0.35", "world-space direction vector pointing toward the sun `x,y,z`")
 	fs.StringVar(&sunColorStr, "sun-color", "#fff6e5", "direct sun light sRGB color `#rrggbb`")
-	fs.Float64Var(&sunIntensity, "sun-intensity", author.DefaultLightmapSunIntensity, "direct directional sun intensity `scale` (>= 0)")
-	fs.Float64Var(&sunAngle, "sun-angle", author.DefaultLightmapSunAngleDeg, "sun disc angular radius in `degrees` for soft shadow penumbras (0..45)")
-	fs.IntVar(&samples, "samples", author.DefaultLightmapSamples, "jittered shadow ray samples per texel `N` (1..256)")
+	fs.Float64Var(&sunIntensity, "sun-intensity", authormeshbook.DefaultLightmapSunIntensity, "direct directional sun intensity `scale` (>= 0)")
+	fs.Float64Var(&sunAngle, "sun-angle", authormeshbook.DefaultLightmapSunAngleDeg, "sun disc angular radius in `degrees` for soft shadow penumbras (0..45)")
+	fs.IntVar(&samples, "samples", authormeshbook.DefaultLightmapSamples, "jittered shadow ray samples per texel `N` (1..256)")
 	fs.StringVar(&skyColorStr, "sky-color", "#8eb4e6", "upper hemisphere sky sRGB color `#rrggbb`")
 	fs.StringVar(&groundStr, "ground-color", "#3b352e", "lower hemisphere ground bounce sRGB color `#rrggbb`")
-	fs.IntVar(&aoSamples, "ao-samples", author.DefaultLightmapAOSamples, "cosine-weighted hemisphere AO/sky ray samples per texel `N` (0..256; 0 disables AO/hemisphere bounce)")
+	fs.IntVar(&aoSamples, "ao-samples", authormeshbook.DefaultLightmapAOSamples, "cosine-weighted hemisphere AO/sky ray samples per texel `N` (0..256; 0 disables AO/hemisphere bounce)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "maximum AO ray distance in `units` (0 auto-computes 50% of scene bounding-box diagonal)")
-	fs.IntVar(&dilate, "dilate", author.DefaultLightmapDilate, "UV chart edge dilation radius in `pixels` (0..64)")
+	fs.IntVar(&dilate, "dilate", authormeshbook.DefaultLightmapDilate, "UV chart edge dilation radius in `pixels` (0..64)")
 	fs.BoolVar(&linear, "linear", false, "write linear HDR-clamped RGB instead of sRGB-encoded PNG")
 	fs.Int64Var(&seed, "seed", 1, "deterministic RNG `seed` for shadow and hemisphere sampling")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -76,8 +76,8 @@ func defineLightbake(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		inPath := args[0]
 
-		if size < author.MinLightmapSize || size > author.MaxLightmapSize {
-			return usagef("-size must be between %d and %d, got %d", author.MinLightmapSize, author.MaxLightmapSize, size)
+		if size < authormeshbook.MinLightmapSize || size > authormeshbook.MaxLightmapSize {
+			return usagef("-size must be between %d and %d, got %d", authormeshbook.MinLightmapSize, authormeshbook.MaxLightmapSize, size)
 		}
 		sunDir, err := parseVec3CSV(sunDirStr)
 		if err != nil {
@@ -148,21 +148,21 @@ func defineLightbake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		res, err := author.BakeLightmap(inScene.Built, author.LightmapBakeOptions{
+		res, err := authormeshbook.BakeLightmap(inScene.Built, authormeshbook.LightmapBakeOptions{
 			Size:            size,
 			AutoUV2:         autoUV2,
 			SunDir:          sunDir,
 			HasSunDir:       true,
-			SunColor:        author.SRGBToLinearRGB(sunColorSRGB),
+			SunColor:        authormeshbook.SRGBToLinearRGB(sunColorSRGB),
 			HasSunColor:     true,
 			SunIntensity:    sunIntensity,
 			HasSunIntensity: true,
 			SunAngleDeg:     sunAngle,
 			HasSunAngle:     true,
 			Samples:         samples,
-			SkyColor:        author.SRGBToLinearRGB(skyColorSRGB),
+			SkyColor:        authormeshbook.SRGBToLinearRGB(skyColorSRGB),
 			HasSkyColor:     true,
-			GroundColor:     author.SRGBToLinearRGB(groundColorSRGB),
+			GroundColor:     authormeshbook.SRGBToLinearRGB(groundColorSRGB),
 			HasGroundColor:  true,
 			AOSamples:       aoSamples,
 			HasAOSamples:    true,

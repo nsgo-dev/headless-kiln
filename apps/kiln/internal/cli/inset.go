@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -24,7 +24,7 @@ type minsInsetResult struct {
 	result
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	author.InsetReport
+	authormorph.InsetReport
 }
 
 func minsDefineInset(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -38,13 +38,13 @@ func minsDefineInset(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.Float64Var(&thickness, "thickness", author.DefaultInsetThickness,
-		fmt.Sprintf("inset factor `f` in [%.2f, %.2f] interpolating each triangle vertex toward its centroid", author.MinInsetThickness, author.MaxInsetThickness))
-	fs.Float64Var(&depth, "depth", author.DefaultInsetDepth,
+	fs.Float64Var(&thickness, "thickness", authormorph.DefaultInsetThickness,
+		fmt.Sprintf("inset factor `f` in [%.2f, %.2f] interpolating each triangle vertex toward its centroid", authormorph.MinInsetThickness, authormorph.MaxInsetThickness))
+	fs.Float64Var(&depth, "depth", authormorph.DefaultInsetDepth,
 		"offset of inner face along its geometric normal in `metres` (positive = raised panel, negative = recessed cavity)")
 	fs.BoolVar(&openInner, "open-inner", false,
 		"omit the inner triangle to leave a hollow polygonal rim/lattice frame")
-	fs.IntVar(&materialIdx, "material", author.DefaultInsetMaterialIndex,
+	fs.IntVar(&materialIdx, "material", authormorph.DefaultInsetMaterialIndex,
 		"optional material `index` (>= 0) to inset; -1 insets all primitives")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true,
 		"recompute glTF tangents after inset")
@@ -64,8 +64,8 @@ func minsDefineInset(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 		if math.IsNaN(thickness) || math.IsInf(thickness, 0) ||
-			thickness < author.MinInsetThickness || thickness > author.MaxInsetThickness {
-			return usagef("-thickness must be in [%.2f, %.2f], got %v", author.MinInsetThickness, author.MaxInsetThickness, thickness)
+			thickness < authormorph.MinInsetThickness || thickness > authormorph.MaxInsetThickness {
+			return usagef("-thickness must be in [%.2f, %.2f], got %v", authormorph.MinInsetThickness, authormorph.MaxInsetThickness, thickness)
 		}
 		if math.IsNaN(depth) || math.IsInf(depth, 0) {
 			return usagef("-depth must be finite, got %v", depth)
@@ -75,7 +75,7 @@ func minsDefineInset(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
-		rep, err := author.InsetGLB(inPath, out, author.InsetOptions{
+		rep, err := authormorph.InsetGLB(inPath, out, authormorph.InsetOptions{
 			Thickness:         thickness,
 			ThicknessSet:      true,
 			Depth:             depth,

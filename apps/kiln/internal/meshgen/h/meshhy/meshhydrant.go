@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshhydrantCommand = &clikit.Command{
 
 type mhydResult struct {
 	clikit.Result
-	author.MeshHydrantReport
+	authormeshhydrant.MeshHydrantReport
 }
 
 func mhydDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHydrantOptions()
+	defaults := authormeshhydrant.DefaultMeshHydrantOptions()
 	var (
 		outPath   string
 		style     string
@@ -68,7 +69,7 @@ func mhydDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshHydrantOptions{
+		opts := authormeshhydrant.MeshHydrantOptions{
 			Style:     style,
 			Height:    height,
 			Segments:  segments,
@@ -78,7 +79,7 @@ func mhydDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshHydrantGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHydrantGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

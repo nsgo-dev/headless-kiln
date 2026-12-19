@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshharvesterCommand = &clikit.Command{
 
 type mhrvResult struct {
 	clikit.Result
-	author.MeshHarvesterReport
+	authormeshhydrant.MeshHarvesterReport
 }
 
 func mhrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHarvesterOptions()
+	defaults := authormeshhydrant.DefaultMeshHarvesterOptions()
 	var (
 		outPath     string
 		preset      string
@@ -99,7 +99,7 @@ func mhrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshHarvesterOptions{
+		opts := authormeshhydrant.MeshHarvesterOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -117,7 +117,7 @@ func mhrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshHarvesterGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHarvesterGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

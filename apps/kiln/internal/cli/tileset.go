@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -417,12 +417,12 @@ func tilesetPlace(parts []scenemodel.Part, pl tileset.Placement, cellMetres floa
 		{[3]float64{-sx, 0, 0}, [3]float64{sx * half, 0, 0}},
 		{[3]float64{0, 0, -sz}, [3]float64{0, 0, sz * half}},
 	} {
-		opts := author.DefaultBisectOptions()
+		opts := authorseamrepair.DefaultBisectOptions()
 		opts.Normal, opts.NormalSet = plane.normal, true
 		opts.Point, opts.PointSet = plane.point, true
-		opts.Keep = author.BisectKeepOuter
+		opts.Keep = authorseamrepair.BisectKeepOuter
 		opts.Fill = false
-		if _, err := author.BisectBuilt(b, opts); err != nil {
+		if _, err := authorseamrepair.BisectBuilt(b, opts); err != nil {
 			return nil, err
 		}
 	}

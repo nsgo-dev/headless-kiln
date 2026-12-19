@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type planarResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.PlanarDecimateReport
+	authormeshdecimate.PlanarDecimateReport
 }
 
 func definePlanar(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,8 +44,8 @@ func definePlanar(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-planar.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.Float64Var(&angleDeg, "angle", author.DefaultPlanarAngleDeg, "maximum dihedral angle in `degrees` (0-180) between coplanar triangles")
-	fs.Float64Var(&collinearAngleDeg, "collinear-angle", author.DefaultPlanarCollinearAngleDeg, "maximum boundary turning angle in `degrees` (0-180) for dissolving collinear boundary vertices")
+	fs.Float64Var(&angleDeg, "angle", authormeshdecimate.DefaultPlanarAngleDeg, "maximum dihedral angle in `degrees` (0-180) between coplanar triangles")
+	fs.Float64Var(&collinearAngleDeg, "collinear-angle", authormeshdecimate.DefaultPlanarCollinearAngleDeg, "maximum boundary turning angle in `degrees` (0-180) for dissolving collinear boundary vertices")
 	fs.BoolVar(&delimitUV, "delimit-uv", true, "preserve UV seams and non-linear UV boundaries across planar regions")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute area-weighted vertex normals after planar decimation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -89,7 +89,7 @@ func definePlanar(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.PlanarDecimateBuilt(sc.Built, author.PlanarDecimateOptions{
+		rep, err := authormeshdecimate.PlanarDecimateBuilt(sc.Built, authormeshdecimate.PlanarDecimateOptions{
 			AngleDeg:          angleDeg,
 			CollinearAngleDeg: collinearAngleDeg,
 			DelimitUV:         delimitUV,

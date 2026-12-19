@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshflagCommand = &clikit.Command{
 
 type mflgResult struct {
 	clikit.Result
-	author.MeshFlagReport
+	authormeshglobe.MeshFlagReport
 }
 
 func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFlagOptions()
+	defaults := authormeshglobe.DefaultMeshFlagOptions()
 	var (
 		outPath    string
 		style      string
@@ -76,7 +77,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-wave must be in [0, 1], got %v", waveAmp)
 		}
 
-		opts := author.MeshFlagOptions{
+		opts := authormeshglobe.MeshFlagOptions{
 			Style:      style,
 			Height:     height,
 			FlagWidth:  flagWidth,
@@ -87,7 +88,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ClothColor: clothColor,
 		}
 
-		rep, err := author.WriteMeshFlagGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshFlagGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

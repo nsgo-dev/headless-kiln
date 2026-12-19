@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbeaconCommand = &clikit.Command{
 
 type mbcnResult struct {
 	clikit.Result
-	author.MeshBeaconReport
+	authorseamrepair.MeshBeaconReport
 }
 
 func mbcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBeaconOptions()
+	defaults := authorseamrepair.DefaultMeshBeaconOptions()
 	var (
 		outPath   string
 		style     string
@@ -72,7 +73,7 @@ func mbcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-radius must be finite and > 0, got %v", radius)
 		}
 
-		opts := author.MeshBeaconOptions{
+		opts := authorseamrepair.MeshBeaconOptions{
 			Style:     style,
 			Height:    height,
 			Radius:    radius,
@@ -84,7 +85,7 @@ func mbcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshBeaconGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBeaconGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type bendResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.BendReport
+	authorseamrepair.BendReport
 }
 
 func defineBend(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,16 +48,16 @@ func defineBend(a *app, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.BendModeBend), "Simple Deform `mode`: bend, twist, taper or stretch")
-	fs.StringVar(&axisStr, "axis", string(author.BendAxisY), "primary deformation `axis`: y, x or z")
-	fs.Float64Var(&angleDeg, "angle", author.DefaultBendAngleDeg, "total bend or twist `angle` in degrees (used by bend and twist)")
-	fs.Float64Var(&factor, "factor", author.DefaultBendFactor, "deformation `factor` (used by taper and stretch)")
+	fs.StringVar(&modeStr, "mode", string(authorseamrepair.BendModeBend), "Simple Deform `mode`: bend, twist, taper or stretch")
+	fs.StringVar(&axisStr, "axis", string(authorseamrepair.BendAxisY), "primary deformation `axis`: y, x or z")
+	fs.Float64Var(&angleDeg, "angle", authorseamrepair.DefaultBendAngleDeg, "total bend or twist `angle` in degrees (used by bend and twist)")
+	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultBendFactor, "deformation `factor` (used by taper and stretch)")
 	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -axis to clamp deformation")
 	fs.BoolVar(&lockX, "lock-x", false, "lock X-axis scaling during taper and stretch")
 	fs.BoolVar(&lockY, "lock-y", false, "lock Y-axis scaling during taper and stretch")
 	fs.BoolVar(&lockZ, "lock-z", false, "lock Z-axis scaling during taper and stretch")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute unit normals and glTF tangents after deformation")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultBendHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authorseamrepair.DefaultBendHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-bend.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -67,11 +67,11 @@ func defineBend(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("bend takes one model or scene file, got %d arguments", len(args))
 		}
 
-		mode, err := author.ParseBendMode(modeStr)
+		mode, err := authorseamrepair.ParseBendMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseBendAxis(axisStr)
+		axis, err := authorseamrepair.ParseBendAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
@@ -81,7 +81,7 @@ func defineBend(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(factor) || math.IsInf(factor, 0) {
 			return usagef("-factor must be finite, got %v", factor)
 		}
-		limits, err := author.ParseBendLimits(limitsStr)
+		limits, err := authorseamrepair.ParseBendLimits(limitsStr)
 		if err != nil {
 			return usagef("-limits: %v", err)
 		}
@@ -117,7 +117,7 @@ func defineBend(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.BendBuilt(sc.Built, author.BendOptions{
+		rep, err := authorseamrepair.BendBuilt(sc.Built, authorseamrepair.BendOptions{
 			Mode:             mode,
 			Axis:             axis,
 			AngleDeg:         angleDeg,

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshnormalCommand = &clikit.Command{
 
 type mnrmModResult struct {
 	clikit.Result
-	author.MeshNormalReport
+	authormeshobservatory.MeshNormalReport
 }
 
 func mnrmModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshNormalOptions()
+	defaults := authormeshobservatory.DefaultMeshNormalOptions()
 	var (
 		mode          string
 		smoothAngle   float64
@@ -63,7 +63,7 @@ func mnrmModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-weight-power must be finite and in [0, 10], got %v", weightPower)
 		}
 
-		opts := author.MeshNormalOptions{
+		opts := authormeshobservatory.MeshNormalOptions{
 			Mode:          m,
 			SmoothAngle:   smoothAngle,
 			WeightPower:   weightPower,
@@ -71,7 +71,7 @@ func mnrmModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Flip:          flip,
 		}
 
-		rep, err := author.EditMeshNormalsGLB(args[0], outPath, opts)
+		rep, err := authormeshobservatory.EditMeshNormalsGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,7 +18,7 @@ var MeshstripCommand = &clikit.Command{
 
 type mstpResult struct {
 	clikit.Result
-	author.MeshStripReport
+	authorsolidify.MeshStripReport
 }
 
 func mstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -59,7 +59,7 @@ func mstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshstrip needs -o <output.glb>")
 		}
 
-		opts := author.MeshStripOptions{
+		opts := authorsolidify.MeshStripOptions{
 			DropUV0:      dropUV0,
 			DropUV1:      dropUV1,
 			DropTangents: dropTangents,
@@ -75,7 +75,7 @@ func mstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshstrip needs at least one -drop-* flag or -compact")
 		}
 
-		rep, err := author.StripMeshGLB(args[0], outPath, opts)
+		rep, err := authorsolidify.StripMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

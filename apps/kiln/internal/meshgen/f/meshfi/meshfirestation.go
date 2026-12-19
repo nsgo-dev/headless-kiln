@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshfirestationCommand = &clikit.Command{
 
 type mfstResult struct {
 	clikit.Result
-	author.MeshFirestationReport
+	authormeshfiretruck.MeshFirestationReport
 }
 
 func mfstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFirestationOptions()
+	defaults := authormeshfiretruck.DefaultMeshFirestationOptions()
 	var (
 		outPath     string
 		preset      string
@@ -91,7 +91,7 @@ func mfstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		defW, defD, defH, defBays, defTH := author.MeshFirestationPresetDefaults(preset)
+		defW, defD, defH, defBays, defTH := authormeshfiretruck.MeshFirestationPresetDefaults(preset)
 		if !widthSet {
 			width = defW
 		}
@@ -130,7 +130,7 @@ func mfstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshFirestationOptions{
+		opts := authormeshfiretruck.MeshFirestationOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -147,7 +147,7 @@ func mfstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshFirestationGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshFirestationGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshferriswheelCommand = &clikit.Command{
 
 type mfrwResult struct {
 	clikit.Result
-	author.MeshFerrisWheelReport
+	authormeshfiretruck.MeshFerrisWheelReport
 }
 
 func mfrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFerrisWheelOptions()
+	defaults := authormeshfiretruck.DefaultMeshFerrisWheelOptions()
 	var (
 		outPath      string
 		preset       string
@@ -92,7 +92,7 @@ func mfrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 32], got %d", segments)
 		}
 
-		opts := author.MeshFerrisWheelOptions{
+		opts := authormeshfiretruck.MeshFerrisWheelOptions{
 			Preset:       preset,
 			Radius:       radius,
 			HubHeight:    hubHeight,
@@ -108,7 +108,7 @@ func mfrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			DeckColor:    deckColor,
 		}
 
-		rep, err := author.WriteMeshFerrisWheelGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshFerrisWheelGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

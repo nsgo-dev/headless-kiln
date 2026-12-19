@@ -16,7 +16,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -53,12 +54,12 @@ var colliderSuffix = map[collision.Kind]string{
 	collision.Convex:  "-convcolonly",
 }
 
-type colliderInfo = author.ColliderInfo
-type collisionReport = author.CollisionReport
-type namedShape = author.NamedShape
+type colliderInfo = authormeshchest.ColliderInfo
+type collisionReport = authormeshchest.CollisionReport
+type namedShape = authormeshchest.NamedShape
 
 func visualTriangles(sc *scene.Scene) [][3]cadcore.Vec3 {
-	return author.VisualTriangles(sc)
+	return authormeshchest.VisualTriangles(sc)
 }
 
 // collisionOutput is the colliders -collision fitted to a model, ready to add to its .glb.
@@ -171,11 +172,11 @@ func (c *collisionOutput) summary(w io.Writer) {
 }
 
 func measureColliders(tris [][3]cadcore.Vec3, shapes []namedShape) collisionReport {
-	return author.MeasureColliders(tris, shapes)
+	return authormeshchest.MeasureColliders(tris, shapes)
 }
 
 func modelColliderShapes(sc *scene.Scene) []namedShape {
-	return author.ModelColliderShapes(sc)
+	return authormeshchest.ModelColliderShapes(sc)
 }
 
 // Overlay colours: green for solid colliders and amber for triggers, each darker where the model hides it.
@@ -206,7 +207,7 @@ func colliderSegments(sc *scene.Scene) []renderlookdev.Segment {
 }
 
 func colliderFindings(file string, sc *scene.Scene, tol float64) ([]diag.Diagnostic, *collisionReport) {
-	return author.ColliderFindings(file, sc, tol)
+	return authormeshchest.ColliderFindings(file, sc, tol)
 }
 
 // writeCollisionSummary writes the text form of kiln check's collision report.
@@ -236,7 +237,7 @@ func defineCollision(a *app, fs *flag.FlagSet) func(args []string) error {
 	glbOut := fs.String("glb", "", "optional `.glb` `file` to write with fitted ragdoll bone colliders embedded as collision-only nodes")
 	modeStr := fs.String("mode", "", "collider `mode` for `.glb` export: hull, box, capsule, decompose[:N] or bones[:capsule|box]")
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
-	export := fs.String("export", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(author.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
+	export := fs.String("export", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(authormeshislands.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
 	outDir := fs.String("out-dir", "", "output `directory` for -export")
 
 	return func(args []string) error {
@@ -250,7 +251,7 @@ func defineCollision(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !*ragdoll && *modeStr == "" {
 			return usagef("collision needs -ragdoll or -mode <hull|box|capsule|decompose[:N]|bones[:capsule|box]>")
 		}
-		engines, err := parseExportEngines(*export, author.RagdollExportEngines)
+		engines, err := parseExportEngines(*export, authormeshislands.RagdollExportEngines)
 		if err != nil {
 			return err
 		}
@@ -335,7 +336,7 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		for i, p := range pairs {
 			touching[i] = [2]string{rag.Bodies[p[0]].Bone, rag.Bodies[p[1]].Bone}
 		}
-		files, err := author.ExportRagdoll(stem, rag, ragdollBoneRest(sc), touching, engines)
+		files, err := authormeshislands.ExportRagdoll(stem, rag, ragdollBoneRest(sc), touching, engines)
 		if err != nil {
 			return err
 		}
@@ -420,12 +421,12 @@ func ragdollBoneNames(groups []scene.BoneVertices) map[*scene3d.Node]string {
 }
 
 // ragdollBoneRest returns the rest transform in model space of every bone of sc's skins, by ragdoll bone name.
-func ragdollBoneRest(sc *scene.Scene) map[string]author.RagdollBoneRest {
+func ragdollBoneRest(sc *scene.Scene) map[string]authormeshislands.RagdollBoneRest {
 	groups := scene.BoneVertexGroups(sc.Built)
-	out := make(map[string]author.RagdollBoneRest, len(groups))
+	out := make(map[string]authormeshislands.RagdollBoneRest, len(groups))
 	for node, name := range ragdollBoneNames(groups) {
 		wt := node.WorldTransform()
-		out[name] = author.RagdollBoneRest{
+		out[name] = authormeshislands.RagdollBoneRest{
 			Pos:   cadcore.Vec3{X: float64(wt.Pos.X), Y: float64(wt.Pos.Y), Z: float64(wt.Pos.Z)},
 			Rot:   [4]float64{float64(wt.Rot.X), float64(wt.Rot.Y), float64(wt.Rot.Z), float64(wt.Rot.W)},
 			Scale: float64(wt.Scale.X),

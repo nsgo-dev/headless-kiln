@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var symmetrizeCommand = &command{
@@ -18,7 +17,7 @@ var symmetrizeCommand = &command{
 
 type symmResult struct {
 	result
-	author.SymmetrizeReport
+	authormeshchair.SymmetrizeReport
 }
 
 func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -33,9 +32,9 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&dirStr, "dir", string(author.SymmetrizeXToNegX), "symmetry `direction`: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z")
+	fs.StringVar(&dirStr, "dir", string(authormeshchair.SymmetrizeXToNegX), "symmetry `direction`: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z")
 	fs.Float64Var(&offset, "offset", 0, "symmetry plane `offset` along the chosen axis in metres")
-	fs.Float64Var(&weldTol, "weld-tol", author.DefaultSymmetrizeWeldTol, "seam snapping and welding `tolerance` in metres (>= 0)")
+	fs.Float64Var(&weldTol, "weld-tol", authormeshchair.DefaultSymmetrizeWeldTol, "seam snapping and welding `tolerance` in metres (>= 0)")
 	fs.BoolVar(&mirrorUV, "mirror-uv", false, "flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space)")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after symmetrizing")
 	mirrorBonesFlag(fs, &groups)
@@ -49,7 +48,7 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return usagef("-o is required")
 		}
-		dir, err := author.ParseSymmetrizeDir(dirStr)
+		dir, err := authormeshchair.ParseSymmetrizeDir(dirStr)
 		if err != nil {
 			return usagef("-dir: %v", err)
 		}
@@ -62,7 +61,7 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		bones, _ := mirrorBonesMode(fs, groups)
-		rep, err := author.SymmetrizeGLB(inPath, out, author.SymmetrizeOptions{
+		rep, err := authormeshchair.SymmetrizeGLB(inPath, out, authormeshchair.SymmetrizeOptions{
 			Direction:      dir,
 			Offset:         offset,
 			WeldTol:        weldTol,

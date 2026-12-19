@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -25,7 +25,7 @@ type voxelizeCommandResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	author.VoxelizeReport
+	authormeshcolorbake.VoxelizeReport
 }
 
 func defineVoxelize(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -38,10 +38,10 @@ func defineVoxelize(a *app, fs *flag.FlagSet) func(args []string) error {
 		outPath string
 		jsonOut bool
 	)
-	fs.IntVar(&res, "res", author.DefaultVoxelResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", author.MinVoxelResolution, author.MaxVoxelResolution))
+	fs.IntVar(&res, "res", authormeshcolorbake.DefaultVoxelResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", authormeshcolorbake.MinVoxelResolution, authormeshcolorbake.MaxVoxelResolution))
 	fs.BoolVar(&solid, "solid", true, "flood-fill enclosed interior voxels so solid models have zero hollow backfaces")
 	fs.BoolVar(&greedy, "greedy", true, "merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads")
-	fs.IntVar(&palette, "palette", 0, fmt.Sprintf("quantize voxel colors into at most `N` palette entries via median-cut + k-means (0 preserves exact colors, max %d)", author.MaxVoxelPalette))
+	fs.IntVar(&palette, "palette", 0, fmt.Sprintf("quantize voxel colors into at most `N` palette entries via median-cut + k-means (0 preserves exact colors, max %d)", authormeshcolorbake.MaxVoxelPalette))
 	fs.BoolVar(&bakedAO, "baked-ao", false, "bake 4-neighbor corner ambient occlusion into COLOR_0 to darken concave voxel creases")
 	fs.StringVar(&outPath, "o", "", "output voxel art `.glb` `file` (default out/<name>-voxel.glb)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -50,11 +50,11 @@ func defineVoxelize(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("voxelize takes one model file, got %d arguments", len(args))
 		}
-		if res < author.MinVoxelResolution || res > author.MaxVoxelResolution {
-			return usagef("-res must be between %d and %d, got %d", author.MinVoxelResolution, author.MaxVoxelResolution, res)
+		if res < authormeshcolorbake.MinVoxelResolution || res > authormeshcolorbake.MaxVoxelResolution {
+			return usagef("-res must be between %d and %d, got %d", authormeshcolorbake.MinVoxelResolution, authormeshcolorbake.MaxVoxelResolution, res)
 		}
-		if palette < 0 || palette > author.MaxVoxelPalette {
-			return usagef("-palette must be between 0 and %d, got %d", author.MaxVoxelPalette, palette)
+		if palette < 0 || palette > authormeshcolorbake.MaxVoxelPalette {
+			return usagef("-palette must be between 0 and %d, got %d", authormeshcolorbake.MaxVoxelPalette, palette)
 		}
 
 		inPath := args[0]
@@ -85,7 +85,7 @@ func defineVoxelize(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		vres, err := author.VoxelizeScene(sc, author.VoxelizeOptions{
+		vres, err := authormeshcolorbake.VoxelizeScene(sc, authormeshcolorbake.VoxelizeOptions{
 			Resolution: res,
 			Solid:      solid,
 			Greedy:     greedy,
@@ -97,7 +97,7 @@ func defineVoxelize(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		glb, err := author.EncodeVoxelGLB(vres.Built)
+		glb, err := authormeshcolorbake.EncodeVoxelGLB(vres.Built)
 		if err != nil {
 			return err
 		}

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
@@ -36,7 +36,7 @@ type cardfitResult struct {
 	AreaVsTrim  float64 `json:"areaVsTrim,omitempty"`
 	AreaVsFrame float64 `json:"areaVsFrame,omitempty"`
 	// Cards is the GLB mode's report.
-	Cards *author.CardfitGLBReport `json:"cards,omitempty"`
+	Cards *authormeshdecimate.CardfitGLBReport `json:"cards,omitempty"`
 }
 
 func defineCardfit(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -96,7 +96,7 @@ func defineCardfit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if out == "" {
 				out = filepath.Join("out", stem+"-cardfit.glb")
 			}
-			rep, err := author.CardfitGLB(in, out, author.CardfitGLBOptions{Verts: verts, Threshold: threshold, Dilate: dilate})
+			rep, err := authormeshdecimate.CardfitGLB(in, out, authormeshdecimate.CardfitGLBOptions{Verts: verts, Threshold: threshold, Dilate: dilate})
 			if err != nil {
 				return err
 			}

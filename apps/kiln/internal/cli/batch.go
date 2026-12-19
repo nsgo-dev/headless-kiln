@@ -19,7 +19,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
@@ -35,9 +35,9 @@ var batchCommand = &command{
 	define:  defineBatch,
 }
 
-type batchManifest = author.BatchManifest
+type batchManifest = authoruv.BatchManifest
 
-type batchJob = author.BatchJob
+type batchJob = authoruv.BatchJob
 
 type batchResult struct {
 	result

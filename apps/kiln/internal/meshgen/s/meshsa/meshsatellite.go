@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsatelliteCommand = &clikit.Command{
 
 type msatResult struct {
 	clikit.Result
-	author.MeshSatelliteReport
+	authormeshshrinkwrap.MeshSatelliteReport
 }
 
 func msatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSatelliteOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshSatelliteOptions()
 	var (
 		outPath     string
 		preset      string
@@ -100,7 +101,7 @@ func msatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-metallic must be in [0.0, 1.0], got %v", metallic)
 		}
 
-		opts := author.MeshSatelliteOptions{
+		opts := authormeshshrinkwrap.MeshSatelliteOptions{
 			Preset:      preset,
 			BodyRadius:  bodyRadius,
 			BodyLength:  bodyLength,
@@ -117,7 +118,7 @@ func msatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Metallic:    metallic,
 		}
 
-		rep, err := author.WriteMeshSatelliteGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshSatelliteGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

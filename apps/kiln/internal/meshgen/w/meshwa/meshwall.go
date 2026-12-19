@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshwallCommand = &clikit.Command{
 
 type mwllResult struct {
 	clikit.Result
-	author.MeshWallReport
+	authormeshbook.MeshWallReport
 }
 
 func mwllDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWallOptions()
+	defaults := authormeshbook.DefaultMeshWallOptions()
 	var (
 		style         string
 		width         float64
@@ -61,7 +61,7 @@ func mwllDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshwall needs -o <output.glb>")
 		}
 
-		opts := author.MeshWallOptions{
+		opts := authormeshbook.MeshWallOptions{
 			Style:         style,
 			Width:         width,
 			Height:        height,
@@ -75,7 +75,7 @@ func mwllDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:     trimColor,
 		}
 
-		rep, err := author.WriteMeshWallGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshWallGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshwall:") {
 				return clikit.Usagef("%v", err)

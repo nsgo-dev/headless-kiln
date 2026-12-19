@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -28,7 +29,7 @@ type heightmapResult struct {
 	Input string `json:"input"`
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	author.HeightmapMeshReport
+	authorcrowd.HeightmapMeshReport
 }
 
 func defineHeightmap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -48,27 +49,27 @@ func defineHeightmap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.Float64Var(&width, "width", author.DefaultHeightmapWidth,
+	fs.Float64Var(&width, "width", authorcrowd.DefaultHeightmapWidth,
 		"terrain extent along X in `metres` (> 0)")
-	fs.Float64Var(&depth, "depth", author.DefaultHeightmapDepth,
+	fs.Float64Var(&depth, "depth", authorcrowd.DefaultHeightmapDepth,
 		"terrain extent along Z in `metres` (> 0)")
-	fs.Float64Var(&height, "height", author.DefaultHeightmapHeight,
+	fs.Float64Var(&height, "height", authorcrowd.DefaultHeightmapHeight,
 		"peak elevation in `metres` for luminance 1.0 (> 0)")
-	fs.IntVar(&resolution, "resolution", author.DefaultHeightmapResolution,
-		fmt.Sprintf("subdivided grid cells `N` per axis (clamped %d-%d)", author.MinHeightmapResolution, author.MaxHeightmapResolution))
-	fs.IntVar(&smooth, "smooth", author.DefaultHeightmapSmooth,
-		fmt.Sprintf("Laplacian heightfield smoothing passes `N` before mesh emission (clamped %d-%d)", author.MinHeightmapSmooth, author.MaxHeightmapSmooth))
-	fs.Float64Var(&skirt, "skirt", author.DefaultHeightmapSkirt,
+	fs.IntVar(&resolution, "resolution", authorcrowd.DefaultHeightmapResolution,
+		fmt.Sprintf("subdivided grid cells `N` per axis (clamped %d-%d)", authorcrowd.MinHeightmapResolution, authorcrowd.MaxHeightmapResolution))
+	fs.IntVar(&smooth, "smooth", authorcrowd.DefaultHeightmapSmooth,
+		fmt.Sprintf("Laplacian heightfield smoothing passes `N` before mesh emission (clamped %d-%d)", authorcrowd.MinHeightmapSmooth, authorcrowd.MaxHeightmapSmooth))
+	fs.Float64Var(&skirt, "skirt", authorcrowd.DefaultHeightmapSkirt,
 		"downward vertical border skirt depth in `metres` (>= 0; mutually exclusive with -solid-base)")
-	fs.Float64Var(&solidBase, "solid-base", author.DefaultHeightmapSolidBase,
+	fs.Float64Var(&solidBase, "solid-base", authorcrowd.DefaultHeightmapSolidBase,
 		"watertight relief slab base depth below y = 0 in `metres` (>= 0; mutually exclusive with -skirt)")
 	fs.StringVar(&albedoPath, "albedo", "",
 		"optional albedo `.png` texture embedded as the glTF material's baseColorTexture")
 	fs.BoolVar(&invert, "invert", false,
 		"invert normalized height values (1 - h)")
 	fs.StringVar(&colorHex, "color", "",
-		fmt.Sprintf("optional sRGB hex fallback material colour `#RRGGBB` when -albedo is omitted (default %s)", author.DefaultHeightmapColor))
-	fs.Float64Var(&roughness, "roughness", author.DefaultHeightmapRoughness,
+		fmt.Sprintf("optional sRGB hex fallback material colour `#RRGGBB` when -albedo is omitted (default %s)", authorcrowd.DefaultHeightmapColor))
+	fs.Float64Var(&roughness, "roughness", authorcrowd.DefaultHeightmapRoughness,
 		"PBR roughness factor `f` in [0, 1]")
 	fs.StringVar(&out, "o", "",
 		"output `.glb` file (required)")
@@ -107,13 +108,13 @@ func defineHeightmap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-roughness must be in [0, 1], got %v", roughness)
 		}
 		if colorHex != "" {
-			if _, err := author.ParseHeightmapColor(colorHex); err != nil {
+			if _, err := authorcrowd.ParseHeightmapColor(colorHex); err != nil {
 				return clikit.Usagef("-color %q must be a 6-digit hex colour (#RRGGBB)", colorHex)
 			}
 		}
 
 		inPath := args[0]
-		built, rep, err := author.GenerateHeightmapBuilt(author.HeightmapMeshOptions{
+		built, rep, err := authorcrowd.GenerateHeightmapBuilt(authorcrowd.HeightmapMeshOptions{
 			HeightmapPath: inPath,
 			Width:         width,
 			Depth:         depth,

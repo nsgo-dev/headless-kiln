@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshhospitalCommand = &clikit.Command{
 
 type mhspResult struct {
 	clikit.Result
-	author.MeshHospitalReport
+	authormeshhydrant.MeshHospitalReport
 }
 
 func mhspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHospitalOptions()
+	defaults := authormeshhydrant.DefaultMeshHospitalOptions()
 	var (
 		outPath    string
 		preset     string
@@ -91,7 +92,7 @@ func mhspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshHospitalOptions{
+		opts := authormeshhydrant.MeshHospitalOptions{
 			Preset:     preset,
 			Width:      width,
 			Depth:      depth,
@@ -108,7 +109,7 @@ func mhspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor: lightColor,
 		}
 
-		rep, err := author.WriteMeshHospitalGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHospitalGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

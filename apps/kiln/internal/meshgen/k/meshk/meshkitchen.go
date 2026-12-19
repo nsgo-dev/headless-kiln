@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshkitchenCommand = &clikit.Command{
 
 type mktnResult struct {
 	clikit.Result
-	author.MeshKitchenReport
+	authormeshlightmap.MeshKitchenReport
 }
 
 func mktnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshKitchenOptions()
+	defaults := authormeshlightmap.DefaultMeshKitchenOptions()
 	var (
 		outPath    string
 		style      string
@@ -58,11 +58,11 @@ func mktnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case author.MeshKitchenStyleCounter,
-			author.MeshKitchenStyleStove,
-			author.MeshKitchenStyleFridge,
-			author.MeshKitchenStyleIsland,
-			author.MeshKitchenStyleBar:
+		case authormeshlightmap.MeshKitchenStyleCounter,
+			authormeshlightmap.MeshKitchenStyleStove,
+			authormeshlightmap.MeshKitchenStyleFridge,
+			authormeshlightmap.MeshKitchenStyleIsland,
+			authormeshlightmap.MeshKitchenStyleBar:
 		default:
 			return clikit.Usagef("-style must be counter, stove, fridge, island, or bar, got %q", style)
 		}
@@ -77,7 +77,7 @@ func mktnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 
-		opts := author.MeshKitchenOptions{
+		opts := authormeshlightmap.MeshKitchenOptions{
 			Style:      style,
 			Width:      width,
 			Depth:      depth,
@@ -88,7 +88,7 @@ func mktnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshKitchenGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshKitchenGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

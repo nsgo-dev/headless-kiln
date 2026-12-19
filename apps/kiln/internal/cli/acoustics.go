@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/acoustics"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -113,7 +113,7 @@ func defineAcoustics(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		lv, err := acoustics.Analyze(sc, author.NavCollideSkips(sc.Doc), opts)
+		lv, err := acoustics.Analyze(sc, authormeshdecimate.NavCollideSkips(sc.Doc), opts)
 		if err != nil {
 			return err
 		}

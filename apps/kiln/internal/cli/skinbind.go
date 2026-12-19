@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type skinbindResult struct {
 	Output string `json:"output,omitempty"`
 	Rig    string `json:"rig,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	author.SkinBindReport
+	authormeshislands.SkinBindReport
 }
 
 func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,13 +44,13 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 		outPath       string
 		asJSON        bool
 	)
-	fs.StringVar(&skeletonStr, "skeleton", string(author.SkinBindSkeletonHumanoid), "skeleton `preset` to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis)")
-	fs.IntVar(&bones, "bones", author.DefaultSkinBindBones, fmt.Sprintf("bone count `N` for -skeleton spine (1-%d)", author.MaxSkinBindBones))
+	fs.StringVar(&skeletonStr, "skeleton", string(authormeshislands.SkinBindSkeletonHumanoid), "skeleton `preset` to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis)")
+	fs.IntVar(&bones, "bones", authormeshislands.DefaultSkinBindBones, fmt.Sprintf("bone count `N` for -skeleton spine (1-%d)", authormeshislands.MaxSkinBindBones))
 	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged `.glb` or `.gltf` `file` and bind the input mesh to it")
-	fs.StringVar(&methodStr, "method", string(author.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone)")
-	fs.IntVar(&smoothIters, "smooth-iters", author.DefaultSkinBindSmoothIters, "Laplacian mesh-graph heat-diffusion passes `N` (>= 0)")
-	fs.Float64Var(&falloff, "falloff", author.DefaultSkinBindFalloff, "weight falloff exponent `f` (> 0)")
-	fs.IntVar(&maxInfluences, "max-influences", author.DefaultSkinBindMaxInfluences, "maximum bone influences per vertex `N` (1-4)")
+	fs.StringVar(&methodStr, "method", string(authormeshislands.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone)")
+	fs.IntVar(&smoothIters, "smooth-iters", authormeshislands.DefaultSkinBindSmoothIters, "Laplacian mesh-graph heat-diffusion passes `N` (>= 0)")
+	fs.Float64Var(&falloff, "falloff", authormeshislands.DefaultSkinBindFalloff, "weight falloff exponent `f` (> 0)")
+	fs.IntVar(&maxInfluences, "max-influences", authormeshislands.DefaultSkinBindMaxInfluences, "maximum bone influences per vertex `N` (1-4)")
 	fs.StringVar(&outPath, "o", "", "output skinned `.glb` `file` (default out/<name>-skinned.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -81,21 +81,21 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-rig expects a .glb or .gltf file, got %q", rigPath)
 			}
 		}
-		skeleton, err := author.ParseSkinBindSkeleton(skeletonStr)
+		skeleton, err := authormeshislands.ParseSkinBindSkeleton(skeletonStr)
 		if err != nil {
 			return usagef("-skeleton: %v", err)
 		}
-		if bones < 1 || bones > author.MaxSkinBindBones {
-			return usagef("-bones must be between 1 and %d, got %d", author.MaxSkinBindBones, bones)
+		if bones < 1 || bones > authormeshislands.MaxSkinBindBones {
+			return usagef("-bones must be between 1 and %d, got %d", authormeshislands.MaxSkinBindBones, bones)
 		}
-		if bonesSet && (rigPath != "" || skeleton != author.SkinBindSkeletonSpine) {
+		if bonesSet && (rigPath != "" || skeleton != authormeshislands.SkinBindSkeletonSpine) {
 			return usagef("-bones applies only to -skeleton spine")
 		}
-		method, err := author.ParseSkinBindMethod(methodStr)
+		method, err := authormeshislands.ParseSkinBindMethod(methodStr)
 		if err != nil {
 			return usagef("-method: %v", err)
 		}
-		if method == author.SkinBindMethodBoneHeat && (smoothSet || falloffSet) {
+		if method == authormeshislands.SkinBindMethodBoneHeat && (smoothSet || falloffSet) {
 			return usagef("-method bone-heat solves the weights outright, so it takes neither -smooth-iters nor -falloff")
 		}
 		if smoothIters < 0 {
@@ -152,7 +152,7 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 			rigBuilt = rigScene.Built
 		}
 
-		rep, err := author.BindSkin(sc.Built, author.SkinBindOptions{
+		rep, err := authormeshislands.BindSkin(sc.Built, authormeshislands.SkinBindOptions{
 			Skeleton:       skeleton,
 			Bones:          bones,
 			RigSource:      rigBuilt,

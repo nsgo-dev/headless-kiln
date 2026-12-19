@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtractorCommand = &clikit.Command{
 
 type mtrctResult struct {
 	clikit.Result
-	author.MeshTractorReport
+	authormeshuvcopy.MeshTractorReport
 }
 
 func mtrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTractorOptions()
+	defaults := authormeshuvcopy.DefaultMeshTractorOptions()
 	var (
 		outPath          string
 		preset           string
@@ -99,7 +99,7 @@ func mtrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshTractorOptions{
+		opts := authormeshuvcopy.MeshTractorOptions{
 			Preset:           preset,
 			Length:           length,
 			Width:            width,
@@ -117,7 +117,7 @@ func mtrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:       lightColor,
 		}
 
-		rep, err := author.WriteMeshTractorGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTractorGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

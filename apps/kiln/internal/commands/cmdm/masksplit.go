@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -25,11 +25,11 @@ type mskpResult struct {
 	clikit.Result
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	author.MaskSplitReport
+	authornormal.MaskSplitReport
 }
 
 func mskpPresetList() string {
-	presets := author.ListMaskSplitPresets()
+	presets := authornormal.ListMaskSplitPresets()
 	names := make([]string, 0, len(presets))
 	for _, p := range presets {
 		names = append(names, string(p))
@@ -48,15 +48,15 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(author.DefaultMaskSplitPreset),
+	fs.StringVar(&presetStr, "preset", string(authornormal.DefaultMaskSplitPreset),
 		fmt.Sprintf("biome PBR material `preset` (%s)", mskpPresetList()))
-	fs.Float64Var(&steepAngle, "steep-angle", author.DefaultMaskSplitSteepAngleDeg,
+	fs.Float64Var(&steepAngle, "steep-angle", authornormal.DefaultMaskSplitSteepAngleDeg,
 		"slope threshold in `degrees` from vertical up Y+ above which faces get cliff/rock material (0-180)")
-	fs.Float64Var(&lowPct, "low-pct", author.DefaultMaskSplitLowHeightPct,
+	fs.Float64Var(&lowPct, "low-pct", authornormal.DefaultMaskSplitLowHeightPct,
 		"normalized elevation `ratio` in [0, 1] below which gentle faces get low/waterline material")
-	fs.Float64Var(&highPct, "high-pct", author.DefaultMaskSplitHighHeightPct,
+	fs.Float64Var(&highPct, "high-pct", authornormal.DefaultMaskSplitHighHeightPct,
 		"normalized elevation `ratio` in [0, 1] above which gentle faces get high/peak material")
-	fs.Float64Var(&overhangAngle, "overhang-angle", author.DefaultMaskSplitOverhangAngleDeg,
+	fs.Float64Var(&overhangAngle, "overhang-angle", authornormal.DefaultMaskSplitOverhangAngleDeg,
 		"angle threshold in `degrees` from vertical up Y+ above which underside faces get overhang material (0-180)")
 	fs.StringVar(&out, "o", "",
 		"output `.glb` file (required)")
@@ -73,7 +73,7 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
-		preset, err := author.ParseMaskSplitPreset(presetStr)
+		preset, err := authornormal.ParseMaskSplitPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
@@ -97,7 +97,7 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
-		rep, err := author.MaskSplitGLB(inPath, out, author.MaskSplitOptions{
+		rep, err := authornormal.MaskSplitGLB(inPath, out, authornormal.MaskSplitOptions{
 			Preset:           preset,
 			SteepAngleDeg:    steepAngle,
 			LowHeightPct:     lowPct,

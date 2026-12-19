@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshchairCommand = &clikit.Command{
 
 type mchrResult struct {
 	clikit.Result
-	author.MeshChairReport
+	authormeshchair.MeshChairReport
 }
 
 func mchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChairOptions()
+	defaults := authormeshchair.DefaultMeshChairOptions()
 	var (
 		outPath      string
 		style        string
@@ -95,7 +95,7 @@ func mchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshChairOptions{
+		opts := authormeshchair.MeshChairOptions{
 			Style:        style,
 			Width:        width,
 			Depth:        depth,
@@ -115,7 +115,7 @@ func mchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Cushion = &v
 		}
 
-		rep, err := author.WriteMeshChairGLB(outPath, opts)
+		rep, err := authormeshchair.WriteMeshChairGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

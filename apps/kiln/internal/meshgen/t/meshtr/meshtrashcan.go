@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtrashcanCommand = &clikit.Command{
 
 type mtrsResult struct {
 	clikit.Result
-	author.MeshTrashcanReport
+	authormeshuvcopy.MeshTrashcanReport
 }
 
 func mtrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTrashcanOptions()
+	defaults := authormeshuvcopy.DefaultMeshTrashcanOptions()
 	var (
 		outPath   string
 		style     string
@@ -68,7 +68,7 @@ func mtrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-open-angle must be finite and in [0, 120], got %v", openAngle)
 		}
 
-		opts := author.MeshTrashcanOptions{
+		opts := authormeshuvcopy.MeshTrashcanOptions{
 			Style:     style,
 			Height:    height,
 			OpenAngle: openAngle,
@@ -78,7 +78,7 @@ func mtrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshTrashcanGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTrashcanGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

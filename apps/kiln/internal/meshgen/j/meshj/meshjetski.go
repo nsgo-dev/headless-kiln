@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshjetskiCommand = &clikit.Command{
 
 type mjskResult struct {
 	clikit.Result
-	author.MeshJetskiReport
+	authormeshlightmap.MeshJetskiReport
 }
 
 func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshJetskiOptions()
+	defaults := authormeshlightmap.DefaultMeshJetskiOptions()
 	var (
 		outPath     string
 		preset      string
@@ -89,7 +90,7 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshJetskiOptions{
+		opts := authormeshlightmap.MeshJetskiOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -105,7 +106,7 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:   trimColor,
 		}
 
-		rep, err := author.WriteMeshJetskiGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshJetskiGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

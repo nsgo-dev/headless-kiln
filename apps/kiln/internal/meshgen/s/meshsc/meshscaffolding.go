@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +18,11 @@ var MeshscaffoldingCommand = &clikit.Command{
 
 type mscfResult struct {
 	clikit.Result
-	author.MeshScaffoldingReport
+	authormeshbook.MeshScaffoldingReport
 }
 
 func mscfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshScaffoldingOptions()
+	defaults := authormeshbook.DefaultMeshScaffoldingOptions()
 	var (
 		outPath     string
 		style       string
@@ -61,7 +62,7 @@ func mscfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshscaffolding needs -o <output.glb>")
 		}
 
-		opts := author.MeshScaffoldingOptions{
+		opts := authormeshbook.MeshScaffoldingOptions{
 			Style:       style,
 			Bays:        bays,
 			Floors:      floors,
@@ -75,7 +76,7 @@ func mscfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshScaffoldingGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshScaffoldingGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshscaffolding: ") &&
 				!strings.Contains(err.Error(), "export glb") &&

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsolarCommand = &clikit.Command{
 
 type mslrResult struct {
 	clikit.Result
-	author.MeshSolarReport
+	authormeshsplit.MeshSolarReport
 }
 
 func mslrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSolarOptions()
+	defaults := authormeshsplit.DefaultMeshSolarOptions()
 	var (
 		outPath    string
 		style      string
@@ -71,7 +71,7 @@ func mslrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-yaw must be finite and in [-180, 180], got %v", yaw)
 		}
 
-		opts := author.MeshSolarOptions{
+		opts := authormeshsplit.MeshSolarOptions{
 			Style:      style,
 			Panels:     panels,
 			Tilt:       tilt,
@@ -81,7 +81,7 @@ func mslrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BaseColor:  baseColor,
 		}
 
-		rep, err := author.WriteMeshSolarGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSolarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

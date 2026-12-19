@@ -9,7 +9,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -22,7 +23,7 @@ var SurfacetypeCommand = &clikit.Command{
 
 type surfacetypeResult struct {
 	clikit.Result
-	*author.SurfaceTypeReport
+	*authorglb.SurfaceTypeReport
 }
 
 func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -60,9 +61,9 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		if !auto && mapStr == "" {
 			return clikit.Usagef("give -auto, -map or both")
 		}
-		opts := author.SurfaceTypeOptions{Auto: auto, OutDir: outDir, Scene: scenePath, AssetRoot: assetRoot, Types: author.BuiltinSurfaceTypes()}
+		opts := authorglb.SurfaceTypeOptions{Auto: auto, OutDir: outDir, Scene: scenePath, AssetRoot: assetRoot, Types: authorglb.BuiltinSurfaceTypes()}
 		if mapStr != "" {
-			rules, err := author.ParseSurfaceMap(mapStr)
+			rules, err := authorglb.ParseSurfaceMap(mapStr)
 			if err != nil {
 				return clikit.Usagef("-map: %v", err)
 			}
@@ -73,7 +74,7 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			if err != nil {
 				return err
 			}
-			if opts.Types, err = author.ApplySurfaceTypesYAML(opts.Types, data); err != nil {
+			if opts.Types, err = authorglb.ApplySurfaceTypesYAML(opts.Types, data); err != nil {
 				return clikit.Usagef("-types %s: %v", typesPath, err)
 			}
 		}
@@ -95,18 +96,18 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			if e == "" || slices.Contains(opts.Engines, e) {
 				continue
 			}
-			if !slices.Contains(author.SurfaceEngines, e) {
-				return clikit.Usagef("-engine must be among %s, got %q", strings.Join(author.SurfaceEngines, ", "), e)
+			if !slices.Contains(authorglb.SurfaceEngines, e) {
+				return clikit.Usagef("-engine must be among %s, got %q", strings.Join(authorglb.SurfaceEngines, ", "), e)
 			}
 			opts.Engines = append(opts.Engines, e)
 		}
-		if scenePath != "" && !slices.Contains(opts.Engines, author.SurfaceEngineNSGo) {
+		if scenePath != "" && !slices.Contains(opts.Engines, authorglb.SurfaceEngineNSGo) {
 			return clikit.Usagef("-scene needs -engine nsgo")
 		}
 		if assetRoot != "" && scenePath == "" {
 			return clikit.Usagef("-asset-root needs -scene")
 		}
-		rep, err := author.SurfaceTypeGLB(args[0], out, opts)
+		rep, err := authorglb.SurfaceTypeGLB(args[0], out, opts)
 		if err != nil {
 			return err
 		}
@@ -118,7 +119,7 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	}
 }
 
-func printSurfacetype(a *clikit.IO, rep author.SurfaceTypeReport) {
+func printSurfacetype(a *clikit.IO, rep authorglb.SurfaceTypeReport) {
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "MATERIAL\tSURFACE\tFROM\tCONFIDENCE\tEVIDENCE")
 	for _, m := range rep.Materials {

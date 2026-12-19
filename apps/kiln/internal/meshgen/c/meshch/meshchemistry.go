@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshchemistryCommand = &clikit.Command{
 
 type mchmResult struct {
 	clikit.Result
-	author.MeshChemistryReport
+	authormeshchest.MeshChemistryReport
 }
 
 func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChemistryOptions()
+	defaults := authormeshchest.DefaultMeshChemistryOptions()
 	var (
 		outPath     string
 		preset      string
@@ -92,7 +92,7 @@ func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshChemistryOptions{
+		opts := authormeshchest.MeshChemistryOptions{
 			Preset:      preset,
 			Scale:       scale,
 			Width:       width,
@@ -108,7 +108,7 @@ func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FlameColor:  flameColor,
 		}
 
-		rep, err := author.WriteMeshChemistryGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshChemistryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

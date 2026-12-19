@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcourthouseCommand = &clikit.Command{
 
 type mchseResult struct {
 	clikit.Result
-	author.MeshCourthouseReport
+	authormeshbook.MeshCourthouseReport
 }
 
 func mchseDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCourthouseOptions()
+	defaults := authormeshbook.DefaultMeshCourthouseOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +98,7 @@ func mchseDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshCourthouseOptions{
+		opts := authormeshbook.MeshCourthouseOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -114,7 +115,7 @@ func mchseDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlassColor:  glassColor,
 		}
 
-		rep, err := author.WriteCourthouseGLB(outPath, opts)
+		rep, err := authormeshbook.WriteCourthouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

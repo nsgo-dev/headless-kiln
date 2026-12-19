@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshgliderCommand = &clikit.Command{
 
 type mgldResult struct {
 	clikit.Result
-	author.MeshGliderReport
+	authormeshglobe.MeshGliderReport
 }
 
 func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGliderOptions()
+	defaults := authormeshglobe.DefaultMeshGliderOptions()
 	var (
 		outPath     string
 		preset      string
@@ -89,7 +90,7 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshGliderOptions{
+		opts := authormeshglobe.MeshGliderOptions{
 			Preset:      preset,
 			Wingspan:    wingspan,
 			Length:      length,
@@ -105,7 +106,7 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshGliderGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshGliderGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

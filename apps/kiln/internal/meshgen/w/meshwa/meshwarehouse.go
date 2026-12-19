@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshwarehouseCommand = &clikit.Command{
 
 type mwrhResult struct {
 	clikit.Result
-	author.MeshWarehouseReport
+	authormeshweld.MeshWarehouseReport
 }
 
 func mwrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWarehouseOptions()
+	defaults := authormeshweld.DefaultMeshWarehouseOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +97,7 @@ func mwrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshWarehouseOptions{
+		opts := authormeshweld.MeshWarehouseOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -114,7 +114,7 @@ func mwrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshWarehouseGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshWarehouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

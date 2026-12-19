@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshwagonCommand = &clikit.Command{
 
 type mwgnResult struct {
 	clikit.Result
-	author.MeshWagonReport
+	authormeshbook.MeshWagonReport
 }
 
 func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWagonOptions()
+	defaults := authormeshbook.DefaultMeshWagonOptions()
 	var (
 		outPath     string
 		preset      string
@@ -72,11 +73,11 @@ func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case author.MeshWagonPresetCovered,
-			author.MeshWagonPresetMerchant,
-			author.MeshWagonPresetVardo,
-			author.MeshWagonPresetPrisoner,
-			author.MeshWagonPresetPeddler:
+		case authormeshbook.MeshWagonPresetCovered,
+			authormeshbook.MeshWagonPresetMerchant,
+			authormeshbook.MeshWagonPresetVardo,
+			authormeshbook.MeshWagonPresetPrisoner,
+			authormeshbook.MeshWagonPresetPeddler:
 		default:
 			return clikit.Usagef("-preset must be covered, merchant, vardo, prisoner, or peddler, got %q", preset)
 		}
@@ -103,7 +104,7 @@ func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshWagonOptions{
+		opts := authormeshbook.MeshWagonOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -121,7 +122,7 @@ func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshWagonGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshWagonGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

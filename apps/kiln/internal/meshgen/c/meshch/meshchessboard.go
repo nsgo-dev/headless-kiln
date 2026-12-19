@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshchessboardCommand = &clikit.Command{
 
 type mchbResult struct {
 	clikit.Result
-	author.MeshChessboardReport
+	authormeshchest.MeshChessboardReport
 }
 
 func mchbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChessboardOptions()
+	defaults := authormeshchest.DefaultMeshChessboardOptions()
 	var (
 		outPath          string
 		preset           string
@@ -86,7 +86,7 @@ func mchbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshChessboardOptions{
+		opts := authormeshchest.MeshChessboardOptions{
 			Preset:           preset,
 			BoardSize:        boardSize,
 			Height:           height,
@@ -102,7 +102,7 @@ func mchbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			DarkPieceColor:   darkPieceColor,
 		}
 
-		rep, err := author.WriteMeshChessboardGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshChessboardGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

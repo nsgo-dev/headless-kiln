@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,7 +18,7 @@ var MeshtangentsCommand = &clikit.Command{
 
 type mtanResult struct {
 	clikit.Result
-	author.MeshTangentsReport
+	authormeshchest.MeshTangentsReport
 }
 
 func mtanDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -47,13 +47,13 @@ func mtanDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshtangents needs -o <output.glb>")
 		}
 
-		opts := author.DefaultMeshTangentsOptions()
+		opts := authormeshchest.DefaultMeshTangentsOptions()
 		opts.AngleWeight = angleWeight
 		opts.FlipHandedness = flipHandedness
 		opts.RecomputeNormals = recomputeNormals
 		opts.Overwrite = overwrite
 
-		rep, err := author.ComputeMeshTangentsGLB(args[0], outPath, opts)
+		rep, err := authormeshchest.ComputeMeshTangentsGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

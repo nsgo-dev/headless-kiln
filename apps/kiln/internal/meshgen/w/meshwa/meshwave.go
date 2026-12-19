@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshwaveCommand = &clikit.Command{
 
 type mwavResult struct {
 	clikit.Result
-	author.MeshWaveReport
+	authorseamrepair.MeshWaveReport
 }
 
 func mwavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWaveOptions()
+	defaults := authorseamrepair.DefaultMeshWaveOptions()
 	var (
 		modeStr          string
 		axisStr          string
@@ -59,17 +59,17 @@ func mwavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshwave needs -o <output.glb>")
 		}
 
-		mode, err := author.ParseMeshWaveMode(modeStr)
+		mode, err := authorseamrepair.ParseMeshWaveMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseMeshWaveAxis(axisStr)
+		axis, err := authorseamrepair.ParseMeshWaveAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
 		waveAxis := ""
 		if strings.TrimSpace(waveAxisStr) != "" {
-			waveAxis, err = author.ParseMeshWaveAxis(waveAxisStr)
+			waveAxis, err = authorseamrepair.ParseMeshWaveAxis(waveAxisStr)
 			if err != nil {
 				return clikit.Usagef("-wave-axis: %v", err)
 			}
@@ -90,7 +90,7 @@ func mwavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-falloff must be finite and >= 0, got %v", falloff)
 		}
 
-		opts := author.MeshWaveOptions{
+		opts := authorseamrepair.MeshWaveOptions{
 			Mode:             mode,
 			Axis:             axis,
 			WaveAxis:         waveAxis,
@@ -102,7 +102,7 @@ func mwavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.WaveMeshGLB(args[0], outPath, opts)
+		rep, err := authorseamrepair.WaveMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

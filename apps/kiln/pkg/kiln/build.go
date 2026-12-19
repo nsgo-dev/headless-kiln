@@ -2,9 +2,9 @@ package kiln
 
 import (
 	"context"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"io/fs"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 // BuildQuality controls the speed-versus-fidelity trade-off of Build and BuildFS.
@@ -12,14 +12,14 @@ type BuildQuality string
 
 const (
 	// QualityFull builds the source at full authored fidelity (the default when empty).
-	QualityFull BuildQuality = BuildQuality(author.QualityFull)
+	QualityFull BuildQuality = BuildQuality(authorbuild.QualityFull)
 	// QualityDraft builds a coarse preview quickly so a host can show a model while the full build runs.
-	QualityDraft BuildQuality = BuildQuality(author.QualityDraft)
+	QualityDraft BuildQuality = BuildQuality(authorbuild.QualityDraft)
 )
 
 // DefaultCacheMaxBytes is the default disk cache size limit (512 MiB) used when
 // BuildOptions.CacheDir is set and CacheMaxBytes <= 0.
-const DefaultCacheMaxBytes int64 = author.DefaultCacheMaxBytes
+const DefaultCacheMaxBytes int64 = authorglb.DefaultCacheMaxBytes
 
 // BuildOptions configures Build and BuildFS.
 // It embeds AssetOptions so callers have every staging, lighting, framing,
@@ -67,8 +67,8 @@ type BuildResult struct {
 	CacheHit bool
 }
 
-func toAuthorBuildOptions(opts BuildOptions) author.BuildOptions {
-	return author.BuildOptions{
+func toAuthorBuildOptions(opts BuildOptions) authorbuild.BuildOptions {
+	return authorbuild.BuildOptions{
 		Camera:         opts.Camera,
 		StudioLighting: opts.StudioLighting,
 		Isolate:        opts.Isolate,
@@ -79,7 +79,7 @@ func toAuthorBuildOptions(opts BuildOptions) author.BuildOptions {
 		NoGround:       opts.NoGround,
 		Floor:          opts.Floor,
 		NormalizeSize:  opts.NormalizeSize,
-		Quality:        author.Quality(opts.Quality),
+		Quality:        authorbuild.Quality(opts.Quality),
 		Params:         opts.Params,
 		Seed:           opts.Seed,
 		CacheDir:       opts.CacheDir,
@@ -87,7 +87,7 @@ func toAuthorBuildOptions(opts BuildOptions) author.BuildOptions {
 	}
 }
 
-func fromAuthorBuildResult(res *author.BuildResult) *BuildResult {
+func fromAuthorBuildResult(res *authorbuild.BuildResult) *BuildResult {
 	if res == nil {
 		return &BuildResult{}
 	}
@@ -114,13 +114,13 @@ func fromAuthorBuildResult(res *author.BuildResult) *BuildResult {
 // Build returns a non-nil *BuildResult even on failure so callers can inspect
 // Dependencies and Diagnostics.
 func Build(ctx context.Context, path string, opts BuildOptions) (*BuildResult, error) {
-	res, err := author.Build(ctx, path, toAuthorBuildOptions(opts))
+	res, err := authorglb.Build(ctx, path, toAuthorBuildOptions(opts))
 	return fromAuthorBuildResult(res), err
 }
 
 // BuildFS is Build reading the source and all of its dependencies from fsys,
 // strictly confined to fsys.
 func BuildFS(ctx context.Context, fsys fs.FS, name string, opts BuildOptions) (*BuildResult, error) {
-	res, err := author.BuildFS(ctx, fsys, name, toAuthorBuildOptions(opts))
+	res, err := authorglb.BuildFS(ctx, fsys, name, toAuthorBuildOptions(opts))
 	return fromAuthorBuildResult(res), err
 }

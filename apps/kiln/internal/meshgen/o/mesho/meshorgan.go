@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshorganCommand = &clikit.Command{
 
 type morgResult struct {
 	clikit.Result
-	author.MeshOrganReport
+	authormeshpotion.MeshOrganReport
 }
 
 func morgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshOrganOptions()
+	defaults := authormeshpotion.DefaultMeshOrganOptions()
 	var (
 		outPath   string
 		preset    string
@@ -94,7 +94,7 @@ func morgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshOrganOptions{
+		opts := authormeshpotion.MeshOrganOptions{
 			Preset:    preset,
 			Width:     width,
 			Depth:     depth,
@@ -111,7 +111,7 @@ func morgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor: glowColor,
 		}
 
-		rep, err := author.WriteMeshOrganGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshOrganGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

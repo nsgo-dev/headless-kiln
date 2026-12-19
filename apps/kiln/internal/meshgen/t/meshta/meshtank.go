@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtankCommand = &clikit.Command{
 
 type mtnkResult struct {
 	clikit.Result
-	author.MeshTankReport
+	authormeshtelevision.MeshTankReport
 }
 
 func mtnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTankOptions()
+	defaults := authormeshtelevision.DefaultMeshTankOptions()
 	var (
 		outPath      string
 		preset       string
@@ -100,7 +100,7 @@ func mtnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshTankOptions{
+		opts := authormeshtelevision.MeshTankOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -117,7 +117,7 @@ func mtnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor:  accentColor,
 		}
 
-		rep, err := author.WriteMeshTankGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshTankGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

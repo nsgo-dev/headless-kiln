@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -22,7 +22,7 @@ var VikingCommand = &clikit.Command{
 
 type vkngResult struct {
 	clikit.Result
-	author.VikingReport
+	authormeshdecimate.VikingReport
 }
 
 func vkngDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -36,12 +36,12 @@ func vkngDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(author.DefaultVikingKind),
-		fmt.Sprintf("Viking prop `kind`: %s", strings.Join(author.VikingKindNames(), ", ")))
+	fs.StringVar(&kind, "kind", string(authormeshdecimate.DefaultVikingKind),
+		fmt.Sprintf("Viking prop `kind`: %s", strings.Join(authormeshdecimate.VikingKindNames(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
-	fs.Int64Var(&seed, "seed", author.DefaultVikingSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", authormeshdecimate.DefaultVikingSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -81,14 +81,14 @@ func vkngDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := author.VikingOptions{
-			Kind:   author.VikingKind(kind),
+		opts := authormeshdecimate.VikingOptions{
+			Kind:   authormeshdecimate.VikingKind(kind),
 			Width:  width,
 			Depth:  depth,
 			Height: height,
 			Seed:   seed,
 		}
-		report, err := author.WriteVikingGLB(out, opts)
+		report, err := authormeshdecimate.WriteVikingGLB(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "unsupported viking kind") || strings.Contains(err.Error(), "must be positive") {
 				return clikit.Usagef("%v", err)

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcanalCommand = &clikit.Command{
 
 type mcnlResult struct {
 	clikit.Result
-	author.MeshCanalReport
+	authorcrowd.MeshCanalReport
 }
 
 func mcnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCanalOptions()
+	defaults := authorcrowd.DefaultMeshCanalOptions()
 	var (
 		outPath      string
 		preset       string
@@ -94,7 +95,7 @@ func mcnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 64], got %d", segments)
 		}
 
-		opts := author.MeshCanalOptions{
+		opts := authorcrowd.MeshCanalOptions{
 			Preset:       preset,
 			Length:       length,
 			ChannelWidth: channelWidth,
@@ -111,7 +112,7 @@ func mcnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:    trimColor,
 		}
 
-		rep, err := author.WriteMeshCanalGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshCanalGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

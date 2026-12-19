@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -115,7 +115,7 @@ func (c *usdCompositionInput) variants() ([]scene.USDVariant, error) {
 				return nil, err
 			}
 		}
-		infos, err := author.ListGLBVariants(data)
+		infos, err := authorbuild.ListGLBVariants(data)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", m, err)
 		}
@@ -138,7 +138,7 @@ func (c *usdCompositionInput) variants() ([]scene.USDVariant, error) {
 			if !slices.Contains(m.names, name) {
 				continue
 			}
-			sel, err := author.SelectGLBVariant(m.data, name)
+			sel, err := authorbuild.SelectGLBVariant(m.data, name)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", m.path, err)
 			}

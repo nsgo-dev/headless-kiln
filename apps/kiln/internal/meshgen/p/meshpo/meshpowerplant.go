@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshpowerplantCommand = &clikit.Command{
 
 type mpwpResult struct {
 	clikit.Result
-	author.MeshPowerplantReport
+	authormeshrocket.MeshPowerplantReport
 }
 
 func mpwpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPowerplantOptions()
+	defaults := authormeshrocket.DefaultMeshPowerplantOptions()
 	var (
 		outPath       string
 		preset        string
@@ -92,7 +92,7 @@ func mpwpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [12, 64], got %d", segments)
 		}
 
-		opts := author.MeshPowerplantOptions{
+		opts := authormeshrocket.MeshPowerplantOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -108,7 +108,7 @@ func mpwpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:     glowColor,
 		}
 
-		rep, err := author.WriteMeshPowerplantGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshPowerplantGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

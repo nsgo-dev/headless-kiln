@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshAirshipCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.AirshipStyleNames() {
+	for _, style := range authormeshbathtub.AirshipStyleNames() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
@@ -46,11 +47,11 @@ func TestMeshAirshipCLIAllStylesJSON(t *testing.T) {
 				t.Fatalf("style = %q, want %q", doc.Style, style)
 			}
 
-			wantGlow := author.DefaultAirshipGlowForStyle(author.AirshipStyle(style))
+			wantGlow := authormeshbathtub.DefaultAirshipGlowForStyle(authormeshbathtub.AirshipStyle(style))
 			if doc.Glow != wantGlow {
 				t.Fatalf("style %s default glow = %v, want %v", style, doc.Glow, wantGlow)
 			}
-			wantLen := author.DefaultAirshipLengthForStyle(author.AirshipStyle(style))
+			wantLen := authormeshbathtub.DefaultAirshipLengthForStyle(authormeshbathtub.AirshipStyle(style))
 			if math.Abs(doc.Length-wantLen) > 1e-3 {
 				t.Fatalf("style %s default length = %.6f, want %.6f", style, doc.Length, wantLen)
 			}

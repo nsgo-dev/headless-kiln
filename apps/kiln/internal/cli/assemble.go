@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -264,7 +264,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, pm.res, sanitizeFilePart(part.ID+"_"+part.Material), pm.tile); err != nil {
 					return fmt.Errorf("part %q apply material: %w", part.ID, err)
 				}
-				author.SetPartMaterialName(sc, part.Material)
+				authorglb.SetPartMaterialName(sc, part.Material)
 			}
 
 			if !part.ReferenceOnly {
@@ -297,7 +297,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		var outBytes []byte
 		var sidecars []scene.MeshFile
 		if format == "glb" {
-			if outBytes, err = author.EncodeAssemblyGLB(mergedSc); err != nil {
+			if outBytes, err = authorglb.EncodeAssemblyGLB(mergedSc); err != nil {
 				return err
 			}
 		} else {

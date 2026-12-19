@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshuvcopyCommand = &clikit.Command{
 
 type muvcpyResult struct {
 	clikit.Result
-	author.MeshUVCopyReport
+	authormeshuvcopy.MeshUVCopyReport
 }
 
 func muvcpyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshUVCopyOptions()
+	defaults := authormeshuvcopy.DefaultMeshUVCopyOptions()
 	var (
 		modeStr     string
 		fromCh      int
@@ -50,7 +50,7 @@ func muvcpyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshuvcopy needs -o <output.glb>")
 		}
 
-		mode, err := author.ParseMeshUVCopyMode(modeStr)
+		mode, err := authormeshuvcopy.ParseMeshUVCopyMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -64,7 +64,7 @@ func muvcpyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-from and -to must differ (both %d)", fromCh)
 		}
 
-		opts := author.MeshUVCopyOptions{
+		opts := authormeshuvcopy.MeshUVCopyOptions{
 			Mode:        mode,
 			From:        fromCh,
 			To:          toCh,
@@ -72,7 +72,7 @@ func muvcpyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Match:       matchStr,
 		}
 
-		rep, err := author.CopyMeshUVGLB(args[0], outPath, opts)
+		rep, err := authormeshuvcopy.CopyMeshUVGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

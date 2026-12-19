@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsmithCommand = &clikit.Command{
 
 type msmtResult struct {
 	clikit.Result
-	author.MeshSmithReport
+	authormeshsplit.MeshSmithReport
 }
 
 func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSmithOptions()
+	defaults := authormeshsplit.DefaultMeshSmithOptions()
 	var (
 		outPath       string
 		preset        string
@@ -94,7 +95,7 @@ func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSmithOptions{
+		opts := authormeshsplit.MeshSmithOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -111,7 +112,7 @@ func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:     glowColor,
 		}
 
-		rep, err := author.WriteMeshSmithGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSmithGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

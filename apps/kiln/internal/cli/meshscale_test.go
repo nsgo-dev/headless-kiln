@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -106,7 +106,7 @@ func TestMeshScaleCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "meshscale" || doc.Output != outPath ||
-		doc.Unit != author.MeshScaleUnitCMToM || doc.Pivot != author.MeshScalePivotOrigin ||
+		doc.Unit != authornormal.MeshScaleUnitCMToM || doc.Pivot != authornormal.MeshScalePivotOrigin ||
 		!doc.WindingFlipped || doc.Vertices != 24 || doc.Triangles != 12 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}

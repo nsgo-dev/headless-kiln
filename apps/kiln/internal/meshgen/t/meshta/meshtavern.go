@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtavernCommand = &clikit.Command{
 
 type mtvnResult struct {
 	clikit.Result
-	author.MeshTavernReport
+	authormeshtelevision.MeshTavernReport
 }
 
 func mtvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTavernOptions()
+	defaults := authormeshtelevision.DefaultMeshTavernOptions()
 	var (
 		outPath     string
 		preset      string
@@ -96,7 +96,7 @@ func mtvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshTavernOptions{
+		opts := authormeshtelevision.MeshTavernOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -114,7 +114,7 @@ func mtvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshTavernGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshTavernGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

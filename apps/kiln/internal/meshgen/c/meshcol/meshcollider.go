@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshcolliderCommand = &clikit.Command{
 
 type mcolResult struct {
 	clikit.Result
-	author.MeshColliderReport
+	authormeshcolorbake.MeshColliderReport
 }
 
 func mcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshColliderOptions()
+	defaults := authormeshcolorbake.DefaultMeshColliderOptions()
 	var (
 		shape    string
 		margin   float64
@@ -69,7 +70,7 @@ func mcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-axis must be x, y, or z, got %q", axis)
 		}
 
-		opts := author.MeshColliderOptions{
+		opts := authormeshcolorbake.MeshColliderOptions{
 			Shape:    shape,
 			Margin:   margin,
 			Segments: segments,
@@ -77,7 +78,7 @@ func mcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Name:     name,
 		}
 
-		rep, err := author.ColliderMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshcolorbake.ColliderMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

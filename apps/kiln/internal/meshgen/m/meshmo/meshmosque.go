@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshmosqueCommand = &clikit.Command{
 
 type mmsqResult struct {
 	clikit.Result
-	author.MeshMosqueReport
+	authormeshobservatory.MeshMosqueReport
 }
 
 func mmsqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMosqueOptions()
+	defaults := authormeshobservatory.DefaultMeshMosqueOptions()
 	var (
 		outPath       string
 		preset        string
@@ -97,7 +97,7 @@ func mmsqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshMosqueOptions{
+		opts := authormeshobservatory.MeshMosqueOptions{
 			Preset:        preset,
 			Width:         width,
 			Depth:         depth,
@@ -114,7 +114,7 @@ func mmsqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:     trimColor,
 		}
 
-		rep, err := author.WriteMeshMosqueGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMosqueGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

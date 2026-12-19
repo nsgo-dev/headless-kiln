@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type capResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.HoleFillReport
+	authorseamrepair.HoleFillReport
 }
 
 func defineCap(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -40,7 +40,7 @@ func defineCap(a *app, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&mode, "mode", author.HoleFillModeEarClip, "cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan)")
+	fs.StringVar(&mode, "mode", authorseamrepair.HoleFillModeEarClip, "cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan)")
 	fs.IntVar(&maxEdges, "max-edges", 0, "fill only boundary loops with at most `N` edges (0 = unlimited)")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", false, "regenerate glTF tangents on parts after capping")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-capped.glb)")
@@ -52,8 +52,8 @@ func defineCap(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("cap takes one model or scene file, got %d arguments", len(args))
 		}
 		normMode := strings.ToLower(strings.TrimSpace(mode))
-		if normMode != author.HoleFillModeEarClip && normMode != author.HoleFillModeFan {
-			return usagef("-mode must be %q or %q, got %q", author.HoleFillModeEarClip, author.HoleFillModeFan, mode)
+		if normMode != authorseamrepair.HoleFillModeEarClip && normMode != authorseamrepair.HoleFillModeFan {
+			return usagef("-mode must be %q or %q, got %q", authorseamrepair.HoleFillModeEarClip, authorseamrepair.HoleFillModeFan, mode)
 		}
 		if maxEdges < 0 {
 			return usagef("-max-edges must be >= 0, got %d", maxEdges)
@@ -87,7 +87,7 @@ func defineCap(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.HoleFillBuilt(sc.Built, author.HoleFillOptions{
+		rep, err := authorseamrepair.HoleFillBuilt(sc.Built, authorseamrepair.HoleFillOptions{
 			Mode:           normMode,
 			MaxEdges:       maxEdges,
 			RecalcTangents: recalcTangents,

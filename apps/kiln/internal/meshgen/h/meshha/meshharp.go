@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshharpCommand = &clikit.Command{
 
 type mhrpResult struct {
 	clikit.Result
-	author.MeshHarpReport
+	authormeshhydrant.MeshHarpReport
 }
 
 func mhrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHarpOptions()
+	defaults := authormeshhydrant.DefaultMeshHarpOptions()
 	var (
 		outPath         string
 		preset          string
@@ -97,7 +97,7 @@ func mhrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 64], got %d", segments)
 		}
 
-		opts := author.MeshHarpOptions{
+		opts := authormeshhydrant.MeshHarpOptions{
 			Preset:          preset,
 			Height:          height,
 			Width:           width,
@@ -113,7 +113,7 @@ func mhrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:       glowColor,
 		}
 
-		rep, err := author.WriteMeshHarpGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHarpGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

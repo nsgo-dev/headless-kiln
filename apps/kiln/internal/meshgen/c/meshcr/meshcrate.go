@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcrateCommand = &clikit.Command{
 
 type mcrtResult struct {
 	clikit.Result
-	author.MeshCrateReport
+	authormeshdam.MeshCrateReport
 }
 
 func mcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCrateOptions()
+	defaults := authormeshdam.DefaultMeshCrateOptions()
 	var (
 		outPath   string
 		style     string
@@ -69,7 +69,7 @@ func mcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
 		}
 
-		opts := author.MeshCrateOptions{
+		opts := authormeshdam.MeshCrateOptions{
 			Style:     style,
 			Width:     width,
 			Height:    height,
@@ -78,7 +78,7 @@ func mcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor: trimColor,
 		}
 
-		rep, err := author.WriteMeshCrateGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCrateGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

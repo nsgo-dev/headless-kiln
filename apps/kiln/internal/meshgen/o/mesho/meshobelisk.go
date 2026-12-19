@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshobeliskCommand = &clikit.Command{
 
 type moblResult struct {
 	clikit.Result
-	author.MeshObeliskReport
+	authormeshobservatory.MeshObeliskReport
 }
 
 func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshObeliskOptions()
+	defaults := authormeshobservatory.DefaultMeshObeliskOptions()
 	var (
 		outPath         string
 		preset          string
@@ -98,7 +99,7 @@ func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-damage must be in [0, 1], got %v", damage)
 		}
 
-		opts := author.MeshObeliskOptions{
+		opts := authormeshobservatory.MeshObeliskOptions{
 			Preset:          preset,
 			Height:          height,
 			BaseWidth:       baseWidth,
@@ -114,7 +115,7 @@ func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			PedestalColor:   pedestalColor,
 		}
 
-		rep, err := author.WriteMeshObeliskGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshObeliskGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

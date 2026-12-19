@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcartCommand = &clikit.Command{
 
 type mcrtwResult struct {
 	clikit.Result
-	author.MeshCartReport
+	authormeshcatapult.MeshCartReport
 }
 
 func mcrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCartOptions()
+	defaults := authormeshcatapult.DefaultMeshCartOptions()
 	var (
 		outPath     string
 		style       string
@@ -62,11 +62,11 @@ func mcrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case author.MeshCartStyleHandcart,
-			author.MeshCartStyleWagon,
-			author.MeshCartStyleMinecart,
-			author.MeshCartStyleWheelbarrow,
-			author.MeshCartStyleFlatbed:
+		case authormeshcatapult.MeshCartStyleHandcart,
+			authormeshcatapult.MeshCartStyleWagon,
+			authormeshcatapult.MeshCartStyleMinecart,
+			authormeshcatapult.MeshCartStyleWheelbarrow,
+			authormeshcatapult.MeshCartStyleFlatbed:
 		default:
 			return clikit.Usagef("-style must be handcart, wagon, minecart, wheelbarrow, or flatbed, got %q", style)
 		}
@@ -84,7 +84,7 @@ func mcrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-spokes must be in [3, 32], got %d", spokes)
 		}
 
-		opts := author.MeshCartOptions{
+		opts := authormeshcatapult.MeshCartOptions{
 			Style:       style,
 			Length:      length,
 			Width:       width,
@@ -97,7 +97,7 @@ func mcrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshCartGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCartGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

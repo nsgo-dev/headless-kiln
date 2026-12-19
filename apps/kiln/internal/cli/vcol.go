@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,7 +28,7 @@ type vcolResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	author.VertexColorReport
+	authormeshcolorbake.VertexColorReport
 }
 
 func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -46,16 +46,16 @@ func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.VertexColorHeight), "baking `mode`: height, ao, slope, wind, curvature or island")
-	fs.StringVar(&channelStr, "channel", string(author.VertexColorChannelRGBA), "target COLOR_0 `channel`: rgba, r, g, b or a")
+	fs.StringVar(&modeStr, "mode", string(authormeshcolorbake.VertexColorHeight), "baking `mode`: height, ao, slope, wind, curvature or island")
+	fs.StringVar(&channelStr, "channel", string(authormeshcolorbake.VertexColorChannelRGBA), "target COLOR_0 `channel`: rgba, r, g, b or a")
 	fs.BoolVar(&invert, "invert", false, "invert baked values (1 - v) after contrast")
-	fs.Float64Var(&contrast, "contrast", author.DefaultVertexColorContrast, "contrast `multiplier` around 0.5 (>= 0)")
-	fs.IntVar(&samples, "samples", author.DefaultVertexColorSamples, "hemisphere ray `count` per vertex for -mode ao")
+	fs.Float64Var(&contrast, "contrast", authormeshcolorbake.DefaultVertexColorContrast, "contrast `multiplier` around 0.5 (>= 0)")
+	fs.IntVar(&samples, "samples", authormeshcolorbake.DefaultVertexColorSamples, "hemisphere ray `count` per vertex for -mode ao")
 	fs.Float64Var(&radius, "radius", 0, "maximum AO ray `distance` in metres (0 = auto 20% of mesh diagonal)")
 	fs.StringVar(&bottomColorStr, "bottom-color", "", "optional `#rrggbb` tint at min Y for -mode height")
 	fs.StringVar(&topColorStr, "top-color", "", "optional `#rrggbb` tint at max Y for -mode height")
-	fs.Float64Var(&slopeThreshold, "slope-threshold", author.DefaultVertexColorSlopeThreshold, "normal.Y `threshold` in [-1, 1] for -mode slope")
-	fs.Float64Var(&slopeSoftness, "slope-softness", author.DefaultVertexColorSlopeSoftness, "transition `softness` (> 0) for -mode slope")
+	fs.Float64Var(&slopeThreshold, "slope-threshold", authormeshcolorbake.DefaultVertexColorSlopeThreshold, "normal.Y `threshold` in [-1, 1] for -mode slope")
+	fs.Float64Var(&slopeSoftness, "slope-softness", authormeshcolorbake.DefaultVertexColorSlopeSoftness, "transition `softness` (> 0) for -mode slope")
 	fs.StringVar(&out, "o", "", "required output `.glb` path")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -72,11 +72,11 @@ func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		mode, err := author.ParseVertexColorMode(modeStr)
+		mode, err := authormeshcolorbake.ParseVertexColorMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		channel, err := author.ParseVertexColorChannel(channelStr)
+		channel, err := authormeshcolorbake.ParseVertexColorChannel(channelStr)
 		if err != nil {
 			return usagef("-channel: %v", err)
 		}
@@ -96,7 +96,7 @@ func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-slope-softness must be > 0, got %v", slopeSoftness)
 		}
 
-		opts := author.VertexColorOptions{
+		opts := authormeshcolorbake.VertexColorOptions{
 			Mode:              mode,
 			Channel:           channel,
 			Invert:            invert,
@@ -109,14 +109,14 @@ func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
 			SlopeSoftness:     slopeSoftness,
 		}
 		if strings.TrimSpace(bottomColorStr) != "" {
-			c, err := author.ParseVertexColorHexRGB(bottomColorStr)
+			c, err := authormeshcolorbake.ParseVertexColorHexRGB(bottomColorStr)
 			if err != nil {
 				return usagef("-bottom-color: %v", err)
 			}
 			opts.BottomColor = &c
 		}
 		if strings.TrimSpace(topColorStr) != "" {
-			c, err := author.ParseVertexColorHexRGB(topColorStr)
+			c, err := authormeshcolorbake.ParseVertexColorHexRGB(topColorStr)
 			if err != nil {
 				return usagef("-top-color: %v", err)
 			}
@@ -137,7 +137,7 @@ func defineVCol(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.BakeVertexColorBuilt(inScene.Built, opts)
+		rep, err := authormeshcolorbake.BakeVertexColorBuilt(inScene.Built, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshwaterfallCommand = &clikit.Command{
 
 type mwflResult struct {
 	clikit.Result
-	author.MeshWaterfallReport
+	authormeshweld.MeshWaterfallReport
 }
 
 func mwflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWaterfallOptions()
+	defaults := authormeshweld.DefaultMeshWaterfallOptions()
 	var (
 		outPath    string
 		preset     string
@@ -95,7 +95,7 @@ func mwflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshWaterfallOptions{
+		opts := authormeshweld.MeshWaterfallOptions{
 			Preset:     preset,
 			Width:      width,
 			Height:     height,
@@ -111,7 +111,7 @@ func mwflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MossColor:  mossColor,
 		}
 
-		rep, err := author.WriteMeshWaterfallGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshWaterfallGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshdungeonCommand = &clikit.Command{
 
 type mdngResult struct {
 	clikit.Result
-	author.MeshDungeonReport
+	authormeshfiretruck.MeshDungeonReport
 }
 
 func mdngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDungeonOptions()
+	defaults := authormeshfiretruck.DefaultMeshDungeonOptions()
 	var (
 		outPath    string
 		preset     string
@@ -91,7 +92,7 @@ func mdngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshDungeonOptions{
+		opts := authormeshfiretruck.MeshDungeonOptions{
 			Preset:     preset,
 			Length:     length,
 			Width:      width,
@@ -108,7 +109,7 @@ func mdngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WaterColor: waterColor,
 		}
 
-		rep, err := author.WriteMeshDungeonGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshDungeonGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

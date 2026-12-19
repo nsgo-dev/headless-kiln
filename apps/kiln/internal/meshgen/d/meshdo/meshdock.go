@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshdockCommand = &clikit.Command{
 
 type mdckResult struct {
 	clikit.Result
-	author.MeshDockReport
+	authorcrowd.MeshDockReport
 }
 
 func mdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDockOptions()
+	defaults := authorcrowd.DefaultMeshDockOptions()
 	var (
 		outPath     string
 		style       string
@@ -69,8 +70,8 @@ func mdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-deck-height must be finite and in [0.4, 12.0], got %v", deckHeight)
 		}
 
-		opts := author.MeshDockOptions{
-			Style:       author.MeshDockStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshDockOptions{
+			Style:       authorcrowd.MeshDockStyle(strings.TrimSpace(style)),
 			Length:      length,
 			Width:       width,
 			DeckHeight:  deckHeight,
@@ -82,7 +83,7 @@ func mdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshDockGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshDockGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

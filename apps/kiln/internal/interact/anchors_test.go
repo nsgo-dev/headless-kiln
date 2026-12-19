@@ -14,7 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -281,11 +283,11 @@ func TestWriteSocketsAndSidecars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sockets, err := author.ListSockets(glb)
+	sockets, err := authorcrowd.ListSockets(glb)
 	if err != nil {
 		t.Fatal(err)
 	}
-	byName := map[string]author.SocketEntry{}
+	byName := map[string]authormeshislands.SocketEntry{}
 	for _, s := range sockets {
 		byName[s.Name] = s
 	}
@@ -323,7 +325,7 @@ func TestWriteSocketsAndSidecars(t *testing.T) {
 		t.Errorf("rerun replaced %v and found %d anchors", rep2.Replaced, len(rep2.Anchors))
 	}
 	glb2, _ := os.ReadFile(filepath.Join(dir, "again.glb"))
-	if s2, _ := author.ListSockets(glb2); len(s2) != 5 {
+	if s2, _ := authorcrowd.ListSockets(glb2); len(s2) != 5 {
 		t.Errorf("rerun sockets = %+v", s2)
 	}
 }

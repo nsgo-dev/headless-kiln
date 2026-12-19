@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsubdivCommand = &clikit.Command{
 
 type msbdModResult struct {
 	clikit.Result
-	author.MeshSubdivReport
+	authormeshdecimate.MeshSubdivReport
 }
 
 func msbdModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSubdivOptions()
+	defaults := authormeshdecimate.DefaultMeshSubdivOptions()
 	var (
 		modeStr          string
 		levels           int
@@ -48,7 +48,7 @@ func msbdModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshsubdiv needs -o <output.glb>")
 		}
 
-		mode, err := author.ParseMeshSubdivMode(modeStr)
+		mode, err := authormeshdecimate.ParseMeshSubdivMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -56,14 +56,14 @@ func msbdModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-levels must be in [1..4], got %d", levels)
 		}
 
-		opts := author.MeshSubdivOptions{
+		opts := authormeshdecimate.MeshSubdivOptions{
 			Mode:             mode,
 			Levels:           levels,
 			PinBoundaries:    pinBoundaries,
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.SubdivMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshdecimate.SubdivMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

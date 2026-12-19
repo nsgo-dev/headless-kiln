@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshgroundCommand = &clikit.Command{
 
 type mgndResult struct {
 	clikit.Result
-	author.MeshGroundReport
+	authorcore.MeshGroundReport
 }
 
 func mgndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGroundOptions()
+	defaults := authorcore.DefaultMeshGroundOptions()
 	var (
 		outPath      string
 		terrainPath  string
@@ -56,7 +56,7 @@ func mgndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		terrainPath = strings.TrimSpace(terrainPath)
 
-		mode, err := author.ParseMeshGroundMode(modeStr)
+		mode, err := authorcore.ParseMeshGroundMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -70,7 +70,7 @@ func mgndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-align-slope must be in [0, 1], got %v", alignSlope)
 		}
 
-		opts := author.MeshGroundOptions{
+		opts := authorcore.MeshGroundOptions{
 			TerrainPath:  terrainPath,
 			GroundY:      groundY,
 			Mode:         mode,
@@ -80,7 +80,7 @@ func mgndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CenterXZ:     centerXZ,
 		}
 
-		rep, err := author.GroundMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.GroundMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

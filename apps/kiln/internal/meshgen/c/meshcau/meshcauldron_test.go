@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshCauldronCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.CauldronStyleNames() {
+	for _, style := range authorcore.CauldronStyleNames() {
 		t.Run(style, func(t *testing.T) {
 			out := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer

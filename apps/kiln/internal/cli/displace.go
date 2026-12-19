@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type displaceResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.DisplaceReport
+	authorseamrepair.DisplaceReport
 }
 
 func defineDisplace(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -50,18 +50,18 @@ func defineDisplace(a *app, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&noiseStr, "noise", string(author.DisplaceNoiseFBM), "procedural 3D noise `mode`: fbm, ridged, voronoi, wave or cellular")
+	fs.StringVar(&noiseStr, "noise", string(authorseamrepair.DisplaceNoiseFBM), "procedural 3D noise `mode`: fbm, ridged, voronoi, wave or cellular")
 	fs.StringVar(&texturePath, "texture", "", "external PNG heightmap `file` sampled in UV space (TEXCOORD_0, Rec.709 luminance); mutually exclusive with -noise")
-	fs.Float64Var(&strength, "strength", author.DefaultDisplaceStrength, "displacement amplitude in `metres`")
-	fs.Float64Var(&midlevel, "midlevel", author.DefaultDisplaceMidlevel, "neutral height `value` in [0, 1] producing zero displacement (< carves inward, > pushes outward)")
-	fs.Float64Var(&scale, "scale", author.DefaultDisplaceScale, "spatial `frequency` for procedural 3D noise (> 0)")
-	fs.IntVar(&octaves, "octaves", author.DefaultDisplaceOctaves, "octave `count` for procedural 3D noise (1-16)")
-	fs.Float64Var(&uvScale, "uv-scale", author.DefaultDisplaceUVScale, "UV tiling `scale` for -texture heightmap sampling (> 0)")
-	fs.StringVar(&directionStr, "direction", string(author.DisplaceDirNormal), "displacement `direction`: normal, x, y, z or radial")
+	fs.Float64Var(&strength, "strength", authorseamrepair.DefaultDisplaceStrength, "displacement amplitude in `metres`")
+	fs.Float64Var(&midlevel, "midlevel", authorseamrepair.DefaultDisplaceMidlevel, "neutral height `value` in [0, 1] producing zero displacement (< carves inward, > pushes outward)")
+	fs.Float64Var(&scale, "scale", authorseamrepair.DefaultDisplaceScale, "spatial `frequency` for procedural 3D noise (> 0)")
+	fs.IntVar(&octaves, "octaves", authorseamrepair.DefaultDisplaceOctaves, "octave `count` for procedural 3D noise (1-16)")
+	fs.Float64Var(&uvScale, "uv-scale", authorseamrepair.DefaultDisplaceUVScale, "UV tiling `scale` for -texture heightmap sampling (> 0)")
+	fs.StringVar(&directionStr, "direction", string(authorseamrepair.DisplaceDirNormal), "displacement `direction`: normal, x, y, z or radial")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep open mesh boundary edges fixed at their original positions")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute unit normals and glTF tangents after displacement")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultDisplaceHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
-	fs.Int64Var(&seed, "seed", author.DefaultDisplaceSeed, "deterministic `seed` for procedural 3D noise")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authorseamrepair.DefaultDisplaceHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.Int64Var(&seed, "seed", authorseamrepair.DefaultDisplaceSeed, "deterministic `seed` for procedural 3D noise")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-displace.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -80,11 +80,11 @@ func defineDisplace(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-noise and -texture are mutually exclusive")
 		}
 
-		noiseMode, err := author.ParseDisplaceNoise(noiseStr)
+		noiseMode, err := authorseamrepair.ParseDisplaceNoise(noiseStr)
 		if err != nil {
 			return usagef("-noise: %v", err)
 		}
-		dir, err := author.ParseDisplaceDirection(directionStr)
+		dir, err := authorseamrepair.ParseDisplaceDirection(directionStr)
 		if err != nil {
 			return usagef("-direction: %v", err)
 		}
@@ -135,7 +135,7 @@ func defineDisplace(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.DisplaceBuilt(sc.Built, author.DisplaceOptions{
+		rep, err := authorseamrepair.DisplaceBuilt(sc.Built, authorseamrepair.DisplaceOptions{
 			Noise:            noiseMode,
 			TexturePath:      texturePath,
 			Strength:         strength,

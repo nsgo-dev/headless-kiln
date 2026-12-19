@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,11 +20,11 @@ var MeshskincheckCommand = &clikit.Command{
 
 type mskcResult struct {
 	clikit.Result
-	author.MeshSkinCheckReport
+	authormeshsplit.MeshSkinCheckReport
 }
 
 func mskcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSkinCheckOptions()
+	defaults := authormeshsplit.DefaultMeshSkinCheckOptions()
 	var (
 		tolerance     float64
 		maxJoints     int
@@ -50,14 +50,14 @@ func mskcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-joints must be >= 0, got %d", maxJoints)
 		}
 
-		opts := author.MeshSkinCheckOptions{
+		opts := authormeshsplit.MeshSkinCheckOptions{
 			Tolerance:     tolerance,
 			MaxJoints:     maxJoints,
 			RequireSkin:   requireSkin,
 			StrictWeights: strictWeights,
 		}
 
-		rep, err := author.CheckMeshSkinGLB(args[0], opts)
+		rep, err := authormeshsplit.CheckMeshSkinGLB(args[0], opts)
 		if err != nil {
 			return err
 		}
@@ -77,7 +77,7 @@ func mskcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func mskcPrintReport(a *clikit.IO, rep author.MeshSkinCheckReport) {
+func mskcPrintReport(a *clikit.IO, rep authormeshsplit.MeshSkinCheckReport) {
 	status := "PASS"
 	if !rep.Pass {
 		status = "FAIL"

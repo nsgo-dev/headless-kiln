@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type edgesplitResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.EdgeSplitReport
+	authorcore.EdgeSplitReport
 }
 
 func defineEdgeSplit(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,7 +44,7 @@ func defineEdgeSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-edgesplit.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.Float64Var(&angleDeg, "angle", author.DefaultEdgeSplitAngleDeg, "dihedral crease angle threshold in `degrees` (0-180); edges sharper than this are split")
+	fs.Float64Var(&angleDeg, "angle", authorcore.DefaultEdgeSplitAngleDeg, "dihedral crease angle threshold in `degrees` (0-180); edges sharper than this are split")
 	fs.BoolVar(&splitUVSeams, "split-uv-seams", false, "also split edges where UV coordinates are discontinuous across adjacent triangles")
 	fs.BoolVar(&reweld, "reweld", true, "group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after splitting and smooth-group normal calculation")
@@ -86,7 +86,7 @@ func defineEdgeSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.EdgeSplitBuilt(sc.Built, author.EdgeSplitOptions{
+		rep, err := authorcore.EdgeSplitBuilt(sc.Built, authorcore.EdgeSplitOptions{
 			AngleDeg:          angleDeg,
 			AngleSet:          true,
 			SplitUVSeams:      splitUVSeams,

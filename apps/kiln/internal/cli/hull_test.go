@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestHullCLI_ModesManifestAndJSON(t *testing.T) {
@@ -74,7 +73,7 @@ func TestHullCLI_ModesManifestAndJSON(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read manifest: %v", err)
 			}
-			var diskRep author.PhysicsHullReport
+			var diskRep authormeshchest.PhysicsHullReport
 			if err := json.Unmarshal(mBytes, &diskRep); err != nil {
 				t.Fatalf("unmarshal manifest: %v", err)
 			}

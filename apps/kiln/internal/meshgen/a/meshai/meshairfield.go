@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshairfieldCommand = &clikit.Command{
 
 type mafdResult struct {
 	clikit.Result
-	author.MeshAirfieldReport
+	authormeshbathtub.MeshAirfieldReport
 }
 
 func mafdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAirfieldOptions()
+	defaults := authormeshbathtub.DefaultMeshAirfieldOptions()
 	var (
 		outPath      string
 		preset       string
@@ -89,7 +90,7 @@ func mafdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshAirfieldOptions{
+		opts := authormeshbathtub.MeshAirfieldOptions{
 			Preset:       preset,
 			RunwayLength: runwayLength,
 			RunwayWidth:  runwayWidth,
@@ -105,7 +106,7 @@ func mafdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshAirfieldGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshAirfieldGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

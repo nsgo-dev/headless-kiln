@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshdoubleCommand = &clikit.Command{
 
 type mdblResult struct {
 	clikit.Result
-	author.MeshDoubleReport
+	authornormal.MeshDoubleReport
 }
 
 func mdblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDoubleOptions()
+	defaults := authornormal.DefaultMeshDoubleOptions()
 	var (
 		mode      string
 		offset    float64
@@ -56,14 +56,14 @@ func mdblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-offset must be finite and >= 0, got %v", offset)
 		}
 
-		opts := author.MeshDoubleOptions{
+		opts := authornormal.MeshDoubleOptions{
 			Mode:      normMode,
 			Offset:    offset,
 			FlipBackU: flipBackU,
 			Match:     strings.TrimSpace(match),
 		}
 
-		rep, err := author.DoubleSidedMeshGLB(args[0], outPath, opts)
+		rep, err := authornormal.DoubleSidedMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

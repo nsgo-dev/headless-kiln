@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshsymmetryCommand = &command{
@@ -18,7 +17,7 @@ var meshsymmetryCommand = &command{
 
 type msymResult struct {
 	result
-	author.MeshSymmetryReport
+	authormeshchair.MeshSymmetryReport
 }
 
 func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -34,9 +33,9 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON           bool
 	)
 
-	fs.StringVar(&direction, "direction", author.DefaultMeshSymmetryDirection, "symmetry `direction`: +x-to--x, -x-to-+x, +y-to--y, -y-to-+y, +z-to--z or -z-to-+z")
+	fs.StringVar(&direction, "direction", authormeshchair.DefaultMeshSymmetryDirection, "symmetry `direction`: +x-to--x, -x-to-+x, +y-to--y, -y-to-+y, +z-to--z or -z-to-+z")
 	fs.Float64Var(&offset, "offset", 0, "symmetry plane `coordinate` along the chosen axis in metres")
-	fs.Float64Var(&weld, "weld", author.DefaultMeshSymmetryWeldEpsilon, "center-plane snap `tolerance` in metres (>= 0)")
+	fs.Float64Var(&weld, "weld", authormeshchair.DefaultMeshSymmetryWeldEpsilon, "center-plane snap `tolerance` in metres (>= 0)")
 	fs.BoolVar(&mirrorUV, "mirror-uv", false, "mirror TEXCOORD_0.u -> 1 - u on the mirrored half")
 	fs.Float64Var(&shiftUV, "shift-uv", 0, "optional U `offset` added to the mirrored half UVs (e.g. 1.0 for UDIM+1 baking)")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recompute smooth area-weighted normals across the welded center seam")
@@ -52,7 +51,7 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return usagef("meshsymmetry needs -o <output.glb>")
 		}
-		parsedDir, err := author.ParseMeshSymmetryDirection(direction)
+		parsedDir, err := authormeshchair.ParseMeshSymmetryDirection(direction)
 		if err != nil {
 			return usagef("-direction: %v", err)
 		}
@@ -66,7 +65,7 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-shift-uv must be finite, got %v", shiftUV)
 		}
 
-		opts := author.DefaultMeshSymmetryOptions()
+		opts := authormeshchair.DefaultMeshSymmetryOptions()
 		opts.Direction = parsedDir
 		opts.Offset = offset
 		opts.WeldEpsilon = weld
@@ -76,7 +75,7 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.RecomputeNormals = recomputeNormals
 		opts.Bones, _ = mirrorBonesMode(fs, groups)
 
-		rep, err := author.SymmetrizeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchair.SymmetrizeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

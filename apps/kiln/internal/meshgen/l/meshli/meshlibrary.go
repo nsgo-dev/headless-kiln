@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshlibraryCommand = &clikit.Command{
 
 type mlibResult struct {
 	clikit.Result
-	author.MeshLibraryReport
+	authormeshlightmap.MeshLibraryReport
 }
 
 func mlibDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLibraryOptions()
+	defaults := authormeshlightmap.DefaultMeshLibraryOptions()
 	var (
 		outPath     string
 		preset      string
@@ -86,7 +87,7 @@ func mlibDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				heightSet = true
 			}
 		})
-		defL, defW, defH := author.MeshLibraryPresetDefaults(preset)
+		defL, defW, defH := authormeshlightmap.MeshLibraryPresetDefaults(preset)
 		if !lengthSet {
 			length = defL
 		}
@@ -119,7 +120,7 @@ func mlibDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshLibraryOptions{
+		opts := authormeshlightmap.MeshLibraryOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -136,7 +137,7 @@ func mlibDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshLibraryGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshLibraryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

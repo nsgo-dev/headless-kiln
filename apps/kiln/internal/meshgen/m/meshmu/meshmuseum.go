@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshmuseumCommand = &clikit.Command{
 
 type mmsmResult struct {
 	clikit.Result
-	author.MeshMuseumReport
+	authormeshobservatory.MeshMuseumReport
 }
 
 func mmsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMuseumOptions()
+	defaults := authormeshobservatory.DefaultMeshMuseumOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +98,7 @@ func mmsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshMuseumOptions{
+		opts := authormeshobservatory.MeshMuseumOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -114,7 +115,7 @@ func mmsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshMuseumGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMuseumGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

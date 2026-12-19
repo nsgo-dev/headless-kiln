@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshforgeCommand = &clikit.Command{
 
 type mfrgResult struct {
 	clikit.Result
-	author.MeshForgeReport
+	authormeshglobe.MeshForgeReport
 }
 
 func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshForgeOptions()
+	defaults := authormeshglobe.DefaultMeshForgeOptions()
 	var (
 		outPath     string
 		style       string
@@ -65,7 +65,7 @@ func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be finite and in [0.5, 2.0], got %v", scale)
 		}
 
-		opts := author.MeshForgeOptions{
+		opts := authormeshglobe.MeshForgeOptions{
 			Style:       style,
 			Scale:       scale,
 			Stocked:     stocked,
@@ -75,7 +75,7 @@ func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshForgeGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshForgeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

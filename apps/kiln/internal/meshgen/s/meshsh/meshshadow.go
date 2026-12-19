@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshshadowCommand = &clikit.Command{
 
 type mshdwResult struct {
 	clikit.Result
-	author.MeshShadowReport
+	authormeshshrinkwrap.MeshShadowReport
 }
 
 func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshShadowOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshShadowOptions()
 	var (
 		outPath     string
 		ratio       float64
@@ -73,7 +74,7 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-min-part-tris must be >= 0, got %d", minPartTris)
 		}
 
-		opts := author.MeshShadowOptions{
+		opts := authormeshshrinkwrap.MeshShadowOptions{
 			Ratio:        ratio,
 			TargetTris:   targetTris,
 			MinTris:      minTris,
@@ -83,7 +84,7 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaterialName: material,
 		}
 
-		rep, err := author.BuildMeshShadowGLB(args[0], outPath, opts)
+		rep, err := authormeshshrinkwrap.BuildMeshShadowGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

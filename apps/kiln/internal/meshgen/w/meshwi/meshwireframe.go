@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshwireframeCommand = &clikit.Command{
 
 type mwfrResult struct {
 	clikit.Result
-	author.MeshWireframeReport
+	authorsolidify.MeshWireframeReport
 }
 
 func mwfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWireframeOptions()
+	defaults := authorsolidify.DefaultMeshWireframeOptions()
 	var (
 		radius       float64
 		sides        int
@@ -62,7 +62,7 @@ func mwfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-crease must be finite and in [0, 180], got %v", crease)
 		}
 
-		opts := author.MeshWireframeOptions{
+		opts := authorsolidify.MeshWireframeOptions{
 			Radius:         radius,
 			Sides:          sides,
 			CreaseAngleDeg: crease,
@@ -71,7 +71,7 @@ func mwfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Hubs:           hubs,
 		}
 
-		rep, err := author.WireframeMeshGLB(args[0], outPath, opts)
+		rep, err := authorsolidify.WireframeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshswordCommand = &clikit.Command{
 
 type mswdResult struct {
 	clikit.Result
-	author.MeshSwordReport
+	authormeshchair.MeshSwordReport
 }
 
 func mswdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSwordOptions()
+	defaults := authormeshchair.DefaultMeshSwordOptions()
 	var (
 		outPath    string
 		style      string
@@ -66,7 +66,7 @@ func mswdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-blade-width must be finite and >= 0, got %v", bladeWidth)
 		}
 
-		opts := author.MeshSwordOptions{
+		opts := authormeshchair.MeshSwordOptions{
 			Style:      style,
 			Length:     length,
 			BladeWidth: bladeWidth,
@@ -75,7 +75,7 @@ func mswdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GripColor:  gripColor,
 		}
 
-		rep, err := author.WriteMeshSwordGLB(outPath, opts)
+		rep, err := authormeshchair.WriteMeshSwordGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

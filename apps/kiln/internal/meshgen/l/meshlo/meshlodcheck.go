@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,11 +20,11 @@ var MeshlodcheckCommand = &clikit.Command{
 
 type mlckResult struct {
 	clikit.Result
-	author.MeshLODCheckReport
+	authormeshdecimate.MeshLODCheckReport
 }
 
 func mlckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLODCheckOptions()
+	defaults := authormeshdecimate.DefaultMeshLODCheckOptions()
 	var (
 		requireMonotonic     bool
 		maxErrorPct          float64
@@ -55,7 +55,7 @@ func mlckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-bounds-drift must be finite and >= 0, got %v", maxBoundsDrift)
 		}
 
-		opts := author.MeshLODCheckOptions{
+		opts := authormeshdecimate.MeshLODCheckOptions{
 			RequireMonotonic:     requireMonotonic,
 			MaxErrorPct:          maxErrorPct,
 			MaxBoundsDrift:       maxBoundsDrift,
@@ -63,7 +63,7 @@ func mlckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Samples:              samples,
 		}
 
-		rep, err := author.CheckMeshLODs(args, opts)
+		rep, err := authormeshdecimate.CheckMeshLODs(args, opts)
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,7 @@ func mlckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func mlckPrintReport(a *clikit.IO, rep author.MeshLODCheckReport) {
+func mlckPrintReport(a *clikit.IO, rep authormeshdecimate.MeshLODCheckReport) {
 	status := "PASS"
 	if !rep.Pass {
 		status = "FAIL"

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshreactorCommand = &clikit.Command{
 
 type mrctResult struct {
 	clikit.Result
-	author.MeshReactorReport
+	authormeshrocket.MeshReactorReport
 }
 
 func mrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshReactorOptions()
+	defaults := authormeshrocket.DefaultMeshReactorOptions()
 	var (
 		outPath     string
 		preset      string
@@ -90,7 +91,7 @@ func mrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshReactorOptions{
+		opts := authormeshrocket.MeshReactorOptions{
 			Preset:      preset,
 			Radius:      radius,
 			Height:      height,
@@ -105,7 +106,7 @@ func mrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			HazardColor: hazardColor,
 		}
 
-		rep, err := author.WriteMeshReactorGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshReactorGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshshrinkwrapCommand = &clikit.Command{
 
 type mshwResult struct {
 	clikit.Result
-	author.MeshShrinkwrapReport
+	authormeshshrinkwrap.MeshShrinkwrapReport
 }
 
 func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshShrinkwrapOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshShrinkwrapOptions()
 	var (
 		targetPath       string
 		heightmapPath    string
@@ -81,16 +81,16 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-strength must be in [0, 1], got %v", strength)
 		}
 
-		method, err := author.ParseMeshShrinkwrapMethod(methodStr)
+		method, err := authormeshshrinkwrap.ParseMeshShrinkwrapMethod(methodStr)
 		if err != nil {
 			return clikit.Usagef("-method: %v", err)
 		}
-		axis, err := author.ParseMeshShrinkwrapAxis(axisStr)
+		axis, err := authormeshshrinkwrap.ParseMeshShrinkwrapAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
 
-		opts := author.MeshShrinkwrapOptions{
+		opts := authormeshshrinkwrap.MeshShrinkwrapOptions{
 			TargetPath:       targetPath,
 			HeightmapPath:    heightmapPath,
 			Method:           method,
@@ -103,7 +103,7 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.ShrinkwrapMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshshrinkwrap.ShrinkwrapMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

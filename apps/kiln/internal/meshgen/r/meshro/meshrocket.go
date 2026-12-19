@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshrocketCommand = &clikit.Command{
 
 type mrktResult struct {
 	clikit.Result
-	author.MeshRocketReport
+	authormeshrocket.MeshRocketReport
 }
 
 func mrktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRocketOptions()
+	defaults := authormeshrocket.DefaultMeshRocketOptions()
 	var (
 		outPath   string
 		style     string
@@ -60,8 +60,8 @@ func mrktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-fins must be 0 or in [3, 6], got %d", fins)
 		}
 
-		opts := author.MeshRocketOptions{
-			Style:     author.MeshRocketStyle(strings.TrimSpace(style)),
+		opts := authormeshrocket.MeshRocketOptions{
+			Style:     authormeshrocket.MeshRocketStyle(strings.TrimSpace(style)),
 			Height:    height,
 			Fins:      fins,
 			Lit:       lit,
@@ -70,7 +70,7 @@ func mrktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor: glowColor,
 		}
 
-		rep, err := author.WriteMeshRocketGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRocketGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

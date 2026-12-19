@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcatapultCommand = &clikit.Command{
 
 type mctpResult struct {
 	clikit.Result
-	author.MeshCatapultReport
+	authormeshcatapult.MeshCatapultReport
 }
 
 func mctpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCatapultOptions()
+	defaults := authormeshcatapult.DefaultMeshCatapultOptions()
 	var (
 		outPath    string
 		style      string
@@ -73,7 +74,7 @@ func mctpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-arm-angle must be in [0, 90], got %v", armAngle)
 		}
 
-		opts := author.MeshCatapultOptions{
+		opts := authormeshcatapult.MeshCatapultOptions{
 			Style:      normStyle,
 			Length:     length,
 			Height:     height,
@@ -85,7 +86,7 @@ func mctpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshCatapultGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCatapultGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

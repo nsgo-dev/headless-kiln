@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshshieldCommand = &clikit.Command{
 
 type mshlResult struct {
 	clikit.Result
-	author.MeshShieldReport
+	authormeshshrinkwrap.MeshShieldReport
 }
 
 func mshlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshShieldOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshShieldOptions()
 	var (
 		outPath   string
 		style     string
@@ -76,7 +76,7 @@ func mshlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-thickness must be finite and > 0, got %v", thickness)
 		}
 
-		opts := author.MeshShieldOptions{
+		opts := authormeshshrinkwrap.MeshShieldOptions{
 			Style:     style,
 			Width:     width,
 			Height:    height,
@@ -87,7 +87,7 @@ func mshlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GripColor: gripColor,
 		}
 
-		rep, err := author.WriteMeshShieldGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshShieldGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/framedata"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -222,13 +222,13 @@ func defineFramedata(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // framedataHitboxes reads the -hitboxes manifest, or makes the model's humanoid volumes as kiln hitbox does; a nil manifest with no error means the model did not load, its diagnostics in r.
-func framedataHitboxes(in, path string, r *result) (*author.HitboxManifest, error) {
+func framedataHitboxes(in, path string, r *result) (*authormeshchest.HitboxManifest, error) {
 	if path != "" {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
 		}
-		var m author.HitboxManifest
+		var m authormeshchest.HitboxManifest
 		if err := json.Unmarshal(data, &m); err != nil {
 			return nil, fmt.Errorf("-hitboxes %s: %w", path, err)
 		}
@@ -242,7 +242,7 @@ func framedataHitboxes(in, path string, r *result) (*author.HitboxManifest, erro
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return nil, nil
 	}
-	m, err := author.GenerateHitboxes(sc, author.HitboxOptions{Preset: author.HitboxPresetHumanoid})
+	m, err := authormeshchest.GenerateHitboxes(sc, authormeshchest.HitboxOptions{Preset: authormeshchest.HitboxPresetHumanoid})
 	if err != nil {
 		return nil, err
 	}

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshcontainerCommand = &clikit.Command{
 
 type mcntResult struct {
 	clikit.Result
-	author.MeshContainerReport
+	authormeshdam.MeshContainerReport
 }
 
 func mcntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshContainerOptions()
+	defaults := authormeshdam.DefaultMeshContainerOptions()
 	var (
 		style     string
 		length    float64
@@ -64,7 +64,7 @@ func mcntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshContainerOptions{
+		opts := authormeshdam.MeshContainerOptions{
 			Style:        style,
 			Length:       length,
 			Width:        width,
@@ -77,7 +77,7 @@ func mcntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.WriteMeshContainerGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshContainerGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshcontainer:") {
 				return clikit.Usagef("%v", err)

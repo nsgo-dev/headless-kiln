@@ -11,8 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 )
 
 func writeSocketTestGLB(t *testing.T, dir, name string, minP, maxP [3]float32, rigged bool) string {
@@ -166,7 +165,7 @@ func TestSocketCLIAddListRemoveRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mf author.SocketManifest
+	var mf authormeshislands.SocketManifest
 	if err := json.Unmarshal(mBytes, &mf); err != nil {
 		t.Fatalf("parse manifest: %v", err)
 	}

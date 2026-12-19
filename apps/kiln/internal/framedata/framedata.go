@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 )
 
 // The clip events frame data reads: hit_start and hit_end bound an active window and iframe_start and iframe_end an invulnerable one; a clip with no hit_start or hit_end is active for Options.HitActive from each hit event, the one kiln clip attack writes.
@@ -113,7 +113,7 @@ type Options struct {
 	// HitActive is how long a lone hit event stays active in seconds; DefaultHitActive when 0.
 	HitActive float64
 	// Manifest is the kiln hitbox volumes the moves' boxes come from, and Names the volumes to sweep; without Names, its hitbox-role volumes, or else the hand, forearm or upper arm on the side a move's hit event names.
-	Manifest *author.HitboxManifest
+	Manifest *authormeshchest.HitboxManifest
 	Names    []string
 	// Bone, used instead of Manifest, sweeps a sphere of Radius metres at a bone's or socket's origin.
 	Bone   string
@@ -339,7 +339,7 @@ func pickVolumes(o Options, side string) ([]Volume, error) {
 	if o.Manifest == nil || len(o.Manifest.Volumes) == 0 {
 		return nil, errors.New("no hitbox volumes to sweep")
 	}
-	byName := map[string]author.HitboxVolume{}
+	byName := map[string]authormeshchest.HitboxVolume{}
 	var names []string
 	for _, v := range o.Manifest.Volumes {
 		byName[v.Name] = v
@@ -357,7 +357,7 @@ func pickVolumes(o Options, side string) ([]Volume, error) {
 		return out, nil
 	}
 	for _, v := range o.Manifest.Volumes {
-		if v.Role == author.HitboxRoleHitbox {
+		if v.Role == authormeshchest.HitboxRoleHitbox {
 			out = append(out, FromManifest(v))
 		}
 	}
@@ -373,15 +373,15 @@ func pickVolumes(o Options, side string) ([]Volume, error) {
 }
 
 // FromManifest returns the volume a kiln hitbox manifest entry describes.
-func FromManifest(v author.HitboxVolume) Volume {
+func FromManifest(v authormeshchest.HitboxVolume) Volume {
 	out := Volume{Name: v.Name, Bone: v.ParentBone, Center: v.LocalCenter, Rotation: v.LocalOrientation, Radius: v.Radius, HalfHeight: v.HalfHeight}
 	if out.Rotation == ([4]float64{}) {
 		out.Rotation = [4]float64{0, 0, 0, 1}
 	}
 	switch v.Type {
-	case author.HitboxShapeSphere:
+	case authormeshchest.HitboxShapeSphere:
 		out.Shape, out.Rotation = ShapeSphere, [4]float64{0, 0, 0, 1}
-	case author.HitboxShapeCapsule:
+	case authormeshchest.HitboxShapeCapsule:
 		out.Shape = ShapeCapsule
 	default:
 		out.Shape = ShapeBox

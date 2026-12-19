@@ -17,7 +17,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -684,7 +686,7 @@ func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cadcompile.Com
 }
 
 func cadBuildFindings(path string, sc *scene.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
-	return author.CADBuildFindings(path, sc, asm)
+	return authorglb.CADBuildFindings(path, sc, asm)
 }
 
 // compiledSculpt is a *.sculpt.yaml file built as kiln check and inspect measure it: its surface, unpainted, with what kiln sculpt's findings read.
@@ -731,7 +733,7 @@ func compileSculptFile(path string, vars scene.Vars) (*compiledSculpt, []diag.Di
 }
 
 func sculptBuildFindings(path string, cs *compiledSculpt, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
-	return author.SculptBuildFindings(context.Background(), path, &author.CompiledSculpt{
+	return authorglb.SculptBuildFindings(context.Background(), path, &authorglb.CompiledSculpt{
 		Scene:      cs.sc,
 		Field:      cs.field,
 		Raw:        cs.raw,
@@ -858,7 +860,7 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 }
 
 // modelVariants lists the KHR_materials_variants of the .glb or .gltf at path; nil for any other model file.
-func modelVariants(path string) ([]author.MaterialVariantInfo, error) {
+func modelVariants(path string) ([]authorbuild.MaterialVariantInfo, error) {
 	if ext := strings.ToLower(filepath.Ext(path)); ext != ".glb" && ext != ".gltf" {
 		return nil, nil
 	}
@@ -866,7 +868,7 @@ func modelVariants(path string) ([]author.MaterialVariantInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return author.ListGLBVariants(data)
+	return authorbuild.ListGLBVariants(data)
 }
 
 // inspectModelAsset sets doc's asset to what check -budget measures on the model, with -isolate and -hide applied. A failed build leaves it unset and adds the build's errors.
@@ -908,9 +910,9 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 		return err
 	}
 	if !isStandaloneModelPath(path) {
-		pds, err := author.PaletteFindings(context.Background(), path, sf.palette)
+		pds, err := authorglb.PaletteFindings(context.Background(), path, sf.palette)
 		if err != nil {
-			if ue, ok := errors.AsType[*author.UsageError](err); ok {
+			if ue, ok := errors.AsType[*authorcore.UsageError](err); ok {
 				return usagef("%s", ue.Msg)
 			}
 			return err

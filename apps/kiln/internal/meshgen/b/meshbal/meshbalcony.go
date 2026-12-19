@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbalconyCommand = &clikit.Command{
 
 type mblcResult struct {
 	clikit.Result
-	author.MeshBalconyReport
+	authormeshbathtub.MeshBalconyReport
 }
 
 func mblcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBalconyOptions()
+	defaults := authormeshbathtub.DefaultMeshBalconyOptions()
 	var (
 		outPath    string
 		style      string
@@ -71,7 +72,7 @@ func mblcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-rail-height must be finite and > 0, got %v", railHeight)
 		}
 
-		opts := author.MeshBalconyOptions{
+		opts := authormeshbathtub.MeshBalconyOptions{
 			Style:      style,
 			Width:      width,
 			Depth:      depth,
@@ -81,7 +82,7 @@ func mblcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RailColor:  railColor,
 		}
 
-		rep, err := author.WriteMeshBalconyGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBalconyGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcarouselCommand = &clikit.Command{
 
 type mcrsCarResult struct {
 	clikit.Result
-	author.MeshCarouselReport
+	authormeshcatapult.MeshCarouselReport
 }
 
 func mcrsCarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCarouselOptions()
+	defaults := authormeshcatapult.DefaultMeshCarouselOptions()
 	var (
 		outPath   string
 		preset    string
@@ -70,7 +70,7 @@ func mcrsCarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case author.CarouselPresetVictorian, author.CarouselPresetVenetian, author.CarouselPresetHaunted, author.CarouselPresetPlayground, author.CarouselPresetSteampunk:
+		case authormeshcatapult.CarouselPresetVictorian, authormeshcatapult.CarouselPresetVenetian, authormeshcatapult.CarouselPresetHaunted, authormeshcatapult.CarouselPresetPlayground, authormeshcatapult.CarouselPresetSteampunk:
 		default:
 			return clikit.Usagef("-preset must be victorian, venetian, haunted, playground, or steampunk, got %q", preset)
 		}
@@ -80,7 +80,7 @@ func mcrsCarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			set[f.Name] = true
 		})
 
-		opts := author.DefaultMeshCarouselOptionsForPreset(preset)
+		opts := authormeshcatapult.DefaultMeshCarouselOptionsForPreset(preset)
 		if set["radius"] {
 			opts.Radius = radius
 		}
@@ -143,7 +143,7 @@ func mcrsCarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [12, 64], got %d", opts.Segments)
 		}
 
-		rep, err := author.WriteMeshCarouselGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCarouselGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

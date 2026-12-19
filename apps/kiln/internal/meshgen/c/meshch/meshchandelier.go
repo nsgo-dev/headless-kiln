@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshchandelierCommand = &clikit.Command{
 
 type mchdResult struct {
 	clikit.Result
-	author.MeshChandelierReport
+	authormeshbook.MeshChandelierReport
 }
 
 func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChandelierOptions()
+	defaults := authormeshbook.DefaultMeshChandelierOptions()
 	var (
 		style       string
 		radius      float64
@@ -59,7 +59,7 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshchandelier needs -o <output.glb>")
 		}
 
-		opts := author.MeshChandelierOptions{
+		opts := authormeshbook.MeshChandelierOptions{
 			Style:       style,
 			Radius:      radius,
 			Drop:        drop,
@@ -72,7 +72,7 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshChandelierGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshChandelierGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshchandelier:") {
 				return clikit.Usagef("%v", err)

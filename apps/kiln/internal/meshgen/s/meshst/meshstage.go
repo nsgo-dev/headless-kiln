@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshstageCommand = &clikit.Command{
 
 type mstgResult struct {
 	clikit.Result
-	author.MeshStageReport
+	authormeshtelevision.MeshStageReport
 }
 
 func mstgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshStageOptions()
+	defaults := authormeshtelevision.DefaultMeshStageOptions()
 	var (
 		outPath    string
 		style      string
@@ -73,7 +73,7 @@ func mstgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 
-		opts := author.MeshStageOptions{
+		opts := authormeshtelevision.MeshStageOptions{
 			Style:      style,
 			Width:      width,
 			Depth:      depth,
@@ -84,7 +84,7 @@ func mstgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  glowColor,
 		}
 
-		rep, err := author.WriteMeshStageGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshStageGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

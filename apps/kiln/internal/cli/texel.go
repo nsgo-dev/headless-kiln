@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -28,7 +28,7 @@ type texelResult struct {
 	Format string `json:"format,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
 	Strict bool   `json:"strict,omitempty"`
-	author.TexelDensityReport
+	authormeshdecimate.TexelDensityReport
 }
 
 func defineTexel(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -42,10 +42,10 @@ func defineTexel(a *app, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.TexelModeCheck), "texel density `mode`: check, equalize or set")
-	fs.IntVar(&texSize, "tex-size", author.DefaultTexelTexSize, "reference texture `pixels` per side (e.g. 512, 1024, 2048, 4096)")
+	fs.StringVar(&modeStr, "mode", string(authormeshdecimate.TexelModeCheck), "texel density `mode`: check, equalize or set")
+	fs.IntVar(&texSize, "tex-size", authormeshdecimate.DefaultTexelTexSize, "reference texture `pixels` per side (e.g. 512, 1024, 2048, 4096)")
 	fs.Float64Var(&target, "target", 0, "target texel density in `px/m` (required for -mode set and -strict)")
-	fs.Float64Var(&tolerance, "tolerance", author.DefaultTexelTolerance, "relative `tolerance` in [0, 1) around -target (default 0.2 = ±20%)")
+	fs.Float64Var(&tolerance, "tolerance", authormeshdecimate.DefaultTexelTolerance, "relative `tolerance` in [0, 1) around -target (default 0.2 = ±20%)")
 	fs.BoolVar(&strict, "strict", false, "in -mode check with -target > 0, exit non-zero if any non-degenerate island is outside -tolerance")
 	fs.BoolVar(&repack, "repack", false, "with -mode equalize or set, translate scaled islands into a non-overlapping shelf layout without changing their texel density")
 	fs.StringVar(&out, "o", "", "output GLB `file` for -mode equalize or set (default out/<name>-texel.glb)")
@@ -55,7 +55,7 @@ func defineTexel(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("texel takes one model or scene file, got %d arguments", len(args))
 		}
-		mode, err := author.ParseTexelMode(modeStr)
+		mode, err := authormeshdecimate.ParseTexelMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -68,20 +68,20 @@ func defineTexel(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 || tolerance >= 1 {
 			return usagef("-tolerance must be in [0, 1), got %v", tolerance)
 		}
-		if mode == author.TexelModeSet && target <= 0 {
+		if mode == authormeshdecimate.TexelModeSet && target <= 0 {
 			return usagef("-mode set requires -target > 0")
 		}
-		if strict && mode != author.TexelModeCheck {
+		if strict && mode != authormeshdecimate.TexelModeCheck {
 			return usagef("-strict is only valid with -mode check")
 		}
 		if strict && target <= 0 {
 			return usagef("-strict requires -target > 0")
 		}
-		if repack && mode == author.TexelModeCheck {
+		if repack && mode == authormeshdecimate.TexelModeCheck {
 			return usagef("-repack requires -mode equalize or -mode set")
 		}
 
-		modifying := mode == author.TexelModeEqualize || mode == author.TexelModeSet
+		modifying := mode == authormeshdecimate.TexelModeEqualize || mode == authormeshdecimate.TexelModeSet
 		inPath := args[0]
 		if modifying {
 			if out == "" {
@@ -111,7 +111,7 @@ func defineTexel(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.ProcessBuiltTexelDensity(sc.Built, author.TexelDensityOptions{
+		rep, err := authormeshdecimate.ProcessBuiltTexelDensity(sc.Built, authormeshdecimate.TexelDensityOptions{
 			Mode:      mode,
 			TexSize:   texSize,
 			Target:    target,

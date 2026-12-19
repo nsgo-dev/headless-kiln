@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshradarCommand = &clikit.Command{
 
 type mrdrResult struct {
 	clikit.Result
-	author.MeshRadarReport
+	authormeshrocket.MeshRadarReport
 }
 
 func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRadarOptions()
+	defaults := authormeshrocket.DefaultMeshRadarOptions()
 	var (
 		outPath     string
 		style       string
@@ -72,7 +73,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return clikit.Usagef("-radius must be finite and in [0.15, 25.0], got %v", radius)
 			}
 		} else {
-			radius = author.MeshRadarStyleDefaultRadius(style)
+			radius = authormeshrocket.MeshRadarStyleDefaultRadius(style)
 		}
 
 		if math.IsNaN(yaw) || math.IsInf(yaw, 0) || yaw < -180 || yaw > 180 {
@@ -82,7 +83,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-elevation must be finite and in [0, 85], got %v", elevation)
 		}
 
-		opts := author.MeshRadarOptions{
+		opts := authormeshrocket.MeshRadarOptions{
 			Style:       style,
 			Radius:      radius,
 			Yaw:         yaw,
@@ -92,7 +93,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshRadarGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRadarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

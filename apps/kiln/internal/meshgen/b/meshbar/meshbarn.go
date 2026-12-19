@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbarnCommand = &clikit.Command{
 
 type mbrnResult struct {
 	clikit.Result
-	author.MeshBarnReport
+	authormeshbathtub.MeshBarnReport
 }
 
 func mbrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBarnOptions()
+	defaults := authormeshbathtub.DefaultMeshBarnOptions()
 	var (
 		outPath   string
 		style     string
@@ -67,8 +68,8 @@ func mbrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 
-		opts := author.MeshBarnOptions{
-			Style:     author.MeshBarnStyle(strings.TrimSpace(style)),
+		opts := authormeshbathtub.MeshBarnOptions{
+			Style:     authormeshbathtub.MeshBarnStyle(strings.TrimSpace(style)),
 			Width:     width,
 			Depth:     depth,
 			Height:    height,
@@ -79,7 +80,7 @@ func mbrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshBarnGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBarnGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

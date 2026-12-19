@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -220,11 +220,11 @@ func TestHitboxCLIRiggedHumanoidAndDebugGLB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", outJSON, err)
 	}
-	var manifest author.HitboxManifest
+	var manifest authormeshchest.HitboxManifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatalf("unmarshal hitboxes.json: %v", err)
 	}
-	if manifest.Version != author.HitboxManifestVersion || len(manifest.Volumes) != 11 {
+	if manifest.Version != authormeshchest.HitboxManifestVersion || len(manifest.Volumes) != 11 {
 		t.Fatalf("unexpected manifest: %+v", manifest)
 	}
 
@@ -273,7 +273,7 @@ func TestHitboxCLIWeaponAndProp(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &prep); err != nil {
 		t.Fatal(err)
 	}
-	if !prep.OK || prep.Volumes != 1 || prep.Manifest.Volumes[0].Type != author.HitboxShapeOBB {
+	if !prep.OK || prep.Volumes != 1 || prep.Manifest.Volumes[0].Type != authormeshchest.HitboxShapeOBB {
 		t.Fatalf("unexpected prop report: %+v", prep)
 	}
 }

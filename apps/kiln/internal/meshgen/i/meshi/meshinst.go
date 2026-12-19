@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshinstCommand = &clikit.Command{
 
 type minstResult struct {
 	clikit.Result
-	author.MeshInstReport
+	authormeshlightmap.MeshInstReport
 }
 
 func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshInstOptions()
+	defaults := authormeshlightmap.DefaultMeshInstOptions()
 	var (
 		transformsPath string
 		layoutStr      string
@@ -91,13 +91,13 @@ func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		layout := ""
 		if strings.TrimSpace(transformsPath) == "" {
 			var err error
-			layout, err = author.ParseMeshInstLayout(layoutStr)
+			layout, err = authormeshlightmap.ParseMeshInstLayout(layoutStr)
 			if err != nil {
 				return clikit.Usagef("-layout: %v", err)
 			}
 		}
 
-		opts := author.MeshInstOptions{
+		opts := authormeshlightmap.MeshInstOptions{
 			TransformsPath: strings.TrimSpace(transformsPath),
 			Layout:         layout,
 			Cols:           cols,
@@ -111,7 +111,7 @@ func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ScaleJitter:    scaleJitter,
 		}
 
-		rep, err := author.InstanceMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshlightmap.InstanceMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

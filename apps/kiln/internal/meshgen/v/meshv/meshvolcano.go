@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshvolcanoCommand = &clikit.Command{
 
 type mvlcResult struct {
 	clikit.Result
-	author.MeshVolcanoReport
+	authormeshweld.MeshVolcanoReport
 }
 
 func mvlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshVolcanoOptions()
+	defaults := authormeshweld.DefaultMeshVolcanoOptions()
 	var (
 		outPath      string
 		preset       string
@@ -100,7 +100,7 @@ func mvlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-roughness-amp must be finite and >= 0, got %v", roughnessAmp)
 		}
 
-		opts := author.MeshVolcanoOptions{
+		opts := authormeshweld.MeshVolcanoOptions{
 			Preset:       preset,
 			BaseRadius:   baseRadius,
 			Height:       height,
@@ -117,7 +117,7 @@ func mvlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WaterColor:   waterColor,
 		}
 
-		rep, err := author.WriteMeshVolcanoGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshVolcanoGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

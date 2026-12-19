@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var MeshlatticeCommand = &clikit.Command{
 
 type mltcResult struct {
 	clikit.Result
-	author.MeshLatticeReport
+	authorcore.MeshLatticeReport
 }
 
 func mltcCheckPositiveFlag(name string, v float64) error {
@@ -30,7 +30,7 @@ func mltcCheckPositiveFlag(name string, v float64) error {
 }
 
 func mltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLatticeOptions()
+	defaults := authorcore.DefaultMeshLatticeOptions()
 	var (
 		presetStr        string
 		topScaleX        float64
@@ -72,7 +72,7 @@ func mltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshlattice needs -o <output.glb>")
 		}
 
-		preset, err := author.ParseMeshLatticePreset(presetStr)
+		preset, err := authorcore.ParseMeshLatticePreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
@@ -104,7 +104,7 @@ func mltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-strength must be in [0, 2], got %v", strength)
 		}
 
-		opts := author.MeshLatticeOptions{
+		opts := authorcore.MeshLatticeOptions{
 			Preset:           preset,
 			TopScaleX:        topScaleX,
 			TopScaleZ:        topScaleZ,
@@ -119,7 +119,7 @@ func mltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.LatticeMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.LatticeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

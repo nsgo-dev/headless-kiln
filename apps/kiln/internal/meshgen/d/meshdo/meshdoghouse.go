@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshdoghouseCommand = &clikit.Command{
 
 type mdghResult struct {
 	clikit.Result
-	author.MeshDoghouseReport
+	authormeshfiretruck.MeshDoghouseReport
 }
 
 func mdghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDoghouseOptions()
+	defaults := authormeshfiretruck.DefaultMeshDoghouseOptions()
 	var (
 		outPath   string
 		style     string
@@ -78,7 +78,7 @@ func mdghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.MeshDoghouseOptions{
+		opts := authormeshfiretruck.MeshDoghouseOptions{
 			Style:     style,
 			Width:     width,
 			Depth:     depth,
@@ -90,7 +90,7 @@ func mdghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshDoghouseGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshDoghouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

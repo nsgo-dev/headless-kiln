@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcampfireCommand = &clikit.Command{
 
 type mcmpResult struct {
 	clikit.Result
-	author.MeshCampfireReport
+	authormeshcatapult.MeshCampfireReport
 }
 
 func mcmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCampfireOptions()
+	defaults := authormeshcatapult.DefaultMeshCampfireOptions()
 	var (
 		outPath    string
 		style      string
@@ -57,17 +57,17 @@ func mcmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshcampfire needs -o <output.glb>")
 		}
-		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < author.MinMeshCampfireRadius || radius > author.MaxMeshCampfireRadius {
-			return clikit.Usagef("-radius must be finite and in [%g, %g], got %v", author.MinMeshCampfireRadius, author.MaxMeshCampfireRadius, radius)
+		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < authormeshcatapult.MinMeshCampfireRadius || radius > authormeshcatapult.MaxMeshCampfireRadius {
+			return clikit.Usagef("-radius must be finite and in [%g, %g], got %v", authormeshcatapult.MinMeshCampfireRadius, authormeshcatapult.MaxMeshCampfireRadius, radius)
 		}
-		if stones < author.MinMeshCampfireStones || stones > author.MaxMeshCampfireStones {
-			return clikit.Usagef("-stones must be in [%d, %d], got %d", author.MinMeshCampfireStones, author.MaxMeshCampfireStones, stones)
+		if stones < authormeshcatapult.MinMeshCampfireStones || stones > authormeshcatapult.MaxMeshCampfireStones {
+			return clikit.Usagef("-stones must be in [%d, %d], got %d", authormeshcatapult.MinMeshCampfireStones, authormeshcatapult.MaxMeshCampfireStones, stones)
 		}
-		if logs < author.MinMeshCampfireLogs || logs > author.MaxMeshCampfireLogs {
-			return clikit.Usagef("-logs must be in [%d, %d], got %d", author.MinMeshCampfireLogs, author.MaxMeshCampfireLogs, logs)
+		if logs < authormeshcatapult.MinMeshCampfireLogs || logs > authormeshcatapult.MaxMeshCampfireLogs {
+			return clikit.Usagef("-logs must be in [%d, %d], got %d", authormeshcatapult.MinMeshCampfireLogs, authormeshcatapult.MaxMeshCampfireLogs, logs)
 		}
 
-		opts := author.MeshCampfireOptions{
+		opts := authormeshcatapult.MeshCampfireOptions{
 			Style:      style,
 			Radius:     radius,
 			Stones:     stones,
@@ -79,7 +79,7 @@ func mcmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.BuildMeshCampfireGLB(outPath, opts)
+		rep, err := authormeshcatapult.BuildMeshCampfireGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

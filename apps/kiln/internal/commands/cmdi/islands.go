@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +21,7 @@ var IslandsCommand = &clikit.Command{
 
 type mislResult struct {
 	clikit.Result
-	author.IslandsReport
+	authormeshislands.IslandsReport
 }
 
 func mislDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,8 +36,8 @@ func mislDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.Float64Var(&weldTol, "weld-tol", author.DefaultIslandsWeldTol, "spatial vertex welding tolerance in `meters` to keep split UV/normal seams connected")
-	fs.IntVar(&minTris, "min-tris", author.DefaultIslandsMinTris, "drop shells with fewer than `N` triangles")
+	fs.Float64Var(&weldTol, "weld-tol", authormeshislands.DefaultIslandsWeldTol, "spatial vertex welding tolerance in `meters` to keep split UV/normal seams connected")
+	fs.IntVar(&minTris, "min-tris", authormeshislands.DefaultIslandsMinTris, "drop shells with fewer than `N` triangles")
 	fs.Float64Var(&minSize, "min-size", 0.0, "drop shells whose bounding-box diagonal is less than `meters`")
 	fs.BoolVar(&largestOnly, "largest-only", false, "keep only the single largest passing shell by triangle count")
 	fs.BoolVar(&centerEach, "center-each", false, "recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir")
@@ -58,7 +59,7 @@ func mislDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-min-size must be >= 0, got %v", minSize)
 		}
 
-		opts := author.IslandsOptions{
+		opts := authormeshislands.IslandsOptions{
 			WeldTol:     weldTol,
 			MinTris:     minTris,
 			MinSize:     minSize,
@@ -66,7 +67,7 @@ func mislDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CenterEach:  centerEach,
 		}
 
-		rep, err := author.SplitIslandsGLB(args[0], strings.TrimSpace(outPath), strings.TrimSpace(outDir), opts)
+		rep, err := authormeshislands.SplitIslandsGLB(args[0], strings.TrimSpace(outPath), strings.TrimSpace(outDir), opts)
 		if err != nil {
 			return err
 		}

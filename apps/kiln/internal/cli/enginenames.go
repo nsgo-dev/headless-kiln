@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -24,7 +24,7 @@ type enginenamesResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	author.EngineNamesReport
+	authorglb.EngineNamesReport
 }
 
 func defineEngineNames(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -34,7 +34,7 @@ func defineEngineNames(a *app, fs *flag.FlagSet) func(args []string) error {
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&engine, "engine", "", "target naming `convention`: "+strings.Join(author.EngineNamingEngines, " or ")+" (required)")
+	fs.StringVar(&engine, "engine", "", "target naming `convention`: "+strings.Join(authorglb.EngineNamingEngines, " or ")+" (required)")
 	fs.StringVar(&asset, "asset", "", "unreal: render mesh `name` every collision mesh is named after (UCX_<name>_NN), the static mesh's name when Unreal combines the file's meshes into one (default each collider's own base name)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-<engine>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -48,10 +48,10 @@ func defineEngineNames(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		engine = strings.ToLower(strings.TrimSpace(engine))
 		if engine == "" {
-			return usagef("-engine is required: %s", strings.Join(author.EngineNamingEngines, " or "))
+			return usagef("-engine is required: %s", strings.Join(authorglb.EngineNamingEngines, " or "))
 		}
 		if engine != "unreal" && engine != "godot" {
-			return usagef("-engine must be %s, got %q", strings.Join(author.EngineNamingEngines, " or "), engine)
+			return usagef("-engine must be %s, got %q", strings.Join(authorglb.EngineNamingEngines, " or "), engine)
 		}
 		if asset != "" && engine != "unreal" {
 			return usagef("-asset applies to -engine unreal only")
@@ -67,7 +67,7 @@ func defineEngineNames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		outGLB, rep, err := author.EngineNamesGLB(glb, author.EngineNamesOptions{Engine: engine, Asset: asset})
+		outGLB, rep, err := authorglb.EngineNamesGLB(glb, authorglb.EngineNamesOptions{Engine: engine, Asset: asset})
 		if err != nil {
 			return fmt.Errorf("enginenames: %w", err)
 		}

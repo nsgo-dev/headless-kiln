@@ -16,7 +16,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -59,7 +59,7 @@ type exportResult struct {
 	// Import is what -import-sidecar found and wrote.
 	Import *importSettingsReport `json:"import,omitempty"`
 	// Alembic is what an .abc output sampled.
-	Alembic *author.AlembicExportReport `json:"alembic,omitempty"`
+	Alembic *authorbuild.AlembicExportReport `json:"alembic,omitempty"`
 	// Map is what a .map output wrote.
 	Map *scene.MapExportReport `json:"map,omitempty"`
 }

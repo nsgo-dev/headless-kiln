@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshpooltableCommand = &clikit.Command{
 
 type mpltResult struct {
 	clikit.Result
-	author.MeshPooltableReport
+	authormeshpotion.MeshPooltableReport
 }
 
 func mpltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPooltableOptions()
+	defaults := authormeshpotion.DefaultMeshPooltableOptions()
 	var (
 		outPath     string
 		preset      string
@@ -88,7 +88,7 @@ func mpltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshPooltableOptions{
+		opts := authormeshpotion.MeshPooltableOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -105,7 +105,7 @@ func mpltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			PocketColor: pocketColor,
 		}
 
-		rep, err := author.WriteMeshPooltableGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPooltableGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

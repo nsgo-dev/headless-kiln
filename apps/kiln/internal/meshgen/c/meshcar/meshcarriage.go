@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcarriageCommand = &clikit.Command{
 
 type mcrgResult struct {
 	clikit.Result
-	author.MeshCarriageReport
+	authormeshcatapult.MeshCarriageReport
 }
 
 func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCarriageOptions()
+	defaults := authormeshcatapult.DefaultMeshCarriageOptions()
 	var (
 		outPath          string
 		preset           string
@@ -76,11 +76,11 @@ func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case author.MeshCarriagePresetLandau,
-			author.MeshCarriagePresetHansom,
-			author.MeshCarriagePresetFairytale,
-			author.MeshCarriagePresetImperial,
-			author.MeshCarriagePresetNoble:
+		case authormeshcatapult.MeshCarriagePresetLandau,
+			authormeshcatapult.MeshCarriagePresetHansom,
+			authormeshcatapult.MeshCarriagePresetFairytale,
+			authormeshcatapult.MeshCarriagePresetImperial,
+			authormeshcatapult.MeshCarriagePresetNoble:
 		default:
 			return clikit.Usagef("-preset must be landau, hansom, fairytale, imperial, or noble, got %q", preset)
 		}
@@ -110,7 +110,7 @@ func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshCarriageOptions{
+		opts := authormeshcatapult.MeshCarriageOptions{
 			Preset:           preset,
 			Length:           length,
 			Width:            width,
@@ -130,7 +130,7 @@ func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:       lightColor,
 		}
 
-		rep, err := author.WriteMeshCarriageGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCarriageGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

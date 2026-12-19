@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshkeyCommand = &clikit.Command{
 
 type mkeyResult struct {
 	clikit.Result
-	author.MeshKeyReport
+	authormeshbook.MeshKeyReport
 }
 
 func mkeyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshKeyOptions()
+	defaults := authormeshbook.DefaultMeshKeyOptions()
 	var (
 		style       string
 		length      float64
@@ -60,7 +60,7 @@ func mkeyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshKeyOptions{
+		opts := authormeshbook.MeshKeyOptions{
 			Style:       style,
 			Length:      length,
 			Teeth:       teeth,
@@ -71,7 +71,7 @@ func mkeyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshKeyGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshKeyGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshkey:") {
 				return clikit.Usagef("%v", err)

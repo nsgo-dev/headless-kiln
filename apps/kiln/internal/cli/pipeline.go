@@ -23,7 +23,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -277,7 +277,7 @@ func sameDir(dir string) (bool, error) {
 
 // pipelineBuildID identifies the kiln a step's key covers: the build's version and revision with GOOS and GOARCH, and for a build that is not a tagged, unmodified one the hash of the executable too, so rebuilding kiln from changed sources reruns every step. Tests replace it.
 var pipelineBuildID = sync.OnceValue(func() string {
-	id := author.BuildVersion() + "|" + runtime.GOOS + "/" + runtime.GOARCH
+	id := authorglb.BuildVersion() + "|" + runtime.GOOS + "/" + runtime.GOARCH
 	release := false
 	if info, ok := debug.ReadBuildInfo(); ok {
 		release = info.Main.Version != "" && info.Main.Version != "(devel)"

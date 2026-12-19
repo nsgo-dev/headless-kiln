@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type meshdiffResult struct {
 	Cand         string `json:"cand"`
 	HeatmapFile  string `json:"heatmapFile,omitempty"`
 	HeatmapBytes int    `json:"heatmapBytes,omitempty"`
-	author.MeshDiffReport
+	authormeshchair.MeshDiffReport
 }
 
 func defineMeshDiff(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -40,7 +40,7 @@ func defineMeshDiff(a *app, fs *flag.FlagSet) func(args []string) error {
 		heatmapOut string
 		asJSON     bool
 	)
-	fs.IntVar(&samples, "samples", author.DefaultMeshDiffSamples, fmt.Sprintf("area-weighted surface samples `N` per direction (%d-%d)", author.MinMeshDiffSamples, author.MaxMeshDiffSamples))
+	fs.IntVar(&samples, "samples", authormeshchair.DefaultMeshDiffSamples, fmt.Sprintf("area-weighted surface samples `N` per direction (%d-%d)", authormeshchair.MinMeshDiffSamples, authormeshchair.MaxMeshDiffSamples))
 	fs.Float64Var(&maxError, "max-error", 0, "optional Hausdorff error `threshold` (world metres, or fraction of reference diagonal with -normalized); exits 1 when exceeded")
 	fs.BoolVar(&normalized, "normalized", false, "interpret -max-error as a fraction of the reference bounding-box diagonal instead of world metres")
 	fs.StringVar(&heatmapOut, "heatmap", "", "optional output `.glb` baking per-vertex distance error onto <cand.glb> as COLOR_0 (blue to red)")
@@ -50,8 +50,8 @@ func defineMeshDiff(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 2 {
 			return usagef("meshdiff takes two mesh files <ref.glb> <cand.glb>, got %d arguments", len(args))
 		}
-		if samples < author.MinMeshDiffSamples || samples > author.MaxMeshDiffSamples {
-			return usagef("-samples must be between %d and %d, got %d", author.MinMeshDiffSamples, author.MaxMeshDiffSamples, samples)
+		if samples < authormeshchair.MinMeshDiffSamples || samples > authormeshchair.MaxMeshDiffSamples {
+			return usagef("-samples must be between %d and %d, got %d", authormeshchair.MinMeshDiffSamples, authormeshchair.MaxMeshDiffSamples, samples)
 		}
 		if math.IsNaN(maxError) || math.IsInf(maxError, 0) || maxError < 0 {
 			return usagef("-max-error must be >= 0, got %v", maxError)
@@ -85,7 +85,7 @@ func defineMeshDiff(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.CompareMeshes(refScene.Built, candScene.Built, author.MeshDiffOptions{
+		rep, err := authormeshchair.CompareMeshes(refScene.Built, candScene.Built, authormeshchair.MeshDiffOptions{
 			Samples:             samples,
 			MaxError:            maxError,
 			NormalizedThreshold: normalized,

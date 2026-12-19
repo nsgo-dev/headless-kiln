@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -181,7 +181,7 @@ func TestMeshLODCLIEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	var mf author.MeshLODReport
+	var mf authormeshdecimate.MeshLODReport
 	if err := json.Unmarshal(rawManifest, &mf); err != nil {
 		t.Fatalf("unmarshal manifest: %v", err)
 	}

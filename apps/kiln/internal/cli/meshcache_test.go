@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func runMeshCache(t *testing.T, args ...string) meshcacheResult {
@@ -24,17 +23,17 @@ func runMeshCache(t *testing.T, args ...string) meshcacheResult {
 	return doc
 }
 
-func readMeshCacheFile(t *testing.T, path string) *author.MeshCache {
+func readMeshCacheFile(t *testing.T, path string) *authorbuild.MeshCache {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	format, err := author.MeshCacheFormatFromPath(path)
+	format, err := authorbuild.MeshCacheFormatFromPath(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := author.ParseMeshCache(data, format)
+	c, err := authorbuild.ParseMeshCache(data, format)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +64,7 @@ func TestMeshCacheCLIRoundTrip(t *testing.T) {
 				t.Fatal("meshcache apply is not deterministic")
 			}
 			back := filepath.Join(dir, "back"+ext)
-			runMeshCache(t, "export", applied, "-clip", author.DefaultMeshCacheClip, "-fps", "20", "-o", back)
+			runMeshCache(t, "export", applied, "-clip", authorbuild.DefaultMeshCacheClip, "-fps", "20", "-o", back)
 			want, got := readMeshCacheFile(t, src), readMeshCacheFile(t, back)
 			if len(got.Frames) != len(want.Frames) {
 				t.Fatalf("%d frames back, want %d", len(got.Frames), len(want.Frames))
@@ -113,7 +112,7 @@ func TestMeshCacheCLIUsage(t *testing.T) {
 	dir := t.TempDir()
 	rig := writeTestRiggedGLBForVAT(t, dir)
 	small := filepath.Join(dir, "small.pc2")
-	data, err := author.EncodeMeshCache(&author.MeshCache{Format: author.MeshCachePC2, Points: 3, Frames: [][][3]float32{make([][3]float32, 3)}})
+	data, err := authorbuild.EncodeMeshCache(&authorbuild.MeshCache{Format: authorbuild.MeshCachePC2, Points: 3, Frames: [][][3]float32{make([][3]float32, 3)}})
 	if err != nil {
 		t.Fatal(err)
 	}

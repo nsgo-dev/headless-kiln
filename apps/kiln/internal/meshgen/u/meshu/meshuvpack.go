@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,7 +18,7 @@ var MeshuvpackCommand = &clikit.Command{
 
 type muvpkResult struct {
 	clikit.Result
-	author.MeshUVPackReport
+	authormeshchest.MeshUVPackReport
 }
 
 func muvpkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -49,14 +49,14 @@ func muvpkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshuvpack needs -o <output.glb>")
 		}
 
-		opts := author.DefaultMeshUVPackOptions()
+		opts := authormeshchest.DefaultMeshUVPackOptions()
 		opts.UVChannel = uvChannel
 		opts.Margin = margin
 		opts.NormalizeScale = normalizeScale
 		opts.AllowRotate = allowRotate
 		opts.CopyFromUV0 = copyFromUV0
 
-		rep, err := author.PackMeshUVGLB(args[0], outPath, opts)
+		rep, err := authormeshchest.PackMeshUVGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcabinCommand = &clikit.Command{
 
 type mcbxResult struct {
 	clikit.Result
-	author.MeshCabinReport
+	authorcrowd.MeshCabinReport
 }
 
 func mcbxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCabinOptions()
+	defaults := authorcrowd.DefaultMeshCabinOptions()
 	var (
 		outPath     string
 		style       string
@@ -69,8 +70,8 @@ func mcbxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and in [2.2, 20.0], got %v", height)
 		}
 
-		opts := author.MeshCabinOptions{
-			Style:       author.MeshCabinStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshCabinOptions{
+			Style:       authorcrowd.MeshCabinStyle(strings.TrimSpace(style)),
 			Width:       width,
 			Depth:       depth,
 			Height:      height,
@@ -82,7 +83,7 @@ func mcbxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshCabinGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshCabinGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 // writeNamelintGLB writes a GLB whose names break every engine's conventions: a skinned mesh named as a static one, a mesh, skeleton, clips and material without prefixes, clips differing only in case, a normal map named as a diffuse one, a texture without suffix, an external ORM image, joints sharing a name and a node with a slash.
@@ -257,7 +256,7 @@ func TestNamelintDirectoryAndRules(t *testing.T) {
 	}
 	fixed := filepath.Join(dir, "rules.glb")
 	res, _, _ = namelintFindings(t, "-engine", "unreal", "-rules", rules, "-fix", "-o", fixed, in)
-	if !slices.ContainsFunc(res.Files[0].Renames, func(r author.NameRename) bool { return r.Field == "materials[1].name" && r.To == "MAT_Rock" }) {
+	if !slices.ContainsFunc(res.Files[0].Renames, func(r authorglb.NameRename) bool { return r.Field == "materials[1].name" && r.To == "MAT_Rock" }) {
 		t.Errorf("rules renames = %+v, want M_Rock -> MAT_Rock", res.Files[0].Renames)
 	}
 

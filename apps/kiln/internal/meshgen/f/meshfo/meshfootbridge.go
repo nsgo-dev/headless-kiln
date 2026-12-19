@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshfootbridgeCommand = &clikit.Command{
 
 type mfbrResult struct {
 	clikit.Result
-	author.MeshFootbridgeReport
+	authormeshglobe.MeshFootbridgeReport
 }
 
 func mfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFootbridgeOptions()
+	defaults := authormeshglobe.DefaultMeshFootbridgeOptions()
 	var (
 		outPath    string
 		style      string
@@ -71,7 +72,7 @@ func mfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-arch-height must be in [0, 3], got %v", archHeight)
 		}
 
-		opts := author.MeshFootbridgeOptions{
+		opts := authormeshglobe.MeshFootbridgeOptions{
 			Style:      style,
 			Length:     length,
 			Width:      width,
@@ -81,7 +82,7 @@ func mfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RailColor:  railColor,
 		}
 
-		rep, err := author.WriteMeshFootbridgeGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshFootbridgeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

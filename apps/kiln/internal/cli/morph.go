@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,16 +28,16 @@ var morphCommand = &command{
 
 type morphResult struct {
 	result
-	Input     string                   `json:"input"`
-	File      string                   `json:"file,omitempty"`
-	Bytes     int                      `json:"bytes,omitempty"`
-	Pack      string                   `json:"pack,omitempty"`
-	Strength  float64                  `json:"strength,omitempty"`
-	Seed      int64                    `json:"seed,omitempty"`
-	Generated []string                 `json:"generated,omitempty"`
-	Targets   []author.MorphTargetStat `json:"targets,omitempty"`
-	Audit     *author.MorphAuditReport `json:"audit,omitempty"`
-	Wrinkle   *morphWrinkleResult      `json:"wrinkle,omitempty"`
+	Input     string                        `json:"input"`
+	File      string                        `json:"file,omitempty"`
+	Bytes     int                           `json:"bytes,omitempty"`
+	Pack      string                        `json:"pack,omitempty"`
+	Strength  float64                       `json:"strength,omitempty"`
+	Seed      int64                         `json:"seed,omitempty"`
+	Generated []string                      `json:"generated,omitempty"`
+	Targets   []authormorph.MorphTargetStat `json:"targets,omitempty"`
+	Audit     *authormorph.MorphAuditReport `json:"audit,omitempty"`
+	Wrinkle   *morphWrinkleResult           `json:"wrinkle,omitempty"`
 }
 
 type morphWrinkleResult struct {
@@ -126,7 +126,7 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if generating {
-			if _, err := author.ResolveMorphTargets(pack, explicitTargets); err != nil {
+			if _, err := authormorph.ResolveMorphTargets(pack, explicitTargets); err != nil {
 				return usagef("%v", err)
 			}
 			if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 {
@@ -158,7 +158,7 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if generating {
-			rep, err := author.GenerateMorphTargets(sc.Built, author.MorphGenOptions{
+			rep, err := authormorph.GenerateMorphTargets(sc.Built, authormorph.MorphGenOptions{
 				Pack:     pack,
 				Targets:  explicitTargets,
 				Strength: strength,
@@ -203,13 +203,13 @@ func defineMorph(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if auditFlag {
-			audit := author.AuditMorphTargets(sc.Built)
+			audit := authormorph.AuditMorphTargets(sc.Built)
 			doc.Audit = &audit
 			if !generating {
 				doc.Targets = audit.Targets
 			}
 		} else if listOnly {
-			doc.Targets = author.InspectMorphTargets(sc.Built)
+			doc.Targets = authormorph.InspectMorphTargets(sc.Built)
 		}
 
 		if !asJSON {

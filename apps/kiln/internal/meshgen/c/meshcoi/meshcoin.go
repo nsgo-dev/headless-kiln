@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcoinCommand = &clikit.Command{
 
 type mcinResult struct {
 	clikit.Result
-	author.MeshCoinReport
+	authormeshdam.MeshCoinReport
 }
 
 func mcinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCoinOptions()
+	defaults := authormeshdam.DefaultMeshCoinOptions()
 	var (
 		outPath     string
 		style       string
@@ -68,7 +69,7 @@ func mcinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-count must be in [1, 40], got %d", count)
 		}
 
-		opts := author.MeshCoinOptions{
+		opts := authormeshdam.MeshCoinOptions{
 			Style:       style,
 			Radius:      radius,
 			Count:       count,
@@ -78,7 +79,7 @@ func mcinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshCoinGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCoinGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

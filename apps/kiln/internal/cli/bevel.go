@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type bevelResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.BevelReport
+	authorsolidify.BevelReport
 }
 
 func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,15 +49,15 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-beveled.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.Float64Var(&width, "width", author.DefaultBevelWidth, "bevel offset width in `metres` (0 disables edge beveling)")
-	fs.IntVar(&segments, "segments", author.DefaultBevelSegments, fmt.Sprintf("bevel profile segments `N` (1-%d: 1 flat chamfer, 2-%d rounded circular arc)", author.MaxBevelSegments, author.MaxBevelSegments))
-	fs.Float64Var(&angleDeg, "angle", author.DefaultBevelAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which sharp manifold edges are beveled")
+	fs.Float64Var(&width, "width", authorsolidify.DefaultBevelWidth, "bevel offset width in `metres` (0 disables edge beveling)")
+	fs.IntVar(&segments, "segments", authorsolidify.DefaultBevelSegments, fmt.Sprintf("bevel profile segments `N` (1-%d: 1 flat chamfer, 2-%d rounded circular arc)", authorsolidify.MaxBevelSegments, authorsolidify.MaxBevelSegments))
+	fs.Float64Var(&angleDeg, "angle", authorsolidify.DefaultBevelAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which sharp manifold edges are beveled")
 	fs.BoolVar(&clampOverlap, "clamp-overlap", true, "clamp bevel width per part so beveled edges never self-intersect on short edges")
 	fs.BoolVar(&weightedNormals, "weighted-normals", true, "apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly")
 	fs.Float64Var(&solidify, "solidify", 0, "shell solidify thickness in `metres` (0 disables; > 0 thickens open sheets into closed solid volumes before beveling)")
-	fs.Float64Var(&offset, "offset", author.DefaultSolidifyOffset, "solidify offset bias `f` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
+	fs.Float64Var(&offset, "offset", authorsolidify.DefaultSolidifyOffset, "solidify offset bias `f` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
 	fs.BoolVar(&fillRim, "fill-rim", true, "with -solidify, stitch open boundary loops with UV-mapped rim quads")
-	fs.StringVar(&affectStr, "affect", string(author.BevelAffectEdges), "bevel `target`: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1)")
+	fs.StringVar(&affectStr, "affect", string(authorsolidify.BevelAffectEdges), "bevel `target`: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -67,8 +67,8 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
 			return usagef("-width must be >= 0, got %v", width)
 		}
-		if segments < 1 || segments > author.MaxBevelSegments {
-			return usagef("-segments must be between 1 and %d, got %d", author.MaxBevelSegments, segments)
+		if segments < 1 || segments > authorsolidify.MaxBevelSegments {
+			return usagef("-segments must be between 1 and %d, got %d", authorsolidify.MaxBevelSegments, segments)
 		}
 		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) || angleDeg < 0 || angleDeg > 180 {
 			return usagef("-angle must be in [0, 180], got %v", angleDeg)
@@ -79,7 +79,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(offset) || math.IsInf(offset, 0) || offset < -1 || offset > 1 {
 			return usagef("-offset must be in [-1, 1], got %v", offset)
 		}
-		affect, err := author.ParseBevelAffect(affectStr)
+		affect, err := authorsolidify.ParseBevelAffect(affectStr)
 		if err != nil {
 			return usagef("-affect: %v", err)
 		}
@@ -115,7 +115,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.BevelBuilt(sc.Built, author.BevelOptions{
+		rep, err := authorsolidify.BevelBuilt(sc.Built, authorsolidify.BevelOptions{
 			Width:           width,
 			Segments:        segments,
 			AngleDeg:        angleDeg,
@@ -170,7 +170,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Bytes = len(outBytes)
 
-		if !asJSON && affect == author.BevelAffectVertices {
+		if !asJSON && affect == authorsolidify.BevelAffectVertices {
 			fmt.Fprintf(a.stdout,
 				"%s (verts %d->%d, tris %d->%d, beveled-vertices %d, rim-quads %d, %d bytes)\n",
 				out,

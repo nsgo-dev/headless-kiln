@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshinnCommand = &clikit.Command{
 
 type minnResult struct {
 	clikit.Result
-	author.MeshInnReport
+	authormeshlightmap.MeshInnReport
 }
 
 func minnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshInnOptions()
+	defaults := authormeshlightmap.DefaultMeshInnOptions()
 	var (
 		outPath    string
 		preset     string
@@ -96,7 +96,7 @@ func minnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshInnOptions{
+		opts := authormeshlightmap.MeshInnOptions{
 			Preset:     preset,
 			Length:     length,
 			Width:      width,
@@ -114,7 +114,7 @@ func minnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  glowColor,
 		}
 
-		rep, err := author.WriteMeshInnGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshInnGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

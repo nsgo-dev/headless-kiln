@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshdecimateCommand = &clikit.Command{
 
 type mdcmResult struct {
 	clikit.Result
-	author.MeshDecimateReport
+	authormeshdecimate.MeshDecimateReport
 }
 
 func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDecimateOptions()
+	defaults := authormeshdecimate.DefaultMeshDecimateOptions()
 	var (
 		ratio            float64
 		targetTris       int
@@ -81,7 +82,7 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if vgroup == "" && (set["vgroup-factor"] || invertVGroup) {
 			return clikit.Usagef("-vgroup-factor and -invert-vgroup need -vgroup")
 		}
-		if err := author.ParseMeshDeformVGroup(vgroup); err != nil {
+		if err := authormeshchair.ParseMeshDeformVGroup(vgroup); err != nil {
 			return clikit.Usagef("-vgroup %q must be joint:<name> or color:r|g|b|a", vgroup)
 		}
 		if math.IsNaN(vgroupFactor) || math.IsInf(vgroupFactor, 0) || vgroupFactor < 0 || vgroupFactor > 1000 {
@@ -94,7 +95,7 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-allow-seams needs -attr-weight > 0")
 		}
 
-		opts := author.MeshDecimateOptions{
+		opts := authormeshdecimate.MeshDecimateOptions{
 			Ratio:            ratio,
 			TargetTris:       targetTris,
 			MaxError:         maxError,
@@ -108,7 +109,7 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AllowSeams:       allowSeams,
 		}
 
-		rep, err := author.DecimateMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshdecimate.DecimateMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

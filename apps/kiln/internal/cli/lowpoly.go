@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,7 +31,7 @@ type lowpolyResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.LowPolyReport
+	authoruv.LowPolyReport
 }
 
 func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -50,15 +50,15 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.IntVar(&targetTris, "target-tris", 0, "target triangle budget `N` (>0 overrides -ratio)")
-	fs.Float64Var(&ratio, "ratio", author.DefaultLowPolyRatio, "triangle retention `ratio` in (0, 1] when -target-tris is not set")
-	fs.Float64Var(&jitter, "jitter", author.DefaultLowPolyJitter, "organic vertex perturbation `factor` scaled by local edge length (boundary and y=0 vertices stay pinned)")
-	fs.BoolVar(&flatShade, "flat-shade", author.DefaultLowPolyFlatShade, "split shared vertices per triangle and assign exact geometric face normals")
-	fs.Float64Var(&colorVar, "color-var", author.DefaultLowPolyColorVar, "per-face lightness and warmth variation `strength` in [0, 1] baked into COLOR_0")
-	fs.Float64Var(&roughness, "roughness", author.DefaultLowPolyRoughness, "matte stylized PBR `roughness` in [0, 1]")
+	fs.Float64Var(&ratio, "ratio", authoruv.DefaultLowPolyRatio, "triangle retention `ratio` in (0, 1] when -target-tris is not set")
+	fs.Float64Var(&jitter, "jitter", authoruv.DefaultLowPolyJitter, "organic vertex perturbation `factor` scaled by local edge length (boundary and y=0 vertices stay pinned)")
+	fs.BoolVar(&flatShade, "flat-shade", authoruv.DefaultLowPolyFlatShade, "split shared vertices per triangle and assign exact geometric face normals")
+	fs.Float64Var(&colorVar, "color-var", authoruv.DefaultLowPolyColorVar, "per-face lightness and warmth variation `strength` in [0, 1] baked into COLOR_0")
+	fs.Float64Var(&roughness, "roughness", authoruv.DefaultLowPolyRoughness, "matte stylized PBR `roughness` in [0, 1]")
 	fs.StringVar(&paletteTint, "palette-tint", "", "optional `#RRGGBB` palette tint multiplied into baked face colors")
 	fs.StringVar(&gradientTop, "gradient-top", "", "optional `#RRGGBB` vertical gradient color at the top of the model")
 	fs.StringVar(&gradientBottom, "gradient-bottom", "", "optional `#RRGGBB` vertical gradient color at the bottom of the model")
-	fs.Int64Var(&seed, "seed", author.DefaultLowPolySeed, "deterministic RNG `seed` for facet jitter and per-face color variation")
+	fs.Int64Var(&seed, "seed", authoruv.DefaultLowPolySeed, "deterministic RNG `seed` for facet jitter and per-face color variation")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-lowpoly.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -131,7 +131,7 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		opts := author.LowPolyOptions{
+		opts := authoruv.LowPolyOptions{
 			TargetTriangles: targetTris,
 			Ratio:           ratio,
 			RatioSet:        setFlags["ratio"],
@@ -149,7 +149,7 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 			SeedSet:         true,
 		}
 
-		rep, err := author.StylizedLowPolyBuilt(context.Background(), sc.Built, opts)
+		rep, err := authoruv.StylizedLowPolyBuilt(context.Background(), sc.Built, opts)
 		if err != nil {
 			return err
 		}

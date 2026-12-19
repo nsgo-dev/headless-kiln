@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbookshelfCommand = &clikit.Command{
 
 type mbksResult struct {
 	clikit.Result
-	author.MeshBookshelfReport
+	authormeshislands.MeshBookshelfReport
 }
 
 func mbksDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBookshelfOptions()
+	defaults := authormeshislands.DefaultMeshBookshelfOptions()
 	var (
 		outPath    string
 		style      string
@@ -83,7 +83,7 @@ func mbksDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-fill must be in [0, 1], got %v", fill)
 		}
 
-		opts := author.MeshBookshelfOptions{
+		opts := authormeshislands.MeshBookshelfOptions{
 			Style:      style,
 			Width:      width,
 			Depth:      depth,
@@ -96,7 +96,7 @@ func mbksDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshBookshelfGLB(outPath, opts)
+		rep, err := authormeshislands.WriteMeshBookshelfGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshskateboardCommand = &clikit.Command{
 
 type mskbResult struct {
 	clikit.Result
-	author.MeshSkateboardReport
+	authormeshsplit.MeshSkateboardReport
 }
 
 func mskbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSkateboardOptions()
+	defaults := authormeshsplit.DefaultMeshSkateboardOptions()
 	var (
 		outPath     string
 		preset      string
@@ -115,7 +116,7 @@ func mskbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSkateboardOptions{
+		opts := authormeshsplit.MeshSkateboardOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -132,7 +133,7 @@ func mskbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshSkateboardGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSkateboardGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

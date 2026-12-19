@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshbeehiveCommand = &clikit.Command{
 
 type mbhvResult struct {
 	clikit.Result
-	author.MeshBeehiveReport
+	authorseamrepair.MeshBeehiveReport
 }
 
 func mbhvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBeehiveOptions()
+	defaults := authorseamrepair.DefaultMeshBeehiveOptions()
 	var (
 		outPath    string
 		style      string
@@ -65,7 +65,7 @@ func mbhvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		hVal := honey
-		opts := author.MeshBeehiveOptions{
+		opts := authorseamrepair.MeshBeehiveOptions{
 			Style:      style,
 			Boxes:      boxes,
 			Honey:      &hVal,
@@ -75,7 +75,7 @@ func mbhvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshBeehiveGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBeehiveGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

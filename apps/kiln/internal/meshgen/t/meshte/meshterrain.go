@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshterrainCommand = &clikit.Command{
 
 type mterResult struct {
 	clikit.Result
-	author.MeshTerrainReport
+	authormeshuvcopy.MeshTerrainReport
 }
 
 func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTerrainOptions()
+	defaults := authormeshuvcopy.DefaultMeshTerrainOptions()
 	var (
 		outPath     string
 		preset      string
@@ -94,7 +94,7 @@ func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-uv-tile must be finite and > 0, got %v", uvTile)
 		}
 
-		opts := author.MeshTerrainOptions{
+		opts := authormeshuvcopy.MeshTerrainOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -108,7 +108,7 @@ func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			UVTile:      uvTile,
 		}
 
-		rep, err := author.WriteMeshTerrainGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTerrainGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

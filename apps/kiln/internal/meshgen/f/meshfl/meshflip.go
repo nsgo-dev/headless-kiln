@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var MeshflipCommand = &clikit.Command{
 
 type mflpResult struct {
 	clikit.Result
-	author.MeshFlipReport
+	authormeshglobe.MeshFlipReport
 }
 
 func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,10 +32,10 @@ func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON           bool
 	)
 
-	fs.StringVar(&mode, "mode", string(author.MeshFlipModeOutward), "orientation `mode`: outward, inward or flip")
-	fs.Float64Var(&weldTol, "weld-tol", author.DefaultMeshFlipWeldTol, "spatial weld tolerance in `metres` for connected-shell adjacency (> 0)")
+	fs.StringVar(&mode, "mode", string(authormeshglobe.MeshFlipModeOutward), "orientation `mode`: outward, inward or flip")
+	fs.Float64Var(&weldTol, "weld-tol", authormeshglobe.DefaultMeshFlipWeldTol, "spatial weld tolerance in `metres` for connected-shell adjacency (> 0)")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recalculate angle-weighted smooth/creased vertex normals after winding orientation")
-	fs.Float64Var(&creaseDeg, "crease-deg", author.DefaultMeshFlipCreaseDeg, "crease angle threshold in `degrees` [0..180] for normal recomputation")
+	fs.Float64Var(&creaseDeg, "crease-deg", authormeshglobe.DefaultMeshFlipCreaseDeg, "crease angle threshold in `degrees` [0..180] for normal recomputation")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -47,7 +47,7 @@ func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshflip needs -o <output.glb>")
 		}
-		parsedMode, err := author.ParseMeshFlipMode(mode)
+		parsedMode, err := authormeshglobe.ParseMeshFlipMode(mode)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
@@ -58,14 +58,14 @@ func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-crease-deg must be in [0, 180], got %v", creaseDeg)
 		}
 
-		opts := author.DefaultMeshFlipOptions()
+		opts := authormeshglobe.DefaultMeshFlipOptions()
 		opts.Mode = parsedMode
 		opts.WeldTol = weldTol
 		opts.RecomputeNormals = recomputeNormals
 		opts.CreaseDeg = creaseDeg
 		opts.CreaseDegSet = true
 
-		rep, err := author.FlipMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshglobe.FlipMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcastleCommand = &clikit.Command{
 
 type mcstResult struct {
 	clikit.Result
-	author.MeshCastleReport
+	authormeshcatapult.MeshCastleReport
 }
 
 func mcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCastleOptions()
+	defaults := authormeshcatapult.DefaultMeshCastleOptions()
 	var (
 		outPath     string
 		preset      string
@@ -105,7 +106,7 @@ func mcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshCastleOptions{
+		opts := authormeshcatapult.MeshCastleOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -123,7 +124,7 @@ func mcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BannerColor: bannerColor,
 		}
 
-		rep, err := author.WriteMeshCastleGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCastleGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

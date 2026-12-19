@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshopt"
 )
@@ -19,11 +19,11 @@ var MeshletsCommand = &clikit.Command{
 
 type meshletsResult struct {
 	clikit.Result
-	author.MeshletReport
+	authormeshdecimate.MeshletReport
 }
 
 func meshletsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshletOptions()
+	defaults := authormeshdecimate.DefaultMeshletOptions()
 	var (
 		opts    = defaults
 		outPath string
@@ -48,7 +48,7 @@ func meshletsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if opts.ConeWeight < 0 || opts.ConeWeight > 1 {
 			return clikit.Usagef("-cone-weight must be in [0, 1], got %g", opts.ConeWeight)
 		}
-		rep, err := author.BuildMeshletsGLB(args[0], strings.TrimSpace(outPath), strings.TrimSpace(colors), opts)
+		rep, err := authormeshdecimate.BuildMeshletsGLB(args[0], strings.TrimSpace(outPath), strings.TrimSpace(colors), opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshchariotCommand = &clikit.Command{
 
 type mchtResult struct {
 	clikit.Result
-	author.MeshChariotReport
+	authormeshchest.MeshChariotReport
 }
 
 func mchtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChariotOptions()
+	defaults := authormeshchest.DefaultMeshChariotOptions()
 	var (
 		outPath    string
 		style      string
@@ -58,11 +58,11 @@ func mchtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case author.MeshChariotStyleRoman,
-			author.MeshChariotStyleCarriage,
-			author.MeshChariotStyleStagecoach,
-			author.MeshChariotStyleSled,
-			author.MeshChariotStyleRickshaw:
+		case authormeshchest.MeshChariotStyleRoman,
+			authormeshchest.MeshChariotStyleCarriage,
+			authormeshchest.MeshChariotStyleStagecoach,
+			authormeshchest.MeshChariotStyleSled,
+			authormeshchest.MeshChariotStyleRickshaw:
 		default:
 			return clikit.Usagef("-style must be roman, carriage, stagecoach, sled, or rickshaw, got %q", style)
 		}
@@ -74,7 +74,7 @@ func mchtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-spokes must be in [6, 16], got %d", spokes)
 		}
 
-		opts := author.MeshChariotOptions{
+		opts := authormeshchest.MeshChariotOptions{
 			Style:      style,
 			Length:     length,
 			Spokes:     spokes,
@@ -85,7 +85,7 @@ func mchtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshChariotGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshChariotGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcurtainCommand = &clikit.Command{
 
 type mctnResult struct {
 	clikit.Result
-	author.MeshCurtainReport
+	authormeshdam.MeshCurtainReport
 }
 
 func mctnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCurtainOptions()
+	defaults := authormeshdam.DefaultMeshCurtainOptions()
 	var (
 		outPath    string
 		style      string
@@ -85,7 +86,7 @@ func mctnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-wind must be in [0, 1], got %v", wind)
 		}
 
-		opts := author.MeshCurtainOptions{
+		opts := authormeshdam.MeshCurtainOptions{
 			Style:      style,
 			Width:      width,
 			Height:     height,
@@ -99,7 +100,7 @@ func mctnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshCurtainGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCurtainGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

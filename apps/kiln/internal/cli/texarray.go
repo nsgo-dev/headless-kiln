@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 )
@@ -149,7 +149,7 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 			LayerWidth: lw, LayerHeight: lh,
 			Channels: channels,
 			Role:     role,
-			SRGB:     role == author.TexRoleColor,
+			SRGB:     role == authorglb.TexRoleColor,
 			Mipmaps:  mips,
 			Engines:  engineList,
 			Notes:    notes,
@@ -158,9 +158,9 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 			doc.Layers = append(doc.Layers, texarrayLayer{Index: i, File: p, Column: i % cols, Row: i / cols})
 		}
 		for _, e := range engineList {
-			rep, err := author.TexSettings([]string{out}, author.TexSettingsOptions{
+			rep, err := authorglb.TexSettings([]string{out}, authorglb.TexSettingsOptions{
 				Engine:    e,
-				Array:     &author.TexArray{Columns: cols, Rows: rows, LayerFiles: paths},
+				Array:     &authorglb.TexArray{Columns: cols, Rows: rows, LayerFiles: paths},
 				Role:      role,
 				NoMipmaps: !mips,
 			})
@@ -195,8 +195,8 @@ func parseTexArrayEngines(s string) ([]string, error) {
 		if e == "" {
 			continue
 		}
-		if !slices.Contains(author.TexEngines, e) {
-			return nil, usagef("-engine: %q must be one of %s", e, strings.Join(author.TexEngines, ", "))
+		if !slices.Contains(authorglb.TexEngines, e) {
+			return nil, usagef("-engine: %q must be one of %s", e, strings.Join(authorglb.TexEngines, ", "))
 		}
 		if !slices.Contains(out, e) {
 			out = append(out, e)
@@ -274,17 +274,17 @@ func texArrayRole(srgb, linear, normal bool, tag string) (string, []string, erro
 	var role string
 	switch {
 	case normal:
-		role = author.TexRoleNormal
+		role = authorglb.TexRoleNormal
 	case linear:
-		role = author.TexRoleData
+		role = authorglb.TexRoleData
 	case srgb:
-		role = author.TexRoleColor
+		role = authorglb.TexRoleColor
 	case tag == "linear":
-		return author.TexRoleData, nil, nil
+		return authorglb.TexRoleData, nil, nil
 	default:
-		return author.TexRoleColor, nil, nil
+		return authorglb.TexRoleColor, nil, nil
 	}
-	if (tag == "linear" && role == author.TexRoleColor) || (tag == "srgb" && role != author.TexRoleColor) {
+	if (tag == "linear" && role == authorglb.TexRoleColor) || (tag == "srgb" && role != authorglb.TexRoleColor) {
 		return role, []string{fmt.Sprintf("the layers are tagged %s, which the flag overrides for import", tag)}, nil
 	}
 	return role, nil, nil

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcircusCommand = &clikit.Command{
 
 type mcrcResult struct {
 	clikit.Result
-	author.MeshCircusReport
+	authormeshdam.MeshCircusReport
 }
 
 func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCircusOptions()
+	defaults := authormeshdam.DefaultMeshCircusOptions()
 	var (
 		outPath      string
 		preset       string
@@ -94,7 +94,7 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshCircusOptions{
+		opts := authormeshdam.MeshCircusOptions{
 			Preset:       preset,
 			Radius:       radius,
 			WallHeight:   wallHeight,
@@ -111,7 +111,7 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshCircusGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCircusGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcinemaCommand = &clikit.Command{
 
 type mcnmResult struct {
 	clikit.Result
-	author.MeshCinemaReport
+	authormeshdam.MeshCinemaReport
 }
 
 func mcnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCinemaOptions()
+	defaults := authormeshdam.DefaultMeshCinemaOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +98,7 @@ func mcnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshCinemaOptions{
+		opts := authormeshdam.MeshCinemaOptions{
 			Preset:       preset,
 			Width:        width,
 			Depth:        depth,
@@ -114,7 +115,7 @@ func mcnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			NeonColor:    neonColor,
 		}
 
-		rep, err := author.WriteMeshCinemaGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCinemaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshscarecrowCommand = &clikit.Command{
 
 type mscrwResult struct {
 	clikit.Result
-	author.MeshScarecrowReport
+	authormeshshrinkwrap.MeshScarecrowReport
 }
 
 func mscrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshScarecrowOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshScarecrowOptions()
 	var (
 		outPath     string
 		style       string
@@ -83,7 +83,7 @@ func mscrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			glow = style == "pumpkin"
 		}
 
-		opts := author.MeshScarecrowOptions{
+		opts := authormeshshrinkwrap.MeshScarecrowOptions{
 			Style:       style,
 			Height:      height,
 			Hat:         hat,
@@ -93,7 +93,7 @@ func mscrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 			Seed:        seed,
 		}
-		rep, err := author.WriteMeshScarecrowGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshScarecrowGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

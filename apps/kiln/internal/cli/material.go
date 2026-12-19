@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
@@ -100,7 +100,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.BoolVar(&denoise, "denoise", false, "apply edge-stopping denoiser (needs -renderer pathtrace)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(author.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
+	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(authornormal.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export: textures/, one directory per engine and materials.json (default out/<model>-materials)")
 	fs.StringVar(&shadingMap, "shading-map", "", "-export: character shading roles by material name, `glob=role` pairs such as 'Body*=skin,Eye*=eye,Lash*=hair,Teeth=none' (roles skin, eye, hair or none; ahead of extras.kiln_shading and the roles names imply)")
 	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(scene.MtlxShaders, " or "))
@@ -388,7 +388,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 
 type materialExportResult struct {
 	result
-	*author.MaterialExportReport
+	*authornormal.MaterialExportReport
 }
 
 // runMaterialExport is material -export: it writes the materials of one .glb as engine-native assets.
@@ -415,8 +415,8 @@ func runMaterialExport(a *app, set map[string]bool, exportStr, outDir, mtlxShade
 		if e = strings.ToLower(strings.TrimSpace(e)); e == "" {
 			continue
 		}
-		if !slices.Contains(author.MaterialExportTargets, e) {
-			return usagef("-export %q: want one of %s", e, strings.Join(author.MaterialExportTargets, ", "))
+		if !slices.Contains(authornormal.MaterialExportTargets, e) {
+			return usagef("-export %q: want one of %s", e, strings.Join(authornormal.MaterialExportTargets, ", "))
 		}
 		targets = append(targets, e)
 	}
@@ -426,20 +426,20 @@ func runMaterialExport(a *app, set map[string]bool, exportStr, outDir, mtlxShade
 	if !slices.Contains(scene.MtlxShaders, mtlxShader) {
 		return usagef("-mtlx-shader must be %s, got %q", strings.Join(scene.MtlxShaders, " or "), mtlxShader)
 	}
-	if set["mtlx-shader"] && !slices.Contains(targets, author.MatExportMtlx) {
+	if set["mtlx-shader"] && !slices.Contains(targets, authornormal.MatExportMtlx) {
 		return usagef("-mtlx-shader needs mtlx among the -export targets")
 	}
 	if outDir == "" {
 		outDir = filepath.Join("out", sanitizeFilePart(strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0])))+"-materials")
 	}
-	var shadingMap []author.ShadingMapRule
+	var shadingMap []authornormal.ShadingMapRule
 	if set["shading-map"] {
 		var err error
-		if shadingMap, err = author.ParseShadingMap(shadingMapStr); err != nil {
+		if shadingMap, err = authornormal.ParseShadingMap(shadingMapStr); err != nil {
 			return usagef("-shading-map: %v", err)
 		}
 	}
-	rep, err := author.ExportMaterials(args[0], author.MaterialExportOptions{Targets: targets, OutDir: outDir, MtlxShader: mtlxShader, ShadingMap: shadingMap})
+	rep, err := authornormal.ExportMaterials(args[0], authornormal.MaterialExportOptions{Targets: targets, OutDir: outDir, MtlxShader: mtlxShader, ShadingMap: shadingMap})
 	if err != nil {
 		return err
 	}

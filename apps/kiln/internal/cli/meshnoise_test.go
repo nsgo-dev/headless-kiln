@@ -10,8 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 )
 
 func mnoiCLITestCubeMesh(t *testing.T) render3d.Mesh {
@@ -39,8 +38,8 @@ func mnoiCLITestCubeMesh(t *testing.T) render3d.Mesh {
 		}
 		m.Indices = append(m.Indices, base, base+1, base+2, base, base+2, base+3)
 	}
-	sub, _, err := author.TopoMesh(m, author.TopoOptions{
-		Op:                author.TopoOpSubdivide,
+	sub, _, err := authormeshcolorbake.TopoMesh(m, authormeshcolorbake.TopoOptions{
+		Op:                authormeshcolorbake.TopoOpSubdivide,
 		Levels:            2,
 		LevelsSet:         true,
 		RecalcTangents:    true,
@@ -69,7 +68,7 @@ func TestMeshNoiseCLI(t *testing.T) {
 	}
 	var resA mnoiMeshNoiseResult
 	decodeOne(t, stA, &resA)
-	if !resA.OK || resA.Command != "meshnoise" || resA.Type != author.MeshNoiseTypeRidged || resA.Axis != author.MeshNoiseAxisNormal {
+	if !resA.OK || resA.Command != "meshnoise" || resA.Type != authormeshcolorbake.MeshNoiseTypeRidged || resA.Axis != authormeshcolorbake.MeshNoiseAxisNormal {
 		t.Fatalf("unexpected meshnoise result: %+v", resA)
 	}
 	if resA.Bytes == 0 || resA.Vertices == 0 || resA.Triangles == 0 {

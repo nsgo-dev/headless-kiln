@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshpolicecarCommand = &clikit.Command{
 
 type mpcrResult struct {
 	clikit.Result
-	author.MeshPolicecarReport
+	authormeshpotion.MeshPolicecarReport
 }
 
 func mpcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPolicecarOptions()
+	defaults := authormeshpotion.DefaultMeshPolicecarOptions()
 	var (
 		outPath        string
 		preset         string
@@ -97,7 +98,7 @@ func mpcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshPolicecarOptions{
+		opts := authormeshpotion.MeshPolicecarOptions{
 			Preset:         preset,
 			Length:         length,
 			Width:          width,
@@ -115,7 +116,7 @@ func mpcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BlueLightColor: blueLightColor,
 		}
 
-		rep, err := author.WriteMeshPolicecarGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPolicecarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

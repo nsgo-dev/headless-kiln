@@ -11,12 +11,11 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 )
 
 // lipJawRun runs kiln lip with args on model, writing the clip and its timeline into dir under stem, and returns the report and the timeline.
-func lipJawRun(t *testing.T, dir, stem, model string, args ...string) (string, lipResult, author.LipSyncTimeline) {
+func lipJawRun(t *testing.T, dir, stem, model string, args ...string) (string, lipResult, authormorph.LipSyncTimeline) {
 	t.Helper()
 	out := filepath.Join(dir, stem+".glb")
 	tl := filepath.Join(dir, stem+".json")
@@ -26,7 +25,7 @@ func lipJawRun(t *testing.T, dir, stem, model string, args ...string) (string, l
 	}
 	var res lipResult
 	decodeOne(t, stdout, &res)
-	var tim author.LipSyncTimeline
+	var tim authormorph.LipSyncTimeline
 	if err := json.Unmarshal(readFile(t, tl), &tim); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +36,7 @@ func lipJawRun(t *testing.T, dir, stem, model string, args ...string) (string, l
 }
 
 // jawAt is the jaw angle at the frame nearest t.
-func jawAt(tim author.LipSyncTimeline, t float64) float64 {
+func jawAt(tim authormorph.LipSyncTimeline, t float64) float64 {
 	return tim.Jaw[int(math.Round(t*float64(tim.FPS)))]
 }
 
@@ -94,25 +93,25 @@ func TestLipJaw(t *testing.T) {
 
 	cues := "0.0:SIL,0.3:AA,0.5:PP,0.6:PP,0.8:OH,1.0:SIL,1.4:SIL,1.6:AA,1.8:SIL"
 	out, res, tim := lipJawRun(t, dir, "cues", rig, "-cues", cues, "-no-blinks")
-	if res.JawJoint != "Jaw" || res.JawAxis != "+x" || res.JawMax != author.DefaultLipJawMax || len(res.MappedTargets) != 0 || len(tim.Jaw) == 0 {
+	if res.JawJoint != "Jaw" || res.JawAxis != "+x" || res.JawMax != authormorph.DefaultLipJawMax || len(res.MappedTargets) != 0 || len(tim.Jaw) == 0 {
 		t.Fatalf("lip on a jaw-only rig: %+v", res)
 	}
 	for i, d := range tim.Jaw {
-		if d < 0 || d > author.DefaultLipJawMax {
-			t.Errorf("jaw %.3f degrees at %.3fs, want within [0, %g]", d, tim.Times[i], author.DefaultLipJawMax)
+		if d < 0 || d > authormorph.DefaultLipJawMax {
+			t.Errorf("jaw %.3f degrees at %.3fs, want within [0, %g]", d, tim.Times[i], authormorph.DefaultLipJawMax)
 		}
 		if tt := tim.Times[i]; (tt <= 0.01 || tt >= 1.1 && tt <= 1.4 || tt >= 1.95 || tt >= 0.5 && tt <= 0.6) && d != 0 {
 			t.Errorf("jaw %.3f degrees at %.3fs, want shut in silence and on the closure", d, tt)
 		}
 	}
-	if top := slices.Max(tim.Jaw); top < 0.99*author.DefaultLipJawMax {
-		t.Errorf("widest opening %.3f degrees, want the full %g on the lone aa", top, author.DefaultLipJawMax)
+	if top := slices.Max(tim.Jaw); top < 0.99*authormorph.DefaultLipJawMax {
+		t.Errorf("widest opening %.3f degrees, want the full %g on the lone aa", top, authormorph.DefaultLipJawMax)
 	}
 	if aa, oh := jawAt(tim, 1.6), jawAt(tim, 0.8); !(aa > oh && oh > 0) {
 		t.Errorf("jaw %.3f on aa, %.3f on oh; want aa wider than oh, oh open", aa, oh)
 	}
 	peak := peakFrame(tim.Times, tim.Jaw, 1.4, 2)
-	if d := chinDrop(t, out, author.DefaultLipSyncClipName, peak); d < 0.005 {
+	if d := chinDrop(t, out, authormorph.DefaultLipSyncClipName, peak); d < 0.005 {
 		t.Errorf("the chin drops %.4f m at the peak, want it lowered", d)
 	}
 
@@ -138,7 +137,7 @@ func TestLipJaw(t *testing.T) {
 		t.Fatalf("mesh -add-shapes visemes: exit %d\n%s\n%s", code, st, stderr)
 	}
 	_, res, tim = lipJawRun(t, dir, "shaped", shaped, "-cues", cues, "-no-blinks")
-	if res.JawJoint != "Jaw" || res.JawMax != author.DefaultLipJawMax*author.LipJawShapeFactor || res.Scheme != "visemes" || slices.Max(tim.Jaw) > res.JawMax {
+	if res.JawJoint != "Jaw" || res.JawMax != authormorph.DefaultLipJawMax*authormorph.LipJawShapeFactor || res.Scheme != "visemes" || slices.Max(tim.Jaw) > res.JawMax {
 		t.Fatalf("lip beside visemes: %+v, widest %.3f", res, slices.Max(tim.Jaw))
 	}
 	for _, w := range []struct {
@@ -163,7 +162,7 @@ func TestLipJaw(t *testing.T) {
 	if code != ExitFailed || !strings.Contains(stderr, "already animates the jaw joint Jaw") {
 		t.Errorf("relipping a clip that turns the jaw: exit %d, %s", code, stderr)
 	}
-	if _, res, _ = lipJawRun(t, dir, "twice", out, "-cues", cues, "-jaw", "on"); !slices.Equal(res.Replaced, []string{author.DefaultLipSyncClipName}) {
+	if _, res, _ = lipJawRun(t, dir, "twice", out, "-cues", cues, "-jaw", "on"); !slices.Equal(res.Replaced, []string{authormorph.DefaultLipSyncClipName}) {
 		t.Errorf("-jaw on replaced %v", res.Replaced)
 	}
 

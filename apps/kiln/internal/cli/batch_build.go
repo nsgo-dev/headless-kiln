@@ -18,15 +18,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // maxBuildVariants bounds the variants one build job expands into.
-const maxBuildVariants = author.MaxBuildVariants
+const maxBuildVariants = authoruv.MaxBuildVariants
 
 // seedList is a build job's seeds: one integer, a list of them, or an inclusive range written "a..b".
-type seedList = author.SeedList
+type seedList = authoruv.SeedList
 
 // buildUnit is one variant of a build job: the file it builds, where to, and with which params, seed and flags.
 type buildUnit struct {

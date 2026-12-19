@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -71,16 +72,16 @@ func convertMapFile(path string, opts scene.MapOptions) ([]byte, scene.MapReport
 	if err != nil {
 		return nil, rep, err
 	}
-	var specs []author.SocketSpec
+	var specs []authormeshislands.SocketSpec
 	for _, p := range rep.Points {
 		if p.Light != nil {
 			continue
 		}
 		half := p.Yaw / 2
-		specs = append(specs, author.SocketSpec{Name: p.Name, LocalPosition: p.Position, LocalRotation: [4]float64{0, math.Sin(half), 0, math.Cos(half)}, HasQuat: true})
+		specs = append(specs, authormeshislands.SocketSpec{Name: p.Name, LocalPosition: p.Position, LocalRotation: [4]float64{0, math.Sin(half), 0, math.Cos(half)}, HasQuat: true})
 	}
 	if len(specs) > 0 {
-		if glb, _, err = author.UpsertSockets(glb, specs); err != nil {
+		if glb, _, err = authorcrowd.UpsertSockets(glb, specs); err != nil {
 			return nil, rep, fmt.Errorf("scene: mark the .map's point entities: %w", err)
 		}
 	}

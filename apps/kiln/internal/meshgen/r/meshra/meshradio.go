@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshradioCommand = &clikit.Command{
 
 type mradResult struct {
 	clikit.Result
-	author.MeshRadioReport
+	authormeshrocket.MeshRadioReport
 }
 
 func mradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRadioOptions()
+	defaults := authormeshrocket.DefaultMeshRadioOptions()
 	var (
 		outPath       string
 		preset        string
@@ -97,7 +97,7 @@ func mradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshRadioOptions{
+		opts := authormeshrocket.MeshRadioOptions{
 			Preset:        preset,
 			Width:         width,
 			Depth:         depth,
@@ -114,7 +114,7 @@ func mradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor:   strings.TrimSpace(accentColor),
 		}
 
-		rep, err := author.WriteMeshRadioGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRadioGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

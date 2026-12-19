@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshuvtransformCommand = &clikit.Command{
 
 type muvtResult struct {
 	clikit.Result
-	author.MeshUVTransformReport
+	authormeshweld.MeshUVTransformReport
 }
 
 func muvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshUVTransformOptions()
+	defaults := authormeshweld.DefaultMeshUVTransformOptions()
 	var (
 		channel           int
 		scaleU            float64
@@ -96,7 +96,7 @@ func muvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-margin must be in [0, 0.25], got %v", margin)
 		}
 
-		opts := author.MeshUVTransformOptions{
+		opts := authormeshweld.MeshUVTransformOptions{
 			Channel:           channel,
 			ScaleU:            scaleU,
 			ScaleV:            scaleV,
@@ -113,7 +113,7 @@ func muvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeTangents: recomputeTangents,
 		}
 
-		rep, err := author.UVTransformMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshweld.UVTransformMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

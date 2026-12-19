@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,11 +30,11 @@ type quadifyResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.QuadifyReport
+	authormeshdecimate.QuadifyReport
 }
 
 func defineQuadify(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := author.DefaultQuadifyOptions()
+	opts := authormeshdecimate.DefaultQuadifyOptions()
 	var (
 		out    string
 		asJSON bool
@@ -89,7 +89,7 @@ func defineQuadify(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, layout, err := author.QuadifyBuilt(sc.Built, opts)
+		rep, layout, err := authormeshdecimate.QuadifyBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

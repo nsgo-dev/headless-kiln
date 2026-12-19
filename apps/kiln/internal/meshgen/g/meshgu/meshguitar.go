@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshguitarCommand = &clikit.Command{
 
 type mgtrResult struct {
 	clikit.Result
-	author.MeshGuitarReport
+	authormeshhydrant.MeshGuitarReport
 }
 
 func mgtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGuitarOptions()
+	defaults := authormeshhydrant.DefaultMeshGuitarOptions()
 	var (
 		outPath     string
 		preset      string
@@ -94,7 +95,7 @@ func mgtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshGuitarOptions{
+		opts := authormeshhydrant.MeshGuitarOptions{
 			Preset:      preset,
 			Length:      length,
 			BodyWidth:   bodyWidth,
@@ -111,7 +112,7 @@ func mgtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			StringColor: stringColor,
 		}
 
-		rep, err := author.WriteMeshGuitarGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshGuitarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

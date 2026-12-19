@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -131,7 +131,7 @@ func Resolve(mats []scene.NavMaterial, rules []MapRule) []Material {
 	for i, m := range mats {
 		r := Material{Name: m.Name, Surface: m.Surface, From: "tag"}
 		if r.Surface == "" {
-			r.Surface, r.From = author.InferSurface(m.Name), "surface"
+			r.Surface, r.From = authorglb.InferSurface(m.Name), "surface"
 		}
 		r.Preset = Generic
 		if p, ok := surfacePresets[r.Surface]; ok {

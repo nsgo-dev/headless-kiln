@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshinflateCommand = &clikit.Command{
 
 type minfResult struct {
 	clikit.Result
-	author.MeshInflateReport
+	authorcore.MeshInflateReport
 }
 
 func minfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshInflateOptions()
+	defaults := authorcore.DefaultMeshInflateOptions()
 	var (
 		amount           float64
 		evenOffset       bool
@@ -59,12 +60,12 @@ func minfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-clamp must be finite and >= 0, got %v", clampRadius)
 		}
 
-		axes, err := author.ParseMeshInflateAxes(axesStr)
+		axes, err := authorcore.ParseMeshInflateAxes(axesStr)
 		if err != nil {
 			return clikit.Usagef("-axes: %v", err)
 		}
 
-		opts := author.MeshInflateOptions{
+		opts := authorcore.MeshInflateOptions{
 			Amount:           amount,
 			EvenOffset:       evenOffset,
 			Axes:             axes,
@@ -73,7 +74,7 @@ func minfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.InflateMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.InflateMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

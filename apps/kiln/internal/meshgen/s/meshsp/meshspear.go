@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshspearCommand = &clikit.Command{
 
 type msprResult struct {
 	clikit.Result
-	author.MeshSpearReport
+	authormeshsplit.MeshSpearReport
 }
 
 func msprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSpearOptions()
+	defaults := authormeshsplit.DefaultMeshSpearOptions()
 	var (
 		outPath    string
 		style      string
@@ -63,7 +63,7 @@ func msprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be finite and > 0, got %v", length)
 		}
 
-		opts := author.MeshSpearOptions{
+		opts := authormeshsplit.MeshSpearOptions{
 			Style:      style,
 			Length:     length,
 			BladeColor: bladeColor,
@@ -72,7 +72,7 @@ func msprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshSpearGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSpearGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

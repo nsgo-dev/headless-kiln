@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshanvilCommand = &clikit.Command{
 
 type manvResult struct {
 	clikit.Result
-	author.MeshAnvilReport
+	authormeshbathtub.MeshAnvilReport
 }
 
 func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAnvilOptions()
+	defaults := authormeshbathtub.DefaultMeshAnvilOptions()
 	var (
 		outPath   string
 		style     string
@@ -57,7 +57,7 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshanvil needs -o <output.glb>")
 		}
-		if _, err := author.ParseMeshAnvilStyle(style); err != nil {
+		if _, err := authormeshbathtub.ParseMeshAnvilStyle(style); err != nil {
 			return clikit.Usagef("%v", err)
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
@@ -67,7 +67,7 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 
-		opts := author.MeshAnvilOptions{
+		opts := authormeshbathtub.MeshAnvilOptions{
 			Style:     style,
 			Length:    length,
 			Height:    height,
@@ -79,7 +79,7 @@ func manvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.GenerateMeshAnvilGLB(outPath, opts)
+		rep, err := authormeshbathtub.GenerateMeshAnvilGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

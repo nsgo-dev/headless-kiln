@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +21,7 @@ var UvxformCommand = &clikit.Command{
 
 type uvxfResult struct {
 	clikit.Result
-	author.UVXformReport
+	authoruv.UVXformReport
 }
 
 func uvxfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -70,15 +71,15 @@ func uvxfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if materialIdx < -1 {
 			return clikit.Usagef("-material must be >= -1, got %d", materialIdx)
 		}
-		offU, offV, err := author.ParseUVXformPair(offsetStr)
+		offU, offV, err := authoruv.ParseUVXformPair(offsetStr)
 		if err != nil {
 			return clikit.Usagef("-offset: %v", err)
 		}
-		scaleU, scaleV, err := author.ParseUVXformScale(scaleStr)
+		scaleU, scaleV, err := authoruv.ParseUVXformScale(scaleStr)
 		if err != nil {
 			return clikit.Usagef("-scale: %v", err)
 		}
-		pivU, pivV, err := author.ParseUVXformPair(pivotStr)
+		pivU, pivV, err := authoruv.ParseUVXformPair(pivotStr)
 		if err != nil {
 			return clikit.Usagef("-pivot: %v", err)
 		}
@@ -86,7 +87,7 @@ func uvxfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-rotate must be finite, got %v", rotateDeg)
 		}
 
-		opts := author.UVXformOptions{
+		opts := authoruv.UVXformOptions{
 			Channel:        channel,
 			OffsetU:        offU,
 			OffsetV:        offV,
@@ -103,7 +104,7 @@ func uvxfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecalcTangents: recalcTangents,
 		}
 
-		rep, err := author.TransformUVsGLB(args[0], out, opts)
+		rep, err := authoruv.TransformUVsGLB(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshhovercraftCommand = &clikit.Command{
 
 type mhvcResult struct {
 	clikit.Result
-	author.MeshHovercraftReport
+	authormeshhydrant.MeshHovercraftReport
 }
 
 func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHovercraftOptions()
+	defaults := authormeshhydrant.DefaultMeshHovercraftOptions()
 	var (
 		outPath     string
 		preset      string
@@ -90,7 +90,7 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshHovercraftOptions{
+		opts := authormeshhydrant.MeshHovercraftOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -105,7 +105,7 @@ func mhvcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshHovercraftGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHovercraftGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

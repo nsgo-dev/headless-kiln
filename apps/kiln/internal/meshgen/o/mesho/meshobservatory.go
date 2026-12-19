@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshobservatoryCommand = &clikit.Command{
 
 type mobsResult struct {
 	clikit.Result
-	author.MeshObservatoryReport
+	authormeshobservatory.MeshObservatoryReport
 }
 
 func mobsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshObservatoryOptions()
+	defaults := authormeshobservatory.DefaultMeshObservatoryOptions()
 	var (
 		outPath        string
 		preset         string
@@ -97,7 +97,7 @@ func mobsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshObservatoryOptions{
+		opts := authormeshobservatory.MeshObservatoryOptions{
 			Preset:         preset,
 			Radius:         radius,
 			BaseHeight:     baseHeight,
@@ -114,7 +114,7 @@ func mobsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor:    accentColor,
 		}
 
-		rep, err := author.WriteMeshObservatoryGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshObservatoryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

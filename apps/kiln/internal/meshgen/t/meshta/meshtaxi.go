@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtaxiCommand = &clikit.Command{
 
 type mtaxResult struct {
 	clikit.Result
-	author.MeshTaxiReport
+	authormeshtelevision.MeshTaxiReport
 }
 
 func mtaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTaxiOptions()
+	defaults := authormeshtelevision.DefaultMeshTaxiOptions()
 	var (
 		outPath     string
 		preset      string
@@ -91,7 +91,7 @@ func mtaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshTaxiOptions{
+		opts := authormeshtelevision.MeshTaxiOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -108,7 +108,7 @@ func mtaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshTaxiGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshTaxiGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

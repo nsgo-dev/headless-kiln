@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type castResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.CastReport
+	authorseamrepair.CastReport
 }
 
 func defineCast(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,22 +49,22 @@ func defineCast(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-cast.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.StringVar(&shapeStr, "shape", string(author.CastSphere), "target cast `shape`: sphere, cylinder, or cuboid")
-	fs.Float64Var(&factor, "factor", author.DefaultCastFactor, "blend `factor` toward target shape (supports negative and >1 overshoot values)")
+	fs.StringVar(&shapeStr, "shape", string(authorseamrepair.CastSphere), "target cast `shape`: sphere, cylinder, or cuboid")
+	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultCastFactor, "blend `factor` toward target shape (supports negative and >1 overshoot values)")
 	fs.Float64Var(&radius, "radius", 0, "target shape `radius` or cuboid half-extent in metres (0 = auto mean vertex distance from center)")
 	fs.Float64Var(&limitRadius, "limit-radius", 0, "maximum distance from center in `metres` for vertices to be affected (0 = unlimited)")
-	fs.StringVar(&axisStr, "axis", string(author.CastAxisY), "cylinder `axis` for -shape cylinder: x, y, or z")
+	fs.StringVar(&axisStr, "axis", string(authorseamrepair.CastAxisY), "cylinder `axis` for -shape cylinder: x, y, or z")
 	fs.StringVar(&axesStr, "axes", "xyz", "subset of `xyz` axes to allow vertex deformation along")
 	fs.StringVar(&centerStr, "center", "", "optional `x,y,z` cast center override in metres (default mesh bounding-box center)")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute smooth/hard-angle unit normals and glTF tangents after deformation")
-	fs.Float64Var(&hardAngle, "hard-angle", author.DefaultCastHardAngleDeg, "crease angle threshold in `degrees` (0-180) when recalculating normals")
+	fs.Float64Var(&hardAngle, "hard-angle", authorseamrepair.DefaultCastHardAngleDeg, "crease angle threshold in `degrees` (0-180) when recalculating normals")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("cast takes one model or scene file, got %d arguments", len(args))
 		}
-		shape, err := author.ParseCastShape(shapeStr)
+		shape, err := authorseamrepair.ParseCastShape(shapeStr)
 		if err != nil {
 			return usagef("-shape: %v", err)
 		}
@@ -77,14 +77,14 @@ func defineCast(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(limitRadius) || math.IsInf(limitRadius, 0) || limitRadius < 0 {
 			return usagef("-limit-radius must be >= 0, got %v", limitRadius)
 		}
-		axis, err := author.ParseCastAxis(axisStr)
+		axis, err := authorseamrepair.ParseCastAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
-		if _, _, err := author.ParseCastAxes(axesStr); err != nil {
+		if _, _, err := authorseamrepair.ParseCastAxes(axesStr); err != nil {
 			return usagef("-axes: %v", err)
 		}
-		center, centerSet, err := author.ParseCastCenter(centerStr)
+		center, centerSet, err := authorseamrepair.ParseCastCenter(centerStr)
 		if err != nil {
 			return usagef("-center: %v", err)
 		}
@@ -120,7 +120,7 @@ func defineCast(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.CastBuilt(sc.Built, author.CastOptions{
+		rep, err := authorseamrepair.CastBuilt(sc.Built, authorseamrepair.CastOptions{
 			Shape:         shape,
 			Factor:        factor,
 			FactorSet:     true,

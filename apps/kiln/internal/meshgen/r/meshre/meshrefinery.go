@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshrefineryCommand = &clikit.Command{
 
 type mrfnResult struct {
 	clikit.Result
-	author.MeshRefineryReport
+	authormeshrocket.MeshRefineryReport
 }
 
 func mrfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRefineryOptions()
+	defaults := authormeshrocket.DefaultMeshRefineryOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +97,7 @@ func mrfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshRefineryOptions{
+		opts := authormeshrocket.MeshRefineryOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -114,7 +114,7 @@ func mrfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FlameColor:  flameColor,
 		}
 
-		rep, err := author.WriteMeshRefineryGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRefineryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"math"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var fitscaleCommand = &command{
@@ -19,7 +18,7 @@ var fitscaleCommand = &command{
 
 type fscaResult struct {
 	result
-	author.FitScaleReport
+	authornormal.FitScaleReport
 }
 
 func fscaDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -136,7 +135,7 @@ func fscaDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		if stretch {
-			rig, err := author.LoadRigInput(inPath)
+			rig, err := authornormal.LoadRigInput(inPath)
 			if err != nil {
 				return err
 			}
@@ -144,7 +143,7 @@ func fscaDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-stretch would break %s; fit it uniformly without -stretch, or rescale the rig with kiln pose rescale", rig.Describe())
 			}
 		}
-		opts := author.FitScaleOptions{
+		opts := authornormal.FitScaleOptions{
 			Height:   height,
 			Width:    width,
 			Depth:    depth,
@@ -159,7 +158,7 @@ func fscaDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			CenterY:  centerY,
 		}
 
-		rep, err := author.FitScaleGLB(inPath, out, opts)
+		rep, err := authornormal.FitScaleGLB(inPath, out, opts)
 		if err != nil {
 			return err
 		}

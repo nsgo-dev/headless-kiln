@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshminingrigCommand = &clikit.Command{
 
 type mmngResult struct {
 	clikit.Result
-	author.MeshMiningrigReport
+	authormeshbook.MeshMiningrigReport
 }
 
 func mmngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMiningrigOptions()
+	defaults := authormeshbook.DefaultMeshMiningrigOptions()
 	var (
 		outPath     string
 		preset      string
@@ -113,7 +113,7 @@ func mmngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshMiningrigOptions{
+		opts := authormeshbook.MeshMiningrigOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -130,7 +130,7 @@ func mmngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshMiningrigGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshMiningrigGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

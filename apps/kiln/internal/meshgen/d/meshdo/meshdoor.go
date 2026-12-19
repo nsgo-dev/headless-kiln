@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshdoorCommand = &clikit.Command{
 
 type mdorResult struct {
 	clikit.Result
-	author.MeshDoorReport
+	authormeshfiretruck.MeshDoorReport
 }
 
 func mdorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDoorOptions()
+	defaults := authormeshfiretruck.DefaultMeshDoorOptions()
 	var (
 		outPath       string
 		style         string
@@ -78,7 +78,7 @@ func mdorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-open-angle must be in [-120, 120], got %v", openAngle)
 		}
 
-		opts := author.MeshDoorOptions{
+		opts := authormeshfiretruck.MeshDoorOptions{
 			Style:         style,
 			Width:         width,
 			Height:        height,
@@ -90,7 +90,7 @@ func mdorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			HardwareColor: hardwareColor,
 		}
 
-		rep, err := author.WriteMeshDoorGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshDoorGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

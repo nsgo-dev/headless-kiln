@@ -4,22 +4,23 @@ import (
 	"context"
 	"errors"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // sculptOptions are kiln sculpt's build settings, shared with the library (author.BuildSculpt) so both build a sculpt the same way.
-type sculptOptions = author.SculptOptions
+type sculptOptions = authorbuild.SculptOptions
 
 // sculptBuild is a sculpt file built as kiln sculpt writes it.
-type sculptBuild = author.SculptBuild
+type sculptBuild = authorbuild.SculptBuild
 
 // defaultSculptOptions are kiln sculpt's flag defaults.
-func defaultSculptOptions() sculptOptions { return author.DefaultSculptOptions() }
+func defaultSculptOptions() sculptOptions { return authorbuild.DefaultSculptOptions() }
 
 // assemblySculptOptions are the kiln sculpt settings a sculpt part builds with.
 func assemblySculptOptions(part scene.AssemblyPart) sculptOptions {
-	return author.AssemblySculptOptions(part)
+	return authorbuild.AssemblySculptOptions(part)
 }
 
 // buildSculpt builds the sculpt file inPath, whose contents are raw, with o, recording what kiln sculpt reports in doc. It returns nil without an error when doc holds an error diagnostic.
@@ -27,17 +28,17 @@ func buildSculpt(inPath string, raw []byte, o sculptOptions, doc *sculptResult) 
 	if o.Name == "" {
 		o.Name = sanitizeFilePart(sculptStem(inPath))
 	}
-	rep := author.SculptReport{Diagnostics: doc.Diagnostics}
-	b, err := author.BuildSculpt(context.Background(), inPath, raw, o, &rep)
+	rep := authorbuild.SculptReport{Diagnostics: doc.Diagnostics}
+	b, err := authorbuild.BuildSculpt(context.Background(), inPath, raw, o, &rep)
 	doc.setReport(&rep)
-	if ue, ok := errors.AsType[*author.UsageError](err); ok {
+	if ue, ok := errors.AsType[*authorcore.UsageError](err); ok {
 		return nil, usagef("%s", ue.Msg)
 	}
 	return b, err
 }
 
 // setReport records in doc what the build reported.
-func (doc *sculptResult) setReport(r *author.SculptReport) {
+func (doc *sculptResult) setReport(r *authorbuild.SculptReport) {
 	doc.Diagnostics = r.Diagnostics
 	doc.Params, doc.Seed, doc.Pose = r.Params, r.Seed, r.Pose
 	doc.Snaps, doc.Frames = r.Snaps, r.Frames

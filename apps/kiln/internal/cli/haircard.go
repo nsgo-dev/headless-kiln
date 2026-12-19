@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -365,7 +365,7 @@ func writeHairGroom(sc *scene.Scene, path string) error {
 	if d := sc.Built.Drawables; len(d) > 0 {
 		name = d[0].Object
 	}
-	data, err := author.EncodeHairGroom(sc.HairGroom(), name)
+	data, err := authorbuild.EncodeHairGroom(sc.HairGroom(), name)
 	if err != nil {
 		return err
 	}

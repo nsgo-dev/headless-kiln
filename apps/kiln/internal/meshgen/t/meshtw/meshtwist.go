@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshtwistCommand = &clikit.Command{
 
 type mtwsResult struct {
 	clikit.Result
-	author.MeshTwistReport
+	authormeshchair.MeshTwistReport
 }
 
 func mtwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTwistOptions()
+	defaults := authormeshchair.DefaultMeshTwistOptions()
 	var (
 		axisStr          string
 		angle            float64
@@ -55,7 +56,7 @@ func mtwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshtwist needs -o <output.glb>")
 		}
 
-		axis, err := author.ParseMeshTwistAxis(axisStr)
+		axis, err := authormeshchair.ParseMeshTwistAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
@@ -67,12 +68,12 @@ func mtwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			limitMin < 0 || limitMax > 1 || limitMin >= limitMax {
 			return clikit.Usagef("-limit-min and -limit-max must satisfy 0 <= limit-min < limit-max <= 1, got [%v, %v]", limitMin, limitMax)
 		}
-		curve, err := author.ParseMeshTwistCurve(curveStr)
+		curve, err := authormeshchair.ParseMeshTwistCurve(curveStr)
 		if err != nil {
 			return clikit.Usagef("-curve: %v", err)
 		}
 
-		opts := author.MeshTwistOptions{
+		opts := authormeshchair.MeshTwistOptions{
 			Axis:             axis,
 			Angle:            angle,
 			LimitMin:         limitMin,
@@ -82,7 +83,7 @@ func mtwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.TwistMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchair.TwistMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcolosseumCommand = &clikit.Command{
 
 type mclsResult struct {
 	clikit.Result
-	author.MeshColosseumReport
+	authormeshdam.MeshColosseumReport
 }
 
 func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshColosseumOptions()
+	defaults := authormeshdam.DefaultMeshColosseumOptions()
 	var (
 		outPath     string
 		preset      string
@@ -95,7 +95,7 @@ func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-damage must be finite and in [0, 1], got %v", damage)
 		}
 
-		opts := author.MeshColosseumOptions{
+		opts := authormeshdam.MeshColosseumOptions{
 			Preset:      preset,
 			RadiusX:     radiusX,
 			RadiusZ:     radiusZ,
@@ -111,7 +111,7 @@ func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshColosseumGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshColosseumGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

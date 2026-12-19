@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshfactoryCommand = &clikit.Command{
 
 type mfctResult struct {
 	clikit.Result
-	author.MeshFactoryReport
+	authormeshfiretruck.MeshFactoryReport
 }
 
 func mfctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFactoryOptions()
+	defaults := authormeshfiretruck.DefaultMeshFactoryOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +98,7 @@ func mfctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshFactoryOptions{
+		opts := authormeshfiretruck.MeshFactoryOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -114,7 +115,7 @@ func mfctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshFactoryGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshFactoryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

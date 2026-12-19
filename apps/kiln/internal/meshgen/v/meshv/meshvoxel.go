@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshvoxelCommand = &clikit.Command{
 
 type mvxlResult struct {
 	clikit.Result
-	author.MeshVoxelReport
+	authormeshweld.MeshVoxelReport
 }
 
 func mvxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshVoxelOptions()
+	defaults := authormeshweld.DefaultMeshVoxelOptions()
 	var (
 		resolution    int
 		voxelSize     float64
@@ -60,7 +60,7 @@ func mvxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bevel must be finite and in [0.0, 0.2], got %v", bevel)
 		}
 
-		opts := author.MeshVoxelOptions{
+		opts := authormeshweld.MeshVoxelOptions{
 			Resolution:    resolution,
 			VoxelSize:     voxelSize,
 			Solid:         solid,
@@ -68,7 +68,7 @@ func mvxlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			KeepMaterials: keepMaterials,
 		}
 
-		rep, err := author.VoxelMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshweld.VoxelMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

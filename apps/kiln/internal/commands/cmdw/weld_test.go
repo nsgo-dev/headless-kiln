@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -131,7 +132,7 @@ func TestWeldCLI(t *testing.T) {
 		var res struct {
 			OK      bool   `json:"ok"`
 			Command string `json:"command"`
-			author.WeldReport
+			authormeshweld.WeldReport
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 			t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
