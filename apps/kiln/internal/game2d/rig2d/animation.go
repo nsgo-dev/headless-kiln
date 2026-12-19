@@ -44,7 +44,7 @@ func (r *Rig) World(a *Animation) [][]Affine {
 	return out
 }
 
-// nsgoAnimations returns the rig's clips as NSGo Game's skeletal animations, in its screen convention like the setup pose. NSGo Game's events carry only a name, so an event's payload is left out.
+// nsgoAnimations returns the rig's clips as NSGo Game's skeletal animations, in its screen convention like the setup pose. NSGo Game's events carry only a name, so an event's payload is left out (https://github.com/nsgo-dev/nsgo-game/issues/4129).
 func (r *Rig) nsgoAnimations() map[string]*skeletal.Animation {
 	if len(r.Animations) == 0 {
 		return nil
