@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -121,6 +122,18 @@ func TestMaxIssues(t *testing.T) {
 	r := Validate(f.glb(t), "x.glb", Options{MaxIssues: 2})
 	if len(r.Issues.Messages) != 2 || !r.Issues.Truncated {
 		t.Errorf("issues = %+v", r.Issues)
+	}
+}
+
+func TestImplicitAccessorDoesNotAllocateItsCount(t *testing.T) {
+	f := base()
+	f.push("accessors", M{"componentType": 5126, "count": 1 << 25, "type": "VEC4"})
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	Validate(f.glb(t), "x.glb", Options{})
+	runtime.ReadMemStats(&after)
+	if got := after.TotalAlloc - before.TotalAlloc; got > 64<<20 {
+		t.Errorf("validating a 128M-component accessor without a buffer view allocated %d MiB", got>>20)
 	}
 }
 

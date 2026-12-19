@@ -9,6 +9,9 @@ import (
 // maxComponents bounds the components one accessor is decoded into, so a hostile count cannot exhaust memory; larger accessors skip the data checks.
 const maxComponents = 1 << 27
 
+// maxImplicitComponents bounds an accessor without a buffer view, whose zeros take no bytes in the file: a few bytes of JSON must not cost gigabytes of memory.
+const maxImplicitComponents = 1 << 22
+
 func readComponent(b []byte, ct int) float64 {
 	switch ct {
 	case ctByte:
@@ -70,7 +73,7 @@ func (c *checker) data(i int) []float64 {
 		return nil
 	}
 	n := int64(typeComponents[a.typ])
-	if a.count*n > maxComponents {
+	if a.count*n > maxComponents || a.bufferView < 0 && a.count*n > maxImplicitComponents {
 		return nil
 	}
 	out := make([]float64, a.count*n)
