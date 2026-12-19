@@ -1,0 +1,59 @@
+# kiln soundscape's built-in rules. Print them with `kiln soundscape -print-rules`, edit the copy and pass it back with -rules.
+version: 1
+beds:
+  bus: ambience
+  volume: 0.5
+  margin: 2
+  rooms:
+    - size: small
+      below: 60
+      sound: audio/ambience/room_small.sound.yaml
+    - size: medium
+      below: 600
+      sound: audio/ambience/room_medium.sound.yaml
+    - size: large
+      sound: audio/ambience/room_large.sound.yaml
+  outdoor: audio/ambience/outdoor.sound.yaml
+sources:
+  - name: water
+    sound: audio/ambience/water.sound.yaml
+    surfaces: [water]
+    materials: ["*water*", "*river*", "*lake*", "*ocean*", "*pond*"]
+    objects: ["*river*", "*stream*", "*fountain*", "*waterfall*", "*pond*", "*creek*"]
+    near: 2
+    far: 18
+    volume: 0.7
+    spacing: 10
+  - name: fire
+    sound: audio/ambience/fire.sound.yaml
+    materials: ["*fire*", "*flame*", "*ember*", "*lava*"]
+    objects: ["*fire*", "*torch*", "*brazier*", "*candle*", "*flame*"]
+    near: 1
+    far: 10
+    volume: 0.8
+    spacing: 3
+  - name: lamp
+    category: electric
+    sound: audio/ambience/lamp_hum.sound.yaml
+    objects: ["*lamp*", "*lantern*", "*neon*", "*bulb*"]
+    near: 0.5
+    far: 6
+    volume: 0.4
+    spacing: 3
+  - name: machinery
+    sound: audio/ambience/machinery.sound.yaml
+    objects: ["*machine*", "*generator*", "*engine*", "*pump*", "*turbine*", "*motor*", "*compressor*"]
+    near: 2
+    far: 20
+    volume: 0.7
+    spacing: 6
+  - name: foliage
+    sound: audio/ambience/foliage.sound.yaml
+    surfaces: [grass]
+    materials: ["*leaf*", "*leaves*", "*foliage*", "*bush*", "*hedge*"]
+    objects: ["*tree*", "*bush*", "*hedge*", "*foliage*"]
+    near: 3
+    far: 20
+    volume: 0.5
+    spacing: 12
+    max: 32
