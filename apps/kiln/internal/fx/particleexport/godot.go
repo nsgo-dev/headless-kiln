@@ -147,6 +147,9 @@ func Godot(e *Effect) ([]byte, []string) {
 		note("the one-shot effect emits one lifetime's particles; Godot has no emission duration of %ss", fnum(e.duration()))
 	}
 	common := func(b *strings.Builder) {
+		if e.Stopped {
+			b.WriteString("emitting = false\n")
+		}
 		fmt.Fprintf(b, "lifetime = %s\n", fnum(lhi))
 		if c.Space == particles.SpaceLocal {
 			b.WriteString("local_coords = true\n")
@@ -178,7 +181,10 @@ func Godot(e *Effect) ([]byte, []string) {
 	case e.Burst > 0:
 		fmt.Fprintf(&body, "amount = %d\none_shot = true\nexplosiveness = 1\n", e.Burst)
 	default:
-		body.WriteString("emitting = false\namount = 1\n")
+		if !e.Stopped {
+			body.WriteString("emitting = false\n")
+		}
+		body.WriteString("amount = 1\n")
 		note("the effect has no rate and no burst, so it emits nothing until game code sets amount and emitting")
 	}
 	common(&body)

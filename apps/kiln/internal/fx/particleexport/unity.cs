@@ -48,6 +48,7 @@ namespace Kiln
             public string name;
             public float duration;
             public bool loop;
+            public bool playOnAwake;
             public int maxParticles;
             public float[] lifetime;
             public float[] speed;
@@ -125,7 +126,7 @@ namespace Kiln
             ParticleSystem.MainModule main = ps.main;
             main.duration = e.duration;
             main.loop = loop;
-            main.playOnAwake = true;
+            main.playOnAwake = e.playOnAwake;
             main.maxParticles = e.maxParticles;
             main.simulationSpace = e.space == "local" ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
             main.scalingMode = ParticleSystemScalingMode.Hierarchy;

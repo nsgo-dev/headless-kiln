@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"image/png"
 	"maps"
 	"math"
 	"slices"
@@ -13,6 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/particleexport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"github.com/nsgo-dev/nsgo/core"
@@ -84,15 +87,26 @@ type levelNode struct {
 	collider, body map[string]any
 	layer          string
 	children       []int
+	// effect indexes level.effects for an object with a particles3d emitter, -1 for none.
+	effect int
+}
+
+// levelEffect is a scene object's particles3d emitter, written as each engine's particle system named after its node and placed under it.
+type levelEffect struct {
+	node int
+	eff  *particleexport.Effect
+	// texture is the PNG of the emitter's base colour texture, written beside its files as eff.Texture; nil for none.
+	texture []byte
 }
 
 type level struct {
-	name   string
-	protos []scenespline.Prototype
-	files  []string
-	nodes  []levelNode
-	roots  []int
-	notes  []string
+	name    string
+	protos  []scenespline.Prototype
+	files   []string
+	nodes   []levelNode
+	roots   []int
+	notes   []string
+	effects []levelEffect
 }
 
 // ExportLevel writes sc as an engine level for each of opts.Engines: every prototype once as a .glb and, per engine, a scene or a placement file and editor script placing them with their groups, lights and colliders, or for USD a stage referencing a layer of each prototype. It returns the files, named relative to the level's directory, in the order they are written.
@@ -136,8 +150,11 @@ func ExportLevel(sc *sceneclothedit1.Scene, opts LevelOptions) ([]DestructExport
 		er := LevelEngineReport{Engine: engine, Files: []string{}, Notes: notes}
 		for _, f := range out {
 			er.Files = append(er.Files, f.Name)
+			// A particle texture serves Godot and Unity alike, so it is written once.
+			if !slices.ContainsFunc(files, func(g DestructExportFile) bool { return g.Name == f.Name }) {
+				files = append(files, f)
+			}
 		}
-		files = append(files, out...)
 		rep.Engines = append(rep.Engines, er)
 	}
 	return files, rep, nil
@@ -230,7 +247,7 @@ func buildLevel(sc *sceneclothedit1.Scene, name string) (*level, error) {
 			}
 			return nil
 		}
-		ln := levelNode{parent: parent, proto: -1, layer: layer, local: local, exact: hops == 0}
+		ln := levelNode{parent: parent, proto: -1, layer: layer, local: local, exact: hops == 0, effect: -1}
 		if isProto {
 			ln.proto = pi
 		}
@@ -270,6 +287,11 @@ func buildLevel(sc *sceneclothedit1.Scene, name string) (*level, error) {
 			ln.world = Mat4Mul(lv.nodes[parent].world, local)
 		}
 		idx := len(lv.nodes)
+		if isObject && ln.doc != nil && ln.doc.Particles3D != nil {
+			if err := lv.addEffect(b, obj, &ln, idx); err != nil {
+				return err
+			}
+		}
 		lv.nodes = append(lv.nodes, ln)
 		if parent >= 0 {
 			lv.nodes[parent].children = append(lv.nodes[parent].children, idx)
@@ -302,6 +324,35 @@ func buildLevel(sc *sceneclothedit1.Scene, name string) (*level, error) {
 		}
 	}
 	return lv, nil
+}
+
+// addEffect records the particles3d emitter of the object obj, the level node ln at idx. It reads the built emitter's configuration, which is still the file's: Load builds the scene without stepping its emitters, which is what would move them to their node.
+func (lv *level) addEffect(b *scenemodel.Built, obj string, ln *levelNode, idx int) error {
+	em := b.Emitter3D(obj)
+	if em == nil || em.Emitter == nil {
+		return nil
+	}
+	eff, err := particleexport.FromConfig(ln.name, em.Emitter.Config())
+	if err != nil {
+		return fmt.Errorf("level export: %s particles3d: %w", obj, err)
+	}
+	eff.Stopped = !em.Autostart
+	le := levelEffect{node: idx, eff: eff}
+	if t := em.Texture; t != nil {
+		if t.Image == nil {
+			lv.notes = append(lv.notes, fmt.Sprintf("%s: the particles' KTX2 texture is not carried; give the engines' particle materials a PNG of it", obj))
+		} else {
+			var buf bytes.Buffer
+			if err := png.Encode(&buf, t.Image); err != nil {
+				return fmt.Errorf("level export: %s particle texture: %w", obj, err)
+			}
+			eff.Texture = ln.name + ".particles.png"
+			le.texture = buf.Bytes()
+		}
+	}
+	ln.effect = len(lv.effects)
+	lv.effects = append(lv.effects, le)
+	return nil
 }
 
 type trs struct {

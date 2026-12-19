@@ -144,6 +144,7 @@ func (lv *level) usd(layers []string) ([]DestructExportFile, []string, error) {
 	} else {
 		files = append(files, DestructExportFile{Name: name, Data: []byte(header(nil) + open + placements + "}\n")})
 	}
+	notes = append(notes, lv.effectNotes("USD")...)
 	return files, notes, nil
 }
 

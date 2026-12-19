@@ -48,6 +48,7 @@ type unityEffect struct {
 	Name         string     `json:"name"`
 	Duration     float64    `json:"duration"`
 	Loop         bool       `json:"loop"`
+	PlayOnAwake  bool       `json:"playOnAwake"`
 	MaxParticles int        `json:"maxParticles"`
 	Lifetime     [2]float64 `json:"lifetime"`
 	Speed        [2]float64 `json:"speed"`
@@ -80,6 +81,9 @@ type unityDoc struct {
 	Axes    string        `json:"axes"`
 	Effects []unityEffect `json:"effects"`
 }
+
+// UnityPrefab is the file name of the prefab the Unity script builds for e, beside the script.
+func UnityPrefab(e *Effect) string { return safeName(e.Name) + ".prefab" }
 
 // UnityFiles writes the effects for Unity as <stem>.particles.unity.json, their ParticleSystem settings in Unity's frame, and <stem>.particles.unity.cs, the editor script (Tools > Kiln > Build Particles > <stem>) that builds each as a prefab and a material beside it. Module and property names follow the Unity scripting API of ParticleSystem and its modules. A burst beside a rate is a child system that fires once, as Godot's is. It returns the files and the notes on what Unity approximates or drops.
 func UnityFiles(effects []*Effect, stem string) ([]File, []string, error) {
@@ -117,6 +121,7 @@ func (e *Effect) unity() (unityEffect, []string) {
 		Name:         safeName(e.Name),
 		Duration:     round6(e.duration()),
 		Loop:         e.Looping,
+		PlayOnAwake:  !e.Stopped,
 		MaxParticles: e.maxParticles(),
 		Lifetime:     [2]float64{round6(llo), round6(lhi)},
 		Speed:        [2]float64{round6(vlo), round6(vhi)},
