@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -297,17 +298,46 @@ func (a *App) BakeOneIcon(
 	studioRotate, yaw, pitch, roll, fov float64,
 	iconOpts mediatexdelight.IconOptions,
 ) (clicore.IconEntry, []diag.Diagnostic, climesh.BuildCacheUse, error) {
+	raw, ds, cacheUse, err := a.RenderIconSubject(srcPath, c, target, isoIDs, hideIDs, preset, studioRotate, yaw, pitch, roll, fov, iconOpts.Size)
+	if err != nil || diag.HasErrors(ds) {
+		return clicore.IconEntry{}, ds, cacheUse, err
+	}
+
+	composed, stats := mediatexdelight.ComposeIcon(raw, iconOpts)
+	if err := climesh.WritePNGFile(outPath, composed); err != nil {
+		return clicore.IconEntry{}, nil, cacheUse, err
+	}
+
+	return clicore.IconEntry{
+		Input:     srcPath,
+		Output:    outPath,
+		Size:      iconOpts.Size,
+		FillRatio: stats.FillRatio,
+		PixelHash: renderanime.PixelHash(composed),
+	}, ds, cacheUse, nil
+}
+
+// RenderIconSubject renders srcPath as kiln icon frames it, lit by the studio preset on a transparent size×size canvas, before any trimming, outline or shadow; an empty frame comes back as a transparent image. Load and framing problems return as error diagnostics with a nil image.
+func (a *App) RenderIconSubject(
+	srcPath string,
+	c *clicore.Common,
+	target string,
+	isoIDs, hideIDs []string,
+	preset string,
+	studioRotate, yaw, pitch, roll, fov float64,
+	size int,
+) (*image.RGBA, []diag.Diagnostic, climesh.BuildCacheUse, error) {
 	in, err := LoadRenderInputs(srcPath, c)
 	if err != nil {
-		return clicore.IconEntry{}, nil, "", err
+		return nil, nil, "", err
 	}
 	if diag.HasErrors(in.Ds) {
-		return clicore.IconEntry{}, in.Ds, in.BuildCache, nil
+		return nil, in.Ds, in.BuildCache, nil
 	}
 
 	restoreVis, err := scenecore6.ApplyVisibility(in.Sc.Built, isoIDs, hideIDs)
 	if err != nil {
-		return clicore.IconEntry{}, nil, in.BuildCache, clicore.Usagef("%v", err)
+		return nil, nil, in.BuildCache, clicore.Usagef("%v", err)
 	}
 	defer restoreVis()
 
@@ -318,24 +348,24 @@ func (a *App) BakeOneIcon(
 
 	bounds, ok, err := scenecore8.TargetBounds(in.Sc.Built, target)
 	if err != nil {
-		return clicore.IconEntry{}, nil, in.BuildCache, clicore.Usagef("-target: %v", err)
+		return nil, nil, in.BuildCache, clicore.Usagef("-target: %v", err)
 	}
 	if !ok {
 		ds := append(in.Ds, climesh.EmptyRenderDiag(srcPath, nil, renderlookdev.Stats{}))
-		return clicore.IconEntry{}, ds, in.BuildCache, nil
+		return nil, ds, in.BuildCache, nil
 	}
 
 	cam := clicore.IconCamera(bounds, yaw, pitch, roll, fov)
 
 	opts := c.RenderOptions()
-	opts.W = iconOpts.Size
-	opts.H = iconOpts.Size
+	opts.W = size
+	opts.H = size
 	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true
 
 	sess, err := renderanime.NewSession(in.Sc.Built, opts)
 	if err != nil {
-		return clicore.IconEntry{}, nil, in.BuildCache, err
+		return nil, nil, in.BuildCache, err
 	}
 	wasUnpinned := c.Pinned == nil
 	c.PinDevice(sess.DeviceInfo())
@@ -348,19 +378,10 @@ func (a *App) BakeOneIcon(
 		ferr = closeErr
 	}
 	if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
-		return clicore.IconEntry{}, nil, in.BuildCache, fmt.Errorf("icon render %s: %w", srcPath, ferr)
+		return nil, nil, in.BuildCache, fmt.Errorf("icon render %s: %w", srcPath, ferr)
 	}
-
-	composed, stats := mediatexdelight.ComposeIcon(raw, iconOpts)
-	if err := climesh.WritePNGFile(outPath, composed); err != nil {
-		return clicore.IconEntry{}, nil, in.BuildCache, err
+	if raw == nil {
+		raw = image.NewRGBA(image.Rect(0, 0, size, size))
 	}
-
-	return clicore.IconEntry{
-		Input:     srcPath,
-		Output:    outPath,
-		Size:      iconOpts.Size,
-		FillRatio: stats.FillRatio,
-		PixelHash: renderanime.PixelHash(composed),
-	}, in.Ds, in.BuildCache, nil
+	return raw, in.Ds, in.BuildCache, nil
 }
