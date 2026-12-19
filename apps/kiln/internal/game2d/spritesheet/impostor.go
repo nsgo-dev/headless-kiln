@@ -167,6 +167,11 @@ func boundingSphere(b *scenemodel.Built, target string, bounds math3d.AABB) (mat
 	return center, radius, nil
 }
 
+// CompanionCell renders the pixel-aligned camera-space normal and linear depth cells of kiln sprite -normal-map and -depth-map for one beauty cell rendered through cam: depth 0 is sphereRadius in front of sphereCenter and 1 sphereRadius behind it, and with transparent the cells take beauty's alpha.
+func CompanionCell(built *scenemodel.Built, cam *scene3d.Camera, beauty *image.RGBA, sphereCenter math3d.Vec3, sphereRadius float32, w, h int, transparent, wantNormal, wantDepth bool) (normalImg, depthImg *image.RGBA) {
+	return renderCompanionCell(built, cam, beauty, sphereCenter, sphereRadius, w, h, transparent, wantNormal, wantDepth)
+}
+
 // renderCompanionCell rasterizes a deterministic CPU G-buffer for cam and produces pixel-aligned camera-space normal and/or linear depth cells whose alpha matches beauty when transparent is true.
 func renderCompanionCell(
 	built *scenemodel.Built,

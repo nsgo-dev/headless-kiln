@@ -212,6 +212,19 @@ func ExtractAnimRootMotionGLBBytes(glb []byte, opts AnimRootMotionOptions) ([]by
 	return outGLB, rep, nil
 }
 
+// RootMotionNode returns the index in doc.Nodes of the node whose motion is clip a's root motion: the node named rootNode when it is set, else the node ExtractAnimRootMotionGLBBytes picks, the highest-hierarchy node with a translation channel, preferring root, then hips or pelvis.
+func RootMotionNode(doc *gltf.Document, a gltf.Animation, rootNode string) (int, error) {
+	if name := strings.TrimSpace(rootNode); name != "" {
+		idx := armtFindNodeIndex(doc, name)
+		if idx < 0 {
+			return -1, fmt.Errorf("root node %q not found (it is not a node of the model)", name)
+		}
+		return idx, nil
+	}
+	idx, _, err := armtSelectRootChannel(doc, AsliceExtractClip(a), -1, "")
+	return idx, err
+}
+
 func armtParseAxes(raw string) (string, [3]bool, error) {
 	norm := strings.ToLower(strings.TrimSpace(raw))
 	if norm == "" {

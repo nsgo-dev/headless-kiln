@@ -1,0 +1,259 @@
+package animimpostor
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/draw"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
+)
+
+// Card meshes Write accepts.
+const (
+	MeshQuad  = scenevfx.BillboardModeQuad
+	MeshCross = scenevfx.BillboardModeCross
+	MeshNone  = "none"
+
+	// MetadataFile, MeshFile and SceneFile are the names Write gives the JSON, the card and the NSGo Game scene in its directory.
+	MetadataFile = "impostor.json"
+	MeshFile     = "impostor.glb"
+	SceneFile    = "impostor.scene.yaml"
+)
+
+// WriteOptions are the files Write adds to the atlases.
+type WriteOptions struct {
+	// Name names the card's node.
+	Name string
+	// Mesh is MeshQuad, MeshCross or MeshNone.
+	Mesh        string
+	AlphaCutoff float64
+	// KTX2 also writes every page as a UASTC KTX2 texture.
+	KTX2 bool
+	// Scene writes an NSGo Game scene playing each clip's front view, with each clip's strip under strips/.
+	Scene bool
+}
+
+// Write writes r into dir: the atlas pages, the card mesh, the scene and impostor.json, recording their names in r.Meta. It returns every file written, impostor.json last.
+func (r *Result) Write(dir string, wo WriteOptions) ([]string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	m := r.Meta
+	var written []string
+	put := func(name string, write func(path string) error) error {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := write(path); err != nil {
+			return err
+		}
+		written = append(written, path)
+		return nil
+	}
+	pageName := func(kind string, p int) string {
+		if len(r.Albedo) == 1 {
+			return kind
+		}
+		return fmt.Sprintf("%s_%d", kind, p)
+	}
+	m.Atlas.Albedo, m.Atlas.Normal, m.Atlas.Depth, m.Atlas.KTX2 = nil, nil, nil, nil
+	for _, set := range []struct {
+		kind  string
+		pages []*image.RGBA
+		names *[]string
+		srgb  bool
+	}{{"albedo", r.Albedo, &m.Atlas.Albedo, true}, {"normal", r.Normal, &m.Atlas.Normal, false}, {"depth", r.Depth, &m.Atlas.Depth, false}} {
+		for p, img := range set.pages {
+			name := pageName(set.kind, p) + ".png"
+			if err := put(name, func(path string) error { return mediaexr.WritePNG(path, img) }); err != nil {
+				return written, err
+			}
+			*set.names = append(*set.names, name)
+			if wo.KTX2 {
+				k := pageName(set.kind, p) + ".ktx2"
+				data, err := mediacore.EncodeBasisKTX2(img, set.srgb, true)
+				if err != nil {
+					return written, fmt.Errorf("%s: %w", k, err)
+				}
+				if err := put(k, func(path string) error { return mediaexr.WriteFile(path, data) }); err != nil {
+					return written, err
+				}
+				m.Atlas.KTX2 = append(m.Atlas.KTX2, k)
+			}
+		}
+	}
+
+	m.Mesh = ""
+	if wo.Mesh != MeshNone {
+		data, err := r.cardGLB(wo)
+		if err != nil {
+			return written, err
+		}
+		if err := put(MeshFile, func(path string) error { return mediaexr.WriteFile(path, data) }); err != nil {
+			return written, err
+		}
+		m.Mesh = MeshFile
+	}
+
+	m.Scene = ""
+	if wo.Scene {
+		front := m.nearestView(math3d.Vec3{Z: 1})
+		var objs []sceneSprite
+		for ci, c := range m.Clips {
+			cells := make([]*image.RGBA, c.Frames)
+			for n := range cells {
+				cells[n] = r.cell(front, c.FirstFrame+n)
+			}
+			strip, err := mediatexdelight.PackAtlasGrid(cells, c.Frames, 1)
+			if err != nil {
+				return written, err
+			}
+			name := fmt.Sprintf("strips/%02d_%s.png", ci, safeName(c.Name))
+			if err := put(name, func(path string) error { return mediaexr.WritePNG(path, strip) }); err != nil {
+				return written, err
+			}
+			objs = append(objs, sceneSprite{id: fmt.Sprintf("clip%02d_%s", ci, safeName(c.Name)), texture: name, frames: c.Frames, fps: c.FPS})
+		}
+		data := []byte(m.sceneYAML(objs))
+		if err := put(SceneFile, func(path string) error { return mediaexr.WriteFile(path, data) }); err != nil {
+			return written, err
+		}
+		m.Scene = SceneFile
+	}
+
+	if err := put(MetadataFile, func(path string) error {
+		return mediaexr.WriteFileAtomic(path, func(w io.Writer) error { return EncodeMetadata(w, m) })
+	}); err != nil {
+		return written, err
+	}
+	return written, nil
+}
+
+// EncodeMetadata writes m as indented JSON.
+func EncodeMetadata(w io.Writer, m *Metadata) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(m)
+}
+
+// cell returns a copy of view v's cell of frame g.
+func (r *Result) cell(v, g int) *image.RGBA {
+	m := r.Meta
+	f, vw := m.Frames[g], m.Views[v]
+	x := int(math.Round((f.UVOffset[0] + vw.UVOffset[0]) * float64(m.Atlas.Width)))
+	y := int(math.Round((f.UVOffset[1] + vw.UVOffset[1]) * float64(m.Atlas.Height)))
+	out := image.NewRGBA(image.Rect(0, 0, m.Cell.Width, m.Cell.Height))
+	draw.Draw(out, out.Rect, r.Albedo[f.Page], image.Pt(x, y), draw.Src)
+	return out
+}
+
+// nearestView returns the view whose direction is closest to dir.
+func (m *Metadata) nearestView(dir math3d.Vec3) int {
+	best, bestDot := 0, math.Inf(-1)
+	for i, v := range m.Views {
+		if d := v.Direction[0]*float64(dir.X) + v.Direction[1]*float64(dir.Y) + v.Direction[2]*float64(dir.Z); d > bestDot+1e-9 {
+			best, bestDot = i, d
+		}
+	}
+	return best
+}
+
+// cellUV returns view v's cell of frame 0 as [u0, v0, u1, v1].
+func (m *Metadata) cellUV(v int) [4]float64 {
+	f, vw := m.Frames[0], m.Views[v]
+	u0, v0 := f.UVOffset[0]+vw.UVOffset[0], f.UVOffset[1]+vw.UVOffset[1]
+	return [4]float64{u0, v0, u0 + m.Cell.UVScale[0], v0 + m.Cell.UVScale[1]}
+}
+
+// cardGLB builds the card: a quad facing +Z, or two crossed quads facing +Z and +X, with the pivot at the origin, showing the nearest views' first frame through an alpha-masked material on the first albedo page. A game shader replaces the texture coordinates with the view and frame it picks.
+func (r *Result) cardGLB(wo WriteOptions) ([]byte, error) {
+	m := r.Meta
+	uvs := [][4]float64{m.cellUV(m.nearestView(math3d.Vec3{Z: 1}))}
+	if wo.Mesh == MeshCross {
+		uvs = append(uvs, m.cellUV(m.nearestView(math3d.Vec3{X: 1})))
+	}
+	name := wo.Name
+	if name == "" {
+		name = "impostor"
+	}
+	spec := scenevfx.BillboardSpec{
+		Mode:        wo.Mesh,
+		Name:        name,
+		Center:      math3d.Vec3{X: float32((0.5 - m.Cell.Pivot[0]) * m.Cell.WorldWidth), Y: float32((m.Cell.Pivot[1] - 0.5) * m.Cell.WorldHeight)},
+		Width:       m.Cell.WorldWidth,
+		Height:      m.Cell.WorldHeight,
+		UVRects:     uvs,
+		Albedo:      r.Albedo[0],
+		AlbedoName:  m.Atlas.Albedo[0],
+		AlphaCutoff: wo.AlphaCutoff,
+	}
+	if len(r.Normal) > 0 {
+		spec.Normal, spec.NormalName = r.Normal[0], m.Atlas.Normal[0]
+	}
+	sc, _, err := scenevfx.BuildBillboardMesh(spec)
+	if err != nil {
+		return nil, err
+	}
+	data, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
+	return data, err
+}
+
+type sceneSprite struct {
+	id, texture string
+	frames      int
+	fps         float64
+}
+
+// sceneYAML returns an NSGo Game scene with one camera-turning sprite3d per clip, side by side on the ground, each playing its clip's strip.
+func (m *Metadata) sceneYAML(objs []sceneSprite) string {
+	w, h := m.Cell.WorldWidth, m.Cell.WorldHeight
+	spacing := w * 1.1
+	row := spacing * float64(len(objs))
+	dist := max(h, row/1.6) / (2 * math.Tan(17.5*math.Pi/180)) * 1.2
+	var b strings.Builder
+	fmt.Fprintf(&b, "version: 4\nname: Animated impostor\nenvironment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.6\nlayers:\n  - name: main\n    objects:\n")
+	fmt.Fprintf(&b, "      - id: cam\n        \"y\": %s\n        posZ: %s\n        camera:\n          fov: 35\n          current: true\n", num(h*0.5), num(dist))
+	for i, o := range objs {
+		x := (float64(i) - float64(len(objs)-1)/2) * spacing
+		fmt.Fprintf(&b, "      - id: %s\n        x: %s\n        \"y\": %s\n        sprite3d:\n          texture: %s\n          frames: [%d, 1]\n          fps: %s\n          pixelSize: %s\n          billboard: axial\n",
+			o.id, num(x), num((m.Cell.Pivot[1]-0.5)*h), o.texture, o.frames, num(o.fps), num(1/m.Cell.PixelsPerMetre))
+	}
+	return b.String()
+}
+
+func num(v float64) string {
+	return strconv.FormatFloat(round6(v), 'f', -1, 64)
+}
+
+// safeName keeps the letters, digits, '-' and '_' of a clip name for file names and object ids.
+func safeName(s string) string {
+	var b bytes.Buffer
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "clip"
+	}
+	return b.String()
+}

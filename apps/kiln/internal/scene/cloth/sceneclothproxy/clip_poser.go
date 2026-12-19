@@ -66,6 +66,12 @@ func (p *ClipPoser) Pose(t float64) {
 	applyVATClipAt(p.model, p.anim, p.drawablesByNode, float32(t))
 }
 
+// Model returns the model whose embedded clip the poser plays.
+func (p *ClipPoser) Model() *scenemodel.Model { return p.model }
+
+// Animation returns the embedded glTF clip the poser plays.
+func (p *ClipPoser) Animation() *gltf.Animation { return p.anim }
+
 // Restore puts back the node transforms and morph weights captured by NewClipPoser.
 func (p *ClipPoser) Restore() {
 	for _, nr := range p.nodeRests {
