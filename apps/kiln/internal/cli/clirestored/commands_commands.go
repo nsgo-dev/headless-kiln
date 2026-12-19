@@ -166,6 +166,7 @@ var (
 	PcacheCommand       = cliassemble2.FromKit(cmdp.PcacheCommand)
 	PharmacyCommand     = cliassemble2.FromKit(cmdp.PharmacyCommand)
 	PickupCommand       = cliassemble2.FromKit(cmdp.PickupCommand)
+	PixellintCommand    = cliassemble2.FromKit(cmdp.PixellintCommand)
 	PlanetCommand       = cliassemble2.FromKit(cmdp.PlanetCommand)
 	PlanetariumCommand  = cliassemble2.FromKit(cmdp.PlanetariumCommand)
 	PoliceCommand       = cliassemble2.FromKit(cmdp.PoliceCommand)
