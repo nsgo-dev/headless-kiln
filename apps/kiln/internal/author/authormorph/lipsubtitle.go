@@ -149,8 +149,11 @@ func FormatVTT(cues []SubtitleCue) []byte {
 	return []byte(b.String())
 }
 
-// SubtitleVisemeCues reads each subtitle cue's text in lang and stretches its visemes over the cue's time span, from silence at its start to the mouth closing at its end; the mouth rests between cues. Cues must not overlap, and a cue with no speakable words, such as a sound description, is skipped. The warnings are TextToVisemesLang's.
-func SubtitleVisemeCues(subs []SubtitleCue, lang string, wpm float64) ([]VisemeCue, []string, error) {
+// MaxLipSubtitleStretch is how much slower than its natural rate SubtitleVisemeCues speaks a line to fill a longer cue: subtitles usually stay up a little after the line ends, and up to this much slower still looks like speech, while a cue held longer than that would have the mouth crawl through the words.
+const MaxLipSubtitleStretch = 1.2
+
+// SubtitleVisemeCues reads each subtitle cue's text in lang at the rate wpm and fits its visemes to the cue's time span, starting at the cue's start. A line longer than its cue is compressed to close the mouth on the cue's end; a shorter one is stretched to fill it, by at most MaxLipSubtitleStretch, and then the mouth rests for the rest of the cue, unless fill stretches every line over its whole cue. The mouth rests between cues. Cues must not overlap, and a cue with no speakable words, such as a sound description, is skipped. The warnings are TextToVisemesLang's.
+func SubtitleVisemeCues(subs []SubtitleCue, lang string, wpm float64, fill bool) ([]VisemeCue, []string, error) {
 	out := []VisemeCue{{Time: 0, Viseme: VisemeSIL}}
 	var warnings []string
 	prevEnd := 0.0
@@ -175,13 +178,16 @@ func SubtitleVisemeCues(subs []SubtitleCue, lang string, wpm float64) ([]VisemeC
 		if span <= 0 {
 			return nil, warnings, fmt.Errorf("subtitle cue %d has no duration", i+1)
 		}
-		// The mouth closes on the cue's end: the silence after the last word lands there, and a pause after it is dropped.
+		// The silence after the last word closes the mouth, on the cue's end unless the line would be stretched too far to reach it; a pause after it is dropped.
 		lastWord := len(cues) - 1
 		for cues[lastWord].Viseme == VisemeSIL {
 			lastWord--
 		}
 		closing := cues[lastWord+1].Time
 		scale := span / closing
+		if !fill {
+			scale = min(scale, MaxLipSubtitleStretch)
+		}
 		for _, c := range cues[:lastWord+2] {
 			if c.Viseme == VisemeSIL && out[len(out)-1].Viseme == VisemeSIL {
 				continue

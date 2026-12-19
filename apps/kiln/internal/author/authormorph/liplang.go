@@ -20,9 +20,18 @@ var LipLangs = []string{LipLangEN, LipLangJA, LipLangKO, LipLangZH}
 
 var lipLangNames = map[string]string{LipLangJA: "Japanese", LipLangKO: "Korean", LipLangZH: "pinyin"}
 
-// TextToVisemesLang converts dialogue in lang (one of LipLangs; empty means English) into timed visemes, timing words as TextToVisemes does. English uses TextToVisemes' spelling rules; Japanese reads kana and Hepburn romaji, Korean decomposes Hangul syllables into jamo, and Mandarin reads pinyin with or without tone numbers or marks. In the other languages a reading in braces replaces the Han characters before it (漢字{かんじ}, 你好{ni3 hao3}). The warnings name text that was not spoken: Japanese kanji or Korean hanja without a reading, and letters of other scripts. Hanzi without a reading is an error, since a pinyin line has nothing else to read.
+// lipSyllablesPerWord converts a words-per-minute rate into the syllable rate of the syllable-timed languages: words per minute times the factor is syllables (morae in Japanese) per minute. The factors put the default 150 wpm at typical conversational rates, 7.5 morae a second in Japanese, 6 syllables in Korean and 5 in Mandarin, and any other rate scales all three as it scales English.
+var lipSyllablesPerWord = map[string]float64{LipLangJA: 3, LipLangKO: 2.4, LipLangZH: 2}
+
+// lipSyllable is the unit the syllable-timed languages are spoken in, a Japanese mora, a Hangul syllable block or a pinyin syllable, with its visemes; count is how many syllables long it is, more than one only for an English word read inside Korean.
+type lipSyllable struct {
+	visemes []Viseme
+	count   int
+}
+
+// TextToVisemesLang converts dialogue in lang (one of LipLangs; empty means English) into timed visemes. English is timed by words as TextToVisemes does; Japanese, Korean and Mandarin are timed by syllables, every mora, Hangul block or pinyin syllable lasting the same time at the rate wpm converts to by lipSyllablesPerWord, so where the line puts its spaces does not change its timing. English uses TextToVisemes' spelling rules; Japanese reads kana and Hepburn romaji, Korean decomposes Hangul syllables into jamo, and Mandarin reads pinyin with or without tone numbers or marks. In the other languages a reading in braces replaces the Han characters before it (漢字{かんじ}, 你好{ni3 hao3}). The warnings name text that was not spoken: Japanese kanji or Korean hanja without a reading, and letters of other scripts. Hanzi without a reading is an error, since a pinyin line has nothing else to read.
 func TextToVisemesLang(text, lang string, wpm float64) ([]VisemeCue, []string, error) {
-	var read func(word string) ([]Viseme, []string, error)
+	var read func(word string) ([]lipSyllable, []string, error)
 	switch lang {
 	case "", LipLangEN:
 		cues, err := TextToVisemes(text, wpm)
@@ -44,8 +53,8 @@ func TextToVisemesLang(text, lang string, wpm float64) ([]VisemeCue, []string, e
 		warnings []string
 		readErr  error
 	)
-	cues, err := textToVisemes(prepared, wpm, func(word string) []Viseme {
-		vis, ws, err := read(word)
+	cues, err := textToSyllableVisemes(prepared, wpm, lipSyllablesPerWord[lang], func(word string) []lipSyllable {
+		syls, ws, err := read(word)
 		for _, w := range ws {
 			if !slices.Contains(warnings, w) {
 				warnings = append(warnings, w)
@@ -54,7 +63,7 @@ func TextToVisemesLang(text, lang string, wpm float64) ([]VisemeCue, []string, e
 		if err != nil && readErr == nil {
 			readErr = err
 		}
-		return vis
+		return syls
 	})
 	if readErr != nil {
 		return nil, warnings, readErr
@@ -66,6 +75,46 @@ func TextToVisemesLang(text, lang string, wpm float64) ([]VisemeCue, []string, e
 		return nil, warnings, fmt.Errorf("%w as %s", errLipNoWords, lipLangNames[lang])
 	}
 	return cues, warnings, nil
+}
+
+// textToSyllableVisemes splits text into words and pauses as textToVisemes does and times the syllables readWord gives each word, each lasting 60 / (wpm * perWord) seconds shared evenly by its visemes. Words follow each other without a gap, so spaces between syllables change nothing but the word labels.
+func textToSyllableVisemes(text string, wpm, perWord float64, readWord func(string) []lipSyllable) ([]VisemeCue, error) {
+	tokens, scale, err := lipTokens(text, wpm)
+	if err != nil {
+		return nil, err
+	}
+	if wpm == 0 {
+		wpm = DefaultLipSyncWPM
+	}
+	syllableDur := 60 / (wpm * perWord)
+	cues := []VisemeCue{{Time: 0, Viseme: VisemeSIL}}
+	t := 0.04 * min(scale, 1.5)
+	for _, tok := range tokens {
+		if tok.pause > 0 {
+			if cues[len(cues)-1].Viseme != VisemeSIL {
+				cues = append(cues, VisemeCue{Time: Round6(t), Viseme: VisemeSIL})
+			}
+			t += tok.pause
+			continue
+		}
+		label := tok.word
+		for _, syl := range readWord(tok.word) {
+			if len(syl.visemes) == 0 {
+				continue
+			}
+			perVis := syllableDur * float64(syl.count) / float64(len(syl.visemes))
+			for _, v := range syl.visemes {
+				cues = append(cues, VisemeCue{Time: Round6(t), Viseme: v, Word: label})
+				label = ""
+				t += perVis
+			}
+		}
+	}
+	endTime := t + 0.08*min(scale, 1.5)
+	if cues[len(cues)-1].Viseme != VisemeSIL || endTime > cues[len(cues)-1].Time {
+		cues = append(cues, VisemeCue{Time: Round6(endTime), Viseme: VisemeSIL})
+	}
+	return cues, nil
 }
 
 // lipTimelineLang is the timeline's record of lang: empty for English, the default.
@@ -162,18 +211,18 @@ func lipUnspokenWarning(run, lang string) string {
 
 // ---- Japanese ----
 
-// readJapaneseWord reads kana and Hepburn romaji; kanji without a reading and other scripts are skipped with a warning.
-func readJapaneseWord(word string) ([]Viseme, []string, error) {
+// readJapaneseWord reads kana and Hepburn romaji into morae; kanji without a reading and other scripts are skipped with a warning.
+func readJapaneseWord(word string) ([]lipSyllable, []string, error) {
 	var (
-		out      []Viseme
+		out      []lipSyllable
 		warnings []string
 	)
 	for _, run := range lipRuns(word) {
 		switch run[0] {
 		case "kana":
-			out = append(out, romajiVisemes(kanaToRomaji(run[1]))...)
+			out = append(out, romajiMorae(kanaToRomaji(run[1]))...)
 		case "latin":
-			out = append(out, romajiVisemes(lipMacrons.Replace(run[1]))...)
+			out = append(out, romajiMorae(lipMacrons.Replace(run[1]))...)
 		case "han":
 			warnings = append(warnings, fmt.Sprintf("kanji %q has no reading and is not spoken; give it one as %s{reading}", run[1], run[1]))
 		default:
@@ -323,13 +372,24 @@ func romajiConsonant(s string, i int) (Viseme, int, bool) {
 	return "", 1, false
 }
 
-// romajiVisemes reads lowercase Hepburn romaji: a vowel each, a doubled consonant held twice, and n before a consonant, an apostrophe or the end as the moraic n, closed to PP before p, b and m.
-func romajiVisemes(s string) []Viseme {
-	var out []Viseme
+// romajiMorae reads lowercase Hepburn romaji into morae: a vowel each, with the consonants before it; a doubled consonant held twice, its first a mora of its own; and n before a consonant, an apostrophe or the end as the moraic n, closed to PP before p, b and m.
+func romajiMorae(s string) []lipSyllable {
+	var out []lipSyllable
+	var cur []Viseme
+	mora := func(v ...Viseme) {
+		out = append(out, lipSyllable{visemes: v, count: 1})
+	}
+	flush := func() {
+		if len(cur) > 0 {
+			mora(cur...)
+			cur = nil
+		}
+	}
 	for i := 0; i < len(s); {
 		c := s[i]
 		if v, ok := romajiVowels[c]; ok {
-			out = append(out, v)
+			cur = append(cur, v)
+			flush()
 			i++
 			continue
 		}
@@ -338,17 +398,19 @@ func romajiVisemes(s string) []Viseme {
 			for j < len(s) && s[j] == '\'' {
 				j++
 			}
+			flush()
 			if j < len(s) && strings.IndexByte("pbm", s[j]) >= 0 {
-				out = append(out, VisemePP)
+				mora(VisemePP)
 			} else {
-				out = append(out, VisemeNN)
+				mora(VisemeNN)
 			}
 			i++
 			continue
 		}
 		if c != '\'' && i+1 < len(s) && romajiVowels[c] == "" && (s[i+1] == c || (c == 't' && strings.HasPrefix(s[i+1:], "ch"))) {
+			flush()
 			if v, _, ok := romajiConsonant(s, i+1); ok {
-				out = append(out, v)
+				mora(v)
 			}
 			i++
 			continue
@@ -359,10 +421,11 @@ func romajiVisemes(s string) []Viseme {
 		}
 		v, n, ok := romajiConsonant(s, i)
 		if ok {
-			out = append(out, v)
+			cur = append(cur, v)
 		}
 		i += n
 	}
+	flush()
 	return out
 }
 
@@ -385,20 +448,20 @@ var (
 	}
 )
 
-// readKoreanWord decomposes Hangul syllables into jamo and reads Latin words by the English rules; hanja without a reading and other scripts are skipped with a warning.
-func readKoreanWord(word string) ([]Viseme, []string, error) {
+// readKoreanWord decomposes Hangul syllables into jamo and reads Latin words by the English rules, as long as the syllables englishSyllables counts in them; hanja without a reading and other scripts are skipped with a warning.
+func readKoreanWord(word string) ([]lipSyllable, []string, error) {
 	var (
-		out      []Viseme
+		out      []lipSyllable
 		warnings []string
 	)
 	for _, run := range lipRuns(word) {
 		switch run[0] {
 		case "hangul":
 			for _, r := range run[1] {
-				out = append(out, hangulVisemes(r)...)
+				out = append(out, lipSyllable{visemes: hangulVisemes(r), count: 1})
 			}
 		case "latin":
-			out = append(out, wordToVisemes(run[1])...)
+			out = append(out, lipSyllable{visemes: wordToVisemes(run[1]), count: englishSyllables(run[1])})
 		case "han":
 			warnings = append(warnings, fmt.Sprintf("hanja %q has no reading and is not spoken; give it one as %s{reading}", run[1], run[1]))
 		default:
@@ -406,6 +469,23 @@ func readKoreanWord(word string) ([]Viseme, []string, error) {
 		}
 	}
 	return out, warnings, nil
+}
+
+// englishSyllables estimates the syllables of a lowercase English word as its groups of vowel letters (y counting as one), less a silent final e, and at least one.
+func englishSyllables(word string) int {
+	n := 0
+	inVowel := false
+	for i := 0; i < len(word); i++ {
+		v := strings.IndexByte("aeiouy", word[i]) >= 0
+		if v && !inVowel {
+			n++
+		}
+		inVowel = v
+	}
+	if n > 1 && strings.HasSuffix(word, "e") && !strings.HasSuffix(word, "le") && !strings.HasSuffix(word, "ee") {
+		n--
+	}
+	return max(n, 1)
 }
 
 // hangulVisemes decomposes a precomposed Hangul syllable into its initial, vowel and final and reads each.
@@ -538,9 +618,9 @@ func pinyinSegment(s string) ([]string, bool) {
 	return out, true
 }
 
-// readPinyinWord reads a word of pinyin, splitting run-together syllables; Hanzi without a reading and text that is not pinyin are errors.
-func readPinyinWord(word string) ([]Viseme, []string, error) {
-	var out []Viseme
+// readPinyinWord reads a word of pinyin into its syllables, splitting run-together ones; Hanzi without a reading and text that is not pinyin are errors.
+func readPinyinWord(word string) ([]lipSyllable, []string, error) {
+	var out []lipSyllable
 	for _, run := range lipRuns(word) {
 		switch run[0] {
 		case "latin":
@@ -554,7 +634,7 @@ func readPinyinWord(word string) ([]Viseme, []string, error) {
 				}
 				for _, syl := range syllables {
 					v, _ := pinyinSyllable(syl)
-					out = append(out, v...)
+					out = append(out, lipSyllable{visemes: v, count: 1})
 				}
 			}
 		case "han":

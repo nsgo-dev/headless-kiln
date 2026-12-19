@@ -87,16 +87,18 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		jawAxis       string
 		lang          string
 		subtitlesPath string
+		subtitleFill  bool
 		srtPath       string
 		vttPath       string
 		asJSON        bool
 	)
 	fs.StringVar(&text, "text", "", "dialogue `text` converted to timed visemes, read in -lang (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it")
 	fs.StringVar(&lang, "lang", authormorph.LipLangEN, "`language` -text and -subtitles are read in: en (English spelling rules), ja (kana or Hepburn romaji; give kanji a reading as 漢字{かんじ}), ko (Hangul) or zh (pinyin with tone numbers, marks or none; give Hanzi a reading as 你好{ni3 hao3})")
-	fs.StringVar(&subtitlesPath, "subtitles", "", "timed dialogue `file` (.srt or .vtt): each cue's text, read in -lang, is spread over the cue's time span (mutually exclusive with -text, -cues and -audio)")
+	fs.StringVar(&subtitlesPath, "subtitles", "", "timed dialogue `file` (.srt or .vtt): each cue's text, read in -lang, is spoken from the cue's start, compressed to end with a shorter cue and stretched by at most 1.2x for a longer one, the mouth resting for the rest (mutually exclusive with -text, -cues and -audio)")
+	fs.BoolVar(&subtitleFill, "subtitle-fill", false, "with -subtitles, stretch each line over its whole cue however slow that makes it, for cues spotted as the slots a dub must fill")
 	fs.StringVar(&srtPath, "srt", "", "also write the dialogue as SubRip subtitles to `file`, a cue per phrase timed from the visemes and split at pauses")
 	fs.StringVar(&vttPath, "vtt", "", "also write the dialogue as WebVTT subtitles to `file`, a cue per phrase timed from the visemes and split at pauses")
-	fs.Float64Var(&wpm, "wpm", authormorph.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text")
+	fs.Float64Var(&wpm, "wpm", authormorph.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text and -subtitles; ja, ko and zh are timed by syllables at 3, 2.4 and 2 per word, 7.5 morae and 6 and 5 syllables a second at 150")
 	fs.StringVar(&cuesSpec, "cues", "", "explicit timed viseme `cues` (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes")
 	fs.StringVar(&audioPath, "audio", "", "voice-over `wav` (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order")
 	fs.Float64Var(&smooth, "smooth", authormorph.DefaultLipAudioSmooth, "with -audio, co-articulation window in `seconds`: the shortest a viseme holds and how long each change blends")
@@ -139,6 +141,9 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		if lang != authormorph.LipLangEN && !hasText && !hasSubs {
 			return clicore.Usagef("-lang reads -text or -subtitles; give one of them")
+		}
+		if subtitleFill && !hasSubs {
+			return clicore.Usagef("-subtitle-fill applies to -subtitles")
 		}
 		if hasSubs {
 			if ext := strings.ToLower(filepath.Ext(subtitlesPath)); ext != ".srt" && ext != ".vtt" {
@@ -248,7 +253,7 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			if err != nil {
 				return clicore.Usagef("-subtitles %s: %v", subtitlesPath, err)
 			}
-			cues, warnings, err := authormorph.SubtitleVisemeCues(subs, lang, wpm)
+			cues, warnings, err := authormorph.SubtitleVisemeCues(subs, lang, wpm, subtitleFill)
 			addUnread(warnings)
 			if err != nil {
 				return clicore.Usagef("-subtitles %s: %v", subtitlesPath, err)
