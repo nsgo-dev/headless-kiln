@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
@@ -26,7 +27,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"go.yaml.in/yaml/v3"
@@ -60,6 +65,33 @@ var kilnFormats = []struct {
 	}},
 	{"soundscape", ".rules.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := soundscaperules.ParseRules(d)
+		return errDiag(f, err)
+	}},
+	{"curve", ".curve.yaml", func(f string, d []byte) []diag.Diagnostic {
+		spec, err := scenescatter.ParseCurveSpec(d)
+		if err == nil {
+			_, err = scenescatter.NormalizeCurveSpec(spec)
+		}
+		return errDiag(f, err)
+	}},
+	{"skin", ".skin.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenelod.ParseSkinMeshSpec(d)
+		return errDiag(f, err)
+	}},
+	{"kitbash", ".kitbash.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenevertex.ParseKitbashSpec(d)
+		return errDiag(f, err)
+	}},
+	{"trim", ".trim.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenevetclinic.ParseTrimSheetSpec(d)
+		return errDiag(f, err)
+	}},
+	{"pose", ".pose.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenelod.UnmarshalPoseYAML(d)
+		return errDiag(f, err)
+	}},
+	{"ragdoll", ".ragdoll.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := clicore.ParseRagdollRig(d)
 		return errDiag(f, err)
 	}},
 }
@@ -143,6 +175,8 @@ func formatFiles(t *testing.T) map[string][]formatFile {
 		}
 	}
 	add("kiln soundscape -print-rules.rules.yaml", soundscaperules.DefaultRulesYAML())
+	add("kiln pose save.pose.yaml", writtenPose(t))
+	add("kiln collision -ragdoll.ragdoll.yaml", writtenRagdoll(t))
 	for _, kf := range kilnFormats {
 		f, err := clibakemaps.KilnFormat(kf.name)
 		if err != nil {
@@ -151,6 +185,52 @@ func formatFiles(t *testing.T) map[string][]formatFile {
 		add("kiln spec "+kf.name+kf.suffix, []byte(f.Example))
 	}
 	return out
+}
+
+// writtenPose is a *.pose.yaml as kiln pose save writes it, every key of a bone set.
+func writtenPose(t *testing.T) []byte {
+	t.Helper()
+	tr, rot, sc := [3]float64{0, 0.1, 0}, [3]float64{30, 0, 0}, [3]float64{1, 1, 1}
+	q := [4]float64{0.258819, 0, 0, 0.965926}
+	data, err := scenelod.MarshalPoseYAML(&scenelod.PoseAsset{Name: "nod", Source: "rig.glb", Clip: "idle", Time: 0.5, Bones: map[string]scenelod.BonePose{
+		"Head": {Translation: &tr, Rotation: &rot, Quaternion: &q, Scale: &sc},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// writtenRagdoll is a *.ragdoll.yaml as kiln collision -ragdoll writes it, fitted to a hip and a leg of capsule, box and sphere bodies.
+func writtenRagdoll(t *testing.T) []byte {
+	t.Helper()
+	box := func(c, h cadcore.Vec3) []cadcore.Vec3 {
+		var pts []cadcore.Vec3
+		for i := range 8 {
+			s := func(bit int) float64 {
+				if i&bit != 0 {
+					return 1
+				}
+				return -1
+			}
+			pts = append(pts, cadcore.Vec3{X: c.X + s(1)*h.X, Y: c.Y + s(2)*h.Y, Z: c.Z + s(4)*h.Z})
+		}
+		return pts
+	}
+	rag, err := collision.BuildRagdoll([]collision.RagdollBone{
+		{Name: "Hips", JointPos: cadcore.Vec3{Y: 0.95}, Points: box(cadcore.Vec3{Y: 0.95}, cadcore.Vec3{X: 0.16, Y: 0.08, Z: 0.10})},
+		{Name: "Head", Parent: "Hips", JointPos: cadcore.Vec3{Y: 1.05}, Points: box(cadcore.Vec3{Y: 1.15}, cadcore.Vec3{X: 0.09, Y: 0.1, Z: 0.09})},
+		{Name: "LeftUpperLeg", Parent: "Hips", JointPos: cadcore.Vec3{X: 0.1, Y: 0.9}, Points: box(cadcore.Vec3{X: 0.1, Y: 0.68}, cadcore.Vec3{X: 0.07, Y: 0.22, Z: 0.07})},
+		{Name: "LeftLowerLeg", Parent: "LeftUpperLeg", JointPos: cadcore.Vec3{X: 0.1, Y: 0.46}, Points: box(cadcore.Vec3{X: 0.1, Y: 0.26}, cadcore.Vec3{X: 0.055, Y: 0.2, Z: 0.055})},
+	}, collision.RagdollOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := yaml.Marshal(rag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // TestSchemaValidatesFormatFiles validates every file of kiln's formats in the repository that its parser accepts against the format's JSON Schema, with a small checker for the subset the schemas use, and checks the schema refuses a misspelt key.
@@ -204,20 +284,26 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape":
-			continue // its parts, images, string tables, surfaces or scenes are files the example does not include, and a reference builds nothing
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll":
+			continue // its parts, images, string tables, surfaces, rigs or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		args := []string{kf.name, file}
 		out := kf.name + ".glb"
 		switch kf.name {
 		case "texture":
 			out = "maps" // a texture writes a directory of maps
 		case "strokes":
 			out = "strokes.png" // strokes write a flipbook sheet
+		case "skin":
+			args[0] = "skinmesh"
+		case "trim":
+			args = []string{"trim", "guide", file, "-size", "64"} // a sheet alone renders only its guide
+			out = "trim.png"
 		}
-		if code, stdout, stderr := clitest1.RunApp(t, nil, kf.name, file, "-o", out, "-json"); code != clicore.ExitOK {
+		if code, stdout, stderr := clitest1.RunApp(t, nil, append(args, "-o", out, "-json")...); code != clicore.ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)
 		}
 	}
