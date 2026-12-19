@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mdblVerticalQuadPart(matName string, doubleSided bool) scenemodel.Part {
@@ -244,7 +246,7 @@ func TestMeshDoubleDeterminismAndGLBRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "quad.glb")
 	built := mdblMakeBuilt(mdblVerticalQuadPart("cape_cloth", false))
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}
@@ -284,7 +286,7 @@ func TestMeshDoubleDeterminismAndGLBRoundTrip(t *testing.T) {
 	}
 
 	// Reload geometry output and verify round-trip.
-	scGeom, _, err := scene.LoadModelFS(os.DirFS(dir), "outA.glb", scene.ImportOptions{})
+	scGeom, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "outA.glb", scenecore2.ImportOptions{})
 	if err != nil {
 		t.Fatalf("reload outA.glb: %v", err)
 	}
@@ -305,7 +307,7 @@ func TestMeshDoubleDeterminismAndGLBRoundTrip(t *testing.T) {
 	if repMat.OutputTriangles != 2 || repMat.ModifiedSubmeshes != 1 {
 		t.Fatalf("unexpected material report: %+v", repMat)
 	}
-	scMat, _, err := scene.LoadModelFS(os.DirFS(dir), "outMat.glb", scene.ImportOptions{})
+	scMat, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "outMat.glb", scenecore2.ImportOptions{})
 	if err != nil {
 		t.Fatalf("reload outMat.glb: %v", err)
 	}

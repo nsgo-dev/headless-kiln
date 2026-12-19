@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // castleCommand generates procedural castle throne room and banquet hall interior props kits.
@@ -23,22 +25,22 @@ var CastleCommand = &clikit.Command{
 
 type cstlResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,16 +56,16 @@ func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultCastleType,
-		fmt.Sprintf("castle interior `preset`: %s", strings.Join(scene.CastleTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultCastleStyle,
-		fmt.Sprintf("castle material `style`: %s", strings.Join(scene.CastleStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenebiome.DefaultCastleType,
+		fmt.Sprintf("castle interior `preset`: %s", strings.Join(scenebiome.CastleTypes(), ", ")))
+	fs.StringVar(&style, "style", scenebiome.DefaultCastleStyle,
+		fmt.Sprintf("castle material `style`: %s", strings.Join(scenebiome.CastleStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with torchlit hall lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultCastleSeed,
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultCastleSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -91,7 +93,7 @@ func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.CastleOptions{
+		opts := scenebiome.CastleOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -99,11 +101,11 @@ func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, rep, err := scene.BuildCastle(opts)
+		built, rep, err := scenebiome.BuildCastle(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+		glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -123,7 +125,7 @@ func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildCastleSceneYAML(filepath.ToSlash(relGLB), rep)
+			sceneYAML, err := scenebiome.BuildCastleSceneYAML(filepath.ToSlash(relGLB), rep)
 			if err != nil {
 				return err
 			}

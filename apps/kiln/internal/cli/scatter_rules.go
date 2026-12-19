@@ -10,7 +10,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // scatterLayerFlags are the scatter flags a -rules file sets per layer instead.
@@ -30,7 +33,7 @@ func (a *app) runScatterRules(surfPath, rulesPath, out string, seed int64, inclu
 	if err != nil {
 		return err
 	}
-	rules, err := scene.ParseScatterRules(data)
+	rules, err := scenewaterbody.ParseScatterRules(data)
 	if err != nil {
 		return usagef("-rules %s: %v", rulesPath, err)
 	}
@@ -59,14 +62,14 @@ func (a *app) runScatterRules(surfPath, rulesPath, out string, seed int64, inclu
 		Rules:          rulesPath,
 		IncludeSurface: includeSurface,
 		PointsOnly:     pointsOnly,
-		Points:         []scene.ScatterPoint{},
+		Points:         []scenescatter.ScatterPoint{},
 	}
 	if diag.HasErrors(ds) {
 		return a.finishReport(asJSON, &doc, &doc.result, nil)
 	}
 
-	loader := scene.ScatterRuleLoader{
-		Mesh: func(p string) (*scene.Scene, error) {
+	loader := scenewaterbody.ScatterRuleLoader{
+		Mesh: func(p string) (*sceneclothedit1.Scene, error) {
 			sc, mds, _, err := loadBakeInput(resolve(p))
 			doc.Diagnostics = append(doc.Diagnostics, mds...)
 			if err == nil && diag.HasErrors(mds) {
@@ -77,7 +80,7 @@ func (a *app) runScatterRules(surfPath, rulesPath, out string, seed int64, inclu
 		Image: func(p string) (image.Image, error) { return decodeImageFile(resolve(p)) },
 		File:  func(p string) ([]byte, error) { return os.ReadFile(resolve(p)) },
 	}
-	layers, err := scene.ScatterByRules(surfScene, rules, seed, loader)
+	layers, err := scenewaterbody.ScatterByRules(surfScene, rules, seed, loader)
 	if err != nil {
 		return err
 	}
@@ -118,7 +121,7 @@ func (a *app) runScatterRules(surfPath, rulesPath, out string, seed int64, inclu
 		})
 	}
 
-	instScenes := make([]*scene.Scene, 0, len(doc.Instances))
+	instScenes := make([]*sceneclothedit1.Scene, 0, len(doc.Instances))
 	for _, ip := range doc.Instances {
 		isc, ids, _, ierr := loadBakeInput(ip)
 		doc.Diagnostics = append(doc.Diagnostics, ids...)
@@ -130,11 +133,11 @@ func (a *app) runScatterRules(surfPath, rulesPath, out string, seed int64, inclu
 		}
 		instScenes = append(instScenes, isc)
 	}
-	built, err := scene.BuildScatteredScene(surfStem, surfScene, instScenes, doc.Points, includeSurface)
+	built, err := sceneclothedit1.BuildScatteredScene(surfStem, surfScene, instScenes, doc.Points, includeSurface)
 	if err != nil {
 		return err
 	}
-	glbBytes, report, err := scene.ExportGLB(built.Built, nil)
+	glbBytes, report, err := sceneexportglb.ExportGLB(built.Built, nil)
 	if err != nil {
 		return err
 	}

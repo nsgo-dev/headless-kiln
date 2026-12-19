@@ -14,8 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mnrmModWriteTestCubeGLB(t *testing.T, path string, inverted bool) {
@@ -82,7 +81,7 @@ func mnrmModWriteTestCubeGLB(t *testing.T, path string, inverted bool) {
 		Materials: 1,
 	}
 
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export test glb: %v", err)
 	}

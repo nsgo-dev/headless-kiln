@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 // gasstationCommand generates procedural roadside gas-station, auto-garage, and highway pit-stop props:
@@ -24,23 +30,23 @@ var GasstationCommand = &clikit.Command{
 
 type gstaResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +62,16 @@ func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&gasType, "type", scene.DefaultGasstationType,
-		fmt.Sprintf("gasstation `preset`: %s", strings.Join(scene.GasstationTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultGasstationStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scene.GasstationStyles(), ", ")))
+	fs.StringVar(&gasType, "type", scenevfx.DefaultGasstationType,
+		fmt.Sprintf("gasstation `preset`: %s", strings.Join(scenevfx.GasstationTypes(), ", ")))
+	fs.StringVar(&style, "style", scenevfx.DefaultGasstationStyle,
+		fmt.Sprintf("visual `style`: %s", strings.Join(scenevfx.GasstationStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with highway forecourt lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultGasstationSeed,
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultGasstationSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,7 +112,7 @@ func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.GasstationOptions{
+		opts := scenevfx.GasstationOptions{
 			Type:   gasType,
 			Style:  style,
 			Width:  width,
@@ -115,11 +121,11 @@ func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, stats, err := scene.BuildGasstation(opts)
+		built, stats, err := scenevfx.BuildGasstation(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +144,7 @@ func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildGasstationSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenevfx.BuildGasstationSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

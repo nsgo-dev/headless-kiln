@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // waterCommand generates a Gerstner wave water mesh with analytical normals, tangents and
@@ -24,16 +25,16 @@ var waterCommand = &command{
 
 type waterResult struct {
 	result
-	File        string                `json:"file,omitempty"`
-	Bytes       int                   `json:"bytes,omitempty"`
-	Meshes      int                   `json:"meshes,omitempty"`
-	Materials   int                   `json:"materials,omitempty"`
-	NormalOut   string                `json:"normalOut,omitempty"`
-	CausticsOut string                `json:"causticsOut,omitempty"`
-	FlowmapOut  string                `json:"flowmapOut,omitempty"`
-	TexSize     int                   `json:"texSize,omitempty"`
-	FlowMode    string                `json:"flowMode,omitempty"`
-	Stats       *scene.WaterMeshStats `json:"stats,omitempty"`
+	File        string                          `json:"file,omitempty"`
+	Bytes       int                             `json:"bytes,omitempty"`
+	Meshes      int                             `json:"meshes,omitempty"`
+	Materials   int                             `json:"materials,omitempty"`
+	NormalOut   string                          `json:"normalOut,omitempty"`
+	CausticsOut string                          `json:"causticsOut,omitempty"`
+	FlowmapOut  string                          `json:"flowmapOut,omitempty"`
+	TexSize     int                             `json:"texSize,omitempty"`
+	FlowMode    string                          `json:"flowMode,omitempty"`
+	Stats       *sceneterraingen.WaterMeshStats `json:"stats,omitempty"`
 }
 
 func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
@@ -55,22 +56,22 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&preset, "preset", string(scene.DefaultWaterPreset),
-		fmt.Sprintf("wave spectrum `preset`: %s", strings.Join(scene.WaterPresets(), ", ")))
+	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultWaterPreset),
+		fmt.Sprintf("wave spectrum `preset`: %s", strings.Join(sceneterraingen.WaterPresets(), ", ")))
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wave directions, phases and maps")
 	fs.Float64Var(&simTime, "time", 0, "wave simulation time in `seconds`")
 	fs.Float64Var(&amplitude, "amplitude", 0, "wave vertical amplitude in `metres` (0 uses preset default)")
 	fs.Float64Var(&choppiness, "choppiness", 0, "horizontal Gerstner crest `choppiness` (0 uses preset default)")
-	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(scene.DefaultWaterSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
-	fs.StringVar(&resStr, "res", strconv.Itoa(scene.DefaultWaterRes), fmt.Sprintf("mesh grid vertex resolution `N` or `NxN` (%d-%d per axis)", scene.MinWaterRes, scene.MaxWaterRes))
-	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultWaterUVScale, "UV0 repeat `factor` across the water mesh (> 0)")
+	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultWaterSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
+	fs.StringVar(&resStr, "res", strconv.Itoa(sceneterraingen.DefaultWaterRes), fmt.Sprintf("mesh grid vertex resolution `N` or `NxN` (%d-%d per axis)", sceneterraingen.MinWaterRes, sceneterraingen.MaxWaterRes))
+	fs.Float64Var(&uvScale, "uv-scale", sceneterraingen.DefaultWaterUVScale, "UV0 repeat `factor` across the water mesh (> 0)")
 	fs.StringVar(&out, "o", "", "optional output `.glb` Gerstner water mesh file")
 	fs.StringVar(&normalOut, "normal-out", "", "optional output seamless tileable tangent-space wave normal `.png`")
 	fs.StringVar(&causticsOut, "caustics-out", "", "optional output seamless tileable Voronoi-ridge caustics `.png`")
 	fs.StringVar(&flowmapOut, "flowmap-out", "", "optional output 2D flow-map `.png` (R=flowX*0.5+0.5, G=flowY*0.5+0.5, B=speed)")
-	fs.IntVar(&texSize, "tex-size", scene.DefaultWaterTexSize, fmt.Sprintf("baked texture width and height in `pixels` (%d-%d)", scene.MinWaterTexSize, scene.MaxWaterTexSize))
-	fs.StringVar(&flowMode, "flow-mode", string(scene.DefaultFlowMode),
-		fmt.Sprintf("2D flow-map `mode`: %s", strings.Join(scene.FlowModes(), ", ")))
+	fs.IntVar(&texSize, "tex-size", sceneterraingen.DefaultWaterTexSize, fmt.Sprintf("baked texture width and height in `pixels` (%d-%d)", sceneterraingen.MinWaterTexSize, sceneterraingen.MaxWaterTexSize))
+	fs.StringVar(&flowMode, "flow-mode", string(sceneterraingen.DefaultFlowMode),
+		fmt.Sprintf("2D flow-map `mode`: %s", strings.Join(sceneterraingen.FlowModes(), ", ")))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -115,9 +116,9 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if out != "" {
-			meshRes, err := scene.BuildWaterMesh(scene.WaterMeshOptions{
+			meshRes, err := sceneterraingen.BuildWaterMesh(sceneterraingen.WaterMeshOptions{
 				Name:       strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
-				Preset:     scene.WaterPreset(preset),
+				Preset:     sceneterraingen.WaterPreset(preset),
 				Seed:       seed,
 				Time:       simTime,
 				Amplitude:  amplitude,
@@ -131,7 +132,7 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			glbBytes, report, err := scene.ExportGLB(meshRes.Scene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(meshRes.Scene.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -150,8 +151,8 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 
 		wantMaps := normalOut != "" || causticsOut != "" || flowmapOut != ""
 		if wantMaps {
-			mapsRes, err := scene.BakeWaterMaps(scene.WaterMapsOptions{
-				Preset:       scene.WaterPreset(preset),
+			mapsRes, err := sceneterraingen.BakeWaterMaps(sceneterraingen.WaterMapsOptions{
+				Preset:       sceneterraingen.WaterPreset(preset),
 				Seed:         seed,
 				Time:         simTime,
 				Amplitude:    amplitude,
@@ -159,7 +160,7 @@ func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
 				SizeX:        sizeX,
 				SizeZ:        sizeZ,
 				TexSize:      texSize,
-				FlowMode:     scene.FlowMode(flowMode),
+				FlowMode:     sceneterraingen.FlowMode(flowMode),
 				WantNormal:   normalOut != "",
 				WantCaustics: causticsOut != "",
 				WantFlowmap:  flowmapOut != "",

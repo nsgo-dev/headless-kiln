@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // rockCommand generates Blender-style procedural game rocks, cliffs, crystals, asteroids,
@@ -25,23 +26,23 @@ var RockCommand = &clikit.Command{
 }
 
 type rockBatchEntry struct {
-	File      string          `json:"file"`
-	Bytes     int             `json:"bytes"`
-	Meshes    int             `json:"meshes"`
-	Materials int             `json:"materials"`
-	Stats     scene.RockStats `json:"stats"`
+	File      string              `json:"file"`
+	Bytes     int                 `json:"bytes"`
+	Meshes    int                 `json:"meshes"`
+	Materials int                 `json:"materials"`
+	Stats     sceneperf.RockStats `json:"stats"`
 }
 
 type rockResult struct {
 	clikit.Result
-	File      string           `json:"file,omitempty"`
-	OutDir    string           `json:"outDir,omitempty"`
-	Count     int              `json:"count,omitempty"`
-	Bytes     int              `json:"bytes,omitempty"`
-	Meshes    int              `json:"meshes,omitempty"`
-	Materials int              `json:"materials,omitempty"`
-	Stats     *scene.RockStats `json:"stats,omitempty"`
-	Files     []rockBatchEntry `json:"files,omitempty"`
+	File      string               `json:"file,omitempty"`
+	OutDir    string               `json:"outDir,omitempty"`
+	Count     int                  `json:"count,omitempty"`
+	Bytes     int                  `json:"bytes,omitempty"`
+	Meshes    int                  `json:"meshes,omitempty"`
+	Materials int                  `json:"materials,omitempty"`
+	Stats     *sceneperf.RockStats `json:"stats,omitempty"`
+	Files     []rockBatchEntry     `json:"files,omitempty"`
 }
 
 func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -62,13 +63,13 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&preset, "preset", scene.RockPresetBoulder,
-		fmt.Sprintf("rock `preset`: %s", strings.Join(scene.RockPresets(), ", ")))
-	fs.Int64Var(&seed, "seed", scene.DefaultRockSeed, "deterministic RNG `seed`")
-	fs.IntVar(&subdiv, "subdiv", scene.DefaultRockSubdiv,
-		fmt.Sprintf("geodesic icosphere subdivision level `N` (%d-%d)", scene.MinRockSubdiv, scene.MaxRockSubdiv))
+	fs.StringVar(&preset, "preset", sceneperf.RockPresetBoulder,
+		fmt.Sprintf("rock `preset`: %s", strings.Join(sceneperf.RockPresets(), ", ")))
+	fs.Int64Var(&seed, "seed", sceneperf.DefaultRockSeed, "deterministic RNG `seed`")
+	fs.IntVar(&subdiv, "subdiv", sceneperf.DefaultRockSubdiv,
+		fmt.Sprintf("geodesic icosphere subdivision level `N` (%d-%d)", sceneperf.MinRockSubdiv, sceneperf.MaxRockSubdiv))
 	fs.IntVar(&facets, "facets", 0,
-		fmt.Sprintf("Voronoi planar fracture facet count `N` (0-%d; omit for preset default)", scene.MaxRockFacets))
+		fmt.Sprintf("Voronoi planar fracture facet count `N` (0-%d; omit for preset default)", sceneperf.MaxRockFacets))
 	fs.Float64Var(&roughnessGeo, "roughness-geo", 0, "FBM/ridged geometric roughness `amplitude` (0-1.5; omit for preset default)")
 	fs.Float64Var(&strata, "strata", 0, "horizontal geological strata ledge `strength` (0-2.0; omit for preset default)")
 	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform `s` (omit for preset default)")
@@ -77,7 +78,7 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&color, "color", "", "material base sRGB `#rrggbb` color (empty uses preset default)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -out-dir is set)")
 	fs.IntVar(&count, "count", 1,
-		fmt.Sprintf("number of rock variations `N` to batch-generate into -out-dir (1-%d)", scene.MaxRockBatchCount))
+		fmt.Sprintf("number of rock variations `N` to batch-generate into -out-dir (1-%d)", sceneperf.MaxRockBatchCount))
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for batch rock variations (rock_000.glb, ...)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,14 +100,14 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return clikit.Usagef("-o must end in .glb, got %q", out)
 			}
 		}
-		if outDir != "" && (count < 1 || count > scene.MaxRockBatchCount) {
-			return clikit.Usagef("-count must be between 1 and %d, got %d", scene.MaxRockBatchCount, count)
+		if outDir != "" && (count < 1 || count > sceneperf.MaxRockBatchCount) {
+			return clikit.Usagef("-count must be between 1 and %d, got %d", sceneperf.MaxRockBatchCount, count)
 		}
 
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		baseSpec := scene.RockSpec{
+		baseSpec := sceneperf.RockSpec{
 			Preset:     preset,
 			Seed:       seed,
 			Subdiv:     subdiv,
@@ -139,11 +140,11 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		// Single-file generation mode.
 		if out != "" {
-			builtScene, stats, err := scene.BuildRock(baseSpec)
+			builtScene, stats, err := sceneperf.BuildRock(baseSpec)
 			if err != nil {
 				return clikit.Usagef("%v", err)
 			}
-			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -180,11 +181,11 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		for i := range count {
 			spec := baseSpec
 			spec.Seed = seed + int64(i)
-			builtScene, stats, err := scene.BuildRock(spec)
+			builtScene, stats, err := sceneperf.BuildRock(spec)
 			if err != nil {
 				return clikit.Usagef("%v", err)
 			}
-			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 			if err != nil {
 				return err
 			}

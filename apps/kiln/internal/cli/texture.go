@@ -20,7 +20,18 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepalette"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 var textureCommand = &command{
@@ -32,35 +43,35 @@ var textureCommand = &command{
 
 type textureResult struct {
 	result
-	Preset        string            `json:"preset,omitempty"`
-	Texture       string            `json:"texture,omitempty"`
-	Bake3D        string            `json:"bake3d,omitempty"`
-	SmartMaterial string            `json:"smartMaterial,omitempty"`
-	Margin        int               `json:"margin,omitempty"`
-	UVCoverage    float64           `json:"uvCoverage,omitempty"`
-	From          string            `json:"from,omitempty"`
-	SeamBefore    *float64          `json:"seamBefore,omitempty"`
-	SeamAfter     *float64          `json:"seamAfter,omitempty"`
-	TilePreview   string            `json:"tilePreview,omitempty"`
-	Strip         string            `json:"strip,omitempty"`
-	Strips        []scene.TrimStrip `json:"strips,omitempty"`
-	Input         string            `json:"input,omitempty"`
-	Size          int               `json:"size"`
-	Height        int               `json:"height"`
-	Seed          int64             `json:"seed"`
-	Scale         float64           `json:"scale"`
-	TileSize      float64           `json:"tileSize,omitempty"`
-	Triplanar     bool              `json:"triplanar,omitempty"`
-	File          string            `json:"file,omitempty"`
-	Bytes         int               `json:"bytes,omitempty"`
-	MaterialFile  string            `json:"materialFile,omitempty"`
-	MapFiles      map[string]string `json:"mapFiles,omitempty"`
-	MeanRoughness float64           `json:"meanRoughness"`
-	MeanMetallic  float64           `json:"meanMetallic"`
-	MeanAO        float64           `json:"meanAO"`
-	MeanWear      float64           `json:"meanWear,omitempty"`
-	MeanGrime     float64           `json:"meanGrime,omitempty"`
-	Preview       string            `json:"preview,omitempty"`
+	Preset        string                 `json:"preset,omitempty"`
+	Texture       string                 `json:"texture,omitempty"`
+	Bake3D        string                 `json:"bake3d,omitempty"`
+	SmartMaterial string                 `json:"smartMaterial,omitempty"`
+	Margin        int                    `json:"margin,omitempty"`
+	UVCoverage    float64                `json:"uvCoverage,omitempty"`
+	From          string                 `json:"from,omitempty"`
+	SeamBefore    *float64               `json:"seamBefore,omitempty"`
+	SeamAfter     *float64               `json:"seamAfter,omitempty"`
+	TilePreview   string                 `json:"tilePreview,omitempty"`
+	Strip         string                 `json:"strip,omitempty"`
+	Strips        []scenecore3.TrimStrip `json:"strips,omitempty"`
+	Input         string                 `json:"input,omitempty"`
+	Size          int                    `json:"size"`
+	Height        int                    `json:"height"`
+	Seed          int64                  `json:"seed"`
+	Scale         float64                `json:"scale"`
+	TileSize      float64                `json:"tileSize,omitempty"`
+	Triplanar     bool                   `json:"triplanar,omitempty"`
+	File          string                 `json:"file,omitempty"`
+	Bytes         int                    `json:"bytes,omitempty"`
+	MaterialFile  string                 `json:"materialFile,omitempty"`
+	MapFiles      map[string]string      `json:"mapFiles,omitempty"`
+	MeanRoughness float64                `json:"meanRoughness"`
+	MeanMetallic  float64                `json:"meanMetallic"`
+	MeanAO        float64                `json:"meanAO"`
+	MeanWear      float64                `json:"meanWear,omitempty"`
+	MeanGrime     float64                `json:"meanGrime,omitempty"`
+	Preview       string                 `json:"preview,omitempty"`
 }
 
 func decodeImageFile(path string) (image.Image, error) {
@@ -131,13 +142,13 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		applyTo          string
 		asJSON           bool
 	)
-	presetsHelp := strings.Join(scene.ProcTexPresets(), ", ")
-	smartHelp := strings.Join(scene.SmartMaterialPresets(), ", ")
-	fs.StringVar(&presetStr, "preset", string(scene.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
+	presetsHelp := strings.Join(sceneproctex.ProcTexPresets(), ", ")
+	smartHelp := strings.Join(sceneterraingen.SmartMaterialPresets(), ", ")
+	fs.StringVar(&presetStr, "preset", string(sceneproctex.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
 	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb `file` when a model input is given")
 	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
 	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096 (a *.texture.yaml's size when not given)")
-	fs.Float64Var(&tileSize, "tile-size", scene.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
+	fs.Float64Var(&tileSize, "tile-size", scenelod.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
 	fs.BoolVar(&triplanar, "triplanar", false, "write uv: {triplanar: true, scale} into the *.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs")
 	fs.Int64Var(&seed, "seed", 0, "deterministic random `seed`")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0)")
@@ -221,12 +232,12 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else if set["seam-blend"] {
 			return usagef("-seam-blend needs -from")
 		}
-		var preset scene.ProcTexPreset
+		var preset sceneproctex.ProcTexPreset
 		if fromPath != "" {
 			presetStr = ""
 		} else if stackPath == "" {
 			var err error
-			if preset, err = scene.ParseProcTexPreset(presetStr); err != nil {
+			if preset, err = sceneproctex.ParseProcTexPreset(presetStr); err != nil {
 				return usagef("%v", err)
 			}
 		} else {
@@ -236,7 +247,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		}
-		texW, texH, serr := scene.ParseTextureSize(sizeStr)
+		texW, texH, serr := sceneproctex.ParseTextureSize(sizeStr)
 		if serr != nil {
 			return usagef("-%v", serr)
 		}
@@ -266,7 +277,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			tileSize = 0
 		}
 
-		opts := scene.ProcTexOptions{
+		opts := sceneassembly.ProcTexOptions{
 			Preset: preset,
 			Size:   texW,
 			Height: texH,
@@ -289,7 +300,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if rerr != nil {
 				return rerr
 			}
-			st, ds := scene.ParseTexture(stackPath, raw)
+			st, ds := sceneassembly.ParseTexture(stackPath, raw)
 			if len(ds) > 0 {
 				doc.Diagnostics = ds
 				return a.finish(asJSON, &doc, &doc.result)
@@ -333,21 +344,21 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if colorHex != "" {
-			c, cerr := scene.ParseHexColorRGB(colorHex)
+			c, cerr := sceneproctex.ParseHexColorRGB(colorHex)
 			if cerr != nil {
 				return usagef("-color: %v", cerr)
 			}
 			opts.BaseColor = &c
 		}
 		if wearHex != "" {
-			c, cerr := scene.ParseHexColorRGB(wearHex)
+			c, cerr := sceneproctex.ParseHexColorRGB(wearHex)
 			if cerr != nil {
 				return usagef("-wear-color: %v", cerr)
 			}
 			opts.SecondaryColor = &c
 		}
 		if grimeHex != "" {
-			c, cerr := scene.ParseHexColorRGB(grimeHex)
+			c, cerr := sceneproctex.ParseHexColorRGB(grimeHex)
 			if cerr != nil {
 				return usagef("-grime-color: %v", cerr)
 			}
@@ -424,13 +435,13 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.BaseColorMap = img
 		}
 
-		var res *scene.ProcTexResult
+		var res *sceneproctex.ProcTexResult
 		if fromPath != "" {
 			src, ierr := decodeImageFile(fromPath)
 			if ierr != nil {
 				return ierr
 			}
-			io := scene.DefaultImagePBROptions()
+			io := sceneterraingen.DefaultImagePBROptions()
 			if set["size"] {
 				io.Width, io.Height = texW, texH
 			}
@@ -444,7 +455,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if opts.BumpStrength != nil {
 				io.Bump = *opts.BumpStrength
 			}
-			ir, ferr := scene.ImageToPBR(context.Background(), src, io)
+			ir, ferr := sceneterraingen.ImageToPBR(context.Background(), src, io)
 			if ferr != nil {
 				return usagef("-from %s: %v", fromPath, ferr)
 			}
@@ -453,7 +464,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			label = strings.TrimSuffix(filepath.Base(fromPath), filepath.Ext(fromPath))
 		} else {
 			var err error
-			if res, err = scene.SynthesizeProcTex(opts); err != nil {
+			if res, err = sceneterraingen.SynthesizeProcTex(opts); err != nil {
 				return err
 			}
 		}
@@ -469,7 +480,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		if inPath != "" || triplanar {
 			doc.TileSize, doc.Triplanar = tileSize, triplanar
 		}
-		tile := scene.TileRepeat(tileSize, res.Width, res.Height)
+		tile := scenelod.TileRepeat(tileSize, res.Width, res.Height)
 		doc.MeanRoughness, doc.MeanMetallic, doc.MeanAO = res.MeanRoughness, res.MeanMetallic, res.MeanAO
 		doc.MeanWear, doc.MeanGrime = res.MeanWear, res.MeanGrime
 
@@ -500,7 +511,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if triplanar {
 				uv = &[2]float64{1 / tile[0], 1 / tile[1]}
 			}
-			matYAML := scene.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true, uv)
+			matYAML := sceneproctex.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true, uv)
 			if err := mediaexr.WriteFile(matPath, []byte(matYAML)); err != nil {
 				return err
 			}
@@ -526,10 +537,10 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.ToLower(filepath.Ext(out)) != ".glb" {
 				return usagef("-o %q must end with .glb when a model input is given", out)
 			}
-			if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, res, name, scene.TileOptions{TileSize: tileSize, Strip: strip, Repeat: !hasBakedMasks}); err != nil {
+			if err := scenemeshops.ApplyTiledProcTex(context.Background(), sc.Built, res, name, scenelod.TileOptions{TileSize: tileSize, Strip: strip, Repeat: !hasBakedMasks}); err != nil {
 				return err
 			}
-			outBytes, eerr := scene.EncodeGLBFull(sc.Built, nil)
+			outBytes, eerr := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 			if eerr != nil {
 				return eerr
 			}
@@ -549,15 +560,15 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if preview != "" {
 				syncBuiltMeshIDs(sc.Built)
 				syncBuiltMaterialIDs(sc.Built)
-				restoreLight := scene.ApplyStudioLighting(sc.Built)
+				restoreLight := scenecore8.ApplyStudioLighting(sc.Built)
 				defer restoreLight()
-				if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
+				if wb, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
 					sess, serr := renderanime.NewSession(sc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
 					if serr != nil {
 						return fmt.Errorf("preview session: %w", serr)
 					}
 					defer sess.Close()
-					cam := scene.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
+					cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
 					img, _, rerr := sess.Frame(cam)
 					if rerr != nil {
 						return fmt.Errorf("preview render: %w", rerr)
@@ -667,9 +678,9 @@ func syncBuiltMaterialIDs(b *scenemodel.Built) {
 }
 
 // renderProcTexPreview renders a deterministic studio shader-ball preview of res on shape to outPath.
-func renderProcTexPreview(res *scene.ProcTexResult, name, shape string, w, h int, outPath string) (string, error) {
+func renderProcTexPreview(res *sceneproctex.ProcTexResult, name, shape string, w, h int, outPath string) (string, error) {
 	stageYAML := buildMaterialStageYAML(shape, "")
-	sc, ds, err := scene.LoadBytes("_kiln_proctex_preview.scene.yaml", []byte(stageYAML), scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.LoadBytes("_kiln_proctex_preview.scene.yaml", []byte(stageYAML), scenecore2.LoadOptions{})
 	if err != nil && sc == nil {
 		return "", err
 	}
@@ -678,7 +689,7 @@ func renderProcTexPreview(res *scene.ProcTexResult, name, shape string, w, h int
 	}
 	// Apply procedural PBR textures only to the specimen drawable (leave the plinth neutral).
 	applyProcTexToSpecimen(sc.Built, res, name)
-	defer scene.ApplyStudioLighting(sc.Built)()
+	defer scenecore8.ApplyStudioLighting(sc.Built)()
 	aspect := float32(w) / float32(h)
 	cam, ok := sc.Built.ActiveCamera(aspect)
 	if !ok {
@@ -699,7 +710,7 @@ func renderProcTexPreview(res *scene.ProcTexResult, name, shape string, w, h int
 	return renderanime.PixelHash(img), nil
 }
 
-func applyProcTexToSpecimen(b *scenemodel.Built, res *scene.ProcTexResult, name string) {
+func applyProcTexToSpecimen(b *scenemodel.Built, res *sceneproctex.ProcTexResult, name string) {
 	if b == nil || res == nil {
 		return
 	}
@@ -713,7 +724,7 @@ func applyProcTexToSpecimen(b *scenemodel.Built, res *scene.ProcTexResult, name 
 		return
 	}
 	sub := &scenemodel.Built{Drawables: specDrawables}
-	_ = scene.ApplyProcTexToBuilt(sub, res, name, true)
+	_ = sceneproctex.ApplyProcTexToBuilt(sub, res, name, true)
 }
 
 // paletteSrc is a YAML file whose written colours a palette holds.
@@ -728,20 +739,20 @@ func texturePaletteFindings(path string, srcs []paletteSrc, flags map[string]str
 	if err != nil {
 		return nil, usagef("palette: %v", err)
 	}
-	pal, err := scene.ParsePalette(path, raw)
+	pal, err := scenepalette.ParsePalette(path, raw)
 	if err != nil {
 		return nil, usagef("palette: %v", err)
 	}
 	var ds []diag.Diagnostic
 	for _, s := range srcs {
-		ds = append(ds, scene.LintPalette(s.path, s.raw, pal)...)
+		ds = append(ds, scenepalette.LintPalette(s.path, s.raw, pal)...)
 	}
 	for _, name := range []string{"color", "wear-color", "grime-color"} {
 		hex := flags[name]
 		if hex == "" {
 			continue
 		}
-		f, _ := scene.ParseHexColorRGB(hex)
+		f, _ := sceneproctex.ParseHexColorRGB(hex)
 		c := [3]uint8{uint8(math.Round(f[0] * 255)), uint8(math.Round(f[1] * 255)), uint8(math.Round(f[2] * 255))}
 		if q, ok := pal.Nearest(c); !ok {
 			ds = append(ds, diag.Diagnostic{Severity: diag.Error, Code: diag.CodePaletteColor, Stage: diag.StageLint, Field: "-" + name, Message: fmt.Sprintf("-%s %s is not in the palette %s", name, hex, path), Fix: fmt.Sprintf("use #%02x%02x%02x, the palette's nearest colour, or add the colour to the palette", q[0], q[1], q[2])})
@@ -795,7 +806,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 
 	bakeSize := 1024
 	if set["size"] {
-		w, h, err := scene.ParseTextureSize(cfg.sizeStr)
+		w, h, err := sceneproctex.ParseTextureSize(cfg.sizeStr)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -812,7 +823,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 		Scale:   cfg.scale,
 	}
 
-	var opts scene.Bake3DOptions
+	var opts sceneterraingen.Bake3DOptions
 	opts.Size = bakeSize
 	opts.Margin = cfg.margin
 	opts.MarginSet = set["margin"]
@@ -830,7 +841,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 		if set["preset"] {
 			return usagef("-smart-material and -preset are mutually exclusive")
 		}
-		sm, err := scene.ParseSmartMaterialPreset(cfg.smartMaterialStr)
+		sm, err := sceneterraingen.ParseSmartMaterialPreset(cfg.smartMaterialStr)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -845,7 +856,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 		if err != nil {
 			return err
 		}
-		st, ds := scene.ParseTexture(cfg.stackPath, raw)
+		st, ds := sceneassembly.ParseTexture(cfg.stackPath, raw)
 		if len(ds) > 0 {
 			doc.Diagnostics = ds
 			return a.finish(cfg.asJSON, &doc, &doc.result)
@@ -876,7 +887,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 			label = textureStem(cfg.stackPath)
 		}
 	} else {
-		preset, err := scene.ParseProcTexPreset(cfg.presetStr)
+		preset, err := sceneproctex.ParseProcTexPreset(cfg.presetStr)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -894,7 +905,7 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 		return a.finish(cfg.asJSON, &doc, &doc.result)
 	}
 
-	bres, err := scene.Bake3DAtlas(sc.Built, opts)
+	bres, err := sceneterraingen.Bake3DAtlas(sc.Built, opts)
 	if err != nil {
 		return err
 	}
@@ -938,17 +949,17 @@ func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error 
 	}
 
 	matPath := filepath.Join(outDir, "material.yaml")
-	matYAML := scene.FormatProcTexMaterialYAML(matName, "basecolor.png", "normal.png", "orm.png", emisFile, false, nil)
+	matYAML := sceneproctex.FormatProcTexMaterialYAML(matName, "basecolor.png", "normal.png", "orm.png", emisFile, false, nil)
 	if err := mediaexr.WriteFile(matPath, []byte(matYAML)); err != nil {
 		return err
 	}
 	doc.MaterialFile = matPath
 
 	if cfg.applyTo != "" {
-		if err := scene.ApplyProcTexToBuilt(sc.Built, bres.ProcTexResult, matName, false); err != nil {
+		if err := sceneproctex.ApplyProcTexToBuilt(sc.Built, bres.ProcTexResult, matName, false); err != nil {
 			return err
 		}
-		outBytes, err := scene.EncodeGLBFull(sc.Built, nil)
+		outBytes, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 		if err != nil {
 			return err
 		}

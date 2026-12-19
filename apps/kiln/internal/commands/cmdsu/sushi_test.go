@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestSushiCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestSushiCLISingleJSONAndScene(t *testing.T) {
 
 func TestSushiCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.SushiStyles()
-	for i, preset := range scene.SushiTypes() {
+	styles := scenetemple.SushiStyles()
+	for i, preset := range scenetemple.SushiTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

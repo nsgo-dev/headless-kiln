@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // tintTestGLB writes a three-slot panel: one part per material (Hull, Trim, Lamp), each a quad on its own UV island along the top half of the atlas.
@@ -39,13 +40,13 @@ func tintTestGLB(t *testing.T, path string) [3][3]uint8 {
 		}
 		m.Indices = []uint32{0, 1, 2, 0, 2, 3}
 		lin := math3d.Vec4{W: 1}
-		lin.X = float32(scene.SRGBToLinear(float64(colors[i][0]) / 255))
-		lin.Y = float32(scene.SRGBToLinear(float64(colors[i][1]) / 255))
-		lin.Z = float32(scene.SRGBToLinear(float64(colors[i][2]) / 255))
+		lin.X = float32(scenelighting.SRGBToLinear(float64(colors[i][0]) / 255))
+		lin.Y = float32(scenelighting.SRGBToLinear(float64(colors[i][1]) / 255))
+		lin.Z = float32(scenelighting.SRGBToLinear(float64(colors[i][2]) / 255))
 		d.Parts = append(d.Parts, scenemodel.Part{Mesh: m, MeshID: uint32(i), Material: scenemodel.Material{Name: name, BaseColor: lin, Roughness: 0.5}, MaterialID: uint32(i)})
 	}
 	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"panel": n}, Drawables: []*scenemodel.Drawable{d}, Meshes: 3, Materials: 3}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

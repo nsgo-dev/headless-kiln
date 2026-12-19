@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshstocksCommand = &clikit.Command{
@@ -1531,7 +1531,7 @@ func mstkWriteGLB(outPath string, opts mstkOptions) (mstkReport, error) {
 		return mstkReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mstkReport{}, fmt.Errorf("meshstocks: export glb: %w", err)
 	}

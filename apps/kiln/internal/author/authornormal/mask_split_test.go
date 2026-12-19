@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mskpTestBuildTerrainScene builds a synthetic 5-region mesh spanning y in [0, 10]:
@@ -284,7 +284,7 @@ func TestMaskSplitGLBRoundTripAndDeterminism(t *testing.T) {
 	out2 := filepath.Join(dir, "out2.glb")
 
 	srcBuilt := mskpTestBuildTerrainScene(false)
-	inBytes, _, err := scene.ExportGLB(srcBuilt, nil)
+	inBytes, _, err := sceneexportglb.ExportGLB(srcBuilt, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB input: %v", err)
 	}

@@ -13,7 +13,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // SceneOptions configures LoadScene, LoadSceneFS, and LoadSceneBytes.
@@ -49,13 +55,13 @@ type ModelOptions struct {
 
 // Scene holds a loaded and built 3D scene ready for animation and headless rendering.
 type Scene struct {
-	inner *scene.Scene
+	inner *sceneclothedit1.Scene
 }
 
 // LoadScene reads and builds a *.scene.yaml file from the local filesystem.
 // Relative assets (materials, models, lightmaps, instanced scenes) resolve against filepath.Dir(scenePath).
 func LoadScene(scenePath string, opts SceneOptions) (*Scene, []Diagnostic, error) {
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: opts.Camera})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{Camera: opts.Camera})
 	return finalizeScene(sc, ds, err, opts)
 }
 
@@ -87,7 +93,7 @@ func LoadSceneFS(fsys fs.FS, scenePath string, opts SceneOptions) (*Scene, []Dia
 // LoadSceneBytes parses, lints, and builds an in-memory *.scene.yaml document whose logical path is scenePath.
 // When fsys is non-nil, relative assets resolve from fsys; otherwise they resolve from os.DirFS(filepath.Dir(scenePath)).
 func LoadSceneBytes(scenePath string, data []byte, fsys fs.FS, opts SceneOptions) (*Scene, []Diagnostic, error) {
-	sc, ds, err := scene.LoadBytes(scenePath, data, scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(scenePath, data, scenecore2.LoadOptions{
 		Camera: opts.Camera,
 		FS:     fsys,
 	})
@@ -107,7 +113,7 @@ func LoadModel(modelPath string, opts ModelOptions) (*Scene, []Diagnostic, error
 
 // LoadModelFS loads a standalone .glb, .gltf, .obj, or .stl model from fsys into a ready-to-render Scene with auto-framing, grounding, and optional scale normalization.
 func LoadModelFS(fsys fs.FS, modelPath string, opts ModelOptions) (*Scene, []Diagnostic, error) {
-	sc, ds, err := scene.LoadModelFS(fsys, modelPath, scene.ImportOptions{
+	sc, ds, err := sceneclothedit1.LoadModelFS(fsys, modelPath, scenecore2.ImportOptions{
 		Center:        !opts.NoCenter,
 		Ground:        !opts.NoGround,
 		Floor:         opts.Floor,
@@ -118,7 +124,7 @@ func LoadModelFS(fsys fs.FS, modelPath string, opts ModelOptions) (*Scene, []Dia
 	})
 }
 
-func finalizeScene(sc *scene.Scene, ds []diag.Diagnostic, err error, opts SceneOptions) (*Scene, []Diagnostic, error) {
+func finalizeScene(sc *sceneclothedit1.Scene, ds []diag.Diagnostic, err error, opts SceneOptions) (*Scene, []Diagnostic, error) {
 	if err != nil || sc == nil || sc.Built == nil {
 		var wrapped *Scene
 		if sc != nil {
@@ -127,15 +133,15 @@ func finalizeScene(sc *scene.Scene, ds []diag.Diagnostic, err error, opts SceneO
 		return wrapped, fromInternalDiags(ds), err
 	}
 	if opts.StudioLighting {
-		scene.ApplyStudioLighting(sc.Built)
+		scenecore8.ApplyStudioLighting(sc.Built)
 	}
 	if len(opts.Isolate) > 0 || len(opts.Hide) > 0 {
-		if _, visErr := scene.ApplyVisibility(sc.Built, opts.Isolate, opts.Hide); visErr != nil {
+		if _, visErr := scenecore6.ApplyVisibility(sc.Built, opts.Isolate, opts.Hide); visErr != nil {
 			return nil, fromInternalDiags(ds), visErr
 		}
 	}
 	if opts.BakeProbes {
-		probeDs := scene.BakeProbes(sc, scene.ProbeBakeOptions{CacheDir: opts.ProbeCacheDir})
+		probeDs := scenelighting.BakeProbes(sc, scenelighting.ProbeBakeOptions{CacheDir: opts.ProbeCacheDir})
 		if len(probeDs) > 0 {
 			ds = append(ds, probeDs...)
 			diag.Sort(ds)
@@ -182,7 +188,7 @@ func (s *Scene) CameraIDs() []string {
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return nil
 	}
-	return scene.CameraIDs(s.inner.Built)
+	return scenecore4.CameraIDs(s.inner.Built)
 }
 
 // Bounds computes the world-space AABB of objectID (including descendant drawables and current skinned pose), or of all visible drawables when objectID is "".
@@ -190,7 +196,7 @@ func (s *Scene) Bounds(objectID string) (AABB, bool, error) {
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return AABB{}, false, ErrNotBuilt
 	}
-	return scene.TargetBounds(s.inner.Built, objectID)
+	return scenecore8.TargetBounds(s.inner.Built, objectID)
 }
 
 // ActiveCamera returns the scene's active camera configured for the given viewport aspect ratio (width/height).
@@ -210,7 +216,7 @@ func (s *Scene) SetActiveCamera(objectID string) (restore func(), ok bool) {
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return func() {}, false
 	}
-	return scene.SetActiveCamera(s.inner.Built, objectID)
+	return scenecore5.SetActiveCamera(s.inner.Built, objectID)
 }
 
 // ApplyStudioLighting temporarily replaces scene lights with Kiln's 3-point studio lookdev rig and returns a restore closure.
@@ -218,7 +224,7 @@ func (s *Scene) ApplyStudioLighting() (restore func()) {
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return func() {}
 	}
-	return scene.ApplyStudioLighting(s.inner.Built)
+	return scenecore8.ApplyStudioLighting(s.inner.Built)
 }
 
 // ApplyVisibility temporarily applies isolate/hide object visibility filters and returns a restore closure.
@@ -226,5 +232,5 @@ func (s *Scene) ApplyVisibility(isolateIDs, hideIDs []string) (restore func(), e
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return func() {}, ErrNotBuilt
 	}
-	return scene.ApplyVisibility(s.inner.Built, isolateIDs, hideIDs)
+	return scenecore6.ApplyVisibility(s.inner.Built, isolateIDs, hideIDs)
 }

@@ -17,7 +17,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // cardfitTexture is 64x32: a diamond on its left half and a disc on its right, with soft edges.
@@ -90,7 +92,7 @@ func cardfitWriteGLB(t *testing.T, path string) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export test glb: %v", err)
 	}
@@ -116,7 +118,7 @@ func TestCardfitGLBRecutsCards(t *testing.T) {
 		t.Fatalf("report %+v", r)
 	}
 
-	sc, _, err := scene.LoadModelFS(os.DirFS(dir), "fit.glb", scene.ImportOptions{})
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "fit.glb", scenecore2.ImportOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

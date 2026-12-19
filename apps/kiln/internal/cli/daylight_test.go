@@ -8,8 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func TestDaylightListTextAndJSON(t *testing.T) {
@@ -77,7 +76,7 @@ func TestDaylightCurveOutputAndDeterminism(t *testing.T) {
 		t.Fatalf("daynight.json output is not deterministic")
 	}
 
-	var parsed scene.DaylightCycle
+	var parsed scenelighting.DaylightCycle
 	if err := json.Unmarshal(raw1, &parsed); err != nil {
 		t.Fatalf("unmarshal daynight.json: %v", err)
 	}
@@ -108,7 +107,7 @@ func TestDaylightSceneStampAndMultiHourSnapshots(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
 		t.Fatalf("unmarshal daylight scene json: %v\n%s", err, stdout)
 	}
-	if !res.OK || res.SceneReport == nil || res.SceneReport.Phase != scene.PhaseGoldenHour {
+	if !res.OK || res.SceneReport == nil || res.SceneReport.Phase != scenelighting.PhaseGoldenHour {
 		t.Fatalf("expected golden-hour scene report, got %+v", res.SceneReport)
 	}
 

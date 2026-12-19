@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -1414,7 +1414,7 @@ func mwldWriteGLB(outPath string, opts mwldOptions) (mwldReport, error) {
 	if err != nil {
 		return mwldReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mwldReport{}, fmt.Errorf("meshwelder: export glb: %w", err)
 	}

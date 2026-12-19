@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // UGC platforms and the kinds of asset kiln ugc checks for them.
@@ -422,12 +423,12 @@ func ugcLoadBuilt(glb []byte) (*scenemodel.Built, error) {
 
 // ugcEncodeBuilt writes b back to a binary glTF with its clips.
 func ugcEncodeBuilt(b *scenemodel.Built) ([]byte, error) {
-	clips, _ := scene.ModelClips(b, 30)
+	clips, _ := scenefbx.ModelClips(b, 30)
 	anims := make([]scenemodel.GLBAnimation, 0, len(clips))
 	for _, c := range clips {
 		anims = append(anims, c.Animation)
 	}
-	return scene.EncodeGLBFull(b, anims)
+	return sceneexportglb.EncodeGLBFull(b, anims)
 }
 
 // ugcGLB is a binary glTF opened for JSON edits that may append to its BIN chunk.

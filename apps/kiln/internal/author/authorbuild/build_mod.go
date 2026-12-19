@@ -14,7 +14,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // Build modifier defaults follow Blender's Build modifier where it has one; the start frame is 0 because Kiln clips start at time 0.
@@ -209,7 +213,7 @@ func BuildModGLB(b *scenemodel.Built, opts BuildModOptions) ([]byte, BuildModRep
 		return nil, BuildModReport{}, errors.New("buildmod: nil built scene")
 	}
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(b, 30)
+	clips, _ := scenefbx.ModelClips(b, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -217,7 +221,7 @@ func BuildModGLB(b *scenemodel.Built, opts BuildModOptions) ([]byte, BuildModRep
 	if err != nil {
 		return nil, BuildModReport{}, err
 	}
-	glb, _, err := scene.ExportGLB(b, modelAnims)
+	glb, _, err := sceneexportglb.ExportGLB(b, modelAnims)
 	if err != nil {
 		return nil, BuildModReport{}, fmt.Errorf("buildmod: export glb: %w", err)
 	}
@@ -230,7 +234,7 @@ func BuildModGLB(b *scenemodel.Built, opts BuildModOptions) ([]byte, BuildModRep
 		for i, t := range res.schedule.Times {
 			times[i] = float32(t)
 		}
-		glb, _, err = scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{{Name: res.report.Clip, Times: times, Channels: channels}})
+		glb, _, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{{Name: res.report.Clip, Times: times, Channels: channels}})
 		if err != nil {
 			return nil, BuildModReport{}, fmt.Errorf("buildmod: append clip: %w", err)
 		}
@@ -682,7 +686,7 @@ func buildModDelta(pr *buildModPrim, grow string, v int, pieceCenter, drop [3]fl
 }
 
 // buildModWeightChannels keys the weights of every exported mesh node that carries build targets, read back from mesh.extras.targetNames so the channels follow the exporter's node layout.
-func buildModWeightChannels(glb []byte, s *buildModSchedule) ([]scene.GLBNodeChannel, error) {
+func buildModWeightChannels(glb []byte, s *buildModSchedule) ([]scenecore2.GLBNodeChannel, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		return nil, errors.New("exported GLB has no JSON chunk")
 	}
@@ -703,7 +707,7 @@ func buildModWeightChannels(glb []byte, s *buildModSchedule) ([]scene.GLBNodeCha
 	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
 		return nil, err
 	}
-	var channels []scene.GLBNodeChannel
+	var channels []scenecore2.GLBNodeChannel
 	for ni, n := range doc.Nodes {
 		if n.Mesh == nil || *n.Mesh < 0 || *n.Mesh >= len(doc.Meshes) {
 			continue
@@ -730,7 +734,7 @@ func buildModWeightChannels(glb []byte, s *buildModSchedule) ([]scene.GLBNodeCha
 				}
 			}
 		}
-		channels = append(channels, scene.GLBNodeChannel{Node: ni, Path: "weights", Values: values, Interpolation: "LINEAR"})
+		channels = append(channels, scenecore2.GLBNodeChannel{Node: ni, Path: "weights", Values: values, Interpolation: "LINEAR"})
 	}
 	if len(channels) == 0 {
 		return nil, errors.New("exported GLB has no mesh node with build targets")

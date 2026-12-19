@@ -24,7 +24,18 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelodgen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 var budgetfitCommand = &command{
@@ -144,7 +155,7 @@ func defineBudgetFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxPasses  int
 		asJSON     bool
 	)
-	fs.StringVar(&profileStr, "profile", "", "comma-separated platform `profiles` to fit: "+scene.PlatformProfileNames()+", or a profile the -budget file defines")
+	fs.StringVar(&profileStr, "profile", "", "comma-separated platform `profiles` to fit: "+scenepreflight.PlatformProfileNames()+", or a profile the -budget file defines")
 	fs.StringVar(&budgetFile, "budget", "", "YAML `file` mapping profile names to limits (maxTriangles, maxDrawCalls, maxMaterials, maxBones, maxInfluences, maxTextureDim, maxFileMB, maxVramMB) that override a platform profile's, or define a new profile whose other limits are unchecked")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for <stem>.<profile>.glb and its <stem>.<profile>.json report")
 	fs.IntVar(&maxPasses, "max-passes", 4, "most `passes` through the reduction steps per profile")
@@ -264,7 +275,7 @@ func budgetFitLimits(name string, overrides map[string]budgetfitLimitsDoc) (auth
 	if p, err := authorglb.ParseGLBBudgetProfile(name); err == nil {
 		l = authorglb.GLBBudgetLimitsForProfile(p)
 	} else if !inFile {
-		return l, fmt.Errorf("unknown profile %q (want %s, or a profile the -budget file defines)", name, scene.PlatformProfileNames())
+		return l, fmt.Errorf("unknown profile %q (want %s, or a profile the -budget file defines)", name, scenepreflight.PlatformProfileNames())
 	}
 	ints := []struct {
 		v   *int
@@ -437,7 +448,7 @@ func (f *budgetFitter) load() (*scenemodel.Built, error) {
 // budgetFitAnims returns the clips of b, with their events, for an export.
 func budgetFitAnims(b *scenemodel.Built) []scenemodel.GLBAnimation {
 	var anims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(b, 30)
+	clips, _ := scenefbx.ModelClips(b, 30)
 	for _, mc := range clips {
 		anims = append(anims, mc.Animation)
 	}
@@ -445,7 +456,7 @@ func budgetFitAnims(b *scenemodel.Built) []scenemodel.GLBAnimation {
 }
 
 func budgetFitExport(b *scenemodel.Built) ([]byte, error) {
-	out, _, err := scene.ExportGLB(b, budgetFitAnims(b))
+	out, _, err := sceneexportglb.ExportGLB(b, budgetFitAnims(b))
 	return out, err
 }
 
@@ -459,7 +470,7 @@ func (f *budgetFitter) merge(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepMerge, err)
 	}
-	mr, err := scene.MergeMaterials(b, scene.MaterialMergeOptions{Tolerance: scene.DefaultMaterialMergeTolerance, JoinParts: true})
+	mr, err := scenelod.MergeMaterials(b, scenelod.MaterialMergeOptions{Tolerance: scenelod.DefaultMaterialMergeTolerance, JoinParts: true})
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepMerge, err)
 	}
@@ -481,7 +492,7 @@ func (f *budgetFitter) atlas(pass int) error {
 	if len(why) == 0 {
 		return nil
 	}
-	size := scene.DefaultMaterialAtlasSize
+	size := scenelod.DefaultMaterialAtlasSize
 	if f.limits.MaxTexDim > 0 && f.limits.MaxTexDim < size {
 		size = max(f.limits.MaxTexDim, 16)
 	}
@@ -489,7 +500,7 @@ func (f *budgetFitter) atlas(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepAtlas, err)
 	}
-	res, err := scene.BuildMaterialAtlas(b, scene.MaterialAtlasOptions{Size: size, Margin: min(scene.DefaultMaterialAtlasMargin, size/8), JoinParts: true, KeepSkins: true, Mode: scene.MaterialAtlasRemap})
+	res, err := sceneperf.BuildMaterialAtlas(b, scenelod.MaterialAtlasOptions{Size: size, Margin: min(scenelod.DefaultMaterialAtlasMargin, size/8), JoinParts: true, KeepSkins: true, Mode: scenelod.MaterialAtlasRemap})
 	if err != nil {
 		f.mark(bfStepAtlas, why)
 		for _, m := range why {
@@ -562,7 +573,7 @@ func (f *budgetFitter) textures(pass int) error {
 		f.mark(bfStepTextures, why)
 		return nil
 	}
-	out, _, _, _, err := scene.CompactGLBTextures(f.data, scene.TextureCompactOptions{MaxSize: size, Format: scene.TextureFormatKeep})
+	out, _, _, _, err := scenecore7.CompactGLBTextures(f.data, scenecore4.TextureCompactOptions{MaxSize: size, Format: scenecore2.TextureFormatKeep})
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepTextures, err)
 	}
@@ -644,10 +655,10 @@ func (f *budgetFitter) bones(pass int) error {
 		f.mark(bfStepBones, why)
 		return nil
 	}
-	base := scene.CaptureLODParts(b)
-	chain := &scene.LODGenChain{Levels: []scene.LODGenLevel{{Parts: base}, {Parts: scene.CaptureLODParts(b)}}, Reports: make([]scene.LODGenLevelReport, 2)}
-	scene.ApplyBoneLOD(b, chain, scene.BoneLODOptions{Drop: func(level int, name string) bool { return level > 0 && drop[name] }})
-	out, err := scene.ExportLODLevelGLB(b, chain.Levels[1], budgetFitAnims(b))
+	base := scenelod.CaptureLODParts(b)
+	chain := &scenelod.LODGenChain{Levels: []scenelod.LODGenLevel{{Parts: base}, {Parts: scenelod.CaptureLODParts(b)}}, Reports: make([]scenelod.LODGenLevelReport, 2)}
+	scenelod.ApplyBoneLOD(b, chain, scenelod.BoneLODOptions{Drop: func(level int, name string) bool { return level > 0 && drop[name] }})
+	out, err := scenelodgen.ExportLODLevelGLB(b, chain.Levels[1], budgetFitAnims(b))
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepBones, err)
 	}
@@ -725,7 +736,7 @@ func (f *budgetFitter) morphs(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepMorphs, err)
 	}
-	pr, err := scene.PruneMorphShapes(b, scene.PruneShapeOptions{UseThreshold: true, Threshold: bfMorphThreshold})
+	pr, err := sceneface.PruneMorphShapes(b, sceneface.PruneShapeOptions{UseThreshold: true, Threshold: bfMorphThreshold})
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepMorphs, err)
 	}
@@ -784,7 +795,7 @@ func (f *budgetFitter) decimate(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepDecimate, err)
 	}
-	mr, err := scene.ApplyMeshModifiersCtx(context.Background(), b, scene.MeshProcessOptions{DecimateRatio: float32(ratio)})
+	mr, err := scenemeshops.ApplyMeshModifiersCtx(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio)})
 	if err != nil {
 		f.mark(bfStepDecimate, why)
 		for _, m := range why {

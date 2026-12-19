@@ -2,14 +2,14 @@ package cli
 
 import (
 	"encoding/binary"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // stlBounds reads a binary STL and returns the min and max of its vertices.
@@ -136,7 +136,7 @@ func TestOBJWritesMaterialLibrary(t *testing.T) {
 		}
 	}
 
-	orig, ds, err := scene.Load(src, scene.LoadOptions{})
+	orig, ds, err := sceneclothedit1.Load(src, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load %s: %v %v", src, err, ds)
 	}
@@ -144,11 +144,11 @@ func TestOBJWritesMaterialLibrary(t *testing.T) {
 	if code, stdout, stderr := runCapture(t, "import", obj, "-o", back, "-floor=false"); code != ExitOK {
 		t.Fatalf("kiln import .obj: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	re, ds, err := scene.Load(back, scene.LoadOptions{})
+	re, ds, err := sceneclothedit1.Load(back, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load %s: %v %v", back, err, ds)
 	}
-	colours := func(sc *scene.Scene, skip string) [][4]float32 {
+	colours := func(sc *sceneclothedit1.Scene, skip string) [][4]float32 {
 		var out [][4]float32
 		for _, d := range sc.Built.Drawables {
 			if d.Object == skip {

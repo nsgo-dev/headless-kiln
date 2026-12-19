@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 var clothSeparateCommand = &command{
@@ -27,9 +28,9 @@ var clothSeparateCommand = &command{
 
 type clothSeparation struct {
 	result
-	Object      string    `json:"object"`
-	Output      string    `json:"output"`
-	Translation scene.Vec `json:"translation"`
+	Object      string         `json:"object"`
+	Output      string         `json:"output"`
+	Translation scenecore2.Vec `json:"translation"`
 }
 
 func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
@@ -67,7 +68,7 @@ func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
 				dir = dir.Neg()
 			}
 		}
-		sc, ds, err := scene.Load(args[0], scene.LoadOptions{})
+		sc, ds, err := sceneclothedit1.Load(args[0], scenecore2.LoadOptions{})
 		if err != nil {
 			return err
 		}
@@ -86,7 +87,7 @@ func defineClothSeparate(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 		}
-		verified, ds, err := scene.LoadBytes(*out, data, scene.LoadOptions{})
+		verified, ds, err := sceneclothedit1.LoadBytes(*out, data, scenecore2.LoadOptions{})
 		if err != nil {
 			return err
 		}
@@ -213,7 +214,7 @@ func sheetTravel(obstacles [][]sheetSlab, dir cadcore.Vec3) float64 {
 	return d
 }
 
-func separateSheets(sc *scene.Scene, id string, dir cadcore.Vec3, gap float64) (cadcore.Vec3, error) {
+func separateSheets(sc *sceneclothedit1.Scene, id string, dir cadcore.Vec3, gap float64) (cadcore.Vec3, error) {
 	c := sc.Built.Cloths[id]
 	if c == nil {
 		return cadcore.Vec3{}, fmt.Errorf("no cloth3d object %q", id)

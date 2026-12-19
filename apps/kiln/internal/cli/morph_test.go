@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeMorphTestHeadGLB(t *testing.T, path string, withExistingTarget bool) {
@@ -83,7 +83,7 @@ func writeMorphTestHeadGLB(t *testing.T, path string, withExistingTarget bool) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 func TestAssembleGarmentConformTransferSkinAndExclude(t *testing.T) {
@@ -267,7 +267,7 @@ parts:
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, ds := scene.ParseAssembly("bad.assembly.yaml", []byte(tc.yaml)); len(ds) == 0 {
+			if _, ds := sceneassembly.ParseAssembly("bad.assembly.yaml", []byte(tc.yaml)); len(ds) == 0 {
 				t.Fatalf("expected validation error for %s, got none", tc.name)
 			}
 		})

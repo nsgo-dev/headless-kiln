@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -23,9 +23,9 @@ var engvWant = []engvEvent{{"footstep_l", 0.25}, {"cast", 0.5}, {"footstep_r", 0
 
 func engvGLB(t *testing.T) *gltf.Document {
 	t.Helper()
-	var events []scene.GLBClipEvent
+	var events []scenecore2.GLBClipEvent
 	for _, e := range engvWant {
-		events = append(events, scene.GLBClipEvent{Time: float32(e.time), Name: e.name})
+		events = append(events, scenecore2.GLBClipEvent{Time: float32(e.time), Name: e.name})
 	}
 	glb, err := SetClipEventsGLB(ablnMakeTwoClipGLB(t), 0, events)
 	if err != nil {

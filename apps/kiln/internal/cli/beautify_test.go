@@ -10,8 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // beautifyTestFan is a 16-gon inscribed in a 2:1 ellipse in XZ fan-triangulated from its first rim vertex; lift sets each rim vertex's height from its angle.
@@ -119,7 +118,7 @@ func TestBeautifyCLICurvedBeyondAngleUnchanged(t *testing.T) {
 	if err != nil || sc == nil {
 		t.Fatal(err)
 	}
-	want, _, err := scene.ExportGLB(sc.Built, nil)
+	want, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

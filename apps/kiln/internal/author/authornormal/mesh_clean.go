@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -113,7 +113,7 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			morphs := d.MorphTargets(pi)
-			att := &scene.VertexFetchAttachments{
+			att := &scenemesh.VertexFetchAttachments{
 				VertexColors: p.VertexColors,
 				Skin:         p.Skin,
 				MorphTargets: morphs,
@@ -133,7 +133,7 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				lodAtt := &scene.VertexFetchAttachments{
+				lodAtt := &scenemesh.VertexFetchAttachments{
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
@@ -242,7 +242,7 @@ func mcleanCountUnusedDocMaterials(b *scenemodel.Built) int {
 	return unused
 }
 
-func mcleanPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts MeshCleanOptions, rep *MeshCleanReport) {
+func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions, rep *MeshCleanReport) {
 	if len(m.Positions) == 0 {
 		m.Indices = nil
 		return
@@ -286,7 +286,7 @@ func mcleanPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts MeshCl
 
 // mcleanWeldVertices spatially hashes vertices within opts.Weld distance and merges duplicates
 // while respecting UV, normal-angle, color, skinning and morph thresholds unless opts.IgnoreSeams is set.
-func mcleanWeldVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts MeshCleanOptions) int {
+func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions) int {
 	n := len(m.Positions)
 	if n == 0 {
 		return 0
@@ -451,7 +451,7 @@ func mcleanRemoveDegenerateAndDuplicateTriangles(m *render3d.Mesh, minArea float
 }
 
 // mcleanRemoveLooseVertices compacts vertex buffers and remaps indices so zero unreferenced vertices remain.
-func mcleanRemoveLooseVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments) int {
+func mcleanRemoveLooseVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) int {
 	n := len(m.Positions)
 	if n == 0 {
 		return 0
@@ -836,7 +836,7 @@ func mcleanStripUnusedMaterials(b *scenemodel.Built) int {
 	return int(nextID - 1)
 }
 
-func mcleanRemapVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, keepOrder []uint32) {
+func mcleanRemapVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, keepOrder []uint32) {
 	origN := len(m.Positions)
 	newN := len(keepOrder)
 

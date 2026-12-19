@@ -12,7 +12,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 var instancerCommand = &command{
@@ -29,7 +31,7 @@ type instancerResult struct {
 	BinBytes  int    `json:"binBytes,omitempty"`
 	GLTFFile  string `json:"gltfFile,omitempty"`
 	GLTFBytes int    `json:"gltfBytes,omitempty"`
-	scene.InstancerManifest
+	scenespline.InstancerManifest
 }
 
 func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -52,18 +54,18 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	fs.StringVar(&prototypePath, "prototype", "", "prototype mesh `file` (.glb, .gltf, .obj, .stl, *.cad.yaml, *.sculpt.yaml) for procedural scatter instancing")
-	fs.IntVar(&count, "count", scene.DefaultInstancerCount, "target instance count `N` for procedural scatter instancing")
+	fs.IntVar(&count, "count", scenespline.DefaultInstancerCount, "target instance count `N` for procedural scatter instancing")
 	fs.StringVar(&areaStr, "area", "20,20", "procedural XZ scatter area `W,D` in metres centered at the origin")
 	fs.Float64Var(&minDist, "min-dist", 0, "Poisson-disk minimum spacing in `metres` between procedural instances")
 	fs.StringVar(&scaleRangeStr, "scale-range", "1,1", "uniform random scale `min,max` (e.g. 0.8,1.3)")
 	fs.BoolVar(&yawRandom, "yaw-random", false, "apply random yaw rotation (0-360 deg) around +Y to procedural instances")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for procedural scatter instancing")
 	fs.IntVar(&cluster, "cluster", 0, "number of spatial `clusters` for procedural scatter instancing (0 for uniform)")
-	fs.Float64Var(&cellSize, "cell-size", scene.DefaultInstancerCellSize, "2D (XZ) spatial cell edge `length` in metres (0 disables spatial subdivision)")
+	fs.Float64Var(&cellSize, "cell-size", scenespline.DefaultInstancerCellSize, "2D (XZ) spatial cell edge `length` in metres (0 disables spatial subdivision)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for instances.json and optional instances.bin (default out/<name>-instances)")
 	fs.StringVar(&outManifest, "o", "", "output manifest `.json` file (excludes -out-dir)")
 	fs.BoolVar(&writeBin, "bin", false, "pack instance transforms into little-endian float32 instances.bin referenced by instances.json")
-	fs.StringVar(&layoutStr, "layout", string(scene.InstancerLayoutTRS), "instance transform `layout`: trs (10 float32s) or mat4 (16 float32s column-major)")
+	fs.StringVar(&layoutStr, "layout", string(scenespline.InstancerLayoutTRS), "instance transform `layout`: trs (10 float32s) or mat4 (16 float32s column-major)")
 	fs.StringVar(&gltfOut, "gltf", "", "output `.glb` file using the EXT_mesh_gpu_instancing extension")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -86,7 +88,7 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(cellSize) || math.IsInf(cellSize, 0) || cellSize < 0 {
 			return usagef("-cell-size must be finite and >= 0, got %v", cellSize)
 		}
-		layout, err := scene.ParseInstancerLayout(layoutStr)
+		layout, err := scenespline.ParseInstancerLayout(layoutStr)
 		if err != nil {
 			return usagef("-layout: %v", err)
 		}
@@ -95,7 +97,7 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			res   *scene.InstancerResult
+			res   *scenespline.InstancerResult
 			ds    []diag.Diagnostic
 			stem  string
 			doc   instancerResult
@@ -134,8 +136,8 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			res, scErr = scene.BuildInstancerProcedural(scene.ProceduralInstancerOptions{
-				InstancerOptions: scene.InstancerOptions{
+			res, scErr = scenespline.BuildInstancerProcedural(scenespline.ProceduralInstancerOptions{
+				InstancerOptions: scenespline.InstancerOptions{
 					CellSize:   cellSize,
 					Layout:     layout,
 					Binary:     writeBin,
@@ -157,12 +159,12 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 			})
 		} else {
 			inPath := args[0]
-			var sc *scene.Scene
+			var sc *sceneclothedit1.Scene
 			if isMeshModel(inPath) {
 				sc, ds, err = loadMeshInput(inPath)
 				stem = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 			} else {
-				sc, ds, err = scene.Load(inPath, scene.LoadOptions{AssetRoot: assetRoot})
+				sc, ds, err = sceneclothedit1.Load(inPath, scenecore2.LoadOptions{AssetRoot: assetRoot})
 				stem = sceneBase(inPath)
 			}
 			if err != nil && sc == nil {
@@ -175,7 +177,7 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			res, scErr = scene.BuildInstancerFromScene(sc, scene.InstancerOptions{
+			res, scErr = scenespline.BuildInstancerFromScene(sc, scenespline.InstancerOptions{
 				CellSize:   cellSize,
 				Layout:     layout,
 				Binary:     writeBin,
@@ -225,7 +227,7 @@ func defineInstancer(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Manifest = manifestPath
 
 		if gltfOut != "" {
-			glbBytes, err := scene.ExportInstancedGLB(res)
+			glbBytes, err := scenespline.ExportInstancedGLB(res)
 			if err != nil {
 				return err
 			}

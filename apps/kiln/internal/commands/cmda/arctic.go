@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // arcticCommand generates procedural arctic outpost, igloo, iceberg, glacier arch, and snow prop assets.
@@ -23,23 +25,23 @@ var ArcticCommand = &clikit.Command{
 
 type arcticResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Palette     string     `json:"palette"`
-	Snow        float64    `json:"snow"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Palette     string          `json:"palette"`
+	Snow        float64         `json:"snow"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineArctic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,17 +58,17 @@ func defineArctic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultArcticType,
-		fmt.Sprintf("arctic environment `preset`: %s", strings.Join(scene.ArcticTypes(), ", ")))
-	fs.StringVar(&palette, "palette", scene.DefaultArcticPalette,
-		fmt.Sprintf("polar lighting and material `palette`: %s", strings.Join(scene.ArcticPalettes(), ", ")))
-	fs.Float64Var(&snow, "snow", scene.DefaultArcticSnow,
+	fs.StringVar(&assetType, "type", scenebiome.DefaultArcticType,
+		fmt.Sprintf("arctic environment `preset`: %s", strings.Join(scenebiome.ArcticTypes(), ", ")))
+	fs.StringVar(&palette, "palette", scenebiome.DefaultArcticPalette,
+		fmt.Sprintf("polar lighting and material `palette`: %s", strings.Join(scenebiome.ArcticPalettes(), ", ")))
+	fs.Float64Var(&snow, "snow", scenebiome.DefaultArcticSnow,
 		"snowdrift coverage and thickness `amount` (0..1)")
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with crisp polar or aurora lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultArcticSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultArcticSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -95,7 +97,7 @@ func defineArctic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		snowVal := snow
-		spec := scene.ArcticSpec{
+		spec := scenebiome.ArcticSpec{
 			Type:    assetType,
 			Palette: palette,
 			Snow:    &snowVal,
@@ -104,11 +106,11 @@ func defineArctic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height:  height,
 			Seed:    seed,
 		}
-		builtScene, stats, err := scene.BuildArctic(spec)
+		builtScene, stats, err := scenebiome.BuildArctic(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -126,7 +128,7 @@ func defineArctic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildArcticSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildArcticSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

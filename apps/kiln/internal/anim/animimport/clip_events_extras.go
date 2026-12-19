@@ -10,11 +10,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // SetClipEventsGLB replaces the clip events of animation ai in glb with events, folding any "nsgo_events" into "events" and keeping the clip's other extras, its keys and every other part of the file as they are.
-func SetClipEventsGLB(glb []byte, ai int, events []scene.GLBClipEvent) ([]byte, error) {
+func SetClipEventsGLB(glb []byte, ai int, events []scenecore2.GLBClipEvent) ([]byte, error) {
 	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, err

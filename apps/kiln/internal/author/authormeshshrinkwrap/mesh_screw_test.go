@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 func TestMeshScrewBuiltInPresets(t *testing.T) {
@@ -291,7 +292,7 @@ func TestMeshScrewGLBRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
 	}
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(dir), "vase1.glb", scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "vase1.glb", scenecore2.ImportOptions{})
 	if err != nil {
 		t.Fatalf("LoadModelFS: %v", err)
 	}

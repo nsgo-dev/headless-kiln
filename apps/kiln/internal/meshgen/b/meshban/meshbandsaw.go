@@ -15,7 +15,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var MeshbandsawCommand = &clikit.Command{
@@ -60,22 +66,22 @@ type mbndsOptions struct {
 }
 
 type mbndsReport struct {
-	Output      string    `json:"output,omitempty"`
-	Style       string    `json:"style"`
-	Material    string    `json:"material"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Open        float64   `json:"open"`
-	Lit         bool      `json:"lit"`
-	Seed        int64     `json:"seed"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Output      string         `json:"output,omitempty"`
+	Style       string         `json:"style"`
+	Material    string         `json:"material"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Open        float64        `json:"open"`
+	Lit         bool           `json:"lit"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mbndsResult struct {
@@ -1739,7 +1745,7 @@ func mbndsGroundAndScale(bs *mbndsBuilderSet, refMin, refMax [3]float64, targetW
 }
 
 func mbndsComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	n := len(mesh.Positions)
@@ -1956,7 +1962,7 @@ func mbndsBuildScene(opts mbndsOptions) (*scenemodel.Built, mbndsReport, error) 
 		nextID      uint32
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -2028,7 +2034,7 @@ func mbndsBuildScene(opts mbndsOptions) (*scenemodel.Built, mbndsReport, error) 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mbndsReport{
 		Style:       cfg.Style,
@@ -2059,7 +2065,7 @@ func mbndsWriteGLB(outPath string, opts mbndsOptions) (mbndsReport, error) {
 	if err != nil {
 		return mbndsReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mbndsReport{}, fmt.Errorf("meshbandsaw: export GLB: %w", err)
 	}

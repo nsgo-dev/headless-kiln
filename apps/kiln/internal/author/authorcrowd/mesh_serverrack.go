@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 const (
@@ -502,7 +503,7 @@ func BuildMeshServerrack(opts MeshServerrackOptions) (*scenemodel.Built, MeshSer
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := MeshServerrackReport{
 		Preset:    cfg.preset,
@@ -535,7 +536,7 @@ func WriteMeshServerrackGLB(outPath string, opts MeshServerrackOptions) (MeshSer
 		return MeshServerrackReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshServerrackReport{}, fmt.Errorf("meshserverrack: export glb: %w", err)
 	}

@@ -14,8 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeTwoMaterialTestGLB(t *testing.T, dir, name string) string {
@@ -67,7 +66,7 @@ func writeTwoMaterialTestGLB(t *testing.T, dir, name string) string {
 		Meshes:    2,
 		Materials: 2,
 	}
-	data, _, err := scene.ExportGLB(built, nil)
+	data, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(%s): %v", name, err)
 	}
@@ -118,7 +117,7 @@ func writeCrossingUDIMTestGLB(t *testing.T, dir, name string) string {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, _, err := scene.ExportGLB(built, nil)
+	data, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(%s): %v", name, err)
 	}

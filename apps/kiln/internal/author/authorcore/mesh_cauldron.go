@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // CauldronStyle identifies one of the 5 procedural cauldron / brewing vessel styles.
@@ -125,23 +126,23 @@ func DefaultCauldronOptions() CauldronOptions {
 
 // CauldronReport summarizes the generated procedural cauldron geometry and materials.
 type CauldronReport struct {
-	Style       CauldronStyle `json:"style"`
-	Radius      float64       `json:"radius"`
-	Height      float64       `json:"height"`
-	Segments    int           `json:"segments"`
-	Liquid      bool          `json:"liquid"`
-	Glow        bool          `json:"glow"`
-	Bubbles     int           `json:"bubbles"`
-	Seed        int64         `json:"seed"`
-	File        string        `json:"file,omitempty"`
-	Bytes       int           `json:"bytes,omitempty"`
-	Meshes      int           `json:"meshes"`
-	Vertices    int           `json:"vertices"`
-	Triangles   int           `json:"triangles"`
-	Materials   []string      `json:"materials"`
-	Bounds      scene.Box     `json:"bounds"`
-	HasUVs      bool          `json:"hasUVs"`
-	HasTangents bool          `json:"hasTangents"`
+	Style       CauldronStyle  `json:"style"`
+	Radius      float64        `json:"radius"`
+	Height      float64        `json:"height"`
+	Segments    int            `json:"segments"`
+	Liquid      bool           `json:"liquid"`
+	Glow        bool           `json:"glow"`
+	Bubbles     int            `json:"bubbles"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file,omitempty"`
+	Bytes       int            `json:"bytes,omitempty"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 // ParseCauldronColor parses an sRGB #RRGGBB (or RRGGBB) hex string into linear RGB [0, 1].
@@ -446,7 +447,7 @@ func BuildMeshCauldron(opts CauldronOptions) (*scenemodel.Built, CauldronReport,
 		},
 	}
 
-	bounds := scene.Box{
+	bounds := scenecore4.Box{
 		Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 		Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 	}
@@ -556,7 +557,7 @@ func WriteMeshCauldronGLB(path string, opts CauldronOptions) (CauldronReport, er
 	if err != nil {
 		return CauldronReport{}, err
 	}
-	glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return CauldronReport{}, fmt.Errorf("meshcauldron: export GLB: %w", err)
 	}

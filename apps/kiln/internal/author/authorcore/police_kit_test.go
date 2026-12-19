@@ -2,12 +2,11 @@ package authorcore
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestPoliceKitAllKinds(t *testing.T) {
@@ -66,11 +65,11 @@ func TestPoliceKitDeterminism(t *testing.T) {
 	if r1.Vertices != r2.Vertices || r1.Triangles != r2.Triangles {
 		t.Fatalf("non-deterministic counts: %+v vs %+v", r1, r2)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

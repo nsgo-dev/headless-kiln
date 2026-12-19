@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 func mdefcliWriteGLB(t *testing.T, path, name string, pos []math3d.Vec3, idx []uint32, anims func(*scene3d.Node) []scenemodel.GLBAnimation) {
@@ -44,7 +44,7 @@ func mdefcliWriteGLB(t *testing.T, path, name string, pos []math3d.Vec3, idx []u
 	if anims != nil {
 		a = anims(node)
 	}
-	glb, _, err := scene.ExportGLB(built, a)
+	glb, _, err := sceneexportglb.ExportGLB(built, a)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestMeshDeformCLIAnim(t *testing.T) {
 			}
 		}
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	if len(clips) != 1 || clips[0].Animation.Name != "lift" {
 		t.Fatalf("clips %+v", clips)
 	}

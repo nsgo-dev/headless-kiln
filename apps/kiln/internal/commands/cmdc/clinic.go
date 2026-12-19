@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
 )
 
 // clinicCommand generates procedural hospital, clinic, and med-bay interior props:
@@ -25,22 +27,22 @@ var ClinicCommand = &clikit.Command{
 
 type clncResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func clncDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func clncDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&clinicType, "type", scene.DefaultClinicType,
-		fmt.Sprintf("hospital/clinic prop `preset`: %s", strings.Join(scene.ClinicTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultClinicStyle,
-		fmt.Sprintf("clinic material `style`: %s", strings.Join(scene.ClinicStyles(), ", ")))
+	fs.StringVar(&clinicType, "type", sceneclinic.DefaultClinicType,
+		fmt.Sprintf("hospital/clinic prop `preset`: %s", strings.Join(sceneclinic.ClinicTypes(), ", ")))
+	fs.StringVar(&style, "style", sceneclinic.DefaultClinicStyle,
+		fmt.Sprintf("clinic material `style`: %s", strings.Join(sceneclinic.ClinicStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with clinical lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultClinicSeed,
+	fs.Int64Var(&seed, "seed", sceneclinic.DefaultClinicSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,7 +108,7 @@ func clncDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.ClinicOptions{
+		opts := sceneclinic.ClinicOptions{
 			Type:   clinicType,
 			Style:  style,
 			Width:  width,
@@ -115,11 +117,11 @@ func clncDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildClinic(opts)
+		built, report, err := sceneclinic.BuildClinic(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expReport, err := scene.ExportGLB(built, nil)
+		glbBytes, expReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +140,7 @@ func clncDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildClinicSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := sceneclinic.BuildClinicSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

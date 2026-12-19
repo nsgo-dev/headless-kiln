@@ -10,11 +10,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Retarget carries the source document's clips onto the target rig, matching bones by humanoid role, with anim3d.Retarget sampling each clip through an anim3d.Player so STEP and CUBICSPLINE keys keep their exact values. Both rigs are built over every skin's joints. A target bone turns as its source bone turns in model space, after a rest correction that points it the way the source bone points at rest, so rigs in different rest poses (a T-pose and an A-pose) still match; when both rigs map Hips, the target's hips also travel as the source's do, scaled by the ratio of their rest hip heights. Bones only one rig maps are left out, and target bones without a role keep their rest pose. Both rigs are taken to stand on Y = 0 facing the same way. The result is one sampled LINEAR animation per clip, its channels naming the target's node indices.
-func Retarget(src, dst *gltf.Document, o animcore.RetargetOptions) ([]scene.GLBNodeAnimation, animcore.RetargetReport, error) {
+func Retarget(src, dst *gltf.Document, o animcore.RetargetOptions) ([]scenecore4.GLBNodeAnimation, animcore.RetargetReport, error) {
 	sr, err := anim3d.NewRigAllSkins(src)
 	if err != nil {
 		return nil, animcore.RetargetReport{}, fmt.Errorf("retarget: source: %w", err)
@@ -44,7 +44,7 @@ func Retarget(src, dst *gltf.Document, o animcore.RetargetOptions) ([]scene.GLBN
 }
 
 // RetargetBVH carries a BVH file's motion onto the target rig as Retarget does, as one clip named name. The BVH skeleton rests in its unturned pose (usually a T-pose) with its lowest joint on Y = 0, and its root's travel and hip height are in the file's units, which the hip height ratio converts.
-func RetargetBVH(b *BVH, name string, dst *gltf.Document, o animcore.RetargetOptions) ([]scene.GLBNodeAnimation, animcore.RetargetReport, error) {
+func RetargetBVH(b *BVH, name string, dst *gltf.Document, o animcore.RetargetOptions) ([]scenecore4.GLBNodeAnimation, animcore.RetargetReport, error) {
 	sr, err := b.Rig()
 	if err != nil {
 		return nil, animcore.RetargetReport{}, fmt.Errorf("retarget: source: %w", err)
@@ -53,7 +53,7 @@ func RetargetBVH(b *BVH, name string, dst *gltf.Document, o animcore.RetargetOpt
 	return retarget(animcore.RetargetSource{Rig: sr, Clips: []animcore.RetargetSourceClip{{Name: name, Clip: b.Clip(name, sr)}}}, dst, o)
 }
 
-func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.RetargetOptions) ([]scene.GLBNodeAnimation, animcore.RetargetReport, error) {
+func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.RetargetOptions) ([]scenecore4.GLBNodeAnimation, animcore.RetargetReport, error) {
 	var rep animcore.RetargetReport
 	if o.FPS <= 0 {
 		return nil, rep, errors.New("retarget: fps must be positive")
@@ -116,7 +116,7 @@ func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.Retarg
 }
 
 // retargetDirect retargets through a direct bone map. The root role carries root motion only in a clip that moves none of the source root's ancestors, since its world travel would otherwise detach the target root from a parent that stays at rest.
-func retargetDirect(src animcore.RetargetSource, dst *gltf.Document, tr *anim3d.Rig, o animcore.RetargetOptions) ([]scene.GLBNodeAnimation, animcore.RetargetReport, error) {
+func retargetDirect(src animcore.RetargetSource, dst *gltf.Document, tr *anim3d.Rig, o animcore.RetargetOptions) ([]scenecore4.GLBNodeAnimation, animcore.RetargetReport, error) {
 	var rep animcore.RetargetReport
 	sr := src.Rig
 	sMap, tMap, bones, chains, err := animcore.DirectBoneMaps(sr, tr, o.BoneMap)
@@ -183,13 +183,13 @@ func retargetIKFor(o animcore.RetargetIK, sr, tr *anim3d.Rig, sMap, tMap *anim3d
 }
 
 // retargetClips retargets every wanted source clip through sMap and tMap, adding them to rep, and runs ik's contact pass on each when ik is set; rootOf names the target joint whose translation a clip writes when it carries root motion, or -1. It also returns the source joints any written clip moves.
-func retargetClips(src animcore.RetargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap, tMap *anim3d.BoneMap, o animcore.RetargetOptions, ik *retargetIKRigs, rep *animcore.RetargetReport, rootOf func(*animcore.RetargetSourceClip) int) ([]scene.GLBNodeAnimation, []bool, error) {
+func retargetClips(src animcore.RetargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap, tMap *anim3d.BoneMap, o animcore.RetargetOptions, ik *retargetIKRigs, rep *animcore.RetargetReport, rootOf func(*animcore.RetargetSourceClip) int) ([]scenecore4.GLBNodeAnimation, []bool, error) {
 	sr := src.Rig
 	wantClip := map[string]bool{}
 	for _, c := range o.Clips {
 		wantClip[c] = true
 	}
-	var anims []scene.GLBNodeAnimation
+	var anims []scenecore4.GLBNodeAnimation
 	found := map[string]bool{}
 	moved := make([]bool, sr.JointCount())
 	for i := range src.Clips {

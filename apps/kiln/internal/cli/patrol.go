@@ -12,7 +12,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 var patrolCommand = &command{
@@ -24,16 +25,16 @@ var patrolCommand = &command{
 
 type patrolResult struct {
 	result
-	Input         string                `json:"input"`
-	Output        string                `json:"output,omitempty"`
-	DebugMesh     string                `json:"debugMesh,omitempty"`
-	CoverPoints   int                   `json:"coverPoints"`
-	VantagePoints int                   `json:"vantagePoints"`
-	ChokePoints   int                   `json:"chokePoints"`
-	Waypoints     int                   `json:"waypoints"`
-	PatrolRoutes  int                   `json:"patrolRoutes"`
-	Stats         scene.TacticalAIStats `json:"stats"`
-	Tactical      *scene.TacticalAIData `json:"tactical,omitempty"`
+	Input         string                        `json:"input"`
+	Output        string                        `json:"output,omitempty"`
+	DebugMesh     string                        `json:"debugMesh,omitempty"`
+	CoverPoints   int                           `json:"coverPoints"`
+	VantagePoints int                           `json:"vantagePoints"`
+	ChokePoints   int                           `json:"chokePoints"`
+	Waypoints     int                           `json:"waypoints"`
+	PatrolRoutes  int                           `json:"patrolRoutes"`
+	Stats         scenelighting.TacticalAIStats `json:"stats"`
+	Tactical      *scenelighting.TacticalAIData `json:"tactical,omitempty"`
 }
 
 func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -50,11 +51,11 @@ func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&outPath, "o", "", "output engine-ready tactical AI manifest JSON `file`")
 	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export color-coded 3D tactical debug `.glb` (blue=low-cover, cyan=high-cover, gold=vantage, red=choke, green=patrol)")
-	fs.Float64Var(&cellSize, "cell-size", scene.DefaultTacticalCellSize, "walkable floor sampling cell size in `metres`")
-	fs.Float64Var(&maxSlope, "max-slope", scene.DefaultTacticalMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
-	fs.Float64Var(&agentHeight, "agent-height", scene.DefaultTacticalAgentHeight, "minimum vertical headroom clearance in `metres` (0 disables headroom check)")
-	fs.Float64Var(&maxStep, "max-step", scene.DefaultTacticalMaxStep, "maximum vertical step height between adjacent walkable cells in `metres`")
-	fs.Float64Var(&waypointSpacing, "waypoint-spacing", scene.DefaultTacticalWaypointSpacing, "target spacing between patrol graph waypoints in `metres`")
+	fs.Float64Var(&cellSize, "cell-size", scenelighting.DefaultTacticalCellSize, "walkable floor sampling cell size in `metres`")
+	fs.Float64Var(&maxSlope, "max-slope", scenelighting.DefaultTacticalMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
+	fs.Float64Var(&agentHeight, "agent-height", scenelighting.DefaultTacticalAgentHeight, "minimum vertical headroom clearance in `metres` (0 disables headroom check)")
+	fs.Float64Var(&maxStep, "max-step", scenelighting.DefaultTacticalMaxStep, "maximum vertical step height between adjacent walkable cells in `metres`")
+	fs.Float64Var(&waypointSpacing, "waypoint-spacing", scenelighting.DefaultTacticalWaypointSpacing, "target spacing between patrol graph waypoints in `metres`")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -83,7 +84,7 @@ func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)
@@ -108,7 +109,7 @@ func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		data, err := scene.AnalyzeTacticalAI(sc, scene.TacticalAIOptions{
+		data, err := scenelighting.AnalyzeTacticalAI(sc, scenelighting.TacticalAIOptions{
 			CellSize:        cellSize,
 			MaxSlopeDeg:     maxSlope,
 			AgentHeight:     agentHeight,
@@ -133,7 +134,7 @@ func definePatrol(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if debugMeshPath != "" {
-			dbgBytes, err := scene.EncodeTacticalDebugGLB(data)
+			dbgBytes, err := scenelighting.EncodeTacticalDebugGLB(data)
 			if err != nil {
 				return err
 			}

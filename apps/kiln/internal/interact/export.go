@@ -13,7 +13,11 @@ import (
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Engines lists the engines Write writes sidecars for, in order.
@@ -98,7 +102,7 @@ func Write(in, out string, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	verts, tris, err := scene.LoadMeshTriangles(in)
+	verts, tris, err := sceneclothedit3.LoadMeshTriangles(in)
 	if err != nil {
 		return Report{}, err
 	}

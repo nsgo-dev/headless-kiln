@@ -14,7 +14,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var acousticsCommand = &command{
@@ -96,7 +100,7 @@ func defineAcoustics(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		rep := acousticsResult{result: result{Version: jsonVersion, Command: "acoustics"}, Input: inPath, OutDir: outDir, Files: []string{}}
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)

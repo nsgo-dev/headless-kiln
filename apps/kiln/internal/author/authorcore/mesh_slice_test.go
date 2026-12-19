@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mslcMakeUnitCubeBuilt constructs a closed unit cube spanning [-0.5, 0.5]^3
@@ -278,7 +280,7 @@ func TestMeshSliceGLBDeterminismAndRoundTrip(t *testing.T) {
 	out1 := filepath.Join(dir, "slice1.glb")
 	out2 := filepath.Join(dir, "slice2.glb")
 
-	glb, _, err := scene.ExportGLB(mslcMakeUnitCubeBuilt(), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mslcMakeUnitCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export cube glb: %v", err)
 	}
@@ -318,7 +320,7 @@ func TestMeshSliceGLBDeterminismAndRoundTrip(t *testing.T) {
 	}
 
 	// Reload output GLB to confirm valid round-trip.
-	sc, _, err := scene.LoadModelFS(os.DirFS(dir), "slice1.glb", scene.ImportOptions{})
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "slice1.glb", scenecore2.ImportOptions{})
 	if err != nil || sc == nil || sc.Built == nil || len(sc.Built.Drawables) == 0 {
 		t.Fatalf("reload sliced glb failed: err=%v", err)
 	}

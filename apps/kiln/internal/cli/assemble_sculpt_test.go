@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // TestAssembleSculptBuildKeepsShapes checks that a sculpt part builds with its build settings as kiln sculpt builds the file with the same flags, decimated and baked, and that the assembled .glb keeps the sculpt's shapes as named morph targets on every primitive, as an .fbx and a .usda do; an .obj output warns that it leaves them out.
@@ -150,7 +150,7 @@ parts:
 // TestParseAssemblyBuild checks that build takes a texture size as a number or a string, and is refused on a part that is not a sculpt and with settings kiln sculpt's flags refuse.
 func TestParseAssemblyBuild(t *testing.T) {
 	ok := "version: 1\nparts:\n  - id: body\n    sculpt: body.sculpt.yaml\n    build: {resolution: 96, smooth: 0, targetTris: 5000, colorTexture: 1024, normalMap: '1024', aoMap: auto, ormMap: off, aoStrength: 0.5, pose: rest}\n"
-	doc, ds := scene.ParseAssembly("a.assembly.yaml", []byte(ok))
+	doc, ds := sceneassembly.ParseAssembly("a.assembly.yaml", []byte(ok))
 	if len(ds) > 0 {
 		t.Fatalf("diagnostics %v", ds)
 	}
@@ -169,7 +169,7 @@ func TestParseAssemblyBuild(t *testing.T) {
 		{"    sculpt: b.sculpt.yaml\n    build: {resolution: 4}", "resolution must be between"},
 		{"    sculpt: b.sculpt.yaml\n    build: {smooth: 60}", "smooth must be between"},
 	} {
-		_, ds := scene.ParseAssembly("a.assembly.yaml", []byte("version: 1\nparts:\n  - id: p\n"+c.build+"\n"))
+		_, ds := sceneassembly.ParseAssembly("a.assembly.yaml", []byte("version: 1\nparts:\n  - id: p\n"+c.build+"\n"))
 		if len(ds) != 1 || !strings.Contains(ds[0].Message, c.want) {
 			t.Errorf("%q: diagnostics %v, want one containing %q", c.build, ds, c.want)
 		}

@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func lmuvTestCubeMesh(half float32, uvScale float32) render3d.Mesh {
@@ -371,7 +374,7 @@ func TestLightmapUVGLBRoundTripAndDeterminism(t *testing.T) {
 		if _, err := authormeshbook.GenerateLightmapUV2(b, authormeshbook.DefaultLightmapUVOptions()); err != nil {
 			t.Fatalf("GenerateLightmapUV2: %v", err)
 		}
-		raw, exportRep, err := scene.ExportGLB(b, nil)
+		raw, exportRep, err := sceneexportglb.ExportGLB(b, nil)
 		if err != nil {
 			t.Fatalf("ExportGLB: %v", err)
 		}
@@ -546,7 +549,7 @@ func lmuvTestPelicanBody(t *testing.T) *scenemodel.Built {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc, _, err := scene.LoadBytes(filepath.Join(dir, "_lmuv.scene.yaml"), scene.WrapModelYAML("body", "body", "body.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, _, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "_lmuv.scene.yaml"), scenecore8.WrapModelYAML("body", "body", "body.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load pelican body: %v", err)
 	}
@@ -581,7 +584,7 @@ func TestLightmapUVPelicanDeterministic(t *testing.T) {
 		if _, err := authormeshbook.GenerateLightmapUV2(b, authormeshbook.LightmapUVOptions{Resolution: 128, MarginPx: 2, HasMargin: true, AngleDeg: authormeshbook.DefaultLightmapUVAngleDeg, Overwrite: true}); err != nil {
 			t.Fatal(err)
 		}
-		raw, _, err := scene.ExportGLB(b, nil)
+		raw, _, err := sceneexportglb.ExportGLB(b, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

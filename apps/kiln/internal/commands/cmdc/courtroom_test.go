@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 func TestCourtroomCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestCourtroomCLISingleJSONAndScene(t *testing.T) {
 
 func TestCourtroomCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.CourtroomStyles()
-	for i, preset := range scene.CourtroomTypes() {
+	styles := sceneprop.CourtroomStyles()
+	for i, preset := range sceneprop.CourtroomTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

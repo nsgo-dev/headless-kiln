@@ -24,7 +24,15 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelodgen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 const (
@@ -284,16 +292,16 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Extract animations once before LOD export.
 		var modelAnims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 
 		// Stage 2: Build and export calibrated multi-LOD chain.
-		chain, err := scene.BuildLODChain(context.Background(), sc.Built, scene.LODGenOptions{
+		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, scenelod.LODGenOptions{
 			Ratios:              ratios,
-			CacheSize:           scene.DefaultOptimizeCacheSize,
-			PixelErrorTolerance: scene.DefaultLODPixelError,
+			CacheSize:           scenemesh.DefaultOptimizeCacheSize,
+			PixelErrorTolerance: scenelod.DefaultLODPixelError,
 		})
 		if err != nil {
 			return err
@@ -301,7 +309,7 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		lodEntries := make([]lodpackLODEntry, len(chain.Levels))
 		for i, lv := range chain.Levels {
-			glbBytes, err := scene.ExportLODLevelGLB(sc.Built, lv, modelAnims)
+			glbBytes, err := scenelodgen.ExportLODLevelGLB(sc.Built, lv, modelAnims)
 			if err != nil {
 				return fmt.Errorf("export LOD%d: %w", i, err)
 			}
@@ -328,7 +336,7 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Collect world bounds and material list from the repaired asset.
 		bounds := lodpackBounds{}
 		sphere := lodpackSphere{Radius: round6(chain.BoundingSphereRadius)}
-		if aabb, ok, err := scene.TargetBounds(sc.Built, ""); err == nil && ok {
+		if aabb, ok, err := scenecore8.TargetBounds(sc.Built, ""); err == nil && ok {
 			bounds = lodpackBoundsFromAABB(aabb)
 			sphere.Center = bounds.Center
 		}
@@ -391,7 +399,7 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 				Pad:    0.12,
 				Rarity: mediatexdelight.IconRarityNone,
 			}
-			entry, iconDS, _, err := a.bakeOneIcon(lod0Path, iconPath, c, "", nil, nil, scene.StudioPresetProduct, 0, 35, 20, 0, 35, iconOpts)
+			entry, iconDS, _, err := a.bakeOneIcon(lod0Path, iconPath, c, "", nil, nil, scenecore3.StudioPresetProduct, 0, 35, 20, 0, 35, iconOpts)
 			if err != nil {
 				return err
 			}
@@ -542,11 +550,11 @@ func lodpackBoundsFromAABB(aabb math3d.AABB) lodpackBounds {
 	}
 }
 
-func collectMaterialNames(sc *scene.Scene) []string {
+func collectMaterialNames(sc *sceneclothedit1.Scene) []string {
 	if sc == nil || sc.Built == nil {
 		return []string{}
 	}
-	matNames := scene.MaterialNames(sc)
+	matNames := sceneobject.MaterialNames(sc)
 	seen := make(map[string]bool)
 	for _, d := range sc.Built.Drawables {
 		if d == nil || d.Node == nil || !d.Node.Visible {

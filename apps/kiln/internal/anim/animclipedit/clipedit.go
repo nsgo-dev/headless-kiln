@@ -14,7 +14,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Clip edits EditClip makes.
@@ -74,9 +79,9 @@ type EditReport struct {
 }
 
 // EditClip returns the named clip of doc mirrored left to right, reversed, retimed, made to loop or joined to a second clip, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
-func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditReport, error) {
+func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, EditReport, error) {
 	rep := EditReport{Op: o.Op, Source: o.Clip}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip: fps must be positive")
 	}
@@ -117,7 +122,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 	// at maps a time of the result to the source's; event maps a source event's time to the result's, false for an event the edit drops.
 	dur, at := src, func(t float64) float64 { return t }
 	event := func(t float64) (float64, bool) { return t, t >= -1e-6 && t <= src+1e-6 }
-	var joinedEvents []scene.GLBClipEvent
+	var joinedEvents []scenecore2.GLBClipEvent
 	switch o.Op {
 	case EditJoin:
 		sample, dur, joinedEvents, err = rp.join(doc, o, src, sample, &rep)
@@ -206,7 +211,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		if !ok {
 			continue
 		}
-		e := scene.GLBClipEvent{Time: float32(animcore.R6(min(dur, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data}
+		e := scenecore2.GLBClipEvent{Time: float32(animcore.R6(min(dur, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data}
 		if o.Op == EditMirror {
 			e.Name, e.Payload = mirrorSide(e.Name), mirrorSide(e.Payload)
 			if e.Data != nil {
@@ -217,7 +222,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 	}
 	an.Events = append(an.Events, joinedEvents...)
 	// Keep source order for simultaneous events, including ties in the overlap.
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}
@@ -587,7 +592,7 @@ func (p *RigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outg
 }
 
 // Align hips at mid-blend, integrate hip velocities or match a foot at the two boundaries. Translating the root preserves the bone lengths.
-func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scene.GLBClipEvent, error) {
+func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scenecore2.GLBClipEvent, error) {
 	idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
 	if idx < 0 || o.Next == "" {
 		return nil, 0, nil, fmt.Errorf("clip join: the model has no clip %q", o.Next)
@@ -747,11 +752,11 @@ func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 			sample = p.easePlantedJoin(sample, hips, root, stance, swing, start, src, o.FPS, exit, entry)
 		}
 	}
-	var events []scene.GLBClipEvent
+	var events []scenecore2.GLBClipEvent
 	for _, ev := range next.Events {
 		t := float64(ev.Time) - offset
 		if t >= -1e-6 && t <= length+1e-6 {
-			events = append(events, scene.GLBClipEvent{Time: float32(animcore.R6(start + min(length, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
+			events = append(events, scenecore2.GLBClipEvent{Time: float32(animcore.R6(start + min(length, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
 		}
 	}
 	return sample, start + length, events, nil
@@ -790,7 +795,7 @@ func (p *RigPose) joinHipPath(first, second func(float64) []math3d.Transform, hi
 }
 
 // editMorphs samples facial and other shape keys on the same time grid as the bones. An absent join partner contributes the node's default weights.
-func editMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, o EditOptions, rep EditReport, times []float64, at func(float64) float64) {
+func editMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, o EditOptions, rep EditReport, times []float64, at func(float64) float64) {
 	first := &doc.Animations[ai]
 	var next *gltf.Animation
 	if o.Op == EditJoin {
@@ -825,7 +830,7 @@ func editMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, o EditO
 				}
 			}
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
 		var a, b []float32
 		for _, t := range times {
 			var ok bool

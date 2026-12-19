@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepyramid"
 )
 
 func TestPrintshopCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestPrintshopCLISingleJSONAndScene(t *testing.T) {
 
 func TestPrintshopCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.PrintshopStyles()
-	for i, preset := range scene.PrintshopTypes() {
+	styles := scenepyramid.PrintshopStyles()
+	for i, preset := range scenepyramid.PrintshopTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

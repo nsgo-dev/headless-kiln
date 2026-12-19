@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenebotanicalgen"
 )
 
 func TestBotanicalCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestBotanicalCLISingleJSONAndScene(t *testing.T) {
 
 func TestBotanicalCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BotanicalStyles()
-	for i, preset := range scene.BotanicalTypes() {
+	styles := scenebotanicalgen.BotanicalStyles()
+	for i, preset := range scenebotanicalgen.BotanicalTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

@@ -21,7 +21,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 var sculptCommand = &command{
@@ -53,40 +63,40 @@ type sculptResult struct {
 	Voxel            float64 `json:"voxel"`
 	SampledTriangles int     `json:"sampledTriangles"`
 	// FeatureVertices is how many extracted vertices dual contouring placed on a crease or corner of a sharp primitive, counted before decimation; absent without one.
-	FeatureVertices int                           `json:"featureVertices,omitempty"`
-	UVCharts        int                           `json:"uvCharts,omitempty"`
-	Bounds          *scene.Box                    `json:"bounds,omitempty"`
-	Topology        map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	FeatureVertices int                                   `json:"featureVertices,omitempty"`
+	UVCharts        int                                   `json:"uvCharts,omitempty"`
+	Bounds          *scenecore4.Box                       `json:"bounds,omitempty"`
+	Topology        map[string]scenetopology.TopologyInfo `json:"topology,omitempty"`
 	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, .fbx or USD file, while the other formats stay one mesh.
-	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
+	Materials []scenesculpt.SculptMaterialUse `json:"materials,omitempty"`
 	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
-	Paints []scene.SculptPaintUse `json:"paints,omitempty"`
+	Paints []scenesculpt.SculptPaintUse `json:"paints,omitempty"`
 	// Snaps lists every anchor surface snapping moved (a primitive's pos, a capsule's a, a tube point's pos) with where it ended up in sculpt space and how far it moved, so a scene can place things against the surface.
-	Snaps []scene.SculptSnapUse `json:"snaps,omitempty"`
+	Snaps []scenesculpt.SculptSnapUse `json:"snaps,omitempty"`
 	// Frames lists the sculpt's local frames in file order, each with its world transform in sculpt space (a column-major 4x4 matrix) with Pose, the -pose applied, if any.
-	Frames []scene.SculptFrameInfo `json:"frames,omitempty"`
-	Pose   string                  `json:"pose,omitempty"`
+	Frames []scenesculpt.SculptFrameInfo `json:"frames,omitempty"`
+	Pose   string                        `json:"pose,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
 	VertexColors bool `json:"vertexColors"`
 	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
-	ColorTexture *scene.SculptColorTexture `json:"colorTexture,omitempty"`
+	ColorTexture *scenesculpt.SculptColorTexture `json:"colorTexture,omitempty"`
 	// NormalMap reports the tangent-space normal map the detail was baked into, with -normal-map.
-	NormalMap *scene.SculptNormalMap `json:"normalMap,omitempty"`
+	NormalMap *scenesculpt.SculptNormalMap `json:"normalMap,omitempty"`
 	// AOMap reports the SDF ambient-occlusion map baked with -ao-map or packed into -orm-map.
-	AOMap *scene.SculptAOMap `json:"aoMap,omitempty"`
+	AOMap *scenesculpt.SculptAOMap `json:"aoMap,omitempty"`
 	// ORMMap reports the packed occlusion/roughness/metallic map baked with -orm-map.
-	ORMMap *scene.SculptORMMap `json:"ormMap,omitempty"`
+	ORMMap *scenesculpt.SculptORMMap `json:"ormMap,omitempty"`
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
-	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
-	MaxInfluences int                    `json:"maxInfluences,omitempty"`
+	Bones         []scenesculpt.SculptBoneInfo `json:"bones,omitempty"`
+	MaxInfluences int                          `json:"maxInfluences,omitempty"`
 	// Owners lists every primitive (each copy of a repeated one) with the share of the final mesh's vertices it owns, the largest of its shape weights; a primitive owning none is also a sculpt-primitive-buried note.
-	Owners []scene.SculptOwnerUse `json:"owners,omitempty"`
+	Owners []scenesculpt.SculptOwnerUse `json:"owners,omitempty"`
 	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid, triangles and area; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together, and MainSurface the main solid's own triangles and area when there are shells.
-	Shells      []scene.SculptShellInfo  `json:"shells,omitempty"`
-	MainSurface *scene.SculptSurfaceInfo `json:"mainSurface,omitempty"`
+	Shells      []scenesculpt.SculptShellInfo  `json:"shells,omitempty"`
+	MainSurface *scenesculpt.SculptSurfaceInfo `json:"mainSurface,omitempty"`
 	// Shapes lists the file's shapes, in file order, each written as the morph target of its name: the vertices it moves and how far, and what kiln found wrong with it. PreviewShape is the shape the -preview shows at full weight.
-	Shapes       []scene.SculptShapeInfo `json:"shapes,omitempty"`
-	PreviewShape string                  `json:"previewShape,omitempty"`
+	Shapes       []scenesculpt.SculptShapeInfo `json:"shapes,omitempty"`
+	PreviewShape string                        `json:"previewShape,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -161,7 +171,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		switch previewBy {
-		case "", scene.SculptOwnerPrimitive, scene.SculptOwnerGroup, scene.SculptOwnerMaterial, scene.SculptOwnerBone:
+		case "", scenesculpt.SculptOwnerPrimitive, scenesculpt.SculptOwnerGroup, scenesculpt.SculptOwnerMaterial, scenesculpt.SculptOwnerBone:
 		default:
 			return usagef("-preview-by must be primitive, group, material or bone, got %q", previewBy)
 		}
@@ -216,7 +226,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		sc, field, rep, paint, own := b.Scene, b.Field, b.Process, b.Paint, b.Own
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			if outBytes, err = authorglb.EncodeSculptGLB(sc); err != nil {
@@ -225,7 +235,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: b.Name, MaterialNames: sculptMaterialNames(sc, paint)})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: b.Name, MaterialNames: sculptMaterialNames(sc, paint)})
 			if err != nil {
 				return err
 			}
@@ -248,16 +258,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Format = format
 		doc.Bytes = len(outBytes)
-		doc.Topology = scene.AnalyzeTopology(sc)
-		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
-			doc.Bounds = &scene.Box{
-				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
-				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
+		doc.Topology = sceneclothedit2.AnalyzeTopology(sc)
+		if wb, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
+			doc.Bounds = &scenecore4.Box{
+				Min: scenecore2.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
+				Max: scenecore2.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
 			}
 			if preview != "" {
 				// Owners are read at rest, where the field the mesh came from has them.
 				var ids [][]int32
-				var legend []scene.SculptLegendEntry
+				var legend []scenesculpt.SculptLegendEntry
 				if previewBy != "" {
 					if ids, legend, err = own.View(sc, field, rep.Transform, raw, previewBy); err != nil {
 						return err
@@ -269,14 +279,14 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.PreviewShape = previewShape
 				}
 				aspect := float32(prevSz.W) / float32(prevSz.H)
-				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, aspect)
+				cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, aspect)
 				switch {
 				case viewPreset != "":
-					if cam, err = scene.ViewCamera(wb, viewPreset, aspect); err != nil {
+					if cam, err = scenecore7.ViewCamera(wb, viewPreset, aspect); err != nil {
 						return err
 					}
 				case view != "":
-					cam = scene.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+					cam = scenecore7.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
 				}
 				var img *image.RGBA
 				if previewBy == "" {
@@ -293,7 +303,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				} else {
 					img, _ = renderlookdev.RenderTinted(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), func(_, p, _ int, idx [3]int) [3]uint8 {
-						return scene.SculptOwnerRGB(int(majorityOwner(ids[p], idx)))
+						return scenesculpt.SculptOwnerRGB(int(majorityOwner(ids[p], idx)))
 					})
 					placeLegend(sc, cam, prevSz, ids, legend)
 					doc.Legend = strings.TrimSuffix(preview, filepath.Ext(preview)) + ".legend.json"
@@ -329,9 +339,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 func parseSculptView(s string) (preset string, az, el float32, err error) {
 	if !strings.Contains(s, ",") {
 		if s == "side" {
-			return scene.ViewRight, 0, 0, nil
+			return scenecore4.ViewRight, 0, 0, nil
 		}
-		if !scene.ValidView(s) {
+		if !scenecore6.ValidView(s) {
 			return "", 0, 0, usagef("-view must be front, back, right, side, left, top, bottom, iso or az,el in degrees, got %q", s)
 		}
 		return s, 0, 0, nil
@@ -353,12 +363,12 @@ func parseSculptView(s string) (preset string, az, el float32, err error) {
 
 // sculptLegend is the <preview>.legend.json of a -preview-by preview.
 type sculptLegend struct {
-	By      string                    `json:"by"`
-	View    string                    `json:"view,omitempty"`
-	Preview string                    `json:"preview"`
-	Width   int                       `json:"width"`
-	Height  int                       `json:"height"`
-	Owners  []scene.SculptLegendEntry `json:"owners"`
+	By      string                          `json:"by"`
+	View    string                          `json:"view,omitempty"`
+	Preview string                          `json:"preview"`
+	Width   int                             `json:"width"`
+	Height  int                             `json:"height"`
+	Owners  []scenesculpt.SculptLegendEntry `json:"owners"`
 }
 
 // majorityOwner is the owner of a triangle whose vertices idx have the owners ids: the one two vertices share, else the first vertex's, so the preview's colour boundaries follow triangle edges.
@@ -371,7 +381,7 @@ func majorityOwner(ids []int32, idx [3]int) int32 {
 }
 
 // placeLegend sets each legend entry's screen centroid: the mean position, in pixels of the sz preview through cam, of the vertices it owns that lie in front of the camera, rounded to a tenth of a pixel.
-func placeLegend(sc *scene.Scene, cam *scene3d.Camera, sz size, ids [][]int32, legend []scene.SculptLegendEntry) {
+func placeLegend(sc *sceneclothedit1.Scene, cam *scene3d.Camera, sz size, ids [][]int32, legend []scenesculpt.SculptLegendEntry) {
 	type acc struct {
 		x, y float64
 		n    int
@@ -404,7 +414,7 @@ func placeLegend(sc *scene.Scene, cam *scene3d.Camera, sz size, ids [][]int32, l
 }
 
 // sculptMaterialNames names the materials of a sculpt PaintSculpt split into one part per material after the sculpt's materials, or is nil when it did not split it.
-func sculptMaterialNames(sc *scene.Scene, paint scene.SculptPaint) map[uint32]string {
+func sculptMaterialNames(sc *sceneclothedit1.Scene, paint scenesculpt.SculptPaint) map[uint32]string {
 	if paint.GLBMaterialNames == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != len(paint.Materials) {
 		return nil
 	}
@@ -416,7 +426,7 @@ func sculptMaterialNames(sc *scene.Scene, paint scene.SculptPaint) map[uint32]st
 }
 
 // sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked occlusion and ORM settings and the skin a sculpt has that a format other than .glb cannot carry.
-func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string, paint scene.SculptPaint) []diag.Diagnostic {
+func sculptFormatDrops(sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptField, format string, paint scenesculpt.SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	add := func(object, what string) {
 		out = append(out, diag.Diagnostic{
@@ -428,10 +438,10 @@ func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string,
 			Fix:      "write .glb to keep the sculpt's colours, materials, baked maps and bones",
 		})
 	}
-	for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
+	for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format) {
 		add(dr.Object, dr.What)
 	}
-	if len(paint.Materials) > 1 && (!scene.FormatKeepsMaterials(format) || sculptMaterialNames(sc, paint) == nil) {
+	if len(paint.Materials) > 1 && (!sceneexportmesh.FormatKeepsMaterials(format) || sculptMaterialNames(sc, paint) == nil) {
 		names := make([]string, len(paint.Materials))
 		for i, m := range paint.Materials {
 			names[i] = m.Name
@@ -439,10 +449,10 @@ func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string,
 		add(sc.Built.Drawables[0].Object, "the materials "+strings.Join(names, ", ")+"; the surface is written as one mesh")
 	}
 	var pbrMaps []string
-	if field != nil && !scene.FormatKeepsORMMaps(format) && field.HasAOSettings() {
+	if field != nil && !sceneexportmesh.FormatKeepsORMMaps(format) && field.HasAOSettings() {
 		pbrMaps = append(pbrMaps, "ambient occlusion")
 	}
-	if field != nil && !scene.FormatKeepsORMMaps(format) && field.HasORMSettings() {
+	if field != nil && !sceneexportmesh.FormatKeepsORMMaps(format) && field.HasORMSettings() {
 		pbrMaps = append(pbrMaps, "metallic-roughness (ORM)")
 	}
 	if len(pbrMaps) > 0 {

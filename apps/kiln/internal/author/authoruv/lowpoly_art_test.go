@@ -10,7 +10,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // makeLowPolyTestSphere builds a watertight closed UV sphere centered at (0, cy, 0) with radius r.
@@ -384,7 +388,7 @@ func TestStylizedLowPolyGLBRoundTrip(t *testing.T) {
 		t.Fatalf("material baseColor=%v, want white RGB after baking into COLOR_0", p.Material.BaseColor)
 	}
 
-	glb1, _, err := scene.ExportGLB(built, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -409,7 +413,7 @@ func TestStylizedLowPolyGLBRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StylizedLowPolyBuilt 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(built2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(built2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

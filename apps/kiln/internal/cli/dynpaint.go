@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexspecaa"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var dynpaintCommand = &command{
@@ -375,7 +376,7 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if format == authormeshcolorbake.DynPaintVertex {
 			var anims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(csc.Built, 30)
+			clips, _ := scenefbx.ModelClips(csc.Built, 30)
 			for _, mc := range clips {
 				if rep.Animation != nil && mc.Animation.Name == rep.Animation.Name {
 					continue
@@ -385,7 +386,7 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 			if rep.Animation != nil {
 				anims = append(anims, *rep.Animation)
 			}
-			data, _, err := scene.ExportGLB(csc.Built, anims)
+			data, _, err := sceneexportglb.ExportGLB(csc.Built, anims)
 			if err != nil {
 				return err
 			}

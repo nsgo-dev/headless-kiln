@@ -11,7 +11,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarinagen"
 )
 
 // marinaCommand generates procedural coastal marina, yacht pier, and fishing village prop assets.
@@ -23,24 +26,24 @@ var MarinaCommand = &clikit.Command{
 
 type mrnaResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	Output      string    `json:"output"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Output      string         `json:"output"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +59,16 @@ func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultMarinaType,
-		fmt.Sprintf("coastal marina `preset`: %s", strings.Join(scene.MarinaTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultMarinaStyle,
-		fmt.Sprintf("regional material `style`: %s", strings.Join(scene.MarinaStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenemarina.DefaultMarinaType,
+		fmt.Sprintf("coastal marina `preset`: %s", strings.Join(scenemarina.MarinaTypes(), ", ")))
+	fs.StringVar(&style, "style", scenemarina.DefaultMarinaStyle,
+		fmt.Sprintf("regional material `style`: %s", strings.Join(scenemarina.MarinaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` path with coastal sky and pier lantern lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultMarinaSeed,
+	fs.Int64Var(&seed, "seed", scenemarina.DefaultMarinaSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -93,7 +96,7 @@ func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.MarinaOptions{
+		opts := scenemarina.MarinaOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -101,11 +104,11 @@ func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, mrnaRep, err := scene.BuildMarina(opts)
+		built, mrnaRep, err := scenemarinagen.BuildMarina(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, expRep, err := scene.ExportGLB(built, nil)
+		glbBytes, expRep, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -125,7 +128,7 @@ func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if relErr != nil || relGLB == "" {
 				relGLB = filepath.Base(out)
 			}
-			sceneYAML, err := scene.BuildMarinaSceneYAML(filepath.ToSlash(relGLB), mrnaRep)
+			sceneYAML, err := scenemarina.BuildMarinaSceneYAML(filepath.ToSlash(relGLB), mrnaRep)
 			if err != nil {
 				return err
 			}

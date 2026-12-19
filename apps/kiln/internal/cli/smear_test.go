@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smear"
 )
 
@@ -71,7 +71,7 @@ func TestSmearCLIStretchRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clips, _ := scene.ModelClips(got.Built, 12)
+	clips, _ := scenefbx.ModelClips(got.Built, 12)
 	byName := map[string]*scenemodel.Drawable{}
 	for _, d := range got.Built.Drawables {
 		byName[d.Node.Name] = d

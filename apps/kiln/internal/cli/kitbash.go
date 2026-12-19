@@ -10,7 +10,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var kitbashCommand = &command{
@@ -23,7 +26,7 @@ var kitbashCommand = &command{
 type kitbashVariantOutput struct {
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	scene.KitbashVariantReport
+	scenevertex.KitbashVariantReport
 }
 
 type kitbashResult struct {
@@ -92,7 +95,7 @@ func defineKitbash(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		spec, err := scene.ParseKitbashSpec(raw)
+		spec, err := scenevertex.ParseKitbashSpec(raw)
 		if err != nil {
 			return err
 		}
@@ -107,7 +110,7 @@ func defineKitbash(a *app, fs *flag.FlagSet) func([]string) error {
 			out = filepath.Join("out", stem+".glb")
 		}
 
-		plans, err := scene.PlanKitbashVariants(spec, scene.KitbashPlanOptions{
+		plans, err := scenevertex.PlanKitbashVariants(spec, scenevertex.KitbashPlanOptions{
 			Count:   count,
 			Seed:    seed,
 			Palette: palette,
@@ -132,7 +135,7 @@ func defineKitbash(a *app, fs *flag.FlagSet) func([]string) error {
 
 		// Preload each unique asset referenced by the chosen plans once.
 		specDir := filepath.Dir(specPath)
-		assets := make(map[string]*scene.Scene)
+		assets := make(map[string]*sceneclothedit1.Scene)
 		for _, plan := range plans {
 			for _, ch := range plan.Choices {
 				if ch.Skipped || ch.File == "" {
@@ -158,17 +161,17 @@ func defineKitbash(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		uniqueSigs := make(map[string]bool, len(plans))
-		buildOpts := scene.KitbashBuildOptions{
+		buildOpts := scenevertex.KitbashBuildOptions{
 			MergeMaterials: mergeMaterials,
-			MergeTolerance: scene.DefaultMaterialMergeTolerance,
+			MergeTolerance: scenelod.DefaultMaterialMergeTolerance,
 		}
 
 		for _, plan := range plans {
-			variantScene, rep, err := scene.AssembleKitbashVariant(spec, plan, assets, buildOpts)
+			variantScene, rep, err := scenevertex.AssembleKitbashVariant(spec, plan, assets, buildOpts)
 			if err != nil {
 				return fmt.Errorf("variant %d: %w", plan.Index, err)
 			}
-			glbBytes, _, err := scene.ExportGLB(variantScene.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(variantScene.Built, nil)
 			if err != nil {
 				return fmt.Errorf("export variant %d: %w", plan.Index, err)
 			}

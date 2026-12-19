@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -378,7 +378,7 @@ func maircWriteGLB(outPath string, opts maircOptions) (maircReport, error) {
 		return maircReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return maircReport{}, fmt.Errorf("meshairconditioner: export glb: %w", err)
 	}

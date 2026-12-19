@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 var liquidsimCommand = &command{
@@ -26,11 +26,11 @@ var liquidsimCommand = &command{
 
 type liquidsimResult struct {
 	result
-	Input string                `json:"input"`
-	File  string                `json:"file,omitempty"`
-	Bytes int                   `json:"bytes,omitempty"`
-	Clip  string                `json:"clip,omitempty"`
-	Stats *scene.LiquidSimStats `json:"stats,omitempty"`
+	Input string                     `json:"input"`
+	File  string                     `json:"file,omitempty"`
+	Bytes int                        `json:"bytes,omitempty"`
+	Clip  string                     `json:"clip,omitempty"`
+	Stats *sceneboids.LiquidSimStats `json:"stats,omitempty"`
 	// ParticleFiles lists the per-frame point clouds written with -particles.
 	ParticleFiles []string `json:"particleFiles,omitempty"`
 }
@@ -51,14 +51,14 @@ func defineLiquidsim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&liquid, "liquid", "liquid*", "`glob` naming nodes whose volume is liquid at frame 0 (Blender's Geometry flow)")
 	fs.StringVar(&inflow, "inflow", "inflow*", "`glob` naming nodes that keep emitting liquid (Blender's Inflow flow)")
 	fs.StringVar(&obstacle, "obstacle", "*", "`glob` naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored")
-	fs.IntVar(&resolution, "resolution", scene.DefaultLiquidResolution, fmt.Sprintf("simulation cells `N` along the domain's longest side (%d-%d)", scene.MinLiquidResolution, scene.MaxLiquidResolution))
-	fs.IntVar(&frames, "frames", scene.DefaultLiquidFrames, fmt.Sprintf("baked frames `N`, frame 0 the initial state (1-%d)", scene.MaxLiquidFrames))
-	fs.IntVar(&fps, "fps", scene.DefaultLiquidFPS, fmt.Sprintf("frame `rate` of the simulation and clip (1-%d)", scene.MaxLiquidFPS))
+	fs.IntVar(&resolution, "resolution", sceneboids.DefaultLiquidResolution, fmt.Sprintf("simulation cells `N` along the domain's longest side (%d-%d)", sceneboids.MinLiquidResolution, sceneboids.MaxLiquidResolution))
+	fs.IntVar(&frames, "frames", sceneboids.DefaultLiquidFrames, fmt.Sprintf("baked frames `N`, frame 0 the initial state (1-%d)", sceneboids.MaxLiquidFrames))
+	fs.IntVar(&fps, "fps", sceneboids.DefaultLiquidFPS, fmt.Sprintf("frame `rate` of the simulation and clip (1-%d)", sceneboids.MaxLiquidFPS))
 	fs.StringVar(&gravityStr, "gravity", "0,-9.81,0", "gravity `x,y,z` in m/s^2")
 	fs.Float64Var(&viscosity, "viscosity", 0, "kinematic viscosity in `m^2/s` (water 1e-6, honey about 2e-3)")
-	fs.Float64Var(&radius, "particle-radius", scene.DefaultLiquidParticleRadius, "surface radius of each particle in `cells` (0.25-4)")
-	fs.IntVar(&meshSmoothing, "mesh-smoothing", scene.DefaultLiquidMeshSmoothing, fmt.Sprintf("smoothing `passes` over the surface field (0-%d)", scene.MaxLiquidMeshSmoothing))
-	fs.IntVar(&meshScale, "mesh-scale", scene.DefaultLiquidMeshScale, fmt.Sprintf("surface grid upres `factor` over the simulation grid (1-%d)", scene.MaxLiquidMeshScale))
+	fs.Float64Var(&radius, "particle-radius", sceneboids.DefaultLiquidParticleRadius, "surface radius of each particle in `cells` (0.25-4)")
+	fs.IntVar(&meshSmoothing, "mesh-smoothing", sceneboids.DefaultLiquidMeshSmoothing, fmt.Sprintf("smoothing `passes` over the surface field (0-%d)", sceneboids.MaxLiquidMeshSmoothing))
+	fs.IntVar(&meshScale, "mesh-scale", sceneboids.DefaultLiquidMeshScale, fmt.Sprintf("surface grid upres `factor` over the simulation grid (1-%d)", sceneboids.MaxLiquidMeshScale))
 	fs.Int64Var(&seed, "seed", 0, "`seed` of the particle sampling jitter")
 	fs.StringVar(&velocityStr, "velocity", "0,0,0", "initial velocity `x,y,z` in m/s of liquid and inflow volumes")
 	fs.IntVar(&inflowFrames, "inflow-frames", 0, "stop the inflows after `N` frames (0 keeps them on)")
@@ -72,20 +72,20 @@ func defineLiquidsim(a *app, fs *flag.FlagSet) func([]string) error {
 		inPath := args[0]
 		finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 		switch {
-		case resolution < scene.MinLiquidResolution || resolution > scene.MaxLiquidResolution:
-			return usagef("-resolution must be in [%d, %d], got %d", scene.MinLiquidResolution, scene.MaxLiquidResolution, resolution)
-		case frames < 1 || frames > scene.MaxLiquidFrames:
-			return usagef("-frames must be in [1, %d], got %d", scene.MaxLiquidFrames, frames)
-		case fps < 1 || fps > scene.MaxLiquidFPS:
-			return usagef("-fps must be in [1, %d], got %d", scene.MaxLiquidFPS, fps)
+		case resolution < sceneboids.MinLiquidResolution || resolution > sceneboids.MaxLiquidResolution:
+			return usagef("-resolution must be in [%d, %d], got %d", sceneboids.MinLiquidResolution, sceneboids.MaxLiquidResolution, resolution)
+		case frames < 1 || frames > sceneboids.MaxLiquidFrames:
+			return usagef("-frames must be in [1, %d], got %d", sceneboids.MaxLiquidFrames, frames)
+		case fps < 1 || fps > sceneboids.MaxLiquidFPS:
+			return usagef("-fps must be in [1, %d], got %d", sceneboids.MaxLiquidFPS, fps)
 		case !finite(viscosity) || viscosity < 0:
 			return usagef("-viscosity must be >= 0, got %v", viscosity)
 		case !finite(radius) || radius < 0.25 || radius > 4:
 			return usagef("-particle-radius must be in [0.25, 4], got %v", radius)
-		case meshSmoothing < 0 || meshSmoothing > scene.MaxLiquidMeshSmoothing:
-			return usagef("-mesh-smoothing must be in [0, %d], got %d", scene.MaxLiquidMeshSmoothing, meshSmoothing)
-		case meshScale < 1 || meshScale > scene.MaxLiquidMeshScale:
-			return usagef("-mesh-scale must be in [1, %d], got %d", scene.MaxLiquidMeshScale, meshScale)
+		case meshSmoothing < 0 || meshSmoothing > sceneboids.MaxLiquidMeshSmoothing:
+			return usagef("-mesh-smoothing must be in [0, %d], got %d", sceneboids.MaxLiquidMeshSmoothing, meshSmoothing)
+		case meshScale < 1 || meshScale > sceneboids.MaxLiquidMeshScale:
+			return usagef("-mesh-scale must be in [1, %d], got %d", sceneboids.MaxLiquidMeshScale, meshScale)
 		case inflowFrames < 0:
 			return usagef("-inflow-frames must be >= 0, got %d", inflowFrames)
 		case strings.TrimSpace(domain) == "":
@@ -128,7 +128,7 @@ func defineLiquidsim(a *app, fs *flag.FlagSet) func([]string) error {
 		if diag.HasErrors(ds) {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		bake, err := scene.BakeLiquid(sc, scene.LiquidSimOptions{
+		bake, err := sceneboids.BakeLiquid(sc, sceneboids.LiquidSimOptions{
 			Domain:         domain,
 			Liquid:         liquid,
 			Inflow:         inflow,
@@ -183,7 +183,7 @@ func defineLiquidsim(a *app, fs *flag.FlagSet) func([]string) error {
 }
 
 // liquidPLY encodes particles as a binary little-endian PLY point cloud with per-point velocity.
-func liquidPLY(ps []scene.LiquidParticle) []byte {
+func liquidPLY(ps []sceneboids.LiquidParticle) []byte {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "ply\nformat binary_little_endian 1.0\ncomment kiln liquidsim particles\nelement vertex %d\nproperty float x\nproperty float y\nproperty float z\nproperty float vx\nproperty float vy\nproperty float vz\nend_header\n", len(ps))
 	buf := make([]byte, 24)

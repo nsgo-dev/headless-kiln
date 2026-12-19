@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 const nlaModeEps = 1e-4
@@ -36,7 +37,7 @@ func makeNLAModesDoc(t *testing.T) *gltf.Document {
 
 func baseSpineRot() math3d.Quat { return animcore.RotX(25 * math.Pi / 180) }
 
-func mustChannel(t *testing.T, an scene.GLBNodeAnimation, node int, path string) scene.GLBNodeChannel {
+func mustChannel(t *testing.T, an scenecore4.GLBNodeAnimation, node int, path string) scenecore2.GLBNodeChannel {
 	t.Helper()
 	ch, ok := findChannel(an, node, path)
 	if !ok {

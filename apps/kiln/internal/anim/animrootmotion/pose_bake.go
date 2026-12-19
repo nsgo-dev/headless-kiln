@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 // PoseBakeOptions configures BakePoseGLB, which evaluates a rigged or animated
@@ -652,7 +652,7 @@ func pbakComputeSmoothNormals(pos []math3d.Vec3, indices []uint32) []math3d.Vec3
 // pbakeComputeTangents regenerates MikkTSpace tangents on the baked triangles, returning nil when they do not form a valid mesh.
 func pbakeComputeTangents(pos, norm []math3d.Vec3, uv []math3d.Vec2, indices []uint32) []math3d.Vec4 {
 	m := render3d.Mesh{Positions: pos, Normals: norm, UVs: uv, Indices: indices}
-	if err := scene.MikkTSpaceTangents(&m); err != nil {
+	if err := scenemesh.MikkTSpaceTangents(&m); err != nil {
 		return nil
 	}
 	return m.Tangents

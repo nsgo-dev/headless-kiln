@@ -13,13 +13,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenebodyshapes"
 )
 
 // propagateShapes runs kiln shape propagate: it carries the body's morph targets matching pats onto every outfit and writes each to oDir under its own name.
 func (a *app) propagateShapes(doc *shapeResult, asJSON bool, body *scenemodel.Built, bodyPath string, outfits, pats []string, bindMax float64, oDir string) error {
 	var names []string
-	for _, s := range scene.ListMorphShapes(body) {
+	for _, s := range sceneface.ListMorphShapes(body) {
 		if slices.Contains(names, s.Name) {
 			continue
 		}
@@ -36,7 +40,7 @@ func (a *app) propagateShapes(doc *shapeResult, asJSON bool, body *scenemodel.Bu
 	rep := &shapePropagateReport{Names: names}
 	doc.Propagate = rep
 	offsets, err := bodyShapeOffsets(body, bodyPath)
-	if err != nil && slices.ContainsFunc(names, func(n string) bool { return slices.Contains(scene.BodyShapeNames, n) }) {
+	if err != nil && slices.ContainsFunc(names, func(n string) bool { return slices.Contains(scenebodyshapes.BodyShapeNames, n) }) {
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 			Severity: diag.Warning, Code: diag.CodeShapeNoOffsets, Stage: diag.StageMesh, File: bodyPath,
 			Message: fmt.Sprintf("no bone offsets for the body sliders: %v", err),
@@ -64,17 +68,17 @@ func (a *app) propagateShapes(doc *shapeResult, asJSON bool, body *scenemodel.Bu
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, doc, &doc.result)
 		}
-		pr, err := scene.PropagateMorphShapes(sc.Built, body, names, offsets, bindMax)
+		pr, err := sceneclothproxy.PropagateMorphShapes(sc.Built, body, names, offsets, bindMax)
 		if err != nil {
 			return fmt.Errorf("-to %s: %w", in, err)
 		}
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
-		scene.PadMorphWeightChannels(sc.Built, anims)
-		data, _, err := scene.ExportGLB(sc.Built, anims)
+		sceneface.PadMorphWeightChannels(sc.Built, anims)
+		data, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 		if err != nil {
 			return fmt.Errorf("-to %s: %w", in, err)
 		}
@@ -115,7 +119,7 @@ func sameFile(a, b string) bool {
 }
 
 // bodyShapeOffsets works out the bone offsets of the -add-shapes body length sliders from the humanoid skeleton of the body at path.
-func bodyShapeOffsets(body *scenemodel.Built, path string) (map[string][]scene.BodyBoneOffset, error) {
+func bodyShapeOffsets(body *scenemodel.Built, path string) (map[string][]scenebodyshapes.BodyBoneOffset, error) {
 	if ext := strings.ToLower(filepath.Ext(path)); ext != ".glb" && ext != ".gltf" {
 		return nil, fmt.Errorf("%s is not a .glb or .gltf file", filepath.Base(path))
 	}
@@ -127,5 +131,5 @@ func bodyShapeOffsets(body *scenemodel.Built, path string) (map[string][]scene.B
 	if err != nil {
 		return nil, err
 	}
-	return scene.BodyShapeOffsets(body, bm.Bones)
+	return scenebodyshapes.BodyShapeOffsets(body, bm.Bones)
 }

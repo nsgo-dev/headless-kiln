@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestMagicshopCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +67,8 @@ func TestMagicshopCLISingleJSONAndScene(t *testing.T) {
 
 func TestMagicshopCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.MagicshopStyles()
-	for i, preset := range scene.MagicshopTypes() {
+	styles := scenetemple.MagicshopStyles()
+	for i, preset := range scenetemple.MagicshopTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

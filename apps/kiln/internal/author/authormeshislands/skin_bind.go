@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
 )
 
 // SkinBindSkeleton selects how BindSkin constructs or acquires the skeleton.
@@ -343,7 +343,7 @@ func BindSkin(b *scenemodel.Built, opts SkinBindOptions) (SkinBindReport, error)
 		for i, bn := range bones {
 			heads[i], tails[i] = bn.head, bn.tail
 		}
-		res := scene.BoneHeatWeights(groupPos, groupTris, heads, tails)
+		res := sceneoffice.BoneHeatWeights(groupPos, groupTris, heads, tails)
 		groupWeights, noVisible = res.Weights, res.NoVisibleBone
 		// Bone heat has no passes or falloff to report.
 		smoothIters, falloff = 0, 0

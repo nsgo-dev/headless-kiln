@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestVolcanoCLISingleAndJSON(t *testing.T) {
@@ -87,8 +87,8 @@ func TestVolcanoCLIWithScene(t *testing.T) {
 
 func TestVolcanoCLIAllTypesAndPalettes(t *testing.T) {
 	dir := t.TempDir()
-	palettes := scene.VolcanoPalettes()
-	for i, vt := range scene.VolcanoTypes() {
+	palettes := scenewaterbody.VolcanoPalettes()
+	for i, vt := range scenewaterbody.VolcanoTypes() {
 		pal := palettes[i%len(palettes)]
 		out := filepath.Join(dir, vt+".glb")
 		var stdout, stderr bytes.Buffer

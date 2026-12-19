@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 const (
@@ -300,7 +301,7 @@ func AnalyzeMeshBoundsGLB(inPath string, opts MeshBoundsOptions) (MeshBoundsRepo
 		return MeshBoundsReport{}, fmt.Errorf("meshbounds: %w", err)
 	}
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshBoundsReport{}, fmt.Errorf("meshbounds: load %s: %w", inPath, err)
 	}

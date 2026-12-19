@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestTavernCLIDeterminismAndJSON(t *testing.T) {
@@ -72,9 +71,9 @@ func TestTavernCLIDeterminismAndJSON(t *testing.T) {
 
 func TestTavernCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.TavernStyles()
+	styles := scenebiome.TavernStyles()
 
-	for i, preset := range scene.TavernTypes() {
+	for i, preset := range scenebiome.TavernTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

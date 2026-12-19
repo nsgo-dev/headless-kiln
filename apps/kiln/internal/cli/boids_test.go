@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 // writeBoidAgentGLB writes a body with a "wing" child whose flap clip rotates it about Z over one second.
@@ -43,7 +44,7 @@ func writeBoidAgentGLB(t *testing.T, dir string) string {
 	}
 	times := []float32{0, 0.5, 1}
 	rots := []math3d.Quat{math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 0.6), math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, -0.6), math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 0.6)}
-	glb, _, err := scene.ExportGLB(built, []scenemodel.GLBAnimation{{Name: "flap", Times: times, Channels: []scenemodel.GLBChannel{{Node: wing, Path: scenemodel.GLBPathRotation, Rotations: rots}}}})
+	glb, _, err := sceneexportglb.ExportGLB(built, []scenemodel.GLBAnimation{{Name: "flap", Times: times, Channels: []scenemodel.GLBChannel{{Node: wing, Path: scenemodel.GLBPathRotation, Rotations: rots}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func TestBoidsCLIAnimatedAgentAndDeterminism(t *testing.T) {
 	}
 	var clip *gltf.Animation
 	for i := range doc.Animations {
-		if doc.Animations[i].Name == scene.BoidsClipName {
+		if doc.Animations[i].Name == sceneboids.BoidsClipName {
 			clip = &doc.Animations[i]
 		}
 	}
@@ -152,7 +153,7 @@ func TestBoidsCLIGoalNode(t *testing.T) {
 			MeshID: 1, MaterialID: 1, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}},
 		}}}}, Meshes: 1, Materials: 1,
 	}
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

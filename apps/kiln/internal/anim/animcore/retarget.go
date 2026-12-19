@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // RetargetOptions configures Retarget.
@@ -217,10 +218,10 @@ func DroppedBones(rig *anim3d.Rig, m *anim3d.BoneMap, carried []RetargetBone, mo
 }
 
 // glbAnimation writes a clip anim3d.Retarget returned as a LINEAR glTF animation: a rotation channel per track, and a translation channel for joint hips, the only one whose translation moves (the others hold the single rest key anim3d.Retarget gives every track, as do all scales). Every rotation track is keyed at the same times; a key within float32 rounding of the one before is dropped, since glTF needs strictly increasing times.
-func GlbAnimation(clip *anim3d.Clip, hips int) scene.GLBNodeAnimation {
-	var an scene.GLBNodeAnimation
+func GlbAnimation(clip *anim3d.Clip, hips int) scenecore4.GLBNodeAnimation {
+	var an scenecore4.GLBNodeAnimation
 	for _, event := range clip.Events {
-		an.Events = append(an.Events, scene.GLBClipEvent{Time: event.Time, Name: event.Name, Payload: event.Payload, Data: event.Data})
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: event.Time, Name: event.Name, Payload: event.Payload, Data: event.Data})
 	}
 	if len(clip.Tracks) == 0 {
 		return an
@@ -234,16 +235,16 @@ func GlbAnimation(clip *anim3d.Clip, hips int) scene.GLBNodeAnimation {
 		an.Times = append(an.Times, t)
 		keep = append(keep, k)
 	}
-	var pos *scene.GLBNodeChannel
+	var pos *scenecore2.GLBNodeChannel
 	for _, tr := range clip.Tracks {
-		ch := scene.GLBNodeChannel{Node: tr.JointIndex, Path: "rotation"}
+		ch := scenecore2.GLBNodeChannel{Node: tr.JointIndex, Path: "rotation"}
 		for _, k := range keep {
 			q := tr.Rotations[k].Value
 			ch.Values = append(ch.Values, q.X, q.Y, q.Z, q.W)
 		}
 		an.Channels = append(an.Channels, ch)
 		if tr.JointIndex == hips {
-			pos = &scene.GLBNodeChannel{Node: hips, Path: "translation"}
+			pos = &scenecore2.GLBNodeChannel{Node: hips, Path: "translation"}
 			for _, k := range keep {
 				p := tr.Translations[k].Value
 				pos.Values = append(pos.Values, p.X, p.Y, p.Z)
@@ -257,7 +258,7 @@ func GlbAnimation(clip *anim3d.Clip, hips int) scene.GLBNodeAnimation {
 }
 
 // retargetMorphs pairs shapes by exact name. A matching node name can resolve a shape animated on several source meshes.
-func RetargetMorphs(out *scene.GLBNodeAnimation, src, dst *gltf.Document, clip *gltf.Animation) (int, error) {
+func RetargetMorphs(out *scenecore4.GLBNodeAnimation, src, dst *gltf.Document, clip *gltf.Animation) (int, error) {
 	type column struct{ node, index int }
 	sources := map[string][]column{}
 	for _, ch := range clip.Channels {
@@ -319,7 +320,7 @@ func RetargetMorphs(out *scene.GLBNodeAnimation, src, dst *gltf.Document, clip *
 		if len(rest) > math.MaxUint32/4/len(out.Times) {
 			return 0, errors.New("morph track exceeds the GLB buffer limit")
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, len(rest)*len(out.Times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, len(rest)*len(out.Times))}
 		samples := map[int][]float32{}
 		for _, b := range bindings {
 			samples[b.from.node] = nil

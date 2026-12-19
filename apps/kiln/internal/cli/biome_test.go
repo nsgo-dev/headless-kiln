@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestBiomeCLIAlpineJSONDeterminismAndRender(t *testing.T) {
@@ -83,7 +82,7 @@ func TestBiomeCLIAlpineJSONDeterminismAndRender(t *testing.T) {
 	if !bytes.Equal(sumA, sumB) {
 		t.Fatalf("biome.json is not byte-identical across runs")
 	}
-	var diskSummary scene.BiomeSummary
+	var diskSummary scenebiome.BiomeSummary
 	if err := json.Unmarshal(sumA, &diskSummary); err != nil {
 		t.Fatalf("unmarshal biome.json: %v", err)
 	}
@@ -125,7 +124,7 @@ func TestBiomeCLIAlpineJSONDeterminismAndRender(t *testing.T) {
 
 func TestBiomeCLIAllSixPresets(t *testing.T) {
 	root := t.TempDir()
-	for _, preset := range scene.BiomePresets() {
+	for _, preset := range scenebiome.BiomePresets() {
 		t.Run(preset, func(t *testing.T) {
 			outDir := filepath.Join(root, preset)
 			var out, errBuf bytes.Buffer

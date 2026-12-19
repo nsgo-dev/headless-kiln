@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshairhockeyCommand = &clikit.Command{
@@ -666,7 +666,7 @@ func mahkWriteGLB(outPath string, opts mahkOptions) (mahkReport, error) {
 		return mahkReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mahkReport{}, fmt.Errorf("meshairhockey: export glb: %w", err)
 	}

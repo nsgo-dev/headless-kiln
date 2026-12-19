@@ -19,7 +19,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // localizeCommand bakes localized variants of a sign or texture from string tables.
@@ -286,12 +287,12 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 				var base *image.NRGBA
 				s := rec.Sign
 				text, _ := table.Lookup(loc, s.Text.Key)
-				spec := scene.SignSpec{Type: s.Type, Text: text, Icon: s.Icon, BgColor: s.BgColor, FgColor: s.FgColor, Width: s.Width, Height: s.Height, Seed: s.Seed}
+				spec := sceneprop.SignSpec{Type: s.Type, Text: text, Icon: s.Icon, BgColor: s.BgColor, FgColor: s.FgColor, Width: s.Width, Height: s.Height, Seed: s.Seed}
 				if spec.Type == "" {
-					spec.Type = scene.SignTypeRoadSign
+					spec.Type = sceneprop.SignTypeRoadSign
 				}
 				if spec.Seed == 0 {
-					spec.Seed = scene.DefaultSignSeed
+					spec.Seed = sceneprop.DefaultSignSeed
 				}
 				if s.Emissive != nil {
 					spec.Emissive, spec.EmissiveExplicit = *s.Emissive, true
@@ -300,14 +301,14 @@ func defineLocalize(a *app, fs *flag.FlagSet) func([]string) error {
 					base = b
 					painter(b, e, rect, fg, shadow)
 				}
-				built, _, err := scene.BuildSign(spec)
+				built, _, err := sceneprop.BuildSign(spec)
 				if err != nil {
 					return usagef("%v", err)
 				}
 				if paintErr != nil {
 					return usagef("%s: %v", loc, paintErr)
 				}
-				glb, _, err := scene.ExportGLB(built.Built, nil)
+				glb, _, err := sceneexportglb.ExportGLB(built.Built, nil)
 				if err != nil {
 					return err
 				}

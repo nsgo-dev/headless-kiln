@@ -3,12 +3,11 @@ package cmdc
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestCampCLIDeterminismAndJSON(t *testing.T) {
@@ -70,9 +69,9 @@ func TestCampCLIDeterminismAndJSON(t *testing.T) {
 
 func TestCampCLIAllPiecesStylesAndLitFlag(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.CampStyles()
+	styles := sceneobject.CampStyles()
 
-	for i, piece := range scene.CampPieces() {
+	for i, piece := range sceneobject.CampPieces() {
 		style := styles[i%len(styles)]
 		outPath := filepath.Join(dir, piece+"_"+style+".glb")
 		var out, errBuf bytes.Buffer

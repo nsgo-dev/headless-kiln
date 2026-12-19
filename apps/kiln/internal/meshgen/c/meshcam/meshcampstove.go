@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var MeshcampstoveCommand = &clikit.Command{
@@ -49,21 +52,21 @@ type mcstStoveOptions struct {
 }
 
 type mcstStoveReport struct {
-	Output      string    `json:"output,omitempty"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Lit         bool      `json:"lit"`
-	Cookware    bool      `json:"cookware"`
-	Seed        int64     `json:"seed"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Output      string         `json:"output,omitempty"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Lit         bool           `json:"lit"`
+	Cookware    bool           `json:"cookware"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mcstStoveResult struct {
@@ -1246,8 +1249,8 @@ func mcstStoveBuildWoodstove(bs *mcstStoveBuilderSet, rng *rand.Rand, lit, cookw
 // Grounding, Scaling, Tangents, and GLB Assembly
 // -----------------------------------------------------------------------------
 
-func mcstStoveComputeBounds(bs *mcstStoveBuilderSet) scene.Box {
-	bounds := scene.Box{
+func mcstStoveComputeBounds(bs *mcstStoveBuilderSet) scenecore4.Box {
+	bounds := scenecore4.Box{
 		Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 		Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 	}
@@ -1307,7 +1310,7 @@ func mcstStoveGroundAndFit(bs *mcstStoveBuilderSet, targetW, targetD, targetH fl
 }
 
 func mcstStoveComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	n := len(mesh.Positions)
@@ -1469,7 +1472,7 @@ func mcstStoveBuildScene(opts mcstStoveOptions) (*scenemodel.Built, mcstStoveRep
 		nextID      uint32
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1541,7 +1544,7 @@ func mcstStoveBuildScene(opts mcstStoveOptions) (*scenemodel.Built, mcstStoveRep
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mcstStoveReport{
 		Style:       cfg.Style,
@@ -1571,7 +1574,7 @@ func mcstStoveWriteGLB(outPath string, opts mcstStoveOptions) (mcstStoveReport, 
 	if err != nil {
 		return mcstStoveReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mcstStoveReport{}, fmt.Errorf("meshcampstove: export GLB: %w", err)
 	}

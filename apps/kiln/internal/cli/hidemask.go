@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var hidemaskCommand = &command{
@@ -28,7 +29,7 @@ type hidemaskResult struct {
 	Bytes     int    `json:"bytes,omitempty"`
 	Sidecar   string `json:"sidecar,omitempty"`
 	Attribute string `json:"attribute,omitempty"`
-	scene.HideMask
+	sceneclothproxy.HideMask
 }
 
 // hideMaskSidecar is the -sidecar document: per outfit, the hidden faces of each body part in the triangle order of its exported primitive, and the kiln mask call that removes them.
@@ -78,7 +79,7 @@ func defineHideMask(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&poses, "poses", "rest", "sampled `poses`: rest, all (rest and every clip of the body) or clip=<name>; a face stays unless covered in every one")
 	fs.IntVar(&samples, "samples", 8, "`frames` sampled evenly across each clip, both ends included")
 	fs.StringVar(&mode, "mode", "faces", "`test`: faces (corners and centroid along each face normal) or vertices (each vertex along its smoothed normal; a face is hidden when all three corners are)")
-	fs.StringVar(&outAttr, "out-attr", scene.HideMaskAttribute, "underscore-prefixed vertex `attribute` for the bitmask, a FLOAT holding bit N where every face around the vertex is hidden under outfit N")
+	fs.StringVar(&outAttr, "out-attr", sceneclothproxy.HideMaskAttribute, "underscore-prefixed vertex `attribute` for the bitmask, a FLOAT holding bit N where every face around the vertex is hidden under outfit N")
 	fs.StringVar(&vcolor, "vcolor-channel", "", "also write the single outfit's bit as 1 or 0 into this COLOR_0 `channel`: r, g, b or a")
 	fs.StringVar(&sidecar, "sidecar", "", "write the hidden face indices per outfit and part, and the kiln mask call for each, to this `.json` file")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-hidemask.glb)")
@@ -95,15 +96,15 @@ func defineHideMask(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("%v", err)
 		}
-		spec := scene.HideMaskSpec{Offset: offset, Reach: reach, Samples: samples, Mode: mode, Poses: poses}
+		spec := sceneclothproxy.HideMaskSpec{Offset: offset, Reach: reach, Samples: samples, Mode: mode, Poses: poses}
 		if c, ok := strings.CutPrefix(poses, "clip="); ok {
 			spec.Poses, spec.Clip = "clip", c
 		}
-		if err := scene.ValidateHideMaskSpec(spec); err != nil {
+		if err := sceneclothproxy.ValidateHideMaskSpec(spec); err != nil {
 			return usagef("hidemask: %s", strings.NewReplacer("offset", "-offset", "reach", "-reach", "samples", "-samples", "mode", "-mode", "poses", "-poses").Replace(err.Error()))
 		}
-		if len(outfitPaths) > scene.HideMaskMaxOutfits {
-			return usagef("-outfit lists %d outfits; a bitmask holds at most %d", len(outfitPaths), scene.HideMaskMaxOutfits)
+		if len(outfitPaths) > sceneclothproxy.HideMaskMaxOutfits {
+			return usagef("-outfit lists %d outfits; a bitmask holds at most %d", len(outfitPaths), sceneclothproxy.HideMaskMaxOutfits)
 		}
 		if vcolor != "" {
 			if len(vcolor) != 1 || !strings.Contains("rgba", strings.ToLower(vcolor)) {
@@ -162,17 +163,17 @@ func defineHideMask(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// The clips are read before the export, as kiln mask does, so the masked body keeps them.
 		var anims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(body.Built, 30)
+		clips, _ := scenefbx.ModelClips(body.Built, 30)
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
-		hm, err := scene.ComputeHideMask(body.Built, outfits, names, spec)
+		hm, err := sceneclothproxy.ComputeHideMask(body.Built, outfits, names, spec)
 		doc.HideMask = hm
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		data, _, err := scene.ExportHideMaskGLB(body.Built, anims, hm, outAttr, vcolor)
+		data, _, err := sceneclothproxy.ExportHideMaskGLB(body.Built, anims, hm, outAttr, vcolor)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -217,7 +218,7 @@ func defineHideMask(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func hideMaskSidecarFor(model string, outfitPaths []string, hm scene.HideMask, attr, vcolor string) hideMaskSidecar {
+func hideMaskSidecarFor(model string, outfitPaths []string, hm sceneclothproxy.HideMask, attr, vcolor string) hideMaskSidecar {
 	sc := hideMaskSidecar{
 		Version: 1, Generator: "kiln hidemask", Model: filepath.Base(model), Attribute: attr,
 		Encoding:    "FLOAT SCALAR holding an integer bitmask: bit N is set on a vertex when every face around it is hidden under outfit N, so removing each face with a flagged corner never removes a visible face",

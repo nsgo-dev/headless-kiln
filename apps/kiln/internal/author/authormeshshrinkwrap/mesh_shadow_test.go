@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -242,7 +242,7 @@ func TestMeshShadowDecimateSphereAndGLBRoundTrip(t *testing.T) {
 	outPath := filepath.Join(dir, "sphere-shadow.glb")
 
 	built := mshdwTestUVSphere(1.0, 12, 24)
-	inGLB, _, err := scene.ExportGLB(built, nil)
+	inGLB, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export input sphere: %v", err)
 	}
@@ -362,7 +362,7 @@ func TestMeshShadowDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "shadow1.glb")
 	out2 := filepath.Join(dir, "shadow2.glb")
 
-	inGLB, _, err := scene.ExportGLB(mshdwTestUVSphere(1.0, 10, 20), nil)
+	inGLB, _, err := sceneexportglb.ExportGLB(mshdwTestUVSphere(1.0, 10, 20), nil)
 	if err != nil {
 		t.Fatalf("export input: %v", err)
 	}

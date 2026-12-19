@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // Supported procedural kitchen prop styles for BuildMeshKitchen and WriteMeshKitchenGLB.
@@ -391,7 +391,7 @@ func WriteMeshKitchenGLB(outPath string, opts MeshKitchenOptions) (MeshKitchenRe
 		return MeshKitchenReport{}, err
 	}
 
-	glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshKitchenReport{}, fmt.Errorf("meshkitchen: export glb: %w", err)
 	}

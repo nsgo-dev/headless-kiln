@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // makeTestSoftCube builds a closed cube of edge size with n x n quads per face, resting on y = 0, with each face's vertices unshared as exporters write them; color gives COLOR_0 per vertex when non-nil.
@@ -86,7 +90,7 @@ func loadTestSlidingCube(t *testing.T) *scenemodel.Built {
 	t.Helper()
 	built := makeTestSoftCube(t, 1, 0.5, nil)
 	node := built.Objects["jelly"]
-	glb, err := scene.EncodeGLBFull(built, []scenemodel.GLBAnimation{{
+	glb, err := sceneexportglb.EncodeGLBFull(built, []scenemodel.GLBAnimation{{
 		Name:  "lift",
 		Times: []float32{0, 1},
 		Channels: []scenemodel.GLBChannel{{
@@ -102,7 +106,7 @@ func loadTestSlidingCube(t *testing.T) *scenemodel.Built {
 	if err := os.WriteFile(filepath.Join(dir, "jelly.glb"), glb, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "wrap.scene.yaml"), scene.WrapModelYAML("jelly", "jelly", "jelly.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "wrap.scene.yaml"), scenecore8.WrapModelYAML("jelly", "jelly", "jelly.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -255,7 +259,7 @@ func TestBakeSoftBodyWindPushesDownwind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.Fields = []scene.ForceField{}
+	opts.Fields = []scenesculpt.ForceField{}
 	empty, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -263,11 +267,11 @@ func TestBakeSoftBodyWindPushesDownwind(t *testing.T) {
 	if !bytes.Equal(still.GLB, empty.GLB) || !reflect.DeepEqual(still.Stats, empty.Stats) {
 		t.Fatal("an empty field list changed the bake")
 	}
-	wind, err := scene.ParseForceField("wind:direction=1,0,0,strength=20,noise=0.3,seed=4")
+	wind, err := scenesculpt.ParseForceField("wind:direction=1,0,0,strength=20,noise=0.3,seed=4")
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.Fields = []scene.ForceField{wind}
+	opts.Fields = []scenesculpt.ForceField{wind}
 	blown, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -285,7 +289,7 @@ func TestBakeSoftBodyWindPushesDownwind(t *testing.T) {
 	if !bytes.Equal(blown.GLB, again.GLB) {
 		t.Fatal("two identical field bakes differ")
 	}
-	opts.Fields = []scene.ForceField{{Type: scene.ForceFieldVortex}}
+	opts.Fields = []scenesculpt.ForceField{{Type: scenesculpt.ForceFieldVortex}}
 	if _, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts); err == nil {
 		t.Fatal("an invalid field was accepted")
 	}

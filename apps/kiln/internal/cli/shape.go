@@ -19,7 +19,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 )
 
 var shapeCommand = &command{
@@ -70,26 +76,26 @@ var shapeFlags = map[string][]string{
 
 type shapeResult struct {
 	result
-	Op         string                       `json:"op"`
-	Input      string                       `json:"input"`
-	File       string                       `json:"file,omitempty"`
-	Bytes      int                          `json:"bytes,omitempty"`
-	Shapes     []scene.MorphShapeInfo       `json:"shapes,omitempty"`
-	Check      *scene.ShapeSetReport        `json:"check,omitempty"`
-	Mix        *scene.MixShapeReport        `json:"mix,omitempty"`
-	Blend      *scene.BlendShapeReport      `json:"blend,omitempty"`
-	Split      *scene.SplitShapeReport      `json:"split,omitempty"`
-	Mirror     *scene.MirrorShapeReport     `json:"mirror,omitempty"`
-	Prune      *scene.PruneShapeReport      `json:"prune,omitempty"`
-	Rename     *scene.RenameShapeReport     `json:"rename,omitempty"`
-	Normalize  *scene.NormalizeShapeReport  `json:"normalize,omitempty"`
-	Corrective *scene.CorrectiveShapeReport `json:"corrective,omitempty"`
-	Join       *scene.JoinShapeReport       `json:"join,omitempty"`
-	Transfer   *scene.TransferShapeReport   `json:"transfer,omitempty"`
-	Propagate  *shapePropagateReport        `json:"propagate,omitempty"`
-	FromPose   *scene.FromPoseReport        `json:"fromPose,omitempty"`
-	FromPoses  *scene.FromPosesReport       `json:"fromPoses,omitempty"`
-	Compress   *scene.MorphCompressReport   `json:"compress,omitempty"`
+	Op         string                           `json:"op"`
+	Input      string                           `json:"input"`
+	File       string                           `json:"file,omitempty"`
+	Bytes      int                              `json:"bytes,omitempty"`
+	Shapes     []sceneface.MorphShapeInfo       `json:"shapes,omitempty"`
+	Check      *sceneface.ShapeSetReport        `json:"check,omitempty"`
+	Mix        *sceneface.MixShapeReport        `json:"mix,omitempty"`
+	Blend      *sceneface.BlendShapeReport      `json:"blend,omitempty"`
+	Split      *sceneface.SplitShapeReport      `json:"split,omitempty"`
+	Mirror     *sceneface.MirrorShapeReport     `json:"mirror,omitempty"`
+	Prune      *sceneface.PruneShapeReport      `json:"prune,omitempty"`
+	Rename     *sceneface.RenameShapeReport     `json:"rename,omitempty"`
+	Normalize  *sceneface.NormalizeShapeReport  `json:"normalize,omitempty"`
+	Corrective *sceneface.CorrectiveShapeReport `json:"corrective,omitempty"`
+	Join       *sceneface.JoinShapeReport       `json:"join,omitempty"`
+	Transfer   *sceneface.TransferShapeReport   `json:"transfer,omitempty"`
+	Propagate  *shapePropagateReport            `json:"propagate,omitempty"`
+	FromPose   *sceneface.FromPoseReport        `json:"fromPose,omitempty"`
+	FromPoses  *sceneface.FromPosesReport       `json:"fromPoses,omitempty"`
+	Compress   *scenecore6.MorphCompressReport  `json:"compress,omitempty"`
 }
 
 // shapePropagateReport is what kiln shape propagate carried: the body's morph targets it matched and, per outfit, the file it wrote, the transfer and the outfit's penetration of the body.
@@ -102,11 +108,11 @@ type shapePropagatedOutfit struct {
 	Input string `json:"input"`
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	scene.PropagateShapeReport
+	sceneface.PropagateShapeReport
 }
 
 // jointRotationFlag parses repeatable -joint name=rx,ry,rz degree flags.
-type jointRotationFlag []scene.JointRotation
+type jointRotationFlag []sceneface.JointRotation
 
 func (j *jointRotationFlag) String() string {
 	if j == nil || len(*j) == 0 {
@@ -137,7 +143,7 @@ func (j *jointRotationFlag) Set(s string) error {
 		}
 		deg[i] = v
 	}
-	*j = append(*j, scene.JointRotation{Name: name, DegXYZ: deg})
+	*j = append(*j, sceneface.JointRotation{Name: name, DegXYZ: deg})
 	return nil
 }
 
@@ -214,9 +220,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&froms, "from", "join: deformed copy `file` of the model to join as a shape; repeatable")
 	fs.StringVar(&names, "names", "", "join: comma-separated morph target `names`, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body_*)")
 	fs.StringVar(&match, "match", "index", "join: vertex correspondence `mode`: index (same parts and vertex order) or position (nearest source vertex within -tolerance)")
-	fs.Float64Var(&tolerance, "tolerance", scene.DefaultMorphPositionTolerance, "join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in `metres`")
-	fs.Float64Var(&nrmTol, "normal-tolerance", scene.DefaultMorphNormalTolerance, "compress: the same for normal and tangent deltas, in unit `lengths`")
-	fs.StringVar(&quantize, "quantize", scene.MorphDeltaFloat, "compress: smallest `type` deltas may take: float, int16 or int8 (KHR_mesh_quantization normalized integers, used where their rounding stays within the tolerance)")
+	fs.Float64Var(&tolerance, "tolerance", scenecore2.DefaultMorphPositionTolerance, "join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in `metres`")
+	fs.Float64Var(&nrmTol, "normal-tolerance", scenecore2.DefaultMorphNormalTolerance, "compress: the same for normal and tangent deltas, in unit `lengths`")
+	fs.StringVar(&quantize, "quantize", scenecore2.MorphDeltaFloat, "compress: smallest `type` deltas may take: float, int16 or int8 (KHR_mesh_quantization normalized integers, used where their rounding stays within the tolerance)")
 	fs.BoolVar(&normals, "normals", false, "join: also write NORMAL deltas")
 	fs.StringVar(&source, "source", "", "transfer: source mesh `file` whose morph targets are carried onto the model across topologies")
 	fs.StringVar(&shapes, "shapes", "", "transfer: comma-separated source morph target `names` (default all)")
@@ -270,14 +276,14 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Validate op-specific flags before loading the model.
 		var (
-			mixWeights  []scene.ShapeWeight
+			mixWeights  []sceneface.ShapeWeight
 			dropNames   []string
-			renames     []scene.ShapeRename
+			renames     []sceneface.ShapeRename
 			normNames   []string
 			joinNames   []string
 			xferNames   []string
-			relPose     *scene.ShapePose
-			poseLib     []scene.NamedPose
+			relPose     *sceneface.ShapePose
+			poseLib     []sceneface.NamedPose
 			poseClip    string
 			poseMarkers []string
 			poseMap     map[string]string
@@ -298,7 +304,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("shape mix requires -name <new> or -bake")
 			}
 		case shapeOpCheck, shapeOpFromPoses:
-			if _, ok := scene.ShapeSetNames(shapeSet); !ok {
+			if _, ok := sceneface.ShapeSetNames(shapeSet); !ok {
 				return usagef("-set must be arkit or visemes, got %q", shapeSet)
 			}
 			if op == shapeOpFromPoses {
@@ -307,7 +313,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				var err error
 				if fi, serr := os.Stat(poseSrc); serr == nil && fi.IsDir() {
-					if poseLib, err = scene.LoadPoseLibrary(poseSrc); err != nil {
+					if poseLib, err = sceneface.LoadPoseLibrary(poseSrc); err != nil {
 						return usagef("-poses: %v", err)
 					}
 				} else {
@@ -328,7 +334,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 					if err := yaml.Unmarshal(data, &raw); err != nil {
 						return usagef("-map %s: want set name: pose name entries: %v", renameMap, err)
 					}
-					if poseMap, err = scene.ResolvePoseMap(shapeSet, raw); err != nil {
+					if poseMap, err = sceneface.ResolvePoseMap(shapeSet, raw); err != nil {
 						return usagef("-map %s: %v", renameMap, err)
 					}
 				}
@@ -499,7 +505,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			if math.IsNaN(nrmTol) || math.IsInf(nrmTol, 0) || nrmTol < 0 {
 				return usagef("-normal-tolerance must be finite and >= 0, got %v", nrmTol)
 			}
-			if !slices.Contains([]string{scene.MorphDeltaFloat, scene.MorphDeltaInt16, scene.MorphDeltaInt8}, quantize) {
+			if !slices.Contains([]string{scenecore2.MorphDeltaFloat, scenecore2.MorphDeltaInt16, scenecore2.MorphDeltaInt8}, quantize) {
 				return usagef("-quantize must be float, int16 or int8, got %q", quantize)
 			}
 		case shapeOpFromPose:
@@ -521,12 +527,12 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || strings.TrimSpace(rc) == "" {
 					return usagef("-relative-to wants [clip@]seconds with seconds >= 0, got %q", relTo)
 				}
-				relPose = &scene.ShapePose{Clip: strings.TrimSpace(rc), Time: v}
+				relPose = &sceneface.ShapePose{Clip: strings.TrimSpace(rc), Time: v}
 			}
 		}
 
 		if op == shapeOpCompress {
-			return a.compressShapes(&doc, asJSON, inputPath, out, scene.MorphCompressOptions{PositionTolerance: tolerance, NormalTolerance: nrmTol, Quantize: quantize})
+			return a.compressShapes(&doc, asJSON, inputPath, out, scenecore2.MorphCompressOptions{PositionTolerance: tolerance, NormalTolerance: nrmTol, Quantize: quantize})
 		}
 
 		sc, ds, err := loadMeshInput(inputPath)
@@ -544,7 +550,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		switch op {
 		case shapeOpList:
-			shapes := scene.ListMorphShapes(sc.Built)
+			shapes := sceneface.ListMorphShapes(sc.Built)
 			doc.Shapes = shapes
 			if !asJSON {
 				if len(shapes) == 0 {
@@ -564,7 +570,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 
 		case shapeOpCheck:
-			rep, err := scene.CheckShapeSet(sc.Built, shapeSet)
+			rep, err := sceneface.CheckShapeSet(sc.Built, shapeSet)
 			if err != nil {
 				return err
 			}
@@ -576,7 +582,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 
 		case shapeOpBlend:
-			rep, err := scene.BlendFromShape(sc.Built, target, scene.BlendShapeOptions{From: blendFrom, Factor: factor, Add: add})
+			rep, err := sceneface.BlendFromShape(sc.Built, target, sceneface.BlendShapeOptions{From: blendFrom, Factor: factor, Add: add})
 			if err != nil {
 				return usagef("shape blend: %v", err)
 			}
@@ -590,7 +596,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 
 		case shapeOpMix:
-			rep, err := scene.MixMorphShapes(sc.Built, mixWeights, scene.MixShapeOptions{
+			rep, err := sceneface.MixMorphShapes(sc.Built, mixWeights, sceneface.MixShapeOptions{
 				Name: name,
 				Bake: bake,
 			})
@@ -600,7 +606,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Mix = &rep
 
 		case shapeOpSplit:
-			rep, err := scene.SplitMorphShape(sc.Built, target, scene.SplitShapeOptions{
+			rep, err := sceneface.SplitMorphShape(sc.Built, target, sceneface.SplitShapeOptions{
 				SuffixL: suffixL,
 				SuffixR: suffixR,
 				Falloff: falloff,
@@ -612,14 +618,14 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Split = &rep
 
 		case shapeOpMirror:
-			rep, err := scene.MirrorMorphShape(sc.Built, target, name)
+			rep, err := sceneface.MirrorMorphShape(sc.Built, target, name)
 			if err != nil {
 				return err
 			}
 			doc.Mirror = &rep
 
 		case shapeOpPrune:
-			rep, err := scene.PruneMorphShapes(sc.Built, scene.PruneShapeOptions{
+			rep, err := sceneface.PruneMorphShapes(sc.Built, sceneface.PruneShapeOptions{
 				Drop:         dropNames,
 				UseThreshold: set["threshold"],
 				Threshold:    threshold,
@@ -630,14 +636,14 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Prune = &rep
 
 		case shapeOpRename:
-			rep, err := scene.RenameMorphShapes(sc.Built, renames)
+			rep, err := sceneface.RenameMorphShapes(sc.Built, renames)
 			if err != nil {
 				return err
 			}
 			doc.Rename = &rep
 
 		case shapeOpNormalize:
-			rep, err := scene.NormalizeMorphShapes(sc.Built, scene.NormalizeShapeOptions{
+			rep, err := sceneface.NormalizeMorphShapes(sc.Built, sceneface.NormalizeShapeOptions{
 				Targets:  normNames,
 				HasScale: set["scale"],
 				Scale:    scale,
@@ -658,10 +664,10 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			restore := scene.SnapshotNodeLocals(sc.Built)
+			restore := scenecore5.SnapshotNodeLocals(sc.Built)
 			var animClip *animimport.Clip
 			if animSpec != "" {
-				if dur, ok := scene.GLTFClipDuration(sc.Built, animSpec); ok {
+				if dur, ok := scenecore5.GLTFClipDuration(sc.Built, animSpec); ok {
 					poseT := 0.0
 					switch {
 					case set["frame"]:
@@ -673,7 +679,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 						restore()
 						return usagef("pose time %g s is past the end of embedded clip %q (%g s)", poseT, animSpec, dur)
 					}
-					if _, err := scene.PoseGLTFClip(sc.Built, animSpec, min(poseT, dur)); err != nil {
+					if _, err := scenecore5.PoseGLTFClip(sc.Built, animSpec, min(poseT, dur)); err != nil {
 						restore()
 						return err
 					}
@@ -708,7 +714,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if len(joints) > 0 {
-				if err := scene.ApplyJointRotations(sc.Built, joints); err != nil {
+				if err := sceneface.ApplyJointRotations(sc.Built, joints); err != nil {
 					if animClip != nil {
 						animClip.Reset()
 					}
@@ -717,7 +723,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 
-			rep, err := scene.AddCorrectiveShape(sc.Built, sculptSc.Built, name)
+			rep, err := sceneface.AddCorrectiveShape(sc.Built, sculptSc.Built, name)
 			if animClip != nil {
 				animClip.Reset()
 			}
@@ -740,7 +746,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				srcs = append(srcs, ssc.Built)
 			}
-			rep, err := scene.JoinMorphShapes(sc.Built, srcs, scene.JoinShapeOptions{
+			rep, err := sceneface.JoinMorphShapes(sc.Built, srcs, sceneface.JoinShapeOptions{
 				Names:         joinNames,
 				MatchPosition: match == "position",
 				Tolerance:     tolerance,
@@ -762,7 +768,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if len(xferNames) > 0 {
 				var have []string
-				for _, s := range scene.ListMorphShapes(ssc.Built) {
+				for _, s := range sceneface.ListMorphShapes(ssc.Built) {
 					have = append(have, s.Name)
 				}
 				for _, n := range xferNames {
@@ -771,19 +777,19 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				}
 			}
-			rep, err := scene.TransferMorphShapes(sc.Built, ssc.Built, scene.TransferShapeOptions{Shapes: xferNames, BindMaxDist: bindMax})
+			rep, err := sceneface.TransferMorphShapes(sc.Built, ssc.Built, sceneface.TransferShapeOptions{Shapes: xferNames, BindMaxDist: bindMax})
 			if err != nil {
 				return err
 			}
 			doc.Transfer = &rep
 
 		case shapeOpFromPose:
-			poses := []scene.ShapePose{{Clip: clip, Time: poseTime}}
+			poses := []sceneface.ShapePose{{Clip: clip, Time: poseTime}}
 			if relPose != nil {
 				poses = append(poses, *relPose)
 			}
 			for _, ps := range poses {
-				dur, ok := scene.GLTFClipDuration(sc.Built, ps.Clip)
+				dur, ok := scenecore5.GLTFClipDuration(sc.Built, ps.Clip)
 				if !ok {
 					return usagef("the model has no embedded clip %q", ps.Clip)
 				}
@@ -791,7 +797,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 					return usagef("time %g s is past the end of clip %q (%g s)", ps.Time, ps.Clip, dur)
 				}
 			}
-			rep, err := scene.ShapeFromPose(sc.Built, name, scene.ShapePose{Clip: clip, Time: poseTime}, relPose)
+			rep, err := sceneface.ShapeFromPose(sc.Built, name, sceneface.ShapePose{Clip: clip, Time: poseTime}, relPose)
 			if err != nil {
 				return err
 			}
@@ -801,11 +807,11 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			poses := poseLib
 			if poses == nil {
 				var err error
-				if poses, err = scene.ClipPoses(sc.Built, poseClip, poseMarkers, shapeSet); err != nil {
+				if poses, err = sceneface.ClipPoses(sc.Built, poseClip, poseMarkers, shapeSet); err != nil {
 					return usagef("-poses: %v", err)
 				}
 			}
-			rep, err := scene.ShapesFromPoses(sc.Built, poses, scene.FromPosesOptions{Set: shapeSet, Map: poseMap, DropBones: dropBones})
+			rep, err := sceneface.ShapesFromPoses(sc.Built, poses, sceneface.FromPosesOptions{Set: shapeSet, Map: poseMap, DropBones: dropBones})
 			if err != nil {
 				return usagef("shape from-poses: %v", err)
 			}
@@ -818,15 +824,15 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Preserve embedded animations when writing the output GLB.
 		var modelAnims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 		if doc.FromPoses != nil {
 			modelAnims = doc.FromPoses.ExportAnims(modelAnims)
 		}
-		scene.PadMorphWeightChannels(sc.Built, modelAnims)
-		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		sceneface.PadMorphWeightChannels(sc.Built, modelAnims)
+		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return err
 		}
@@ -894,12 +900,12 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func parseShapeWeights(s string) ([]scene.ShapeWeight, error) {
+func parseShapeWeights(s string) ([]sceneface.ShapeWeight, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return nil, fmt.Errorf("requires at least one name=weight pair")
 	}
-	var out []scene.ShapeWeight
+	var out []sceneface.ShapeWeight
 	for part := range strings.SplitSeq(s, ",") {
 		part = strings.TrimSpace(part)
 		name, val, ok := strings.Cut(part, "=")
@@ -911,17 +917,17 @@ func parseShapeWeights(s string) ([]scene.ShapeWeight, error) {
 		if err != nil || math.IsNaN(w) || math.IsInf(w, 0) {
 			return nil, fmt.Errorf("%s: want finite weight, got %q", name, val)
 		}
-		out = append(out, scene.ShapeWeight{Name: name, Weight: w})
+		out = append(out, sceneface.ShapeWeight{Name: name, Weight: w})
 	}
 	return out, nil
 }
 
-func parseShapeRenames(s string) ([]scene.ShapeRename, error) {
+func parseShapeRenames(s string) ([]sceneface.ShapeRename, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return nil, fmt.Errorf("requires at least one old=new pair")
 	}
-	var out []scene.ShapeRename
+	var out []sceneface.ShapeRename
 	for part := range strings.SplitSeq(s, ",") {
 		part = strings.TrimSpace(part)
 		oldName, newName, ok := strings.Cut(part, "=")
@@ -930,13 +936,13 @@ func parseShapeRenames(s string) ([]scene.ShapeRename, error) {
 		if !ok || oldName == "" || newName == "" {
 			return nil, fmt.Errorf("want old=new, got %q", part)
 		}
-		out = append(out, scene.ShapeRename{Old: oldName, New: newName})
+		out = append(out, sceneface.ShapeRename{Old: oldName, New: newName})
 	}
 	return out, nil
 }
 
 // shapeSetDiagnostics reports as errors the set names a checked model lacks or spells differently, so a gate on kiln shape check fails until the face binds by name.
-func shapeSetDiagnostics(file string, rep scene.ShapeSetReport) []diag.Diagnostic {
+func shapeSetDiagnostics(file string, rep sceneface.ShapeSetReport) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	if len(rep.Misnamed) > 0 {
 		ds = append(ds, diag.Diagnostic{
@@ -956,7 +962,7 @@ func shapeSetDiagnostics(file string, rep scene.ShapeSetReport) []diag.Diagnosti
 }
 
 // fromPosesDiagnostics reports the set members kiln shape from-poses baked no shape for, as errors under -strict, and the poses that name no member.
-func fromPosesDiagnostics(file string, rep scene.FromPosesReport, strict bool) []diag.Diagnostic {
+func fromPosesDiagnostics(file string, rep sceneface.FromPosesReport, strict bool) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	if len(rep.Missing) > 0 {
 		sev := diag.Warning
@@ -984,12 +990,12 @@ func fromPosesDiagnostics(file string, rep scene.FromPosesReport, strict bool) [
 }
 
 // compressShapes rewrites the morph targets of the .glb at inputPath as sparse, optionally quantized, accessors and writes the result to out, leaving everything else in the file as it was.
-func (a *app) compressShapes(doc *shapeResult, asJSON bool, inputPath, out string, opts scene.MorphCompressOptions) error {
+func (a *app) compressShapes(doc *shapeResult, asJSON bool, inputPath, out string, opts scenecore2.MorphCompressOptions) error {
 	data, err := os.ReadFile(inputPath)
 	if err != nil {
 		return err
 	}
-	outBytes, rep, err := scene.CompressMorphTargetsGLB(data, opts)
+	outBytes, rep, err := scenecore8.CompressMorphTargetsGLB(data, opts)
 	if err != nil {
 		return err
 	}

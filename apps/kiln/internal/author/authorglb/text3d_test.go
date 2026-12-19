@@ -8,7 +8,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"golang.org/x/image/font/sfnt"
 )
 
@@ -143,7 +144,7 @@ func TestText3DClosedManifold(t *testing.T) {
 	}
 }
 
-func text3dSize(b scene.Box) [3]float64 {
+func text3dSize(b scenecore4.Box) [3]float64 {
 	return [3]float64{b.Max[0] - b.Min[0], b.Max[1] - b.Min[1], b.Max[2] - b.Min[2]}
 }
 
@@ -278,7 +279,7 @@ func TestText3DDeterministic(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		glb, _, err := scene.ExportGLB(b, nil)
+		glb, _, err := sceneexportglb.ExportGLB(b, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

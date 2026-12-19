@@ -9,16 +9,17 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/interiormap"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 func TestInteriormapCLIAtlasFacadePreview(t *testing.T) {
 	dir := t.TempDir()
-	sc, _, err := scene.BuildBuilding(scene.BuildingSpec{Style: scene.BuildingStyleModern, Floors: 2, Seed: 2})
+	sc, _, err := scenespline.BuildBuilding(scenespline.BuildingSpec{Style: scenespline.BuildingStyleModern, Floors: 2, Seed: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, _, err := scene.ExportGLB(sc.Built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // detail is the layer Gait lays over a humanoid's body for the joints the 17 roles a gait drives leave still on a full VRM skeleton: the fingers, the wrists, the eyes and the jaw, and the face's blink shape. Each part is found by its VRM name and left out when the rig lacks it.
@@ -166,11 +166,11 @@ func (d *Detail) Apply(local []math3d.Transform, s animcore.DetailState) {
 }
 
 // weights returns the blink channel of a clip keyed at times from the blink of each detail state, nil when the rig has no blink shape or the eyes never close.
-func (d *Detail) Weights(states []animcore.DetailState) *scene.GLBNodeChannel {
+func (d *Detail) Weights(states []animcore.DetailState) *scenecore2.GLBNodeChannel {
 	if d.face < 0 || !slices.ContainsFunc(states, func(s animcore.DetailState) bool { return s.Blink > 0 }) {
 		return nil
 	}
-	ch := &scene.GLBNodeChannel{Node: d.face, Path: "weights", Values: make([]float32, 0, len(states)*d.targets)}
+	ch := &scenecore2.GLBNodeChannel{Node: d.face, Path: "weights", Values: make([]float32, 0, len(states)*d.targets)}
 	for _, s := range states {
 		w := make([]float32, d.targets)
 		w[d.blink] = float32(min(1, max(0, s.Blink)))

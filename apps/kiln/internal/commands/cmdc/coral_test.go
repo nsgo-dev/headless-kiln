@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestCoralCLISingleAndJSON(t *testing.T) {
@@ -87,8 +87,8 @@ func TestCoralCLIWithScene(t *testing.T) {
 
 func TestCoralCLIAllTypesAndZones(t *testing.T) {
 	dir := t.TempDir()
-	zones := scene.CoralZones()
-	for i, ct := range scene.CoralTypes() {
+	zones := scenebiome.CoralZones()
+	for i, ct := range scenebiome.CoralTypes() {
 		z := zones[i%len(zones)]
 		out := filepath.Join(dir, ct+".glb")
 		var stdout, stderr bytes.Buffer

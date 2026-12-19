@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // swampCommand generates procedural bayou, swamp cypress, stilt shack, and glowing bog props.
@@ -23,24 +29,24 @@ var SwampCommand = &clikit.Command{
 
 type swampResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Mood        string    `json:"mood"`
-	Moss        float64   `json:"moss"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Mood        string         `json:"mood"`
+	Moss        float64        `json:"moss"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func defineSwamp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,18 +63,18 @@ func defineSwamp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&swampType, "type", scene.DefaultSwampType,
-		fmt.Sprintf("swamp `preset`: %s", strings.Join(scene.SwampTypes(), ", ")))
-	fs.StringVar(&mood, "mood", scene.DefaultSwampMood,
-		fmt.Sprintf("atmosphere `mood`: %s", strings.Join(scene.SwampMoods(), ", ")))
-	fs.Float64Var(&moss, "moss", scene.DefaultSwampMoss,
+	fs.StringVar(&swampType, "type", scenetemple.DefaultSwampType,
+		fmt.Sprintf("swamp `preset`: %s", strings.Join(scenetemple.SwampTypes(), ", ")))
+	fs.StringVar(&mood, "mood", scenetemple.DefaultSwampMood,
+		fmt.Sprintf("atmosphere `mood`: %s", strings.Join(scenetemple.SwampMoods(), ", ")))
+	fs.Float64Var(&moss, "moss", scenetemple.DefaultSwampMoss,
 		"moss draping and overgrowth `density` (0..1)")
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with foggy bayou lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultSwampSeed,
+	fs.Int64Var(&seed, "seed", scenetemple.DefaultSwampSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -112,7 +118,7 @@ func defineSwamp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.SwampSpec{
+		spec := scenetemple.SwampSpec{
 			Type:         swampType,
 			Mood:         mood,
 			Moss:         moss,
@@ -123,11 +129,11 @@ func defineSwamp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:         seed,
 		}
 
-		builtScene, stats, err := scene.BuildSwamp(spec)
+		builtScene, stats, err := scenetemple.BuildSwamp(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -146,7 +152,7 @@ func defineSwamp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildSwampSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenetemple.BuildSwampSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

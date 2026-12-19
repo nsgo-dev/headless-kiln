@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -1386,7 +1386,7 @@ func WriteMeshHelmGLB(outPath string, opts MeshHelmOptions) (MeshHelmReport, err
 	if err != nil {
 		return MeshHelmReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshHelmReport{}, fmt.Errorf("meshhelm: export glb: %w", err)
 	}

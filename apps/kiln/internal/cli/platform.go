@@ -9,17 +9,19 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
 )
 
 // rigidPlatform carries points from the rest scene into the posed scene. Rest scale is already present in the support triangles.
 type rigidPlatform struct {
 	node *scene3d.Node
 	rest math3d.Transform
-	mesh scene.WorldMesh
+	mesh sceneworldmesh.WorldMesh
 }
 
-func newPlatform(sc *scene.Scene, mesh scene.WorldMesh) (rigidPlatform, error) {
+func newPlatform(sc *sceneclothedit1.Scene, mesh sceneworldmesh.WorldMesh) (rigidPlatform, error) {
 	node := sc.Built.Objects[mesh.Object]
 	if node == nil {
 		return rigidPlatform{}, fmt.Errorf("platform %q needs a scene object", mesh.Object)
@@ -27,14 +29,14 @@ func newPlatform(sc *scene.Scene, mesh scene.WorldMesh) (rigidPlatform, error) {
 	return rigidPlatform{node: node, rest: node.WorldTransform(), mesh: mesh}, nil
 }
 
-func (p rigidPlatform) sampler(sc *scene.Scene, c *animimport.Clip) func(float64) (math3d.Transform, error) {
+func (p rigidPlatform) sampler(sc *sceneclothedit1.Scene, c *animimport.Clip) func(float64) (math3d.Transform, error) {
 	return func(seconds float64) (math3d.Transform, error) {
 		t := time.Duration(math.Round(seconds * float64(time.Second)))
 		if t > c.Length() {
 			return math3d.Transform{}, fmt.Errorf("-platform-anim is shorter than the gait at %s", t)
 		}
 		c.Pose(t)
-		delta, err := p.delta(scene.ObjectWorldMesh(sc, p.mesh.Object))
+		delta, err := p.delta(sceneclothedit3.ObjectWorldMesh(sc, p.mesh.Object))
 		if err != nil {
 			return delta, fmt.Errorf("-platform-anim at %s: %w", t, err)
 		}
@@ -42,7 +44,7 @@ func (p rigidPlatform) sampler(sc *scene.Scene, c *animimport.Clip) func(float64
 	}
 }
 
-func (p rigidPlatform) delta(current scene.WorldMesh) (math3d.Transform, error) {
+func (p rigidPlatform) delta(current sceneworldmesh.WorldMesh) (math3d.Transform, error) {
 	now := p.node.WorldTransform()
 	delta := math3d.TransformIdentity()
 	delta.Rot = now.Rot.Mul(p.rest.Rot.Inverse()).Norm()

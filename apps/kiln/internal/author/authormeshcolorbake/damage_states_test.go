@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // writeDamageTestCrate writes a subdivided unit cube with two materials, its lid one and its sides and floor the other, each with UVs, and returns its triangle count.
@@ -56,7 +56,7 @@ func writeDamageTestCrate(t *testing.T, path string) int {
 		Meshes:    2,
 		Materials: 2,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("encode crate: %v", err)
 	}
@@ -329,7 +329,7 @@ func TestDamageStagesOpenModelCutsByBounds(t *testing.T) {
 	}
 	dir := t.TempDir()
 	in := filepath.Join(dir, "sheet.glb")
-	data, err := scene.EncodeGLBFull(mnoiTestBuiltFromMesh(m), nil)
+	data, err := sceneexportglb.EncodeGLBFull(mnoiTestBuiltFromMesh(m), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestDamageStagesSkipDecalsOnOverlappingUVs(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "cube.glb")
 	// Every face of the test cube spans all of UV space.
-	data, err := scene.EncodeGLBFull(mnoiTestBuiltFromMesh(mnoiTestSubdividedCube(t, 1)), nil)
+	data, err := sceneexportglb.EncodeGLBFull(mnoiTestBuiltFromMesh(mnoiTestSubdividedCube(t, 1)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

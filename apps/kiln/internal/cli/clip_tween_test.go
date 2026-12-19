@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func TestClipTweenCLI(t *testing.T) {
@@ -22,11 +22,11 @@ func TestClipTweenCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	idlePose, err := scene.ExtractPose(rawRig, scene.PoseExtractOptions{Name: "idle"})
+	idlePose, err := scenelod.ExtractPose(rawRig, scenelod.PoseExtractOptions{Name: "idle"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	idleBytes, err := scene.MarshalPoseYAML(idlePose)
+	idleBytes, err := scenelod.MarshalPoseYAML(idlePose)
 	if err != nil {
 		t.Fatal(err)
 	}

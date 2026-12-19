@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // Supported procedural chariot and historical vehicle styles.
@@ -251,7 +251,7 @@ func WriteMeshChariotGLB(outPath string, opts MeshChariotOptions) (MeshChariotRe
 		return MeshChariotReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshChariotReport{}, fmt.Errorf("meshchariot: export glb: %w", err)
 	}

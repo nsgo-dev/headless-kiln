@@ -15,7 +15,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // AimOffsetRest is the -ref value that measures an aim offset from the rig's rest pose, for a rig such as a turret with no idle clip.
@@ -110,7 +115,7 @@ func AimOffsetClipName(yaw, pitch float64) string {
 }
 
 // AimOffsetClips solves an aim pose for every yaw and pitch of the grid, turning the chain in the reference pose about the character's up and right axes, and returns them as clips named by AimOffsetClipName, yaw outermost, written for o.Engine.
-func AimOffsetClips(doc *gltf.Document, o AimOffsetOptions) ([]scene.GLBNodeAnimation, AimOffsetReport, error) {
+func AimOffsetClips(doc *gltf.Document, o AimOffsetOptions) ([]scenecore4.GLBNodeAnimation, AimOffsetReport, error) {
 	rep := AimOffsetReport{Ref: o.Ref, RefTime: o.RefTime}
 	if len(o.Yaw) == 0 || len(o.Pitch) == 0 {
 		return nil, rep, errors.New("aimoffset: the grid needs at least one yaw and one pitch")
@@ -194,7 +199,7 @@ func AimOffsetClips(doc *gltf.Document, o AimOffsetOptions) ([]scene.GLBNodeAnim
 	keyed := append(slices.Clone(bones[:nAim]), followers...)
 	slices.Sort(keyed)
 
-	var out []scene.GLBNodeAnimation
+	var out []scenecore4.GLBNodeAnimation
 	switch o.Engine {
 	case "", EngineNSGo, EngineUnity, EngineGodot:
 	case EngineUnreal:
@@ -249,7 +254,7 @@ func aimOffsetReference(doc *gltf.Document, rp *animclipedit.RigPose, ref string
 }
 
 // aimOffsetEngineClip is the aim pose local, solved from the reference ref, as engine's additive blending takes it: see AimOffsetOptions.Engine.
-func aimOffsetEngineClip(engine, name string, joints []int, rp *animclipedit.RigPose, local, ref []math3d.Transform) scene.GLBNodeAnimation {
+func aimOffsetEngineClip(engine, name string, joints []int, rp *animclipedit.RigPose, local, ref []math3d.Transform) scenecore4.GLBNodeAnimation {
 	switch engine {
 	case EngineUnreal:
 		return aimOffsetClip(name, joints, local)
@@ -281,11 +286,11 @@ func aimOffsetEngineClip(engine, name string, joints []int, rp *animclipedit.Rig
 }
 
 // aimOffsetClip is a one-frame clip keying the rotation of each of joints in pose.
-func aimOffsetClip(name string, joints []int, pose []math3d.Transform) scene.GLBNodeAnimation {
-	an := scene.GLBNodeAnimation{Name: name, Times: []float32{0}}
+func aimOffsetClip(name string, joints []int, pose []math3d.Transform) scenecore4.GLBNodeAnimation {
+	an := scenecore4.GLBNodeAnimation{Name: name, Times: []float32{0}}
 	for _, j := range joints {
 		q := pose[j].Rot.Norm()
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: j, Path: "rotation", Values: []float32{q.X, q.Y, q.Z, q.W}})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: j, Path: "rotation", Values: []float32{q.X, q.Y, q.Z, q.W}})
 	}
 	return an
 }

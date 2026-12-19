@@ -9,7 +9,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // Thresholds of the chain and timing checks of check -anim-contacts.
@@ -39,7 +40,7 @@ type animTiming struct {
 
 // chainCheck counts, over a clip's frames, the frames in which a skin's chain vertices are inside their chains' colliders.
 type chainCheck struct {
-	pose  *scene.SkinPose
+	pose  *scenetemple.SkinPose
 	verts []chainVert
 	// chains is each chain's kind, hair or skirt, and colliders.
 	chains []chainCols
@@ -64,7 +65,7 @@ type chainCollider struct {
 }
 
 // newChainChecks prepares the chain checks of every skin of sc whose model has a spring setup, with the skins posed at rest.
-func newChainChecks(sc *scene.Scene, skins []*skinCheck) []*chainCheck {
+func newChainChecks(sc *sceneclothedit1.Scene, skins []*skinCheck) []*chainCheck {
 	var out []*chainCheck
 	for _, k := range skins {
 		p := k.pose

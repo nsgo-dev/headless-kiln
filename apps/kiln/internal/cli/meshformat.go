@@ -17,7 +17,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexport3mf"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportstep"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // meshFormatExts lists the mesh output extensions, for flag help and usage errors.
@@ -60,7 +70,7 @@ func (f meshAxisFlags) check(format string) error {
 		if format == "glb" || isUSD(format) {
 			return usagef("-unit does not apply to .%s, which is always in metres", format)
 		}
-		if _, err := scene.MeshFrame("", f.unit, ""); err != nil {
+		if _, err := scenecore7.MeshFrame("", f.unit, ""); err != nil {
 			return usagef("-unit must be m, cm, mm or in, got %q", f.unit)
 		}
 	}
@@ -76,7 +86,7 @@ func (f meshAxisFlags) check(format string) error {
 }
 
 // set puts the flags into opts, leaving a unit the caller already chose when -unit is not given.
-func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
+func (f meshAxisFlags) set(opts sceneexportsolid.SolidOptions) sceneexportsolid.SolidOptions {
 	if f.unit != "" {
 		opts.Unit = f.unit
 	}
@@ -85,7 +95,7 @@ func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
 }
 
 // fbxSmoothingValue is the -fbx-smoothing flag, checked as it is parsed.
-type fbxSmoothingValue struct{ v *scene.FBXSmoothing }
+type fbxSmoothingValue struct{ v *scenefbx.FBXSmoothing }
 
 func (f fbxSmoothingValue) String() string {
 	if f.v == nil {
@@ -95,7 +105,7 @@ func (f fbxSmoothingValue) String() string {
 }
 
 func (f fbxSmoothingValue) Set(s string) error {
-	m, err := scene.ParseFBXSmoothing(s)
+	m, err := scenefbx.ParseFBXSmoothing(s)
 	if err != nil {
 		return err
 	}
@@ -104,8 +114,8 @@ func (f fbxSmoothingValue) Set(s string) error {
 }
 
 // defineFBXSmoothing defines -fbx-smoothing on a command whose -o can name an .fbx and returns the mode to pass as scene.SolidOptions.FBXSmoothing.
-func defineFBXSmoothing(fs *flag.FlagSet) *scene.FBXSmoothing {
-	m := scene.FBXSmoothingFace
+func defineFBXSmoothing(fs *flag.FlagSet) *scenefbx.FBXSmoothing {
+	m := scenefbx.FBXSmoothingFace
 	fs.Var(fbxSmoothingValue{&m}, "fbx-smoothing", "smoothing `mode` of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off")
 	return &m
 }
@@ -115,15 +125,15 @@ func isUSD(format string) bool { return format == "usda" || format == "usdz" }
 
 // meshDropFix is the fix of the export-attribute-dropped warnings for what scene.MeshFormatDrops says a format output leaves out.
 func meshDropFix(format string) string {
-	if scene.FormatKeepsSkins(format) {
+	if sceneexportmesh.FormatKeepsSkins(format) {
 		return "write .glb to keep every PBR map"
 	}
 	return "write .glb to keep skins, vertex colours and every PBR map"
 }
 
 // encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx and a .usda, named after out; a .usdz packs its maps. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
-func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {
-	notSolid := func(severity string, is scene.SolidIssue) diag.Diagnostic {
+func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
+	notSolid := func(severity string, is sceneexportsolid.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
 		if severity == diag.Warning {
 			fix = "close the mesh so the slicer does not have to repair it"
@@ -141,25 +151,25 @@ func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.So
 	switch format {
 	case "obj":
 		opts.MTL = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-		data, files, tris, err := scene.EncodeOBJ(b, opts)
+		data, files, tris, err := sceneexportmesh.EncodeOBJ(b, opts)
 		return data, tris, files, nil, err
 	case "fbx":
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-		data, files, tris, err := scene.EncodeFBX(b, nil, opts)
+		data, files, tris, err := sceneexportcamera.EncodeFBX(b, nil, opts)
 		return data, tris, files, nil, err
 	case "usda":
 		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-		data, files, tris, err := scene.EncodeUSDA(b, opts)
+		data, files, tris, err := sceneexportcamera.EncodeUSDA(b, opts)
 		return data, tris, files, nil, err
 	case "usdz":
 		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-		data, tris, err := scene.EncodeUSDZ(b, opts)
+		data, tris, err := sceneexportcamera.EncodeUSDZ(b, opts)
 		return data, tris, nil, nil, err
 	case "stl":
-		data, tris, err := scene.EncodeSTL(b, opts)
+		data, tris, err := sceneexportmesh.EncodeSTL(b, opts)
 		return data, tris, nil, nil, err
 	case "3mf":
-		data, tris, issues, err := scene.Encode3MF(b, opts)
+		data, tris, issues, err := sceneexport3mf.Encode3MF(b, opts)
 		var ds []diag.Diagnostic
 		for _, is := range issues {
 			ds = append(ds, notSolid(diag.Warning, is))
@@ -167,8 +177,8 @@ func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.So
 		return data, tris, nil, ds, err
 	case "step":
 		opts.Surfaces = withFeatureSurfaces(b, opts.Surfaces)
-		data, tris, err := scene.EncodeSTEP(b, opts)
-		if nse, ok := errors.AsType[*scene.NotSolidError](err); ok {
+		data, tris, err := sceneexportstep.EncodeSTEP(b, opts)
+		if nse, ok := errors.AsType[*sceneexportsolid.NotSolidError](err); ok {
 			var ds []diag.Diagnostic
 			for _, is := range nse.Issues {
 				ds = append(ds, notSolid(diag.Error, is))
@@ -181,12 +191,12 @@ func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.So
 }
 
 // encodeClipMeshFile is encodeMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats none.
-func encodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fps int, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {
+func encodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fps int, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	switch {
 	case format == "fbx":
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-		data, files, tris, err := scene.EncodeFBX(b, anims, opts)
+		data, files, tris, err := sceneexportcamera.EncodeFBX(b, anims, opts)
 		return data, tris, files, nil, err
 	case isUSD(format) && len(anims) > 0:
 		opts.Animation, opts.FPS = &anims[0], fps
@@ -210,10 +220,10 @@ func encodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fp
 }
 
 // loadGLBBytes loads glb, a .glb a command made on the way to another mesh format, as a scene holding it as the model object name, whose clips scene.ModelClips reads back.
-func loadGLBBytes(glb []byte, name string) (*scene.Scene, error) {
+func loadGLBBytes(glb []byte, name string) (*sceneclothedit1.Scene, error) {
 	name = sanitizeFilePart(name)
 	file := name + ".glb"
-	sc, ds, err := scene.LoadBytes(name+".scene.yaml", scene.WrapModelYAML(name, name, file), scene.LoadOptions{FS: fstest.MapFS{file: {Data: glb}}, SkipAutoLightmaps: true})
+	sc, ds, err := sceneclothedit1.LoadBytes(name+".scene.yaml", scenecore8.WrapModelYAML(name, name, file), scenecore2.LoadOptions{FS: fstest.MapFS{file: {Data: glb}}, SkipAutoLightmaps: true})
 	if err == nil && diag.HasErrors(ds) {
 		for _, d := range ds {
 			if d.Severity == diag.Error {
@@ -229,7 +239,7 @@ func loadGLBBytes(glb []byte, name string) (*scene.Scene, error) {
 }
 
 // writeMeshFiles writes files beside the mesh file out and returns their paths.
-func writeMeshFiles(out string, files []scene.MeshFile) ([]string, error) {
+func writeMeshFiles(out string, files []sceneexportmesh.MeshFile) ([]string, error) {
 	var paths []string
 	for _, f := range files {
 		p := filepath.Join(filepath.Dir(out), f.Name)
@@ -242,10 +252,10 @@ func writeMeshFiles(out string, files []scene.MeshFile) ([]string, error) {
 }
 
 // withFeatureSurfaces adds to hints, for every visible drawable it lacks, the cylinders internal/features recognises on the drawable's meshes, so that STEP export writes them as cylindrical faces where their facets lie exactly on one. Drawables in hints, such as CAD parts, keep the surfaces they were built with.
-func withFeatureSurfaces(b *scenemodel.Built, hints map[*scenemodel.Drawable]scene.DrawableSurfaces) map[*scenemodel.Drawable]scene.DrawableSurfaces {
+func withFeatureSurfaces(b *scenemodel.Built, hints map[*scenemodel.Drawable]scenecore.DrawableSurfaces) map[*scenemodel.Drawable]scenecore.DrawableSurfaces {
 	out := maps.Clone(hints)
 	if out == nil {
-		out = map[*scenemodel.Drawable]scene.DrawableSurfaces{}
+		out = map[*scenemodel.Drawable]scenecore.DrawableSurfaces{}
 	}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || d.Skin != nil {
@@ -262,7 +272,7 @@ func withFeatureSurfaces(b *scenemodel.Built, hints map[*scenemodel.Drawable]sce
 }
 
 // drawableCylinders recognises cylinders on d's parts in mesh coordinates and refits each exactly to the triangles that face away from or toward its axis within one facet's turn of it.
-func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
+func drawableCylinders(d *scenemodel.Drawable) (scenecore.DrawableSurfaces, bool) {
 	var all [][3]cadcore.Vec3
 	tri := func(m render3d.Mesh, t int) ([3]cadcore.Vec3, bool) {
 		var out [3]cadcore.Vec3
@@ -287,7 +297,7 @@ func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
 	}
 	for _, p := range d.Parts {
 		if p.Skin != nil {
-			return scene.DrawableSurfaces{}, false
+			return scenecore.DrawableSurfaces{}, false
 		}
 		for t := range count(p.Mesh) {
 			if tr, ok := tri(p.Mesh, t); ok {
@@ -297,13 +307,13 @@ func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
 	}
 	m := features.Weld(all)
 	if len(m.Tris) == 0 {
-		return scene.DrawableSurfaces{}, false
+		return scenecore.DrawableSurfaces{}, false
 	}
 	found := features.AnalyzeMesh("", "m", m).Cylinders
 	if len(found) == 0 {
-		return scene.DrawableSurfaces{}, false
+		return scenecore.DrawableSurfaces{}, false
 	}
-	ds := scene.DrawableSurfaces{Parts: make([][]int32, len(d.Parts))}
+	ds := scenecore.DrawableSurfaces{Parts: make([][]int32, len(d.Parts))}
 	for pi := range d.Parts {
 		ids := make([]int32, count(d.Parts[pi].Mesh))
 		for i := range ids {
@@ -382,13 +392,13 @@ func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
 }
 
 // fitCylinderExact fits a circle to pts projected along axis, dropping the worst points until every one left is within a ten-millionth of the radius of it.
-func fitCylinderExact(pts []cadcore.Vec3, axis, near cadcore.Vec3) (scene.Surface, bool) {
+func fitCylinderExact(pts []cadcore.Vec3, axis, near cadcore.Vec3) (scenecore.Surface, bool) {
 	u, v := perpendicular(axis)
 	var cx, cy, r float64
 	use := pts
 	for round := 0; ; round++ {
 		if len(use) < 3 || round == 16 {
-			return scene.Surface{}, false
+			return scenecore.Surface{}, false
 		}
 		var mx, my float64
 		for _, p := range use {
@@ -406,13 +416,13 @@ func fitCylinderExact(pts []cadcore.Vec3, axis, near cadcore.Vec3) (scene.Surfac
 		}
 		det := sxx*syy - sxy*sxy
 		if det == 0 {
-			return scene.Surface{}, false
+			return scenecore.Surface{}, false
 		}
 		dd := (-sxz*syy + syz*sxy) / det
 		ee := (-syz*sxx + sxz*sxy) / det
 		r2 := (dd*dd+ee*ee)/4 + sz/float64(len(use))
 		if r2 <= 0 {
-			return scene.Surface{}, false
+			return scenecore.Surface{}, false
 		}
 		cx, cy, r = mx-dd/2, my-ee/2, math.Sqrt(r2)
 		worst := 0.0
@@ -435,7 +445,7 @@ func fitCylinderExact(pts []cadcore.Vec3, axis, near cadcore.Vec3) (scene.Surfac
 	h := near.Dot(axis)
 	origin := u.Scale(cx).Add(v.Scale(cy)).Add(axis.Scale(h))
 	vec := func(p cadcore.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
-	return scene.Surface{Kind: scene.SurfaceCylinder, Origin: vec(origin), Axis: vec(axis), Ref: vec(u), Radius: r}, true
+	return scenecore.Surface{Kind: sceneexportstep.SurfaceCylinder, Origin: vec(origin), Axis: vec(axis), Ref: vec(u), Radius: r}, true
 }
 
 // perpendicular returns two unit vectors perpendicular to a and to each other.

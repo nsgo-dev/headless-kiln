@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var matlibCommand = &command{
@@ -160,7 +160,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 			if out == "" {
 				out = filepath.Join("out", preset.Name+"-swatch.glb")
 			}
-			glbBytes, _, err := scene.ExportGLB(built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				return fmt.Errorf("matlib swatch export: %w", err)
 			}

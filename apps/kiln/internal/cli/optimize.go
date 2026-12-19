@@ -11,7 +11,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var optimizeCommand = &command{
@@ -28,7 +32,7 @@ type optimizeResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	scene.OptimizeReport
+	scenemesh.OptimizeReport
 }
 
 func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -41,20 +45,20 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-optimized.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.IntVar(&cacheSize, "cache-size", scene.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scene.MaxOptimizeCacheSize))
+	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.BoolVar(&dedup, "dedup", false, "merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering")
-	fs.Float64Var(&overdraw, "overdraw", 0, fmt.Sprintf("after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to `factor` (1-%g, typically %g; 0 disables)", scene.MaxOverdrawThreshold, scene.DefaultOverdrawThreshold))
+	fs.Float64Var(&overdraw, "overdraw", 0, fmt.Sprintf("after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to `factor` (1-%g, typically %g; 0 disables)", scenemesh.MaxOverdrawThreshold, scenemesh.DefaultOverdrawThreshold))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("optimize takes one model or scene file, got %d arguments", len(args))
 		}
-		if cacheSize < 1 || cacheSize > scene.MaxOptimizeCacheSize {
-			return usagef("-cache-size must be between 1 and %d, got %d", scene.MaxOptimizeCacheSize, cacheSize)
+		if cacheSize < 1 || cacheSize > scenemesh.MaxOptimizeCacheSize {
+			return usagef("-cache-size must be between 1 and %d, got %d", scenemesh.MaxOptimizeCacheSize, cacheSize)
 		}
-		if overdraw != 0 && (overdraw < 1 || overdraw > scene.MaxOverdrawThreshold) {
-			return usagef("-overdraw must be 0 or between 1 and %g, got %g", scene.MaxOverdrawThreshold, overdraw)
+		if overdraw != 0 && (overdraw < 1 || overdraw > scenemesh.MaxOverdrawThreshold) {
+			return usagef("-overdraw must be 0 or between 1 and %g, got %g", scenemesh.MaxOverdrawThreshold, overdraw)
 		}
 		inPath := args[0]
 
@@ -85,7 +89,7 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep := scene.OptimizeBuilt(sc.Built, scene.OptimizeOptions{
+		rep := scenemesh.OptimizeBuilt(sc.Built, scenemesh.OptimizeOptions{
 			CacheSize:         cacheSize,
 			Dedup:             dedup,
 			OverdrawThreshold: overdraw,
@@ -93,21 +97,21 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.OptimizeReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

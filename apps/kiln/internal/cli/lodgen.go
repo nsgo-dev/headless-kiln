@@ -20,7 +20,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelodgen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 var lodgenCommand = &command{
@@ -32,25 +42,25 @@ var lodgenCommand = &command{
 
 type lodgenResult struct {
 	result
-	Input                string                    `json:"input"`
-	Preset               string                    `json:"preset,omitempty"`
-	OutDir               string                    `json:"outDir,omitempty"`
-	Manifest             string                    `json:"manifest,omitempty"`
-	CombinedFile         string                    `json:"combinedFile,omitempty"`
-	CombinedBytes        int                       `json:"combinedBytes,omitempty"`
-	BoundingSphereRadius float64                   `json:"boundingSphereRadius"`
-	BoundingDiagonal     float64                   `json:"boundingDiagonal"`
-	Levels               []scene.LODGenLevelReport `json:"levels"`
-	VertexAO             *scene.LODVertexAOReport  `json:"vertexAO,omitempty"`
+	Input                string                       `json:"input"`
+	Preset               string                       `json:"preset,omitempty"`
+	OutDir               string                       `json:"outDir,omitempty"`
+	Manifest             string                       `json:"manifest,omitempty"`
+	CombinedFile         string                       `json:"combinedFile,omitempty"`
+	CombinedBytes        int                          `json:"combinedBytes,omitempty"`
+	BoundingSphereRadius float64                      `json:"boundingSphereRadius"`
+	BoundingDiagonal     float64                      `json:"boundingDiagonal"`
+	Levels               []scenelod.LODGenLevelReport `json:"levels"`
+	VertexAO             *scenelod.LODVertexAOReport  `json:"vertexAO,omitempty"`
 }
 
 type lodgenManifest struct {
-	Version              int                       `json:"version"`
-	Input                string                    `json:"input"`
-	Preset               string                    `json:"preset,omitempty"`
-	BoundingSphereRadius float64                   `json:"boundingSphereRadius"`
-	BoundingDiagonal     float64                   `json:"boundingDiagonal"`
-	Levels               []scene.LODGenLevelReport `json:"levels"`
+	Version              int                          `json:"version"`
+	Input                string                       `json:"input"`
+	Preset               string                       `json:"preset,omitempty"`
+	BoundingSphereRadius float64                      `json:"boundingSphereRadius"`
+	BoundingDiagonal     float64                      `json:"boundingDiagonal"`
+	Levels               []scenelod.LODGenLevelReport `json:"levels"`
 }
 
 func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -76,19 +86,19 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
 	fs.StringVar(&outFile, "o", "", "combined multi-LOD output `file` ending in .glb containing <name>_LOD0, <name>_LOD1, ...")
-	fs.StringVar(&preset, "preset", scene.LODPresetProp, "LOD ratio preset `name` (hero, prop, foliage or mobile); ignored when -ratios is set")
+	fs.StringVar(&preset, "preset", scenelod.LODPresetProp, "LOD ratio preset `name` (hero, prop, foliage or mobile); ignored when -ratios is set")
 	fs.StringVar(&ratiosSpec, "ratios", "", "explicit comma-separated decreasing triangle `ratios` in (0, 1], such as 1.0,0.5,0.25,0.1")
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
-	fs.IntVar(&cacheSize, "cache-size", scene.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scene.MaxOptimizeCacheSize))
-	fs.Float64Var(&pixelError, "pixel-error", scene.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
+	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
+	fs.Float64Var(&pixelError, "pixel-error", scenelod.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
 	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material")
 	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
 	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(animimport.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
 	fs.Float64Var(&minWeight, "bone-lod-min-weight", 0, "drop from each coarser level's skin the joints whose largest influence on that level is below `weight` (0 keeps them), folding their weights into their nearest kept ancestor")
 	fs.BoolVar(&vertexAO, "vertex-ao", false, "bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch")
-	fs.IntVar(&aoSamples, "ao-samples", 32, fmt.Sprintf("-vertex-ao hemisphere rays per vertex `N` (1-%d)", scene.MaxVertexBakeSamples))
-	fs.StringVar(&aoSource, "ao-source", scene.LODAOSourceLOD0, "-vertex-ao `source`: lod0 bakes LOD0 once and gives each coarser vertex the AO of the closest point on LOD0; self bakes every level's vertices against LOD0's geometry as the occluder")
+	fs.IntVar(&aoSamples, "ao-samples", 32, fmt.Sprintf("-vertex-ao hemisphere rays per vertex `N` (1-%d)", scenevertex.MaxVertexBakeSamples))
+	fs.StringVar(&aoSource, "ao-source", scenelod.LODAOSourceLOD0, "-vertex-ao `source`: lod0 bakes LOD0 once and gives each coarser vertex the AO of the closest point on LOD0; self bakes every level's vertices against LOD0's geometry as the occluder")
 	fs.StringVar(&aoAttr, "ao-attr", "COLOR_0", "-vertex-ao target `attribute`: COLOR_0 multiplies into existing vertex colors or creates them; another name (COLOR_1 and up, or a leading underscore such as _AO) writes a VEC4 attribute and keeps COLOR_0")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "-vertex-ao ray `length` in metres (0 = a quarter of LOD0's bounding diagonal)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -97,8 +107,8 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("lodgen takes one model or scene file, got %d arguments", len(args))
 		}
-		if cacheSize < 1 || cacheSize > scene.MaxOptimizeCacheSize {
-			return usagef("-cache-size must be between 1 and %d, got %d", scene.MaxOptimizeCacheSize, cacheSize)
+		if cacheSize < 1 || cacheSize > scenemesh.MaxOptimizeCacheSize {
+			return usagef("-cache-size must be between 1 and %d, got %d", scenemesh.MaxOptimizeCacheSize, cacheSize)
 		}
 		if math.IsNaN(maxError) || math.IsInf(maxError, 0) || maxError < 0 {
 			return usagef("-max-error must be >= 0, got %v", maxError)
@@ -143,7 +153,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			nLevels = len(ratios)
 		} else {
-			r, err := scene.LODGenPresetRatios(preset)
+			r, err := scenelod.LODGenPresetRatios(preset)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -174,15 +184,15 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		switch {
-		case aoSamples < 1 || aoSamples > scene.MaxVertexBakeSamples:
-			return usagef("-ao-samples must be between 1 and %d, got %d", scene.MaxVertexBakeSamples, aoSamples)
-		case aoSource != scene.LODAOSourceLOD0 && aoSource != scene.LODAOSourceSelf:
+		case aoSamples < 1 || aoSamples > scenevertex.MaxVertexBakeSamples:
+			return usagef("-ao-samples must be between 1 and %d, got %d", scenevertex.MaxVertexBakeSamples, aoSamples)
+		case aoSource != scenelod.LODAOSourceLOD0 && aoSource != scenelod.LODAOSourceSelf:
 			return usagef("-ao-source must be lod0 or self, got %q", aoSource)
 		case math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoDistance < 0:
 			return usagef("-ao-distance must be a non-negative number, got %v", aoDistance)
 		}
 		if aoAttr != "COLOR_0" {
-			if err := scene.ValidateVertexColorAttribute(aoAttr); err != nil {
+			if err := scenecore4.ValidateVertexColorAttribute(aoAttr); err != nil {
 				return usagef("-ao-attr: %v", err)
 			}
 		}
@@ -214,7 +224,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		chain, err := scene.BuildLODChain(context.Background(), sc.Built, scene.LODGenOptions{
+		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, scenelod.LODGenOptions{
 			Preset:              preset,
 			Ratios:              ratios,
 			MaxError:            float32(maxError),
@@ -225,27 +235,27 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if dropJoint != nil || minWeight > 0 {
-			scene.ApplyBoneLOD(sc.Built, chain, scene.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
+			scenelod.ApplyBoneLOD(sc.Built, chain, scenelod.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
 			if chain.Reports[0].Joints == 0 {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Message: "the model has no skin for -bone-lod or -bone-lod-min-weight to drop joints from"})
 			}
 		}
 
-		var ao *scene.LODVertexAO
+		var ao *scenevertex.LODVertexAO
 		if vertexAO {
-			if ao, err = scene.BakeLODVertexAO(sc.Built, chain, scene.LODVertexAOOptions{
+			if ao, err = scenevertex.BakeLODVertexAO(sc.Built, chain, scenelod.LODVertexAOOptions{
 				Samples:  aoSamples,
 				Source:   aoSource,
 				Attr:     aoAttr,
 				Distance: aoDistance,
-				Seed:     scene.DefaultVertexBakeOptions().Seed,
+				Seed:     scenevertex.DefaultVertexBakeOptions().Seed,
 			}); err != nil {
 				return err
 			}
 			doc.VertexAO = &ao.Report
 		}
 
-		var card *scene.Scene
+		var card *sceneclothedit1.Scene
 		if farLOD != "" {
 			if card, err = a.lodgenFarCard(sc.Built, stem, farLOD, farSize, asJSON); err != nil {
 				return err
@@ -256,7 +266,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var modelAnims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
@@ -264,16 +274,16 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Preset = chain.Preset
 		doc.BoundingSphereRadius = chain.BoundingSphereRadius
 		doc.BoundingDiagonal = chain.BoundingDiagonal
-		doc.Levels = make([]scene.LODGenLevelReport, len(chain.Reports))
+		doc.Levels = make([]scenelod.LODGenLevelReport, len(chain.Reports))
 		copy(doc.Levels, chain.Reports)
 
 		if outDir != "" {
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
 			}
-			manifestLevels := make([]scene.LODGenLevelReport, len(chain.Levels))
+			manifestLevels := make([]scenelod.LODGenLevelReport, len(chain.Levels))
 			for i, lv := range chain.Levels {
-				glbBytes, err := scene.ExportLODLevelGLB(sc.Built, lv, modelAnims)
+				glbBytes, err := scenelodgen.ExportLODLevelGLB(sc.Built, lv, modelAnims)
 				if err != nil {
 					return fmt.Errorf("export LOD%d: %w", i, err)
 				}
@@ -293,7 +303,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if card != nil {
 				n := len(chain.Levels)
-				glbBytes, _, err := scene.ExportGLB(card.Built, nil)
+				glbBytes, _, err := sceneexportglb.ExportGLB(card.Built, nil)
 				if err != nil {
 					return fmt.Errorf("export LOD%d: %w", n, err)
 				}
@@ -328,7 +338,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if outFile != "" {
-			combinedBytes, sib, err := scene.ExportCombinedLODGLB(sc.Built, chain, modelAnims)
+			combinedBytes, sib, err := scenelodgen.ExportCombinedLODGLB(sc.Built, chain, modelAnims)
 			if err != nil {
 				return fmt.Errorf("export combined LODs: %w", err)
 			}
@@ -392,11 +402,11 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // lodgenFarCard bakes the far card of kiln lodgen -far-lod from b at rest with kiln billboard's cross-card bake, on the CPU so the same input gives the same bytes on every machine of a GOARCH, lit as kiln billboard lights a model without lights of its own. b is left as it was.
-func (a *app) lodgenFarCard(b *scenemodel.Built, stem, mode string, atlasSize int, asJSON bool) (*scene.Scene, error) {
+func (a *app) lodgenFarCard(b *scenemodel.Built, stem, mode string, atlasSize int, asJSON bool) (*sceneclothedit1.Scene, error) {
 	if len(b.Lights) == 0 {
-		defer scene.ApplyStudioLighting(b)()
+		defer scenecore8.ApplyStudioLighting(b)()
 	}
-	bounds, ok, err := scene.TargetBounds(b, "")
+	bounds, ok, err := scenecore8.TargetBounds(b, "")
 	if err != nil {
 		return nil, err
 	}
@@ -409,7 +419,7 @@ func (a *app) lodgenFarCard(b *scenemodel.Built, stem, mode string, atlasSize in
 		return nil, err
 	}
 	name := stem + "_billboard"
-	sc, _, err := scene.BuildBillboardMesh(k.spec(name, name+"_albedo.png", name+"_normal.png", scene.DefaultBillboardAlphaCutoff, false))
+	sc, _, err := scenevfx.BuildBillboardMesh(k.spec(name, name+"_albedo.png", name+"_normal.png", scenevfx.DefaultBillboardAlphaCutoff, false))
 	return sc, err
 }
 

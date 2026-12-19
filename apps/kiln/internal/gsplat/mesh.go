@@ -8,8 +8,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Mesh defaults and limits.
@@ -96,7 +99,7 @@ func (c *Cloud) Mesh(opts MeshOptions) (*scenemodel.Built, MeshReport, error) {
 	for i := range grid {
 		grid[i] -= opts.Iso
 	}
-	pos, idx := scene.MarchingCubesGrid(grid, dims, origin, [3]float64{h, h, h})
+	pos, idx := scenevertex.MarchingCubesGrid(grid, dims, origin, [3]float64{h, h, h})
 	if len(idx) == 0 {
 		return nil, rep, fmt.Errorf("gsplat: no density reaches the iso level %g; lower -mesh-iso or keep more opaque splats", opts.Iso)
 	}
@@ -139,7 +142,7 @@ func (c *Cloud) Mesh(opts MeshOptions) (*scenemodel.Built, MeshReport, error) {
 		if s[3] > 0 {
 			col = [3]float64{s[0] / s[3], s[1] / s[3], s[2] / s[3]}
 		}
-		colors[i] = math3d.Vec4{X: float32(scene.SRGBToLinear(col[0])), Y: float32(scene.SRGBToLinear(col[1])), Z: float32(scene.SRGBToLinear(col[2])), W: 1}
+		colors[i] = math3d.Vec4{X: float32(scenelighting.SRGBToLinear(col[0])), Y: float32(scenelighting.SRGBToLinear(col[1])), Z: float32(scenelighting.SRGBToLinear(col[2])), W: 1}
 	}
 	part := scenemodel.Part{Material: scenemodel.Material{Name: "gsplat", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.9, NormalScale: 1, OcclusionStrength: 1}}
 	part.Mesh.Positions, part.Mesh.Indices, part.Mesh.LinearColors = pos, idx, colors

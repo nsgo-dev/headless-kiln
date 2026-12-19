@@ -23,7 +23,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var assetsCommand = &command{
@@ -461,7 +464,7 @@ func convertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 	if err != nil || dst == "" {
 		return ds, err
 	}
-	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		return ds, err
 	}
@@ -469,7 +472,7 @@ func convertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 }
 
 // loadAssetScene loads the model at src as the only object of a scene, through the scene loader kiln import uses.
-func loadAssetScene(src string) (*scene.Scene, []diag.Diagnostic, error) {
+func loadAssetScene(src string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	src, err := filepath.Abs(src)
 	if err != nil {
 		return nil, nil, err
@@ -479,7 +482,7 @@ func loadAssetScene(src string) (*scene.Scene, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scene.WrapModelYAML("Probe", "asset", name), scene.LoadOptions{FS: fsys})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scenecore8.WrapModelYAML("Probe", "asset", name), scenecore2.LoadOptions{FS: fsys})
 	if err != nil {
 		return nil, ds, err
 	}

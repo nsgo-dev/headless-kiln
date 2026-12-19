@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 func TestFreeCameraAndLensCLI(t *testing.T) {
@@ -75,7 +77,7 @@ func TestFreeCameraAndLensCLI(t *testing.T) {
 
 // TestOrbitAroundLookAt checks that -orbit circles -look-at at the given elevation and distance with the scene camera's field of view (spin's is 45 degrees), and that -focal-length still overrides it.
 func TestOrbitAroundLookAt(t *testing.T) {
-	inspectCam := func(args ...string) *scene.CameraInfo {
+	inspectCam := func(args ...string) *scenescatter.CameraInfo {
 		t.Helper()
 		code, stdout, stderr := runCapture(t, append([]string{"inspect", spinScene, "-size", "32x18", "-json"}, args...)...)
 		if code != ExitOK {
@@ -91,7 +93,7 @@ func TestOrbitAroundLookAt(t *testing.T) {
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-3 }
 	cam := inspectCam("-orbit", "90,14,3.5", "-look-at", "0,0.72,0")
 	el := 14 * math.Pi / 180
-	want := scene.Vec{3.5 * math.Cos(el), 0.72 + 3.5*math.Sin(el), 0}
+	want := scenecore2.Vec{3.5 * math.Cos(el), 0.72 + 3.5*math.Sin(el), 0}
 	for i := range want {
 		if !near(cam.Position[i], want[i]) {
 			t.Fatalf("-orbit 90,14,3.5 -look-at 0,0.72,0: camera at %v, want %v", cam.Position, want)
@@ -105,7 +107,7 @@ func TestOrbitAroundLookAt(t *testing.T) {
 	if !near(cam.FOVDeg, 45) {
 		t.Errorf("-orbit fov = %v, want the scene camera's 45", cam.FOVDeg)
 	}
-	if fov := inspectCam("-orbit", "90,14,3.5", "-focal-length", "50").FOVDeg; !near(fov, float64(scene.FocalLengthToFOVDeg(50))) {
+	if fov := inspectCam("-orbit", "90,14,3.5", "-focal-length", "50").FOVDeg; !near(fov, float64(scenecore4.FocalLengthToFOVDeg(50))) {
 		t.Errorf("-orbit -focal-length 50 fov = %v", fov)
 	}
 }

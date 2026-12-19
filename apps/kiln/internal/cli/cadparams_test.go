@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
@@ -156,7 +156,7 @@ parts:
 		t.Fatalf("load: %v %v", err, ds)
 	}
 	for id, want := range map[string]float64{"short": 0.020, "long": 0.040} {
-		b, ok, err := scene.TargetBounds(sc.Built, id)
+		b, ok, err := scenecore8.TargetBounds(sc.Built, id)
 		if err != nil || !ok {
 			t.Fatalf("%s bounds: %v", id, err)
 		}

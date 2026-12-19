@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // weaponCommand generates procedural RPG/action game weapons or a full 8-weapon kit.
@@ -22,15 +24,15 @@ var WeaponCommand = &clikit.Command{
 }
 
 type weaponItemOutput struct {
-	Type        string    `json:"type"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type weaponResult struct {
@@ -45,7 +47,7 @@ type weaponResult struct {
 	Materials   []string           `json:"materials,omitempty"`
 	Vertices    int                `json:"vertices,omitempty"`
 	Triangles   int                `json:"triangles,omitempty"`
-	Bounds      *scene.Box         `json:"bounds,omitempty"`
+	Bounds      *scenecore4.Box    `json:"bounds,omitempty"`
 	HasTangents bool               `json:"hasTangents,omitempty"`
 	Weapons     []weaponItemOutput `json:"weapons,omitempty"`
 }
@@ -64,14 +66,14 @@ func defineWeapon(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir        string
 		asJSON        bool
 	)
-	fs.StringVar(&weaponType, "type", scene.WeaponTypeSword, "weapon `type`: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons)")
-	fs.Float64Var(&scale, "scale", scene.DefaultWeaponScale, "uniform scale `factor` applied to the weapon")
-	fs.Int64Var(&seed, "seed", scene.DefaultWeaponSeed, "deterministic RNG `seed` for procedural variations")
-	fs.StringVar(&metalColor, "metal-color", scene.DefaultWeaponMetalColor, "metal material base sRGB `#rrggbb` color")
-	fs.StringVar(&guardColor, "guard-color", scene.DefaultWeaponGuardColor, "guard and trim material base sRGB `#rrggbb` color")
-	fs.StringVar(&gripColor, "grip-color", scene.DefaultWeaponGripColor, "grip and leather material base sRGB `#rrggbb` color")
-	fs.StringVar(&woodColor, "wood-color", scene.DefaultWeaponWoodColor, "wood shaft and limb material base sRGB `#rrggbb` color")
-	fs.StringVar(&emissiveColor, "emissive-color", scene.DefaultWeaponEmissiveColor, "emissive crystal material base sRGB `#rrggbb` color")
+	fs.StringVar(&weaponType, "type", sceneprop.WeaponTypeSword, "weapon `type`: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons)")
+	fs.Float64Var(&scale, "scale", sceneprop.DefaultWeaponScale, "uniform scale `factor` applied to the weapon")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultWeaponSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&metalColor, "metal-color", sceneprop.DefaultWeaponMetalColor, "metal material base sRGB `#rrggbb` color")
+	fs.StringVar(&guardColor, "guard-color", sceneprop.DefaultWeaponGuardColor, "guard and trim material base sRGB `#rrggbb` color")
+	fs.StringVar(&gripColor, "grip-color", sceneprop.DefaultWeaponGripColor, "grip and leather material base sRGB `#rrggbb` color")
+	fs.StringVar(&woodColor, "wood-color", sceneprop.DefaultWeaponWoodColor, "wood shaft and limb material base sRGB `#rrggbb` color")
+	fs.StringVar(&emissiveColor, "emissive-color", sceneprop.DefaultWeaponEmissiveColor, "emissive crystal material base sRGB `#rrggbb` color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-weapon export)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -type kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -82,10 +84,10 @@ func defineWeapon(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		typeNorm := strings.ToLower(strings.TrimSpace(weaponType))
 		if typeNorm == "" {
-			typeNorm = scene.WeaponTypeSword
+			typeNorm = sceneprop.WeaponTypeSword
 		}
 
-		baseSpec := scene.WeaponSpec{
+		baseSpec := sceneprop.WeaponSpec{
 			Scale:         scale,
 			Seed:          seed,
 			MetalColor:    metalColor,
@@ -106,7 +108,7 @@ func defineWeapon(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
-			kitTypes := scene.WeaponKitTypes()
+			kitTypes := sceneprop.WeaponKitTypes()
 			outputs := make([]weaponItemOutput, 0, len(kitTypes))
 			totalBytes := 0
 			totalVerts := 0
@@ -116,11 +118,11 @@ func defineWeapon(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for _, wt := range kitTypes {
 				spec := baseSpec
 				spec.Type = wt
-				builtScene, stats, err := scene.BuildWeapon(spec)
+				builtScene, stats, err := sceneprop.BuildWeapon(spec)
 				if err != nil {
 					return clikit.Usagef("%v", err)
 				}
-				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 				if err != nil {
 					return err
 				}
@@ -181,11 +183,11 @@ func defineWeapon(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		spec := baseSpec
 		spec.Type = typeNorm
-		builtScene, stats, err := scene.BuildWeapon(spec)
+		builtScene, stats, err := sceneprop.BuildWeapon(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

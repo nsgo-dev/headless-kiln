@@ -15,8 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // maxVertsTestGrid is a cols x rows quad grid of shared vertices in the XZ plane with normals and UVs.
@@ -85,7 +84,7 @@ func writeMaxVertsTestGLB(t *testing.T, path string, mesh render3d.Mesh, skinned
 		}
 	}
 	b.Drawables = append(b.Drawables, d)
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export test GLB: %v", err)
 	}

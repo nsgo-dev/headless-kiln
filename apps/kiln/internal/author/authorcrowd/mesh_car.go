@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshCarStyle selects the procedural low-poly vehicle archetype for BuildMeshCar.
@@ -103,21 +105,21 @@ func DefaultMeshCarOptions() MeshCarOptions {
 
 // MeshCarReport summarizes a BuildMeshCar or WriteMeshCarGLB run.
 type MeshCarReport struct {
-	Output     string       `json:"output,omitempty"`
-	Style      MeshCarStyle `json:"style"`
-	Length     float64      `json:"length"`
-	Width      float64      `json:"width"`
-	Height     float64      `json:"height"`
-	Lit        bool         `json:"lit"`
-	BodyColor  string       `json:"bodyColor"`
-	GlassColor string       `json:"glassColor"`
-	WheelColor string       `json:"wheelColor"`
-	Meshes     int          `json:"meshes"`
-	Vertices   int          `json:"vertices"`
-	Triangles  int          `json:"triangles"`
-	Materials  []string     `json:"materials"`
-	Bounds     scene.Box    `json:"bounds"`
-	HasUVs     bool         `json:"hasUVs"`
+	Output     string         `json:"output,omitempty"`
+	Style      MeshCarStyle   `json:"style"`
+	Length     float64        `json:"length"`
+	Width      float64        `json:"width"`
+	Height     float64        `json:"height"`
+	Lit        bool           `json:"lit"`
+	BodyColor  string         `json:"bodyColor"`
+	GlassColor string         `json:"glassColor"`
+	WheelColor string         `json:"wheelColor"`
+	Meshes     int            `json:"meshes"`
+	Vertices   int            `json:"vertices"`
+	Triangles  int            `json:"triangles"`
+	Materials  []string       `json:"materials"`
+	Bounds     scenecore4.Box `json:"bounds"`
+	HasUVs     bool           `json:"hasUVs"`
 }
 
 type mcarStylePalette struct {
@@ -1317,7 +1319,7 @@ func BuildMeshCar(opts MeshCarOptions) (*scenemodel.Built, MeshCarReport, error)
 		totalVerts int
 		totalTris  int
 		hasUVs     = true
-		bounds     = scene.Box{
+		bounds     = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1384,7 +1386,7 @@ func BuildMeshCar(opts MeshCarOptions) (*scenemodel.Built, MeshCarReport, error)
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshCarReport{
 		Style:      cfg.style,
@@ -1415,7 +1417,7 @@ func WriteMeshCarGLB(outPath string, opts MeshCarOptions) (MeshCarReport, error)
 	if err != nil {
 		return MeshCarReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshCarReport{}, fmt.Errorf("meshcar: export GLB: %w", err)
 	}

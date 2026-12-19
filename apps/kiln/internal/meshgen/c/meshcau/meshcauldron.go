@@ -11,7 +11,11 @@ import (
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // meshcauldronCommand generates procedural RPG alchemy cauldrons, witch brewing pots,
@@ -24,23 +28,23 @@ var MeshcauldronCommand = &clikit.Command{
 
 type mcldResult struct {
 	clikit.Result
-	Style       string    `json:"style"`
-	Radius      float64   `json:"radius"`
-	Height      float64   `json:"height"`
-	Segments    int       `json:"segments"`
-	Liquid      bool      `json:"liquid"`
-	Glow        bool      `json:"glow"`
-	Bubbles     int       `json:"bubbles"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Style       string         `json:"style"`
+	Radius      float64        `json:"radius"`
+	Height      float64        `json:"height"`
+	Segments    int            `json:"segments"`
+	Liquid      bool           `json:"liquid"`
+	Glow        bool           `json:"glow"`
+	Bubbles     int            `json:"bubbles"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {

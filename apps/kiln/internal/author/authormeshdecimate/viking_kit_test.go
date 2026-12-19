@@ -2,12 +2,11 @@ package authormeshdecimate
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestVikingAllKinds(t *testing.T) {
@@ -164,7 +163,7 @@ func TestVikingExportGLBValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildVikingKit: %v", err)
 	}
-	glb, rep, err := scene.ExportGLB(built, nil)
+	glb, rep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

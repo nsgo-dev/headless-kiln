@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // WorksiteKind identifies one of the procedural construction site prop presets.
@@ -74,18 +75,18 @@ type WorksiteOptions struct {
 
 // WorksiteReport summarizes a generated procedural construction worksite prop.
 type WorksiteReport struct {
-	Kind        WorksiteKind `json:"kind"`
-	Width       float64      `json:"width"`
-	Depth       float64      `json:"depth"`
-	Height      float64      `json:"height"`
-	Seed        int64        `json:"seed"`
-	Meshes      int          `json:"meshes"`
-	Materials   []string     `json:"materials"`
-	Vertices    int          `json:"vertices"`
-	Triangles   int          `json:"triangles"`
-	Bounds      scene.Box    `json:"bounds"`
-	HasUVs      bool         `json:"hasUVs"`
-	HasTangents bool         `json:"hasTangents"`
+	Kind        WorksiteKind   `json:"kind"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type wrksDims struct {
@@ -899,7 +900,7 @@ func BuildWorksiteKit(opts WorksiteOptions) (*scenemodel.Built, WorksiteReport, 
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1001,7 +1002,7 @@ func WriteWorksiteGLB(outPath string, opts WorksiteOptions) (WorksiteReport, int
 	if err != nil {
 		return WorksiteReport{}, 0, err
 	}
-	glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return WorksiteReport{}, 0, fmt.Errorf("author: export worksite GLB: %w", err)
 	}

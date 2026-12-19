@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func wnormTestSharpCube(size float32) render3d.Mesh {
@@ -387,7 +387,7 @@ func TestWeightedNormalsUVSeamAndAttributesRoundTrip(t *testing.T) {
 		t.Fatalf("Tangents len = %d, want %d", len(p1.Mesh.Tangents), len(p1.Mesh.Positions))
 	}
 
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -408,7 +408,7 @@ func TestWeightedNormalsUVSeamAndAttributesRoundTrip(t *testing.T) {
 	if rep1 != rep2 {
 		t.Fatalf("non-deterministic reports: %+v vs %+v", rep1, rep2)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

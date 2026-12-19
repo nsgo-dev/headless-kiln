@@ -17,8 +17,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 )
 
 // lodTestLevel is one level of a test LOD chain: its mesh and, on a skinned chain, its influences on the chain's skin.
@@ -99,7 +99,7 @@ func writeLODChainGLB(t *testing.T, path, layout string, joints int, levels []lo
 	if skin != nil {
 		b.Skins = []*scenemodel.Skin{skin}
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export LOD chain: %v", err)
 	}
@@ -108,7 +108,7 @@ func writeLODChainGLB(t *testing.T, path, layout string, joints int, levels []lo
 		for i := range cov {
 			cov[i] = scenemodel.DefaultLODScreenRatio(i, len(levels))
 		}
-		if data, _, err = scene.WriteGLBMSFTLOD(data, []string{"body"}, len(levels), cov); err != nil {
+		if data, _, err = sceneface.WriteGLBMSFTLOD(data, []string{"body"}, len(levels), cov); err != nil {
 			t.Fatalf("MSFT_lod: %v", err)
 		}
 	}

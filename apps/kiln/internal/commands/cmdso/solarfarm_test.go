@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestSolarfarmCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +67,8 @@ func TestSolarfarmCLISingleJSONAndScene(t *testing.T) {
 
 func TestSolarfarmCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.SolarfarmStyles()
-	for i, preset := range scene.SolarfarmTypes() {
+	styles := scenetemple.SolarfarmStyles()
+	for i, preset := range scenetemple.SolarfarmTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexfoam"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // Defaults and limits of Blender's Dirty Vertex Colors operator (paint.vertex_color_dirt).
@@ -189,11 +190,11 @@ func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCR
 		rep.Primitives++
 	}
 	var anims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(built, 30)
+	clips, _ := scenefbx.ModelClips(built, 30)
 	for _, mc := range clips {
 		anims = append(anims, mc.Animation)
 	}
-	data, _, err := scene.ExportGLB(built, anims)
+	data, _, err := sceneexportglb.ExportGLB(built, anims)
 	if err != nil {
 		return rep, fmt.Errorf("dirtyvc: export %s: %w", outPath, err)
 	}
@@ -324,7 +325,7 @@ func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (int,
 		for _, t := range vbakPartTriangles(pd.part, n) {
 			uv := [3]math3d.Vec2{m.UVs[t[0]], m.UVs[t[1]], m.UVs[t[2]]}
 			v := [3]float64{tones[pd.weldedIDs[t[0]]], tones[pd.weldedIDs[t[1]]], tones[pd.weldedIDs[t[2]]]}
-			scene.RasterUVTriangle(uv, size, size, func(x, y int, b [3]float32) {
+			scenefbx.RasterUVTriangle(uv, size, size, func(x, y int, b [3]float32) {
 				i := y*size + x
 				acc[i] += float64(b[0])*v[0] + float64(b[1])*v[1] + float64(b[2])*v[2]
 				wsum[i]++

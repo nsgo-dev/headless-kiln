@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // oceanCommand bakes a Blender Ocean modifier style Tessendorf FFT ocean into tileable, optionally looping map sequences and a displaced grid. kiln water sums a few Gerstner waves and kiln caustic draws stylised flipbooks; this simulates a full wave spectrum.
@@ -57,15 +58,15 @@ type oceanManifest struct {
 type oceanResult struct {
 	clikit.Result
 	oceanManifest
-	OutDir   string                `json:"outDir,omitempty"`
-	Manifest string                `json:"manifest,omitempty"`
-	Mesh     string                `json:"mesh,omitempty"`
-	Bytes    int                   `json:"bytes,omitempty"`
-	Stats    *scene.OceanMeshStats `json:"stats,omitempty"`
+	OutDir   string                      `json:"outDir,omitempty"`
+	Manifest string                      `json:"manifest,omitempty"`
+	Mesh     string                      `json:"mesh,omitempty"`
+	Bytes    int                         `json:"bytes,omitempty"`
+	Stats    *scenevertex.OceanMeshStats `json:"stats,omitempty"`
 }
 
 func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	d := scene.DefaultOceanOptions()
+	d := scenevertex.DefaultOceanOptions()
 	var (
 		resolution    int
 		spatialSize   float64
@@ -95,7 +96,7 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		meshOut       string
 		asJSON        bool
 	)
-	fs.IntVar(&resolution, "resolution", d.Resolution, fmt.Sprintf("FFT grid and map `size` per side, a power of two (%d-%d)", scene.MinOceanResolution, scene.MaxOceanResolution))
+	fs.IntVar(&resolution, "resolution", d.Resolution, fmt.Sprintf("FFT grid and map `size` per side, a power of two (%d-%d)", scenevertex.MinOceanResolution, scenevertex.MaxOceanResolution))
 	fs.Float64Var(&spatialSize, "spatial-size", d.SpatialSize, "simulated tile width in `metres`; sets the longest wave")
 	fs.Float64Var(&size, "size", d.Size, "horizontal scale `factor` of the surface, leaving wave height unchanged")
 	fs.Float64Var(&windVelocity, "wind-velocity", d.WindVelocity, "wind speed in `m/s` (0 gives flat water)")
@@ -106,7 +107,7 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&damping, "damping", d.Damping, "`fraction` in [0, 1] removed from waves travelling against the wind")
 	fs.Float64Var(&waveScale, "wave-scale", d.WaveScale, "wave height `factor`")
 	fs.Float64Var(&smallestWave, "smallest-wave", d.SmallestWave, "wavelength in `metres` below which waves are suppressed")
-	fs.StringVar(&spectrum, "spectrum", string(d.Spectrum), fmt.Sprintf("wave `spectrum`: %s", strings.Join(scene.OceanSpectra(), ", ")))
+	fs.StringVar(&spectrum, "spectrum", string(d.Spectrum), fmt.Sprintf("wave `spectrum`: %s", strings.Join(scenevertex.OceanSpectra(), ", ")))
 	fs.Float64Var(&fetch, "fetch", d.Fetch, "JONSWAP wind fetch in `km`")
 	fs.Float64Var(&sharpenPeak, "sharpen-peak", d.SharpenPeak, "JONSWAP peak enhancement `gamma` in [1, 7]")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed`")
@@ -119,7 +120,7 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&mapsRaw, "maps", strings.Join(oceanMapNames, ","), "comma-separated `maps` to bake: displacement, normal, foam")
 	fs.StringVar(&dispMode, "displacement", "xyz", "displacement map `mode`: xyz (RGB = x, height, z) or height (grayscale)")
 	fs.Float64Var(&dispRange, "disp-range", 0, "displacement encoding range in `metres` (0 = largest offset across the baked frames)")
-	fs.Float64Var(&foamCoverage, "foam-coverage", scene.DefaultOceanFoamCoverage, "Jacobian `threshold` below which foam starts (0 = only where waves fold)")
+	fs.Float64Var(&foamCoverage, "foam-coverage", scenevertex.DefaultOceanFoamCoverage, "Jacobian `threshold` below which foam starts (0 = only where waves fold)")
 	fs.StringVar(&meshOut, "mesh", "", "optional displaced grid `.glb` at -time")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -182,7 +183,7 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		opts := scene.OceanOptions{
+		opts := scenevertex.OceanOptions{
 			Resolution:    resolution,
 			SpatialSize:   spatialSize,
 			Size:          size,
@@ -196,11 +197,11 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			SmallestWave:  smallestWave,
 			Fetch:         fetch,
 			SharpenPeak:   sharpenPeak,
-			Spectrum:      scene.OceanSpectrum(spectrum),
+			Spectrum:      scenevertex.OceanSpectrum(spectrum),
 			Seed:          seed,
 			LoopPeriod:    period,
 		}
-		oc, err := scene.NewOcean(opts)
+		oc, err := scenevertex.NewOcean(opts)
 		if err != nil {
 			return clikit.Usagef("%s", strings.TrimPrefix(err.Error(), "ocean: "))
 		}
@@ -217,11 +218,11 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		if meshOut != "" {
 			name := strings.TrimSuffix(filepath.Base(meshOut), filepath.Ext(meshOut))
-			sc, stats, err := scene.BuildOceanMesh(name, oc.Evaluate(simTime), foamCoverage)
+			sc, stats, err := scenevertex.BuildOceanMesh(name, oc.Evaluate(simTime), foamCoverage)
 			if err != nil {
 				return err
 			}
-			glb, _, err := scene.ExportGLB(sc.Built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -257,7 +258,7 @@ func defineOcean(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 }
 
 // bakeOceanMaps writes each requested map as <map>_NNNN.png per frame and the ocean.json manifest.
-func bakeOceanMaps(oc *scene.Ocean, doc *oceanResult, maps []string, frames int, fps, period float64, dispMode string, dispRange, foamCoverage float64) error {
+func bakeOceanMaps(oc *scenevertex.Ocean, doc *oceanResult, maps []string, frames int, fps, period float64, dispMode string, dispRange, foamCoverage float64) error {
 	xyz := dispMode == "xyz"
 	frameTime := func(f int) float64 { return doc.Time + float64(f)/fps }
 	if slices.Contains(maps, "displacement") && dispRange == 0 {

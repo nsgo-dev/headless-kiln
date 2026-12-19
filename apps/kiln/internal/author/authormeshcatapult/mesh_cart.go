@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // Supported procedural cart styles for BuildMeshCart and WriteMeshCartGLB.
@@ -354,7 +354,7 @@ func WriteMeshCartGLB(outPath string, opts MeshCartOptions) (MeshCartReport, err
 		return MeshCartReport{}, err
 	}
 
-	glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshCartReport{}, fmt.Errorf("meshcart: export glb: %w", err)
 	}

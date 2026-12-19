@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // Mesh analyses, named as in Blender's Mesh Analysis overlay.
@@ -174,7 +175,7 @@ func AnalyzeMeshGLB(inPath string, opts MeshAnalysisOptions) (MeshAnalysisReport
 	if _, err := os.Stat(absIn); err != nil {
 		return MeshAnalysisReport{}, nil, nil, fmt.Errorf("meshanalysis: %w", err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshAnalysisReport{}, nil, nil, fmt.Errorf("meshanalysis: load %s: %w", inPath, err)
 	}

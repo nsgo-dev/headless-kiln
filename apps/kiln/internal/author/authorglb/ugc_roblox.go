@@ -9,7 +9,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // Roblox's published specifications, the only source of the limits below (read 2026-12-18).
@@ -525,7 +530,7 @@ func fixRoblox(glb []byte, o UGCOptions) ([]byte, UGCFixReport, error) {
 		fr.Applied = append(fr.Applied, fmt.Sprintf("named the cages %s_InnerCage and %s_OuterCage", name, name))
 	}
 	if failing("texture_size") {
-		if out, _, _, _, err = scene.CompactGLBTextures(out, scene.TextureCompactOptions{MaxSize: robloxMaxTextureDim, Format: scene.TextureFormatKeep}); err != nil {
+		if out, _, _, _, err = scenecore7.CompactGLBTextures(out, scenecore4.TextureCompactOptions{MaxSize: robloxMaxTextureDim, Format: scenecore2.TextureFormatKeep}); err != nil {
 			return nil, fr, err
 		}
 		fr.Applied = append(fr.Applied, fmt.Sprintf("downscaled textures to at most %dpx", robloxMaxTextureDim))
@@ -537,7 +542,7 @@ func fixRoblox(glb []byte, o UGCOptions) ([]byte, UGCFixReport, error) {
 		fr.Applied = append(fr.Applied, "kept each vertex's four strongest influences")
 	}
 	if units == ugcMetres {
-		if out, _, err = scene.RescaleRig(out, scene.RescaleRigOptions{Scale: 1 / robloxMetresPerStud}); err != nil {
+		if out, _, err = scenecore8.RescaleRig(out, scenecore1.RescaleRigOptions{Scale: 1 / robloxMetresPerStud}); err != nil {
 			return nil, fr, err
 		}
 		fr.Applied = append(fr.Applied, "scaled from metres to studs (1 stud = 0.28 m)")
@@ -587,7 +592,7 @@ func robloxFixRig(glb []byte, m *ugcModel, fr *UGCFixReport) ([]byte, error) {
 	slices.SortStableFunc(drop, func(a, b int) int { return depth(b) - depth(a) })
 	for _, j := range drop {
 		name := m.doc.Nodes[j].Name
-		if out, _, err = scene.DeleteBone(out, scene.DeleteBoneOptions{Name: name}); err != nil {
+		if out, _, err = scenecore8.DeleteBone(out, scenecore1.DeleteBoneOptions{Name: name}); err != nil {
 			return nil, fmt.Errorf("fold %s: %w", name, err)
 		}
 		fr.Folded = append(fr.Folded, name)
@@ -599,7 +604,7 @@ func robloxFixRig(glb []byte, m *ugcModel, fr *UGCFixReport) ([]byte, error) {
 		}
 	}
 	if len(renames) > 0 {
-		if out, _, err = scene.RenameBones(out, scene.BoneRenameOptions{Map: renames}); err != nil {
+		if out, _, err = scenelod.RenameBones(out, scenelod.BoneRenameOptions{Map: renames}); err != nil {
 			return nil, err
 		}
 		fr.Renamed = renames

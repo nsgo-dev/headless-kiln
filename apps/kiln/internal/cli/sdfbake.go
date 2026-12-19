@@ -14,7 +14,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 var sdfbakeCommand = &command{
@@ -36,10 +38,10 @@ type sdfMeta struct {
 	Resolution [3]int  `json:"resolution"`
 	VoxelSize  float64 `json:"voxelSize"`
 	// Bounds is the volume box; voxel centres sit half a voxel inside it.
-	Bounds     scene.Box `json:"bounds"`
-	MeshBounds scene.Box `json:"meshBounds"`
-	Padding    int       `json:"padding"`
-	NarrowBand float64   `json:"narrowBand"`
+	Bounds     scenecore4.Box `json:"bounds"`
+	MeshBounds scenecore4.Box `json:"meshBounds"`
+	Padding    int            `json:"padding"`
+	NarrowBand float64        `json:"narrowBand"`
 	// AxisOrder lists the axes from fastest to slowest varying in the raw arrays.
 	AxisOrder []string    `json:"axisOrder"`
 	Sign      string      `json:"sign"`
@@ -67,19 +69,19 @@ type sdfAtlas struct {
 
 type sdfbakeResult struct {
 	result
-	Input        string    `json:"input"`
-	Dir          string    `json:"dir,omitempty"`
-	File         string    `json:"file,omitempty"`
-	Meta         string    `json:"meta,omitempty"`
-	Format       string    `json:"format"`
-	Bytes        int       `json:"bytes,omitempty"`
-	Triangles    int       `json:"triangles,omitempty"`
-	Resolution   [3]int    `json:"resolution"`
-	VoxelSize    float64   `json:"voxelSize,omitempty"`
-	InsideVoxels int       `json:"insideVoxels"`
-	MinDistance  float64   `json:"minDistance"`
-	MaxDistance  float64   `json:"maxDistance"`
-	Bounds       scene.Box `json:"bounds"`
+	Input        string         `json:"input"`
+	Dir          string         `json:"dir,omitempty"`
+	File         string         `json:"file,omitempty"`
+	Meta         string         `json:"meta,omitempty"`
+	Format       string         `json:"format"`
+	Bytes        int            `json:"bytes,omitempty"`
+	Triangles    int            `json:"triangles,omitempty"`
+	Resolution   [3]int         `json:"resolution"`
+	VoxelSize    float64        `json:"voxelSize,omitempty"`
+	InsideVoxels int            `json:"insideVoxels"`
+	MinDistance  float64        `json:"minDistance"`
+	MaxDistance  float64        `json:"maxDistance"`
+	Bounds       scenecore4.Box `json:"bounds"`
 }
 
 func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -91,8 +93,8 @@ func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.IntVar(&resolution, "resolution", scene.SDFBakeDefaultResolution, fmt.Sprintf("voxel count `N` along the longest axis, padding included (%d-%d); voxels are cubes", scene.SDFBakeMinResolution, scene.SDFBakeMaxResolution))
-	fs.IntVar(&padding, "padding", scene.SDFBakeDefaultPadding, "margin in `voxels` between the mesh bounds and each face of the volume")
+	fs.IntVar(&resolution, "resolution", sceneperf.SDFBakeDefaultResolution, fmt.Sprintf("voxel count `N` along the longest axis, padding included (%d-%d); voxels are cubes", sceneperf.SDFBakeMinResolution, sceneperf.SDFBakeMaxResolution))
+	fs.IntVar(&padding, "padding", sceneperf.SDFBakeDefaultPadding, "margin in `voxels` between the mesh bounds and each face of the volume")
 	fs.Float64Var(&narrowBand, "narrow-band", 0, "clamp distances to ±`metres` around the surface and spend the 16-bit range on that band (0 keeps the full distance)")
 	fs.StringVar(&format, "format", "slices-png", "volume `encoding`: "+strings.Join(sdfbakeFormats, ", ")+"; slices-png is one 16-bit grayscale atlas of the Z slices")
 	fs.StringVar(&out, "o", "", "output `directory` for the volume and sdf.json (default out/<name>-sdf)")
@@ -103,8 +105,8 @@ func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("sdfbake takes one input mesh or scene file, got %d arguments", len(args))
 		}
 		inputPath := args[0]
-		if resolution < scene.SDFBakeMinResolution || resolution > scene.SDFBakeMaxResolution {
-			return usagef("-resolution must be between %d and %d, got %d", scene.SDFBakeMinResolution, scene.SDFBakeMaxResolution, resolution)
+		if resolution < sceneperf.SDFBakeMinResolution || resolution > sceneperf.SDFBakeMaxResolution {
+			return usagef("-resolution must be between %d and %d, got %d", sceneperf.SDFBakeMinResolution, sceneperf.SDFBakeMaxResolution, resolution)
 		}
 		if padding < 0 || 2*padding >= resolution {
 			return usagef("-padding must be between 0 and %d for -resolution %d, got %d", (resolution-1)/2, resolution, padding)
@@ -145,7 +147,7 @@ func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		vol, err := scene.BakeSDFVolume(srcScene.Built, scene.SDFBakeOptions{
+		vol, err := sceneperf.BakeSDFVolume(srcScene.Built, sceneperf.SDFBakeOptions{
 			Resolution: resolution,
 			Padding:    padding,
 			NarrowBand: narrowBand,
@@ -197,15 +199,15 @@ func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // encodeSDFVolume encodes vol in format and describes it in an sdf.json without its file name and padding. The 16-bit encodings spend their range on ±band, or on ±the volume diagonal, which bounds every distance, without a band; zero maps exactly to 32768.
-func encodeSDFVolume(vol *scene.SDFVolume, format string, band float64) ([]byte, sdfMeta, error) {
+func encodeSDFVolume(vol *sceneperf.SDFVolume, format string, band float64) ([]byte, sdfMeta, error) {
 	nx, ny, nz := vol.Dims[0], vol.Dims[1], vol.Dims[2]
 	meta := sdfMeta{
 		Version:    1,
 		Format:     format,
 		Resolution: vol.Dims,
 		VoxelSize:  vol.Voxel,
-		Bounds:     scene.Box{Min: scene.Vec(vol.Min), Max: scene.Vec(vol.Max)},
-		MeshBounds: scene.Box{Min: scene.Vec(vol.MeshMin), Max: scene.Vec(vol.MeshMax)},
+		Bounds:     scenecore4.Box{Min: scenecore2.Vec(vol.Min), Max: scenecore2.Vec(vol.Max)},
+		MeshBounds: scenecore4.Box{Min: scenecore2.Vec(vol.MeshMin), Max: scenecore2.Vec(vol.MeshMax)},
 		NarrowBand: band,
 		AxisOrder:  []string{"x", "y", "z"},
 		Sign:       "generalized-winding-number",

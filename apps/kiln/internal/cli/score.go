@@ -20,7 +20,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // scoreCommand measures a character's face against the concept it was built from.
@@ -176,7 +176,7 @@ func scoreLine(s *faceScore) string {
 	if s.Blink != nil {
 		fmt.Fprintf(&b, ", blink %d iris px and %.2f%% outside the eyes", s.Blink.IrisPixels, 100*s.Blink.Outside)
 	}
-	fmt.Fprintf(&b, ", %d/%d presets", s.Presets.Bound, len(scene.VRMPresetExpressions))
+	fmt.Fprintf(&b, ", %d/%d presets", s.Presets.Bound, len(scenelod.VRMPresetExpressions))
 	if p := s.Positions; p != nil {
 		fmt.Fprintf(&b, ", eyes %.2f%% and %.2f%% and mouth %.2f%% of the head off", 100*p.EyeRight, 100*p.EyeLeft, 100*p.Mouth)
 	}
@@ -412,7 +412,7 @@ func presetsBound(targets map[string]bool, vrm []byte) presetScore {
 			return false
 		}
 	}
-	for _, name := range scene.VRMPresetExpressions {
+	for _, name := range scenelod.VRMPresetExpressions {
 		if bound(name) {
 			ps.Bound++
 		} else {

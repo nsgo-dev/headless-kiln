@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const (
@@ -297,7 +300,7 @@ func GroundMeshGLB(inPath, outPath string, opts MeshGroundOptions) (MeshGroundRe
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(srcSc.Built, 30)
+	clips, _ := scenefbx.ModelClips(srcSc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -307,7 +310,7 @@ func GroundMeshGLB(inPath, outPath string, opts MeshGroundOptions) (MeshGroundRe
 		return MeshGroundReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(srcSc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(srcSc.Built, modelAnims)
 	if err != nil {
 		return MeshGroundReport{}, fmt.Errorf("meshground: export glb: %w", err)
 	}
@@ -860,7 +863,7 @@ func (g *mgndTerrainGrid) Raycast(x, z float64) (float64, [3]float64, bool) {
 
 // --- Scene loading, part collection, normals, and math utilities ---
 
-func mgndLoadGLB(path string) (*scene.Scene, error) {
+func mgndLoadGLB(path string) (*sceneclothedit1.Scene, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("meshground: resolve %s: %w", path, err)
@@ -868,7 +871,7 @@ func mgndLoadGLB(path string) (*scene.Scene, error) {
 	if _, err := os.Stat(absPath); err != nil {
 		return nil, fmt.Errorf("meshground: %w", err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scenecore2.ImportOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("meshground: load %s: %w", path, err)
 	}

@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // occluderScene is a 10 x 6 x 8 m building, a 4 m fence 5 cm thick and a 1 m crate.
@@ -85,7 +85,7 @@ func TestOccluderCLIBoxWritesValidScene(t *testing.T) {
 	}
 
 	// The written scene parses and builds with NSGo Game, with the house's occluder inside its unit box.
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load written scene: %v %v", err, ds)
 	}
@@ -137,7 +137,7 @@ func TestOccluderCLIVoxelWritesModelOccluders(t *testing.T) {
 			if !strings.Contains(string(raw), "house_occluder") || !strings.Contains(string(raw), "occluders/house.occluder.glb") {
 				t.Fatalf("scene lacks the occluder child:\n%s", raw)
 			}
-			sc, ds, err := scene.Load(path, scene.LoadOptions{})
+			sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 			if err != nil {
 				t.Fatalf("load written scene: %v %v", err, ds)
 			}
@@ -196,7 +196,7 @@ layers:
 	if err := os.WriteFile(usePath, []byte(use), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sc, ds, err := scene.Load(usePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(usePath, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}

@@ -13,7 +13,14 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshtransfer"
 )
 
 var transferCommand = &command{
@@ -34,10 +41,10 @@ type transferResult struct {
 	Bytes    int      `json:"bytes,omitempty"`
 	Mix      float64  `json:"mix"`
 	// Mapping, Skin and Clips describe the skin layer: its vertex mapping, what it bound, and how many of the source's animation clips the output carries.
-	Mapping string                  `json:"mapping,omitempty"`
-	Skin    *scene.SkinWeightReport `json:"skin,omitempty"`
-	Clips   int                     `json:"clips,omitempty"`
-	scene.TransferReport
+	Mapping string                     `json:"mapping,omitempty"`
+	Skin    *scenelod.SkinWeightReport `json:"skin,omitempty"`
+	Clips   int                        `json:"clips,omitempty"`
+	scenemesh.TransferReport
 }
 
 func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -59,7 +66,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&attrsStr, "attrs", "normals", "comma-separated `attributes` to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips)")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` in [0, 1] (0 keeps target attributes, 1 replaces with transferred values)")
 	fs.Float64Var(&maxDist, "max-dist", 0, "maximum world-space search distance in `metres` (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices'")
-	fs.StringVar(&mapping, "mapping", string(scene.SkinMapNearestFace), "skin vertex `mapping`: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal)")
+	fs.StringVar(&mapping, "mapping", string(scenelod.SkinMapNearestFace), "skin vertex `mapping`: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal)")
 	fs.IntVar(&smooth, "smooth", 0, "skin weight smoothing `passes` over the target's topology")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-transferred.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -80,13 +87,13 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("transfer needs -from <source> or -from-sphere / -from-bounds")
 		}
 
-		attrs, err := scene.ParseTransferAttrs(attrsStr)
+		attrs, err := scenemesh.ParseTransferAttrs(attrsStr)
 		if err != nil {
 			return usagef("-attrs: %v", err)
 		}
-		wantSkin := slices.Contains(attrs, scene.TransferSkin)
-		surfaceAttrs := slices.DeleteFunc(slices.Clone(attrs), func(a scene.TransferAttr) bool { return a == scene.TransferSkin })
-		skinMapping, err := scene.ParseSkinMapping(mapping)
+		wantSkin := slices.Contains(attrs, scenemesh.TransferSkin)
+		surfaceAttrs := slices.DeleteFunc(slices.Clone(attrs), func(a scenemesh.TransferAttr) bool { return a == scenemesh.TransferSkin })
+		skinMapping, err := scenelod.ParseSkinMapping(mapping)
 		if err != nil {
 			return usagef("-mapping: %v", err)
 		}
@@ -106,7 +113,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if useSphere {
 			for _, attr := range attrs {
-				if attr != scene.TransferNormals {
+				if attr != scenemesh.TransferNormals {
 					return usagef("-from-sphere / -from-bounds only supports -attrs normals, got %q", attr)
 				}
 			}
@@ -129,7 +136,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
-		if wantSkin && !scene.FormatKeepsSkins(format) {
+		if wantSkin && !sceneexportmesh.FormatKeepsSkins(format) {
 			return usagef("-attrs skin writes a skin and its clips, which a .%s output does not keep; -o %q must end with .glb, .fbx, .usda or .usdz", format, out)
 		}
 
@@ -166,14 +173,14 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			sourceBuilt = sourceScene.Built
-			if wantSkin && !scene.HasSkin(sourceBuilt) {
+			if wantSkin && !scenelod.HasSkin(sourceBuilt) {
 				return usagef("-attrs skin needs a skinned -from source; %s has no skin", fromPath)
 			}
 		}
 
-		var rep scene.TransferReport
+		var rep scenemesh.TransferReport
 		if len(surfaceAttrs) > 0 {
-			if rep, err = scene.TransferAttributes(targetScene.Built, sourceBuilt, scene.TransferOptions{
+			if rep, err = scenemeshtransfer.TransferAttributes(targetScene.Built, sourceBuilt, scenemesh.TransferOptions{
 				Attrs:      surfaceAttrs,
 				Mix:        mix,
 				MaxDist:    maxDist,
@@ -184,7 +191,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		// The skin layer runs last: it rebinds the target under the source's skeleton, baking its vertices (and any normals transferred above) into the skin's bind space.
 		if wantSkin {
-			skinned, wrep, err := scene.TransferSkinWeights(sourceBuilt, targetScene.Built, scene.TransferWeightsOptions{
+			skinned, wrep, err := sceneface.TransferSkinWeights(sourceBuilt, targetScene.Built, scenelod.TransferWeightsOptions{
 				Mapping: skinMapping,
 				Cutoff:  maxDist,
 				Keep:    1 - mix,
@@ -201,7 +208,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 				for _, d := range skinned.Drawables {
 					parts += len(d.Parts)
 				}
-				rep = scene.TransferReport{TotalVertices: wrep.Vertices, MatchedVertices: wrep.Vertices - wrep.Unmatched, UnmatchedVertices: wrep.Unmatched, PartsProcessed: parts, MaxDistance: wrep.MaxDistance}
+				rep = scenemesh.TransferReport{TotalVertices: wrep.Vertices, MatchedVertices: wrep.Vertices - wrep.Unmatched, UnmatchedVertices: wrep.Unmatched, PartsProcessed: parts, MaxDistance: wrep.MaxDistance}
 			}
 		}
 		rep.Attrs = make([]string, len(attrs))
@@ -212,18 +219,18 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.MaxDistance = sig6(rep.MaxDistance)
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(targetScene.Built, 30)
+			clips, _ := scenefbx.ModelClips(targetScene.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
 			if wantSkin {
 				doc.Clips = len(modelAnims)
 			}
-			outBytes, _, err = scene.ExportGLB(targetScene.Built, modelAnims)
+			outBytes, _, err = sceneexportglb.ExportGLB(targetScene.Built, modelAnims)
 			if err != nil {
 				return err
 			}
@@ -231,7 +238,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 			// The skin's clips go into the formats that keep skins, as into a .glb.
 			var anims []scenemodel.GLBAnimation
 			if wantSkin {
-				clips, _ := scene.ModelClips(targetScene.Built, 30)
+				clips, _ := scenefbx.ModelClips(targetScene.Built, 30)
 				for _, mc := range clips {
 					anims = append(anims, mc.Animation)
 				}
@@ -241,7 +248,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeClipMeshFile(targetScene.Built, anims, 30, format, targetPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeClipMeshFile(targetScene.Built, anims, 30, format, targetPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 // mikkRouteStripBuilt is a 4x2-quad grid in the XY plane facing +Z whose left half is laid out as glTF reads an image (u along +X, v down -Y) and whose right half mirrors U back across x = 2 on its own vertices, so its glTF tangents have W = -1.
@@ -62,7 +62,7 @@ func mikkRouteCheck(t *testing.T, label string, m *render3d.Mesh) int {
 		t.Fatalf("%s: %d tangents for %d vertices", label, len(m.Tangents), n)
 	}
 	want := render3d.Mesh{Positions: m.Positions, Normals: m.Normals, UVs: m.UVs, Indices: m.Indices}
-	if err := scene.MikkTSpaceTangents(&want); err != nil {
+	if err := scenemesh.MikkTSpaceTangents(&want); err != nil {
 		t.Fatalf("%s: MikkTSpaceTangents: %v", label, err)
 	}
 	for i := range n {

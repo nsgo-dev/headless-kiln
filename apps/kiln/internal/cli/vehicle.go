@@ -10,7 +10,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // vehicleCommand generates procedural hard-surface game vehicles or a full 5-vehicle kit.
@@ -21,15 +23,15 @@ var vehicleCommand = &command{
 }
 
 type vehicleItemOutput struct {
-	Type        string    `json:"type"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type vehicleResult struct {
@@ -44,7 +46,7 @@ type vehicleResult struct {
 	Materials   []string            `json:"materials,omitempty"`
 	Vertices    int                 `json:"vertices,omitempty"`
 	Triangles   int                 `json:"triangles,omitempty"`
-	Bounds      *scene.Box          `json:"bounds,omitempty"`
+	Bounds      *scenecore4.Box     `json:"bounds,omitempty"`
 	HasTangents bool                `json:"hasTangents,omitempty"`
 	Vehicles    []vehicleItemOutput `json:"vehicles,omitempty"`
 }
@@ -61,12 +63,12 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 		outDir        string
 		asJSON        bool
 	)
-	fs.StringVar(&vehicleType, "type", scene.VehicleTypeSpaceship, "vehicle `type`: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles)")
-	fs.Float64Var(&scale, "scale", scene.DefaultVehicleScale, "uniform scale `factor` applied to the vehicle")
-	fs.Int64Var(&seed, "seed", scene.DefaultVehicleSeed, "deterministic RNG `seed` for procedural variations")
-	fs.StringVar(&primaryColor, "primary-color", scene.DefaultVehiclePrimaryColor, "hull material base sRGB `#rrggbb` color")
-	fs.StringVar(&accentColor, "accent-color", scene.DefaultVehicleAccentColor, "accent material base sRGB `#rrggbb` color")
-	fs.StringVar(&emissiveColor, "emissive-color", scene.DefaultVehicleEmissiveColor, "emissive material base sRGB `#rrggbb` color")
+	fs.StringVar(&vehicleType, "type", sceneprop.VehicleTypeSpaceship, "vehicle `type`: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles)")
+	fs.Float64Var(&scale, "scale", sceneprop.DefaultVehicleScale, "uniform scale `factor` applied to the vehicle")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultVehicleSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&primaryColor, "primary-color", sceneprop.DefaultVehiclePrimaryColor, "hull material base sRGB `#rrggbb` color")
+	fs.StringVar(&accentColor, "accent-color", sceneprop.DefaultVehicleAccentColor, "accent material base sRGB `#rrggbb` color")
+	fs.StringVar(&emissiveColor, "emissive-color", sceneprop.DefaultVehicleEmissiveColor, "emissive material base sRGB `#rrggbb` color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-vehicle export)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -type kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -77,10 +79,10 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		typeNorm := strings.ToLower(strings.TrimSpace(vehicleType))
 		if typeNorm == "" {
-			typeNorm = scene.VehicleTypeSpaceship
+			typeNorm = sceneprop.VehicleTypeSpaceship
 		}
 
-		baseSpec := scene.VehicleSpec{
+		baseSpec := sceneprop.VehicleSpec{
 			Scale:         scale,
 			Seed:          seed,
 			PrimaryColor:  primaryColor,
@@ -99,7 +101,7 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
-			kitTypes := scene.VehicleKitTypes()
+			kitTypes := sceneprop.VehicleKitTypes()
 			outputs := make([]vehicleItemOutput, 0, len(kitTypes))
 			totalBytes := 0
 			totalVerts := 0
@@ -109,11 +111,11 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 			for _, vt := range kitTypes {
 				spec := baseSpec
 				spec.Type = vt
-				builtScene, stats, err := scene.BuildVehicle(spec)
+				builtScene, stats, err := sceneprop.BuildVehicle(spec)
 				if err != nil {
 					return usagef("%v", err)
 				}
-				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 				if err != nil {
 					return err
 				}
@@ -174,11 +176,11 @@ func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
 
 		spec := baseSpec
 		spec.Type = typeNorm
-		builtScene, stats, err := scene.BuildVehicle(spec)
+		builtScene, stats, err := sceneprop.BuildVehicle(spec)
 		if err != nil {
 			return usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

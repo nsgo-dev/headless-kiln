@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mtprMakeColumnBuilt creates a segmented rectangular prism spanning
@@ -396,7 +396,7 @@ func TestMeshTaperGLBRoundTrip(t *testing.T) {
 	inPath := filepath.Join(dir, "column.glb")
 	outPath := filepath.Join(dir, "column-tapered.glb")
 
-	glb, _, err := scene.ExportGLB(mtprMakeColumnBuilt(4, math3d.Vec3{}), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mtprMakeColumnBuilt(4, math3d.Vec3{}), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

@@ -3,17 +3,16 @@ package cmdc
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestCloudCLIAllTypesAndDeterminismJSON(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, kind := range scene.CloudTypes() {
+	for _, kind := range sceneperf.CloudTypes() {
 		t.Run(kind, func(t *testing.T) {
 			outA := filepath.Join(dir, kind+"_a.glb")
 			outB := filepath.Join(dir, kind+"_b.glb")
@@ -70,7 +69,7 @@ func TestCloudCLIAllTypesAndDeterminismJSON(t *testing.T) {
 func TestCloudCLIMoodsAndStormGlow(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, mood := range scene.CloudMoods() {
+	for _, mood := range sceneperf.CloudMoods() {
 		outPath := filepath.Join(dir, "mood_"+mood+".glb")
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
@@ -114,7 +113,7 @@ func TestCloudCLIMoodsAndStormGlow(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 		t.Fatalf("decode json: %v", err)
 	}
-	if !doc.OK || !doc.StormGlow || doc.Mood != scene.CloudMoodStorm || len(doc.Materials) != 2 || doc.Materials[1] != "storm_glow" {
+	if !doc.OK || !doc.StormGlow || doc.Mood != sceneperf.CloudMoodStorm || len(doc.Materials) != 2 || doc.Materials[1] != "storm_glow" {
 		t.Fatalf("unexpected storm-glow result: %+v", doc)
 	}
 }

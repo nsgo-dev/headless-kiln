@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 // arenaCommand generates a procedural boss-fight or symmetric PvP combat arena GLB
@@ -24,27 +25,27 @@ var ArenaCommand = &clikit.Command{
 
 type arenaResult struct {
 	clikit.Result
-	Type           string                 `json:"type"`
-	Radius         float64                `json:"radius"`
-	Cover          float64                `json:"cover"`
-	Seed           int64                  `json:"seed"`
-	PlayableRadius float64                `json:"playableRadius"`
-	File           string                 `json:"file"`
-	SceneFile      string                 `json:"sceneFile,omitempty"`
-	Bytes          int                    `json:"bytes"`
-	Meshes         int                    `json:"meshes"`
-	Nodes          int                    `json:"nodes"`
-	Materials      []string               `json:"materials"`
-	Spawns         []scene.ArenaSpawn     `json:"spawns"`
-	BossPosition   [3]float64             `json:"bossPosition"`
-	PickupPads     []scene.ArenaPickupPad `json:"pickupPads"`
-	CoverPositions []scene.ArenaCover     `json:"coverPositions"`
-	Sockets        []scene.ArenaSocket    `json:"sockets"`
-	Vertices       int                    `json:"vertices"`
-	Triangles      int                    `json:"triangles"`
-	Bounds         *scene.Box             `json:"bounds"`
-	HasUVs         bool                   `json:"hasUVs"`
-	HasTangents    bool                   `json:"hasTangents"`
+	Type           string                      `json:"type"`
+	Radius         float64                     `json:"radius"`
+	Cover          float64                     `json:"cover"`
+	Seed           int64                       `json:"seed"`
+	PlayableRadius float64                     `json:"playableRadius"`
+	File           string                      `json:"file"`
+	SceneFile      string                      `json:"sceneFile,omitempty"`
+	Bytes          int                         `json:"bytes"`
+	Meshes         int                         `json:"meshes"`
+	Nodes          int                         `json:"nodes"`
+	Materials      []string                    `json:"materials"`
+	Spawns         []scenebiome.ArenaSpawn     `json:"spawns"`
+	BossPosition   [3]float64                  `json:"bossPosition"`
+	PickupPads     []scenebiome.ArenaPickupPad `json:"pickupPads"`
+	CoverPositions []scenebiome.ArenaCover     `json:"coverPositions"`
+	Sockets        []scenebiome.ArenaSocket    `json:"sockets"`
+	Vertices       int                         `json:"vertices"`
+	Triangles      int                         `json:"triangles"`
+	Bounds         *scenecore4.Box             `json:"bounds"`
+	HasUVs         bool                        `json:"hasUVs"`
+	HasTangents    bool                        `json:"hasTangents"`
 }
 
 func defineArena(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -59,15 +60,15 @@ func defineArena(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&arenaType, "type", scene.DefaultArenaType,
-		fmt.Sprintf("arena `layout`: %s", strings.Join(scene.ArenaTypes(), ", ")))
-	fs.Float64Var(&radius, "radius", scene.DefaultArenaRadius,
-		fmt.Sprintf("arena playable radius in `metres` (%.0f-%.0f)", scene.MinArenaRadius, scene.MaxArenaRadius))
-	fs.Float64Var(&cover, "cover", scene.DefaultArenaCover, "tactical cover density `0..1`")
-	fs.IntVar(&spawns, "spawns", scene.DefaultArenaSpawns,
-		fmt.Sprintf("symmetric spawn point count `N` (%d-%d)", scene.MinArenaSpawns, scene.MaxArenaSpawns))
+	fs.StringVar(&arenaType, "type", scenebiome.DefaultArenaType,
+		fmt.Sprintf("arena `layout`: %s", strings.Join(scenebiome.ArenaTypes(), ", ")))
+	fs.Float64Var(&radius, "radius", scenebiome.DefaultArenaRadius,
+		fmt.Sprintf("arena playable radius in `metres` (%.0f-%.0f)", scenebiome.MinArenaRadius, scenebiome.MaxArenaRadius))
+	fs.Float64Var(&cover, "cover", scenebiome.DefaultArenaCover, "tactical cover density `0..1`")
+	fs.IntVar(&spawns, "spawns", scenebiome.DefaultArenaSpawns,
+		fmt.Sprintf("symmetric spawn point count `N` (%d-%d)", scenebiome.MinArenaSpawns, scenebiome.MaxArenaSpawns))
 	fs.StringVar(&sceneOut, "scene", "", "optional ready-to-render `.scene.yaml` file with mood lighting and overview camera")
-	fs.Int64Var(&seed, "seed", scene.DefaultArenaSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultArenaSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -83,19 +84,19 @@ func defineArena(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		coverVal := cover
-		spec := scene.ArenaSpec{
+		spec := scenebiome.ArenaSpec{
 			Type:   arenaType,
 			Radius: radius,
 			Cover:  &coverVal,
 			Spawns: spawns,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildArena(spec)
+		builtScene, stats, err := scenebiome.BuildArena(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportArenaGLB(builtScene, stats)
+		glbBytes, report, err := scenebiome.ExportArenaGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}
@@ -114,7 +115,7 @@ func defineArena(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildArenaSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenebiome.BuildArenaSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

@@ -18,7 +18,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/sound"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeVRMTestHeadGLB(t *testing.T, path string) {
@@ -91,7 +92,7 @@ func writeShapeTestHeadGLB(t *testing.T, path string, names []string) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -267,7 +268,7 @@ func TestLipCLIAudioExportCuesRoundTripAndSet(t *testing.T) {
 	cuesPath := filepath.Join(dir, "cues.json")
 	fromAudio := filepath.Join(dir, "audio.glb")
 	fromCues := filepath.Join(dir, "cues.glb")
-	writeShapeTestHeadGLB(t, src, append(slices.Clone(scene.VisemeShapeNames), scene.ARKitShapeNames...))
+	writeShapeTestHeadGLB(t, src, append(slices.Clone(scenecore1.VisemeShapeNames), scenecore1.ARKitShapeNames...))
 	writeVoiceTestWAV(t, wav)
 
 	code, stdout, stderr := runCapture(t, "lip", "-audio", wav, "-text", "Ah.", "-export-cues", cuesPath, "-o", fromAudio, "-json", src)

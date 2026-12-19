@@ -12,7 +12,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 var navlinkCommand = &command{
@@ -24,12 +25,12 @@ var navlinkCommand = &command{
 
 type navlinkResult struct {
 	result
-	Input     string             `json:"input"`
-	Output    string             `json:"output,omitempty"`
-	DebugMesh string             `json:"debugMesh,omitempty"`
-	Links     int                `json:"links"`
-	Stats     scene.NavLinkStats `json:"stats"`
-	NavLinks  *scene.NavLinkSet  `json:"navLinks,omitempty"`
+	Input     string                     `json:"input"`
+	Output    string                     `json:"output,omitempty"`
+	DebugMesh string                     `json:"debugMesh,omitempty"`
+	Links     int                        `json:"links"`
+	Stats     scenelighting.NavLinkStats `json:"stats"`
+	NavLinks  *scenelighting.NavLinkSet  `json:"navLinks,omitempty"`
 }
 
 func defineNavlink(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,14 +50,14 @@ func defineNavlink(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&outPath, "o", "", "output off-mesh navigation link table JSON `file`")
 	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export color-coded 3D parabolic arc ribbons and endpoint markers `.glb` `file`")
-	fs.Float64Var(&cellSize, "cell-size", scene.DefaultNavLinkCellSize, "walkable surface sampling cell size in `metres`")
-	fs.Float64Var(&maxDrop, "max-drop", scene.DefaultNavLinkMaxDrop, "maximum one-way drop-down height in `metres`")
-	fs.Float64Var(&maxJumpDist, "max-jump-dist", scene.DefaultNavLinkMaxJumpDist, "maximum horizontal jump-gap distance in `metres`")
-	fs.Float64Var(&maxJumpHeight, "max-jump-height", scene.DefaultNavLinkMaxJumpHeight, "maximum vertical elevation delta for a jump-gap in `metres`")
-	fs.Float64Var(&maxClimb, "max-climb", scene.DefaultNavLinkMaxClimb, "maximum vertical climb-up / mantle height in `metres`")
-	fs.Float64Var(&minSpacing, "min-spacing", scene.DefaultNavLinkMinSpacing, "minimum spacing in `metres` between deduplicated parallel links of the same type")
-	fs.Float64Var(&maxSlope, "max-slope", scene.DefaultNavLinkMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
-	fs.Float64Var(&agentHeight, "agent-height", scene.DefaultNavLinkAgentHeight, "agent standing headroom clearance in `metres`")
+	fs.Float64Var(&cellSize, "cell-size", scenelighting.DefaultNavLinkCellSize, "walkable surface sampling cell size in `metres`")
+	fs.Float64Var(&maxDrop, "max-drop", scenelighting.DefaultNavLinkMaxDrop, "maximum one-way drop-down height in `metres`")
+	fs.Float64Var(&maxJumpDist, "max-jump-dist", scenelighting.DefaultNavLinkMaxJumpDist, "maximum horizontal jump-gap distance in `metres`")
+	fs.Float64Var(&maxJumpHeight, "max-jump-height", scenelighting.DefaultNavLinkMaxJumpHeight, "maximum vertical elevation delta for a jump-gap in `metres`")
+	fs.Float64Var(&maxClimb, "max-climb", scenelighting.DefaultNavLinkMaxClimb, "maximum vertical climb-up / mantle height in `metres`")
+	fs.Float64Var(&minSpacing, "min-spacing", scenelighting.DefaultNavLinkMinSpacing, "minimum spacing in `metres` between deduplicated parallel links of the same type")
+	fs.Float64Var(&maxSlope, "max-slope", scenelighting.DefaultNavLinkMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
+	fs.Float64Var(&agentHeight, "agent-height", scenelighting.DefaultNavLinkAgentHeight, "agent standing headroom clearance in `metres`")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +95,7 @@ func defineNavlink(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)
@@ -119,7 +120,7 @@ func defineNavlink(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		set, err := scene.BuildNavLinks(sc, scene.NavLinkOptions{
+		set, err := scenelighting.BuildNavLinks(sc, scenelighting.NavLinkOptions{
 			CellSize:      cellSize,
 			MaxDrop:       maxDrop,
 			MaxJumpDist:   maxJumpDist,
@@ -128,8 +129,8 @@ func defineNavlink(a *app, fs *flag.FlagSet) func(args []string) error {
 			MinSpacing:    minSpacing,
 			MaxSlopeDeg:   maxSlope,
 			AgentHeight:   agentHeight,
-			AgentRadius:   scene.DefaultNavLinkAgentRadius,
-			MaxStep:       scene.DefaultNavLinkMaxStep,
+			AgentRadius:   scenelighting.DefaultNavLinkAgentRadius,
+			MaxStep:       scenelighting.DefaultNavLinkMaxStep,
 		})
 		if err != nil {
 			return err
@@ -149,7 +150,7 @@ func defineNavlink(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if debugMeshPath != "" {
-			glbBytes, err := scene.EncodeNavLinksDebugGLB(set)
+			glbBytes, err := scenelighting.EncodeNavLinksDebugGLB(set)
 			if err != nil {
 				return err
 			}

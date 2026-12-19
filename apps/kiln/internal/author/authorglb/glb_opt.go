@@ -10,7 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -55,7 +56,7 @@ func DefaultGLBOptOptions() GLBOptOptions {
 		StripDegen:        true,
 		AreaEps:           DefaultGLBOptAreaEps,
 		CacheOpt:          true,
-		CacheSize:         scene.DefaultOptimizeCacheSize,
+		CacheSize:         scenemesh.DefaultOptimizeCacheSize,
 		MaxVerts:          DefaultGLBOptMaxVerts,
 	}
 }
@@ -95,10 +96,10 @@ func (o *GLBOptOptions) Normalize() error {
 		o.AreaEps = DefaultGLBOptAreaEps
 	}
 	if o.CacheSize <= 0 {
-		o.CacheSize = scene.DefaultOptimizeCacheSize
+		o.CacheSize = scenemesh.DefaultOptimizeCacheSize
 	}
-	if o.CacheSize > scene.MaxOptimizeCacheSize {
-		o.CacheSize = scene.MaxOptimizeCacheSize
+	if o.CacheSize > scenemesh.MaxOptimizeCacheSize {
+		o.CacheSize = scenemesh.MaxOptimizeCacheSize
 	}
 	if o.MaxVerts < 0 || (o.MaxVerts > 0 && o.MaxVerts < 3) {
 		return fmt.Errorf("glbopt: max-verts must be 0 or at least 3, got %d", o.MaxVerts)
@@ -136,7 +137,7 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 
 	// 2. Deduplicate identical PBR materials and merge compatible static primitives sharing a material.
 	if opts.MergeByMaterial {
-		mergeRep, err := scene.MergeMaterials(b, scene.MaterialMergeOptions{
+		mergeRep, err := scenelod.MergeMaterials(b, scenelod.MaterialMergeOptions{
 			Tolerance: opts.MaterialTolerance,
 			JoinParts: true,
 		})
@@ -167,7 +168,7 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 				continue
 			}
 			morphs := d.MorphTargets(pi)
-			att := &scene.VertexFetchAttachments{
+			att := &scenemesh.VertexFetchAttachments{
 				VertexColors: p.VertexColors,
 				Skin:         p.Skin,
 				MorphTargets: morphs,
@@ -187,7 +188,7 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				lodAtt := &scene.VertexFetchAttachments{
+				lodAtt := &scenemesh.VertexFetchAttachments{
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
@@ -284,7 +285,7 @@ func measureGLBOptScene(b *scenemodel.Built, cacheSize int) (drawCalls, material
 			p := &d.Parts[pi]
 			drawCalls++
 			seenMats[p.MaterialID] = true
-			m := scene.MeasureVertexCache(p.Mesh, cacheSize)
+			m := scenemesh.MeasureVertexCache(p.Mesh, cacheSize)
 			vertices += m.Vertices
 			triangles += m.Triangles
 			totalMisses += m.Misses
@@ -329,7 +330,7 @@ func stripMeshAttributes(m *render3d.Mesh, vertexColors *[]math3d.Vec4, stripUV2
 	}
 }
 
-func optimizeGLBPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts GLBOptOptions) {
+func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts GLBOptOptions) {
 	if len(m.Positions) == 0 {
 		m.Indices = nil
 		return
@@ -353,8 +354,8 @@ func optimizeGLBPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts G
 
 	if opts.CacheOpt {
 		if len(m.Indices) >= 3 {
-			m.Indices = scene.OptimizeVertexCache(m.Indices, len(m.Positions))
-			scene.OptimizeVertexFetch(m, att)
+			m.Indices = scenemesh.OptimizeVertexCache(m.Indices, len(m.Positions))
+			scenemesh.OptimizeVertexFetch(m, att)
 		} else {
 			compactGLBLooseVertices(m, att)
 		}
@@ -365,7 +366,7 @@ func optimizeGLBPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts G
 
 // dedupGLBVertices welds vertices whose position is within posEps and whose normal, UV0, UV1, color,
 // tangent, skin and morph deltas all match within tolerance, preserving hard edges and UV seams.
-func dedupGLBVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, posEps float64) {
+func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, posEps float64) {
 	n := len(m.Positions)
 	if n == 0 {
 		return
@@ -528,7 +529,7 @@ func stripGLBDegenerateTriangles(m *render3d.Mesh, areaEps float64) {
 	m.Indices = kept
 }
 
-func compactGLBLooseVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments) {
+func compactGLBLooseVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
 	n := len(m.Positions)
 	if n == 0 {
 		return
@@ -556,7 +557,7 @@ func compactGLBLooseVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments
 	}
 }
 
-func remapGLBVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments, keepOrder []uint32) {
+func remapGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, keepOrder []uint32) {
 	origN := len(m.Positions)
 	newN := len(keepOrder)
 

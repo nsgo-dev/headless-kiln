@@ -13,7 +13,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepyramid"
 )
 
 type reflectionRun struct {
@@ -26,7 +28,7 @@ type reflectionRun struct {
 }
 
 // bakeReflectionProbes places and bakes the reflection probes of run into run.dir, writes pg there as the scene's light probe data, and with run.writeScene declares both in the scene at inPath and loads it back with NSGo Game.
-func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene.ProbeGridData, inPath, assetRoot string, run reflectionRun) error {
+func (a *app) bakeReflectionProbes(rep *probesResult, sc *sceneclothedit1.Scene, pg *scenepyramid.ProbeGridData, inPath, assetRoot string, run reflectionRun) error {
 	mode := run.mode
 	if mode == "auto" {
 		mode = "cells"
@@ -35,26 +37,26 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 		}
 	}
 	var (
-		places []scene.ReflectionProbePlacement
+		places []scenelighting.ReflectionProbePlacement
 		err    error
 	)
 	if mode == "rooms" {
-		var graph *scene.PortalGraph
+		var graph *scenelighting.PortalGraph
 		if run.roomsFrom != "" {
 			raw, err := os.ReadFile(run.roomsFrom)
 			if err != nil {
 				return err
 			}
-			graph = &scene.PortalGraph{}
+			graph = &scenelighting.PortalGraph{}
 			if err := json.Unmarshal(raw, graph); err != nil {
 				return usagef("-rooms-from %s is not a kiln portal graph: %v", run.roomsFrom, err)
 			}
-		} else if graph, err = scene.BuildPortalGraph(sc, scene.DefaultPortalOptions()); err != nil {
+		} else if graph, err = scenelighting.BuildPortalGraph(sc, scenelighting.DefaultPortalOptions()); err != nil {
 			return err
 		}
-		places, err = scene.PlaceReflectionProbesInRooms(graph)
+		places, err = scenelighting.PlaceReflectionProbesInRooms(graph)
 	} else {
-		places, err = scene.PlaceReflectionProbesInCells(sc, run.cell, run.boxProjection)
+		places, err = scenelighting.PlaceReflectionProbesInCells(sc, run.cell, run.boxProjection)
 	}
 	if err != nil {
 		return err
@@ -75,15 +77,15 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 		return rel, nil
 	}
 
-	grid, err := scene.LightProbeGridFromProbeGrid(pg)
+	grid, err := scenelighting.LightProbeGridFromProbeGrid(pg)
 	if err != nil {
 		return err
 	}
-	gridBytes, err := scene.EncodeLightProbeGridData(grid)
+	gridBytes, err := scenelighting.EncodeLightProbeGridData(grid)
 	if err != nil {
 		return err
 	}
-	gridPath := filepath.Join(run.dir, scene.LightProbeGridObjectID+".probes.yaml")
+	gridPath := filepath.Join(run.dir, scenelighting.LightProbeGridObjectID+".probes.yaml")
 	gridRef, err := ref(gridPath)
 	if err != nil {
 		return err
@@ -98,19 +100,19 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 	if err := os.MkdirAll(run.dir, 0o755); err != nil {
 		return err
 	}
-	baked := make([]scene.BakedReflectionProbe, 0, len(places))
+	baked := make([]scenelighting.BakedReflectionProbe, 0, len(places))
 	for _, p := range places {
-		cube, hdr, err := scene.BakeReflectionProbeCubemap(sc, p, run.size, bakeOpts, bake)
+		cube, hdr, err := scenelighting.BakeReflectionProbeCubemap(sc, p, run.size, bakeOpts, bake)
 		if err != nil {
 			return err
 		}
 		data := hdr
 		if run.format == "ktx2" {
-			pref, err := scene.PrefilterReflectionProbe(cube)
+			pref, err := scenelighting.PrefilterReflectionProbe(cube)
 			if err != nil {
 				return err
 			}
-			if data, err = scene.EncodeReflectionProbeKTX2(pref); err != nil {
+			if data, err = scenelighting.EncodeReflectionProbeKTX2(pref); err != nil {
 				return err
 			}
 		}
@@ -123,7 +125,7 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 			return err
 		}
 		rep.ReflectionProbes = append(rep.ReflectionProbes, bakedReflectionProbe{ReflectionProbePlacement: p, File: path, Size: run.size})
-		baked = append(baked, scene.BakedReflectionProbe{Placement: p, Size: run.size, Cubemap: cubeRef})
+		baked = append(baked, scenelighting.BakedReflectionProbe{Placement: p, Size: run.size, Cubemap: cubeRef})
 	}
 	if err := mediaexr.WriteFile(gridPath, gridBytes); err != nil {
 		return err
@@ -142,7 +144,7 @@ func (a *app) bakeReflectionProbes(rep *probesResult, sc *scene.Scene, pg *scene
 	if err != nil {
 		return fmt.Errorf("parse scene %s: %w", inPath, err)
 	}
-	ids, err := scene.ApplyBakedProbes(doc, baked, grid, gridRef)
+	ids, err := scenelighting.ApplyBakedProbes(doc, baked, grid, gridRef)
 	if err != nil {
 		return err
 	}

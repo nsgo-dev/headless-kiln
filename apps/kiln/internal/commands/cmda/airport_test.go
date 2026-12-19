@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestAirportCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +74,9 @@ func TestAirportCLIDeterminismAndJSON(t *testing.T) {
 
 func TestAirportCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.AirportStyles()
+	styles := sceneoffice.AirportStyles()
 
-	for i, preset := range scene.AirportTypes() {
+	for i, preset := range sceneoffice.AirportTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

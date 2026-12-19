@@ -13,7 +13,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const fscaExtentEps = 1e-12
@@ -103,7 +110,7 @@ func FitScaleGLB(inPath, outPath string, opts FitScaleOptions) (FitScaleReport, 
 		mStem = "model"
 	}
 	wrapper := filepath.Join(mDir, "_kiln_fitscale_wrapper.scene.yaml")
-	sc, _, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
 	if err != nil || sc == nil || sc.Built == nil {
 		if err != nil {
 			return FitScaleReport{}, fmt.Errorf("fitscale: load %s: %w", inPath, err)
@@ -130,7 +137,7 @@ func FitScaleGLB(inPath, outPath string, opts FitScaleOptions) (FitScaleReport, 
 			return FitScaleReport{}, fmt.Errorf("fitscale: %w", err)
 		}
 		rep.RigKept = true
-	} else if glbBytes, _, err = scene.ExportGLB(sc.Built, nil); err != nil {
+	} else if glbBytes, _, err = sceneexportglb.ExportGLB(sc.Built, nil); err != nil {
 		return FitScaleReport{}, fmt.Errorf("fitscale: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {

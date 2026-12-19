@@ -10,7 +10,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/acoustics"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // acousticsLevel is the two rooms of TestPortalCLISceneYAMLAndOutputs: 0.5 m walls, floor and ceiling round [0, 10] x [0, 3.5] x [0, 5], split by a 1 m partition at x 4.5 to 5.5 with a doorway 2 m wide (z 1.5 to 3.5) and 2 m tall (y 0.5 to 2.5). Each room's air is 4 x 2.5 x 4 m. The floor is carpeted, and a crate with a dynamic body stays out.
@@ -104,7 +108,7 @@ func TestAcousticsCLI(t *testing.T) {
 	}
 	for _, name := range []string{"level.acoustics.glb", "level.acoustics-debug.glb"} {
 		sc, ds, _, err := loadModelFile(filepath.Join(out, name), modelVars{})
-		if err != nil || len(scene.WorldMeshes(sc)) == 0 {
+		if err != nil || len(sceneclothedit3.WorldMeshes(sc)) == 0 {
 			t.Errorf("%s does not load: %v %v", name, err, ds)
 		}
 	}

@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // tailorCommand generates procedural bespoke tailor shop prop assets with
@@ -24,22 +30,22 @@ var TailorCommand = &clikit.Command{
 
 type talrResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func talrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -55,16 +61,16 @@ func talrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultTailorType,
-		fmt.Sprintf("tailor prop `preset`: %s", strings.Join(scene.TailorTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultTailorStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.TailorStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenetannery.DefaultTailorType,
+		fmt.Sprintf("tailor prop `preset`: %s", strings.Join(scenetannery.TailorTypes(), ", ")))
+	fs.StringVar(&style, "style", scenetannery.DefaultTailorStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenetannery.TailorStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched tailor atelier lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultTailorSeed,
+	fs.Int64Var(&seed, "seed", scenetannery.DefaultTailorSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -105,7 +111,7 @@ func talrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.TailorOptions{
+		opts := scenetannery.TailorOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -114,11 +120,11 @@ func talrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildTailor(opts)
+		built, report, err := scenetannery.BuildTailor(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+		glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -137,7 +143,7 @@ func talrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildTailorSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenetannery.BuildTailorSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

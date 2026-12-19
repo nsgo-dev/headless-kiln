@@ -5,7 +5,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // Diagnostic severities.
@@ -18,7 +18,7 @@ const (
 // Sentinel errors returned by the library.
 var (
 	// ErrNotBuilt is returned when a scene or model could not be built; the accompanying diagnostics explain why.
-	ErrNotBuilt = scene.ErrNotBuilt
+	ErrNotBuilt = scenecore2.ErrNotBuilt
 	// ErrEmptyRender is returned by Session.Render together with the rendered image and stats when nothing was drawn.
 	ErrEmptyRender = rendercore.ErrEmptyRender
 )

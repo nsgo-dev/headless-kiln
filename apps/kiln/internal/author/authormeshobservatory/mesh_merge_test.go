@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mmergeTestUnitCube builds a 24-vertex, 12-triangle 1m cube centered at the origin ([-0.5, 0.5]^3).
@@ -330,11 +330,11 @@ func TestMeshMergeRoundTripAndDeterminism(t *testing.T) {
 
 	pathA := filepath.Join(dir, "a.glb")
 	pathB := filepath.Join(dir, "b.glb")
-	rawA, _, err := scene.ExportGLB(cubeA, nil)
+	rawA, _, err := sceneexportglb.ExportGLB(cubeA, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(a): %v", err)
 	}
-	rawB, _, err := scene.ExportGLB(cubeB, nil)
+	rawB, _, err := sceneexportglb.ExportGLB(cubeB, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(b): %v", err)
 	}

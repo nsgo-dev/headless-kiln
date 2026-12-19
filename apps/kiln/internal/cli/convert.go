@@ -9,7 +9,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 var convertCommand = &command{
@@ -25,13 +29,13 @@ type convertResult struct {
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
 	// FBX is what the conversion of an .fbx read and left out.
-	FBX *scene.FBXReport `json:"fbx,omitempty"`
+	FBX *scenefbx.FBXReport `json:"fbx,omitempty"`
 	// Vox is what the conversion of a .vox read and left out.
-	Vox *scene.VoxReport `json:"vox,omitempty"`
+	Vox *sceneboids.VoxReport `json:"vox,omitempty"`
 	// PLY is what the conversion of a .ply read and left out.
-	PLY *scene.PLYReport `json:"ply,omitempty"`
+	PLY *scenelighting.PLYReport `json:"ply,omitempty"`
 	// Map is what the conversion of a .map read and left out.
-	Map *scene.MapReport `json:"map,omitempty"`
+	Map *scenepagoda.MapReport `json:"map,omitempty"`
 }
 
 func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -45,9 +49,9 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	fs.Float64Var(&voxelSize, "voxel-size", scene.DefaultVoxelSize, "edge of one voxel of a .vox in `metres`")
-	fs.StringVar(&pivot, "voxel-pivot", string(scene.VoxPivotBottomCenter), "where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's")
-	fs.StringVar(&colors, "voxel-colors", string(scene.VoxColorsVertex), "how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into")
+	fs.Float64Var(&voxelSize, "voxel-size", sceneboids.DefaultVoxelSize, "edge of one voxel of a .vox in `metres`")
+	fs.StringVar(&pivot, "voxel-pivot", string(sceneboids.VoxPivotBottomCenter), "where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's")
+	fs.StringVar(&colors, "voxel-colors", string(sceneboids.VoxColorsVertex), "how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into")
 	defineMapScale(fs, &mapScale)
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -61,7 +65,7 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		voxOpts := scene.VoxOptions{VoxelSize: voxelSize, Pivot: scene.VoxPivot(pivot), Colors: scene.VoxColors(colors)}
+		voxOpts := sceneboids.VoxOptions{VoxelSize: voxelSize, Pivot: sceneboids.VoxPivot(pivot), Colors: sceneboids.VoxColors(colors)}
 		if isVox(in) {
 			if voxelSize == 0 {
 				return usagef("-voxel-size must be positive metres, got 0")
@@ -134,11 +138,11 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fail(err)
 			}
 			var anims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				anims = append(anims, mc.Animation)
 			}
-			if glb, _, err = scene.ExportGLB(sc.Built, anims); err != nil {
+			if glb, _, err = sceneexportglb.ExportGLB(sc.Built, anims); err != nil {
 				return fail(err)
 			}
 		}

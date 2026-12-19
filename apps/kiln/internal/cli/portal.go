@@ -12,7 +12,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 var portalCommand = &command{
@@ -24,14 +25,14 @@ var portalCommand = &command{
 
 type portalResult struct {
 	result
-	Input         string              `json:"input"`
-	Output        string              `json:"output,omitempty"`
-	Occluder      string              `json:"occluder,omitempty"`
-	DebugMesh     string              `json:"debugMesh,omitempty"`
-	Rooms         int                 `json:"rooms"`
-	Portals       int                 `json:"portals"`
-	OccluderStats scene.OccluderStats `json:"occluderStats"`
-	Graph         *scene.PortalGraph  `json:"graph,omitempty"`
+	Input         string                      `json:"input"`
+	Output        string                      `json:"output,omitempty"`
+	Occluder      string                      `json:"occluder,omitempty"`
+	DebugMesh     string                      `json:"debugMesh,omitempty"`
+	Rooms         int                         `json:"rooms"`
+	Portals       int                         `json:"portals"`
+	OccluderStats scenelighting.OccluderStats `json:"occluderStats"`
+	Graph         *scenelighting.PortalGraph  `json:"graph,omitempty"`
 }
 
 func definePortal(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,10 +50,10 @@ func definePortal(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output room zones, doorway portals and PVS matrix JSON `file`")
 	fs.StringVar(&occluderPath, "occluder", "", "export greedy-meshed conservative occluder proxy `.glb` `file`")
 	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export translucent color-coded room AABBs and glowing portal quads `.glb` `file`")
-	fs.Float64Var(&cellSize, "cell-size", scene.DefaultPortalCellSize, "voxelization cell edge size in `metres`")
-	fs.Float64Var(&shrink, "shrink", scene.DefaultPortalShrink, "conservative inward erosion margin for the occluder proxy in `metres`")
-	fs.Float64Var(&minPortalWidth, "min-portal-width", scene.DefaultPortalMinWidth, "minimum doorway/portal opening width in `metres`")
-	fs.Float64Var(&maxPortalWidth, "max-portal-width", scene.DefaultPortalMaxWidth, "maximum doorway/portal opening width in `metres`")
+	fs.Float64Var(&cellSize, "cell-size", scenelighting.DefaultPortalCellSize, "voxelization cell edge size in `metres`")
+	fs.Float64Var(&shrink, "shrink", scenelighting.DefaultPortalShrink, "conservative inward erosion margin for the occluder proxy in `metres`")
+	fs.Float64Var(&minPortalWidth, "min-portal-width", scenelighting.DefaultPortalMinWidth, "minimum doorway/portal opening width in `metres`")
+	fs.Float64Var(&maxPortalWidth, "max-portal-width", scenelighting.DefaultPortalMaxWidth, "maximum doorway/portal opening width in `metres`")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -81,7 +82,7 @@ func definePortal(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		var (
-			sc  *scene.Scene
+			sc  *sceneclothedit1.Scene
 			ds  []diag.Diagnostic
 			err error
 		)
@@ -107,7 +108,7 @@ func definePortal(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		pg, err := scene.BuildPortalGraph(sc, scene.PortalOptions{
+		pg, err := scenelighting.BuildPortalGraph(sc, scenelighting.PortalOptions{
 			CellSize:       cellSize,
 			Shrink:         shrink,
 			MinPortalWidth: minPortalWidth,
@@ -131,7 +132,7 @@ func definePortal(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if occluderPath != "" {
-			occBytes, err := scene.EncodeOccluderGLB(pg)
+			occBytes, err := scenelighting.EncodeOccluderGLB(pg)
 			if err != nil {
 				return err
 			}
@@ -141,7 +142,7 @@ func definePortal(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if debugMeshPath != "" {
-			dbgBytes, err := scene.EncodePortalDebugGLB(pg)
+			dbgBytes, err := scenelighting.EncodePortalDebugGLB(pg)
 			if err != nil {
 				return err
 			}

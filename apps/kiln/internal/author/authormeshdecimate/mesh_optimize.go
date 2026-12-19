@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -113,7 +117,7 @@ func OptimizeMeshBuilt(b *scenemodel.Built, opts MeshOptimizeOptions) (MeshOptim
 				continue
 			}
 			morphs := d.MorphTargets(pi)
-			att := &scene.VertexFetchAttachments{
+			att := &scenemesh.VertexFetchAttachments{
 				VertexColors: p.VertexColors,
 				Skin:         p.Skin,
 				MorphTargets: morphs,
@@ -143,7 +147,7 @@ func OptimizeMeshBuilt(b *scenemodel.Built, opts MeshOptimizeOptions) (MeshOptim
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				lodAtt := &scene.VertexFetchAttachments{
+				lodAtt := &scenemesh.VertexFetchAttachments{
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
@@ -189,7 +193,7 @@ func OptimizeMeshGLB(inPath, outPath string, opts MeshOptimizeOptions) (MeshOpti
 	if err != nil {
 		return MeshOptimizeReport{}, fmt.Errorf("meshoptimize: resolve %s: %w", inPath, err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshOptimizeReport{}, fmt.Errorf("meshoptimize: load %s: %w", inPath, err)
 	}
@@ -209,12 +213,12 @@ func OptimizeMeshGLB(inPath, outPath string, opts MeshOptimizeOptions) (MeshOpti
 	rep.Input = inPath
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
 
-	outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshOptimizeReport{}, fmt.Errorf("meshoptimize: export %s: %w", outPath, err)
 	}
@@ -238,7 +242,7 @@ type moptPartStats struct {
 	uniqueAfter    int
 }
 
-func moptOptimizePart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts MeshOptimizeOptions) moptPartStats {
+func moptOptimizePart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshOptimizeOptions) moptPartStats {
 	vIn := len(m.Positions)
 	if vIn == 0 {
 		return moptPartStats{}
@@ -263,7 +267,7 @@ func moptOptimizePart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts 
 		m.Indices = moptForsythOptimize(m.Indices, len(m.Positions), opts.CacheSize)
 	}
 	if opts.OptimizeFetch && len(m.Indices) > 0 {
-		scene.OptimizeVertexFetch(m, att)
+		scenemesh.OptimizeVertexFetch(m, att)
 	}
 
 	missesAfter, uniqueAfter := moptMeasureFIFO(m.Indices, len(m.Positions), opts.CacheSize)
@@ -612,7 +616,7 @@ func moptCanonF32(v float32) uint32 {
 
 // moptDeduplicateVertices merges referenced vertices whose attributes match bit-for-bit
 // (treating -0.0 and +0.0 as equal) and drops unreferenced vertices.
-func moptDeduplicateVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments) {
+func moptDeduplicateVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
 	oldV := len(m.Positions)
 	if oldV == 0 || len(m.Indices) == 0 {
 		return
@@ -756,7 +760,7 @@ func moptDeduplicateVertices(m *render3d.Mesh, att *scene.VertexFetchAttachments
 	moptRemapVertexBuffers(m, att, oldV, order)
 }
 
-func moptRemapVertexBuffers(m *render3d.Mesh, att *scene.VertexFetchAttachments, oldV int, order []uint32) {
+func moptRemapVertexBuffers(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, oldV int, order []uint32) {
 	newV := len(order)
 	pos := make([]math3d.Vec3, newV)
 	for dst, src := range order {

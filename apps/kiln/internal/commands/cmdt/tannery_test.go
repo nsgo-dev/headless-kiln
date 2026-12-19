@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
 )
 
 func TestTanneryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestTanneryCLISingleJSONAndScene(t *testing.T) {
 
 func TestTanneryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.TanneryStyles()
-	for i, preset := range scene.TanneryTypes() {
+	styles := scenetannery.TanneryStyles()
+	for i, preset := range scenetannery.TanneryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

@@ -11,11 +11,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // asplMarkedGLB writes the 3 s split fixture with events as the take's markers.
-func asplMarkedGLB(t *testing.T, dir string, events ...scene.GLBClipEvent) string {
+func asplMarkedGLB(t *testing.T, dir string, events ...scenecore2.GLBClipEvent) string {
 	t.Helper()
 	plain := filepath.Join(dir, "plain.glb")
 	asplWriteTestGLB(t, plain)
@@ -76,11 +76,11 @@ func asplCheckClips(t *testing.T, got []asplMarkerClip, want []asplWant) {
 func TestAnimSplitMarkersStart(t *testing.T) {
 	dir := t.TempDir()
 	in := asplMarkedGLB(t, dir,
-		scene.GLBClipEvent{Time: 0, Name: "idle_start"},
-		scene.GLBClipEvent{Time: 0.5, Name: "walk_start"},
-		scene.GLBClipEvent{Time: 1.25, Name: "footstep_l"},
-		scene.GLBClipEvent{Time: 1.5, Name: "run_start"},
-		scene.GLBClipEvent{Time: 2.25, Name: "jump_start"},
+		scenecore2.GLBClipEvent{Time: 0, Name: "idle_start"},
+		scenecore2.GLBClipEvent{Time: 0.5, Name: "walk_start"},
+		scenecore2.GLBClipEvent{Time: 1.25, Name: "footstep_l"},
+		scenecore2.GLBClipEvent{Time: 1.5, Name: "run_start"},
+		scenecore2.GLBClipEvent{Time: 2.25, Name: "jump_start"},
 	)
 	out := filepath.Join(dir, "start.glb")
 	clips := asplRunMarkers(t, in, out, "-markers", "start", "-marker-names", "idle_start,walk_start,run_start,jump_start")
@@ -118,9 +118,9 @@ func TestAnimSplitMarkersStart(t *testing.T) {
 func TestAnimSplitMarkersLastKeyEndsTake(t *testing.T) {
 	dir := t.TempDir()
 	in := asplMarkedGLB(t, dir,
-		scene.GLBClipEvent{Time: 1, Name: "idle"},
-		scene.GLBClipEvent{Time: 2, Name: "walk"},
-		scene.GLBClipEvent{Time: 3, Name: "end"},
+		scenecore2.GLBClipEvent{Time: 1, Name: "idle"},
+		scenecore2.GLBClipEvent{Time: 2, Name: "walk"},
+		scenecore2.GLBClipEvent{Time: 3, Name: "end"},
 	)
 	clips := asplRunMarkers(t, in, filepath.Join(dir, "out.glb"), "-markers", "start")
 	asplCheckClips(t, clips, []asplWant{{"idle", 1, 2, 2}, {"walk", 2, 3, 2}})
@@ -129,12 +129,12 @@ func TestAnimSplitMarkersLastKeyEndsTake(t *testing.T) {
 func TestAnimSplitMarkersPairs(t *testing.T) {
 	dir := t.TempDir()
 	in := asplMarkedGLB(t, dir,
-		scene.GLBClipEvent{Time: 0.25, Name: "idle_start"},
-		scene.GLBClipEvent{Time: 0.75, Name: "idle_end"},
-		scene.GLBClipEvent{Time: 1.25, Name: "attack_start"},
-		scene.GLBClipEvent{Time: 1.5, Name: "hit", Payload: "heavy"},
-		scene.GLBClipEvent{Time: 2.5, Name: "attack_end"},
-		scene.GLBClipEvent{Time: 2.75, Name: "footstep_r"},
+		scenecore2.GLBClipEvent{Time: 0.25, Name: "idle_start"},
+		scenecore2.GLBClipEvent{Time: 0.75, Name: "idle_end"},
+		scenecore2.GLBClipEvent{Time: 1.25, Name: "attack_start"},
+		scenecore2.GLBClipEvent{Time: 1.5, Name: "hit", Payload: "heavy"},
+		scenecore2.GLBClipEvent{Time: 2.5, Name: "attack_end"},
+		scenecore2.GLBClipEvent{Time: 2.75, Name: "footstep_r"},
 	)
 	out := filepath.Join(dir, "pairs.glb")
 	clips := asplRunMarkers(t, in, out, "-markers", "pairs")
@@ -174,10 +174,10 @@ func TestAnimSplitMarkersPairs(t *testing.T) {
 func TestAnimSplitMarkersUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	in := asplMarkedGLB(t, dir,
-		scene.GLBClipEvent{Time: 0.5, Name: "walk_start"},
-		scene.GLBClipEvent{Time: 1, Name: "walk_end"},
-		scene.GLBClipEvent{Time: 1.5, Name: "run_start"},
-		scene.GLBClipEvent{Time: 2, Name: "kick_end"},
+		scenecore2.GLBClipEvent{Time: 0.5, Name: "walk_start"},
+		scenecore2.GLBClipEvent{Time: 1, Name: "walk_end"},
+		scenecore2.GLBClipEvent{Time: 1.5, Name: "run_start"},
+		scenecore2.GLBClipEvent{Time: 2, Name: "kick_end"},
 	)
 	plain := filepath.Join(dir, "plain.glb")
 	out := filepath.Join(dir, "out.glb")

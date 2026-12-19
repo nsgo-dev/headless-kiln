@@ -9,7 +9,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // makeTestVegetationBuilt builds a synthetic tree-like vegetation scene with:
@@ -319,7 +323,7 @@ func TestBakeFoliageWindDeterminismAndGLBRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bake 1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("export glb 1: %v", err)
 	}
@@ -329,7 +333,7 @@ func TestBakeFoliageWindDeterminismAndGLBRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bake 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("export glb 2: %v", err)
 	}

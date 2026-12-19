@@ -11,7 +11,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 // settleCommand simulates Blender-style rigid-body drop and pile settling onto a ground mesh or flat floor.
@@ -23,16 +25,16 @@ var settleCommand = &command{
 
 type settleResult struct {
 	result
-	Ground        string              `json:"ground,omitempty"`
-	Props         []string            `json:"props"`
-	IncludeGround bool                `json:"includeGround,omitempty"`
-	PointsOnly    bool                `json:"pointsOnly,omitempty"`
-	File          string              `json:"file,omitempty"`
-	Bytes         int                 `json:"bytes,omitempty"`
-	Meshes        int                 `json:"meshes,omitempty"`
-	Materials     int                 `json:"materials,omitempty"`
-	Stats         scene.SettleStats   `json:"stats"`
-	Settled       []scene.SettledProp `json:"settled"`
+	Ground        string                   `json:"ground,omitempty"`
+	Props         []string                 `json:"props"`
+	IncludeGround bool                     `json:"includeGround,omitempty"`
+	PointsOnly    bool                     `json:"pointsOnly,omitempty"`
+	File          string                   `json:"file,omitempty"`
+	Bytes         int                      `json:"bytes,omitempty"`
+	Meshes        int                      `json:"meshes,omitempty"`
+	Materials     int                      `json:"materials,omitempty"`
+	Stats         sceneboids.SettleStats   `json:"stats"`
+	Settled       []sceneboids.SettledProp `json:"settled"`
 }
 
 func defineSettle(a *app, fs *flag.FlagSet) func([]string) error {
@@ -58,14 +60,14 @@ func defineSettle(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&props, "prop", "prop mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -prop (default: uniform)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -points-only)")
-	fs.IntVar(&count, "count", scene.DefaultSettleCount, "number `N` of rigid-body prop instances to drop")
-	fs.Float64Var(&dropHeight, "drop-height", scene.DefaultSettleDropHeight, "initial drop clearance in `metres` above the ground surface")
-	fs.Float64Var(&spread, "spread", scene.DefaultSettleSpread, "horizontal spawn disk radius in `metres`")
+	fs.IntVar(&count, "count", sceneboids.DefaultSettleCount, "number `N` of rigid-body prop instances to drop")
+	fs.Float64Var(&dropHeight, "drop-height", sceneboids.DefaultSettleDropHeight, "initial drop clearance in `metres` above the ground surface")
+	fs.Float64Var(&spread, "spread", sceneboids.DefaultSettleSpread, "horizontal spawn disk radius in `metres`")
 	fs.StringVar(&scaleRangeStr, "scale-range", "1,1", "uniform random scale `min,max` (e.g. 0.7,1.3)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed`")
-	fs.IntVar(&steps, "steps", scene.DefaultSettleSteps, "maximum rigid-body simulation `steps` (stops early when max velocity < 1e-3)")
-	fs.Float64Var(&friction, "friction", scene.DefaultSettleFriction, "Coulomb friction `coefficient` (>= 0)")
-	fs.Float64Var(&restitution, "restitution", scene.DefaultSettleRestitution, "bounce restitution `e` in [0, 1]")
+	fs.IntVar(&steps, "steps", sceneboids.DefaultSettleSteps, "maximum rigid-body simulation `steps` (stops early when max velocity < 1e-3)")
+	fs.Float64Var(&friction, "friction", sceneboids.DefaultSettleFriction, "Coulomb friction `coefficient` (>= 0)")
+	fs.Float64Var(&restitution, "restitution", sceneboids.DefaultSettleRestitution, "bounce restitution `e` in [0, 1]")
 	fs.BoolVar(&randomRot, "random-rot", true, "randomize initial 3D orientation of each spawned prop")
 	fs.BoolVar(&includeGround, "include-ground", false, "include the ground mesh in the exported .glb")
 	fs.BoolVar(&pointsOnly, "points-only", false, "simulate and report settled transforms without exporting a .glb")
@@ -141,10 +143,10 @@ func defineSettle(a *app, fs *flag.FlagSet) func([]string) error {
 			Props:         props.items,
 			IncludeGround: includeGround,
 			PointsOnly:    pointsOnly,
-			Settled:       []scene.SettledProp{},
+			Settled:       []sceneboids.SettledProp{},
 		}
 
-		var groundScene *scene.Scene
+		var groundScene *sceneclothedit1.Scene
 		stem := "settle"
 		if groundPath != "" {
 			gsc, gds, gStem, gerr := loadBakeInput(groundPath)
@@ -161,7 +163,7 @@ func defineSettle(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		propScenes := make([]*scene.Scene, 0, len(props.items))
+		propScenes := make([]*sceneclothedit1.Scene, 0, len(props.items))
 		for _, pp := range props.items {
 			psc, pds, pStem, perr := loadBakeInput(pp)
 			doc.Diagnostics = append(doc.Diagnostics, pds...)
@@ -177,7 +179,7 @@ func defineSettle(a *app, fs *flag.FlagSet) func([]string) error {
 			propScenes = append(propScenes, psc)
 		}
 
-		settled, stats, err := scene.SettleProps(groundScene, propScenes, scene.SettleOptions{
+		settled, stats, err := sceneboids.SettleProps(groundScene, propScenes, sceneboids.SettleOptions{
 			Count:          count,
 			DropHeight:     dropHeight,
 			DropHeightSet:  true,
@@ -210,11 +212,11 @@ func defineSettle(a *app, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		built, err := scene.BuildSettledScene(stem, groundScene, propScenes, settled, includeGround)
+		built, err := sceneboids.BuildSettledScene(stem, groundScene, propScenes, settled, includeGround)
 		if err != nil {
 			return err
 		}
-		glbBytes, report, err := scene.ExportGLB(built.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(built.Built, nil)
 		if err != nil {
 			return err
 		}

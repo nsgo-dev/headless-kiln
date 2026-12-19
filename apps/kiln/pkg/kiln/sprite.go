@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -225,7 +225,7 @@ func BakeSprite(opts SpriteOptions) (*SpriteResult, []Diagnostic, error) {
 		Device:      opts.Device,
 		Workers:     opts.Workers,
 		Image:       filepath.Base(opts.Output),
-		Load: func(path string) (*scene.Scene, []diag.Diagnostic, error) {
+		Load: func(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 			sc, ds, err := LoadAsset(path, AssetOptions{})
 			var in []diag.Diagnostic
 			for _, d := range ds {

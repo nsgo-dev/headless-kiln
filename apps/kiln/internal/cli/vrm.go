@@ -14,7 +14,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var vrmCommand = &command{
@@ -37,7 +43,7 @@ type vrmResult struct {
 	// Turned is how far, in degrees, -pose t turned the upper arms, and Torn how many triangles it stretched past scene.TearStretch.
 	Turned float64 `json:"turned,omitempty"`
 	Torn   int     `json:"torn,omitempty"`
-	scene.VRMReport
+	scenelod.VRMReport
 }
 
 // authorsFlag is the repeatable -author flag.
@@ -116,8 +122,8 @@ func defineVRM(a *app, fs *flag.FlagSet) func(args []string) error {
 		dir := filepath.Dir(abs)
 		id := sanitizeFilePart(stem)
 		wrapper := filepath.Join(dir, "_kiln_vrm_wrapper.scene.yaml")
-		sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(id, id, filepath.Base(abs)), scene.LoadOptions{FS: os.DirFS(dir)})
-		ds = scene.WrappedModelDiagnostics(wrapper, inPath, ds)
+		sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, filepath.Base(abs)), scenecore2.LoadOptions{FS: os.DirFS(dir)})
+		ds = scenecore4.WrappedModelDiagnostics(wrapper, inPath, ds)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -130,17 +136,17 @@ func defineVRM(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if pose == "t" {
-			pr, err := scene.PoseArmsT(sc.Built)
+			pr, err := scenemesh.PoseArmsT(sc.Built)
 			if err != nil {
 				return fail(err, "rig the model with kiln rig -template humanoid, or keep its pose with -pose rest")
 			}
 			doc.Turned, doc.Torn = pr.Turned, pr.Torn
 			if pr.Torn > 0 && float64(pr.Torn) >= tornShare*float64(pr.Triangles) {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeVRMPoseTorn, Stage: diag.StageExport, File: inPath,
-					Message: fmt.Sprintf("turning the arms %.0f degrees into the T-pose stretched %d of the %d triangles past %.1fx, most of them weighted to %s, and the stretched mesh is the avatar's rest pose", pr.Turned, pr.Torn, pr.Triangles, scene.TearStretch, pr.Worst),
+					Message: fmt.Sprintf("turning the arms %.0f degrees into the T-pose stretched %d of the %d triangles past %.1fx, most of them weighted to %s, and the stretched mesh is the avatar's rest pose", pr.Turned, pr.Torn, pr.Triangles, scenelod.TearStretch, pr.Worst),
 					Fix:     "smooth the weights where the sleeve meets the shoulder, rig the model in a T-pose, or keep its own pose with -pose rest"})
 			}
-		} else if off, bone := scene.ArmsOffT(sc.Built); off > restPoseSlack {
+		} else if off, bone := scenelod.ArmsOffT(sc.Built); off > restPoseSlack {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeVRMNotTPose, Stage: diag.StageExport, File: inPath,
 				Message: fmt.Sprintf("-pose rest keeps %s %.0f degrees off the X axis, but VRM 1.0 requires a humanoid to rest with its arms along it; runtimes that retarget motions onto a T-pose rest will hold the arms off by that much", bone, off),
 				Fix:     "drop -pose rest to turn the arms into the T-pose"})
@@ -152,11 +158,11 @@ func defineVRM(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fail(err, "check the input file")
 			}
 		}
-		data, rep, err := scene.EncodeVRM(sc.Built, scene.VRMOptions{
+		data, rep, err := sceneface.EncodeVRM(sc.Built, scenelod.VRMOptions{
 			Source: source,
-			Meta: scene.VRMMeta{Name: name, Version: version, Authors: authors, Copyright: copyright, OtherLicenseURL: otherLicense,
+			Meta: scenelod.VRMMeta{Name: name, Version: version, Authors: authors, Copyright: copyright, OtherLicenseURL: otherLicense,
 				AvatarPermission: avatar, CommercialUsage: commercial, AllowRedistribution: redistribute, Modification: modification},
-			Look: scene.DefaultMToonLook,
+			Look: scenelod.DefaultMToonLook,
 		})
 		doc.VRMReport = rep
 		if err != nil {

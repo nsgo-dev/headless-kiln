@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetoyshop"
 )
 
 func TestTollboothCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestTollboothCLISingleJSONAndScene(t *testing.T) {
 
 func TestTollboothCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.TollboothStyles()
-	for i, preset := range scene.TollboothTypes() {
+	styles := scenetoyshop.TollboothStyles()
+	for i, preset := range scenetoyshop.TollboothTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

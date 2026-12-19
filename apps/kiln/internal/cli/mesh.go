@@ -23,7 +23,26 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenebodyshapes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/toon/scenetoonmaterial"
 )
 
 var meshCommand = &command{
@@ -50,7 +69,7 @@ type lodLevelResult struct {
 	// Target is the triangle count -lods asked of the level, when it named one rather than a ratio.
 	Target int `json:"target,omitempty"`
 	// Deviation is how far the level lies from the model it was decimated from.
-	Deviation *scene.Deviation `json:"deviation,omitempty"`
+	Deviation *scenemesh.Deviation `json:"deviation,omitempty"`
 	// FreeSeams says the level was decimated across the UV seams and its texture coordinates projected back from the source, as -free-seams does, which kiln does by itself for a level that holding the seams kept well past its target.
 	FreeSeams bool `json:"freeSeams,omitempty"`
 }
@@ -63,33 +82,33 @@ type meshResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	scene.MeshProcessReport
+	scenemesh.MeshProcessReport
 	LODManifest string           `json:"lodManifest,omitempty"`
 	LODs        []lodLevelResult `json:"lods,omitempty"`
 	// LODNodes are the nodes of a .glb LOD chain that hold coarser levels, as MSFT_lod alternates.
-	LODNodes []scene.GLBLODChain           `json:"lodNodes,omitempty"`
-	Bounds   *scene.Box                    `json:"bounds,omitempty"`
-	Topology map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	LODNodes []scenelod.GLBLODChain                `json:"lodNodes,omitempty"`
+	Bounds   *scenecore4.Box                       `json:"bounds,omitempty"`
+	Topology map[string]scenetopology.TopologyInfo `json:"topology,omitempty"`
 	// ImportSidecar is the NSGo Game import sidecar written beside a .glb LOD chain.
 	ImportSidecar string           `json:"importSidecar,omitempty"`
 	Collision     *collisionReport `json:"collision,omitempty"`
 	Textures      *textureReport   `json:"textures,omitempty"`
 	// Shapes are the morph targets -add-shape and -add-shapes added.
-	Shapes []scene.AddedShape `json:"shapes,omitempty"`
+	Shapes []scenecore3.AddedShape `json:"shapes,omitempty"`
 	// Face is where -add-shapes found the face it generated its shapes on.
-	Face *scene.FaceLandmarks `json:"face,omitempty"`
+	Face *sceneface.FaceLandmarks `json:"face,omitempty"`
 	// BodyShapes is the -add-shapes body sliders' humanoid bones and the bone offsets their length sliders need.
-	BodyShapes *scene.BodyShapesReport `json:"bodyShapes,omitempty"`
+	BodyShapes *scenebodyshapes.BodyShapesReport `json:"bodyShapes,omitempty"`
 	// FaceParts is where -face-parts placed the concept's face and what it replaced.
-	FaceParts *scene.FacePartsReport `json:"faceParts,omitempty"`
+	FaceParts *sceneface.FacePartsReport `json:"faceParts,omitempty"`
 	// HairParts is what -hair-parts built in place of the model's hair.
-	HairParts *scene.HairPartsReport `json:"hairParts,omitempty"`
+	HairParts *sceneproject.HairPartsReport `json:"hairParts,omitempty"`
 	// Deviation is how far -decimate or -target-tris moved the surface.
-	Deviation *scene.Deviation `json:"deviation,omitempty"`
+	Deviation *scenemesh.Deviation `json:"deviation,omitempty"`
 	// Report is the -report sheet.
 	Report string `json:"report,omitempty"`
 	// Toon is what -toon split the model into and did to it.
-	Toon *scene.ToonReport `json:"toon,omitempty"`
+	Toon *scenefbx.ToonReport `json:"toon,omitempty"`
 }
 
 // shapeFlag is the repeatable -add-shape name=file flag, in the order given.
@@ -264,7 +283,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&keepSeams, "keep-seams", false, "with a .glb -lods chain, keep every level's UV seams even when they hold a level well past its target; without it, such a level is decimated across them as -free-seams does, and the level's freeSeams in the JSON says so")
 	fs.BoolVar(&freeSeams, "free-seams", false, "decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface")
 	fs.StringVar(&cleanupStr, "cleanup", "", cleanupUsage)
-	fs.Float64Var(&minIsland, "min-island", scene.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
+	fs.Float64Var(&minIsland, "min-island", scenemesh.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
 	fs.StringVar(&reportPath, "report", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .usda or .usdz output")
@@ -289,12 +308,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		var presets []string
 		bodyShapes := false
 		if strings.TrimSpace(presetsStr) != "" {
-			all, err := scene.ParseShapePresets(presetsStr)
+			all, err := sceneface.ParseShapePresets(presetsStr)
 			if err != nil {
 				return usagef("-add-shapes: %v", err)
 			}
 			for _, p := range all {
-				if p == scene.BodyShapeSet {
+				if p == scenebodyshapes.BodyShapeSet {
 					bodyShapes = true
 				} else {
 					presets = append(presets, p)
@@ -357,7 +376,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if normHeight > 0 && normalizeSize > 0 {
 			return usagef("-normalize-height cannot be used with -normalize-size")
 		}
-		var orgOpts scene.OrganicDeformOptions
+		var orgOpts scenemesh.OrganicDeformOptions
 		mirrorAxis = strings.ToLower(strings.TrimSpace(mirrorAxis))
 		if mirrorAxis != "" {
 			if mirrorAxis != "x" && mirrorAxis != "y" && mirrorAxis != "z" {
@@ -459,7 +478,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		var flatKeep []string
 		if toonFlatKeep != "" {
 			for n := range strings.SplitSeq(toonFlatKeep, ",") {
-				if n = strings.TrimSpace(n); !scene.IsToonPart(n) {
+				if n = strings.TrimSpace(n); !scenefbx.IsToonPart(n) {
 					return usagef("-toon-flat-keep takes cloth, skin, face and hair, got %q", n)
 				}
 				flatKeep = append(flatKeep, n)
@@ -506,17 +525,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-report %q must end with .png", reportPath)
 			}
 		}
-		if len(addShapes) > 0 && !scene.FormatKeepsMorphs(format) {
+		if len(addShapes) > 0 && !sceneexportmesh.FormatKeepsMorphs(format) {
 			return usagef("-add-shape needs a .glb, .fbx, .usda or .usdz output, which keep morph targets, not .%s", format)
 		}
-		if (len(presets) > 0 || bodyShapes) && !scene.FormatKeepsMorphs(format) {
+		if (len(presets) > 0 || bodyShapes) && !sceneexportmesh.FormatKeepsMorphs(format) {
 			return usagef("-add-shapes needs a .glb, .fbx, .usda or .usdz output, which keep morph targets, not .%s", format)
 		}
 		if facePartsPath != "" && format != "glb" {
 			return usagef("-face-parts needs a .glb output")
 		}
 		var concept, backView image.Image
-		var hairLooks map[uint32]scene.ToonLook
+		var hairLooks map[uint32]scenefbx.ToonLook
 		if hairPartsPath != "" {
 			if facePartsPath == "" {
 				return usagef("-hair-parts needs -face-parts, the head template the hair lies on")
@@ -532,7 +551,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		var kinds []string
 		if hairKinds != "" {
 			for _, k := range strings.Split(hairKinds, ",") {
-				if _, ok := scene.HairPartsKinds[k]; !ok {
+				if _, ok := sceneproject.HairPartsKinds[k]; !ok {
 					return usagef("-hair-kinds takes ahoge, fringe, side and back, got %q", k)
 				}
 				kinds = append(kinds, k)
@@ -573,7 +592,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(sc.Built, onlyIDs, nil)
+		restoreVis, err := scenecore6.ApplyVisibility(sc.Built, onlyIDs, nil)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -590,26 +609,26 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			if !isMeshModel(src.path) {
-				restoreShape, err := scene.ApplyVisibility(shp.Built, onlyIDs, nil)
+				restoreShape, err := scenecore6.ApplyVisibility(shp.Built, onlyIDs, nil)
 				if err != nil {
 					return usagef("-add-shape %s: %v", src.name, err)
 				}
 				defer restoreShape()
 			}
-			added, err := scene.AddMorphShape(sc.Built, shp.Built, src.name)
+			added, err := scenemesh.AddMorphShape(sc.Built, shp.Built, src.name)
 			if err != nil {
 				return usagef("-add-shape %s=%s: %v", src.name, src.path, err)
 			}
 			doc.Shapes = append(doc.Shapes, added)
 		}
 		if concept != nil && keepSurface {
-			hrep, err := scene.RigHairFromMesh(sc.Built, concept, backView)
+			hrep, err := sceneproject.RigHairFromMesh(sc.Built, concept, backView)
 			if err != nil {
 				return usagef("-hair-parts %s: %v", hairPartsPath, err)
 			}
 			doc.HairParts = hrep
 			if len(presets) > 0 {
-				added, face, err := scene.AddFaceShapes(sc.Built, presets)
+				added, face, err := sceneface.AddFaceShapes(sc.Built, presets)
 				if err != nil {
 					return usagef("-add-shapes %s: %v", strings.Join(presets, ","), err)
 				}
@@ -617,16 +636,16 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Face = face
 			}
 		} else if concept != nil {
-			added, parts, err := scene.AddFaceParts(sc.Built, concept, presets, faceBlush)
+			added, parts, err := sceneproject.AddFaceParts(sc.Built, concept, presets, faceBlush)
 			if err != nil {
 				return usagef("-face-parts %s: %v", facePartsPath, err)
 			}
 			doc.Shapes = append(doc.Shapes, added...)
 			doc.FaceParts = parts
 			if backView != nil {
-				add := scene.AddHairParts
+				add := sceneproject.AddHairParts
 				if hairFrom == "mesh" {
-					add = scene.AddHairFromMesh
+					add = sceneproject.AddHairFromMesh
 				}
 				hrep, looks, err := add(sc.Built, concept, backView, parts, kinds)
 				if err != nil {
@@ -638,7 +657,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		} else if len(presets) > 0 {
-			added, face, err := scene.AddFaceShapes(sc.Built, presets)
+			added, face, err := sceneface.AddFaceShapes(sc.Built, presets)
 			if err != nil {
 				return usagef("-add-shapes %s: %v", strings.Join(presets, ","), err)
 			}
@@ -665,7 +684,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		// The models' clips key their nodes' local transforms, which -center, -ground, -normalize-size and -normalize-height bake into the vertices, so those leave the clips out.
 		var modelAnims []scenemodel.GLBAnimation
 		if format == "glb" && clipMode == "keep" {
-			modelClips, drops := scene.ModelClips(sc.Built, 30)
+			modelClips, drops := scenefbx.ModelClips(sc.Built, 30)
 			baked := center || ground || normalizeSize > 0 || normHeight > 0
 			for _, dr := range drops {
 				doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, dr.Object, dr.Clip, dr.What))
@@ -701,16 +720,16 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		// encodeCurrent encodes the meshes for the output file encodePath, leaving in encodedFiles the files to write beside it.
 		var encodePath string
-		var encodedFiles []scene.MeshFile
+		var encodedFiles []sceneexportmesh.MeshFile
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
 				var out []byte
 				var report scenemodel.ExportReport
-				if len(modelAnims) > 0 || scene.NeedsFullGLBExport(sc.Built) {
+				if len(modelAnims) > 0 || sceneexportglb.NeedsFullGLBExport(sc.Built) {
 					// The same exporter as kiln export for skins, PBR maps and the models' clips, whose channels hold local transforms a flattened file has no nodes for; see scene.NeedsFullGLBExport.
 					var err error
-					if out, report, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
+					if out, report, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
 						return nil, err
 					}
 				} else {
@@ -718,7 +737,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true, Report: &report}); err != nil {
 						return nil, err
 					}
-					out, report.Skipped = buf.Bytes(), scene.ExportedSkips(report.Skipped)
+					out, report.Skipped = buf.Bytes(), sceneexportglb.ExportedSkips(report.Skipped)
 				}
 				for _, sk := range report.Skipped {
 					if meshSceneObjectKinds[sk.Kind] {
@@ -732,10 +751,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				return out, nil
 			default:
-				for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
+				for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format) {
 					warnDropped(dr.Object, dr.What, meshDropFix(format))
 				}
-				b, _, files, eds, err := encodeMeshFile(sc.Built, format, inPath, encodePath, axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: scene.MaterialNames(sc)}))
+				b, _, files, eds, err := encodeMeshFile(sc.Built, format, inPath, encodePath, axes.set(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: sceneobject.MaterialNames(sc)}))
 				doc.Diagnostics = append(doc.Diagnostics, eds...)
 				encodedFiles = files
 				return b, err
@@ -746,7 +765,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if format == "glb" {
 			encodeMeshes := encodeCurrent
 			encodeCurrent = func() ([]byte, error) {
-				return scene.EncodeGLBToon(sc.Built, toonLooks, encodeMeshes)
+				return scenetoonmaterial.EncodeGLBToon(sc.Built, toonLooks, encodeMeshes)
 			}
 		}
 		if texOpts.Active() {
@@ -783,7 +802,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				if rerr != nil {
 					return b, nil
 				}
-				carried, _, cerr := scene.CarryGLBSpringBones(src, b)
+				carried, _, cerr := scenelod.CarryGLBSpringBones(src, b)
 				if cerr != nil {
 					warnDropped(stem, "VRMC_springBone ("+cerr.Error()+")", "rig the output again with kiln rig -chains")
 					return b, nil
@@ -822,7 +841,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, d)
 				return true, a.finish(asJSON, &doc, &doc.result)
 			}
-			if pe, ok := errors.AsType[*scene.ProtectPresetError](err); ok {
+			if pe, ok := errors.AsType[*scenemesh.ProtectPresetError](err); ok {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 					Severity: diag.Error,
 					Code:     diag.CodeMeshModifierUnsupported,
@@ -833,7 +852,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				})
 				return true, a.finish(asJSON, &doc, &doc.result)
 			}
-			me, ok := errors.AsType[*scene.MeshModifierError](err)
+			me, ok := errors.AsType[*scenemesh.MeshModifierError](err)
 			if !ok {
 				return false, err
 			}
@@ -852,7 +871,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return true, a.finish(asJSON, &doc, &doc.result)
 		}
 		if toon {
-			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), FlatKeep: flatKeep, Debug: toonDebug, FaceShadow: toonShadow})
+			trep, looks, terr := sceneface.ToonCharacter(sc.Built, scenefbx.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), FlatKeep: flatKeep, Debug: toonDebug, FaceShadow: toonShadow})
 			if terr != nil {
 				if done, ferr := refuse(terr); done {
 					return ferr
@@ -867,16 +886,16 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		}
-		restBounds := func() *scene.Box {
-			wb, ok := scene.RestWorldBounds(sc.Built)
+		restBounds := func() *scenecore4.Box {
+			wb, ok := scenemesh.RestWorldBounds(sc.Built)
 			if !ok {
 				return nil
 			}
-			return &scene.Box{Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}, Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}}
+			return &scenecore4.Box{Min: scenecore2.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}, Max: scenecore2.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}}
 		}
 
 		if len(lodTargets) > 0 {
-			baseRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+			baseRep, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{
 				Repair:          repair,
 				Cleanup:         cleanup,
 				SubdivideLevels: subdivide,
@@ -901,13 +920,13 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Bounds = restBounds()
-			doc.Topology = scene.AnalyzeTopology(sc)
+			doc.Topology = sceneclothedit2.AnalyzeTopology(sc)
 			lodRatios, err := resolveLODTargets(lodTargets, baseRep.AfterTriangles)
 			if err != nil {
 				return err
 			}
 			// Presets resolve once on the base model rather than once per level.
-			if protect, err = scene.ResolveProtectRegions(sc.Built, protect); err != nil {
+			if protect, err = scenemesh.ResolveProtectRegions(sc.Built, protect); err != nil {
 				if done, ferr := refuse(err); done {
 					return ferr
 				}
@@ -923,17 +942,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !sceneexportglb.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
-			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
+			restoreBase := scenemesh.SnapshotDrawableMeshes(sc.Built)
 			// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
-			decals := scene.CaptureFaceDecalParts(sc.Built)
+			decals := sceneface.CaptureFaceDecalParts(sc.Built)
 			decalTris, _ := countLODParts(decals)
 			for i, ratio := range lodRatios {
 				restoreBase()
 				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
 				if ratio < 1.0 {
-					lrep, lerr := scene.ApplyMeshModifiersProtected(context.Background(), sc.Built, scene.MeshProcessOptions{
+					lrep, lerr := scenemeshops.ApplyMeshModifiersProtected(context.Background(), sc.Built, scenemesh.MeshProcessOptions{
 						DecimateRatio: float32(ratio),
 						MaxError:      float32(maxError),
 						FreeSeams:     freeSeams,
@@ -997,7 +1016,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		opts := scene.MeshProcessOptions{
+		opts := scenemesh.MeshProcessOptions{
 			Repair:          repair,
 			Cleanup:         cleanup,
 			SubdivideLevels: subdivide,
@@ -1054,7 +1073,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Bytes = len(outBytes)
 		doc.Bounds = restBounds()
-		doc.Topology = scene.AnalyzeTopology(sc)
+		doc.Topology = sceneclothedit2.AnalyzeTopology(sc)
 
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%d -> %d triangles, %d bytes)\n", out, procRep.BeforeTriangles, procRep.AfterTriangles, doc.Bytes)
@@ -1074,9 +1093,9 @@ func isMeshModel(path string) bool {
 }
 
 // loadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it.
-func loadMeshInput(path string) (*scene.Scene, []diag.Diagnostic, error) {
+func loadMeshInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if !isMeshModel(path) {
-		return scene.Load(path, scene.LoadOptions{})
+		return sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	}
 	absModel, err := filepath.Abs(path)
 	if err != nil {
@@ -1092,8 +1111,8 @@ func loadMeshInput(path string) (*scene.Scene, []diag.Diagnostic, error) {
 		return nil, nil, err
 	}
 	wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, name), scene.LoadOptions{FS: fsys})
-	return sc, scene.WrappedModelDiagnostics(wrapper, path, ds), err
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), scenecore2.LoadOptions{FS: fsys})
+	return sc, scenecore4.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 
 func parseAxisValue(flagName, s string) (string, float64, error) {
@@ -1132,8 +1151,8 @@ func parseMeshModifierFlags(
 	edgeSplitDeg float64,
 	weightedNormal bool,
 	weightedNormalMode string,
-) (scene.MeshModifiersOptions, error) {
-	var opts scene.MeshModifiersOptions
+) (scenemesh.MeshModifiersOptions, error) {
+	var opts scenemesh.MeshModifiersOptions
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
@@ -1158,9 +1177,9 @@ func parseMeshModifierFlags(
 		opts.CastRadius = radius
 	}
 
-	waveAxis := scene.WaveAxis(strings.ToLower(strings.TrimSpace(waveAxisStr)))
+	waveAxis := scenemesh.WaveAxis(strings.ToLower(strings.TrimSpace(waveAxisStr)))
 	switch waveAxis {
-	case scene.WaveAxisRadial, scene.WaveAxisX, scene.WaveAxisY, scene.WaveAxisZ:
+	case scenemesh.WaveAxisRadial, scenemesh.WaveAxisX, scenemesh.WaveAxisY, scenemesh.WaveAxisZ:
 	default:
 		return opts, usagef("-wave-axis must be radial, x, y or z, got %q", waveAxisStr)
 	}
@@ -1274,9 +1293,9 @@ func parseMeshModifierFlags(
 		opts.EdgeSplitAngle = edgeSplitDeg
 	}
 
-	mode := scene.WeightedNormalMode(strings.ToLower(strings.TrimSpace(weightedNormalMode)))
+	mode := scenemesh.WeightedNormalMode(strings.ToLower(strings.TrimSpace(weightedNormalMode)))
 	switch mode {
-	case scene.WeightedNormalArea, scene.WeightedNormalAngle, scene.WeightedNormalAreaAngle:
+	case scenemesh.WeightedNormalArea, scenemesh.WeightedNormalAngle, scenemesh.WeightedNormalAreaAngle:
 	default:
 		return opts, usagef("-weighted-normal-mode must be area, angle or area-angle, got %q", weightedNormalMode)
 	}
@@ -1288,14 +1307,14 @@ func parseMeshModifierFlags(
 	return opts, nil
 }
 
-func parseCastFlag(s string) (scene.CastShape, float64, float64, error) {
+func parseCastFlag(s string) (scenemesh.CastShape, float64, float64, error) {
 	parts := strings.Split(strings.TrimSpace(s), ":")
 	if len(parts) < 2 || len(parts) > 3 {
 		return "", 0, 0, usagef("-cast expects shape:factor[:radius] (e.g. sphere:0.8), got %q", s)
 	}
-	shape := scene.CastShape(strings.ToLower(strings.TrimSpace(parts[0])))
+	shape := scenemesh.CastShape(strings.ToLower(strings.TrimSpace(parts[0])))
 	switch shape {
-	case scene.CastSphere, scene.CastCylinder, scene.CastCuboid:
+	case scenemesh.CastSphere, scenemesh.CastCylinder, scenemesh.CastCuboid:
 	default:
 		return "", 0, 0, usagef("-cast shape must be sphere, cylinder or cuboid, got %q", parts[0])
 	}
@@ -1374,14 +1393,14 @@ func parseStretchFlag(s string) (string, float64, error) {
 	return ax, factor, nil
 }
 
-func parseDisplaceFlag(s string) (scene.DisplaceKind, float64, float64, error) {
+func parseDisplaceFlag(s string) (scenemesh.DisplaceKind, float64, float64, error) {
 	parts := strings.Split(strings.TrimSpace(s), ":")
 	if len(parts) < 2 || len(parts) > 3 {
 		return "", 0, 0, usagef("-displace expects type:strength[:scale] (e.g. fbm:0.05:2), got %q", s)
 	}
-	kind := scene.DisplaceKind(strings.ToLower(strings.TrimSpace(parts[0])))
+	kind := scenemesh.DisplaceKind(strings.ToLower(strings.TrimSpace(parts[0])))
 	switch kind {
-	case scene.DisplaceFBM, scene.DisplaceVoronoi, scene.DisplaceWave:
+	case scenemesh.DisplaceFBM, scenemesh.DisplaceVoronoi, scenemesh.DisplaceWave:
 	default:
 		return "", 0, 0, usagef("-displace type must be fbm, voronoi or wave, got %q", parts[0])
 	}
@@ -1416,7 +1435,7 @@ func parseArrayOffsetFlag(flagName, s string) (math3d.Vec3, error) {
 }
 
 // defaultUVSize is the texture size -unwrap-uv pads its charts for unless -uv-size says otherwise.
-const defaultUVSize = scene.DefaultUVSize
+const defaultUVSize = scenemesh.DefaultUVSize
 
 const uvSizeUsage = "with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model"
 
@@ -1435,7 +1454,7 @@ func checkUVSize(fs *flag.FlagSet, n int, unwrapUV bool) error {
 
 // uvSizeDiagnostic turns the *scene.AtlasTooSmallError of a part whose charts do not fit -uv-size into a mesh-modifier-unsupported error.
 func uvSizeDiagnostic(err error, file string) (diag.Diagnostic, bool) {
-	ae, ok := errors.AsType[*scene.AtlasTooSmallError](err)
+	ae, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err)
 	if !ok {
 		return diag.Diagnostic{}, false
 	}
@@ -1489,7 +1508,7 @@ func checkToonFlags(fs *flag.FlagSet, toon bool, format string, face, ring, line
 }
 
 // hairSpringSetup writes the spring setup of data, a model -hair-parts built hair on, fitted over its chains with the hair's colliders, its fringe and side chains stiffer beside the face.
-func hairSpringSetup(data []byte, hp *scene.HairPartsReport) ([]byte, error) {
+func hairSpringSetup(data []byte, hp *sceneproject.HairPartsReport) ([]byte, error) {
 	gd, err := gltf.Load(data, nil)
 	if err != nil {
 		return nil, err
@@ -1502,11 +1521,11 @@ func hairSpringSetup(data []byte, hp *scene.HairPartsReport) ([]byte, error) {
 	if err != nil || sb == nil {
 		return data, err
 	}
-	return scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, sb)
+	return scenecore4.SetGLBExtension(data, gltf.ExtVRMCSpringBone, sb)
 }
 
 // writeHairOverlays writes, beside out, each view's hair drawn over the hair -hair-parts built.
-func writeHairOverlays(out string, hp *scene.HairPartsReport) error {
+func writeHairOverlays(out string, hp *sceneproject.HairPartsReport) error {
 	stem := strings.TrimSuffix(out, filepath.Ext(out))
 	for k, name := range []string{"front", "back"} {
 		if hp.Overlays[k] == nil {

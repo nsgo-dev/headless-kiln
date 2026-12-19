@@ -9,7 +9,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvpack"
 )
 
 // MeshLightmapUVReport is one mesh's lightmap UV layout measured at the target lightmap resolution.
@@ -83,7 +84,7 @@ func lmqaCollectMeshes(b *scenemodel.Built, ch int, objects map[string]bool) []l
 				m.hasUVs = false
 				continue
 			}
-			island, count := scene.UVIslands(uvs, mesh.Indices)
+			island, count := sceneuvpack.UVIslands(uvs, mesh.Indices)
 			nt := n / 3
 			if len(mesh.Indices) > 0 {
 				nt = len(mesh.Indices) / 3
@@ -464,7 +465,7 @@ func LightmapUVFindings(file string, b *scenemodel.Built, res, minGutterPx int, 
 }
 
 // LightmapStaticObjects returns the ids of the objects in visible layers of sc that set lightmap: {static: true}, the objects kiln bake lightmaps; it is empty, not nil, when there are none.
-func LightmapStaticObjects(sc *scene.Scene) map[string]bool {
+func LightmapStaticObjects(sc *sceneclothedit1.Scene) map[string]bool {
 	out := map[string]bool{}
 	if sc == nil || sc.Doc == nil {
 		return out

@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func TestMaterialPresetsPhysicalCalibration(t *testing.T) {
@@ -68,7 +69,7 @@ func TestMaterialPresetsPhysicalCalibration(t *testing.T) {
 		if p.EmissiveStrength < 0 {
 			t.Errorf("preset %q emissiveStrength = %v < 0", p.Name, p.EmissiveStrength)
 		}
-		if _, err := scene.ParseAlphaMode(p.AlphaMode); err != nil {
+		if _, err := scenelod.ParseAlphaMode(p.AlphaMode); err != nil {
 			t.Errorf("preset %q invalid alphaMode %q: %v", p.Name, p.AlphaMode, err)
 		}
 
@@ -257,7 +258,7 @@ func TestBuildMaterialSwatchDeterministicAndValidGLB(t *testing.T) {
 	if rep1.Preset != "chrome" || rep1.Category != "metals" || rep1.Vertices == 0 || rep1.Triangles == 0 {
 		t.Fatalf("unexpected swatch report: %+v", rep1)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(1): %v", err)
 	}
@@ -266,7 +267,7 @@ func TestBuildMaterialSwatchDeterministicAndValidGLB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildMaterialSwatch(2): %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB(2): %v", err)
 	}

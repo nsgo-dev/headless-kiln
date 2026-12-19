@@ -16,7 +16,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var maskextractCommand = &command{
@@ -62,7 +67,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 		if mask == "" {
 			return usagef("-mask is required")
 		}
-		var region *scene.MaskSpec
+		var region *scenecore5.MaskSpec
 		switch kind, _, _ := strings.Cut(mask, ":"); strings.ToLower(kind) {
 		case "joint", "color":
 			if err := authormeshchair.ParseMeshDeformVGroup(mask); err != nil {
@@ -126,7 +131,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 			if opts.Weights, err = maskextractRegionWeights(sc.Built, *region); err != nil {
 				return fail(fmt.Errorf("-mask: %w", err))
 			}
-		} else if opts.Weights, err = scene.VertexChannelWeights(sc.Built, mask); err != nil {
+		} else if opts.Weights, err = sceneclothproxy.VertexChannelWeights(sc.Built, mask); err != nil {
 			return fail(fmt.Errorf("-mask: %w", err))
 		}
 
@@ -137,20 +142,20 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.MaskExtractReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			if outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
+			if outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
 				return fail(err)
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return fail(err)
 			}
@@ -181,7 +186,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // maskextractRegionWeights evaluates a box or sphere region on the world-space vertices of every visible part of b.
-func maskextractRegionWeights(b *scenemodel.Built, spec scene.MaskSpec) (map[*scenemodel.Part][]float64, error) {
+func maskextractRegionWeights(b *scenemodel.Built, spec scenecore5.MaskSpec) (map[*scenemodel.Part][]float64, error) {
 	out := map[*scenemodel.Part][]float64{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil {
@@ -194,7 +199,7 @@ func maskextractRegionWeights(b *scenemodel.Built, spec scene.MaskSpec) (map[*sc
 			for i, v := range p.Mesh.Positions {
 				world[i] = wm.TransformPoint(v)
 			}
-			w, err := scene.EvaluateVertexMask(render3d.Mesh{Positions: world, Indices: p.Mesh.Indices}, math3d.AABB{}, spec)
+			w, err := sceneclothproxy.EvaluateVertexMask(render3d.Mesh{Positions: world, Indices: p.Mesh.Indices}, math3d.AABB{}, spec)
 			if err != nil {
 				return nil, err
 			}

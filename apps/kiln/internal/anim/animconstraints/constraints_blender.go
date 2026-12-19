@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/surface/scenesurfacequery"
 )
 
 // This file holds the constraints of Blender's set beyond the original eight, following source/blender/blenkernel/intern/constraint.cc. Each computes the owner's wanted local transform and blends it in with the influence; world is the rig's model space, as for the original eight.
@@ -96,7 +96,7 @@ type blenderConstraint struct {
 	rotRange    int // 0 always, ±(axis+1) for the positive or negative range
 
 	// shrinkwrap
-	surface      *scene.SurfaceQuery
+	surface      *scenesurfacequery.SurfaceQuery
 	verts        [][3]float64
 	projectAxis  math3d.Vec3
 	projectLocal bool
@@ -751,7 +751,7 @@ func resolveBlenderConstraint(rp *animclipedit.RigPose, bm *anim3d.BoneMap, doc 
 		if err != nil {
 			return nil, err
 		}
-		b.surface, b.verts = scene.NewSurfaceQuery(tris), verts
+		b.surface, b.verts = scenesurfacequery.NewSurfaceQuery(tris), verts
 		if b.projectAxis, err = signedAxis("projectAxis", c.ProjectAxis, "-y"); err != nil {
 			return nil, err
 		}

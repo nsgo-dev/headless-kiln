@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 )
 
 // Sequence is a cutscene as an engine cinematic: its cameras sampled one by one, which of them is live over which span, the scene objects each track drives and the signal markers, for EncodeSequence to write as a Godot scene, a Unity clip or an Unreal Level Sequence.
@@ -23,7 +23,7 @@ type Sequence struct {
 	FPS      int
 	Duration float64
 	// Cameras are the perspective camera tracks as SampleCameras samples them.
-	Cameras []scene.ExportCamera
+	Cameras []scenecore.ExportCamera
 	Cuts    []CameraCut
 	// Bindings are the tracks that drive scene objects, in file order.
 	Bindings []SequenceBinding
@@ -190,7 +190,7 @@ func EncodeSequence(engine string, seq Sequence, stem string) ([]SequenceFile, e
 }
 
 // seqNodeNames names each camera's engine object after its track label, with what no engine allows in a node name replaced by _ and a repeat numbered.
-func seqNodeNames(cams []scene.ExportCamera) map[string]string {
+func seqNodeNames(cams []scenecore.ExportCamera) map[string]string {
 	out := map[string]string{}
 	used := map[string]bool{}
 	for _, cam := range cams {

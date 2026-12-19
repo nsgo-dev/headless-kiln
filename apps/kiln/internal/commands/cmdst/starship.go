@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // starshipCommand generates procedural sci-fi starships, dropships, drones, and spaceport
@@ -24,22 +25,22 @@ var StarshipCommand = &clikit.Command{
 
 type starshipResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Faction     string    `json:"faction"`
-	Length      float64   `json:"length"`
-	Landed      bool      `json:"landed"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Faction     string         `json:"faction"`
+	Length      float64        `json:"length"`
+	Landed      bool           `json:"landed"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func defineStarship(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,17 +55,17 @@ func defineStarship(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&shipType, "type", scene.DefaultStarshipType,
-		"starship `preset`: "+strings.Join(scene.StarshipTypes(), ", "))
-	fs.StringVar(&faction, "faction", scene.DefaultStarshipFaction,
-		"faction hull and emissive `livery`: "+strings.Join(scene.StarshipFactions(), ", "))
+	fs.StringVar(&shipType, "type", scenewaterbody.DefaultStarshipType,
+		"starship `preset`: "+strings.Join(scenewaterbody.StarshipTypes(), ", "))
+	fs.StringVar(&faction, "faction", scenewaterbody.DefaultStarshipFaction,
+		"faction hull and emissive `livery`: "+strings.Join(scenewaterbody.StarshipFactions(), ", "))
 	fs.Float64Var(&length, "length", 0,
 		"optional overall length override in `metres` (0 uses preset default)")
-	fs.BoolVar(&landed, "landed", scene.DefaultStarshipLanded,
+	fs.BoolVar(&landed, "landed", scenewaterbody.DefaultStarshipLanded,
 		"deploy landing gear/skids grounded at y=0 (false retracts gear for in-flight spawns)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion NSGo Game v4 `.scene.yaml` path with orbital/hangar lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultStarshipSeed,
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultStarshipSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -91,19 +92,19 @@ func defineStarship(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		landedVal := landed
-		spec := scene.StarshipSpec{
+		spec := scenewaterbody.StarshipSpec{
 			Type:    shipType,
 			Faction: faction,
 			Length:  length,
 			Landed:  &landedVal,
 			Seed:    seed,
 		}
-		builtScene, stats, err := scene.BuildStarship(spec)
+		builtScene, stats, err := scenewaterbody.BuildStarship(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportStarshipGLB(builtScene, stats)
+		glbBytes, report, err := scenewaterbody.ExportStarshipGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}
@@ -122,7 +123,7 @@ func defineStarship(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildStarshipSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenewaterbody.BuildStarshipSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

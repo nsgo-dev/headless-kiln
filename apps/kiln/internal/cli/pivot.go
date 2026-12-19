@@ -15,7 +15,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var pivotCommand = &command{
@@ -33,10 +38,10 @@ type pivotResult struct {
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	authorsolidify.PivotReport
-	OldBounds     *scene.Box `json:"oldBounds,omitempty"`
-	NewBounds     *scene.Box `json:"newBounds,omitempty"`
-	PivotShift    scene.Vec  `json:"pivotShift"`
-	TotalVertices int        `json:"totalVertices,omitempty"`
+	OldBounds     *scenecore4.Box `json:"oldBounds,omitempty"`
+	NewBounds     *scenecore4.Box `json:"newBounds,omitempty"`
+	PivotShift    scenecore2.Vec  `json:"pivotShift"`
+	TotalVertices int             `json:"totalVertices,omitempty"`
 	// RigKept says the input's skins and clips were kept by transforming its nodes, keys and bind matrices instead of baking node transforms into vertices.
 	RigKept bool `json:"rigKept,omitempty"`
 }
@@ -174,15 +179,15 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.PivotReport = rep
-		doc.PivotShift = scene.Vec(rep.Shift)
+		doc.PivotShift = scenecore2.Vec(rep.Shift)
 		doc.TotalVertices = rep.Vertices
 		if rep.Vertices > 0 {
-			doc.OldBounds = &scene.Box{Min: scene.Vec(rep.BoundsBefore.Min), Max: scene.Vec(rep.BoundsBefore.Max)}
-			doc.NewBounds = &scene.Box{Min: scene.Vec(rep.BoundsAfter.Min), Max: scene.Vec(rep.BoundsAfter.Max)}
+			doc.OldBounds = &scenecore4.Box{Min: scenecore2.Vec(rep.BoundsBefore.Min), Max: scenecore2.Vec(rep.BoundsBefore.Max)}
+			doc.NewBounds = &scenecore4.Box{Min: scenecore2.Vec(rep.BoundsAfter.Min), Max: scenecore2.Vec(rep.BoundsAfter.Max)}
 		}
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		keepRig := rig != nil && format == "glb"
 		if !keepRig {
 			if what := pivotDroppedRig(rig, sc.Built); what != "" {
@@ -200,13 +205,13 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.RigKept = true
 		case format == "glb":
-			outBytes, _, err = scene.ExportGLB(sc.Built, nil)
+			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
@@ -261,7 +266,7 @@ func pivotDroppedRig(rig *authornormal.RigInput, b *scenemodel.Built) string {
 	if rig != nil {
 		return fmt.Sprintf("the input's %s and %s", plural(rig.Skins, "skin"), plural(rig.Animations, "clip"))
 	}
-	if clips, _ := scene.ModelClips(b, 30); len(clips) > 0 {
+	if clips, _ := scenefbx.ModelClips(b, 30); len(clips) > 0 {
 		return "the models' " + plural(len(clips), "clip")
 	}
 	return ""

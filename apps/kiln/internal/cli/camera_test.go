@@ -10,8 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func TestCameraListTextAndJSON(t *testing.T) {
@@ -95,7 +94,7 @@ func TestCameraFromGLBAssetAndSpecManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read spec json: %v", err)
 	}
-	var spec scene.CameraRigSpec
+	var spec scenelighting.CameraRigSpec
 	if err := json.Unmarshal(rawSpec, &spec); err != nil {
 		t.Fatalf("unmarshal spec json: %v\n%s", err, string(rawSpec))
 	}
@@ -114,7 +113,7 @@ func TestCameraAllEightPresetsOnSceneYAML(t *testing.T) {
 	dir := t.TempDir()
 	pelicanIn := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
 
-	for _, preset := range scene.CameraPresetNames() {
+	for _, preset := range scenelighting.CameraPresetNames() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, "pelican-"+preset+".scene.yaml")
 			code, stdout, stderr := runCapture(t, "camera", pelicanIn, "-preset", preset, "-o", outPath, "-json")

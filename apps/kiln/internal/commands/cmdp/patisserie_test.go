@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 func TestPatisserieCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestPatisserieCLISingleJSONAndScene(t *testing.T) {
 
 func TestPatisserieCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.PatisserieStyles()
-	for i, preset := range scene.PatisserieTypes() {
+	styles := sceneperf.PatisserieStyles()
+	for i, preset := range sceneperf.PatisserieTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

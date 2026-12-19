@@ -17,7 +17,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // navcollideLevel is floor_a.glb, a dense 10 x 10 m grid at y 0 for x in [-10, 0], then a 0.5 m gap, then a 9.5 m slab whose four 0.2 m steps climb to a landing 1 m up. Four crates and a ball under 0.3 m clutter floor a, beside a 1 m crate; a dynamic body, a spinning fan and a trigger stay out of the collision mesh.
@@ -165,7 +167,7 @@ func writeNavcollideLevel(t *testing.T) string {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +342,7 @@ func TestNavcollideCLILevel(t *testing.T) {
 	if res.Object != "navcollide" || res.Scene != path {
 		t.Errorf("object %q scene %q", res.Object, res.Scene)
 	}
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}

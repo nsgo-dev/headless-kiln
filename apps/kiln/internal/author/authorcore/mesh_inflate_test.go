@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // minfMakeHardEdgedCubeBuilt constructs a unit cube [0,1]^3 with 24 split vertices
@@ -296,7 +296,7 @@ func TestMeshInflateDeterminismAndGLBRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.glb")
 	outPath := filepath.Join(dir, "out.glb")
-	glbBytes, _, err := scene.ExportGLB(minfMakeHardEdgedCubeBuilt(), nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(minfMakeHardEdgedCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

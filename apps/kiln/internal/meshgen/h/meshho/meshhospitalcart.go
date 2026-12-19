@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -1660,7 +1660,7 @@ func mhspcWriteGLB(outPath string, opts mhspcOptions) (mhspcReport, error) {
 	if err != nil {
 		return mhspcReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mhspcReport{}, fmt.Errorf("meshhospitalcart: export glb: %w", err)
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -645,7 +645,7 @@ func uvunwRecalcTangents(m *render3d.Mesh) error {
 		return nil
 	}
 	hadNormals := len(m.Normals) == n
-	if err := scene.MikkTSpaceTangents(m); err != nil {
+	if err := scenemesh.MikkTSpaceTangents(m); err != nil {
 		return err
 	}
 	if !hadNormals {

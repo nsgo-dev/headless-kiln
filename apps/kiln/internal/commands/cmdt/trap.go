@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // trapCommand generates procedural articulated game dungeon traps and interactive mechanisms.
@@ -23,22 +24,22 @@ var TrapCommand = &clikit.Command{
 
 type trapResult struct {
 	clikit.Result
-	Type        string                  `json:"type"`
-	Theme       string                  `json:"theme"`
-	Armed       float64                 `json:"armed"`
-	Scale       float64                 `json:"scale"`
-	Seed        int64                   `json:"seed"`
-	File        string                  `json:"file"`
-	Bytes       int                     `json:"bytes"`
-	Meshes      int                     `json:"meshes"`
-	Materials   []string                `json:"materials"`
-	Vertices    int                     `json:"vertices"`
-	Triangles   int                     `json:"triangles"`
-	Bounds      *scene.Box              `json:"bounds"`
-	HasTangents bool                    `json:"hasTangents"`
-	Nodes       []scene.TrapNodeInfo    `json:"nodes"`
-	Mechanism   scene.TrapMechanismInfo `json:"mechanism"`
-	Sockets     []string                `json:"sockets,omitempty"`
+	Type        string                      `json:"type"`
+	Theme       string                      `json:"theme"`
+	Armed       float64                     `json:"armed"`
+	Scale       float64                     `json:"scale"`
+	Seed        int64                       `json:"seed"`
+	File        string                      `json:"file"`
+	Bytes       int                         `json:"bytes"`
+	Meshes      int                         `json:"meshes"`
+	Materials   []string                    `json:"materials"`
+	Vertices    int                         `json:"vertices"`
+	Triangles   int                         `json:"triangles"`
+	Bounds      *scenecore4.Box             `json:"bounds"`
+	HasTangents bool                        `json:"hasTangents"`
+	Nodes       []sceneprop.TrapNodeInfo    `json:"nodes"`
+	Mechanism   sceneprop.TrapMechanismInfo `json:"mechanism"`
+	Sockets     []string                    `json:"sockets,omitempty"`
 }
 
 func defineTrap(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -51,11 +52,11 @@ func defineTrap(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&trapType, "type", scene.DefaultTrapType, "trap `type`: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade")
-	fs.StringVar(&theme, "theme", scene.DefaultTrapTheme, "material `theme`: dungeon, temple, scifi, or industrial")
-	fs.Float64Var(&armed, "armed", scene.DefaultTrapArmed, "mechanism preview `state` in [0, 1] driving the movable glTF node transform")
-	fs.Float64Var(&scale, "scale", scene.DefaultTrapScale, "uniform scale `factor` applied to the trap")
-	fs.Int64Var(&seed, "seed", scene.DefaultTrapSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&trapType, "type", sceneprop.DefaultTrapType, "trap `type`: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade")
+	fs.StringVar(&theme, "theme", sceneprop.DefaultTrapTheme, "material `theme`: dungeon, temple, scifi, or industrial")
+	fs.Float64Var(&armed, "armed", sceneprop.DefaultTrapArmed, "mechanism preview `state` in [0, 1] driving the movable glTF node transform")
+	fs.Float64Var(&scale, "scale", sceneprop.DefaultTrapScale, "uniform scale `factor` applied to the trap")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultTrapSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -81,7 +82,7 @@ func defineTrap(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 
-		spec := scene.TrapSpec{
+		spec := sceneprop.TrapSpec{
 			Type:          trapType,
 			Theme:         theme,
 			Armed:         armed,
@@ -90,11 +91,11 @@ func defineTrap(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ScaleExplicit: scaleExplicit,
 			Seed:          seed,
 		}
-		builtScene, stats, err := scene.BuildTrap(spec)
+		builtScene, stats, err := sceneprop.BuildTrap(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportTrapGLB(builtScene, stats)
+		glbBytes, report, err := sceneprop.ExportTrapGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}

@@ -15,7 +15,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func mmasBuildMultiMatTestGLB(t *testing.T) []byte {
@@ -80,7 +86,7 @@ func mmasBuildMultiMatTestGLB(t *testing.T) []byte {
 		Meshes:    2,
 		Materials: 2,
 	}
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export test glb: %v", err)
 	}
@@ -422,7 +428,7 @@ func TestMeshMatAssignDeterminismAndRoundTrip(t *testing.T) {
 	}
 
 	// Verify round-trip through scene.LoadModelFS.
-	sc, ds, err := scene.LoadModelFS(os.DirFS(dir), "out1.glb", scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "out1.glb", scenecore2.ImportOptions{})
 	if err != nil {
 		t.Fatalf("LoadModelFS round-trip failed: %v (ds=%+v)", err, ds)
 	}

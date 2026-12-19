@@ -17,7 +17,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 const (
@@ -200,7 +204,7 @@ func GenerateHeightmapBuilt(opts HeightmapMeshOptions) (*scenemodel.Built, Heigh
 		Meshes:    1,
 		Materials: 1,
 	}
-	scene.NameMaterials(b, map[uint32]string{matID: matName})
+	scenelod.NameMaterials(b, map[uint32]string{matID: matName})
 	return b, rep, nil
 }
 

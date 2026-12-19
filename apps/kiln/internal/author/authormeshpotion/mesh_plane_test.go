@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func TestMeshPlaneAllStylesAndGLBRoundTrip(t *testing.T) {
@@ -78,7 +78,7 @@ func TestMeshPlaneAllStylesAndGLBRoundTrip(t *testing.T) {
 			}
 
 			// Verify GLB export and gltf.Load round-trip
-			glb, _, err := scene.ExportGLB(built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				t.Fatalf("ExportGLB(%s): %v", style, err)
 			}
@@ -156,7 +156,7 @@ func TestMeshPlaneDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildMeshPlane 1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestMeshPlaneDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildMeshPlane 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

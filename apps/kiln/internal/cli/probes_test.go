@@ -14,7 +14,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func writeProbesFixture(t *testing.T, dir string) string {
@@ -87,7 +89,7 @@ layers:
 	return filepath.Join(dir, "probes.scene.yaml")
 }
 
-func runWithProbeOpts(t *testing.T, pOpts *scene.ProbeBakeOptions, args ...string) (int, string, string) {
+func runWithProbeOpts(t *testing.T, pOpts *scenelighting.ProbeBakeOptions, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	code := run(args, &app{stdin: strings.NewReader(""), stdout: &out, stderr: &errOut, probeBakeOpts: pOpts})
@@ -102,7 +104,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 
 	// 1. Render with -probes off.
 	outOff := filepath.Join(t.TempDir(), "off.png")
-	code, stdout, stderr := runWithProbeOpts(t, &scene.ProbeBakeOptions{CacheDir: cacheDir},
+	code, stdout, stderr := runWithProbeOpts(t, &scenelighting.ProbeBakeOptions{CacheDir: cacheDir},
 		"render", scenePath, "-size", "64x36", "-probes", "off", "-device", "cpu", "-o", outOff, "-json")
 	if code != ExitOK {
 		t.Fatalf("probes off: exit %d, stderr=%s", code, stderr)
@@ -112,7 +114,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 
 	// 2. Render with -probes auto (cache miss -> bake).
 	reflCalls, gridCalls := 0, 0
-	pOpts := &scene.ProbeBakeOptions{
+	pOpts := &scenelighting.ProbeBakeOptions{
 		CacheDir: cacheDir,
 		BakeReflection: func(b *scenemodel.Built, rp *scenemodel.ReflectionProbe, o scenemodel.ProbeBakeOptions) (*render3d.HDRCubemap, error) {
 			reflCalls++
@@ -240,7 +242,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	}
 
 	// 6. Forced bake failure yields warning probe-bake-failed and render still completes.
-	failOpts := &scene.ProbeBakeOptions{
+	failOpts := &scenelighting.ProbeBakeOptions{
 		CacheDir: "-",
 		BakeReflection: func(*scenemodel.Built, *scenemodel.ReflectionProbe, scenemodel.ProbeBakeOptions) (*render3d.HDRCubemap, error) {
 			return nil, errors.New("boom")
@@ -308,23 +310,23 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 func TestProbeCacheKeySensitivity(t *testing.T) {
 	dir := t.TempDir()
 	scenePath := writeProbesFixture(t, dir)
-	s, _, err := scene.Load(scenePath, scene.LoadOptions{})
+	s, _, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	fsys := os.DirFS(dir)
-	k0, err := scene.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{}, "v1")
+	k0, err := scenelighting.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{}, "v1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	kVer, err := scene.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{}, "v2")
+	kVer, err := scenelighting.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{}, "v2")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if k0 == kVer {
 		t.Error("changing game module version did not change cache key")
 	}
-	kOpt, err := scene.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{Size: 16}, "v1")
+	kOpt, err := scenelighting.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{Size: 16}, "v1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +336,7 @@ func TestProbeCacheKeySensitivity(t *testing.T) {
 	docCopy := s.Doc.Clone()
 	intensity := float32(2.0)
 	docCopy.Layers[0].Objects[4].ReflectionProbe.Intensity = &intensity
-	kField, err := scene.ProbeCacheKey(docCopy, fsys, scenemodel.ProbeBakeOptions{}, "v1")
+	kField, err := scenelighting.ProbeCacheKey(docCopy, fsys, scenemodel.ProbeBakeOptions{}, "v1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +348,7 @@ func TestProbeCacheKeySensitivity(t *testing.T) {
 	if err := os.WriteFile(redPath, []byte("version: 1\ntype: material\nbaseColor: '#00ff00'\nemissive: '#00ff00'\nroughness: 0.9\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	kAsset, err := scene.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{}, "v1")
+	kAsset, err := scenelighting.ProbeCacheKey(s.Doc, fsys, scenemodel.ProbeBakeOptions{}, "v1")
 	if err != nil {
 		t.Fatal(err)
 	}

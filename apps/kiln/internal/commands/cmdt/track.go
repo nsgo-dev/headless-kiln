@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // trackCommand generates procedural game racetracks, speedways, and circuits with banked decks,
@@ -25,14 +26,14 @@ var TrackCommand = &clikit.Command{
 
 type trackResult struct {
 	clikit.Result
-	File           string           `json:"file"`
-	Bytes          int              `json:"bytes"`
-	Meshes         int              `json:"meshes"`
-	Materials      int              `json:"materials"`
-	WaypointsFile  string           `json:"waypointsFile,omitempty"`
-	WaypointsBytes int              `json:"waypointsBytes,omitempty"`
-	WaypointsCount int              `json:"waypointsCount,omitempty"`
-	Stats          scene.TrackStats `json:"stats"`
+	File           string                 `json:"file"`
+	Bytes          int                    `json:"bytes"`
+	Meshes         int                    `json:"meshes"`
+	Materials      int                    `json:"materials"`
+	WaypointsFile  string                 `json:"waypointsFile,omitempty"`
+	WaypointsBytes int                    `json:"waypointsBytes,omitempty"`
+	WaypointsCount int                    `json:"waypointsCount,omitempty"`
+	Stats          scenespline.TrackStats `json:"stats"`
 }
 
 func defineTrack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -50,15 +51,15 @@ func defineTrack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&layout, "layout", scene.DefaultTrackLayout, fmt.Sprintf("circuit `layout`: %s", strings.Join(scene.TrackLayouts(), ", ")))
-	fs.StringVar(&theme, "theme", scene.DefaultTrackTheme, fmt.Sprintf("surface `theme`: %s", strings.Join(scene.TrackThemes(), ", ")))
+	fs.StringVar(&layout, "layout", scenespline.DefaultTrackLayout, fmt.Sprintf("circuit `layout`: %s", strings.Join(scenespline.TrackLayouts(), ", ")))
+	fs.StringVar(&theme, "theme", scenespline.DefaultTrackTheme, fmt.Sprintf("surface `theme`: %s", strings.Join(scenespline.TrackThemes(), ", ")))
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D `x,y,z` control points for -layout custom (at least 3 points)")
-	fs.Float64Var(&scale, "scale", scene.DefaultTrackScale, "uniform circuit `scale` multiplier (> 0)")
-	fs.Float64Var(&width, "width", scene.DefaultTrackWidth, "drivable track surface width in `metres` (default 12.0)")
-	fs.Float64Var(&bankDeg, "bank", scene.DefaultTrackBankDeg, "maximum corner banking angle in `degrees` (0-45)")
-	fs.IntVar(&samples, "samples", scene.DefaultTrackSamples, "uniform arc-length loop `samples` (0 chooses automatically)")
+	fs.Float64Var(&scale, "scale", scenespline.DefaultTrackScale, "uniform circuit `scale` multiplier (> 0)")
+	fs.Float64Var(&width, "width", scenespline.DefaultTrackWidth, "drivable track surface width in `metres` (default 12.0)")
+	fs.Float64Var(&bankDeg, "bank", scenespline.DefaultTrackBankDeg, "maximum corner banking angle in `degrees` (0-45)")
+	fs.IntVar(&samples, "samples", scenespline.DefaultTrackSamples, "uniform arc-length loop `samples` (0 chooses automatically)")
 	fs.StringVar(&waypointsPath, "waypoints", "", "optional output `.json` file for dense AI racing-line and checkpoint waypoints")
-	fs.Int64Var(&seed, "seed", scene.DefaultTrackSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenespline.DefaultTrackSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -81,16 +82,16 @@ func defineTrack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		layoutNorm := strings.ToLower(strings.TrimSpace(layout))
 		if layoutNorm == "" {
-			layoutNorm = scene.DefaultTrackLayout
+			layoutNorm = scenespline.DefaultTrackLayout
 		}
 
 		var pts [][3]float64
-		if layoutNorm == scene.TrackLayoutCustom {
+		if layoutNorm == scenespline.TrackLayoutCustom {
 			if !set["points"] || strings.TrimSpace(pointsStr) == "" {
 				return clikit.Usagef("-layout custom requires -points \"x0,y0,z0;...\"")
 			}
 			var err error
-			pts, err = scene.ParseTrackPointsFlag(pointsStr)
+			pts, err = scenespline.ParseTrackPointsFlag(pointsStr)
 			if err != nil {
 				return clikit.Usagef("-points: %v", err)
 			}
@@ -98,7 +99,7 @@ func defineTrack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-points is only valid with -layout custom")
 		}
 
-		spec := scene.TrackSpec{
+		spec := scenespline.TrackSpec{
 			Layout:  layoutNorm,
 			Theme:   theme,
 			Points:  pts,
@@ -110,12 +111,12 @@ func defineTrack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:    seed,
 		}
 
-		res, err := scene.BuildTrack(spec)
+		res, err := scenespline.BuildTrack(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
 		if err != nil {
 			return err
 		}

@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 // vfxtrailCommand generates game weapon-slash, projectile ribbon trail, and impact arc VFX meshes as GLB.
@@ -27,7 +28,7 @@ type vfxtrailResult struct {
 	Bytes     int    `json:"bytes"`
 	Meshes    int    `json:"meshes"`
 	Materials int    `json:"materials"`
-	scene.VFXTrailStats
+	scenevfx.VFXTrailStats
 }
 
 func defineVFXTrail(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -63,11 +64,11 @@ func defineVFXTrail(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&blades, "blades", 0, "blade count for claw-swipe (default 3) or speed-line fins for thrust-cone (default 4)")
 	fs.StringVar(&pointsRaw, "points", "", "semicolon-separated `x,y,z;...` spline waypoints for projectile-ribbon (defaults to a parabolic arc)")
 	fs.IntVar(&segments, "segments", 0, "sweep subdivisions `N` (slash-arc/projectile-ribbon/claw-swipe default 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48)")
-	fs.StringVar(&headColor, "head-color", scene.DefaultVFXTrailHeadColor, "sRGB leading-edge color `#rrggbb` (alpha 1)")
-	fs.StringVar(&tailColor, "tail-color", scene.DefaultVFXTrailTailColor, "sRGB trailing-tail color `#rrggbb` (alpha 0)")
-	fs.Float64Var(&emissive, "emissive", scene.DefaultVFXTrailEmissive, "emissive intensity `multiplier` (>= 0)")
+	fs.StringVar(&headColor, "head-color", scenevfx.DefaultVFXTrailHeadColor, "sRGB leading-edge color `#rrggbb` (alpha 1)")
+	fs.StringVar(&tailColor, "tail-color", scenevfx.DefaultVFXTrailTailColor, "sRGB trailing-tail color `#rrggbb` (alpha 0)")
+	fs.Float64Var(&emissive, "emissive", scenevfx.DefaultVFXTrailEmissive, "emissive intensity `multiplier` (>= 0)")
 	fs.BoolVar(&withTexture, "with-texture", false, "embed procedural streak/alpha-gradient PNG textures in the GLB")
-	fs.Int64Var(&seed, "seed", scene.DefaultVFXTrailSeed, "deterministic PRNG `seed`")
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultVFXTrailSeed, "deterministic PRNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -88,7 +89,7 @@ func defineVFXTrail(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		spec := scene.VFXTrailSpec{
+		spec := scenevfx.VFXTrailSpec{
 			Type:        trailType,
 			TiltDeg:     tilt,
 			TwistDeg:    twist,
@@ -125,18 +126,18 @@ func defineVFXTrail(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.Emissive = &v
 		}
 		if strings.TrimSpace(pointsRaw) != "" {
-			pts, err := scene.ParseTrailPoints(pointsRaw)
+			pts, err := scenevfx.ParseTrailPoints(pointsRaw)
 			if err != nil {
 				return err
 			}
 			spec.Points = pts
 		}
 
-		builtScene, stats, err := scene.BuildVFXTrail(spec)
+		builtScene, stats, err := scenevfx.BuildVFXTrail(spec)
 		if err != nil {
 			return err
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

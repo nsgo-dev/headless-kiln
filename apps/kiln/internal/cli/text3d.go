@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
 )
 
 var text3dCommand = &command{
@@ -93,15 +95,15 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		if format == "glb" {
-			if outBytes, _, err = scene.ExportGLB(built, nil); err != nil {
+			if outBytes, _, err = sceneexportglb.ExportGLB(built, nil); err != nil {
 				return err
 			}
 		} else {
 			var eds []diag.Diagnostic
 			stem := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, out, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, out, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

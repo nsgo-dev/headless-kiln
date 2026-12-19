@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshbridgearchCommand = &clikit.Command{
@@ -573,7 +573,7 @@ func mbrgaWriteGLB(outPath string, opts mbrgaOptions) (mbrgaReport, error) {
 	if err != nil {
 		return mbrgaReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mbrgaReport{}, fmt.Errorf("meshbridgearch: export glb: %w", err)
 	}

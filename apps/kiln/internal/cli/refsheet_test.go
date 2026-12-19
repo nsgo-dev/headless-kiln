@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"image"
 	"image/color"
 	"math"
@@ -9,8 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // writeSheet writes a 480x200 turnaround sheet of three discs of radius 60 px centred at x 80, 240 and 400, y 100, with a row of label specks under each and a lone speck between the first two, on bg (transparent when bg's alpha is 0), and returns its path.
@@ -96,7 +95,7 @@ func TestReferenceSheet(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ref, ds := scene.ParseReference(out, data)
+			ref, ds := sceneparams.ParseReference(out, data)
 			if ref == nil || len(ds) > 0 || len(ref.Views) != 3 || ref.Views[1].Image != "ball-right.png" {
 				t.Fatalf("reference %s: %v", data, ds)
 			}

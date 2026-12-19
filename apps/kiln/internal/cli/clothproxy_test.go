@@ -10,8 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 type clothproxyDoc struct {
@@ -79,7 +78,7 @@ func TestClothProxyCLI(t *testing.T) {
 	}
 	doc, glb, sideBytes := run("a")
 	t.Logf("proxy %d vertices, edges mean %.4f CV %.3f; bind mean %.5f max %.5f", doc.Vertices, doc.MeanEdge, doc.EdgeCV, doc.MeanBindDist, doc.MaxBindDist)
-	if doc.Name != "skirt"+scene.ClothProxySuffix || !doc.Skinned || doc.Binding != filepath.Join(dir, "a.binding.json") {
+	if doc.Name != "skirt"+sceneclothproxy.ClothProxySuffix || !doc.Skinned || doc.Binding != filepath.Join(dir, "a.binding.json") {
 		t.Errorf("proxy %q skinned %v binding %q", doc.Name, doc.Skinned, doc.Binding)
 	}
 	if doc.Vertices > 300 || doc.Vertices < 200 {
@@ -143,9 +142,9 @@ func TestClothProxyCLI(t *testing.T) {
 	}
 
 	// The waist is pinned, the hem free up to the cap, and COLOR_0 carries the same masks.
-	maxd, _, err := scene.ReadVertexAttributeGLB(glb, scene.ClothMaxDistAttribute)
+	maxd, _, err := sceneclothproxy.ReadVertexAttributeGLB(glb, sceneclothproxy.ClothMaxDistAttribute)
 	if err != nil || len(maxd) != 1 || len(maxd[0]) != doc.Vertices {
-		t.Fatalf("%s: %d primitives, err %v", scene.ClothMaxDistAttribute, len(maxd), err)
+		t.Fatalf("%s: %d primitives, err %v", sceneclothproxy.ClothMaxDistAttribute, len(maxd), err)
 	}
 	waist, hem := 0, 0
 	for v, p := range ppos {
@@ -167,8 +166,8 @@ func TestClothProxyCLI(t *testing.T) {
 	if waist < 8 || hem < 8 {
 		t.Errorf("%d proxy vertices on the waistband and %d on the hem, want the outline kept", waist, hem)
 	}
-	if back, w, err := scene.ReadVertexAttributeGLB(glb, scene.ClothBackstopAttribute); err != nil || len(back) != 1 || w != 2 {
-		t.Errorf("%s: %d primitives of width %d, err %v", scene.ClothBackstopAttribute, len(back), w, err)
+	if back, w, err := sceneclothproxy.ReadVertexAttributeGLB(glb, sceneclothproxy.ClothBackstopAttribute); err != nil || len(back) != 1 || w != 2 {
+		t.Errorf("%s: %d primitives of width %d, err %v", sceneclothproxy.ClothBackstopAttribute, len(back), w, err)
 	}
 
 	// Reconstruct the skirt from the sidecar on a proxy moved rigidly, then bent by a smooth wave.

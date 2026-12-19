@@ -9,7 +9,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 const (
@@ -155,7 +156,7 @@ func GenerateMorphTargets(b *scenemodel.Built, opts MorphGenOptions) (MorphGenRe
 	if err != nil {
 		return rep, err
 	}
-	box, ok := scene.RestWorldBounds(b)
+	box, ok := scenemesh.RestWorldBounds(b)
 	if !ok {
 		return rep, fmt.Errorf("the model has no visible vertices")
 	}
@@ -165,15 +166,15 @@ func GenerateMorphTargets(b *scenemodel.Built, opts MorphGenOptions) (MorphGenRe
 		seed = 1
 	}
 
-	shapes := make([]scene.ShapeDelta, len(names))
+	shapes := make([]sceneface.ShapeDelta, len(names))
 	for i, name := range names {
-		shapes[i] = scene.ShapeDelta{
+		shapes[i] = sceneface.ShapeDelta{
 			Name:  name,
 			Delta: buildMorphDeltaFunc(name, box, opts.Strength, seed),
 		}
 	}
 
-	if _, err := scene.AddShapeDeltas(b, shapes, true); err != nil {
+	if _, err := sceneface.AddShapeDeltas(b, shapes, true); err != nil {
 		return rep, err
 	}
 
@@ -254,7 +255,7 @@ func AuditMorphTargets(b *scenemodel.Built) MorphAuditReport {
 	}
 
 	var diag float64
-	if box, ok := scene.RestWorldBounds(b); ok {
+	if box, ok := scenemesh.RestWorldBounds(b); ok {
 		rep.MeshBoundsMin = [3]float64{Round6(float64(box.Min.X)), Round6(float64(box.Min.Y)), Round6(float64(box.Min.Z))}
 		rep.MeshBoundsMax = [3]float64{Round6(float64(box.Max.X)), Round6(float64(box.Max.Y)), Round6(float64(box.Max.Z))}
 		diag = float64(box.Size().Len())

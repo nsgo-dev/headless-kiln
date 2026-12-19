@@ -9,7 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func mpyrBoolPtr(v bool) *bool { return &v }
@@ -75,7 +79,7 @@ func TestMeshPyramidAllStylesBuildGroundAndRoundTrip(t *testing.T) {
 				}
 			}
 
-			glb, _, err := scene.ExportGLB(built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				t.Fatalf("ExportGLB(%s): %v", style, err)
 			}
@@ -169,15 +173,15 @@ func TestMeshPyramidRuinedDeterminism(t *testing.T) {
 		t.Fatalf("build 3: %v", err)
 	}
 
-	g1, _, err := scene.ExportGLB(b1, nil)
+	g1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("export 1: %v", err)
 	}
-	g2, _, err := scene.ExportGLB(b2, nil)
+	g2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("export 2: %v", err)
 	}
-	g3, _, err := scene.ExportGLB(b3, nil)
+	g3, _, err := sceneexportglb.ExportGLB(b3, nil)
 	if err != nil {
 		t.Fatalf("export 3: %v", err)
 	}

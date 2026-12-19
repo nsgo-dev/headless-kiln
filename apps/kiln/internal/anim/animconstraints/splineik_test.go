@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // siTestGLB builds Root > B0 > B1 > B2 > End, a skinned tail of bones 0.5, 1 and 1.5 m long along +Y, and the hooks H0, H1, H2 beside it, with the clip "wave": B1 bends about z by 10 then 30 degrees and H1 moves from (0, 1.5, 0) to (1, 1.5, 0) over 1 s.
@@ -73,10 +73,10 @@ func siTestGLB(t *testing.T) []byte {
 
 var siJoints = []int{1, 2, 3, 4}
 
-func siTestCurve(spline string, pts ...animrootmotion.V3) scene.CurveMeshSpec {
-	c := scene.CurveMeshSpec{Spline: spline}
+func siTestCurve(spline string, pts ...animrootmotion.V3) scenescatter.CurveMeshSpec {
+	c := scenescatter.CurveMeshSpec{Spline: spline}
 	for _, p := range pts {
-		c.Points = append(c.Points, scene.CurveControlPoint{Pos: p})
+		c.Points = append(c.Points, scenescatter.CurveControlPoint{Pos: p})
 	}
 	return c
 }
@@ -110,12 +110,12 @@ func siPolylineDist(p animrootmotion.V3, pts []animrootmotion.V3) float64 {
 	return best
 }
 
-func siSampled(t *testing.T, c scene.CurveMeshSpec) []animrootmotion.V3 {
+func siSampled(t *testing.T, c scenescatter.CurveMeshSpec) []animrootmotion.V3 {
 	t.Helper()
 	if c.Segments == 0 {
 		c.Segments = animrootmotion.SplineIKSegments
 	}
-	samples, err := scene.SampleCurve(c)
+	samples, err := scenescatter.SampleCurve(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func siNear(a, b animrootmotion.V3, tol float64) bool {
 
 func TestSplineIKStraightCurveIsRest(t *testing.T) {
 	// The clip bends B1, but a straight curve along the chain puts every bone back at rest.
-	for _, spline := range []string{scene.CurveSplinePolyline, scene.CurveSplineCatmullRom} {
+	for _, spline := range []string{scenescatter.CurveSplinePolyline, scenescatter.CurveSplineCatmullRom} {
 		out, rep := siRun(t, animrootmotion.SplineIKOptions{Curve: siTestCurve(spline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 3, 0})})
 		if !slices.Equal(rep.Bones, []string{"B0", "B1", "B2"}) || rep.FramesSolved != rep.Frames || rep.PastEnd != 0 || math.Abs(rep.ChainScale[0]-1) > 1e-6 || math.Abs(rep.ChainLength-3) > 1e-6 {
 			t.Fatalf("%s: report %+v", spline, rep)
@@ -172,7 +172,7 @@ func TestSplineIKHeadsOnCurveKeepLength(t *testing.T) {
 }
 
 func TestSplineIKFitCurveAndEvenDivisions(t *testing.T) {
-	curve := siTestCurve(scene.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 3, 0}, animrootmotion.V3{3, 3, 0})
+	curve := siTestCurve(scenescatter.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 3, 0}, animrootmotion.V3{3, 3, 0})
 	for _, even := range []bool{false, true} {
 		out, rep := siRun(t, animrootmotion.SplineIKOptions{Curve: curve, Even: even})
 		p := ikcPoseAt(t, out, "wave", 0.5)
@@ -200,7 +200,7 @@ func TestSplineIKFitCurveAndEvenDivisions(t *testing.T) {
 }
 
 func TestSplineIKPastEndRunsStraight(t *testing.T) {
-	out, rep := siRun(t, animrootmotion.SplineIKOptions{Curve: siTestCurve(scene.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{1, 0, 0}), Fit: animrootmotion.SplineIKFitChain, YScale: animrootmotion.SplineIKYScaleNone})
+	out, rep := siRun(t, animrootmotion.SplineIKOptions{Curve: siTestCurve(scenescatter.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{1, 0, 0}), Fit: animrootmotion.SplineIKFitChain, YScale: animrootmotion.SplineIKYScaleNone})
 	p := ikcPoseAt(t, out, "wave", 0)
 	if rep.PastEnd != rep.Frames || !siNear(ikcWorld(p, 4), animrootmotion.V3{3, 0, 0}, 1e-4) || !siNear(ikcWorld(p, 3), animrootmotion.V3{1.5, 0, 0}, 1e-4) {
 		t.Fatalf("past end %d of %d, joints %v %v", rep.PastEnd, rep.Frames, ikcWorld(p, 3), ikcWorld(p, 4))
@@ -208,7 +208,7 @@ func TestSplineIKPastEndRunsStraight(t *testing.T) {
 }
 
 func TestSplineIKTiltTwists(t *testing.T) {
-	curve := siTestCurve(scene.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 3, 0})
+	curve := siTestCurve(scenescatter.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 3, 0})
 	for i := range curve.Points {
 		curve.Points[i].TiltDeg = 90
 	}
@@ -236,7 +236,7 @@ func matRot(m [16]float64) animcore.Quat64 {
 
 func TestSplineIKScaleModes(t *testing.T) {
 	// The chain is 3 m and the curve 6 m, so fitting it stretches every bone's Y by 2.
-	curve := siTestCurve(scene.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 6, 0})
+	curve := siTestCurve(scenescatter.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{0, 6, 0})
 	for _, tc := range []struct {
 		y, xz  string
 		radius bool
@@ -268,7 +268,7 @@ func TestSplineIKScaleModes(t *testing.T) {
 }
 
 func TestSplineIKHooksMoveTheCurve(t *testing.T) {
-	o := animrootmotion.SplineIKOptions{Curve: scene.CurveMeshSpec{Spline: scene.CurveSplinePolyline}, Hooks: []string{"H0", "H1", "H2"}, Fit: animrootmotion.SplineIKFitChain, YScale: animrootmotion.SplineIKYScaleNone}
+	o := animrootmotion.SplineIKOptions{Curve: scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplinePolyline}, Hooks: []string{"H0", "H1", "H2"}, Fit: animrootmotion.SplineIKFitChain, YScale: animrootmotion.SplineIKYScaleNone}
 	out, rep := siRun(t, o)
 	if rep.CurveLength[0] >= rep.CurveLength[1] {
 		t.Fatalf("curve length %v should grow as H1 moves", rep.CurveLength)
@@ -285,7 +285,7 @@ func TestSplineIKHooksMoveTheCurve(t *testing.T) {
 }
 
 func TestSplineIKInfluence(t *testing.T) {
-	curve := siTestCurve(scene.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{2, 2, 0})
+	curve := siTestCurve(scenescatter.CurveSplinePolyline, animrootmotion.V3{0, 0, 0}, animrootmotion.V3{2, 2, 0})
 	none, _ := siRun(t, animrootmotion.SplineIKOptions{Curve: curve, Influence: animrootmotion.IKInfluence{Value: new(float64)}})
 	p := ikcPoseAt(t, none, "wave", 1)
 	if animcore.QuatAngleDeg64(p.R[2], animcore.Quat64{X: 0, Y: 0, Z: math.Sin(math.Pi / 12), W: math.Cos(math.Pi / 12)}) > 1e-3 || animcore.QuatAngleDeg64(p.R[1], animcore.Quat64{W: 1}) > 1e-3 {

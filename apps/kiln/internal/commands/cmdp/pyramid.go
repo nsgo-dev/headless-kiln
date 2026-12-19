@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepyramid"
 )
 
 // pyramidCommand generates procedural Ancient Egyptian pyramids, granite obelisks, royal
@@ -25,23 +27,23 @@ var PyramidCommand = &clikit.Command{
 
 type pyrmResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func pyrmDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,16 +59,16 @@ func pyrmDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&pyramidType, "type", scene.DefaultPyramidType,
-		fmt.Sprintf("pyramid `preset`: %s", strings.Join(scene.PyramidTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultPyramidStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scene.PyramidStyles(), ", ")))
+	fs.StringVar(&pyramidType, "type", scenepyramid.DefaultPyramidType,
+		fmt.Sprintf("pyramid `preset`: %s", strings.Join(scenepyramid.PyramidTypes(), ", ")))
+	fs.StringVar(&style, "style", scenepyramid.DefaultPyramidStyle,
+		fmt.Sprintf("visual `style`: %s", strings.Join(scenepyramid.PyramidStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with desert sun or tomb chamber lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultPyramidSeed,
+	fs.Int64Var(&seed, "seed", scenepyramid.DefaultPyramidSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -107,7 +109,7 @@ func pyrmDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.PyramidOptions{
+		opts := scenepyramid.PyramidOptions{
 			Type:   pyramidType,
 			Style:  style,
 			Width:  width,
@@ -116,11 +118,11 @@ func pyrmDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, stats, err := scene.BuildPyramid(opts)
+		built, stats, err := scenepyramid.BuildPyramid(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -139,7 +141,7 @@ func pyrmDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildPyramidSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenepyramid.BuildPyramidSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

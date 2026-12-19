@@ -12,25 +12,29 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbximport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 // modelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply or .map converted to a .glb served beside it (scene.FBXModelFS, scene.VoxModelFS, scene.PLYModelFS, scene.MapModelFS), any other model as it is.
 func modelDirFS(absModel string) (fs.FS, string, error) {
 	dir, base := os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel)
 	if isMap(absModel) {
-		fsys, name, _, err := scene.MapModelFS(dir, base)
+		fsys, name, _, err := scenepagoda.MapModelFS(dir, base)
 		return fsys, name, err
 	}
 	if isVox(absModel) {
-		fsys, name, _, err := scene.VoxModelFS(dir, base)
+		fsys, name, _, err := sceneboids.VoxModelFS(dir, base)
 		return fsys, name, err
 	}
 	if isPLY(absModel) {
-		fsys, name, _, err := scene.PLYModelFS(dir, base)
+		fsys, name, _, err := scenelighting.PLYModelFS(dir, base)
 		return fsys, name, err
 	}
-	fsys, name, _, err := scene.FBXModelFS(dir, base)
+	fsys, name, _, err := scenefbximport.FBXModelFS(dir, base)
 	return fsys, name, err
 }
 
@@ -38,37 +42,37 @@ func modelDirFS(absModel string) (fs.FS, string, error) {
 func isVox(path string) bool { return strings.EqualFold(filepath.Ext(path), ".vox") }
 
 // convertVoxFile converts the .vox at path to GLB bytes.
-func convertVoxFile(path string, opts scene.VoxOptions) ([]byte, scene.VoxReport, error) {
+func convertVoxFile(path string, opts sceneboids.VoxOptions) ([]byte, sceneboids.VoxReport, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, scene.VoxReport{}, err
+		return nil, sceneboids.VoxReport{}, err
 	}
-	return scene.ConvertVox(data, opts)
+	return sceneboids.ConvertVox(data, opts)
 }
 
 // isPLY reports whether path names a Stanford .ply file.
 func isPLY(path string) bool { return strings.EqualFold(filepath.Ext(path), ".ply") }
 
 // convertPLYFile converts the .ply mesh at path to GLB bytes.
-func convertPLYFile(path string) ([]byte, scene.PLYReport, error) {
+func convertPLYFile(path string) ([]byte, scenelighting.PLYReport, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, scene.PLYReport{}, err
+		return nil, scenelighting.PLYReport{}, err
 	}
-	return scene.ConvertPLY(data)
+	return scenelighting.ConvertPLY(data)
 }
 
 // isMap reports whether path names a Quake .map file.
 func isMap(path string) bool { return strings.EqualFold(filepath.Ext(path), ".map") }
 
 // convertMapFile converts the .map at path to GLB bytes, its textures read from textures/ beside it, and adds an empty node for each point entity that is not a light, named as its scene object, placed and turned as MapReport.Points has it.
-func convertMapFile(path string, opts scene.MapOptions) ([]byte, scene.MapReport, error) {
+func convertMapFile(path string, opts scenepagoda.MapOptions) ([]byte, scenepagoda.MapReport, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, scene.MapReport{}, err
+		return nil, scenepagoda.MapReport{}, err
 	}
 	opts.Textures = os.DirFS(filepath.Dir(path))
-	glb, rep, err := scene.ConvertMap(data, opts)
+	glb, rep, err := scenepagoda.ConvertMap(data, opts)
 	if err != nil {
 		return nil, rep, err
 	}
@@ -92,12 +96,12 @@ func convertMapFile(path string, opts scene.MapOptions) ([]byte, scene.MapReport
 func isFBX(path string) bool { return strings.EqualFold(filepath.Ext(path), ".fbx") }
 
 // convertFBXFile converts the .fbx at path to GLB bytes, reading the textures it names from beside it.
-func convertFBXFile(path string) ([]byte, scene.FBXReport, error) {
+func convertFBXFile(path string) ([]byte, scenefbx.FBXReport, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, scene.FBXReport{}, err
+		return nil, scenefbx.FBXReport{}, err
 	}
-	glb, rep, err := scene.ConvertFBX(data, os.DirFS(filepath.Dir(path)), ".")
+	glb, rep, err := scenefbximport.ConvertFBX(data, os.DirFS(filepath.Dir(path)), ".")
 	if err != nil {
 		return nil, rep, err
 	}
@@ -108,13 +112,13 @@ func convertFBXFile(path string) ([]byte, scene.FBXReport, error) {
 func loadGLTFDocument(path string) (*gltf.Document, error) {
 	switch {
 	case isMap(path):
-		glb, _, err := convertMapFile(path, scene.MapOptions{})
+		glb, _, err := convertMapFile(path, scenepagoda.MapOptions{})
 		if err != nil {
 			return nil, err
 		}
 		return gltf.Load(glb, nil)
 	case isVox(path):
-		glb, _, err := convertVoxFile(path, scene.VoxOptions{})
+		glb, _, err := convertVoxFile(path, sceneboids.VoxOptions{})
 		if err != nil {
 			return nil, err
 		}

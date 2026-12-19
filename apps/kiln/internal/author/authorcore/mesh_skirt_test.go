@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mskrBuildQuadScene(y0, y1, y2, y3 float32) *scenemodel.Built {
@@ -307,7 +307,7 @@ func TestMeshSkirtGLBRoundTripAndDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "out1.glb")
 	out2 := filepath.Join(dir, "out2.glb")
 
-	glb, _, err := scene.ExportGLB(mskrBuildQuadScene(0, 0.2, 0.4, 0.1), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mskrBuildQuadScene(0, 0.2, 0.4, 0.1), nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

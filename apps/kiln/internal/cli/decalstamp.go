@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var decalstampCommand = &command{
@@ -292,7 +292,7 @@ func defineDecalStamp(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if outGLB != "" {
 			authormeshcolorbake.EmbedStampedTextures(inScene.Built, res)
-			glbBytes, _, err := scene.ExportGLB(inScene.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(inScene.Built, nil)
 			if err != nil {
 				return err
 			}

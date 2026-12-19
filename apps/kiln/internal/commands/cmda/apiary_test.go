@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 )
 
 func TestApiaryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestApiaryCLISingleJSONAndScene(t *testing.T) {
 
 func TestApiaryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ApiaryStyles()
-	for i, preset := range scene.ApiaryTypes() {
+	styles := scenewrinkle.ApiaryStyles()
+	for i, preset := range scenewrinkle.ApiaryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

@@ -13,7 +13,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -141,7 +145,7 @@ func WeldMeshBuilt(b *scenemodel.Built, opts WeldOptions) (WeldReport, error) {
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			morphs := d.MorphTargets(pi)
-			att := &scene.VertexFetchAttachments{
+			att := &scenemesh.VertexFetchAttachments{
 				VertexColors: p.VertexColors,
 				Skin:         p.Skin,
 				MorphTargets: morphs,
@@ -167,7 +171,7 @@ func WeldMeshBuilt(b *scenemodel.Built, opts WeldOptions) (WeldReport, error) {
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				lodAtt := &scene.VertexFetchAttachments{
+				lodAtt := &scenemesh.VertexFetchAttachments{
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
@@ -207,7 +211,7 @@ func WeldMeshGLB(inPath, outPath string, opts WeldOptions) (WeldReport, error) {
 	if err != nil {
 		return WeldReport{}, fmt.Errorf("weld: resolve %s: %w", inPath, err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return WeldReport{}, fmt.Errorf("weld: load %s: %w", inPath, err)
 	}
@@ -227,12 +231,12 @@ func WeldMeshGLB(inPath, outPath string, opts WeldOptions) (WeldReport, error) {
 	rep.Input = inPath
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
 
-	outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return WeldReport{}, fmt.Errorf("weld: export %s: %w", outPath, err)
 	}
@@ -246,7 +250,7 @@ func WeldMeshGLB(inPath, outPath string, opts WeldOptions) (WeldReport, error) {
 	return rep, nil
 }
 
-func mwldWeldPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts WeldOptions) (vBefore, vAfter, tBefore, tAfter, degen int) {
+func mwldWeldPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts WeldOptions) (vBefore, vAfter, tBefore, tAfter, degen int) {
 	n := len(m.Positions)
 	if n == 0 {
 		m.Indices = nil

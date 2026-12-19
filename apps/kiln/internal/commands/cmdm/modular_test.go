@@ -3,12 +3,11 @@ package cmdm
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestModularGenerateAndValidateCLI(t *testing.T) {
@@ -40,7 +39,7 @@ func TestModularGenerateAndValidateCLI(t *testing.T) {
 	}
 
 	// Verify all 8 GLBs and kit.json exist on disk.
-	for _, name := range scene.ModularKitPieces() {
+	for _, name := range scenevertex.ModularKitPieces() {
 		p := filepath.Join(outDir, name+".glb")
 		st, err := os.Stat(p)
 		if err != nil || st.Size() == 0 {
@@ -51,7 +50,7 @@ func TestModularGenerateAndValidateCLI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read kit.json: %v", err)
 	}
-	var manifest scene.ModularKitManifest
+	var manifest scenevertex.ModularKitManifest
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		t.Fatalf("unmarshal kit.json: %v", err)
 	}

@@ -13,7 +13,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/vectorfield"
 )
 
@@ -30,14 +32,14 @@ var vectorfieldFormats = []string{"fga", "vf", "slices-png", "raw-half", "raw-fl
 type vfMeta struct {
 	Version int `json:"version"`
 	// Resolution, Bounds and CellSize are in Kiln's frame: glTF's right-handed Y up, metres.
-	Resolution   [3]int     `json:"resolution"`
-	Bounds       scene.Box  `json:"bounds"`
-	CellSize     [3]float64 `json:"cellSize"`
-	Sampling     string     `json:"sampling"`
-	MaxMagnitude float64    `json:"maxMagnitude"`
-	Units        string     `json:"units"`
-	Axes         string     `json:"axes"`
-	Outputs      []vfOutput `json:"outputs"`
+	Resolution   [3]int         `json:"resolution"`
+	Bounds       scenecore4.Box `json:"bounds"`
+	CellSize     [3]float64     `json:"cellSize"`
+	Sampling     string         `json:"sampling"`
+	MaxMagnitude float64        `json:"maxMagnitude"`
+	Units        string         `json:"units"`
+	Axes         string         `json:"axes"`
+	Outputs      []vfOutput     `json:"outputs"`
 }
 
 // vfOutput is one file of the field in its own frame; its resolution, bounds and maxMagnitude are in that frame's units.
@@ -46,7 +48,7 @@ type vfOutput struct {
 	File         string            `json:"file"`
 	Frame        vectorfield.Frame `json:"frame"`
 	Resolution   [3]int            `json:"resolution"`
-	Bounds       scene.Box         `json:"bounds"`
+	Bounds       scenecore4.Box    `json:"bounds"`
 	MaxMagnitude float64           `json:"maxMagnitude"`
 	AxisOrder    []string          `json:"axisOrder"`
 	Encoding     *sdfEncoding      `json:"encoding,omitempty"`
@@ -56,14 +58,14 @@ type vfOutput struct {
 
 type vectorfieldResult struct {
 	result
-	Dir          string    `json:"dir,omitempty"`
-	Meta         string    `json:"meta,omitempty"`
-	Files        []string  `json:"files,omitempty"`
-	Preview      string    `json:"preview,omitempty"`
-	Resolution   [3]int    `json:"resolution"`
-	Bounds       scene.Box `json:"bounds"`
-	MaxMagnitude float64   `json:"maxMagnitude"`
-	Triangles    int       `json:"triangles,omitempty"`
+	Dir          string         `json:"dir,omitempty"`
+	Meta         string         `json:"meta,omitempty"`
+	Files        []string       `json:"files,omitempty"`
+	Preview      string         `json:"preview,omitempty"`
+	Resolution   [3]int         `json:"resolution"`
+	Bounds       scenecore4.Box `json:"bounds"`
+	MaxMagnitude float64        `json:"maxMagnitude"`
+	Triangles    int            `json:"triangles,omitempty"`
 }
 
 func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -189,7 +191,7 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || src == nil || src.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			sdf, err := scene.NewMeshSDF(src.Built)
+			sdf, err := sceneperf.NewMeshSDF(src.Built)
 			if err != nil {
 				return err
 			}
@@ -243,7 +245,7 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		meta := vfMeta{
-			Version: 1, Resolution: dims, Bounds: scene.Box{Min: scene.Vec(lo), Max: scene.Vec(hi)},
+			Version: 1, Resolution: dims, Bounds: scenecore4.Box{Min: scenecore2.Vec(lo), Max: scenecore2.Vec(hi)},
 			Sampling: "cell centres: cell (i, j, k) is at min + (i+0.5, j+0.5, k+0.5) * cellSize", MaxMagnitude: sig6(maxMag),
 			Units: "positions in metres, velocities in m/s", Axes: vectorfield.GLTF.Axes,
 		}
@@ -306,7 +308,7 @@ func encodeVectorfield(g *vectorfield.Grid, format string, maxMag float64) (vfOu
 	eg := g.In(frame)
 	o := vfOutput{
 		Format: format, Frame: frame, Resolution: eg.Dims,
-		Bounds:       scene.Box{Min: sig6v(eg.Min), Max: sig6v(eg.Max)},
+		Bounds:       scenecore4.Box{Min: sig6v(eg.Min), Max: sig6v(eg.Max)},
 		MaxMagnitude: sig6(maxMag * frame.PerMetre),
 		AxisOrder:    []string{"x", "y", "z"},
 	}
@@ -331,7 +333,7 @@ func encodeVectorfield(g *vectorfield.Grid, format string, maxMag float64) (vfOu
 		data = vectorfield.EncodeRaw(eg, format == "raw-half")
 	case "slices-png":
 		o.File = "field.png"
-		columns, rows := scene.SDFAtlasGrid(eg.Dims[2])
+		columns, rows := sceneperf.SDFAtlasGrid(eg.Dims[2])
 		scale, offset := vectorfield.SliceScale(maxMag)
 		o.Encoding = &sdfEncoding{Type: "uint16", Scale: sig6(scale), Offset: sig6(offset), UnormScale: sig6(scale * 65535)}
 		o.Atlas = &sdfAtlas{Columns: columns, Rows: rows, TileWidth: eg.Dims[0], TileHeight: eg.Dims[1]}
@@ -386,4 +388,6 @@ func vfNumbers(s string, n int) ([]float64, error) {
 	return v, nil
 }
 
-func sig6v(v vectorfield.Vec) scene.Vec { return scene.Vec{sig6(v[0]), sig6(v[1]), sig6(v[2])} }
+func sig6v(v vectorfield.Vec) scenecore2.Vec {
+	return scenecore2.Vec{sig6(v[0]), sig6(v[1]), sig6(v[2])}
+}

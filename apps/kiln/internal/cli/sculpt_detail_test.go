@@ -9,7 +9,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 )
 
 // budgetSculpt is a two-bone arm with a nail in its own material, sampled at resolution 256 (3 mm voxels) and decimated to 4000 triangles by its triangles key.
@@ -161,11 +162,11 @@ primitives:
 	}
 	var sr sculptResult
 	decodeOne(t, st, &sr)
-	doc, ds := scene.ParseSculpt(in, []byte(src))
+	doc, ds := sceneparams.ParseSculpt(in, []byte(src))
 	if len(ds) > 0 {
 		t.Fatal(ds)
 	}
-	f, err := scene.CompileSculpt(doc, 0)
+	f, err := sceneclothedit2.CompileSculpt(doc, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

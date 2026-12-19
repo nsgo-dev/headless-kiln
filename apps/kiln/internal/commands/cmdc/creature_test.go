@@ -3,12 +3,11 @@ package cmdc
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestCreatureCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestCreatureCLIDeterminismAndJSON(t *testing.T) {
 
 func TestCreatureCLIAllTypesAndPalettes(t *testing.T) {
 	dir := t.TempDir()
-	palettes := scene.CreaturePalettes()
+	palettes := sceneprop.CreaturePalettes()
 
-	for i, ct := range scene.CreatureTypes() {
+	for i, ct := range sceneprop.CreatureTypes() {
 		pal := palettes[i%len(palettes)]
 		outPath := filepath.Join(dir, ct+".glb")
 		var out, errBuf bytes.Buffer

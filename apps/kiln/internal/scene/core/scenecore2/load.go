@@ -1,0 +1,25 @@
+// Package scene loads a kiln scene file, an NSGo Game scene (sceneformat v4), and reports everything wrong with it as diagnostics: schema, parse, kiln's document lints and the build, which goes on past objects that fail so one run reports them all.
+package scenecore2
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+)
+
+// ErrNotBuilt is returned by Load when the scene could not be built at all; the diagnostics say why.
+var ErrNotBuilt = errors.New("scene: nothing could be built")
+
+// LoadOptions configures Load.
+type LoadOptions struct {
+	// AssetRoot and ProjectPath identify an explicit project directory and its slash-separated scene path for sidecar discovery.
+	AssetRoot, ProjectPath string
+	// Camera, when set, names the camera to look through: a camera object of the scene, or a camera on a glTF node of a model by the ID NSGo Game gives it ("<object>/<name>" or "<object>/#<index>", see CameraIDs). It becomes the only current camera.
+	Camera string
+	// FS, when non-nil, replaces os.DirFS(filepath.Dir(path)) as the asset filesystem for resolving materials, models, lightmaps and instanced scenes.
+	FS fs.FS
+	// SkipAutoLightmaps disables probing for a <scene>.lightmaps.yaml sidecar (used for synthetic wrapper scenes around standalone models).
+	SkipAutoLightmaps bool
+	// Context, when non-nil, cancels scene loading before/between build attempts.
+	Context context.Context
+}

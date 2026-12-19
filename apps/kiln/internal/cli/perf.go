@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"math"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 var perfCommand = &command{
@@ -22,8 +21,8 @@ var perfCommand = &command{
 type perfResult struct {
 	result
 	File string `json:"file,omitempty"`
-	*scene.PerfReport
-	Streaming *scene.StreamBudgetReport `json:"streaming,omitempty"`
+	*sceneperf.PerfReport
+	Streaming *sceneperf.StreamBudgetReport `json:"streaming,omitempty"`
 }
 
 func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -39,7 +38,7 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 		stream    perfStreamFlags
 	)
-	fs.StringVar(&targetStr, "target", string(scene.PerfTargetDesktop), "target platform budget `preset`: mobile, web, vr, console or desktop")
+	fs.StringVar(&targetStr, "target", string(sceneperf.PerfTargetDesktop), "target platform budget `preset`: mobile, web, vr, console or desktop")
 	fs.IntVar(&maxTris, "max-tris", 0, "override maximum instanced triangle `count` (0 uses preset)")
 	fs.IntVar(&maxDraws, "max-draws", 0, "override maximum draw call `count` (0 uses preset)")
 	fs.Float64Var(&maxVRAMMB, "max-vram-mb", 0, "override maximum VRAM budget in `MB` (0 uses preset)")
@@ -54,7 +53,7 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("perf takes one .scene.yaml, .glb or chunks.json file, got %d arguments", len(args))
 		}
-		target, err := scene.ParsePerfTarget(targetStr)
+		target, err := sceneperf.ParsePerfTarget(targetStr)
 		if err != nil {
 			return usagef("-target: %v", err)
 		}
@@ -95,7 +94,7 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-top must be >= 1, got %d", topN)
 		}
 
-		rep, err := scene.ProfilePerf(args[0], scene.PerfOptions{
+		rep, err := sceneperf.ProfilePerf(args[0], sceneperf.PerfOptions{
 			Target:       target,
 			MaxTriangles: maxTris,
 			MaxDrawCalls: maxDraws,
@@ -125,7 +124,7 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strict && !rep.Passed {
 			var failed []string
 			for _, c := range rep.Checks {
-				if c.Status == scene.PerfStatusFail {
+				if c.Status == sceneperf.PerfStatusFail {
 					failed = append(failed, c.Message)
 				}
 			}
@@ -139,7 +138,7 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func printPerfReport(a *app, rep scene.PerfReport, out string) {
+func printPerfReport(a *app, rep sceneperf.PerfReport, out string) {
 	fmt.Fprintf(a.stdout, "perf (%s, %s): %s\n", rep.Target, rep.InputKind, strings.ToUpper(string(rep.Status)))
 	fmt.Fprintf(a.stdout, "  geometry:  %d tris (%d unique), %d verts, %d draw calls (%d instanced)\n",
 		rep.Geometry.TotalTriangles, rep.Geometry.UniqueTriangles, rep.Geometry.TotalVertices,

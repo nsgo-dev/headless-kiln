@@ -14,8 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 func runShape(t *testing.T, args ...string) shapeResult {
@@ -47,7 +48,7 @@ func clipWeights(t *testing.T, path, clip string) [][]float32 {
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load %s: %v", path, err)
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		if mc.Animation.Name != clip {
 			continue
@@ -285,7 +286,7 @@ func writeBendRig(t *testing.T, path string) {
 		{Node: forearm, Path: scenemodel.GLBPathRotation, Rotations: []math3d.Quat{math3d.QuatIdentity(), q90}},
 		{Node: meshNode, Path: scenemodel.GLBPathWeights, Weights: [][]float32{{0}, {1}}},
 	}}
-	data, _, err := scene.ExportGLB(b, []scenemodel.GLBAnimation{bend})
+	data, _, err := sceneexportglb.ExportGLB(b, []scenemodel.GLBAnimation{bend})
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -302,7 +303,7 @@ func skinnedWorld(t *testing.T, path, clip string, tSec float64, weights map[str
 		t.Fatalf("load %s: %v", path, err)
 	}
 	if clip != "" {
-		if _, err := scene.PoseGLTFClip(sc.Built, clip, tSec); err != nil {
+		if _, err := scenecore5.PoseGLTFClip(sc.Built, clip, tSec); err != nil {
 			t.Fatal(err)
 		}
 	}

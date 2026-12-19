@@ -9,8 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 func makeCLIShuffledGridMesh(cols, rows int) render3d.Mesh {
@@ -103,7 +102,7 @@ func TestOptimizeCLIGridAndJSON(t *testing.T) {
 		t.Fatalf("reload optimized GLB: %v", err)
 	}
 	gotMesh := reloaded.Built.Drawables[0].Parts[0].Mesh
-	gotStats := scene.MeasureVertexCache(gotMesh, 16)
+	gotStats := scenemesh.MeasureVertexCache(gotMesh, 16)
 	if gotStats.ACMR != doc.After.ACMR {
 		t.Fatalf("reloaded GLB ACMR = %.4f, want %.4f", gotStats.ACMR, doc.After.ACMR)
 	}
@@ -238,14 +237,14 @@ func TestOptimizeCLIOverdraw(t *testing.T) {
 		t.Fatalf("reload optimized GLB: %v", err)
 	}
 	mesh := reloaded.Built.Drawables[0].Parts[0].Mesh
-	if got := scene.MeasureOverdraw(mesh); got != od.After {
+	if got := scenemesh.MeasureOverdraw(mesh); got != od.After {
 		t.Fatalf("reloaded overdraw %+v, report %+v", got, od.After)
 	}
 	cached, _, err := loadMeshInput(filepath.Join(dir, "cache.glb"))
 	if err != nil || cached == nil {
 		t.Fatalf("reload cache-only GLB: %v", err)
 	}
-	cacheOverdraw := scene.MeasureOverdraw(cached.Built.Drawables[0].Parts[0].Mesh)
+	cacheOverdraw := scenemesh.MeasureOverdraw(cached.Built.Drawables[0].Parts[0].Mesh)
 	if od.After.Overdraw >= cacheOverdraw.Overdraw-0.05 {
 		t.Fatalf("overdraw %.4f, cache-only order %.4f: want a reduction of at least 0.05", od.After.Overdraw, cacheOverdraw.Overdraw)
 	}

@@ -7,8 +7,10 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // PieceCount is how many cells one tile or piece fills.
@@ -84,7 +86,7 @@ func LevelScene(k *Kit, pls []Placement, scenePath, name string) ([]byte, error)
 	objs := make([]sceneformat.ObjectDoc, 0, len(pls))
 	for _, p := range pls {
 		id := fmt.Sprintf("%s_%d_%d_%d", idPart(p.Piece), p.Cell[0], p.Cell[1], p.Cell[2])
-		parts := []scene.ModularTilePart{{Piece: p.Piece}}
+		parts := []scenevertex.ModularTilePart{{Piece: p.Piece}}
 		if p.Tile {
 			i := k.tileIndex(p.Piece)
 			if i < 0 {

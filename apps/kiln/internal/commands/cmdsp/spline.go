@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // splineCommand extrudes architectural or terrain cross-section profiles along a 3D Catmull-Rom spline.
@@ -23,25 +25,25 @@ var SplineCommand = &clikit.Command{
 
 type splineResult struct {
 	clikit.Result
-	Profile       string     `json:"profile"`
-	ControlPoints int        `json:"controlPoints"`
-	SamplePoints  int        `json:"samplePoints"`
-	ArcLength     float64    `json:"arcLength"`
-	Width         float64    `json:"width"`
-	Height        float64    `json:"height"`
-	BankDeg       float64    `json:"bankDeg"`
-	MaxBankDeg    float64    `json:"maxBankDeg"`
-	Closed        bool       `json:"closed"`
-	Capped        bool       `json:"capped"`
-	UVScale       float64    `json:"uvScale"`
-	File          string     `json:"file"`
-	Bytes         int        `json:"bytes"`
-	Meshes        int        `json:"meshes"`
-	Materials     []string   `json:"materials"`
-	Vertices      int        `json:"vertices"`
-	Triangles     int        `json:"triangles"`
-	Bounds        *scene.Box `json:"bounds,omitempty"`
-	HasTangents   bool       `json:"hasTangents"`
+	Profile       string          `json:"profile"`
+	ControlPoints int             `json:"controlPoints"`
+	SamplePoints  int             `json:"samplePoints"`
+	ArcLength     float64         `json:"arcLength"`
+	Width         float64         `json:"width"`
+	Height        float64         `json:"height"`
+	BankDeg       float64         `json:"bankDeg"`
+	MaxBankDeg    float64         `json:"maxBankDeg"`
+	Closed        bool            `json:"closed"`
+	Capped        bool            `json:"capped"`
+	UVScale       float64         `json:"uvScale"`
+	File          string          `json:"file"`
+	Bytes         int             `json:"bytes"`
+	Meshes        int             `json:"meshes"`
+	Materials     []string        `json:"materials"`
+	Vertices      int             `json:"vertices"`
+	Triangles     int             `json:"triangles"`
+	Bounds        *scenecore4.Box `json:"bounds,omitempty"`
+	HasTangents   bool            `json:"hasTangents"`
 }
 
 func defineSpline(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -60,16 +62,16 @@ func defineSpline(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&profile, "profile", scene.DefaultSplineProfile, fmt.Sprintf("cross-section `profile`: %s", strings.Join(scene.SplineProfiles(), ", ")))
+	fs.StringVar(&profile, "profile", scenespline.DefaultSplineProfile, fmt.Sprintf("cross-section `profile`: %s", strings.Join(scenespline.SplineProfiles(), ", ")))
 	fs.StringVar(&profilePoints, "profile-points", "", "semicolon-separated 2D `x,y` cross-section points for -profile custom")
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D `x,y,z` Catmull-Rom spline control points (required)")
 	fs.BoolVar(&closed, "closed", false, "close the spline into a seamless loop without end caps")
-	fs.IntVar(&subdiv, "subdiv", scene.DefaultSplineSubdiv, "Catmull-Rom samples `N` per control-point span")
+	fs.IntVar(&subdiv, "subdiv", scenespline.DefaultSplineSubdiv, "Catmull-Rom samples `N` per control-point span")
 	fs.Float64Var(&width, "width", 0, "cross-section width in `metres` (0 uses profile default)")
 	fs.Float64Var(&height, "height", 0, "cross-section height in `metres` (0 uses profile default)")
 	fs.Float64Var(&bankDeg, "bank", 0, "maximum curvature-based roll banking in `degrees`")
 	fs.BoolVar(&capEnds, "cap", true, "add flat UV-mapped start and end caps when open")
-	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultSplineUVScale, "world-meter arc-length UV tiling `scale`")
+	fs.Float64Var(&uvScale, "uv-scale", scenespline.DefaultSplineUVScale, "world-meter arc-length UV tiling `scale`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -87,7 +89,7 @@ func defineSpline(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("spline needs -points \"x0,y0,z0;x1,y1,z1;...\"")
 		}
 
-		pts, err := scene.ParseSplinePointsFlag(pointsStr)
+		pts, err := scenespline.ParseSplinePointsFlag(pointsStr)
 		if err != nil {
 			return clikit.Usagef("-points: %v", err)
 		}
@@ -98,19 +100,19 @@ func defineSpline(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		profNorm := strings.ToLower(strings.TrimSpace(profile))
 		var customPts [][2]float64
 		if set["profile-points"] && strings.TrimSpace(profilePoints) != "" {
-			if profNorm != scene.SplineProfileCustom {
+			if profNorm != scenespline.SplineProfileCustom {
 				return clikit.Usagef("-profile-points requires -profile custom")
 			}
-			customPts, err = scene.ParseSplineProfilePointsFlag(profilePoints)
+			customPts, err = scenespline.ParseSplineProfilePointsFlag(profilePoints)
 			if err != nil {
 				return clikit.Usagef("-profile-points: %v", err)
 			}
-		} else if profNorm == scene.SplineProfileCustom {
+		} else if profNorm == scenespline.SplineProfileCustom {
 			return clikit.Usagef("-profile custom needs -profile-points \"x0,y0;x1,y1;...\"")
 		}
 
 		capVal := capEnds
-		spec := scene.SplineExtrudeSpec{
+		spec := scenespline.SplineExtrudeSpec{
 			Profile:       profile,
 			ProfilePoints: customPts,
 			Points:        pts,
@@ -123,12 +125,12 @@ func defineSpline(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			UVScale:       uvScale,
 		}
 
-		builtScene, stats, err := scene.BuildSplineExtrude(spec)
+		builtScene, stats, err := scenespline.BuildSplineExtrude(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

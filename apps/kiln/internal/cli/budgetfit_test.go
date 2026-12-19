@@ -21,7 +21,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const heavyJoints = 70
@@ -108,7 +109,7 @@ func writeHeavyBudgetGLB(t *testing.T, path string) {
 		Channels: []scenemodel.GLBChannel{turn(skin.Joints[10], 0.3), turn(skin.Joints[40], -0.3)},
 		Events:   []anim3d.ClipEvent{{Time: 0.25, Name: "step_l"}, {Time: 0.75, Name: "step_r"}},
 	}}
-	data, _, err := scene.ExportGLB(b, anims)
+	data, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +351,7 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load mobile output: %v %v", err, ds)
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	if len(clips) != 1 || len(clips[0].Animation.Channels) == 0 || len(clips[0].Animation.Events) != 2 {
 		t.Fatalf("mobile output clips = %+v", clips)
 	}
@@ -385,7 +386,7 @@ func writeTexturedCubeGLB(t *testing.T, path string, size int) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

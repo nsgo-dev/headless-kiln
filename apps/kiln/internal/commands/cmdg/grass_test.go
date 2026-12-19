@@ -3,11 +3,10 @@ package cmdg
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestGrassCLISingleAndDeterminismJSON(t *testing.T) {
@@ -119,7 +118,7 @@ func TestGrassCLIKitBatchExport(t *testing.T) {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
-	wantPresets := scene.GrassKitPresets()
+	wantPresets := scenevfx.GrassKitPresets()
 	if len(doc.Clumps) != len(wantPresets) {
 		t.Fatalf("expected %d kit clumps, got %d", len(wantPresets), len(doc.Clumps))
 	}

@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // archCommand generates grid-snapped modular game architecture pieces or a full 10-piece level kit.
@@ -22,15 +24,15 @@ var ArchCommand = &clikit.Command{
 }
 
 type archPieceOutput struct {
-	Piece       string    `json:"piece"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasTangents bool      `json:"hasTangents"`
+	Piece       string         `json:"piece"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type archResult struct {
@@ -46,7 +48,7 @@ type archResult struct {
 	Materials   []string          `json:"materials,omitempty"`
 	Vertices    int               `json:"vertices,omitempty"`
 	Triangles   int               `json:"triangles,omitempty"`
-	Bounds      *scene.Box        `json:"bounds,omitempty"`
+	Bounds      *scenecore4.Box   `json:"bounds,omitempty"`
 	HasTangents bool              `json:"hasTangents,omitempty"`
 	Pieces      []archPieceOutput `json:"pieces,omitempty"`
 }
@@ -73,22 +75,22 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir       string
 		asJSON       bool
 	)
-	fs.StringVar(&piece, "piece", scene.ArchPieceWall, "architectural `piece`: wall, wall-door, wall-window, corner, floor, stairs, pillar, archway, roof-gable, fence, or kit (all 10 pieces)")
-	fs.Float64Var(&grid, "grid", scene.DefaultArchGrid, "modular grid cell width in `metres`")
-	fs.Float64Var(&height, "height", scene.DefaultArchHeight, "story wall and stair height in `metres`")
-	fs.Float64Var(&thickness, "thickness", scene.DefaultArchThickness, "wall and floor slab thickness in `metres`")
+	fs.StringVar(&piece, "piece", sceneprop.ArchPieceWall, "architectural `piece`: wall, wall-door, wall-window, corner, floor, stairs, pillar, archway, roof-gable, fence, or kit (all 10 pieces)")
+	fs.Float64Var(&grid, "grid", sceneprop.DefaultArchGrid, "modular grid cell width in `metres`")
+	fs.Float64Var(&height, "height", sceneprop.DefaultArchHeight, "story wall and stair height in `metres`")
+	fs.Float64Var(&thickness, "thickness", sceneprop.DefaultArchThickness, "wall and floor slab thickness in `metres`")
 	fs.Float64Var(&doorWidth, "door-width", 0, "doorway or archway opening width in `metres` (0 uses default)")
 	fs.Float64Var(&doorHeight, "door-height", 0, "doorway or archway opening height in `metres` (0 uses default)")
 	fs.Float64Var(&windowWidth, "window-width", 0, "window opening width in `metres` (0 uses default)")
 	fs.Float64Var(&windowHeight, "window-height", 0, "window opening height in `metres` (0 uses default)")
 	fs.Float64Var(&sillHeight, "sill-height", 0, "window sill height above floor in `metres` (0 uses default)")
-	fs.IntVar(&steps, "steps", scene.DefaultArchSteps, "stair step count `N` (2-64)")
-	fs.IntVar(&segments, "segments", scene.DefaultArchSegments, "radial segment count `N` for archway curve and pillar shaft (4-64)")
-	fs.Float64Var(&roofPitch, "roof-pitch", scene.DefaultArchRoofPitchDeg, "gable roof pitch angle in `degrees` (5-75)")
+	fs.IntVar(&steps, "steps", sceneprop.DefaultArchSteps, "stair step count `N` (2-64)")
+	fs.IntVar(&segments, "segments", sceneprop.DefaultArchSegments, "radial segment count `N` for archway curve and pillar shaft (4-64)")
+	fs.Float64Var(&roofPitch, "roof-pitch", sceneprop.DefaultArchRoofPitchDeg, "gable roof pitch angle in `degrees` (5-75)")
 	fs.BoolVar(&noTrim, "no-trim", false, "omit baseboard, crown, frame, stringer and fascia trim moldings")
-	fs.StringVar(&wallColor, "wall-color", scene.DefaultArchWallColor, "wall material base sRGB `#rrggbb` color")
-	fs.StringVar(&trimColor, "trim-color", scene.DefaultArchTrimColor, "trim material base sRGB `#rrggbb` color")
-	fs.StringVar(&floorColor, "floor-color", scene.DefaultArchFloorColor, "floor and roof material base sRGB `#rrggbb` color")
+	fs.StringVar(&wallColor, "wall-color", sceneprop.DefaultArchWallColor, "wall material base sRGB `#rrggbb` color")
+	fs.StringVar(&trimColor, "trim-color", sceneprop.DefaultArchTrimColor, "trim material base sRGB `#rrggbb` color")
+	fs.StringVar(&floorColor, "floor-color", sceneprop.DefaultArchFloorColor, "floor and roof material base sRGB `#rrggbb` color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-piece export)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -piece kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -99,10 +101,10 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		pieceNorm := strings.ToLower(strings.TrimSpace(piece))
 		if pieceNorm == "" {
-			pieceNorm = scene.ArchPieceWall
+			pieceNorm = sceneprop.ArchPieceWall
 		}
 
-		baseSpec := scene.ArchSpec{
+		baseSpec := sceneprop.ArchSpec{
 			Grid:         grid,
 			Height:       height,
 			Thickness:    thickness,
@@ -131,7 +133,7 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
-			kitPieces := scene.ArchKitPieces()
+			kitPieces := sceneprop.ArchKitPieces()
 			outputs := make([]archPieceOutput, 0, len(kitPieces))
 			totalBytes := 0
 			totalVerts := 0
@@ -141,11 +143,11 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for _, p := range kitPieces {
 				spec := baseSpec
 				spec.Piece = p
-				builtScene, stats, err := scene.BuildArchPiece(spec)
+				builtScene, stats, err := sceneprop.BuildArchPiece(spec)
 				if err != nil {
 					return clikit.Usagef("%v", err)
 				}
-				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 				if err != nil {
 					return err
 				}
@@ -207,11 +209,11 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		spec := baseSpec
 		spec.Piece = pieceNorm
-		builtScene, stats, err := scene.BuildArchPiece(spec)
+		builtScene, stats, err := sceneprop.BuildArchPiece(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

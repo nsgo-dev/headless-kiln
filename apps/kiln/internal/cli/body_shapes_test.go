@@ -16,7 +16,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenebodyshapes"
 )
 
 func bbVec(p basebody.V3) math3d.Vec3 {
@@ -91,7 +94,7 @@ func writeBaseBodyGLB(t *testing.T, path string) *basebody.Body {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -102,8 +105,8 @@ func writeBaseBodyGLB(t *testing.T, path string) *basebody.Body {
 }
 
 type bodyShapesDoc struct {
-	Shapes     []scene.AddedShape     `json:"shapes"`
-	BodyShapes scene.BodyShapesReport `json:"bodyShapes"`
+	Shapes     []scenecore3.AddedShape          `json:"shapes"`
+	BodyShapes scenebodyshapes.BodyShapesReport `json:"bodyShapes"`
 }
 
 // runBodyShapes runs kiln mesh -add-shapes body on in, writing out, and returns its report.
@@ -152,7 +155,7 @@ func loadBodyPart(t *testing.T, path string) bodyPart {
 func v3(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
 
 // posed returns the part's world positions with morph name at weight w and its bone offsets, scaled by w, added to the joints' rest translations, as an engine plays the slider.
-func (bp bodyPart) posed(t *testing.T, name string, w float64, offsets []scene.BodyBoneOffset) [][3]float64 {
+func (bp bodyPart) posed(t *testing.T, name string, w float64, offsets []scenebodyshapes.BodyBoneOffset) [][3]float64 {
 	t.Helper()
 	saved := map[*scene3d.Node]math3d.Vec3{}
 	for _, o := range offsets {
@@ -284,18 +287,18 @@ func TestMeshAddShapesBody(t *testing.T) {
 	for _, s := range doc.Shapes {
 		names = append(names, s.Name)
 	}
-	if !slices.Equal(names, scene.BodyShapeNames) {
-		t.Fatalf("shapes %v, want %v", names, scene.BodyShapeNames)
+	if !slices.Equal(names, scenebodyshapes.BodyShapeNames) {
+		t.Fatalf("shapes %v, want %v", names, scenebodyshapes.BodyShapeNames)
 	}
 	data, err := os.ReadFile(sidecar)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var side scene.BodyShapesReport
+	var side scenebodyshapes.BodyShapesReport
 	if err := json.Unmarshal(data, &side); err != nil {
 		t.Fatal(err)
 	}
-	if len(side.Sliders) != len(scene.BodyShapeNames) || side.Bones["upper_leg_l"] != "LeftUpperLeg" {
+	if len(side.Sliders) != len(scenebodyshapes.BodyShapeNames) || side.Bones["upper_leg_l"] != "LeftUpperLeg" {
 		t.Fatalf("sidecar %s", data)
 	}
 
@@ -362,7 +365,7 @@ func TestMeshAddShapesBody(t *testing.T) {
 	}
 
 	// leg_length with its bone offsets keeps the feet where they stand and raises the head by what the legs gain.
-	var legs scene.BodySlider
+	var legs scenebodyshapes.BodySlider
 	for _, sl := range doc.BodyShapes.Sliders {
 		if sl.Name == "body_leg_length" {
 			legs = sl
@@ -417,7 +420,7 @@ func writeShellGLB(t *testing.T, path string, body *basebody.Body, tubes []strin
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -431,7 +434,7 @@ type propagateDoc struct {
 		Names   []string `json:"names"`
 		Outfits []struct {
 			File string `json:"file"`
-			scene.PropagateShapeReport
+			sceneface.PropagateShapeReport
 		} `json:"outfits"`
 	} `json:"propagate"`
 }
@@ -455,7 +458,7 @@ func TestShapePropagateBody(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 		t.Fatalf("decode: %v\n%s", err, stdout)
 	}
-	if !slices.Equal(doc.Propagate.Names, scene.BodyShapeNames) || len(doc.Propagate.Outfits) != 2 {
+	if !slices.Equal(doc.Propagate.Names, scenebodyshapes.BodyShapeNames) || len(doc.Propagate.Outfits) != 2 {
 		t.Fatalf("propagate %s", stdout)
 	}
 	// The template body's tubes cross at the armpits and the crotch, where an inflated limb can sweep over the few outfit vertices bound to the other tube.
@@ -466,11 +469,11 @@ func TestShapePropagateBody(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got []string
-		for _, s := range scene.ListMorphShapes(sc.Built) {
+		for _, s := range sceneface.ListMorphShapes(sc.Built) {
 			got = append(got, s.Name)
 		}
-		if !slices.Equal(got, scene.BodyShapeNames) {
-			t.Errorf("%s has morph targets %v, want %v", o.File, got, scene.BodyShapeNames)
+		if !slices.Equal(got, scenebodyshapes.BodyShapeNames) {
+			t.Errorf("%s has morph targets %v, want %v", o.File, got, scenebodyshapes.BodyShapeNames)
 		}
 		t.Logf("%s: rest %.4f (%d inside)", filepath.Base(o.File), o.Rest.MaxPenetration, o.Rest.InsideVertices)
 		for _, p := range o.Penetration {

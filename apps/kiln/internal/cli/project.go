@@ -18,7 +18,15 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneprojectbake"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 )
 
 // projectCommand paints concept images onto a model's UV atlas.
@@ -42,7 +50,7 @@ type projectResult struct {
 	Coverage  string `json:"coverage,omitempty"`
 	PartsFile string `json:"partsMap,omitempty"`
 	FaceFile  string `json:"faceBasecolor,omitempty"`
-	scene.ProjectResult
+	sceneproject.ProjectResult
 }
 
 // strengthFlag is a flag that alone means full strength and otherwise takes a strength from 0 to 1, such as -flatten or -flatten=0.5.
@@ -140,20 +148,20 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		if (refPath == "") == (len(views) == 0) {
 			return usagef("give the views either as a *.reference.yaml or as -view VIEW=IMAGE flags, one of the two")
 		}
-		if !scene.IsValidBakeSize(size) {
+		if !scenecore5.IsValidBakeSize(size) {
 			return usagef("-size must be a power of two kiln bakemaps accepts, got %d", size)
 		}
-		opts := scene.ProjectOptions{Size: size, UV: scene.ProjectUV(uv), Register: scene.ProjectRegister(register), MaxScale: maxScale, MaxRotate: maxRotate, Sharpness: sharp, MaxAngle: maxAngle, Feather: feather, Posterize: posterize, Flatten: float64(flatten), Fill: scene.ProjectFill(fill),
+		opts := sceneproject.ProjectOptions{Size: size, UV: sceneproject.ProjectUV(uv), Register: sceneproject.ProjectRegister(register), MaxScale: maxScale, MaxRotate: maxRotate, Sharpness: sharp, MaxAngle: maxAngle, Feather: feather, Posterize: posterize, Flatten: float64(flatten), Fill: sceneproject.ProjectFill(fill),
 			FillWeight: fillW, Delight: float64(delight), Parts: parts, FaceDensity: faceDens, FaceTexture: faceTex, FaceEyes: faceEyes, KeepFill: !match}
 		switch opts.UV {
-		case scene.ProjectUVAuto, scene.ProjectUVKeep, scene.ProjectUVUnwrap:
+		case sceneproject.ProjectUVAuto, sceneproject.ProjectUVKeep, sceneproject.ProjectUVUnwrap:
 		default:
 			return usagef("-uv must be auto, keep or unwrap, got %q", uv)
 		}
-		if opts.Fill != scene.ProjectFillDiffuse && opts.Fill != scene.ProjectFillOriginal && opts.Fill != scene.ProjectFillTexture {
+		if opts.Fill != sceneproject.ProjectFillDiffuse && opts.Fill != sceneproject.ProjectFillOriginal && opts.Fill != sceneproject.ProjectFillTexture {
 			return usagef("-fill must be diffuse, original or texture, got %q", fill)
 		}
-		if delight > 0 && opts.Fill == scene.ProjectFillDiffuse {
+		if delight > 0 && opts.Fill == sceneproject.ProjectFillDiffuse {
 			return usagef("-delight needs -fill original or texture, whose colour it delights")
 		}
 		if faceDens != 1 && !parts {
@@ -165,14 +173,14 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		if faceTex && faceDens != 1 {
 			return usagef("-face-texture gives the face a density of its own, so it excludes -face-density")
 		}
-		if faceDens != 1 && opts.UV == scene.ProjectUVKeep {
+		if faceDens != 1 && opts.UV == sceneproject.ProjectUVKeep {
 			return usagef("-face-density unwraps the model, so it excludes -uv keep")
 		}
 		if fillW != 0 && (math.IsNaN(fillW) || fillW < 0.001 || fillW > 10) {
 			return usagef("-fill-weight must be between 0.001 and 10, got %v", fillW)
 		}
 		switch opts.Register {
-		case scene.ProjectRegisterSimilarity, scene.ProjectRegisterTranslate, scene.ProjectRegisterNone:
+		case sceneproject.ProjectRegisterSimilarity, sceneproject.ProjectRegisterTranslate, sceneproject.ProjectRegisterNone:
 		default:
 			return usagef("-register must be similarity, translate or none, got %q", register)
 		}
@@ -198,7 +206,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, v := range views {
 			name, path, ok := strings.Cut(v, "=")
 			name = strings.ToLower(strings.TrimSpace(name))
-			if !ok || path == "" || !slices.Contains([]string{scene.ViewFront, scene.ViewBack, scene.ViewRight, scene.ViewLeft, scene.ViewTop, scene.ViewBottom}, name) {
+			if !ok || path == "" || !slices.Contains([]string{scenecore4.ViewFront, scenecore4.ViewBack, scenecore4.ViewRight, scenecore4.ViewLeft, scenecore4.ViewTop, scenecore4.ViewBottom}, name) {
 				return usagef("-view %s is not VIEW=IMAGE with an orthographic view, such as front=front.png", v)
 			}
 			if slices.ContainsFunc(direct, func(d namedView) bool { return d.view == name }) {
@@ -209,13 +217,13 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		doc := projectResult{result: result{Version: jsonVersion, Command: "project"}, Input: inPath, Reference: refPath}
-		var pviews []scene.ProjectView
+		var pviews []sceneproject.ProjectView
 		if refPath != "" {
 			data, err := os.ReadFile(refPath)
 			if err != nil {
 				return err
 			}
-			rdoc, ds := scene.ParseReference(refPath, data)
+			rdoc, ds := sceneparams.ParseReference(refPath, data)
 			doc.result.Diagnostics = append(doc.result.Diagnostics, ds...)
 			if diag.HasErrors(ds) {
 				return a.finish(asJSON, &doc, &doc.result)
@@ -235,19 +243,19 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 					ci, err := readImage(path)
 					field := fmt.Sprintf("views[%d].color", rv.index)
 					if err != nil {
-						doc.result.Diagnostics = append(doc.result.Diagnostics, scene.ReferenceDiagnostic(refPath, data, field, "point color at a PNG or JPEG file, relative to the reference file", "cannot read the %s colour image: %v", rv.spec.View, err))
+						doc.result.Diagnostics = append(doc.result.Diagnostics, scenecore3.ReferenceDiagnostic(refPath, data, field, "point color at a PNG or JPEG file, relative to the reference file", "cannot read the %s colour image: %v", rv.spec.View, err))
 						continue
 					}
 					if b := ci.Bounds(); b.Dx() != rv.rect.Dx() || b.Dy() != rv.rect.Dy() {
-						doc.result.Diagnostics = append(doc.result.Diagnostics, scene.ReferenceDiagnostic(refPath, data, field, fmt.Sprintf("give a %dx%d colour image, the size of the view's rectangle", rv.rect.Dx(), rv.rect.Dy()), "the %s colour image is %dx%d, but the view's rectangle is %dx%d", rv.spec.View, b.Dx(), b.Dy(), rv.rect.Dx(), rv.rect.Dy()))
+						doc.result.Diagnostics = append(doc.result.Diagnostics, scenecore3.ReferenceDiagnostic(refPath, data, field, fmt.Sprintf("give a %dx%d colour image, the size of the view's rectangle", rv.rect.Dx(), rv.rect.Dy()), "the %s colour image is %dx%d, but the view's rectangle is %dx%d", rv.spec.View, b.Dx(), b.Dy(), rv.rect.Dx(), rv.rect.Dy()))
 						continue
 					}
 					img = cropNRGBA(ci, ci.Bounds())
 				} else if projectSubjectUniform(img, rv.mask.Bits) {
-					doc.result.Diagnostics = append(doc.result.Diagnostics, scene.ReferenceDiagnostic(refPath, data, fmt.Sprintf("views[%d].image", rv.index), "re-run kiln reference on the concept image, which keeps each view in colour, or point the view's color at its colour image", "the %s view has no color image and its image's subject is one flat colour, a mask rather than concept art, so it would paint the model that colour", rv.spec.View))
+					doc.result.Diagnostics = append(doc.result.Diagnostics, scenecore3.ReferenceDiagnostic(refPath, data, fmt.Sprintf("views[%d].image", rv.index), "re-run kiln reference on the concept image, which keeps each view in colour, or point the view's color at its colour image", "the %s view has no color image and its image's subject is one flat colour, a mask rather than concept art, so it would paint the model that colour", rv.spec.View))
 					continue
 				}
-				pviews = append(pviews, scene.ProjectView{View: rv.spec.View, Image: img, Mask: rv.mask.Bits, MetresPerPixel: rv.spec.MetresPerPixel, AnchorPixel: rv.spec.Anchor.AnchorPixel(), AnchorPoint: rv.spec.Anchor.AnchorPoint()})
+				pviews = append(pviews, sceneproject.ProjectView{View: rv.spec.View, Image: img, Mask: rv.mask.Bits, MetresPerPixel: rv.spec.MetresPerPixel, AnchorPixel: rv.spec.Anchor.AnchorPixel(), AnchorPoint: rv.spec.Anchor.AnchorPoint()})
 			}
 			if diag.HasErrors(doc.result.Diagnostics) {
 				return a.finish(asJSON, &doc, &doc.result)
@@ -264,7 +272,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				mask, _ := mediacore.ReferenceMask(img, b, nil)
 				mediacore.DropSmallParts(mask, refSheetMinPart)
-				pviews = append(pviews, scene.ProjectView{View: d.view, Image: cropNRGBA(img, b), Mask: mask.Bits})
+				pviews = append(pviews, sceneproject.ProjectView{View: d.view, Image: cropNRGBA(img, b), Mask: mask.Bits})
 			}
 		}
 
@@ -286,7 +294,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 		opts.Name = sanitizeFilePart(stem)
-		pres, err := scene.ProjectBake(context.Background(), sc.Built, pviews, opts)
+		pres, err := sceneprojectbake.ProjectBake(context.Background(), sc.Built, pviews, opts)
 		if err != nil {
 			return err
 		}
@@ -299,14 +307,14 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.ProjectResult = pres
 
 		var anims []scenemodel.GLBAnimation
-		clips, drops := scene.ModelClips(sc.Built, 30)
+		clips, drops := scenefbx.ModelClips(sc.Built, 30)
 		for _, dr := range drops {
 			doc.result.Diagnostics = append(doc.result.Diagnostics, animDropped(inPath, dr.Object, dr.Clip, dr.What))
 		}
 		for _, mc := range clips {
 			anims = append(anims, mc.Animation)
 		}
-		glb, report, err := scene.ExportGLB(sc.Built, anims)
+		glb, report, err := sceneexportglb.ExportGLB(sc.Built, anims)
 		if err != nil {
 			return err
 		}
@@ -345,7 +353,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if pres.Parts != nil {
 				var shares []string
-				for _, n := range scene.ProjectPartNames {
+				for _, n := range sceneproject.ProjectPartNames {
 					shares = append(shares, fmt.Sprintf("%s %.1f%%", n, pres.Parts.Shares[n]*100))
 				}
 				fmt.Fprintf(a.stdout, "parts: %s (hair %s, skin %s), %d texels mended\n", strings.Join(shares, ", "), pres.Parts.Hair, pres.Parts.Skin, pres.Repaired)
@@ -365,7 +373,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // loadProjectInput loads the model to paint: anything kiln bakemaps reads, or a *.assembly.yaml.
-func loadProjectInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, error) {
+func loadProjectInput(inPath string) (*sceneclothedit1.Scene, []diag.Diagnostic, string, error) {
 	if isSculptFile(inPath) {
 		// A sculpt is built as kiln sculpt writes it, to its triangles budget, without the colour texture the projection replaces.
 		o := defaultSculptOptions()
@@ -395,12 +403,12 @@ func cropNRGBA(img image.Image, rect image.Rectangle) *image.NRGBA {
 }
 
 // mirroredViews is, for each right or left view whose opposite side views lacks, that view flipped left to right as the opposite side's, for a subject symmetric across x = 0: its anchor pixel flips with it and its anchor point, whose x lies along the view axis, stays.
-func mirroredViews(views []scene.ProjectView) []scene.ProjectView {
-	opposite := map[string]string{scene.ViewRight: scene.ViewLeft, scene.ViewLeft: scene.ViewRight}
-	var out []scene.ProjectView
+func mirroredViews(views []sceneproject.ProjectView) []sceneproject.ProjectView {
+	opposite := map[string]string{scenecore4.ViewRight: scenecore4.ViewLeft, scenecore4.ViewLeft: scenecore4.ViewRight}
+	var out []sceneproject.ProjectView
 	for _, v := range views {
 		o, ok := opposite[v.View]
-		if !ok || slices.ContainsFunc(views, func(w scene.ProjectView) bool { return w.View == o }) {
+		if !ok || slices.ContainsFunc(views, func(w sceneproject.ProjectView) bool { return w.View == o }) {
 			continue
 		}
 		b := v.Image.Bounds()

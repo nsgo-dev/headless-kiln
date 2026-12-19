@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // greenhouseCommand generates procedural botanical greenhouse and conservatory prop assets.
@@ -23,22 +25,22 @@ var GreenhouseCommand = &clikit.Command{
 
 type grnhResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Style       string     `json:"style"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Style       string          `json:"style"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func grnhDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,15 +56,15 @@ func grnhDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultGreenhouseType,
-		fmt.Sprintf("botanical greenhouse `preset`: %s", strings.Join(scene.GreenhouseTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultGreenhouseStyle,
-		fmt.Sprintf("botanical material `style`: %s", strings.Join(scene.GreenhouseStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenebiome.DefaultGreenhouseType,
+		fmt.Sprintf("botanical greenhouse `preset`: %s", strings.Join(scenebiome.GreenhouseTypes(), ", ")))
+	fs.StringVar(&style, "style", scenebiome.DefaultGreenhouseStyle,
+		fmt.Sprintf("botanical material `style`: %s", strings.Join(scenebiome.GreenhouseStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with botanical lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultGreenhouseSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultGreenhouseSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -90,7 +92,7 @@ func grnhDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.GreenhouseOptions{
+		opts := scenebiome.GreenhouseOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -98,11 +100,11 @@ func grnhDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, rep, err := scene.BuildGreenhouse(opts)
+		built, rep, err := scenebiome.BuildGreenhouse(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -120,7 +122,7 @@ func grnhDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			sceneYAML, err := scene.BuildGreenhouseSceneYAML(relModel, rep)
+			sceneYAML, err := scenebiome.BuildGreenhouseSceneYAML(relModel, rep)
 			if err != nil {
 				return err
 			}

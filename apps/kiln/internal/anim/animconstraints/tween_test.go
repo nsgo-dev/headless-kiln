@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func TestTweenInlineAndPoseFiles(t *testing.T) {
@@ -29,10 +29,10 @@ func TestTweenInlineAndPoseFiles(t *testing.T) {
 	dir := t.TempDir()
 	// Write a *.pose.yaml file for the strike pose (Spine rotated 45 deg Y).
 	rot45 := [3]float64{0, 45, 0}
-	poseYAML, err := scene.MarshalPoseYAML(&scene.PoseAsset{
-		Version: scene.PoseAssetVersion,
+	poseYAML, err := scenelod.MarshalPoseYAML(&scenelod.PoseAsset{
+		Version: scenelod.PoseAssetVersion,
 		Name:    "strike",
-		Bones: map[string]scene.BonePose{
+		Bones: map[string]scenelod.BonePose{
 			"Spine": {Rotation: &rot45},
 		},
 	})

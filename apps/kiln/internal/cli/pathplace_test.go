@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 func TestCLIPathPlaceEndToEndAndManifest(t *testing.T) {
@@ -35,17 +34,17 @@ func TestCLIPathPlaceEndToEndAndManifest(t *testing.T) {
 	}
 
 	var resp struct {
-		Version        int                       `json:"version"`
-		Command        string                    `json:"command"`
-		OK             bool                      `json:"ok"`
-		Asset          string                    `json:"asset"`
-		Output         string                    `json:"output"`
-		Manifest       string                    `json:"manifest"`
-		ArcLength      float64                   `json:"arcLength"`
-		Side           string                    `json:"side"`
-		SideOffset     float64                   `json:"sideOffset"`
-		TotalInstances int                       `json:"totalInstances"`
-		Instances      []scene.PathPlaceInstance `json:"instances"`
+		Version        int                             `json:"version"`
+		Command        string                          `json:"command"`
+		OK             bool                            `json:"ok"`
+		Asset          string                          `json:"asset"`
+		Output         string                          `json:"output"`
+		Manifest       string                          `json:"manifest"`
+		ArcLength      float64                         `json:"arcLength"`
+		Side           string                          `json:"side"`
+		SideOffset     float64                         `json:"sideOffset"`
+		TotalInstances int                             `json:"totalInstances"`
+		Instances      []scenespline.PathPlaceInstance `json:"instances"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal stdout JSON: %v\n%s", err, stdout.String())
@@ -78,7 +77,7 @@ func TestCLIPathPlaceEndToEndAndManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	var mf scene.PathPlaceManifest
+	var mf scenespline.PathPlaceManifest
 	if err := json.Unmarshal(rawManifest, &mf); err != nil {
 		t.Fatalf("unmarshal manifest: %v", err)
 	}

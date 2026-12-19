@@ -11,7 +11,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // roadnetCommand builds a road network with junctions, roundabouts and a lane graph from a node/edge file or from splines snapped together.
@@ -24,15 +28,15 @@ var roadnetCommand = &command{
 
 type roadnetResult struct {
 	result
-	File           string             `json:"file"`
-	Bytes          int                `json:"bytes"`
-	Meshes         int                `json:"meshes"`
-	Materials      int                `json:"materials"`
-	LaneGraph      string             `json:"laneGraph,omitempty"`
-	LaneGraphBytes int                `json:"laneGraphBytes,omitempty"`
-	CarveOut       string             `json:"carveOut,omitempty"`
-	CarveBytes     int                `json:"carveBytes,omitempty"`
-	Stats          scene.RoadNetStats `json:"stats"`
+	File           string                   `json:"file"`
+	Bytes          int                      `json:"bytes"`
+	Meshes         int                      `json:"meshes"`
+	Materials      int                      `json:"materials"`
+	LaneGraph      string                   `json:"laneGraph,omitempty"`
+	LaneGraphBytes int                      `json:"laneGraphBytes,omitempty"`
+	CarveOut       string                   `json:"carveOut,omitempty"`
+	CarveBytes     int                      `json:"carveBytes,omitempty"`
+	Stats          scenevertex.RoadNetStats `json:"stats"`
 }
 
 func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
@@ -62,24 +66,24 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 	fs.Var(&points, "points", "a spline's semicolon-separated `x,z` or `x,y,z` control points, as kiln road reads them; repeat for each road, and roads are joined where they meet")
-	fs.Float64Var(&snap, "snap", scene.DefaultRoadNetSnap, "with -points, join spline ends and crossings closer than `metres`")
-	fs.IntVar(&lanes, "lanes", scene.DefaultRoadNetLanes, "lanes per direction `N`, unless the network file or an edge sets them")
-	fs.Float64Var(&laneWidth, "lane-width", scene.DefaultRoadNetLaneWidth, "lane width in `metres`")
-	fs.Float64Var(&fillet, "fillet", scene.DefaultRoadNetFilletRadius, "curb return radius in `metres` at junction corners and roundabout entries")
+	fs.Float64Var(&snap, "snap", scenevertex.DefaultRoadNetSnap, "with -points, join spline ends and crossings closer than `metres`")
+	fs.IntVar(&lanes, "lanes", scenevertex.DefaultRoadNetLanes, "lanes per direction `N`, unless the network file or an edge sets them")
+	fs.Float64Var(&laneWidth, "lane-width", scenevertex.DefaultRoadNetLaneWidth, "lane width in `metres`")
+	fs.Float64Var(&fillet, "fillet", scenevertex.DefaultRoadNetFilletRadius, "curb return radius in `metres` at junction corners and roundabout entries")
 	fs.BoolVar(&crosswalks, "crosswalks", false, "paint a zebra crosswalk across every arm of every junction")
 	fs.BoolVar(&stopLines, "stop-lines", false, "paint a stop line across the lanes arriving at every junction")
 	fs.BoolVar(&uTurns, "u-turns", false, "allow U-turns at every node in the lane graph")
 	fs.BoolVar(&roundabouts, "roundabouts", false, "make every junction of three or more roads a roundabout")
 	fs.StringVar(&terrainPath, "terrain", "", "optional terrain `.glb`/`.gltf`/`.obj`/`.stl` mesh the network follows and carves")
-	fs.Float64Var(&shoulder, "shoulder", scene.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0)")
-	fs.Float64Var(&curbHeight, "curb-height", scene.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0)")
-	fs.Float64Var(&lift, "lift", scene.DefaultRoadLift, "vertical lift above terrain in `metres`")
-	fs.IntVar(&smoothGrade, "smooth-grade", scene.DefaultRoadSmoothGrade, "longitudinal elevation smoothing `iterations` (>= 0)")
-	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultRoadUVScale, "V texture tiling `scale` along arcLength/width (> 0)")
+	fs.Float64Var(&shoulder, "shoulder", scenewaterbody.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0)")
+	fs.Float64Var(&curbHeight, "curb-height", scenewaterbody.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0)")
+	fs.Float64Var(&lift, "lift", scenewaterbody.DefaultRoadLift, "vertical lift above terrain in `metres`")
+	fs.IntVar(&smoothGrade, "smooth-grade", scenewaterbody.DefaultRoadSmoothGrade, "longitudinal elevation smoothing `iterations` (>= 0)")
+	fs.Float64Var(&uvScale, "uv-scale", scenewaterbody.DefaultRoadUVScale, "V texture tiling `scale` along arcLength/width (> 0)")
 	fs.StringVar(&color, "color", "", "road base sRGB `#rrggbb` color")
-	fs.Float64Var(&roughness, "roughness", scene.DefaultRoadRoughness, "road material `roughness` in [0,1]")
+	fs.Float64Var(&roughness, "roughness", scenewaterbody.DefaultRoadRoughness, "road material `roughness` in [0,1]")
 	fs.StringVar(&carveOut, "carve-out", "", "optional output `.glb` for the terrain carved under the whole network (requires -terrain)")
-	fs.Float64Var(&blendWidth, "blend-width", scene.DefaultRoadBlendWidth, "carve blend width in `metres` beyond the roads and junctions (>= 0)")
+	fs.Float64Var(&blendWidth, "blend-width", scenewaterbody.DefaultRoadBlendWidth, "carve blend width in `metres` beyond the roads and junctions (>= 0)")
 	fs.BoolVar(&includeTerrain, "include-terrain", false, "put the carved terrain into -o with the network (requires -terrain)")
 	fs.StringVar(&laneGraph, "lane-graph", "", "optional output `.json` lane graph: lane centre lines per direction and the connections through each junction")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
@@ -113,38 +117,38 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-snap is for -points")
 		}
 
-		var spec *scene.RoadNetSpec
+		var spec *scenevertex.RoadNetSpec
 		if len(args) == 1 {
 			data, err := os.ReadFile(args[0])
 			if err != nil {
 				return err
 			}
-			if spec, err = scene.ParseRoadNet(data, strings.EqualFold(filepath.Ext(args[0]), ".json")); err != nil {
+			if spec, err = scenevertex.ParseRoadNet(data, strings.EqualFold(filepath.Ext(args[0]), ".json")); err != nil {
 				return usagef("%s: %v", args[0], err)
 			}
 		} else {
 			splines := make([][][3]float64, len(points))
 			for i, p := range points {
-				pts, err := scene.ParseRoadPointsFlag(p)
+				pts, err := scenewaterbody.ParseRoadPointsFlag(p)
 				if err != nil {
 					return usagef("-points %d: %v", i+1, err)
 				}
 				splines[i] = pts
 			}
 			var err error
-			if spec, err = scene.RoadNetFromSplines(splines, snap); err != nil {
+			if spec, err = scenevertex.RoadNetFromSplines(splines, snap); err != nil {
 				return usagef("%v", err)
 			}
 		}
 
-		var terrainScene *scene.Scene
+		var terrainScene *sceneclothedit1.Scene
 		if terrainPath != "" {
 			var err error
-			if terrainScene, err = scene.LoadDeformMesh(terrainPath); err != nil {
+			if terrainScene, err = scenespline.LoadDeformMesh(terrainPath); err != nil {
 				return err
 			}
 		}
-		opts := scene.RoadNetOptions{
+		opts := scenevertex.RoadNetOptions{
 			Name:           strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
 			Spec:           spec,
 			Roundabouts:    roundabouts,
@@ -191,11 +195,11 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 			opts.BlendWidth = &blendWidth
 		}
 
-		res, err := scene.BuildRoadNet(opts)
+		res, err := scenevertex.BuildRoadNet(opts)
 		if err != nil {
 			return usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -207,7 +211,7 @@ func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		carveBytes := 0
 		if carveOut != "" && res.CarvedTerrain != nil {
-			cb, _, err := scene.ExportGLB(res.CarvedTerrain.Built, nil)
+			cb, _, err := sceneexportglb.ExportGLB(res.CarvedTerrain.Built, nil)
 			if err != nil {
 				return err
 			}

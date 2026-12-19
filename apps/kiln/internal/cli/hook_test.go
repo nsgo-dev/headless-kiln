@@ -15,8 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // hookFixture writes a sphere "body" and an empty "Empty" at x = 1 that the clip "lift" raises 1 m over 1 s; the export keeps an empty only when something animates it.
@@ -39,7 +40,7 @@ func hookFixture(t *testing.T, dir string) string {
 		Node: empty, NodeName: "Empty", Path: scenemodel.GLBPathTranslation,
 		Translations: []math3d.Vec3{{X: 1}, {X: 1, Y: 1}},
 	}}}}
-	data, _, err := scene.ExportGLB(b, anims)
+	data, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestHookCLIStaticFalloff(t *testing.T) {
 	for v, p := range got.Positions {
 		d := sdefDist(rest.Positions[v], math3d.Vec3{X: 1})
 		lift := float64(p.Y - rest.Positions[v].Y)
-		want := scene.HookFalloffWeight(scene.HookFalloffSmooth, d, 1) * 0.5
+		want := sceneclothproxy.HookFalloffWeight(sceneclothproxy.HookFalloffSmooth, d, 1) * 0.5
 		if math.Abs(lift-want) > 1e-5 {
 			t.Fatalf("vertex %d at %.3f m lifted %v, want %v", v, d, lift, want)
 		}
@@ -113,7 +114,7 @@ func TestHookCLIClipBake(t *testing.T) {
 			t.Fatalf("last frame delta %d = %v, want +1 Y", v, dl)
 		}
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	var weights, translation bool
 	for _, mc := range clips {
 		if mc.Animation.Name != "lift" {
@@ -196,7 +197,7 @@ func TestHookCLIClipBakeGolden(t *testing.T) {
 			put(n.X, n.Y, n.Z)
 		}
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		put(mc.Animation.Times...)
 		for _, ch := range mc.Animation.Channels {

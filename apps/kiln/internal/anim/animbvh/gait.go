@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
 )
 
 // isAction reports whether kind is keyed by newAction rather than generated as a walk, run or idle.
@@ -25,13 +27,13 @@ func isAction(kind string) bool {
 }
 
 // Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
-func Gait(doc *gltf.Document, o animcore.GaitOptions) (scene.GLBNodeAnimation, animcore.GaitReport, error) {
+func Gait(doc *gltf.Document, o animcore.GaitOptions) (scenecore4.GLBNodeAnimation, animcore.GaitReport, error) {
 	if animcore.IsTransition(o.Kind) {
 		return transitionClip(doc, o)
 	}
 	g, times, rep, err := PrepareGait(doc, o)
 	if err != nil {
-		return scene.GLBNodeAnimation{}, rep, err
+		return scenecore4.GLBNodeAnimation{}, rep, err
 	}
 	// The left foot strikes on frame zero. During a walk the right foot is still finishing its preceding stance.
 	return g.Sample(times, o, rep, o.Kind == animcore.GaitWalk || o.Kind == animcore.GaitRun, [2]bool{false, true})
@@ -100,7 +102,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 
 	// Estimate the hanging skirt's lateral envelope from its fitted joints, in the same space as the shoulders.
 	skirtRadius := 0.0
-	if scene.HasOutfitSkirt(doc) {
+	if scenegarments.HasOutfitSkirt(doc) {
 		for _, chain := range RigChains(rig) {
 			if chain.kind == "Skirt" {
 				for _, j := range chain.Joints {
@@ -296,8 +298,8 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 }
 
 // sample poses g at times, keying the legs by IK, and returns the clip with rep completed; with footsteps it marks a footstep event as each foot lands, wasDown saying which feet are down before frame zero.
-func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.GaitReport, footsteps bool, wasDown [2]bool) (scene.GLBNodeAnimation, animcore.GaitReport, error) {
-	var none scene.GLBNodeAnimation
+func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.GaitReport, footsteps bool, wasDown [2]bool) (scenecore4.GLBNodeAnimation, animcore.GaitReport, error) {
+	var none scenecore4.GLBNodeAnimation
 	rp, legs := g.rp, g.legs
 	clip := animcore.SampledClip{Times: times}
 	var states []animcore.DetailState
@@ -347,7 +349,7 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		an.Channels = append(an.Channels, *ch)
 	}
 	for _, e := range rep.Events {
-		an.Events = append(an.Events, scene.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}
 	return an, rep, nil
 }

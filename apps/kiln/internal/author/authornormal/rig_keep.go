@@ -2,12 +2,13 @@ package authornormal
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // RigInput is a .glb whose skins or clips a transform-baking command must keep.
@@ -26,7 +27,7 @@ func LoadRigInput(path string) (*RigInput, error) {
 	if err != nil {
 		return nil, err
 	}
-	skins, anims, err := scene.GLBRigCounts(glb)
+	skins, anims, err := scenecore5.GLBRigCounts(glb)
 	if err != nil || skins+anims == 0 {
 		// An unreadable header is left to the loader, which reports it with its own context.
 		return nil, nil
@@ -51,7 +52,7 @@ func (r *RigInput) Transform(s float64, zUp bool, yawDeg float64, shift [3]float
 			y[3]*q[3] - y[0]*q[0] - y[1]*q[1] - y[2]*q[2],
 		}
 	}
-	out, _, err := scene.TransformRig(r.GLB, scene.RigTransform{Scale: s, Rotation: q, Shift: shift})
+	out, _, err := scenecore8.TransformRig(r.GLB, scenecore3.RigTransform{Scale: s, Rotation: q, Shift: shift})
 	if err != nil {
 		return nil, fmt.Errorf("keep rig: %w", err)
 	}

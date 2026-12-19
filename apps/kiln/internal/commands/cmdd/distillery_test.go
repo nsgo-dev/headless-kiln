@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
 )
 
 func TestDistilleryCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestDistilleryCLIDeterminismAndJSON(t *testing.T) {
 
 func TestDistilleryCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.DistilleryStyles()
+	styles := scenedistillery.DistilleryStyles()
 
-	for i, preset := range scene.DistilleryTypes() {
+	for i, preset := range scenedistillery.DistilleryTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

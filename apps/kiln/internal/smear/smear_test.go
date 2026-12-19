@@ -11,8 +11,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // cube is a 0.2 m box centred on the origin with one flat face per axis direction, so its -X face trails a move along +X.
@@ -281,7 +284,7 @@ func TestExportDeterministic(t *testing.T) {
 		for i := range out {
 			b := fixture(t)
 			_, anims := apply(t, b, Options{Clip: "swing", FPS: 12, Threshold: 1, Style: st})
-			data, _, err := scene.ExportGLB(b, anims)
+			data, _, err := sceneexportglb.ExportGLB(b, anims)
 			if err != nil {
 				t.Fatal(err)
 			}

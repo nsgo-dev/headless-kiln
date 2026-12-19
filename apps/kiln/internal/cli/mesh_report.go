@@ -16,14 +16,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 )
 
 const cleanupUsage = "comma-separated cleanup `passes` run before the other modifiers, for the debris image-to-3D generators leave: duplicates (degenerate and repeated triangles), islands (shells smaller than -min-island), enclosed (shells wholly inside another closed shell) and hidden (triangles no ray from outside reaches at rest, such as those inside where a generated surface runs into itself; it opens the surface there, which a pose may reveal and which holds decimation and kiln rig back, so it is best left for a model that is not decimated further); they only drop triangles, so they run on skinned parts and parts with morph targets"
 
 // parseCleanupFlag reads -cleanup.
-func parseCleanupFlag(s string) (scene.CleanupOptions, error) {
-	var o scene.CleanupOptions
+func parseCleanupFlag(s string) (scenemesh.CleanupOptions, error) {
+	var o scenemesh.CleanupOptions
 	for _, raw := range strings.Split(s, ",") {
 		switch strings.ToLower(strings.TrimSpace(raw)) {
 		case "":
@@ -123,12 +126,12 @@ type meshReport struct {
 
 // newMeshReport frames the report on b, the source before any decimation.
 func newMeshReport(b *scenemodel.Built) (*meshReport, error) {
-	body, ok := scene.RestWorldBounds(b)
+	body, ok := scenemesh.RestWorldBounds(b)
 	if !ok {
 		return nil, fmt.Errorf("-report: the model has no visible geometry")
 	}
 	r := &meshReport{body: body, rows: map[int][]*image.RGBA{}, labels: map[int]string{}}
-	r.face, r.hasFace = scene.TopBounds(b, 1.0/7)
+	r.face, r.hasFace = scenemesh.TopBounds(b, 1.0/7)
 	return r, nil
 }
 
@@ -139,13 +142,13 @@ func (r *meshReport) add(b *scenemodel.Built, row int, label string) error {
 		box  math3d.AABB
 		view string
 	}
-	views := []shot{{r.body, scene.ViewFront}, {r.body, scene.ViewRight}}
+	views := []shot{{r.body, scenecore4.ViewFront}, {r.body, scenecore4.ViewRight}}
 	if r.hasFace {
-		views = append(views, shot{r.face, scene.ViewFront})
+		views = append(views, shot{r.face, scenecore4.ViewFront})
 	}
 	var tiles []*image.RGBA
 	for _, v := range views {
-		cam, err := scene.ViewCamera(v.box, v.view, aspect)
+		cam, err := scenecore7.ViewCamera(v.box, v.view, aspect)
 		if err != nil {
 			return err
 		}
@@ -185,7 +188,7 @@ func (r *meshReport) write(path string, levels int) error {
 }
 
 // reportLabel is a row's label: its name, its triangle count and, for a level, its largest deviation from the source in millimetres.
-func reportLabel(name string, tris int, dev *scene.Deviation) string {
+func reportLabel(name string, tris int, dev *scenemesh.Deviation) string {
 	s := fmt.Sprintf("%s %d TRI", name, tris)
 	if dev != nil {
 		s += fmt.Sprintf(" MAX %.1fMM", dev.Max*1000)
@@ -198,7 +201,7 @@ type lodMeasure struct {
 	file      string
 	freeSeams bool
 	diags     []diag.Diagnostic
-	src       *scene.RestSurface
+	src       *scenemesh.RestSurface
 	targets   []lodTarget
 	report    *meshReport
 	path      string
@@ -206,7 +209,7 @@ type lodMeasure struct {
 
 // newLODMeasure captures b, the base model the levels decimate, and with reportPath renders its row of the sheet.
 func newLODMeasure(b *scenemodel.Built, file string, targets []lodTarget, reportPath string, baseTris int, freeSeams bool) (*lodMeasure, error) {
-	m := &lodMeasure{file: file, freeSeams: freeSeams, src: scene.CaptureSurface(b), targets: targets, path: reportPath}
+	m := &lodMeasure{file: file, freeSeams: freeSeams, src: scenemesh.CaptureSurface(b), targets: targets, path: reportPath}
 	if reportPath == "" {
 		return m, nil
 	}
@@ -269,22 +272,22 @@ func (m *lodMeasure) write(levels int) (string, error) {
 }
 
 // roundDeviation rounds d to tenths of a millimetre and hundredths of a percent, as the JSON reports it.
-func roundDeviation(d scene.Deviation) scene.Deviation {
+func roundDeviation(d scenemesh.Deviation) scenemesh.Deviation {
 	r := func(v, perUnit float64) float64 { return math.Round(v*perUnit) / perUnit }
-	return scene.Deviation{Max: r(d.Max, 1e5), Mean: r(d.Mean, 1e5), MaxPercent: r(d.MaxPercent, 100)}
+	return scenemesh.Deviation{Max: r(d.Max, 1e5), Mean: r(d.Mean, 1e5), MaxPercent: r(d.MaxPercent, 100)}
 }
 
 // decimateMeasured runs opts on b as ApplyMeshModifiersProtected does, and when opts decimates, measures the decimation into doc.Deviation and with reportPath writes the -report sheet: the modifiers before decimation run first, so the measurement and the sheet's source row see the model decimation starts from.
-func decimateMeasured(b *scenemodel.Built, opts scene.MeshProcessOptions, protect []scene.ProtectRegion, reportPath string, doc *meshResult) (scene.MeshProcessReport, error) {
+func decimateMeasured(b *scenemodel.Built, opts scenemesh.MeshProcessOptions, protect []scenemesh.ProtectRegion, reportPath string, doc *meshResult) (scenemesh.MeshProcessReport, error) {
 	if opts.TargetTriangles == 0 && (opts.DecimateRatio <= 0 || opts.DecimateRatio >= 1) {
-		return scene.ApplyMeshModifiersProtected(context.Background(), b, opts, protect)
+		return scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, opts, protect)
 	}
-	pre := scene.MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
-	preRep, err := scene.ApplyMeshModifiers(b, pre)
+	pre := scenemesh.MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
+	preRep, err := scenemeshops.ApplyMeshModifiers(b, pre)
 	if err != nil {
 		return preRep, err
 	}
-	src := scene.CaptureSurface(b)
+	src := scenemesh.CaptureSurface(b)
 	var rpt *meshReport
 	if reportPath != "" {
 		if rpt, err = newMeshReport(b); err != nil {
@@ -295,8 +298,8 @@ func decimateMeasured(b *scenemodel.Built, opts scene.MeshProcessOptions, protec
 		}
 	}
 	rest := opts
-	rest.Repair, rest.Cleanup, rest.SubdivideLevels, rest.Organic = false, scene.CleanupOptions{}, 0, scene.OrganicDeformOptions{}
-	rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, rest, protect)
+	rest.Repair, rest.Cleanup, rest.SubdivideLevels, rest.Organic = false, scenemesh.CleanupOptions{}, 0, scenemesh.OrganicDeformOptions{}
+	rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, rest, protect)
 	if err != nil {
 		return rep, err
 	}

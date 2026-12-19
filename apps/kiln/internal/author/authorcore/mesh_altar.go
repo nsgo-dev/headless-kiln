@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // MeshAltarStyle identifies one of the procedural RPG altar and shrine presets.
@@ -94,7 +95,7 @@ type MeshAltarReport struct {
 	Materials   []string       `json:"materials"`
 	Vertices    int            `json:"vertices"`
 	Triangles   int            `json:"triangles"`
-	Bounds      scene.Box      `json:"bounds"`
+	Bounds      scenecore4.Box `json:"bounds"`
 	HasUVs      bool           `json:"hasUVs"`
 	HasTangents bool           `json:"hasTangents"`
 	HasEmissive bool           `json:"hasEmissive"`
@@ -1404,7 +1405,7 @@ func BuildMeshAltar(opts MeshAltarOptions) (*scenemodel.Built, MeshAltarReport, 
 		hasUVs      = true
 		hasTangents = true
 		hasEmissive = false
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1512,7 +1513,7 @@ func WriteMeshAltarGLB(outPath string, opts MeshAltarOptions) (MeshAltarReport, 
 	if err != nil {
 		return MeshAltarReport{}, 0, err
 	}
-	glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshAltarReport{}, 0, fmt.Errorf("author: export altar GLB: %w", err)
 	}

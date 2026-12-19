@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 )
 
 // TestSurfacePresetsCovered keeps the preset table in step with Kiln's material and procedural presets.
@@ -14,7 +14,7 @@ func TestSurfacePresetsCovered(t *testing.T) {
 	for _, t := range authorglb.BuiltinSurfaceTypes() {
 		names[t.Name] = true
 	}
-	for _, p := range append(MaterialPresetNames(), scene.ProcTexPresets()...) {
+	for _, p := range append(MaterialPresetNames(), sceneproctex.ProcTexPresets()...) {
 		s, ok := authorglb.SurfacePresetSurfaces[p]
 		if !ok && !slices.Contains(authorglb.SurfaceNoPresets, p) {
 			t.Errorf("preset %q has no surface decision", p)

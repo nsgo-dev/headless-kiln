@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // buildingCommand generates procedural multi-story game buildings or NxM city blocks.
@@ -23,24 +25,24 @@ var BuildingCommand = &clikit.Command{
 }
 
 type buildingItemOutput struct {
-	Col         int        `json:"col"`
-	Row         int        `json:"row"`
-	Node        string     `json:"node"`
-	Style       string     `json:"style"`
-	Roof        string     `json:"roof"`
-	Floors      int        `json:"floors"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Seed        int64      `json:"seed"`
-	Position    [3]float64 `json:"position"`
-	File        string     `json:"file,omitempty"`
-	Bytes       int        `json:"bytes,omitempty"`
-	Meshes      int        `json:"meshes,omitempty"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      scene.Box  `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Col         int            `json:"col"`
+	Row         int            `json:"row"`
+	Node        string         `json:"node"`
+	Style       string         `json:"style"`
+	Roof        string         `json:"roof"`
+	Floors      int            `json:"floors"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Seed        int64          `json:"seed"`
+	Position    [3]float64     `json:"position"`
+	File        string         `json:"file,omitempty"`
+	Bytes       int            `json:"bytes,omitempty"`
+	Meshes      int            `json:"meshes,omitempty"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type buildingResult struct {
@@ -61,7 +63,7 @@ type buildingResult struct {
 	Materials   []string             `json:"materials,omitempty"`
 	Vertices    int                  `json:"vertices,omitempty"`
 	Triangles   int                  `json:"triangles,omitempty"`
-	Bounds      *scene.Box           `json:"bounds,omitempty"`
+	Bounds      *scenecore4.Box      `json:"bounds,omitempty"`
 	HasTangents bool                 `json:"hasTangents,omitempty"`
 	Buildings   []buildingItemOutput `json:"buildings,omitempty"`
 }
@@ -83,8 +85,8 @@ func parseBlockGrid(raw string) (cols, rows int, enabled bool, err error) {
 	if c == 0 && r == 0 {
 		return 0, 0, false, nil
 	}
-	if c < 1 || r < 1 || c > scene.MaxCityBlockGrid || r > scene.MaxCityBlockGrid {
-		return 0, 0, false, fmt.Errorf("-block dimensions must be between 1 and %d, got %dx%d", scene.MaxCityBlockGrid, c, r)
+	if c < 1 || r < 1 || c > scenespline.MaxCityBlockGrid || r > scenespline.MaxCityBlockGrid {
+		return 0, 0, false, fmt.Errorf("-block dimensions must be between 1 and %d, got %dx%d", scenespline.MaxCityBlockGrid, c, r)
 	}
 	return c, r, true, nil
 }
@@ -107,18 +109,18 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir      string
 		asJSON      bool
 	)
-	fs.StringVar(&style, "style", scene.DefaultBuildingStyle, "building `style`: medieval, modern, scifi, warehouse, tower, or mixed (with -block)")
-	fs.IntVar(&floors, "floors", scene.DefaultBuildingFloors, fmt.Sprintf("number of stories `N` (%d-%d)", scene.MinBuildingFloors, scene.MaxBuildingFloors))
-	fs.Float64Var(&width, "width", scene.DefaultBuildingWidth, "building footprint width along X in `metres`")
-	fs.Float64Var(&depth, "depth", scene.DefaultBuildingDepth, "building footprint depth along Z in `metres`")
-	fs.Float64Var(&floorHeight, "floor-height", scene.DefaultBuildingFloorHeight, "height per story in `metres`")
+	fs.StringVar(&style, "style", scenespline.DefaultBuildingStyle, "building `style`: medieval, modern, scifi, warehouse, tower, or mixed (with -block)")
+	fs.IntVar(&floors, "floors", scenespline.DefaultBuildingFloors, fmt.Sprintf("number of stories `N` (%d-%d)", scenespline.MinBuildingFloors, scenespline.MaxBuildingFloors))
+	fs.Float64Var(&width, "width", scenespline.DefaultBuildingWidth, "building footprint width along X in `metres`")
+	fs.Float64Var(&depth, "depth", scenespline.DefaultBuildingDepth, "building footprint depth along Z in `metres`")
+	fs.Float64Var(&floorHeight, "floor-height", scenespline.DefaultBuildingFloorHeight, "height per story in `metres`")
 	fs.StringVar(&roof, "roof", "", "roof `type`: flat, gable, hip, or spire (empty uses the style default)")
-	fs.Int64Var(&seed, "seed", scene.DefaultBuildingSeed, "deterministic RNG `seed` for facade, lighting, and block variations")
+	fs.Int64Var(&seed, "seed", scenespline.DefaultBuildingSeed, "deterministic RNG `seed` for facade, lighting, and block variations")
 	fs.StringVar(&facadeColor, "facade-color", "", "facade material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&trimColor, "trim-color", "", "trim material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&roofColor, "roof-color", "", "roof material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&block, "block", "0x0", "city block grid `NxM` (e.g. 3x2) of varied seeded buildings; 0x0 generates a single building")
-	fs.Float64Var(&spacing, "spacing", scene.DefaultBuildingSpacing, "street/alley spacing between buildings in -block mode in `metres`")
+	fs.Float64Var(&spacing, "spacing", scenespline.DefaultBuildingSpacing, "street/alley spacing between buildings in -block mode in `metres`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (single building or combined city block)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for individual building `.glb` files in -block mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -135,11 +137,11 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
 		if styleNorm == "" {
-			styleNorm = scene.DefaultBuildingStyle
+			styleNorm = scenespline.DefaultBuildingStyle
 		}
 		isMixed := styleNorm == "mixed"
 
-		baseSpec := scene.BuildingSpec{
+		baseSpec := scenespline.BuildingSpec{
 			Style:       styleNorm,
 			Floors:      floors,
 			Width:       width,
@@ -152,7 +154,7 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			RoofColor:   roofColor,
 		}
 		if isMixed {
-			baseSpec.Style = scene.DefaultBuildingStyle
+			baseSpec.Style = scenespline.DefaultBuildingStyle
 		}
 
 		if isBlock {
@@ -163,7 +165,7 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return clikit.Usagef("building -block uses either -o or -out-dir, not both")
 			}
 
-			blockSpec := scene.CityBlockSpec{
+			blockSpec := scenespline.CityBlockSpec{
 				Cols:    cols,
 				Rows:    rows,
 				Spacing: spacing,
@@ -173,7 +175,7 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 			// Batch individual building GLBs into -out-dir.
 			if outDir != "" {
-				lots, resolvedSpacing, err := scene.PlanCityBlock(blockSpec)
+				lots, resolvedSpacing, err := scenespline.PlanCityBlock(blockSpec)
 				if err != nil {
 					return clikit.Usagef("%v", err)
 				}
@@ -187,11 +189,11 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				hasTangents := true
 
 				for _, lot := range lots {
-					builtScene, st, err := scene.BuildBuilding(lot.Spec)
+					builtScene, st, err := scenespline.BuildBuilding(lot.Spec)
 					if err != nil {
 						return clikit.Usagef("%v", err)
 					}
-					glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+					glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 					if err != nil {
 						return err
 					}
@@ -254,11 +256,11 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if !strings.EqualFold(filepath.Ext(out), ".glb") {
 				return clikit.Usagef("-o must end in .glb, got %q", out)
 			}
-			builtScene, st, err := scene.BuildCityBlock(blockSpec)
+			builtScene, st, err := scenespline.BuildCityBlock(blockSpec)
 			if err != nil {
 				return clikit.Usagef("%v", err)
 			}
-			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -330,11 +332,11 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		builtScene, st, err := scene.BuildBuilding(baseSpec)
+		builtScene, st, err := scenespline.BuildBuilding(baseSpec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

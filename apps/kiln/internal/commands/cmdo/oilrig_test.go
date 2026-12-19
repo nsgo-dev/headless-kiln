@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 )
 
 func TestOilrigCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestOilrigCLIDeterminismAndJSON(t *testing.T) {
 
 func TestOilrigCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.OilrigStyles()
+	styles := scenepagoda.OilrigStyles()
 
-	for i, preset := range scene.OilrigTypes() {
+	for i, preset := range scenepagoda.OilrigTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

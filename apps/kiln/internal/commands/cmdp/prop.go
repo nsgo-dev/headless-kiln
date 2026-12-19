@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // propCommand generates procedural game level-dressing props or a full 8-prop kit.
@@ -22,15 +24,15 @@ var PropCommand = &clikit.Command{
 }
 
 type propItemOutput struct {
-	Type        string    `json:"type"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type propResult struct {
@@ -45,7 +47,7 @@ type propResult struct {
 	Materials   []string         `json:"materials,omitempty"`
 	Vertices    int              `json:"vertices,omitempty"`
 	Triangles   int              `json:"triangles,omitempty"`
-	Bounds      *scene.Box       `json:"bounds,omitempty"`
+	Bounds      *scenecore4.Box  `json:"bounds,omitempty"`
 	HasTangents bool             `json:"hasTangents,omitempty"`
 	Props       []propItemOutput `json:"props,omitempty"`
 }
@@ -63,13 +65,13 @@ func defineProp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir        string
 		asJSON        bool
 	)
-	fs.StringVar(&propType, "type", scene.PropTypeCrate, "prop `type`: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props)")
-	fs.Float64Var(&scale, "scale", scene.DefaultPropScale, "uniform scale `factor` applied to the prop")
-	fs.Int64Var(&seed, "seed", scene.DefaultPropSeed, "deterministic RNG `seed` for procedural variations")
-	fs.StringVar(&woodColor, "wood-color", scene.DefaultPropWoodColor, "wood material base sRGB `#rrggbb` color")
-	fs.StringVar(&metalColor, "metal-color", scene.DefaultPropMetalColor, "metal material base sRGB `#rrggbb` color")
-	fs.StringVar(&stoneColor, "stone-color", scene.DefaultPropStoneColor, "stone material base sRGB `#rrggbb` color")
-	fs.StringVar(&emissiveColor, "emissive-color", scene.DefaultPropEmissiveColor, "emissive material base sRGB `#rrggbb` color")
+	fs.StringVar(&propType, "type", sceneprop.PropTypeCrate, "prop `type`: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props)")
+	fs.Float64Var(&scale, "scale", sceneprop.DefaultPropScale, "uniform scale `factor` applied to the prop")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultPropSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&woodColor, "wood-color", sceneprop.DefaultPropWoodColor, "wood material base sRGB `#rrggbb` color")
+	fs.StringVar(&metalColor, "metal-color", sceneprop.DefaultPropMetalColor, "metal material base sRGB `#rrggbb` color")
+	fs.StringVar(&stoneColor, "stone-color", sceneprop.DefaultPropStoneColor, "stone material base sRGB `#rrggbb` color")
+	fs.StringVar(&emissiveColor, "emissive-color", sceneprop.DefaultPropEmissiveColor, "emissive material base sRGB `#rrggbb` color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-prop export)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -type kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -80,10 +82,10 @@ func defineProp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		typeNorm := strings.ToLower(strings.TrimSpace(propType))
 		if typeNorm == "" {
-			typeNorm = scene.PropTypeCrate
+			typeNorm = sceneprop.PropTypeCrate
 		}
 
-		baseSpec := scene.PropSpec{
+		baseSpec := sceneprop.PropSpec{
 			Scale:         scale,
 			Seed:          seed,
 			WoodColor:     woodColor,
@@ -103,7 +105,7 @@ func defineProp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
-			kitTypes := scene.PropKitTypes()
+			kitTypes := sceneprop.PropKitTypes()
 			outputs := make([]propItemOutput, 0, len(kitTypes))
 			totalBytes := 0
 			totalVerts := 0
@@ -113,11 +115,11 @@ func defineProp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for _, pt := range kitTypes {
 				spec := baseSpec
 				spec.Type = pt
-				builtScene, stats, err := scene.BuildProp(spec)
+				builtScene, stats, err := sceneprop.BuildProp(spec)
 				if err != nil {
 					return clikit.Usagef("%v", err)
 				}
-				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 				if err != nil {
 					return err
 				}
@@ -178,11 +180,11 @@ func defineProp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		spec := baseSpec
 		spec.Type = typeNorm
-		builtScene, stats, err := scene.BuildProp(spec)
+		builtScene, stats, err := sceneprop.BuildProp(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

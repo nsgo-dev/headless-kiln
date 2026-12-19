@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 func init() {
@@ -53,16 +53,16 @@ func (cf *constrainFlags) validate() error {
 	return nil
 }
 
-func (cf *constrainFlags) run(model *gltf.Document, src string, bm *anim3d.BoneMap, fps int, doc *clipResult) (scene.GLBNodeAnimation, string, error) {
+func (cf *constrainFlags) run(model *gltf.Document, src string, bm *anim3d.BoneMap, fps int, doc *clipResult) (scenecore4.GLBNodeAnimation, string, error) {
 	var stack []animconstraints.BoneConstraint
 	if cf.file != "" {
 		data, err := os.ReadFile(cf.file)
 		if err != nil {
-			return scene.GLBNodeAnimation{}, "", err
+			return scenecore4.GLBNodeAnimation{}, "", err
 		}
 		fromFile, err := animconstraints.ParseConstraintYAML(data)
 		if err != nil {
-			return scene.GLBNodeAnimation{}, "", fmt.Errorf("%s: %w", cf.file, err)
+			return scenecore4.GLBNodeAnimation{}, "", fmt.Errorf("%s: %w", cf.file, err)
 		}
 		stack = append(stack, fromFile...)
 	}
@@ -75,7 +75,7 @@ func (cf *constrainFlags) run(model *gltf.Document, src string, bm *anim3d.BoneM
 		FPS:         fps,
 	})
 	if err != nil {
-		return scene.GLBNodeAnimation{}, "", err
+		return scenecore4.GLBNodeAnimation{}, "", err
 	}
 	doc.Constrain = &rep
 	summary := fmt.Sprintf("constrain of %s (%d constraints), %.4g s, %d frames", rep.Source, rep.Constraints, rep.Duration, rep.Frames)

@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/quakemap"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spawns"
 )
 
@@ -147,7 +148,7 @@ func TestQuakeMapConvertImportExport(t *testing.T) {
 	}
 	var imp importResult
 	decodeOne(t, st, &imp)
-	if imp.Map == nil || imp.Offset != (scene.Vec{}) || imp.Bounds == nil || math.Abs(float64(imp.Bounds.Min[1])+0.5) > 1e-4 {
+	if imp.Map == nil || imp.Offset != (scenecore2.Vec{}) || imp.Bounds == nil || math.Abs(float64(imp.Bounds.Min[1])+0.5) > 1e-4 {
 		t.Fatalf("import %+v bounds %+v", imp.Map, imp.Bounds)
 	}
 	yaml, _ := os.ReadFile(scenePath)
@@ -159,7 +160,7 @@ func TestQuakeMapConvertImportExport(t *testing.T) {
 	if strings.Contains(string(yaml), "id: ground") {
 		t.Fatalf("a .map import added a floor:\n%s", yaml)
 	}
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil || sc.Built == nil {
 		t.Fatalf("load imported scene: %v %v", err, ds)
 	}

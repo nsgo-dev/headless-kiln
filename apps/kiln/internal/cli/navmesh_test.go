@@ -3,13 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestNavMeshCLIOBJAndOutputs(t *testing.T) {
@@ -80,7 +80,7 @@ func TestNavMeshCLIOBJAndOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read nav.json: %v", err)
 	}
-	var nm scene.NavMeshData
+	var nm scenescatter.NavMeshData
 	if err := json.Unmarshal(rawNav, &nm); err != nil {
 		t.Fatalf("unmarshal nav.json: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestNavMeshCLIOBJAndOutputs(t *testing.T) {
 		t.Fatalf("nav.glb missing or empty: err=%v", err)
 	}
 	sc, ds, _, err := loadModelFile(outGLB, modelVars{})
-	if err != nil || len(scene.WorldMeshes(sc)) == 0 {
+	if err != nil || len(sceneclothedit3.WorldMeshes(sc)) == 0 {
 		t.Fatalf("loadModelFile nav.glb failed: err=%v diags=%v", err, ds)
 	}
 }

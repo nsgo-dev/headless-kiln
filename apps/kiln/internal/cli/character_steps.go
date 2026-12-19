@@ -18,7 +18,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // The steps after the model turn it into a game asset, each by running another kiln command through sub on the newest model, p.cur.
@@ -116,7 +118,7 @@ func toonFlatKeep(c *gen.Character, projected bool) []string {
 	}
 	rebuilt := map[string]bool{}
 	if pt := c.Parts; !c.KeepsSurface() {
-		rebuilt["cloth"] = pt.ClothFrom != "" || len(pt.Outfit) > 0 && !slices.Contains(pt.Outfit, scene.PieceGenerated)
+		rebuilt["cloth"] = pt.ClothFrom != "" || len(pt.Outfit) > 0 && !slices.Contains(pt.Outfit, scenegarments.PieceGenerated)
 		rebuilt["skin"] = pt.Body != nil
 		rebuilt["face"] = pt.Face != nil
 		rebuilt["hair"] = len(pt.Hair) > 0
@@ -155,7 +157,7 @@ func (p *characterRun) rigStep() (characterStep, error) {
 		if p.c.KeepsSurface() {
 			args = append(args, "-body-keep-surface")
 			if p.c.TemplateHands() {
-				args = append(args, "-body-hands", scene.HandsTemplate)
+				args = append(args, "-body-hands", sceneassembly.HandsTemplate)
 			}
 		}
 		inputs = append(inputs, front, back)
@@ -235,7 +237,7 @@ func paintedFace(path string) bool {
 	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return false
 	}
-	return scene.HasPaintedFace(sc.Built)
+	return sceneface.HasPaintedFace(sc.Built)
 }
 
 // clipsFile, beside the clips model, lists each clip's length, which the review step plays it for.

@@ -13,7 +13,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func hmapTestWritePNG(t *testing.T, path string, img image.Image) {
@@ -248,7 +252,7 @@ func TestHeightmapMeshAlbedoEmbedsInGLB(t *testing.T) {
 		t.Fatal("expected HasAlbedo == true")
 	}
 
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -342,7 +346,7 @@ func TestHeightmapMeshDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -351,7 +355,7 @@ func TestHeightmapMeshDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

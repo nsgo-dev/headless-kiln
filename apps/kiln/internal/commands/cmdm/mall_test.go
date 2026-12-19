@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 )
 
 func TestMallCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, preset := range scene.MallTypes() {
+	for _, preset := range scenemarina.MallTypes() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer

@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func fscaTestWriteGLB(t *testing.T, path string, minP, maxP [3]float32) {
@@ -57,7 +56,7 @@ func fscaTestWriteGLB(t *testing.T, path string, minP, maxP [3]float32) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	raw, _, err := scene.ExportGLB(b, nil)
+	raw, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

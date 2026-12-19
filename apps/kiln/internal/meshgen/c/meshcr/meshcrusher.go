@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshcrusherCommand = &clikit.Command{
@@ -1630,7 +1630,7 @@ func mcrsWriteGLB(outPath string, opts mcrsOptions) (mcrsReport, error) {
 	if err != nil {
 		return mcrsReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mcrsReport{}, fmt.Errorf("meshcrusher: export glb: %w", err)
 	}

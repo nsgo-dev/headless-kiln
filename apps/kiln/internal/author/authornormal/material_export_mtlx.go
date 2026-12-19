@@ -4,7 +4,8 @@ import (
 	"path/filepath"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
 )
 
 // ---- MaterialX ----
@@ -21,7 +22,7 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 	for _, m := range x.materials {
 		var bindings []MatExportBinding
 		var err error
-		tex := func(property string, t *matxTex) *scene.MtlxTexture {
+		tex := func(property string, t *matxTex) *sceneexportmtlx.MtlxTexture {
 			if t == nil || err != nil {
 				return nil
 			}
@@ -33,7 +34,7 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 			if t.rotation != 0 {
 				x.note("%s: MaterialX export applies the offset and scale of KHR_texture_transform but not its rotation", m.name)
 			}
-			return &scene.MtlxTexture{File: filepath.ToSlash(rel), TexCoord: t.texCoord, Scale: t.scale, Offset: t.offset, WrapU: mtlxWraps[t.wrapS], WrapV: mtlxWraps[t.wrapT]}
+			return &sceneexportmtlx.MtlxTexture{File: filepath.ToSlash(rel), TexCoord: t.texCoord, Scale: t.scale, Offset: t.offset, WrapU: mtlxWraps[t.wrapS], WrapV: mtlxWraps[t.wrapT]}
 		}
 		emissive := [3]float64{}
 		if m.emits() {
@@ -41,7 +42,7 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 				emissive[i] = c * m.emissiveStrength
 			}
 		}
-		mm := scene.MtlxMaterial{
+		mm := sceneexportmtlx.MtlxMaterial{
 			Name: m.name, Unlit: m.unlit,
 			BaseColor: [3]float64(m.baseColor[:3]), Alpha: m.baseColor[3], BaseColorTex: tex("baseColorTexture", m.baseTex),
 			Metallic: m.metallic, Roughness: m.roughness, MetallicRoughnessTex: tex("metallicRoughnessTexture", m.mrTex),
@@ -84,7 +85,7 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 		if m.thickTex != nil {
 			x.note("%s: MaterialX export takes the volume thickness factor but not the thickness texture", m.name)
 		}
-		data, err := scene.EncodeMaterialX([]scene.MtlxMaterial{mm}, shader)
+		data, err := sceneexportusd.EncodeMaterialX([]sceneexportmtlx.MtlxMaterial{mm}, shader)
 		if err != nil {
 			return nil, err
 		}
@@ -93,13 +94,13 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 			return nil, err
 		}
 		x.written = append(x.written, p)
-		assets = append(assets, MatExportAsset{Target: MatExportMtlx, File: x.rel(p), Shader: scene.MtlxShaderDef(shader), Textures: bindings})
+		assets = append(assets, MatExportAsset{Target: MatExportMtlx, File: x.rel(p), Shader: sceneexportmtlx.MtlxShaderDef(shader), Textures: bindings})
 	}
 	return assets, nil
 }
 
 // mtlxShading adds m's character shading: skin scatters under the surface, the eye's cornea is a coat at the cornea's index, and hair takes an anisotropic highlight and a fuzz layer of its own colour.
-func (x *matxExport) mtlxShading(mm *scene.MtlxMaterial, m *matxMaterial) {
+func (x *matxExport) mtlxShading(mm *sceneexportmtlx.MtlxMaterial, m *matxMaterial) {
 	p := m.shading.params
 	switch m.shading.role {
 	case ShadingSkin:

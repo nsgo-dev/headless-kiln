@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // levelFlags are the export flags -level takes.
@@ -82,8 +83,8 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 	if dir == "" {
 		dir = filepath.Join("out", sceneBase(scenePath)+"-level")
 	}
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return err
 	}
 	if err != nil && !diag.HasErrors(ds) {

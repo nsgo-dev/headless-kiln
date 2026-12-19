@@ -2,12 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const roadnetTestFile = `defaults: {crosswalks: true, stopLines: true}
@@ -55,7 +54,7 @@ func TestRoadnetCLIFileWithLaneGraph(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var g scene.RoadLaneGraph
+	var g scenevertex.RoadLaneGraph
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +63,7 @@ func TestRoadnetCLIFileWithLaneGraph(t *testing.T) {
 	}
 
 	// The same network as JSON gives the same model.
-	spec, err := scene.ParseRoadNet([]byte(roadnetTestFile), false)
+	spec, err := scenevertex.ParseRoadNet([]byte(roadnetTestFile), false)
 	if err != nil {
 		t.Fatal(err)
 	}

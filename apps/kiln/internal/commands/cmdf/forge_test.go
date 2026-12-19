@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestForgeCLIDeterminismAndJSON(t *testing.T) {
@@ -72,9 +71,9 @@ func TestForgeCLIDeterminismAndJSON(t *testing.T) {
 
 func TestForgeCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ForgeStyles()
+	styles := scenebiome.ForgeStyles()
 
-	for i, preset := range scene.ForgeTypes() {
+	for i, preset := range scenebiome.ForgeTypes() {
 		style := styles[i%len(styles)]
 		litFlag := "-lit=true"
 		wantLit := true

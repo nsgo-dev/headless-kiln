@@ -17,7 +17,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func cldrTestWriteBoxGLB(t *testing.T, path string, sx, sy, sz float32) {
@@ -68,7 +68,7 @@ func cldrTestWriteBoxGLB(t *testing.T, path string, sx, sy, sz float32) {
 			}},
 		}},
 	}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

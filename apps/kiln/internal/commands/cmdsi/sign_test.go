@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 func TestCLISignAllTypesAndJSON(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, st := range scene.SignTypes() {
+	for _, st := range sceneprop.SignTypes() {
 		t.Run(st, func(t *testing.T) {
 			out := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
@@ -44,10 +44,10 @@ func TestCLISignAllTypesAndJSON(t *testing.T) {
 			if !doc.HasDisplayTexture || !doc.HasTangents || doc.Triangles == 0 {
 				t.Errorf("unexpected geometry flags: tex=%v tan=%v tris=%d", doc.HasDisplayTexture, doc.HasTangents, doc.Triangles)
 			}
-			if st == scene.SignTypeWarBanner && !doc.HasWindColors {
+			if st == sceneprop.SignTypeWarBanner && !doc.HasWindColors {
 				t.Error("expected HasWindColors=true for war-banner")
 			}
-			if (st == scene.SignTypeNeonSign || st == scene.SignTypeHoloKiosk) && !doc.HasEmissiveTexture {
+			if (st == sceneprop.SignTypeNeonSign || st == sceneprop.SignTypeHoloKiosk) && !doc.HasEmissiveTexture {
 				t.Errorf("expected HasEmissiveTexture=true for %s", st)
 			}
 

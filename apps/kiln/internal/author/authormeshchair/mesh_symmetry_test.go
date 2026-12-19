@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func msymTestBoxMesh(minX, maxX, minY, maxY, minZ, maxZ float32) render3d.Mesh {
@@ -310,7 +312,7 @@ func TestMeshSymmetryDeterminismAndGLBRoundTrip(t *testing.T) {
 	out2 := filepath.Join(dir, "out2.glb")
 
 	built := msymTestBuiltFromMesh(msymTestBoxMesh(-0.25, 1.0, 0, 1, 0, 1))
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}
@@ -346,7 +348,7 @@ func TestMeshSymmetryDeterminismAndGLBRoundTrip(t *testing.T) {
 		t.Fatalf("report mismatch: %+v vs %+v", rep1, rep2)
 	}
 
-	sc, _, err := scene.LoadModelFS(os.DirFS(dir), "out1.glb", scene.ImportOptions{})
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "out1.glb", scenecore2.ImportOptions{})
 	if err != nil || sc == nil || sc.Built == nil || len(sc.Built.Drawables) == 0 {
 		t.Fatalf("reload round-trip glb failed: err=%v", err)
 	}

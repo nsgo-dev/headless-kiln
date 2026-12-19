@@ -14,7 +14,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/vectorfield"
 )
@@ -35,7 +36,7 @@ type smokeVolumeMeta struct {
 	Resolution    [3]int  `json:"resolution"`
 	SimResolution [3]int  `json:"simResolution"`
 	// Bounds and CellSize are in Kiln's frame: glTF's right-handed Y up, metres, x and z centred on the domain and y up from its floor.
-	Bounds    scene.Box            `json:"bounds"`
+	Bounds    scenecore4.Box       `json:"bounds"`
 	CellSize  [3]float64           `json:"cellSize"`
 	Sampling  string               `json:"sampling"`
 	Axes      string               `json:"axes"`
@@ -61,12 +62,12 @@ type smokeVolumeChannel struct {
 
 // smokeVolumeEngine places the volume in an engine: its bounds in the engine's frame and units, and the engine axis each coordinate of the imported texture grows along.
 type smokeVolumeEngine struct {
-	Name   string    `json:"name"`
-	Axes   string    `json:"axes"`
-	Units  string    `json:"units"`
-	Bounds scene.Box `json:"bounds"`
-	UVW    [3]string `json:"uvw"`
-	Import string    `json:"import"`
+	Name   string         `json:"name"`
+	Axes   string         `json:"axes"`
+	Units  string         `json:"units"`
+	Bounds scenecore4.Box `json:"bounds"`
+	UVW    [3]string      `json:"uvw"`
+	Import string         `json:"import"`
 }
 
 // smokeVolumeEngines are the engines volume.json places the volume in. The atlas holds X across a tile, Y up a tile and Z through the slices; engines whose texture v runs down the image see Y falling along v, and Unity, which loads images bottom row first, sees it rising.
@@ -100,7 +101,7 @@ func writeSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 	hi := vectorfield.Vec{size[0] / 2, size[1], size[2] / 2}
 	meta := smokeVolumeMeta{
 		Version: 1, Frames: len(baked.Volumes), FrameStep: every, FrameRate: sig6(float64(fps) / float64(every)),
-		Resolution: dims, SimResolution: baked.Grid, Bounds: scene.Box{Min: sig6v(lo), Max: sig6v(hi)},
+		Resolution: dims, SimResolution: baked.Grid, Bounds: scenecore4.Box{Min: sig6v(lo), Max: sig6v(hi)},
 		Sampling:  "cell centres: cell (i, j, k) is at min + (i+0.5, j+0.5, k+0.5) * cellSize, the mean of the simulation cells it covers",
 		Axes:      vectorfield.GLTF.Axes,
 		AxisOrder: []string{"x", "y", "z"},
@@ -109,7 +110,7 @@ func writeSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 	for a := range 3 {
 		meta.CellSize[a] = sig6(size[a] / float64(dims[a]))
 	}
-	columns, rows := scene.SDFAtlasGrid(dims[2])
+	columns, rows := sceneperf.SDFAtlasGrid(dims[2])
 	if slices.Contains(formats, "slices-png") {
 		meta.Atlas = &sdfAtlas{Columns: columns, Rows: rows, TileWidth: dims[0], TileHeight: dims[1]}
 	}
@@ -117,7 +118,7 @@ func writeSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 		elo, ehi := e.frame.Box(lo, hi)
 		meta.Engines = append(meta.Engines, smokeVolumeEngine{
 			Name: e.frame.Name, Axes: e.frame.Axes, Units: e.frame.Units,
-			Bounds: scene.Box{Min: sig6v(elo), Max: sig6v(ehi)}, UVW: e.uvw, Import: e.importNote,
+			Bounds: scenecore4.Box{Min: sig6v(elo), Max: sig6v(ehi)}, UVW: e.uvw, Import: e.importNote,
 		})
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

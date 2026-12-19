@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // farmCommand generates procedural rural farm, barn, windmill, and countryside prop assets.
@@ -23,23 +25,23 @@ var FarmCommand = &clikit.Command{
 
 type farmResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Style       string     `json:"style"`
-	Crop        string     `json:"crop"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Style       string          `json:"style"`
+	Crop        string          `json:"crop"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineFarm(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,17 +58,17 @@ func defineFarm(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultFarmType,
-		fmt.Sprintf("rural farm `preset`: %s", strings.Join(scene.FarmTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultFarmStyle,
-		fmt.Sprintf("architectural and seasonal material `style`: %s", strings.Join(scene.FarmStyles(), ", ")))
-	fs.StringVar(&crop, "crop", scene.DefaultFarmCrop,
-		fmt.Sprintf("crop variety for crop-plot, farm-cart, and farmstead `crop`: %s", strings.Join(scene.FarmCrops(), ", ")))
+	fs.StringVar(&assetType, "type", scenebiome.DefaultFarmType,
+		fmt.Sprintf("rural farm `preset`: %s", strings.Join(scenebiome.FarmTypes(), ", ")))
+	fs.StringVar(&style, "style", scenebiome.DefaultFarmStyle,
+		fmt.Sprintf("architectural and seasonal material `style`: %s", strings.Join(scenebiome.FarmStyles(), ", ")))
+	fs.StringVar(&crop, "crop", scenebiome.DefaultFarmCrop,
+		fmt.Sprintf("crop variety for crop-plot, farm-cart, and farmstead `crop`: %s", strings.Join(scenebiome.FarmCrops(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with sunny golden countryside lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultFarmSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultFarmSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +96,7 @@ func defineFarm(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.FarmSpec{
+		spec := scenebiome.FarmSpec{
 			Type:   assetType,
 			Style:  style,
 			Crop:   crop,
@@ -103,11 +105,11 @@ func defineFarm(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildFarm(spec)
+		builtScene, stats, err := scenebiome.BuildFarm(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -125,7 +127,7 @@ func defineFarm(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildFarmSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildFarmSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

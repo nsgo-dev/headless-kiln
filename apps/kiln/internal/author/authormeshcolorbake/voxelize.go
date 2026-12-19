@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -123,7 +124,7 @@ func sanitizeVoxelNodeName(s string) string {
 }
 
 // VoxelizeScene converts all visible geometry in sc into a greedy-meshed voxel art scene.
-func VoxelizeScene(sc *scene.Scene, opts VoxelizeOptions) (*VoxelizeResult, error) {
+func VoxelizeScene(sc *sceneclothedit1.Scene, opts VoxelizeOptions) (*VoxelizeResult, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("voxelize: scene has no built geometry")
 	}
@@ -257,7 +258,7 @@ func EncodeVoxelGLB(built *scenemodel.Built) ([]byte, error) {
 	if built == nil || len(built.Drawables) == 0 {
 		return nil, errors.New("voxelize glb: empty built scene")
 	}
-	return scene.EncodeGLBFull(built, nil)
+	return sceneexportglb.EncodeGLBFull(built, nil)
 }
 
 // --- Colored triangle extraction ---

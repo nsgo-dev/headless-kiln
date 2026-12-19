@@ -16,7 +16,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 )
 
 var tintmaskCommand = &command{
@@ -28,19 +33,19 @@ var tintmaskCommand = &command{
 
 type tintmaskResult struct {
 	result
-	Input     string              `json:"input"`
-	Source    string              `json:"source"`
-	Size      int                 `json:"size"`
-	Margin    int                 `json:"margin"`
-	Channels  []scene.TintChannel `json:"channels,omitempty"`
-	Presets   []tintPreset        `json:"presets,omitempty"`
-	Covered   float64             `json:"uvCoverage"`
-	Overlap   int                 `json:"overlapTexels,omitempty"`
-	Unmatched int                 `json:"unmatchedTexels,omitempty"`
-	Clipped   float64             `json:"clipped,omitempty"`
-	MaxError  float64             `json:"maxError"`
-	Files     []string            `json:"files,omitempty"`
-	Preview   string              `json:"preview,omitempty"`
+	Input     string                      `json:"input"`
+	Source    string                      `json:"source"`
+	Size      int                         `json:"size"`
+	Margin    int                         `json:"margin"`
+	Channels  []scenelighting.TintChannel `json:"channels,omitempty"`
+	Presets   []tintPreset                `json:"presets,omitempty"`
+	Covered   float64                     `json:"uvCoverage"`
+	Overlap   int                         `json:"overlapTexels,omitempty"`
+	Unmatched int                         `json:"unmatchedTexels,omitempty"`
+	Clipped   float64                     `json:"clipped,omitempty"`
+	MaxError  float64                     `json:"maxError"`
+	Files     []string                    `json:"files,omitempty"`
+	Preview   string                      `json:"preview,omitempty"`
 }
 
 // tintPreset is one named palette: a #rrggbb sRGB colour per channel in use, and the recoloured base colour -variants wrote for it.
@@ -57,7 +62,7 @@ type tintPalette struct {
 	Source     string                       `json:"source"`
 	Mask       string                       `json:"mask"`
 	Base       string                       `json:"base"`
-	Channels   []scene.TintChannel          `json:"channels"`
+	Channels   []scenelighting.TintChannel  `json:"channels"`
 	Presets    []tintPreset                 `json:"presets"`
 	Parameters map[string]map[string]string `json:"parameters"`
 }
@@ -87,13 +92,13 @@ func defineTintmask(a *app, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.StringVar(&sourceStr, "source", string(scene.TintSourceMaterial), "region `source`: "+strings.Join(scene.TintSources(), ", ")+"; with no channel given, material and part fill r, g, b and a with the first four regions")
-	for k, role := range scene.TintChannelRoles {
-		fs.StringVar(&chans[k], scene.TintChannelNames[k], "", fmt.Sprintf("comma-separated %s-channel `regions`: material or node names (globs), or #rrggbb ID colours with -source vcolor or idmap", role))
+	fs.StringVar(&sourceStr, "source", string(scenelighting.TintSourceMaterial), "region `source`: "+strings.Join(scenelighting.TintSources(), ", ")+"; with no channel given, material and part fill r, g, b and a with the first four regions")
+	for k, role := range scenelighting.TintChannelRoles {
+		fs.StringVar(&chans[k], scenelighting.TintChannelNames[k], "", fmt.Sprintf("comma-separated %s-channel `regions`: material or node names (globs), or #rrggbb ID colours with -source vcolor or idmap", role))
 	}
 	fs.StringVar(&none, "none", "", "comma-separated #rrggbb ID `colours` that belong to no channel, such as an ID map's background, so borders towards them stay soft")
 	fs.StringVar(&idMap, "id-map", "", "ID map `image` over the model's UVs (needs -source idmap); its anti-aliased borders stay soft in the masks")
-	fs.Float64Var(&tolerance, "tolerance", scene.DefaultTintTolerance, "how far an ID colour may sit from a listed colour, or the blend of two, in sRGB `units` over the RGB cube")
+	fs.Float64Var(&tolerance, "tolerance", scenelighting.DefaultTintTolerance, "how far an ID colour may sit from a listed colour, or the blend of two, in sRGB `units` over the RGB cube")
 	fs.IntVar(&size, "size", 1024, "mask and base texture size `N` (power of two in 64..4096)")
 	fs.IntVar(&margin, "margin", 4, "how many `texels` (0..64) the regions grow into the UV padding, so mips do not bleed across seams")
 	fs.Var(&presets, "preset", "named `palette` name=#rrggbb,... giving the r, g, b and a colours in order (an empty entry keeps the default); repeatable")
@@ -107,12 +112,12 @@ func defineTintmask(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("tintmask takes one model file, got %d arguments", len(args))
 		}
-		source, err := scene.ParseTintSource(sourceStr)
+		source, err := scenelighting.ParseTintSource(sourceStr)
 		if err != nil {
 			return usagef("-source: %v", err)
 		}
-		if !scene.IsValidBakeSize(size) {
-			return usagef("-size must be a power of two between 64 and %d, got %d", scene.MaxTextureSize, size)
+		if !scenecore5.IsValidBakeSize(size) {
+			return usagef("-size must be a power of two between 64 and %d, got %d", scenecore3.MaxTextureSize, size)
 		}
 		if margin < 0 || margin > 64 {
 			return usagef("-margin must be between 0 and 64, got %d", margin)
@@ -120,26 +125,26 @@ func defineTintmask(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !(tolerance > 0) || tolerance > 2 {
 			return usagef("-tolerance must be in (0, 2], got %v", tolerance)
 		}
-		idSource := source == scene.TintSourceVColor || source == scene.TintSourceIDMap
-		if (idMap != "") != (source == scene.TintSourceIDMap) {
+		idSource := source == scenelighting.TintSourceVColor || source == scenelighting.TintSourceIDMap
+		if (idMap != "") != (source == scenelighting.TintSourceIDMap) {
 			return usagef("-id-map and -source idmap go together")
 		}
 		if none != "" && !idSource {
 			return usagef("-none needs -source vcolor or idmap")
 		}
-		opts := scene.TintMaskOptions{Source: source, Tolerance: tolerance, Size: size, Margin: margin, None: tintList(none)}
+		opts := scenelighting.TintMaskOptions{Source: source, Tolerance: tolerance, Size: size, Margin: margin, None: tintList(none)}
 		for k := range chans {
 			opts.Channels[k] = tintList(chans[k])
 			if idSource {
 				for _, c := range opts.Channels[k] {
-					if _, err := scene.ParseHexColorRGB(c); err != nil {
-						return usagef("-%s: %v", scene.TintChannelNames[k], err)
+					if _, err := sceneproctex.ParseHexColorRGB(c); err != nil {
+						return usagef("-%s: %v", scenelighting.TintChannelNames[k], err)
 					}
 				}
 			}
 		}
 		for _, c := range opts.None {
-			if _, err := scene.ParseHexColorRGB(c); err != nil {
+			if _, err := sceneproctex.ParseHexColorRGB(c); err != nil {
 				return usagef("-none: %v", err)
 			}
 		}
@@ -167,7 +172,7 @@ func defineTintmask(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		stem = sanitizeFilePart(stem)
 
-		res, err := scene.BakeTintMasks(sc.Built, opts)
+		res, err := scenelighting.BakeTintMasks(sc.Built, opts)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -242,7 +247,7 @@ func defineTintmask(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			recolored[i] = scene.ApplyTintPalette(res.Base, res.Mask, lin)
+			recolored[i] = scenelighting.ApplyTintPalette(res.Base, res.Mask, lin)
 			if variants {
 				name := stem + "_" + sanitizeFilePart(palettes[i].Name) + "_basecolor.png"
 				if err := writePNG(name, recolored[i]); err != nil {
@@ -329,11 +334,11 @@ func parseTintPresets(specs []string) ([]tintPreset, error) {
 			if f = strings.TrimSpace(f); f == "" {
 				continue
 			}
-			rgb, err := scene.ParseHexColorRGB(f)
+			rgb, err := sceneproctex.ParseHexColorRGB(f)
 			if err != nil {
 				return nil, usagef("-preset %s: %v", name, err)
 			}
-			p.Colors[scene.TintChannelNames[k]] = fmt.Sprintf("#%02x%02x%02x", tintByte(rgb[0]), tintByte(rgb[1]), tintByte(rgb[2]))
+			p.Colors[scenelighting.TintChannelNames[k]] = fmt.Sprintf("#%02x%02x%02x", tintByte(rgb[0]), tintByte(rgb[1]), tintByte(rgb[2]))
 		}
 		if len(p.Colors) == 0 {
 			return nil, usagef("-preset %s gives no colour", name)
@@ -348,15 +353,15 @@ func tintByte(v float64) uint8 { return uint8(v*255 + 0.5) }
 // tintLinearPalette is a preset's colours in linear light, white for channels it leaves out.
 func tintLinearPalette(p tintPreset) ([4][3]float64, error) {
 	var lin [4][3]float64
-	for k, ch := range scene.TintChannelNames {
+	for k, ch := range scenelighting.TintChannelNames {
 		lin[k] = [3]float64{1, 1, 1}
 		if c, ok := p.Colors[ch]; ok {
-			rgb, err := scene.ParseHexColorRGB(c)
+			rgb, err := sceneproctex.ParseHexColorRGB(c)
 			if err != nil {
 				return lin, err
 			}
 			for i := range 3 {
-				lin[k][i] = scene.SRGBToLinear(rgb[i])
+				lin[k][i] = scenelighting.SRGBToLinear(rgb[i])
 			}
 		}
 	}
@@ -373,16 +378,16 @@ func tintPreview(inPath string, recolored []*image.NRGBA) (*image.RGBA, error) {
 			return nil, err
 		}
 		if img != nil {
-			scene.ApplyTintTexture(sc.Built, img, "tint_preview")
+			scenelighting.ApplyTintTexture(sc.Built, img, "tint_preview")
 		}
-		wb, ok, _ := scene.TargetBounds(sc.Built, "")
+		wb, ok, _ := scenecore8.TargetBounds(sc.Built, "")
 		if !ok {
 			return nil, nil
 		}
-		cam := scene.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
+		cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
 		syncBuiltMeshIDs(sc.Built)
 		syncBuiltMaterialIDs(sc.Built)
-		restore := scene.ApplyStudioLighting(sc.Built)
+		restore := scenecore8.ApplyStudioLighting(sc.Built)
 		sess, err := renderanime.NewSession(sc.Built, rendercore.Options{W: cell, H: cell, MSAA: 4})
 		if err != nil {
 			restore()

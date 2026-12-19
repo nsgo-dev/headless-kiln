@@ -19,7 +19,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // openCupCAD is an open cup, 0.8 m across and 0.6 m tall with 4 cm walls and a 6 cm base; lBracketCAD an L-shaped bracket with 0.2 m arms 0.8 m long, 0.3 m deep.
@@ -385,8 +386,8 @@ func TestCheckColliders(t *testing.T) {
 		t.Fatal(err)
 	}
 	// box returns a collision-only box node with half extents h about c.
-	box := func(name string, c, h [3]float64) scene.GLBColliderNode {
-		n := scene.GLBColliderNode{Name: name + "-boxcolonly", Translation: c, Rotation: [4]float64{0, 0, 0, 1}}
+	box := func(name string, c, h [3]float64) scenecore2.GLBColliderNode {
+		n := scenecore2.GLBColliderNode{Name: name + "-boxcolonly", Translation: c, Rotation: [4]float64{0, 0, 0, 1}}
 		for i := range 8 {
 			n.Positions = append(n.Positions, [3]float32{float32(h[0] * axisSign(i&1)), float32(h[1] * axisSign(i&2)), float32(h[2] * axisSign(i&4))})
 		}
@@ -396,16 +397,16 @@ func TestCheckColliders(t *testing.T) {
 	// The bracket spans y = -0.15 to 0.15 with its arms along +x and -z from the origin.
 	for _, tc := range []struct {
 		name  string
-		nodes []scene.GLBColliderNode
+		nodes []scenecore2.GLBColliderNode
 		code  int
 		want  []string
 	}{
-		{"missing", []scene.GLBColliderNode{box("arm_x", [3]float64{0.5, 0, -0.1}, [3]float64{0.3, 0.15, 0.1}), box("arm_z", [3]float64{0.1, 0, -0.4}, [3]float64{0.1, 0.15, 0.4}), box("stray", [3]float64{3, 0, 3}, [3]float64{0.1, 0.1, 0.1})}, ExitFailed, []string{diag.CodeColliderMissesMesh}},
-		{"oversized", []scene.GLBColliderNode{box("whole", [3]float64{0.4, 0, -0.4}, [3]float64{0.6, 0.35, 0.6})}, ExitOK, []string{diag.CodeColliderOvershoots}},
-		{"partial", []scene.GLBColliderNode{box("arm_x", [3]float64{0.4, 0, -0.1}, [3]float64{0.4, 0.15, 0.1})}, ExitOK, []string{diag.CodeColliderCoverageLow}},
+		{"missing", []scenecore2.GLBColliderNode{box("arm_x", [3]float64{0.5, 0, -0.1}, [3]float64{0.3, 0.15, 0.1}), box("arm_z", [3]float64{0.1, 0, -0.4}, [3]float64{0.1, 0.15, 0.4}), box("stray", [3]float64{3, 0, 3}, [3]float64{0.1, 0.1, 0.1})}, ExitFailed, []string{diag.CodeColliderMissesMesh}},
+		{"oversized", []scenecore2.GLBColliderNode{box("whole", [3]float64{0.4, 0, -0.4}, [3]float64{0.6, 0.35, 0.6})}, ExitOK, []string{diag.CodeColliderOvershoots}},
+		{"partial", []scenecore2.GLBColliderNode{box("arm_x", [3]float64{0.4, 0, -0.1}, [3]float64{0.4, 0.15, 0.1})}, ExitOK, []string{diag.CodeColliderCoverageLow}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b, err := scene.AppendGLBColliders(glb, tc.nodes)
+			b, err := scenecore4.AppendGLBColliders(glb, tc.nodes)
 			if err != nil {
 				t.Fatal(err)
 			}

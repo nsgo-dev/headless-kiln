@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var correctiveCommand = &command{
@@ -28,7 +30,7 @@ type correctiveResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	scene.CorrectiveSmoothReport
+	sceneclothproxy.CorrectiveSmoothReport
 }
 
 func defineCorrective(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,12 +51,12 @@ func defineCorrective(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", animcore.MaxFPS))
 	fs.StringVar(&poseFile, "pose", "", "*.pose.yaml `file` (from kiln pose save) to pose the rig with instead of -clip")
 	fs.BoolVar(&all, "all", false, "bake every frame of -clip into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose")
-	fs.StringVar(&prefix, "name", scene.DefaultCorrectivePrefix, "-all: morph target name `prefix`; targets are <prefix>.<clip>.<frame>")
-	fs.IntVar(&iters, "iterations", scene.DefaultCorrectiveIterations, fmt.Sprintf("smoothing `iterations` (0-%d), Blender's Repeat", scene.MaxCorrectiveIterations))
-	fs.Float64Var(&factor, "factor", scene.DefaultCorrectiveFactor, "smoothing `factor` in [0, 1]")
-	fs.Float64Var(&scale, "scale", scene.DefaultCorrectiveScale, "`multiplier` of the restored rest detail, compensating for scale")
-	fs.StringVar(&smoothStr, "smooth", string(scene.CorrectiveSmoothSimple), "smooth `type`: simple or length-weight")
-	fs.StringVar(&restStr, "rest", string(scene.CorrectiveRestOriginal), "rest `source` the detail is measured on: original (mesh positions) or bind (skinned at the rig's rest pose)")
+	fs.StringVar(&prefix, "name", sceneclothproxy.DefaultCorrectivePrefix, "-all: morph target name `prefix`; targets are <prefix>.<clip>.<frame>")
+	fs.IntVar(&iters, "iterations", sceneclothproxy.DefaultCorrectiveIterations, fmt.Sprintf("smoothing `iterations` (0-%d), Blender's Repeat", sceneclothproxy.MaxCorrectiveIterations))
+	fs.Float64Var(&factor, "factor", sceneclothproxy.DefaultCorrectiveFactor, "smoothing `factor` in [0, 1]")
+	fs.Float64Var(&scale, "scale", sceneclothproxy.DefaultCorrectiveScale, "`multiplier` of the restored rest detail, compensating for scale")
+	fs.StringVar(&smoothStr, "smooth", string(sceneclothproxy.CorrectiveSmoothSimple), "smooth `type`: simple or length-weight")
+	fs.StringVar(&restStr, "rest", string(sceneclothproxy.CorrectiveRestOriginal), "rest `source` the detail is measured on: original (mesh positions) or bind (skinned at the rig's rest pose)")
 	fs.BoolVar(&pin, "pin-boundary", false, "keep open boundary vertices from smoothing")
 	fs.BoolVar(&onlySmth, "only-smooth", false, "output the smoothed deformation without restoring rest detail")
 	fs.StringVar(&vgroup, "vgroup", "", "limit the effect per vertex by a `channel`: joint:<name> (its skin weight) or color:r|g|b|a")
@@ -95,22 +97,22 @@ func defineCorrective(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(prefix) == "" {
 			return usagef("-name must not be empty")
 		}
-		smooth, err := scene.ParseCorrectiveSmoothType(smoothStr)
+		smooth, err := sceneclothproxy.ParseCorrectiveSmoothType(smoothStr)
 		if err != nil {
 			return usagef("-smooth: %v", err)
 		}
-		rest, err := scene.ParseCorrectiveRest(restStr)
+		rest, err := sceneclothproxy.ParseCorrectiveRest(restStr)
 		if err != nil {
 			return usagef("-rest: %v", err)
 		}
 		if invertVG && vgroup == "" {
 			return usagef("-invert-vgroup needs -vgroup")
 		}
-		opts := scene.CorrectiveSmoothOptions{
+		opts := sceneclothproxy.CorrectiveSmoothOptions{
 			Iterations: iters, Factor: factor, Scale: scale, Smooth: smooth, Rest: rest,
 			PinBoundary: pin, OnlySmooth: onlySmth, VGroup: vgroup, InvertVGroup: invertVG,
 		}
-		if err := scene.ValidateCorrectiveSmoothOptions(opts); err != nil {
+		if err := sceneclothproxy.ValidateCorrectiveSmoothOptions(opts); err != nil {
 			return usagef("%v", err)
 		}
 		if out == "" {
@@ -125,13 +127,13 @@ func defineCorrective(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		var pose scene.CorrectivePose
+		var pose sceneclothproxy.CorrectivePose
 		if poseFile != "" {
 			raw, err := os.ReadFile(poseFile)
 			if err != nil {
 				return fail(err)
 			}
-			if pose.Pose, err = scene.UnmarshalPoseYAML(raw); err != nil {
+			if pose.Pose, err = scenelod.UnmarshalPoseYAML(raw); err != nil {
 				return fail(fmt.Errorf("-pose %s: %w", poseFile, err))
 			}
 		}
@@ -146,18 +148,18 @@ func defineCorrective(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var anims []scenemodel.GLBAnimation
 		if all {
-			anims, doc.CorrectiveSmoothReport, err = scene.CorrectiveSmoothClip(sc.Built, clip, fps, prefix, opts)
+			anims, doc.CorrectiveSmoothReport, err = sceneclothproxy.CorrectiveSmoothClip(sc.Built, clip, fps, prefix, opts)
 		} else {
 			pose.Clip, pose.Time = clip, timeSec
 			if set["frame"] {
 				pose.Time = float64(frame) / float64(fps)
 			}
-			doc.CorrectiveSmoothReport, err = scene.CorrectiveSmoothPose(sc.Built, pose, opts)
+			doc.CorrectiveSmoothReport, err = sceneclothproxy.CorrectiveSmoothPose(sc.Built, pose, opts)
 		}
 		if err != nil {
 			return fail(err)
 		}
-		outBytes, _, err := scene.ExportGLB(sc.Built, anims)
+		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 		if err != nil {
 			return fail(err)
 		}

@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshRocketStyle selects the aerospace silhouette and structural layout for BuildMeshRocket.
@@ -1239,7 +1240,7 @@ func BuildMeshRocket(opts MeshRocketOptions) (*scenemodel.Built, MeshRocketRepor
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshRocketReport{
 		Style:     string(cfg.style),
@@ -1268,7 +1269,7 @@ func WriteMeshRocketGLB(outPath string, opts MeshRocketOptions) (MeshRocketRepor
 	if err != nil {
 		return MeshRocketReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshRocketReport{}, fmt.Errorf("meshrocket: export GLB: %w", err)
 	}

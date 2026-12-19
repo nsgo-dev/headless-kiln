@@ -10,7 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 func decodeBillboardPNG(t *testing.T, path string) (*image.NRGBA, []byte) {
@@ -257,7 +258,7 @@ func TestBillboardCrossCardModes(t *testing.T) {
 				t.Errorf("%s albedo atlas has no opaque pixels", tc.mode)
 			}
 
-			reloaded, ds, err := scene.LoadModelFS(os.DirFS(dir), tc.mode+".glb", scene.ImportOptions{})
+			reloaded, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), tc.mode+".glb", scenecore2.ImportOptions{})
 			if err != nil {
 				t.Fatalf("reload %s: %v (diags: %v)", outGLB, err, ds)
 			}

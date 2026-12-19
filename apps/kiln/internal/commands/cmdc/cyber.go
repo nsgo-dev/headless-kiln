@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // cyberCommand generates procedural cyberpunk urban street and rooftop assets:
@@ -25,23 +27,23 @@ var CyberCommand = &clikit.Command{
 
 type cyberResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Neon        string    `json:"neon"`
-	Glow        float64   `json:"glow"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Neon        string         `json:"neon"`
+	Glow        float64        `json:"glow"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func defineCyber(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,18 +60,18 @@ func defineCyber(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&cyberType, "type", scene.DefaultCyberType,
-		fmt.Sprintf("cyberpunk asset `preset`: %s", strings.Join(scene.CyberTypes(), ", ")))
-	fs.StringVar(&neon, "neon", scene.DefaultCyberNeon,
-		fmt.Sprintf("emissive neon accent `palette`: %s", strings.Join(scene.CyberNeons(), ", ")))
-	fs.Float64Var(&glow, "glow", scene.DefaultCyberGlow,
+	fs.StringVar(&cyberType, "type", scenelighting.DefaultCyberType,
+		fmt.Sprintf("cyberpunk asset `preset`: %s", strings.Join(scenelighting.CyberTypes(), ", ")))
+	fs.StringVar(&neon, "neon", scenelighting.DefaultCyberNeon,
+		fmt.Sprintf("emissive neon accent `palette`: %s", strings.Join(scenelighting.CyberNeons(), ", ")))
+	fs.Float64Var(&glow, "glow", scenelighting.DefaultCyberGlow,
 		"emissive strength `multiplier` for neon tubes and holograms (0..4)")
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with dark neon-night cyber lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultCyberSeed,
+	fs.Int64Var(&seed, "seed", scenelighting.DefaultCyberSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -113,7 +115,7 @@ func defineCyber(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		spec := scene.CyberSpec{
+		spec := scenelighting.CyberSpec{
 			Type:         cyberType,
 			Neon:         neon,
 			Glow:         glow,
@@ -124,11 +126,11 @@ func defineCyber(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:         seed,
 		}
 
-		builtScene, stats, err := scene.BuildCyber(spec)
+		builtScene, stats, err := scenelighting.BuildCyber(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -147,7 +149,7 @@ func defineCyber(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildCyberSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenelighting.BuildCyberSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

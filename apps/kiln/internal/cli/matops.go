@@ -13,7 +13,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 var matopsCommand = &command{
@@ -34,7 +38,7 @@ type matopsListResult struct {
 	result
 	Operation string `json:"operation"`
 	Model     string `json:"model"`
-	scene.MaterialListReport
+	scenelod.MaterialListReport
 }
 
 type matopsMergeResult struct {
@@ -43,7 +47,7 @@ type matopsMergeResult struct {
 	Model     string `json:"model"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	scene.MaterialMergeReport
+	scenelod.MaterialMergeReport
 }
 
 type matopsEditResult struct {
@@ -52,7 +56,7 @@ type matopsEditResult struct {
 	Model     string `json:"model"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	scene.MaterialEditReport
+	scenelod.MaterialEditReport
 }
 
 type matopsAssignResult struct {
@@ -61,7 +65,7 @@ type matopsAssignResult struct {
 	Model     string `json:"model"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	scene.MaterialAssignReport
+	scenelod.MaterialAssignReport
 }
 
 func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -86,7 +90,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON            bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` for merge, edit or assign")
-	fs.Float64Var(&tol, "tol", scene.DefaultMaterialMergeTolerance, "merge: per-channel PBR parameter `tolerance` (>= 0)")
+	fs.Float64Var(&tol, "tol", scenelod.DefaultMaterialMergeTolerance, "merge: per-channel PBR parameter `tolerance` (>= 0)")
 	fs.BoolVar(&joinParts, "join-parts", false, "merge: concatenate compatible static rigid parts sharing a material to reduce draw calls")
 	fs.StringVar(&matchPattern, "match", "", "edit: material slot `name` or glob pattern (such as \"*\" or \"Steel_*\")")
 	fs.StringVar(&colorHex, "color", "", "edit: sRGB base color override `#rrggbb` or `#rrggbbaa`")
@@ -148,7 +152,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			doc.MaterialListReport = scene.ListMaterials(sc.Built)
+			doc.MaterialListReport = scenelod.ListMaterials(sc.Built)
 			if !asJSON {
 				printMaterialList(a, doc.MaterialListReport)
 			}
@@ -173,7 +177,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			rep, err := scene.MergeMaterials(sc.Built, scene.MaterialMergeOptions{
+			rep, err := scenelod.MergeMaterials(sc.Built, scenelod.MaterialMergeOptions{
 				Tolerance: tol,
 				JoinParts: joinParts,
 			})
@@ -197,13 +201,13 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.TrimSpace(matchPattern) == "" {
 				return usagef("matops edit requires -match <name|glob|*>")
 			}
-			opts := scene.MaterialEditOptions{
+			opts := scenelod.MaterialEditOptions{
 				Match:  matchPattern,
 				Rename: rename,
 			}
 			hasEdit := rename != ""
 			if set["color"] {
-				r, g, b, al, hasA, err := scene.ParseHexColorRGBA(colorHex)
+				r, g, b, al, hasA, err := scenelod.ParseHexColorRGBA(colorHex)
 				if err != nil {
 					return usagef("-color: %v", err)
 				}
@@ -231,7 +235,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 				hasEdit = true
 			}
 			if set["emissive"] {
-				c, err := scene.ParseHexColorRGB(emissiveHex)
+				c, err := sceneproctex.ParseHexColorRGB(emissiveHex)
 				if err != nil {
 					return usagef("-emissive: %v", err)
 				}
@@ -260,7 +264,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 				hasEdit = true
 			}
 			if set["alpha"] {
-				am, err := scene.ParseAlphaMode(alphaStr)
+				am, err := scenelod.ParseAlphaMode(alphaStr)
 				if err != nil {
 					return usagef("-alpha: %v", err)
 				}
@@ -268,7 +272,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 				hasEdit = true
 			}
 			if set["basecolor-tex"] {
-				tex, err := scene.LoadTextureFile(baseColorTex)
+				tex, err := scenelod.LoadTextureFile(baseColorTex)
 				if err != nil {
 					return err
 				}
@@ -276,7 +280,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 				hasEdit = true
 			}
 			if set["normal-tex"] {
-				tex, err := scene.LoadTextureFile(normalTex)
+				tex, err := scenelod.LoadTextureFile(normalTex)
 				if err != nil {
 					return err
 				}
@@ -284,7 +288,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 				hasEdit = true
 			}
 			if set["orm-tex"] {
-				tex, err := scene.LoadTextureFile(ormTex)
+				tex, err := scenelod.LoadTextureFile(ormTex)
 				if err != nil {
 					return err
 				}
@@ -309,7 +313,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			rep, err := scene.EditMaterials(sc.Built, opts)
+			rep, err := scenelod.EditMaterials(sc.Built, opts)
 			if err != nil {
 				return err
 			}
@@ -348,11 +352,11 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			assignOpts := scene.MaterialAssignOptions{
+			assignOpts := scenelod.MaterialAssignOptions{
 				PartPattern: partPattern,
 			}
 			if isMaterialYAMLRef(materialRef) {
-				mat, stem, mds, merr := scene.LoadMaterialFile(materialRef)
+				mat, stem, mds, merr := scenewaterbody.LoadMaterialFile(materialRef)
 				doc.Diagnostics = append(doc.Diagnostics, mds...)
 				if merr != nil {
 					if diag.HasErrors(mds) {
@@ -365,7 +369,7 @@ func defineMatOps(a *app, fs *flag.FlagSet) func(args []string) error {
 			} else {
 				assignOpts.SlotName = materialRef
 			}
-			rep, err := scene.AssignMaterial(sc.Built, assignOpts)
+			rep, err := scenelod.AssignMaterial(sc.Built, assignOpts)
 			if err != nil {
 				return err
 			}
@@ -413,18 +417,18 @@ func exportMatOpsGLB(b *scenemodel.Built, out string) (int, error) {
 // matOpsGLB is b as a .glb with the model's clips.
 func matOpsGLB(b *scenemodel.Built) ([]byte, error) {
 	var modelAnims []scenemodel.GLBAnimation
-	modelClips, _ := scene.ModelClips(b, 30)
+	modelClips, _ := scenefbx.ModelClips(b, 30)
 	for _, mc := range modelClips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
-	glbBytes, _, err := scene.ExportGLB(b, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(b, modelAnims)
 	if err != nil {
 		return nil, fmt.Errorf("matops export: %w", err)
 	}
 	return glbBytes, nil
 }
 
-func printMaterialList(a *app, rep scene.MaterialListReport) {
+func printMaterialList(a *app, rep scenelod.MaterialListReport) {
 	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "SLOT\tNAME\tCOLOR\tROUGH\tMETAL\tEMISSIVE\tALPHA\t2SIDE\tTEXTURES\tTRIS\tPARTS\tSTATUS")
 	for _, s := range rep.Slots {

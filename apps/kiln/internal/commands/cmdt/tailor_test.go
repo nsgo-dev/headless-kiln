@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestTailorCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +67,8 @@ func TestTailorCLISingleJSONAndScene(t *testing.T) {
 
 func TestTailorCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.TailorStyles()
-	for i, preset := range scene.TailorTypes() {
+	styles := scenetannery.TailorStyles()
+	for i, preset := range scenetannery.TailorTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

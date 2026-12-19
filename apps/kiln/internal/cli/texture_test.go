@@ -9,7 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
@@ -153,7 +154,7 @@ layers:
 	if ksc, kds, kerr := kiln.LoadScene(scenePath, kiln.SceneOptions{}); kerr != nil || kiln.HasErrors(kds) || ksc == nil {
 		t.Fatalf("pkg/kiln.LoadScene: err=%v diags=%v", kerr, kds)
 	}
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load: %v (diags=%v)", err, ds)
 	}

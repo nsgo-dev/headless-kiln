@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestLaundromatCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestLaundromatCLISingleJSONAndScene(t *testing.T) {
 
 func TestLaundromatCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.LaundromatStyles()
-	for i, preset := range scene.LaundromatTypes() {
+	styles := scenetemple.LaundromatStyles()
+	for i, preset := range scenetemple.LaundromatTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

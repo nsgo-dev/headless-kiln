@@ -12,7 +12,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 // emitterCommand generates engine-neutral game particle emitter definitions and optional baked preview GLB meshes.
@@ -24,19 +29,19 @@ var EmitterCommand = &clikit.Command{
 
 type emitterCLIResult struct {
 	clikit.Result
-	File            string                     `json:"file"`
-	Bytes           int                        `json:"bytes"`
-	MeshFile        string                     `json:"meshFile,omitempty"`
-	MeshBytes       int                        `json:"meshBytes,omitempty"`
-	Preset          string                     `json:"preset"`
-	Name            string                     `json:"name"`
-	Shape           string                     `json:"shape"`
-	BlendMode       string                     `json:"blendMode"`
-	Alignment       string                     `json:"alignment"`
-	SnapshotTime    float64                    `json:"snapshotTime"`
-	ActiveParticles int                        `json:"activeParticles"`
-	Bounds          scene.EmitterBounds        `json:"bounds"`
-	Preview         *scene.EmitterPreviewStats `json:"preview,omitempty"`
+	File            string                        `json:"file"`
+	Bytes           int                           `json:"bytes"`
+	MeshFile        string                        `json:"meshFile,omitempty"`
+	MeshBytes       int                           `json:"meshBytes,omitempty"`
+	Preset          string                        `json:"preset"`
+	Name            string                        `json:"name"`
+	Shape           string                        `json:"shape"`
+	BlendMode       string                        `json:"blendMode"`
+	Alignment       string                        `json:"alignment"`
+	SnapshotTime    float64                       `json:"snapshotTime"`
+	ActiveParticles int                           `json:"activeParticles"`
+	Bounds          scenevfx.EmitterBounds        `json:"bounds"`
+	Preview         *scenevfx.EmitterPreviewStats `json:"preview,omitempty"`
 }
 
 func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,11 +63,11 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "preset", scene.DefaultEmitterPreset,
-		fmt.Sprintf("VFX emitter `preset`: %s", strings.Join(scene.EmitterPresets(), ", ")))
+	fs.StringVar(&preset, "preset", scenevfx.DefaultEmitterPreset,
+		fmt.Sprintf("VFX emitter `preset`: %s", strings.Join(scenevfx.EmitterPresets(), ", ")))
 	fs.StringVar(&name, "name", "", "emitter definition and preview node `name` (defaults to emitter_<preset>)")
 	fs.StringVar(&shape, "shape", "",
-		fmt.Sprintf("optional emitter `shape` override: %s", strings.Join(scene.EmitterShapes(), ", ")))
+		fmt.Sprintf("optional emitter `shape` override: %s", strings.Join(scenevfx.EmitterShapes(), ", ")))
 	fs.Float64Var(&simTime, "time", 0, "snapshot simulation time in `seconds` (>= 0; defaults to preset-calibrated peak time)")
 	fs.IntVar(&count, "count", 0, "maximum live particle `count` (> 0; 0 uses preset default)")
 	fs.Float64Var(&rate, "rate", 0, "continuous emission `rate` in particles/sec (>= 0; defaults to preset rate)")
@@ -70,8 +75,8 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&speed, "speed", 0, "mean initial launch `speed` in metres/sec (>= 0; defaults to preset speed)")
 	fs.Float64Var(&gravity, "gravity", 0, "vertical `gravity` acceleration in m/s^2 (negative falls, positive rises; defaults to preset gravity)")
 	fs.Float64Var(&spread, "spread", 0, "emission cone `spread` angle in degrees in [0, 360] (defaults to preset spread)")
-	fs.Float64Var(&scale, "scale", scene.DefaultEmitterScale, "spatial and particle size `scale` multiplier (> 0)")
-	fs.Int64Var(&seed, "seed", scene.DefaultEmitterSeed, "deterministic integer PRNG `seed`")
+	fs.Float64Var(&scale, "scale", scenevfx.DefaultEmitterScale, "spatial and particle size `scale` multiplier (> 0)")
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultEmitterSeed, "deterministic integer PRNG `seed`")
 	fs.StringVar(&out, "o", "", "output engine-neutral particle emitter `.json` file (required)")
 	fs.StringVar(&meshOut, "mesh", "", "optional output baked particle cloud preview `.glb` file")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -93,7 +98,7 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		spec := scene.EmitterSpec{
+		spec := scenevfx.EmitterSpec{
 			Preset: preset,
 			Name:   name,
 			Shape:  shape,
@@ -133,7 +138,7 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.Spread = &v
 		}
 
-		emRes, err := scene.BuildEmitter(spec)
+		emRes, err := scenevfx.BuildEmitter(spec)
 		if err != nil {
 			return err
 		}
@@ -153,14 +158,14 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		var (
 			meshBytes    int
-			previewStats *scene.EmitterPreviewStats
+			previewStats *scenevfx.EmitterPreviewStats
 		)
 		if meshOut != "" {
-			previewScene, stats, err := scene.BuildEmitterPreviewMesh(emRes)
+			previewScene, stats, err := scenevfx.BuildEmitterPreviewMesh(emRes)
 			if err != nil {
 				return err
 			}
-			glbBytes, _, err := scene.ExportGLB(previewScene.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(previewScene.Built, nil)
 			if err != nil {
 				return err
 			}

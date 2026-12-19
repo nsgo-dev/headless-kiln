@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func minfoTestCubeMesh(minP, maxP math3d.Vec3) render3d.Mesh {
@@ -273,7 +277,7 @@ func TestMeshInfoGLBRoundTripAndDeterminism(t *testing.T) {
 	cube := minfoTestCubeMesh(math3d.Vec3{X: -0.5, Y: 0, Z: -0.5}, math3d.Vec3{X: 0.5, Y: 1, Z: 0.5})
 	built := minfoBuildScene([]minfoPartSpec{{obj: "crate", mat: "oak", mesh: cube}})
 
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

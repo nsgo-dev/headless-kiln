@@ -18,7 +18,28 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenestable"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetoyshop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // Kind identifies the source format of an asset.
@@ -67,7 +88,7 @@ type BuildOptions struct {
 
 // BuildResult holds the built scene, diagnostics, tracked dependencies, and cache metadata.
 type BuildResult struct {
-	Scene        *scene.Scene
+	Scene        *sceneclothedit1.Scene
 	Kind         Kind
 	Quality      Quality
 	Diagnostics  []diag.Diagnostic
@@ -124,16 +145,16 @@ func ValidateBuildOptions(opts BuildOptions) error {
 	return nil
 }
 
-func LoadSceneWithEnv(env *SourceEnv, entryPath string, data []byte, opts BuildOptions) (*scene.Scene, []diag.Diagnostic, error) {
+func LoadSceneWithEnv(env *SourceEnv, entryPath string, data []byte, opts BuildOptions) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	dir := DirOf(env, entryPath)
-	return scene.LoadBytes(entryPath, data, scene.LoadOptions{
+	return sceneclothedit1.LoadBytes(entryPath, data, scenecore2.LoadOptions{
 		Camera:  opts.Camera,
 		FS:      env.DirFS(dir),
 		Context: env.Ctx,
 	})
 }
 
-func LoadRawModelWithEnv(env *SourceEnv, modelPath string) (*scene.Scene, []diag.Diagnostic, error) {
+func LoadRawModelWithEnv(env *SourceEnv, modelPath string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if _, err := env.stat(modelPath); err != nil {
 		return nil, nil, err
 	}
@@ -142,19 +163,19 @@ func LoadRawModelWithEnv(env *SourceEnv, modelPath string) (*scene.Scene, []diag
 	stem := strings.TrimSuffix(base, path.Ext(base))
 	id := SanitizeAssetID(stem)
 	wrapper := joinDir(env, dir, "_kiln_asset_model.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(id, id, base), scene.LoadOptions{
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, base), scenecore2.LoadOptions{
 		FS:                env.DirFS(dir),
 		SkipAutoLightmaps: true,
 		Context:           env.Ctx,
 	})
-	return sc, scene.WrappedModelDiagnostics(wrapper, modelPath, ds), err
+	return sc, scenecore4.WrappedModelDiagnostics(wrapper, modelPath, ds), err
 }
 
-func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part scene.AssemblyPart, vars scene.Vars, quality Quality) (*scene.Scene, []diag.Diagnostic, error) {
+func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneassembly.AssemblyPart, vars scenecore3.Vars, quality Quality) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	sdoc, sdiags := scene.ParseSculptVars(srcPath, raw, vars)
+	sdoc, sdiags := sceneparams.ParseSculptVars(srcPath, raw, vars)
 	if len(sdiags) > 0 && diag.HasErrors(sdiags) {
 		return nil, sdiags, nil
 	}
@@ -177,37 +198,37 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part scene.As
 	}
 
 	var (
-		field *scene.SculptField
+		field *sceneclothedit2.SculptField
 		err   error
 	)
 	if quality == QualityDraft {
-		field, err = scene.CompileSculptDraftCtx(env.Ctx, &docCopy)
+		field, err = sceneoffice.CompileSculptDraftCtx(env.Ctx, &docCopy)
 	} else {
-		field, err = scene.CompileSculptCtx(env.Ctx, &docCopy, 0)
+		field, err = sceneclothedit2.CompileSculptCtx(env.Ctx, &docCopy, 0)
 	}
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, sdiags, err
 		}
-		return nil, append(sdiags, scene.SculptDiagnostic(srcPath, raw, err)), nil
+		return nil, append(sdiags, scenesculpt.SculptDiagnostic(srcPath, raw, err)), nil
 	}
 
-	var shapes []*scene.SculptShapeField
+	var shapes []*scenestable.SculptShapeField
 	if quality != QualityDraft && len(docCopy.Shapes) > 0 {
-		shapes, err = scene.CompileSculptShapes(&docCopy, 0, field)
+		shapes, err = scenestable.CompileSculptShapes(&docCopy, 0, field)
 		if err != nil {
-			return nil, append(sdiags, scene.SculptDiagnostic(srcPath, raw, err)), nil
+			return nil, append(sdiags, scenesculpt.SculptDiagnostic(srcPath, raw, err)), nil
 		}
 	}
 
-	var sc *scene.Scene
+	var sc *sceneclothedit1.Scene
 	if field.HasShells() {
-		sc, _, err = scene.BuildSculptShellSceneCtx(env.Ctx, docCopy.Name, field, scene.SculptSurfaceOptions{})
+		sc, _, err = scenefloristry.BuildSculptShellSceneCtx(env.Ctx, docCopy.Name, field, scenesculpt.SculptSurfaceOptions{})
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, sdiags, err
 			}
-			return nil, append(sdiags, scene.SculptDiagnostic(srcPath, raw, err)), nil
+			return nil, append(sdiags, scenesculpt.SculptDiagnostic(srcPath, raw, err)), nil
 		}
 	} else {
 		mesh, _, _, err := field.PolygonizeStatsCtx(env.Ctx)
@@ -215,9 +236,9 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part scene.As
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, sdiags, err
 			}
-			return nil, append(sdiags, scene.SculptDiagnostic(srcPath, raw, err)), nil
+			return nil, append(sdiags, scenesculpt.SculptDiagnostic(srcPath, raw, err)), nil
 		}
-		sc = scene.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+		sc = sceneclothedit2.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 	}
 
 	needBakePBR := quality != QualityDraft && part.BakePBR
@@ -231,7 +252,7 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part scene.As
 	}
 	transform := math3d.Mat4Identity()
 	if needUV {
-		rep, uerr := scene.ApplyMeshModifiersCtx(env.Ctx, sc.Built, scene.MeshProcessOptions{
+		rep, uerr := scenemeshops.ApplyMeshModifiersCtx(env.Ctx, sc.Built, scenemesh.MeshProcessOptions{
 			UnwrapUV:        true,
 			UnwrapAtlasSize: atlasSize,
 			UnwrapAtlasMax:  max(atlasSize, 2048),
@@ -245,14 +266,14 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part scene.As
 		}
 	}
 
-	if _, perr := scene.PaintSculptCtx(env.Ctx, sc, field, transform, true); perr != nil {
+	if _, perr := sceneclinic.PaintSculptCtx(env.Ctx, sc, field, transform, true); perr != nil {
 		return nil, sdiags, perr
 	}
 	if needBakePBR {
-		if _, berr := scene.BakeSculptColorsCtx(env.Ctx, sc, field, transform, atlasSize); berr != nil {
+		if _, berr := scenetoyshop.BakeSculptColorsCtx(env.Ctx, sc, field, transform, atlasSize); berr != nil {
 			return nil, sdiags, berr
 		}
-		if _, berr := scene.BakeSculptPBRCtx(env.Ctx, sc, field, transform, scene.SculptPBRBakeOptions{
+		if _, berr := scenetemple.BakeSculptPBRCtx(env.Ctx, sc, field, transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              atlasSize,
 			BakeAO:            true,
 			BakeORM:           true,
@@ -260,41 +281,41 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part scene.As
 		}); berr != nil {
 			return nil, sdiags, berr
 		}
-		if _, berr := scene.BakeSculptNormalsCtx(env.Ctx, sc, field, transform, atlasSize); berr != nil {
+		if _, berr := scenepagoda.BakeSculptNormalsCtx(env.Ctx, sc, field, transform, atlasSize); berr != nil {
 			return nil, sdiags, berr
 		}
 	}
 	if field.HasBones() {
 		if quality == QualityDraft {
-			if serr := scene.SkinSculptJoints(sc, field, transform); serr != nil {
+			if serr := scenesubway.SkinSculptJoints(sc, field, transform); serr != nil {
 				return nil, sdiags, serr
 			}
-		} else if _, serr := scene.SkinSculptCtx(env.Ctx, sc, field, transform); serr != nil {
+		} else if _, serr := scenesubway.SkinSculptCtx(env.Ctx, sc, field, transform); serr != nil {
 			return nil, sdiags, serr
 		}
 	}
 	if len(shapes) > 0 && quality != QualityDraft {
-		if _, merr := scene.MorphSculptCtx(env.Ctx, sc, field, shapes, transform, raw); merr != nil {
+		if _, merr := scenestable.MorphSculptCtx(env.Ctx, sc, field, shapes, transform, raw); merr != nil {
 			return nil, sdiags, merr
 		}
 	}
 	return sc, sdiags, nil
 }
 
-func LoadCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, []diag.Diagnostic, error) {
+func LoadCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	sc, _, ds, err := CompileCADWithEnv(env, srcPath, raw, params, asmPath, field, asmRaw)
 	return sc, ds, err
 }
 
 // unwrapCAD gives a full-quality CAD build the UVs kiln cad writes into its .glb, so a library build takes a texture or material remap the same way.
-func UnwrapCAD(sc *scene.Scene) error {
-	if _, err := scene.UnwrapCADUVs(sc.Built); err != nil {
+func UnwrapCAD(sc *sceneclothedit1.Scene) error {
+	if _, err := scenemeshops.UnwrapCADUVs(sc.Built); err != nil {
 		return fmt.Errorf("unwrap UVs: %w", err)
 	}
 	return nil
 }
 
-func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
+func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*sceneclothedit1.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, nil, err
 	}
@@ -339,7 +360,7 @@ func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[st
 		}
 		dir := DirOf(env, resolved)
 		base := BaseOf(env, resolved)
-		return scene.LoadMeshTrianglesFS(env.DirFS(dir), base)
+		return sceneclothedit3.LoadMeshTrianglesFS(env.DirFS(dir), base)
 	}
 	asm, compDiags := cadcompile.CompileWith(parsed, cadcompile.CompileOptions{
 		LoadMesh: meshLoader,
@@ -355,7 +376,7 @@ func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[st
 	return buildCADScene(asm, srcPath), asm, diags, nil
 }
 
-func buildCADScene(asm *cadcompile.CompiledAssembly, srcPath string) *scene.Scene {
+func buildCADScene(asm *cadcompile.CompiledAssembly, srcPath string) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -415,16 +436,16 @@ func buildCADScene(asm *cadcompile.CompiledAssembly, srcPath string) *scene.Scen
 	if p == "" {
 		p = asm.Name + ".cad.yaml"
 	}
-	return &scene.Scene{Path: p, Built: b, MaterialNames: matNames}
+	return &sceneclothedit1.Scene{Path: p, Built: b, MaterialNames: matNames}
 }
 
 // prepareAssetScene equips a compiled sculpt, CAD, model, or assembly scene with
 // a scene3d.Scene world, optional centering/grounding/scale normalization, an
 // optional floor plane, an auto-framed camera, default key/fill lighting,
 // 0-based sequential mesh/material IDs, and deterministic ObjectIDs order.
-func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) error {
+func PrepareAssetScene(sc *sceneclothedit1.Scene, assetPath string, opts BuildOptions) error {
 	if sc == nil || sc.Built == nil {
-		return scene.ErrNotBuilt
+		return scenecore2.ErrNotBuilt
 	}
 	sc.Path = assetPath
 	sc.Dir = filepath.Dir(assetPath)
@@ -459,7 +480,7 @@ func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) err
 	center := !opts.NoCenter
 	ground := !opts.NoGround
 	if opts.NormalizeSize > 0 || center || ground {
-		if bounds, ok, _ := scene.TargetBounds(b, ""); ok {
+		if bounds, ok, _ := scenecore8.TargetBounds(b, ""); ok {
 			scale := 1.0
 			if opts.NormalizeSize > 0 {
 				sz := bounds.Size()
@@ -500,7 +521,7 @@ func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) err
 		}
 	}
 
-	bounds, hasBounds, _ := scene.TargetBounds(b, "")
+	bounds, hasBounds, _ := scenecore8.TargetBounds(b, "")
 	var (
 		camPos    math3d.Vec3
 		camPitch  float32
@@ -511,7 +532,7 @@ func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) err
 	if hasBounds {
 		c := bounds.Center()
 		sz := bounds.Size()
-		rad := math.Max(math.Sqrt(float64(sz.X*sz.X+sz.Y*sz.Y+sz.Z*sz.Z))*0.5, scene.MinFrameRadius)
+		rad := math.Max(math.Sqrt(float64(sz.X*sz.X+sz.Y*sz.Y+sz.Z*sz.Z))*0.5, scenecore4.MinFrameRadius)
 		dist := rad * 3.1
 		dirX, dirY, dirZ := 0.58, 0.42, 0.70
 		nLen := math.Sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ)
@@ -528,7 +549,7 @@ func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) err
 		horiz := math.Sqrt(toX*toX + toZ*toZ)
 		camPitch = float32(math.Atan2(toY, horiz))
 		floorSize = float32(math.Max(4, math.Ceil(rad*6)))
-		camNear = scene.ImportCameraNear(dist)
+		camNear = scenecore4.ImportCameraNear(dist)
 	} else {
 		camPos = math3d.Vec3{X: 2.2, Y: 1.6, Z: 2.8}
 		camPitch, camYaw = -0.35, 0.65
@@ -599,7 +620,7 @@ func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) err
 		}
 	}
 	if !b.Environment.Present {
-		env, err := scene.DefaultAssetEnvironment()
+		env, err := scenecore6.DefaultAssetEnvironment()
 		if err != nil {
 			return fmt.Errorf("kiln: build default environment: %w", err)
 		}
@@ -621,20 +642,20 @@ func PrepareAssetScene(sc *scene.Scene, assetPath string, opts BuildOptions) err
 	return nil
 }
 
-func FinalizeScene(sc *scene.Scene, ds []diag.Diagnostic, err error, opts BuildOptions, quality Quality) (*scene.Scene, []diag.Diagnostic, error) {
+func FinalizeScene(sc *sceneclothedit1.Scene, ds []diag.Diagnostic, err error, opts BuildOptions, quality Quality) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if err != nil || sc == nil || sc.Built == nil {
 		return sc, ds, err
 	}
 	if opts.StudioLighting {
-		scene.ApplyStudioLighting(sc.Built)
+		scenecore8.ApplyStudioLighting(sc.Built)
 	}
 	if len(opts.Isolate) > 0 || len(opts.Hide) > 0 {
-		if _, visErr := scene.ApplyVisibility(sc.Built, opts.Isolate, opts.Hide); visErr != nil {
+		if _, visErr := scenecore6.ApplyVisibility(sc.Built, opts.Isolate, opts.Hide); visErr != nil {
 			return nil, ds, visErr
 		}
 	}
 	if opts.BakeProbes && quality != QualityDraft {
-		probeDs := scene.BakeProbes(sc, scene.ProbeBakeOptions{CacheDir: opts.ProbeCacheDir})
+		probeDs := scenelighting.BakeProbes(sc, scenelighting.ProbeBakeOptions{CacheDir: opts.ProbeCacheDir})
 		if len(probeDs) > 0 {
 			ds = append(ds, probeDs...)
 			diag.Sort(ds)

@@ -3,19 +3,18 @@ package cmdd
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestDockCLIAllTypes(t *testing.T) {
 	dir := t.TempDir()
-	for _, dType := range scene.DockTypes() {
+	for _, dType := range sceneobject.DockTypes() {
 		t.Run(dType, func(t *testing.T) {
 			outPath := filepath.Join(dir, dType+".glb")
 			var stdout, stderr bytes.Buffer
@@ -55,10 +54,10 @@ func TestDockCLIAllTypes(t *testing.T) {
 			if doc.Bounds.Max[1] < 1.2-0.02 {
 				t.Errorf("%s: expected Bounds.Max[1] >= 1.2, got %.3f", dType, doc.Bounds.Max[1])
 			}
-			if dType == scene.DockTypeLighthouse && !doc.HasEmissive {
+			if dType == sceneobject.DockTypeLighthouse && !doc.HasEmissive {
 				t.Errorf("lighthouse: expected hasEmissive=true")
 			}
-			if dType == scene.DockTypeCrane && !slices.Contains(doc.Nodes, "crane_yaw") {
+			if dType == sceneobject.DockTypeCrane && !slices.Contains(doc.Nodes, "crane_yaw") {
 				t.Errorf("crane: expected crane_yaw node, got %v", doc.Nodes)
 			}
 

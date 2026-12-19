@@ -14,8 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func correctiveRun(t *testing.T, args ...string) (int, string, string) {
@@ -78,7 +79,7 @@ func writeCorrectiveTubeGLB(t *testing.T, path string, skinned bool) {
 		Times:    []float32{0, 0.5, 1},
 		Channels: []scenemodel.GLBChannel{{Node: j1, Path: scenemodel.GLBPathRotation, Rotations: []math3d.Quat{turn(0), turn(90), turn(180)}}},
 	}}
-	data, err := scene.EncodeGLBFull(built, anims)
+	data, err := sceneexportglb.EncodeGLBFull(built, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +152,7 @@ func TestCorrectiveCLIStaticPose(t *testing.T) {
 		if err := json.Unmarshal([]byte(out), &doc); err != nil {
 			t.Fatalf("json: %v\n%s", err, out)
 		}
-		if !doc.OK || doc.Clip != "twist" || doc.Time != 1 || doc.Frames != 1 || doc.MaxCorrection <= 0.05 || doc.Smooth != scene.CorrectiveSmoothLengthWeight {
+		if !doc.OK || doc.Clip != "twist" || doc.Time != 1 || doc.Frames != 1 || doc.MaxCorrection <= 0.05 || doc.Smooth != sceneclothproxy.CorrectiveSmoothLengthWeight {
 			t.Fatalf("unexpected report: %+v", doc)
 		}
 	}
@@ -196,7 +197,7 @@ func TestCorrectiveCLIClipBake(t *testing.T) {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, e, o)
 	}
 	_, want := correctivePositions(t, static)
-	if _, err := scene.PoseGLTFClip(sc.Built, "twist", 1); err != nil {
+	if _, err := scenecore5.PoseGLTFClip(sc.Built, "twist", 1); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.SetMorphWeights([]float32{0, 0, 0, 0, 1}); err != nil {

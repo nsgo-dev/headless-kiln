@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
@@ -42,7 +44,7 @@ parts:
 `
 
 // uvDensities returns the UV length per unit of surface length of every triangle of the drawable, sorted.
-func uvDensities(t *testing.T, sc *scene.Scene, object string) []float64 {
+func uvDensities(t *testing.T, sc *sceneclothedit1.Scene, object string) []float64 {
 	t.Helper()
 	var ds []float64
 	for _, d := range sc.Built.Drawables {
@@ -75,12 +77,12 @@ func TestCADUnwrapUnfoldsCurvedParts(t *testing.T) {
 	if err := os.WriteFile(path, []byte(curvedCAD), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	build := func(unfold bool) *scene.Scene {
+	build := func(unfold bool) *sceneclothedit1.Scene {
 		sc, _, ds, err := compileCADFile(path, cadOverrides{})
 		if err != nil || sc == nil {
 			t.Fatalf("compile: %v %+v", err, ds)
 		}
-		if _, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: scene.DefaultUVSize, UnwrapAtlasMax: scene.MaxCADUVSize, UnwrapUnfold: unfold}); err != nil {
+		if _, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: scenemesh.DefaultUVSize, UnwrapAtlasMax: scenemesh.MaxCADUVSize, UnwrapUnfold: unfold}); err != nil {
 			t.Fatal(err)
 		}
 		return sc

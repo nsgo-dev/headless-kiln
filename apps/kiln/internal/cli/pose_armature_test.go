@@ -11,8 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func TestPoseArmatureEditCLI(t *testing.T) {
@@ -218,7 +217,7 @@ func TestPoseBakeRestKeepsWalkCLI(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil || res.Apply == nil || !slices.Contains(res.Apply.KeptClips, "walk") || res.Apply.DroppedChannels != 0 {
 		t.Fatalf("unexpected bake-rest result %v: %s", err, stdout)
 	}
-	joints := func(path string, at float64) map[string]scene.BonePose {
+	joints := func(path string, at float64) map[string]scenelod.BonePose {
 		code, stdout, stderr := runCapture(t, "pose", "save", path, "-clip", "walk", "-t", fmt.Sprint(at), "-o", filepath.Join(dir, "probe.pose.yaml"), "-json")
 		if code != ExitOK {
 			t.Fatalf("pose save %s: exit %d\n%s", path, code, stderr)

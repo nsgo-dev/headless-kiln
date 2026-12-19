@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 const (
@@ -93,7 +93,7 @@ func writeSkirtGLBSized(t *testing.T, path string, rings, segments int) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull(skirt): %v", err)
 	}
@@ -177,13 +177,13 @@ func TestClothMaskCLI(t *testing.T) {
 		t.Errorf("vertices %d pinned %d, want %d and the %d of the three hip-weighted rings", doc.Vertices, doc.Pinned, skirtRings*skirtSegments, 3*skirtSegments)
 	}
 
-	maxd, w, err := scene.ReadVertexAttributeGLB(glb, scene.ClothMaxDistAttribute)
+	maxd, w, err := sceneclothproxy.ReadVertexAttributeGLB(glb, sceneclothproxy.ClothMaxDistAttribute)
 	if err != nil || len(maxd) != 1 || w != 1 || len(maxd[0]) != doc.Vertices {
-		t.Fatalf("%s: %d primitives of width %d, err %v", scene.ClothMaxDistAttribute, len(maxd), w, err)
+		t.Fatalf("%s: %d primitives of width %d, err %v", sceneclothproxy.ClothMaxDistAttribute, len(maxd), w, err)
 	}
-	back, w, err := scene.ReadVertexAttributeGLB(glb, scene.ClothBackstopAttribute)
+	back, w, err := sceneclothproxy.ReadVertexAttributeGLB(glb, sceneclothproxy.ClothBackstopAttribute)
 	if err != nil || len(back) != 1 || w != 2 || len(back[0]) != 2*doc.Vertices {
-		t.Fatalf("%s: %d primitives of width %d, err %v", scene.ClothBackstopAttribute, len(back), w, err)
+		t.Fatalf("%s: %d primitives of width %d, err %v", sceneclothproxy.ClothBackstopAttribute, len(back), w, err)
 	}
 	vals := maxd[0]
 	for s := range skirtSegments {
@@ -251,7 +251,7 @@ func TestClothMaskCLI(t *testing.T) {
 		t.Fatalf("anchor-only clothmask = %d %+v; %s", code, doc, stderr)
 	}
 	glb3, _ := os.ReadFile(out)
-	if bytes.Contains(glb3, []byte(scene.ClothBackstopAttribute)) || !bytes.Contains(glb3, []byte(`"_MAXD"`)) {
+	if bytes.Contains(glb3, []byte(sceneclothproxy.ClothBackstopAttribute)) || !bytes.Contains(glb3, []byte(`"_MAXD"`)) {
 		t.Error("anchor-only output must carry _MAXD and no backstop")
 	}
 

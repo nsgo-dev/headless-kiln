@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // butcherCommand generates procedural old-world butcher & delicatessen shop,
@@ -26,22 +28,22 @@ var ButcherCommand = &clikit.Command{
 
 type btchResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func btchDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,16 +59,16 @@ func btchDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultButcherType,
-		fmt.Sprintf("butcher prop `preset`: %s", strings.Join(scene.ButcherTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultButcherStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.ButcherStyles(), ", ")))
+	fs.StringVar(&preset, "type", sceneprop.DefaultButcherType,
+		fmt.Sprintf("butcher prop `preset`: %s", strings.Join(sceneprop.ButcherTypes(), ", ")))
+	fs.StringVar(&style, "style", sceneprop.DefaultButcherStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(sceneprop.ButcherStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched butcher shop lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultButcherSeed,
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultButcherSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -107,7 +109,7 @@ func btchDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.ButcherOptions{
+		opts := sceneprop.ButcherOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -116,11 +118,11 @@ func btchDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildButcher(opts)
+		built, report, err := sceneprop.BuildButcher(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+		glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -139,7 +141,7 @@ func btchDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildButcherSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := sceneprop.BuildButcherSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

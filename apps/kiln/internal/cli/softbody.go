@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 var softbodyCommand = &command{
@@ -37,7 +37,7 @@ type softBodyResult struct {
 	Bytes        int                               `json:"bytes,omitempty"`
 	Stats        *authormorph.SoftBodyStats        `json:"stats,omitempty"`
 	VAT          *authormorph.ClothBakeVATMetadata `json:"vat,omitempty"`
-	Fields       []scene.ForceField                `json:"fields,omitempty"`
+	Fields       []scenesculpt.ForceField          `json:"fields,omitempty"`
 }
 
 func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {

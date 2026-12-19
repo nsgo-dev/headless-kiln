@@ -6,13 +6,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 func pbakeMikkWant(t *testing.T, pos, norm []math3d.Vec3, uv []math3d.Vec2, idx []uint32) []math3d.Vec4 {
 	t.Helper()
 	m := render3d.Mesh{Positions: pos, Normals: norm, UVs: uv, Indices: idx}
-	if err := scene.MikkTSpaceTangents(&m); err != nil {
+	if err := scenemesh.MikkTSpaceTangents(&m); err != nil {
 		t.Fatal(err)
 	}
 	return m.Tangents

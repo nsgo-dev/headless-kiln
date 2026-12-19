@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // makeConstraintTestDoc builds a deterministic rigged humanoid gltf.Document with a Weapon bone, an IK target bone, clip events, and morph weights.
@@ -93,7 +94,7 @@ func makeConstraintTestDoc(t *testing.T) *gltf.Document {
 		}
 	}
 	evBytes, err := json.Marshal(map[string]any{
-		"events": []scene.GLBClipEvent{
+		"events": []scenecore2.GLBClipEvent{
 			{Time: 0.25, Name: "footstep", Payload: "left"},
 			{Time: 0.75, Name: "swing", Payload: "right"},
 		},
@@ -148,7 +149,7 @@ func makeConstraintTestDoc(t *testing.T) *gltf.Document {
 	}
 }
 
-func poseAtKey(doc *gltf.Document, an scene.GLBNodeAnimation, k int) []math3d.Transform {
+func poseAtKey(doc *gltf.Document, an scenecore4.GLBNodeAnimation, k int) []math3d.Transform {
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
 		panic(err)

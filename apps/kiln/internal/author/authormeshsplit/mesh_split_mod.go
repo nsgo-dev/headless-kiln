@@ -14,7 +14,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -391,7 +394,7 @@ func SplitMeshGLB(inPath, outDir string, opts MeshSplitModOptions) (MeshSplitMod
 		mStem = "model"
 	}
 	wrapper := filepath.Join(mDir, "_kiln_meshsplit_wrapper.scene.yaml")
-	sc, _, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
 	if err != nil || sc == nil || sc.Built == nil {
 		if err != nil {
 			return MeshSplitModReport{}, fmt.Errorf("meshsplit: load %s: %w", inPath, err)
@@ -409,7 +412,7 @@ func SplitMeshGLB(inPath, outDir string, opts MeshSplitModOptions) (MeshSplitMod
 	}
 
 	for i, part := range builtParts {
-		glbBytes, _, err := scene.ExportGLB(part, nil)
+		glbBytes, _, err := sceneexportglb.ExportGLB(part, nil)
 		if err != nil {
 			return MeshSplitModReport{}, fmt.Errorf("meshsplit: export %s: %w", report.Parts[i].Filename, err)
 		}

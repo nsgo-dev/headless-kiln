@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // daylightCommand generates 24-hour solar ephemeris, lighting and sky keyframe curves and optional scene snapshots.
@@ -25,32 +25,32 @@ var daylightCommand = &command{
 
 type daylightListResult struct {
 	result
-	Biomes []scene.DaylightBiomeInfo `json:"biomes"`
+	Biomes []scenelighting.DaylightBiomeInfo `json:"biomes"`
 }
 
 type daylightSnapshotEntry struct {
-	Hour   float64             `json:"hour"`
-	Phase  scene.DaylightPhase `json:"phase"`
-	Output string              `json:"output"`
+	Hour   float64                     `json:"hour"`
+	Phase  scenelighting.DaylightPhase `json:"phase"`
+	Output string                      `json:"output"`
 }
 
 type daylightResult struct {
 	result
-	Output       string                     `json:"output,omitempty"`
-	SceneIn      string                     `json:"sceneIn,omitempty"`
-	SceneOut     string                     `json:"sceneOut,omitempty"`
-	ScenesDir    string                     `json:"scenesDir,omitempty"`
-	SceneReport  *scene.DaylightSceneReport `json:"sceneReport,omitempty"`
-	Snapshots    []daylightSnapshotEntry    `json:"snapshots,omitempty"`
-	DaylightData scene.DaylightCycle        `json:"daylight"`
+	Output       string                             `json:"output,omitempty"`
+	SceneIn      string                             `json:"sceneIn,omitempty"`
+	SceneOut     string                             `json:"sceneOut,omitempty"`
+	ScenesDir    string                             `json:"scenesDir,omitempty"`
+	SceneReport  *scenelighting.DaylightSceneReport `json:"sceneReport,omitempty"`
+	Snapshots    []daylightSnapshotEntry            `json:"snapshots,omitempty"`
+	DaylightData scenelighting.DaylightCycle        `json:"daylight"`
 }
 
 func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		lat       = scene.DefaultDaylightLatDeg
-		dayOfYear = scene.DefaultDaylightDayOfYear
-		biome     = scene.DaylightBiomeTemperate
-		steps     = scene.DefaultDaylightSteps
+		lat       = scenelighting.DefaultDaylightLatDeg
+		dayOfYear = scenelighting.DefaultDaylightDayOfYear
+		biome     = scenelighting.DaylightBiomeTemperate
+		steps     = scenelighting.DefaultDaylightSteps
 		hour      = 12.0
 		out       string
 		sceneIn   string
@@ -60,11 +60,11 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	biomeNames := strings.Join(scene.DaylightBiomeNames(), ", ")
-	fs.Float64Var(&lat, "lat", scene.DefaultDaylightLatDeg, "observer latitude in `degrees` (-90 to 90)")
-	fs.IntVar(&dayOfYear, "day-of-year", scene.DefaultDaylightDayOfYear, "ordinal day of the year `N` (1-365; 172 is summer solstice)")
-	fs.StringVar(&biome, "biome", scene.DaylightBiomeTemperate, "atmospheric `biome`: "+biomeNames)
-	fs.IntVar(&steps, "steps", scene.DefaultDaylightSteps, fmt.Sprintf("number of evenly spaced keyframes `N` across 0-24h (1-%d)", scene.MaxDaylightSteps))
+	biomeNames := strings.Join(scenelighting.DaylightBiomeNames(), ", ")
+	fs.Float64Var(&lat, "lat", scenelighting.DefaultDaylightLatDeg, "observer latitude in `degrees` (-90 to 90)")
+	fs.IntVar(&dayOfYear, "day-of-year", scenelighting.DefaultDaylightDayOfYear, "ordinal day of the year `N` (1-365; 172 is summer solstice)")
+	fs.StringVar(&biome, "biome", scenelighting.DaylightBiomeTemperate, "atmospheric `biome`: "+biomeNames)
+	fs.IntVar(&steps, "steps", scenelighting.DefaultDaylightSteps, fmt.Sprintf("number of evenly spaced keyframes `N` across 0-24h (1-%d)", scenelighting.MaxDaylightSteps))
 	fs.Float64Var(&hour, "hour", 12.0, "single local solar `hour` (0-24) to evaluate instead of a full cycle")
 	fs.StringVar(&out, "o", "", "output keyframe curve JSON `file` (default out/daynight.json when no scene output or -json is set; '-' writes curve JSON to stdout)")
 	fs.StringVar(&sceneIn, "scene-in", "", "input scene YAML `file` to stamp with time-of-day sun, moon, sky, fog and exposure")
@@ -78,7 +78,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(args) > 0 {
 				return usagef("daylight -list takes no positional arguments, got %d", len(args))
 			}
-			biomes := scene.DaylightBiomes()
+			biomes := scenelighting.DaylightBiomes()
 			doc := daylightListResult{
 				result: result{Version: jsonVersion, Command: "daylight"},
 				Biomes: biomes,
@@ -104,7 +104,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		resolvedBiome, err := scene.LookupDaylightBiome(biome)
+		resolvedBiome, err := scenelighting.LookupDaylightBiome(biome)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -114,8 +114,8 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 		if dayOfYear < 1 || dayOfYear > 365 {
 			return usagef("-day-of-year must be between 1 and 365, got %d", dayOfYear)
 		}
-		if steps < 1 || steps > scene.MaxDaylightSteps {
-			return usagef("-steps must be between 1 and %d, got %d", scene.MaxDaylightSteps, steps)
+		if steps < 1 || steps > scenelighting.MaxDaylightSteps {
+			return usagef("-steps must be between 1 and %d, got %d", scenelighting.MaxDaylightSteps, steps)
 		}
 		if hourSet && (math.IsNaN(hour) || math.IsInf(hour, 0) || hour < 0 || hour > 24) {
 			return usagef("-hour must be finite and between 0 and 24, got %v", hour)
@@ -136,7 +136,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-scene-in requires -scene-out or -scenes-dir")
 		}
 
-		opts := scene.DaylightOptions{
+		opts := scenelighting.DaylightOptions{
 			LatitudeDeg: lat,
 			DayOfYear:   dayOfYear,
 			Biome:       resolvedBiome.Name,
@@ -147,7 +147,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.SingleHour = &h
 		}
 
-		cycle, err := scene.GenerateDaylightCycle(opts)
+		cycle, err := scenelighting.GenerateDaylightCycle(opts)
 		if err != nil {
 			return err
 		}
@@ -195,12 +195,12 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 
 			if sceneOut != "" {
-				var targetKF scene.DaylightKeyframe
+				var targetKF scenelighting.DaylightKeyframe
 				if len(cycle.Keyframes) == 1 {
 					targetKF = cycle.Keyframes[0]
 				} else {
 					singleHour := hour
-					singleCycle, err := scene.GenerateDaylightCycle(scene.DaylightOptions{
+					singleCycle, err := scenelighting.GenerateDaylightCycle(scenelighting.DaylightOptions{
 						LatitudeDeg: lat,
 						DayOfYear:   dayOfYear,
 						Biome:       resolvedBiome.Name,
@@ -216,7 +216,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err != nil {
 					return fmt.Errorf("parse scene %s: %w", sceneIn, err)
 				}
-				report, err := scene.StampDaylightScene(doc, targetKF)
+				report, err := scenelighting.StampDaylightScene(doc, targetKF)
 				if err != nil {
 					return err
 				}
@@ -245,7 +245,7 @@ func defineDaylight(a *app, fs *flag.FlagSet) func(args []string) error {
 					if err != nil {
 						return fmt.Errorf("parse scene %s: %w", sceneIn, err)
 					}
-					if _, err := scene.StampDaylightScene(doc, kf); err != nil {
+					if _, err := scenelighting.StampDaylightScene(doc, kf); err != nil {
 						return err
 					}
 					encodedScene, err := sceneformat.Encode(doc)

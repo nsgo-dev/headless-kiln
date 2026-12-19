@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 func TestLibraryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, preset := range scene.LibraryTypes() {
+	for _, preset := range scenetemple.LibraryTypes() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer

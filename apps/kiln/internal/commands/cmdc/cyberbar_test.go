@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func TestCyberbarCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestCyberbarCLISingleJSONAndScene(t *testing.T) {
 
 func TestCyberbarCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.CyberbarStyles()
-	for i, preset := range scene.CyberbarTypes() {
+	styles := scenelighting.CyberbarStyles()
+	for i, preset := range scenelighting.CyberbarTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

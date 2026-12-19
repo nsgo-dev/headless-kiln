@@ -11,7 +11,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // jazzclubCommand generates procedural underground jazz club, grand piano
@@ -25,22 +30,22 @@ var JazzclubCommand = &clikit.Command{
 
 type jzzcResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func jzzcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +61,16 @@ func jzzcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultJazzclubType,
-		fmt.Sprintf("jazz club prop `preset`: %s", strings.Join(scene.JazzclubTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultJazzclubStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.JazzclubStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenevertex.DefaultJazzclubType,
+		fmt.Sprintf("jazz club prop `preset`: %s", strings.Join(scenevertex.JazzclubTypes(), ", ")))
+	fs.StringVar(&style, "style", scenevertex.DefaultJazzclubStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenevertex.JazzclubStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched moody jazz club lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultJazzclubSeed,
+	fs.Int64Var(&seed, "seed", scenevertex.DefaultJazzclubSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,7 +111,7 @@ func jzzcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.JazzclubOptions{
+		opts := scenevertex.JazzclubOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -115,11 +120,11 @@ func jzzcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildJazzclub(opts)
+		built, report, err := scenevertex.BuildJazzclub(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+		glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +143,7 @@ func jzzcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildJazzclubSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenevertex.BuildJazzclubSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 func TestTrimCubicMorphAcrossInteriorKey(t *testing.T) {
@@ -15,7 +15,7 @@ func TestTrimCubicMorphAcrossInteriorKey(t *testing.T) {
 		Values: []float32{0, 0, 0, 1, 1, -2, .25, 1, .6, .25, -1, .5, 0, -1, 0, .5, 0, 0},
 	}
 	orig := slices.Clone(src.Values)
-	var dst scene.GLBNodeChannel
+	var dst scenecore2.GLBNodeChannel
 	if !copyCubic(&dst, src, .25, 1.25, 2) || !retimeKeys(dst.Times, .25, 2, .5) {
 		t.Fatal("cannot trim morph curve")
 	}
@@ -38,11 +38,11 @@ func TestTrimCubicMorphAcrossInteriorKey(t *testing.T) {
 func TestCubicRotationRetime(t *testing.T) {
 	src := gltf.AnimationChannel{Path: gltf.PathRotation, Stride: 4, Interpolation: gltf.InterpolationCubicSpline,
 		Times: []float32{0, 1}, Values: []float32{0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0}}
-	var dst scene.GLBNodeChannel
+	var dst scenecore2.GLBNodeChannel
 	if !copyCubic(&dst, src, 0, 1, 2) || dst.Values[9] != 4 || dst.Values[13] != -2 {
 		t.Fatalf("incorrect quaternion derivatives %v", dst.Values)
 	}
-	if copyCubic(&scene.GLBNodeChannel{}, src, .25, 1, 2) {
+	if copyCubic(&scenecore2.GLBNodeChannel{}, src, .25, 1, 2) {
 		t.Fatal("a cut through a normalized quaternion curve needs sampled poses")
 	}
 }

@@ -8,11 +8,18 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // SetPartMaterialName names every material of sc, an assembly part that a procedural material textures, after that material, as kiln assemble writes it.
-func SetPartMaterialName(sc *scene.Scene, material string) {
+func SetPartMaterialName(sc *sceneclothedit1.Scene, material string) {
 	sc.MaterialNames = map[uint32]string{}
 	for _, d := range sc.Built.Drawables {
 		for pi := range d.Parts {
@@ -22,10 +29,10 @@ func SetPartMaterialName(sc *scene.Scene, material string) {
 }
 
 // EncodeSculptGLB is the .glb kiln sculpt writes of a built sculpt: its materials named, through the full exporter when skins or PBR maps need it (scene.NeedsFullGLBExport).
-func EncodeSculptGLB(sc *scene.Scene) ([]byte, error) {
-	scene.NameMaterials(sc.Built, sc.MaterialNames)
-	if scene.NeedsFullGLBExport(sc.Built) {
-		return scene.EncodeGLBFull(sc.Built, nil)
+func EncodeSculptGLB(sc *sceneclothedit1.Scene) ([]byte, error) {
+	scenelod.NameMaterials(sc.Built, sc.MaterialNames)
+	if sceneexportglb.NeedsFullGLBExport(sc.Built) {
+		return sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	}
 	var buf bytes.Buffer
 	if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
@@ -35,15 +42,15 @@ func EncodeSculptGLB(sc *scene.Scene) ([]byte, error) {
 }
 
 // EncodeAssemblyGLB is the .glb kiln assemble writes of a merged assembly.
-func EncodeAssemblyGLB(sc *scene.Scene) ([]byte, error) {
-	scene.NameMaterials(sc.Built, sc.MaterialNames)
-	return scene.EncodeGLBFull(sc.Built, nil)
+func EncodeAssemblyGLB(sc *sceneclothedit1.Scene) ([]byte, error) {
+	scenelod.NameMaterials(sc.Built, sc.MaterialNames)
+	return sceneexportglb.EncodeGLBFull(sc.Built, nil)
 }
 
 // shippedScene builds the sculpt or assembly file entryPath, whose contents are raw, as kiln sculpt or kiln assemble writes it, and loads back the .glb they write, so a budget measures what ships. It returns a nil scene with the build's diagnostics when one is an error.
-func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath string, raw []byte, vars scene.Vars) (*scene.Scene, []diag.Diagnostic, error) {
+func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath string, raw []byte, vars scenecore3.Vars) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	var (
-		sc  *scene.Scene
+		sc  *sceneclothedit1.Scene
 		ds  []diag.Diagnostic
 		err error
 		glb []byte
@@ -51,7 +58,7 @@ func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath s
 	if kind == authorbuild.KindAssembly {
 		sc, ds, err = loadAssemblyWithEnv(env, entryPath, raw, vars, authorbuild.QualityFull)
 	} else {
-		sc, ds, err = authorbuild.LoadSculptWithEnv(env, entryPath, raw, scene.AssemblyPart{}, vars, authorbuild.QualityFull)
+		sc, ds, err = authorbuild.LoadSculptWithEnv(env, entryPath, raw, sceneassembly.AssemblyPart{}, vars, authorbuild.QualityFull)
 	}
 	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return nil, ds, err
@@ -68,12 +75,12 @@ func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath s
 	id := shippedID(authorbuild.BaseOf(env, entryPath))
 	base := id + ".glb"
 	wrapper := "_kiln_shipped.scene.yaml"
-	out, lds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(id, id, base), scene.LoadOptions{
+	out, lds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, base), scenecore2.LoadOptions{
 		FS:                fstest.MapFS{base: {Data: glb}},
 		SkipAutoLightmaps: true,
 		Context:           env.Ctx,
 	})
-	for _, d := range scene.WrappedModelDiagnostics(wrapper, entryPath, lds) {
+	for _, d := range scenecore4.WrappedModelDiagnostics(wrapper, entryPath, lds) {
 		ds = append(ds, d)
 	}
 	if err != nil || diag.HasErrors(ds) {
@@ -83,7 +90,7 @@ func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath s
 }
 
 // shippedBudgetScene is shippedScene for kiln check's budget, after the findings ds the check has so far: when the build fails, its errors ds lacks are added and the scene is nil.
-func shippedBudgetScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath string, vars scene.Vars, ds []diag.Diagnostic) (*scene.Scene, []diag.Diagnostic, error) {
+func shippedBudgetScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath string, vars scenecore3.Vars, ds []diag.Diagnostic) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	raw, err := env.ReadFile(entryPath)
 	if err != nil {
 		return nil, ds, err

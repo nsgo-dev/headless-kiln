@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // modularCommand generates grid-snapped 8-piece modular level kits with snap manifests or validates existing kits.
@@ -23,32 +25,32 @@ var ModularCommand = &clikit.Command{
 }
 
 type modularPieceOutput struct {
-	Piece       string                       `json:"piece"`
-	File        string                       `json:"file"`
-	Bytes       int                          `json:"bytes"`
-	Meshes      int                          `json:"meshes"`
-	Vertices    int                          `json:"vertices"`
-	Triangles   int                          `json:"triangles"`
-	Materials   []string                     `json:"materials"`
-	Bounds      scene.Box                    `json:"bounds"`
-	HasTangents bool                         `json:"hasTangents"`
-	Connectors  []scene.ModularSnapConnector `json:"connectors"`
+	Piece       string                             `json:"piece"`
+	File        string                             `json:"file"`
+	Bytes       int                                `json:"bytes"`
+	Meshes      int                                `json:"meshes"`
+	Vertices    int                                `json:"vertices"`
+	Triangles   int                                `json:"triangles"`
+	Materials   []string                           `json:"materials"`
+	Bounds      scenecore4.Box                     `json:"bounds"`
+	HasTangents bool                               `json:"hasTangents"`
+	Connectors  []scenevertex.ModularSnapConnector `json:"connectors"`
 }
 
 type modularResult struct {
 	clikit.Result
-	Mode         string                         `json:"mode"`
-	Theme        string                         `json:"theme,omitempty"`
-	Grid         float64                        `json:"grid"`
-	WallHeight   float64                        `json:"wallHeight,omitempty"`
-	OutDir       string                         `json:"outDir,omitempty"`
-	ManifestFile string                         `json:"manifestFile,omitempty"`
-	Bytes        int                            `json:"bytes,omitempty"`
-	Vertices     int                            `json:"vertices,omitempty"`
-	Triangles    int                            `json:"triangles,omitempty"`
-	Pieces       []modularPieceOutput           `json:"pieces,omitempty"`
-	Passed       *bool                          `json:"passed,omitempty"`
-	Validation   *scene.ModularValidationReport `json:"validation,omitempty"`
+	Mode         string                               `json:"mode"`
+	Theme        string                               `json:"theme,omitempty"`
+	Grid         float64                              `json:"grid"`
+	WallHeight   float64                              `json:"wallHeight,omitempty"`
+	OutDir       string                               `json:"outDir,omitempty"`
+	ManifestFile string                               `json:"manifestFile,omitempty"`
+	Bytes        int                                  `json:"bytes,omitempty"`
+	Vertices     int                                  `json:"vertices,omitempty"`
+	Triangles    int                                  `json:"triangles,omitempty"`
+	Pieces       []modularPieceOutput                 `json:"pieces,omitempty"`
+	Passed       *bool                                `json:"passed,omitempty"`
+	Validation   *scenevertex.ModularValidationReport `json:"validation,omitempty"`
 }
 
 func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -61,12 +63,12 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		tolerance  float64
 		asJSON     bool
 	)
-	fs.StringVar(&theme, "theme", scene.DefaultModularTheme, "modular kit `theme`: "+strings.Join(scene.ModularThemes(), ", "))
-	fs.Float64Var(&grid, "grid", scene.DefaultModularGrid, "modular grid cell size in `metres`")
-	fs.Float64Var(&wallHeight, "wall-height", scene.DefaultModularWallHeight, "wall and pillar height in `metres`")
+	fs.StringVar(&theme, "theme", scenevertex.DefaultModularTheme, "modular kit `theme`: "+strings.Join(scenevertex.ModularThemes(), ", "))
+	fs.Float64Var(&grid, "grid", scenevertex.DefaultModularGrid, "modular grid cell size in `metres`")
+	fs.Float64Var(&wallHeight, "wall-height", scenevertex.DefaultModularWallHeight, "wall and pillar height in `metres`")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the 8-piece .glb kit and kit.json snap manifest")
 	fs.StringVar(&validate, "validate", "", "validate an existing modular kit `directory` or .glb file against -grid and -tolerance")
-	fs.Float64Var(&tolerance, "tolerance", scene.DefaultModularTolerance, "maximum allowed grid overhang, pivot offset or height deviation in `metres` for -validate")
+	fs.Float64Var(&tolerance, "tolerance", scenevertex.DefaultModularTolerance, "maximum allowed grid overhang, pivot offset or height deviation in `metres` for -validate")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -92,7 +94,7 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		})
 
 		if validate != "" {
-			opts := scene.ModularValidateOptions{
+			opts := scenevertex.ModularValidateOptions{
 				Tolerance: tolerance,
 			}
 			if gridSet {
@@ -101,7 +103,7 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if wallHeightSet {
 				opts.WallHeight = wallHeight
 			}
-			rep, err := scene.ValidateModularKit(validate, opts)
+			rep, err := scenevertex.ValidateModularKit(validate, opts)
 			if err != nil {
 				return err
 			}
@@ -135,7 +137,7 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		// Generate mode: build all 8 pieces + kit.json snap manifest.
-		kit, err := scene.BuildModularKit(scene.ModularKitSpec{
+		kit, err := scenevertex.BuildModularKit(scenevertex.ModularKitSpec{
 			Theme:      theme,
 			Grid:       grid,
 			WallHeight: wallHeight,
@@ -153,7 +155,7 @@ func defineModular(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		totalTris := 0
 
 		for _, piece := range kit.Pieces {
-			glbBytes, report, err := scene.ExportGLB(piece.Scene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(piece.Scene.Built, nil)
 			if err != nil {
 				return err
 			}

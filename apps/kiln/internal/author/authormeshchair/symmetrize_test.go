@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func symmTestMakeBoxMesh(minP, maxP [3]float32) render3d.Mesh {
@@ -370,7 +370,7 @@ func TestSymmetrizeGLBRoundTripAndDeterminism(t *testing.T) {
 	out2 := filepath.Join(dir, "symm2.glb")
 
 	b := symmTestMakeBuiltBox([3]float32{-0.5, 0, 0}, [3]float32{2.0, 1.0, 1.0})
-	rawIn, _, err := scene.ExportGLB(b, nil)
+	rawIn, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB input: %v", err)
 	}

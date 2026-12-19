@@ -12,7 +12,15 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 var importCommand = &command{
@@ -24,23 +32,23 @@ var importCommand = &command{
 
 type importResult struct {
 	result
-	Model      string     `json:"model"`
-	Scene      string     `json:"scene,omitempty"`
-	Preview    string     `json:"preview,omitempty"`
-	Triangles  int        `json:"triangles"`
-	Vertices   int        `json:"vertices"`
-	Meshes     int        `json:"meshes"`
-	Materials  int        `json:"materials"`
-	Animations []string   `json:"animations,omitempty"`
-	Bounds     *scene.Box `json:"bounds,omitempty"`
-	Scale      float64    `json:"scale"`
-	Offset     scene.Vec  `json:"offset"`
+	Model      string          `json:"model"`
+	Scene      string          `json:"scene,omitempty"`
+	Preview    string          `json:"preview,omitempty"`
+	Triangles  int             `json:"triangles"`
+	Vertices   int             `json:"vertices"`
+	Meshes     int             `json:"meshes"`
+	Materials  int             `json:"materials"`
+	Animations []string        `json:"animations,omitempty"`
+	Bounds     *scenecore4.Box `json:"bounds,omitempty"`
+	Scale      float64         `json:"scale"`
+	Offset     scenecore2.Vec  `json:"offset"`
 	// Converted is the .glb an .fbx, .vox, .ply or .map model was converted to, which the scene draws, and FBX, Vox, PLY or Map what the conversion read and left out.
-	Converted string           `json:"converted,omitempty"`
-	FBX       *scene.FBXReport `json:"fbx,omitempty"`
-	Vox       *scene.VoxReport `json:"vox,omitempty"`
-	PLY       *scene.PLYReport `json:"ply,omitempty"`
-	Map       *scene.MapReport `json:"map,omitempty"`
+	Converted string                   `json:"converted,omitempty"`
+	FBX       *scenefbx.FBXReport      `json:"fbx,omitempty"`
+	Vox       *sceneboids.VoxReport    `json:"vox,omitempty"`
+	PLY       *scenelighting.PLYReport `json:"ply,omitempty"`
+	Map       *scenepagoda.MapReport   `json:"map,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
@@ -97,9 +105,9 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-unit and -up do not apply to an .fbx, which states its unit and axes in its GlobalSettings")
 		}
 		if ext == ".vox" && (unit != "" || up != "") {
-			return usagef("-unit and -up do not apply to a .vox, which is converted Y-up at %g m per voxel; convert it with kiln convert -voxel-size for another size", scene.DefaultVoxelSize)
+			return usagef("-unit and -up do not apply to a .vox, which is converted Y-up at %g m per voxel; convert it with kiln convert -voxel-size for another size", sceneboids.DefaultVoxelSize)
 		}
-		frame, err := scene.MeshFrame(ext, unit, up)
+		frame, err := scenecore7.MeshFrame(ext, unit, up)
 		if err != nil {
 			return usagef("-unit must be m, cm, mm or in and -up y or z, got -unit %q -up %q", unit, up)
 		}
@@ -120,10 +128,10 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 		var converted string
-		var fbxRep *scene.FBXReport
-		var voxRep *scene.VoxReport
-		var plyRep *scene.PLYReport
-		var mapRep *scene.MapReport
+		var fbxRep *scenefbx.FBXReport
+		var voxRep *sceneboids.VoxReport
+		var plyRep *scenelighting.PLYReport
+		var mapRep *scenepagoda.MapReport
 		if isMap(absModel) {
 			// As for a .vox, the scene draws the .map converted to <model>.map.glb beside it.
 			glb, rep, err := convertMapFile(absModel, mapOpts)
@@ -138,7 +146,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 			mapRep = &rep
 		} else if isVox(absModel) {
 			// As for an .fbx, the scene draws the .vox converted to <model>.vox.glb beside it.
-			glb, rep, err := convertVoxFile(absModel, scene.VoxOptions{})
+			glb, rep, err := convertVoxFile(absModel, sceneboids.VoxOptions{})
 			if err != nil {
 				return fmt.Errorf("%s: %w", modelPath, err)
 			}
@@ -198,8 +206,8 @@ layers:
 %s        model: %q
 `, frame.ObjectYAML("        ", 1), filepath.Base(absModel))
 		probe := filepath.Join(modelDir, "_kiln_import_probe.scene.yaml")
-		sc, ds, err := scene.LoadBytes(probe, []byte(probeYAML), scene.LoadOptions{FS: os.DirFS(modelDir)})
-		ds = scene.WrappedModelDiagnostics(probe, modelPath, ds)
+		sc, ds, err := sceneclothedit1.LoadBytes(probe, []byte(probeYAML), scenecore2.LoadOptions{FS: os.DirFS(modelDir)})
+		ds = scenecore4.WrappedModelDiagnostics(probe, modelPath, ds)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -219,7 +227,7 @@ layers:
 		// A model whose materials carry toon looks draws them itself: it is staged for toon shading, and a material laid over it would replace them.
 		ownToon := false
 		if mdl := sc.Built.Models["asset"]; mdl != nil {
-			ownToon = scene.HasToonMaterials(mdl.Doc)
+			ownToon = scenefbx.HasToonMaterials(mdl.Doc)
 		}
 		switch {
 		case lookName == "" && ownToon:
@@ -239,10 +247,10 @@ layers:
 		}
 
 		// Measure bounds and animation clips.
-		bounds, ok, _ := scene.TargetBounds(sc.Built, "asset")
+		bounds, ok, _ := scenecore8.TargetBounds(sc.Built, "asset")
 		scale := 1.0
 		var offset [3]float64
-		var finalBounds *scene.Box
+		var finalBounds *scenecore4.Box
 		if ok {
 			sz := bounds.Size()
 			if normalizeSize > 0 {
@@ -263,9 +271,9 @@ layers:
 			if ground {
 				offset[1] = -sMin[1]
 			}
-			fMin := scene.Vec{round4(float32(sMin[0] + offset[0])), round4(float32(sMin[1] + offset[1])), round4(float32(sMin[2] + offset[2]))}
-			fMax := scene.Vec{round4(float32(sMax[0] + offset[0])), round4(float32(sMax[1] + offset[1])), round4(float32(sMax[2] + offset[2]))}
-			finalBounds = &scene.Box{Min: fMin, Max: fMax}
+			fMin := scenecore2.Vec{round4(float32(sMin[0] + offset[0])), round4(float32(sMin[1] + offset[1])), round4(float32(sMin[2] + offset[2]))}
+			fMax := scenecore2.Vec{round4(float32(sMax[0] + offset[0])), round4(float32(sMax[1] + offset[1])), round4(float32(sMax[2] + offset[2]))}
+			finalBounds = &scenecore4.Box{Min: fMin, Max: fMax}
 		}
 
 		// Compute counts and animation names.
@@ -296,7 +304,7 @@ layers:
 		}
 		doc.Bounds = finalBounds
 		doc.Scale = sig6(frame.Scale * scale)
-		doc.Offset = scene.Vec{round4(float32(offset[0])), round4(float32(offset[1])), round4(float32(offset[2]))}
+		doc.Offset = scenecore2.Vec{round4(float32(offset[0])), round4(float32(offset[1])), round4(float32(offset[2]))}
 
 		// Compute an auto-framed 3/4 camera position for the imported scene.
 		var camPos [3]float64
@@ -310,7 +318,7 @@ layers:
 			dx := finalBounds.Max[0] - finalBounds.Min[0]
 			dy := finalBounds.Max[1] - finalBounds.Min[1]
 			dz := finalBounds.Max[2] - finalBounds.Min[2]
-			rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, scene.MinFrameRadius)
+			rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, scenecore4.MinFrameRadius)
 			dist := rad * 3.1
 			dirX, dirY, dirZ := 0.58, 0.42, 0.70
 			nLen := math.Sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ)
@@ -323,7 +331,7 @@ layers:
 			camPitch = math.Atan2(toY, horiz)
 			// The floor reaches past what an orbiting camera sees around the model, kiln turntable's included, and fades out well inside its edge.
 			floorSize = math.Max(4, math.Ceil(rad*10))
-			camNear = scene.ImportCameraNear(dist)
+			camNear = scenecore4.ImportCameraNear(dist)
 		} else {
 			camPos = [3]float64{2.2, 1.6, 2.8}
 			camPitch, camYaw = -0.35, 0.65
@@ -339,7 +347,7 @@ layers:
 		b.WriteString("layers:\n  - name: main\n    objects:\n")
 		fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
 			round4(float32(camPos[0])), round4(float32(camPos[1])), round4(float32(camPos[2])),
-			round4(float32(camPitch)), round4(float32(camYaw)), scene.ImportCameraNearYAML(camNear))
+			round4(float32(camPitch)), round4(float32(camYaw)), scenecore2.ImportCameraNearYAML(camNear))
 		b.WriteString(look.lights)
 		if floor {
 			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", floorSize, floorSize, floorMat)
@@ -389,7 +397,7 @@ layers:
 		doc.Scene = out
 
 		if preview != "" {
-			psc, pds, perr := scene.Load(out, scene.LoadOptions{})
+			psc, pds, perr := sceneclothedit1.Load(out, scenecore2.LoadOptions{})
 			if perr != nil {
 				return perr
 			}

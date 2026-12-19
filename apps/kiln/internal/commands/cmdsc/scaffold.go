@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // scaffoldCommand generates procedural industrial factory, refinery, scaffolding,
@@ -24,23 +30,23 @@ var ScaffoldCommand = &clikit.Command{
 
 type scaffoldResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Tiers       int        `json:"tiers"`
-	Weathered   float64    `json:"weathered"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Tiers       int             `json:"tiers"`
+	Weathered   float64         `json:"weathered"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,16 +63,16 @@ func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultIndustrialType,
-		fmt.Sprintf("industrial asset `preset`: %s", strings.Join(scene.IndustrialTypes(), ", ")))
+	fs.StringVar(&assetType, "type", scenebiome.DefaultIndustrialType,
+		fmt.Sprintf("industrial asset `preset`: %s", strings.Join(scenebiome.IndustrialTypes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
-	fs.IntVar(&tiers, "tiers", scene.DefaultIndustrialTiers,
-		fmt.Sprintf("vertical tier count `N` for multi-tier presets (%d-%d)", scene.MinIndustrialTiers, scene.MaxIndustrialTiers))
-	fs.Float64Var(&weathered, "weathered", scene.DefaultIndustrialWeathered, "rust/grime weathering `factor` in [0, 1]")
+	fs.IntVar(&tiers, "tiers", scenebiome.DefaultIndustrialTiers,
+		fmt.Sprintf("vertical tier count `N` for multi-tier presets (%d-%d)", scenebiome.MinIndustrialTiers, scenebiome.MaxIndustrialTiers))
+	fs.Float64Var(&weathered, "weathered", scenebiome.DefaultIndustrialWeathered, "rust/grime weathering `factor` in [0, 1]")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path showcasing the asset")
-	fs.Int64Var(&seed, "seed", scene.DefaultIndustrialSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultIndustrialSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -95,7 +101,7 @@ func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		wVal := weathered
-		spec := scene.IndustrialSpec{
+		spec := scenebiome.IndustrialSpec{
 			Type:      assetType,
 			Width:     width,
 			Depth:     depth,
@@ -104,11 +110,11 @@ func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Weathered: &wVal,
 			Seed:      seed,
 		}
-		builtScene, stats, err := scene.BuildIndustrial(spec)
+		builtScene, stats, err := scenebiome.BuildIndustrial(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -126,7 +132,7 @@ func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildIndustrialSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildIndustrialSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

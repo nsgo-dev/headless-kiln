@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var MeshcrossbowCommand = &clikit.Command{
@@ -1556,7 +1557,7 @@ func mxcbBuildScene(opts mxcbOptions) (*scenemodel.Built, mxcbReport, error) {
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mxcbReport{
 		Preset:    opts.Preset,
@@ -1581,7 +1582,7 @@ func mxcbWriteGLB(outPath string, opts mxcbOptions) (mxcbReport, error) {
 	if err != nil {
 		return mxcbReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mxcbReport{}, fmt.Errorf("meshcrossbow: export GLB: %w", err)
 	}

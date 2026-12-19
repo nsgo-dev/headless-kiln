@@ -11,7 +11,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 var partitionCommand = &command{
@@ -26,7 +27,7 @@ type partitionResult struct {
 	Input    string `json:"input"`
 	OutDir   string `json:"outDir,omitempty"`
 	Manifest string `json:"manifest,omitempty"`
-	scene.PartitionManifest
+	sceneperf.PartitionManifest
 }
 
 func definePartition(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,8 +38,8 @@ func definePartition(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for chunk_*.glb files and chunks.json (default out/<name>-chunks)")
-	fs.Float64Var(&chunkSize, "chunk-size", scene.DefaultPartitionChunkSize, "world-space edge `length` of each spatial grid cell")
-	fs.StringVar(&modeStr, "mode", string(scene.PartitionMode2D), "spatial grid `mode`: 2d (XZ) or 3d (XYZ)")
+	fs.Float64Var(&chunkSize, "chunk-size", sceneperf.DefaultPartitionChunkSize, "world-space edge `length` of each spatial grid cell")
+	fs.StringVar(&modeStr, "mode", string(sceneperf.PartitionMode2D), "spatial grid `mode`: 2d (XZ) or 3d (XYZ)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -48,7 +49,7 @@ func definePartition(a *app, fs *flag.FlagSet) func(args []string) error {
 		if chunkSize <= 0 || math.IsNaN(chunkSize) || math.IsInf(chunkSize, 0) {
 			return usagef("-chunk-size must be positive and finite, got %v", chunkSize)
 		}
-		mode, err := scene.ParsePartitionMode(modeStr)
+		mode, err := sceneperf.ParsePartitionMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -75,7 +76,7 @@ func definePartition(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		chunks, manifest, err := scene.PartitionBuilt(sc.Built, scene.PartitionOptions{
+		chunks, manifest, err := sceneperf.PartitionBuilt(sc.Built, sceneperf.PartitionOptions{
 			ChunkSize: chunkSize,
 			Mode:      mode,
 		})
@@ -88,7 +89,7 @@ func definePartition(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		for i, ch := range chunks {
 			dest := filepath.Join(outDir, ch.Info.File)
-			glbBytes, _, err := scene.ExportGLB(ch.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(ch.Built, nil)
 			if err != nil {
 				return fmt.Errorf("partition export %s: %w", ch.Info.ID, err)
 			}

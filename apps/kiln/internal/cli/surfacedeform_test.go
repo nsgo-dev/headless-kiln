@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // sdefSphere is a UV sphere of radius r with normals and UVs, every position passed through f.
@@ -73,7 +73,7 @@ func sdefWriteGLB(t *testing.T, path string, meshes []render3d.Mesh, targets []s
 	if anim != nil {
 		anims = anim(first)
 	}
-	data, _, err := scene.ExportGLB(b, anims)
+	data, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -263,7 +263,7 @@ func TestSurfaceDeformClipBakesFrames(t *testing.T) {
 			}
 		}
 	}
-	clips, _ := scene.ModelClips(func() *scenemodel.Built {
+	clips, _ := scenefbx.ModelClips(func() *scenemodel.Built {
 		sc, _, _ := loadMeshInput(out)
 		return sc.Built
 	}(), 30)

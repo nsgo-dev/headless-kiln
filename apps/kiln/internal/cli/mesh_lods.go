@@ -16,7 +16,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 )
 
 // parseLODRatios reads -lods: triangle ratios in (0, 1], finest first and strictly decreasing, since each names a coarser level than the one before.
@@ -43,23 +47,23 @@ func parseLODRatios(s string) ([]float64, error) {
 }
 
 // decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. Face decals keep their parts at every level (scene.CaptureFaceDecalParts), and the seams check below measures the rest. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts; each part takes the seamless result only when it missed its own share, so a part that reached it keeps its texture coordinates. joinParts decimates the parts a drawable splits as one surface, which does not reach -free-seams, so it turns autoFreeSeams off.
-func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, maxError float64, freeSeams, autoFreeSeams bool, protect []scene.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *lodMeasure) ([]scene.LODParts, []lodLevelResult, func(), error) {
-	restore := scene.SnapshotDrawableMeshes(b)
-	coarse := make([]scene.LODParts, len(ratios)-1)
+func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, maxError float64, freeSeams, autoFreeSeams bool, protect []scenemesh.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *lodMeasure) ([]scenelod.LODParts, []lodLevelResult, func(), error) {
+	restore := scenemesh.SnapshotDrawableMeshes(b)
+	coarse := make([]scenelod.LODParts, len(ratios)-1)
 	stats := make([]lodLevelResult, len(ratios))
 	autoFreeSeams = autoFreeSeams && !freeSeams && !joinParts
-	var baseParts scene.LODParts
+	var baseParts scenelod.LODParts
 	if autoFreeSeams {
-		baseParts = scene.CaptureLODParts(b)
+		baseParts = scenelod.CaptureLODParts(b)
 	}
-	decals := scene.CaptureFaceDecalParts(b)
+	decals := sceneface.CaptureFaceDecalParts(b)
 	decalTris, _ := countLODParts(decals)
 	decimate := func(i int, free bool) (int, int, error) {
 		restore()
 		if ratios[i] >= 1 {
 			return baseTris, baseVerts, nil
 		}
-		rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, scene.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: free, JoinParts: joinParts}, protect)
+		rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: free, JoinParts: joinParts}, protect)
 		if err != nil {
 			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
 		}
@@ -72,8 +76,8 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 		if err != nil || i == 0 {
 			return tris, verts, err
 		}
-		for d := range scene.CaptureLODParts(b) {
-			if t, v, blank := scene.BlankDrawable(d, shapeLevels > 0 && i >= shapeLevels); blank {
+		for d := range scenelod.CaptureLODParts(b) {
+			if t, v, blank := sceneface.BlankDrawable(d, shapeLevels > 0 && i >= shapeLevels); blank {
 				tris, verts = tris-t, verts-v
 			}
 		}
@@ -88,7 +92,7 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 		freed := freeSeams && ratios[i] < 1
 		// The face decals keep every triangle at every level, so the share a level missed is the rest's.
 		if autoFreeSeams && i > 0 && float64(tris-decalTris) > float64(baseTris-decalTris)*ratios[i]*(1+lodSlack) {
-			held := scene.CaptureLODParts(b)
+			held := scenelod.CaptureLODParts(b)
 			if _, _, err := level(i, true); err != nil {
 				return nil, nil, restore, err
 			}
@@ -97,7 +101,7 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 			tris, verts = tris+dt, verts+dv
 		}
 		if i > 0 {
-			coarse[i-1] = scene.CaptureLODParts(b)
+			coarse[i-1] = scenelod.CaptureLODParts(b)
 		}
 		stats[i] = lodLevelResult{Level: i, Ratio: ratios[i], Triangles: tris, KeptTriangles: decalTris, Vertices: verts, FreeSeams: freed}
 		if err := measure.level(b, &stats[i]); err != nil {
@@ -108,14 +112,14 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 }
 
 // mixFreedParts leaves b, which holds a level decimated across the UV seams, with the seamless parts only where held, the same level decimated with the seams kept, missed a part's share ratio of its triangles in base by more than lodSlack, and puts held's parts back elsewhere. Drawables blank at the level, which the chain leaves out, keep held's parts. It returns how many triangles and vertices the level gained against held, and whether any part kept the seamless result.
-func mixFreedParts(b *scenemodel.Built, base, held scene.LODParts, ratio float64, withoutShapes bool) (dTris, dVerts int, freed bool) {
+func mixFreedParts(b *scenemodel.Built, base, held scenelod.LODParts, ratio float64, withoutShapes bool) (dTris, dVerts int, freed bool) {
 	for d, hp := range held {
 		fp := d.Parts
 		if len(fp) != len(hp) || len(base[d]) != len(hp) {
 			d.Parts = slices.Clone(hp)
 			continue
 		}
-		if _, _, blank := scene.BlankDrawable(d, withoutShapes); blank {
+		if _, _, blank := sceneface.BlankDrawable(d, withoutShapes); blank {
 			d.Parts = slices.Clone(hp)
 			continue
 		}
@@ -136,15 +140,15 @@ func mixFreedParts(b *scenemodel.Built, base, held scene.LODParts, ratio float64
 }
 
 // restoreFaceDecals gives the face decals of b, which a decimation just cut, back their parts in decals, as every level draws them whole (see scene.CaptureFaceDecalParts), and returns how many triangles and vertices that adds back.
-func restoreFaceDecals(b *scenemodel.Built, decals scene.LODParts) (tris, verts int) {
-	ct, cv := countLODParts(scene.CaptureFaceDecalParts(b))
-	scene.RestoreLODParts(decals)
+func restoreFaceDecals(b *scenemodel.Built, decals scenelod.LODParts) (tris, verts int) {
+	ct, cv := countLODParts(sceneface.CaptureFaceDecalParts(b))
+	scenelod.RestoreLODParts(decals)
 	dt, dv := countLODParts(decals)
 	return dt - ct, dv - cv
 }
 
 // countLODParts counts the triangles and vertices of parts.
-func countLODParts(parts scene.LODParts) (tris, verts int) {
+func countLODParts(parts scenelod.LODParts) (tris, verts int) {
 	for _, ps := range parts {
 		for _, p := range ps {
 			tris += partTriangles(p)
@@ -218,7 +222,7 @@ func thresholdsOnly(lods []importsettings.ModelLOD, n int) bool {
 }
 
 // lodSiblingDiagnostics reports the drawables left at one level.
-func lodSiblingDiagnostics(file string, rep scene.LODSiblings) []diag.Diagnostic {
+func lodSiblingDiagnostics(file string, rep scenelod.LODSiblings) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, sk := range rep.Skipped {
 		ds = append(ds, diag.Diagnostic{
@@ -259,7 +263,7 @@ func writeLODManifest(dir, input, format string, lods []lodLevelResult) (string,
 }
 
 // writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as a <node>_LOD<n> node its finest level lists as an MSFT_lod alternate, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error. keepSeams stops a level that misses its target from being decimated across the UV seams, and layout is -lod-layout (see layoutLODChain).
-func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams, keepSeams bool, layout string, protect []scene.ProtectRegion, joinParts bool, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
+func writeMeshLODChain(a *app, doc *meshResult, sc *sceneclothedit1.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams, keepSeams bool, layout string, protect []scenemesh.ProtectRegion, joinParts bool, base scenemesh.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
 	coarse, stats, restoreBase, err := decimateLODLevels(sc.Built, ratios, shapeLevels, maxError, freeSeams, !keepSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
 	defer restoreBase()
 	if err != nil {
@@ -270,14 +274,14 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 	}
 	doc.Diagnostics = append(doc.Diagnostics, measure.diagnostics()...)
 	n := len(sc.Built.Drawables)
-	sib, removeSiblings := scene.AddLODSiblings(sc.Built, coarse, flat)
+	sib, removeSiblings := scenelod.AddLODSiblings(sc.Built, coarse, flat)
 	if shapeLevels > 0 {
-		if err := scene.DropLODMorphs(sc.Built.Drawables[n:], shapeLevels); err != nil {
+		if err := sceneface.DropLODMorphs(sc.Built.Drawables[n:], shapeLevels); err != nil {
 			removeSiblings()
 			return err
 		}
 	}
-	scene.DropBlankLODSiblings(sc.Built, n)
+	sceneface.DropBlankLODSiblings(sc.Built, n)
 	*encodePath = path
 	data, err := encode()
 	removeSiblings()
@@ -329,17 +333,17 @@ func parseLODLayout(s string) error {
 }
 
 // layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels AddLODSiblings added beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds and the MSFT_lod chains it wrote. auto and msft write MSFT_lod, which NSGo Game reads on every node.
-func layoutLODChain(path string, data []byte, bases []string, levels int, layout string) ([]byte, []float32, scene.GLBLODReport, error) {
+func layoutLODChain(path string, data []byte, bases []string, levels int, layout string) ([]byte, []float32, scenelod.GLBLODReport, error) {
 	thresholds, err := lodThresholds(path, levels)
 	if err != nil {
-		return nil, nil, scene.GLBLODReport{}, err
+		return nil, nil, scenelod.GLBLODReport{}, err
 	}
 	if layout == lodLayoutSiblings {
-		return data, thresholds, scene.GLBLODReport{}, nil
+		return data, thresholds, scenelod.GLBLODReport{}, nil
 	}
-	msft, rep, err := scene.WriteGLBMSFTLOD(data, bases, levels, thresholds)
+	msft, rep, err := sceneface.WriteGLBMSFTLOD(data, bases, levels, thresholds)
 	if err != nil {
-		return nil, nil, scene.GLBLODReport{}, err
+		return nil, nil, scenelod.GLBLODReport{}, err
 	}
 	return msft, thresholds, rep, nil
 }

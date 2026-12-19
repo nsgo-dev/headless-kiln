@@ -9,7 +9,12 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 func mustVariants(t *testing.T, raw string) []Variant {
@@ -196,9 +201,9 @@ func redOverBlue(img *image.RGBA, r image.Rectangle) float64 {
 	return red / max(blue, 1)
 }
 
-func tagBuilding(t *testing.T, seed int64, litRatio float64, vs []Variant) (*scene.Scene, FacadeReport) {
+func tagBuilding(t *testing.T, seed int64, litRatio float64, vs []Variant) (*sceneclothedit1.Scene, FacadeReport) {
 	t.Helper()
-	sc, _, err := scene.BuildBuilding(scene.BuildingSpec{Style: scene.BuildingStyleModern, Floors: 3, Seed: 3})
+	sc, _, err := scenespline.BuildBuilding(scenespline.BuildingSpec{Style: scenespline.BuildingStyleModern, Floors: 3, Seed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +278,7 @@ func TestTagFacade(t *testing.T) {
 }
 
 func TestTagFacadeLitRatioNeedsVariants(t *testing.T) {
-	sc, _, err := scene.BuildBuilding(scene.BuildingSpec{Style: scene.BuildingStyleModern, Floors: 2, Seed: 1})
+	sc, _, err := scenespline.BuildBuilding(scenespline.BuildingSpec{Style: scenespline.BuildingStyleModern, Floors: 2, Seed: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

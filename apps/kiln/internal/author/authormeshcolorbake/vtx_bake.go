@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -194,11 +198,11 @@ func BakeVertexColorsGLB(inPath, outPath string, opts VtxBakeOptions) (VtxBakeRe
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(built, 30)
+	clips, _ := scenefbx.ModelClips(built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
-	outBytes, _, err := scene.ExportGLB(built, modelAnims)
+	outBytes, _, err := sceneexportglb.ExportGLB(built, modelAnims)
 	if err != nil {
 		return VtxBakeReport{}, fmt.Errorf("vtxbake: export %s: %w", outPath, err)
 	}
@@ -387,7 +391,7 @@ func vbakLoadGLB(path string) (*scenemodel.Built, error) {
 	dir := filepath.Dir(absPath)
 	base := filepath.Base(absPath)
 	wrapper := filepath.Join(dir, "_kiln_vtxbake_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML("asset", "asset", base), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML("asset", "asset", base), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil {
 		return nil, err
 	}

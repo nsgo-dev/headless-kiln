@@ -16,7 +16,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 func init() {
@@ -82,9 +84,9 @@ type traversalReport struct {
 }
 
 // linkHeight is how far the obstacle a link crosses stands above its floor: a vault's barrier above the higher of its floors, which navlink puts NavLinkVaultApexLift below the arc's apex, and a climb-up's rise.
-func linkHeight(l scene.NavLink) float64 {
-	if l.Type == scene.NavLinkVault {
-		return l.ArcApex[1] - scene.NavLinkVaultApexLift - max(l.Start[1], l.End[1])
+func linkHeight(l scenelighting.NavLink) float64 {
+	if l.Type == scenelighting.NavLinkVault {
+		return l.ArcApex[1] - scenelighting.NavLinkVaultApexLift - max(l.Start[1], l.End[1])
 	}
 	return l.VerticalDelta
 }
@@ -114,13 +116,13 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 	if err != nil {
 		return fail(err)
 	}
-	var links scene.NavLinkSet
+	var links scenelighting.NavLinkSet
 	if err := json.Unmarshal(data, &links); err != nil {
 		return fail(fmt.Errorf("%s: %w", f.fromNavlink, err))
 	}
-	want := scene.NavLinkVault
+	want := scenelighting.NavLinkVault
 	if op == animbvh.GaitMantle {
-		want = scene.NavLinkClimbUp
+		want = scenelighting.NavLinkClimbUp
 	}
 	// Each bucket is a whole number of -height-bucket steps, so its clip's height and name are exact.
 	buckets := map[int][]int{}
@@ -152,7 +154,7 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
 	g.Kind, g.Map, g.FPS, g.Cycles = op, bm, fps, 1
-	var anims []scene.GLBNodeAnimation
+	var anims []scenecore4.GLBNodeAnimation
 	var lines []string
 	for _, k := range slices.Sorted(func(yield func(int) bool) {
 		for k := range buckets {
@@ -188,7 +190,7 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 	if len(anims) == 0 {
 		return fail(fmt.Errorf("the rig traverses none of the %s links in %s", want, f.fromNavlink))
 	}
-	outBytes, replaced, err := scene.AppendGLBAnimations(glb, anims)
+	outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, anims)
 	if err != nil {
 		return fail(err)
 	}

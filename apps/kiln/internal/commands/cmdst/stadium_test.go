@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 func TestStadiumCLISingleJSONAndScene(t *testing.T) {
@@ -65,8 +65,8 @@ func TestStadiumCLISingleJSONAndScene(t *testing.T) {
 
 func TestStadiumCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	palettes := scene.StadiumPalettes()
-	for i, preset := range scene.StadiumTypes() {
+	palettes := sceneobject.StadiumPalettes()
+	for i, preset := range sceneobject.StadiumTypes() {
 		pal := palettes[i%len(palettes)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

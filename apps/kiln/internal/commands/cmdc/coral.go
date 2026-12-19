@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // coralCommand generates procedural underwater coral reef, kelp forest, sunken wreck, and abyssal prop assets.
@@ -23,24 +25,24 @@ var CoralCommand = &clikit.Command{
 
 type coralResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Zone        string     `json:"zone"`
-	Glow        float64    `json:"glow"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Zone        string          `json:"zone"`
+	Glow        float64         `json:"glow"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineCoral(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,17 +59,17 @@ func defineCoral(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultCoralType,
-		fmt.Sprintf("underwater reef prop `preset`: %s", strings.Join(scene.CoralTypes(), ", ")))
-	fs.StringVar(&zone, "zone", scene.DefaultCoralZone,
-		fmt.Sprintf("underwater biome `zone`: %s", strings.Join(scene.CoralZones(), ", ")))
-	fs.Float64Var(&glow, "glow", scene.DefaultCoralGlow,
+	fs.StringVar(&assetType, "type", scenebiome.DefaultCoralType,
+		fmt.Sprintf("underwater reef prop `preset`: %s", strings.Join(scenebiome.CoralTypes(), ", ")))
+	fs.StringVar(&zone, "zone", scenebiome.DefaultCoralZone,
+		fmt.Sprintf("underwater biome `zone`: %s", strings.Join(scenebiome.CoralZones(), ", ")))
+	fs.Float64Var(&glow, "glow", scenebiome.DefaultCoralGlow,
 		"bioluminescent anemone and abyssal vent glow `intensity` (0..3; 0 disables emissive glow)")
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with underwater blue-teal lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultCoralSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultCoralSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -96,7 +98,7 @@ func defineCoral(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		glowVal := glow
-		spec := scene.CoralSpec{
+		spec := scenebiome.CoralSpec{
 			Type:   assetType,
 			Zone:   zone,
 			Glow:   &glowVal,
@@ -105,11 +107,11 @@ func defineCoral(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildCoral(spec)
+		builtScene, stats, err := scenebiome.BuildCoral(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -127,7 +129,7 @@ func defineCoral(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildCoralSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildCoralSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

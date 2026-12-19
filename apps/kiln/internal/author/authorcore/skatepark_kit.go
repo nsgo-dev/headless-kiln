@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // SkateparkKind identifies one of the procedural urban skatepark prop presets.
@@ -61,20 +62,20 @@ type SkateparkOptions struct {
 
 // SkateparkReport summarizes geometry, materials, and world bounds of a generated skatepark prop.
 type SkateparkReport struct {
-	Kind        SkateparkKind `json:"kind"`
-	Width       float64       `json:"width"`
-	Depth       float64       `json:"depth"`
-	Height      float64       `json:"height"`
-	Seed        int64         `json:"seed"`
-	File        string        `json:"file,omitempty"`
-	Bytes       int           `json:"bytes,omitempty"`
-	Meshes      int           `json:"meshes"`
-	Vertices    int           `json:"vertices"`
-	Triangles   int           `json:"triangles"`
-	Materials   []string      `json:"materials"`
-	Bounds      scene.Box     `json:"bounds"`
-	HasUVs      bool          `json:"hasUVs"`
-	HasTangents bool          `json:"hasTangents"`
+	Kind        SkateparkKind  `json:"kind"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file,omitempty"`
+	Bytes       int            `json:"bytes,omitempty"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type sktpDims struct {
@@ -980,7 +981,7 @@ func BuildSkateparkKit(opts SkateparkOptions) (*scenemodel.Built, SkateparkRepor
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1081,7 +1082,7 @@ func WriteSkateparkGLB(path string, opts SkateparkOptions) (SkateparkReport, err
 	if err != nil {
 		return SkateparkReport{}, err
 	}
-	glbBytes, glbRep, err := scene.ExportGLB(built, nil)
+	glbBytes, glbRep, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return SkateparkReport{}, fmt.Errorf("skatepark: export glb: %w", err)
 	}

@@ -23,7 +23,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
 )
 
@@ -99,7 +102,7 @@ func defineTileset(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&terrain, "terrain", "ground", "terrain `name` in the Godot and Tiled files")
 	fs.StringVar(&godotOut, "godot", "", "also write a Godot 4 TileSet `file` (.tres) with terrain peering bits")
 	fs.StringVar(&tiledOut, "tiled", "", "also write a Tiled tileset `file` (.tsx) with a wangset")
-	fs.StringVar(&studioPreset, "studio-preset", scene.StudioPresetOutdoor, "studio lighting `preset`, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
+	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetOutdoor, "studio lighting `preset`, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.IntVar(&ss, "ss", 2, fmt.Sprintf("supersampling factor `N` (1-%d); it smooths edges without letting the transparent background into a tile's border pixels", maxSS))
 	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 0 (scene default), 1 or 4")
@@ -160,7 +163,7 @@ func defineTileset(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(terrain) == "" {
 			return usagef("-terrain must not be empty")
 		}
-		preset, err := scene.ParseStudioPreset(studioPreset)
+		preset, err := scenecore6.ParseStudioPreset(studioPreset)
 		if err != nil {
 			return usagef("-studio-preset: %v", err)
 		}
@@ -506,7 +509,7 @@ func (a *app) renderTilesetTile(kit *tilesetKit, ps []tileset.Placement, cellMet
 	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{d}, Meshes: len(d.Parts), Materials: len(materials)}
 	b.Layers = map[string]*scene3d.Node{"main": root}
 	b.Objects = map[string]*scene3d.Node{"tile": n}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -522,7 +525,7 @@ func (a *app) renderTilesetTile(kit *tilesetKit, ps []tileset.Placement, cellMet
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return nil, fmt.Errorf("the composed tile did not load: %v", ds)
 	}
-	scene.ApplyStudioLightingWith(sc.Built, scene.StudioOptions{Preset: preset, RotateDeg: studioRotate})
+	scenecore7.ApplyStudioLightingWith(sc.Built, scenecore3.StudioOptions{Preset: preset, RotateDeg: studioRotate})
 	opts := c.renderOptions()
 	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true

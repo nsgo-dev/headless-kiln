@@ -2,11 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"math"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const (
@@ -36,7 +35,7 @@ type suggestCand struct {
 }
 
 // suggestVary derives bounded -vary flags from the regions of views, compared against the sculpt doc parsed from data: for each region, the primitive its part names first (and the second when it is within a pixel as near), with a repeat's copy standing for its primitive, gets its position on the world axes the region's direction runs along and its size there, each with a DELTA of 1.5 times the region's depth and at least 2 pixels. A number several regions name keeps the largest DELTA. Paths kiln fit refuses (a snapped anchor, a key the file does not write) are skipped with the reason, and so is everything past limit numbers. The order is the regions' (views in file order, each view's regions largest first), so the result does not depend on anything but the input.
-func suggestVary(doc *scene.SculptDoc, data []byte, views []compareView, limit int) fitSuggestion {
+func suggestVary(doc *scenesculpt.SculptDoc, data []byte, views []compareView, limit int) fitSuggestion {
 	var cands []suggestCand
 	at := map[string]int{}
 	add := func(path string, delta float64) {
@@ -83,7 +82,7 @@ func suggestVary(doc *scene.SculptDoc, data []byte, views []compareView, limit i
 	out := fitSuggestion{Vary: []string{}}
 	count := 0
 	for _, c := range cands {
-		params, err := scene.ResolveSculptParams(doc, data, c.path)
+		params, err := scenesculpt.ResolveSculptParams(doc, data, c.path)
 		switch {
 		case err != nil:
 			out.Skipped = append(out.Skipped, suggestSkip{c.path, err.Error()})
@@ -112,7 +111,7 @@ func suggestPrimIndex(path string) (int, bool) {
 }
 
 // suggestPrimPaths is the position and size numbers of primitive i that move its surface along the world axes: its pos (a capsule's a and b, a tube's points' pos) and its radius, radii or size; for a tube's locks their scalp, lift and lengths, and for a panel its pos and the last point of its wrap. A primitive written in a frame, or a turned ellipsoid or box, has axes of its own, so every component is suggested rather than the world axes'.
-func suggestPrimPaths(doc *scene.SculptDoc, i int, axes []int, delta float64) []suggestCand {
+func suggestPrimPaths(doc *scenesculpt.SculptDoc, i int, axes []int, delta float64) []suggestCand {
 	p := &doc.Primitives[i]
 	base := fmt.Sprintf("primitives[%d]", i)
 	framed := p.Frame != ""

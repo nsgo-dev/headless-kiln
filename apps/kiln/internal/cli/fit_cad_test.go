@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 func TestFitCADParamsAndDeterminism(t *testing.T) {
@@ -45,8 +45,8 @@ parts:
 	const mpp = 0.0015 // 1.5 mm/px
 	frontPNG := filepath.Join(dir, "front.png")
 	rightPNG := filepath.Join(dir, "right.png")
-	writeCADReferencePNG(t, frontPNG, truthAsm, scene.ViewFront, w, h, mpp, [2]float64{64, 112}, math3d.Vec3{})
-	writeCADReferencePNG(t, rightPNG, truthAsm, scene.ViewRight, w, h, mpp, [2]float64{64, 112}, math3d.Vec3{})
+	writeCADReferencePNG(t, frontPNG, truthAsm, scenecore4.ViewFront, w, h, mpp, [2]float64{64, 112}, math3d.Vec3{})
+	writeCADReferencePNG(t, rightPNG, truthAsm, scenecore4.ViewRight, w, h, mpp, [2]float64{64, 112}, math3d.Vec3{})
 
 	refPath := writeTestFile(t, filepath.Join(dir, "housing.reference.yaml"), `version: 1
 views:

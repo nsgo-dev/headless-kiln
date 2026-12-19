@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // potteryCommand generates procedural ceramic pottery studio, kick-wheel,
@@ -25,22 +27,22 @@ var PotteryCommand = &clikit.Command{
 
 type ptryResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func ptryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func ptryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultPotteryType,
-		fmt.Sprintf("pottery prop `preset`: %s", strings.Join(scene.PotteryTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultPotteryStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.PotteryStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenetemple.DefaultPotteryType,
+		fmt.Sprintf("pottery prop `preset`: %s", strings.Join(scenetemple.PotteryTypes(), ", ")))
+	fs.StringVar(&style, "style", scenetemple.DefaultPotteryStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenetemple.PotteryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched ceramic pottery studio lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultPotterySeed,
+	fs.Int64Var(&seed, "seed", scenetemple.DefaultPotterySeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,7 +108,7 @@ func ptryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.PotteryOptions{
+		opts := scenetemple.PotteryOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -115,11 +117,11 @@ func ptryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildPottery(opts)
+		built, report, err := scenetemple.BuildPottery(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+		glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +140,7 @@ func ptryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildPotterySceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenetemple.BuildPotterySceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

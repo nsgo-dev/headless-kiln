@@ -9,7 +9,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var hookCommand = &command{
@@ -25,7 +27,7 @@ type hookResult struct {
 	Clip  string `json:"clip,omitempty"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	scene.HookReport
+	sceneclothproxy.HookReport
 }
 
 func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,7 +51,7 @@ func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.Var(&hooks, "hook", "hook `node[:group]` (repeatable): a controller node or joint, and the vertex group it moves, joint:<name>, color:r|g|b|a or group:<name> (default every vertex)")
 	fs.StringVar(&hooksPath, "hooks", "", "YAML or JSON `file` listing hooks, applied before -hook: [{node, group, falloff, radius, strength, center, uniform, move, rotate, scale}]; unset keys take the flags")
-	fs.StringVar(&falloff, "falloff", string(scene.HookFalloffNone), "falloff `shape` from the center to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant")
+	fs.StringVar(&falloff, "falloff", string(sceneclothproxy.HookFalloffNone), "falloff `shape` from the center to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant")
 	fs.Float64Var(&radius, "radius", 0, "falloff `distance` beyond which vertices stay put, in the mesh's own units (world metres with -uniform)")
 	fs.Float64Var(&strength, "strength", 1, "hook `factor` in [0, 1]")
 	fs.StringVar(&center, "center", "", "falloff center `x,y,z` in world metres (default the controller's rest origin)")
@@ -71,7 +73,7 @@ func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		def := scene.HookSpec{Falloff: scene.HookFalloff(falloff), Radius: &radius, Strength: &strength, Uniform: &uniform}
+		def := sceneclothproxy.HookSpec{Falloff: sceneclothproxy.HookFalloff(falloff), Radius: &radius, Strength: &strength, Uniform: &uniform}
 		for _, v := range []struct {
 			name, raw string
 			dst       **[3]float64
@@ -85,13 +87,13 @@ func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			*v.dst = &p
 		}
-		var specs []scene.HookSpec
+		var specs []sceneclothproxy.HookSpec
 		if hooksPath != "" {
 			data, err := os.ReadFile(hooksPath)
 			if err != nil {
 				return usagef("-hooks: %v", err)
 			}
-			fromFile, err := scene.ParseHooksYAML(data)
+			fromFile, err := sceneclothproxy.ParseHooksYAML(data)
 			if err != nil {
 				return usagef("%s: %v", hooksPath, err)
 			}
@@ -99,7 +101,7 @@ func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, raw := range hooks {
 			node, group, _ := strings.Cut(strings.TrimSpace(raw), ":")
-			specs = append(specs, scene.HookSpec{Node: strings.TrimSpace(node), Group: strings.TrimSpace(group)})
+			specs = append(specs, sceneclothproxy.HookSpec{Node: strings.TrimSpace(node), Group: strings.TrimSpace(group)})
 		}
 		if len(specs) == 0 {
 			return usagef("hook needs -hooks <file> or at least one -hook <node[:group]>")
@@ -118,14 +120,14 @@ func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		for i := range specs {
 			specs[i] = specs[i].WithDefaults(def)
-			if err := scene.ValidateHookSpec(specs[i]); err != nil {
+			if err := sceneclothproxy.ValidateHookSpec(specs[i]); err != nil {
 				return usagef("%v", err)
 			}
 		}
 
-		var groups map[string]scene.MaskSpec
+		var groups map[string]scenecore5.MaskSpec
 		if groupsPath != "" {
-			st, err := scene.LoadModifierStackFile(groupsPath)
+			st, err := sceneclothproxy.LoadModifierStackFile(groupsPath)
 			if err != nil {
 				return fmt.Errorf("-groups %s: %w", groupsPath, err)
 			}
@@ -164,13 +166,13 @@ func defineHook(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.Hook(sc.Built, scene.HookOptions{Hooks: specs, Groups: groups, Object: object, Clip: clip, FPS: fps})
+		rep, err := sceneclothproxy.Hook(sc.Built, sceneclothproxy.HookOptions{Hooks: specs, Groups: groups, Object: object, Clip: clip, FPS: fps})
 		doc.HookReport = rep
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		data, _, err := scene.ExportGLB(sc.Built, rep.Animations)
+		data, _, err := sceneexportglb.ExportGLB(sc.Built, rep.Animations)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)

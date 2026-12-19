@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
 
 func TestWatermillCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.WatermillStyles()
+	styles := scenevfx.WatermillStyles()
 
-	for i, preset := range scene.WatermillTypes() {
+	for i, preset := range scenevfx.WatermillTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

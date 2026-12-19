@@ -23,7 +23,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
 )
 
 // renderer2D names the renderer of a 2D scene in render -json and manifest.json: NSGo Game's software canvas rasterizer.
@@ -53,15 +55,15 @@ func only2DFlags(fs *flag.FlagSet, scenePath string, allowed []string) error {
 
 // inputs2D is a loaded 2D scene and, with -anim, the cutscene bound to it.
 type inputs2D struct {
-	sc   *scene.Scene
+	sc   *sceneclothedit1.Scene
 	clip *animimport.Clip
 	ds   []diag.Diagnostic
 }
 
 // load2DInputs loads the 2D scene at scenePath and, with -anim, binds the cutscene to it at -fps, as loadRenderInputs does for a 3D scene.
 func load2DInputs(scenePath string, c *common) (*inputs2D, error) {
-	sc, ds, err := scene.Load2D(scenePath)
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+	sc, ds, err := scene2d.Load2D(scenePath)
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return nil, err
 	}
 	if err != nil && !diag.HasErrors(ds) {

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func out3TestCubeMesh(half float32) render3d.Mesh {
@@ -265,7 +265,7 @@ func TestOutline3DGLBRoundTripAndDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "outline1.glb")
 	out2 := filepath.Join(dir, "outline2.glb")
 
-	glbIn, _, err := scene.ExportGLB(out3TestCubeBuilt(0.5, false), nil)
+	glbIn, _, err := sceneexportglb.ExportGLB(out3TestCubeBuilt(0.5, false), nil)
 	if err != nil {
 		t.Fatalf("export input cube: %v", err)
 	}

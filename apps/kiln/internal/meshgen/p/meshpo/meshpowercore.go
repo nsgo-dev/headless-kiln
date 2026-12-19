@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshpowercoreCommand = &clikit.Command{
@@ -530,7 +530,7 @@ func mpwcWriteGLB(outPath string, opts mpwcOptions) (mpwcReport, error) {
 	if err != nil {
 		return mpwcReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mpwcReport{}, fmt.Errorf("meshpowercore: export glb: %w", err)
 	}

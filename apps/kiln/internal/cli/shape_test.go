@@ -12,8 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 )
 
 func writeShapeTestGLB(t *testing.T, path string) {
@@ -86,7 +87,7 @@ func writeShapeTestGLB(t *testing.T, path string) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -284,7 +285,7 @@ func TestShapeCLICorrectiveWithEmbeddedAnim(t *testing.T) {
 			Rotations: []math3d.Quat{math3d.QuatIdentity(), q90},
 		}},
 	}
-	rigBytes, _, err := scene.ExportGLB(rigBuilt, []scenemodel.GLBAnimation{bendAnim})
+	rigBytes, _, err := sceneexportglb.ExportGLB(rigBuilt, []scenemodel.GLBAnimation{bendAnim})
 	if err != nil {
 		t.Fatalf("ExportGLB rig: %v", err)
 	}
@@ -337,10 +338,10 @@ func TestShapeCLICorrectiveWithEmbeddedAnim(t *testing.T) {
 	if err != nil || reloaded == nil || reloaded.Built == nil {
 		t.Fatalf("reload corrective GLB: err=%v ds=%v", err, ds)
 	}
-	if _, ok := scene.GLTFClipDuration(reloaded.Built, "bend"); !ok {
+	if _, ok := scenecore5.GLTFClipDuration(reloaded.Built, "bend"); !ok {
 		t.Fatalf("embedded animation clip 'bend' was not preserved in corrective output")
 	}
-	if _, err := scene.PoseGLTFClip(reloaded.Built, "bend", 1.0); err != nil {
+	if _, err := scenecore5.PoseGLTFClip(reloaded.Built, "bend", 1.0); err != nil {
 		t.Fatalf("PoseGLTFClip on reloaded output: %v", err)
 	}
 	rd := reloaded.Built.Drawables[0]
@@ -386,7 +387,7 @@ func TestShapeCLICompress(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "face.glb")
 	writeShapeTestGLB(t, src)
-	list := func(path string) []scene.MorphShapeInfo {
+	list := func(path string) []sceneface.MorphShapeInfo {
 		t.Helper()
 		code, stdout, stderr := runCapture(t, "shape", "list", "-json", path)
 		if code != ExitOK {

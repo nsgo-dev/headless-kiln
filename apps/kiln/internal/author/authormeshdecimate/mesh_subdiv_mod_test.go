@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // msbdModBuildUVSplitCube builds a unit cube [-0.5, 0.5]^3 with 24 vertices
@@ -405,7 +405,7 @@ func TestMeshSubdivDeterminismAndGLB(t *testing.T) {
 	out2 := filepath.Join(dir, "sub2.glb")
 
 	cube := msbdModBuildUVSplitCube()
-	raw, _, err := scene.ExportGLB(cube, nil)
+	raw, _, err := sceneexportglb.ExportGLB(cube, nil)
 	if err != nil {
 		t.Fatalf("export input cube: %v", err)
 	}

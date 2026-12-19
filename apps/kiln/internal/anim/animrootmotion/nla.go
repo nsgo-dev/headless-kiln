@@ -14,11 +14,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // LayerClips composites Overlay onto Base with a Blender NLA blend mode (NLAModes), bone masking, offset, repeat and either ease-in/ease-out envelopes or an animated influence curve.
-func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scene.GLBNodeAnimation, animcore.NLAReport, error) {
+func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAnimation, animcore.NLAReport, error) {
 	mode := o.Mode
 	if mode == "" {
 		mode = animcore.NLAModeReplace
@@ -52,7 +53,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scene.GLBNodeAnimati
 		rep.Influence = o.Influence
 		rep.Weight = animcore.R6(animcore.NlaPeakInfluence(o.Influence))
 	}
-	var none scene.GLBNodeAnimation
+	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip layer: fps must be positive")
 	}
@@ -244,7 +245,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scene.GLBNodeAnimati
 	for _, ev := range baseClip.Events {
 		t := float64(ev.Time)
 		if t >= -1e-6 && t <= dur+1e-6 {
-			an.Events = append(an.Events, scene.GLBClipEvent{
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(min(dur, max(0, t)))),
 				Name:    ev.Name,
 				Payload: ev.Payload,
@@ -258,7 +259,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scene.GLBNodeAnimati
 			for _, ev := range overClip.Events {
 				t := shift + float64(ev.Time)
 				if t >= -1e-6 && t <= dur+1e-6 {
-					an.Events = append(an.Events, scene.GLBClipEvent{
+					an.Events = append(an.Events, scenecore2.GLBClipEvent{
 						Time:    float32(animcore.R6(min(dur, max(0, t)))),
 						Name:    ev.Name,
 						Payload: ev.Payload,
@@ -268,7 +269,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scene.GLBNodeAnimati
 			}
 		}
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}

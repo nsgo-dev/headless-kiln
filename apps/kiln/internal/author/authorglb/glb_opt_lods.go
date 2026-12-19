@@ -6,7 +6,7 @@ import (
 	"reflect"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // OptimizeBuiltGLBLevels is OptimizeBuiltGLB for a scene whose LOD levels are drawables of their own, as UnpackGLBLODs and UnpackPartLODs leave them, listed in chains as scene.LODChainDrawables lists them: each drawable of a chain is optimized on its own, never joined into another drawable, so every level keeps its node, material, skin and morph targets and -max-verts splits it within its node, while the rest are merged as OptimizeBuiltGLB merges them. -max-joints splits a chain as one, every level into the palettes of its finest level (splitGLBChainSkinsByJoints), and returns each palette as a chain of its own in place of it. Levels that shared a mesh before, such as face decals every level draws whole, share it again when they come out the same. Without chains it is OptimizeBuiltGLB.
@@ -26,7 +26,7 @@ func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions, chains [][]
 	rep.DrawCallsBefore, rep.MaterialsBefore, rep.VerticesBefore, rep.TrianglesBefore, rep.ACMRBefore = measureGLBOptScene(b, opts.CacheSize)
 	// Identical materials become one across every level first, since each pass below sees only its own drawables.
 	if opts.MergeByMaterial {
-		mergeRep, err := scene.MergeMaterials(b, scene.MaterialMergeOptions{Tolerance: opts.MaterialTolerance})
+		mergeRep, err := scenelod.MergeMaterials(b, scenelod.MaterialMergeOptions{Tolerance: opts.MaterialTolerance})
 		if err != nil {
 			return GLBOptReport{}, nil, fmt.Errorf("glbopt merge materials: %w", err)
 		}

@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshGatehouseStyle selects the fortification architecture and gate mechanism for BuildMeshGatehouse.
@@ -1242,7 +1243,7 @@ func BuildMeshGatehouse(opts MeshGatehouseOptions) (*scenemodel.Built, MeshGateh
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshGatehouseReport{
 		Style:     string(cfg.style),
@@ -1272,7 +1273,7 @@ func WriteMeshGatehouseGLB(outPath string, opts MeshGatehouseOptions) (MeshGateh
 	if err != nil {
 		return MeshGatehouseReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshGatehouseReport{}, fmt.Errorf("meshgatehouse: export GLB: %w", err)
 	}

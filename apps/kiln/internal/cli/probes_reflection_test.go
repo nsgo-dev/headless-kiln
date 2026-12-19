@@ -13,8 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // writeTwoRoomsScene writes the walled two-room building of TestPortalCLISceneYAMLAndOutputs, lit so its probes see something.
@@ -75,7 +74,7 @@ func TestProbesReflectionRoomsWriteScene(t *testing.T) {
 	if code, _, stderr := runWithProbeOpts(t, nil, "portal", scenePath, "-cell-size", "0.5", "-shrink", "0.05", "-min-portal-width", "0.6", "-max-portal-width", "4", "-o", portals); code != ExitOK {
 		t.Fatalf("portal: exit %d: %s", code, stderr)
 	}
-	var graph scene.PortalGraph
+	var graph scenelighting.PortalGraph
 	raw, err := os.ReadFile(portals)
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +174,7 @@ func TestProbesReflectionRoomsWriteScene(t *testing.T) {
 	}
 	tagged := 0
 	for _, o := range doc.Layers[0].Objects {
-		if slices.Contains(o.Groups, scene.ProbesGroup) {
+		if slices.Contains(o.Groups, scenelighting.ProbesGroup) {
 			tagged++
 		}
 	}

@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var MeshcompressorCommand = &clikit.Command{
@@ -56,20 +59,20 @@ type mcprOptions struct {
 }
 
 type mcprReport struct {
-	Output      string    `json:"output,omitempty"`
-	Preset      string    `json:"preset"`
-	Color       string    `json:"color"`
-	Scale       float64   `json:"scale"`
-	Hose        bool      `json:"hose"`
-	Gauges      bool      `json:"gauges"`
-	Seed        int64     `json:"seed"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Output      string         `json:"output,omitempty"`
+	Preset      string         `json:"preset"`
+	Color       string         `json:"color"`
+	Scale       float64        `json:"scale"`
+	Hose        bool           `json:"hose"`
+	Gauges      bool           `json:"gauges"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mcprResult struct {
@@ -1257,7 +1260,7 @@ func mcprBuildTwinStack(bs *mcprBuilderSet, opts mcprOptions, rng *rand.Rand) {
 }
 
 func mcprComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	n := len(mesh.Positions)
@@ -1436,7 +1439,7 @@ func mcprBuildScene(opts mcprOptions) (*scenemodel.Built, mcprReport, error) {
 		nextID      uint32
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1508,7 +1511,7 @@ func mcprBuildScene(opts mcprOptions) (*scenemodel.Built, mcprReport, error) {
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mcprReport{
 		Preset:      cfg.Preset,
@@ -1537,7 +1540,7 @@ func mcprWriteGLB(outPath string, opts mcprOptions) (mcprReport, error) {
 	if err != nil {
 		return mcprReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mcprReport{}, fmt.Errorf("meshcompressor: export GLB: %w", err)
 	}

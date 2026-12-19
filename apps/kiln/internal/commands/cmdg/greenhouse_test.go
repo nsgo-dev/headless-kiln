@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestGreenhouseCLIDeterminismAndJSON(t *testing.T) {
@@ -71,9 +70,9 @@ func TestGreenhouseCLIDeterminismAndJSON(t *testing.T) {
 
 func TestGreenhouseCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.GreenhouseStyles()
+	styles := scenebiome.GreenhouseStyles()
 
-	for i, preset := range scene.GreenhouseTypes() {
+	for i, preset := range scenebiome.GreenhouseTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

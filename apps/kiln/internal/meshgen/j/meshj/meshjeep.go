@@ -14,7 +14,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var MeshjeepCommand = &clikit.Command{
@@ -51,21 +57,21 @@ type mjeepOptions struct {
 }
 
 type mjeepReport struct {
-	Output      string    `json:"output,omitempty"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Top         bool      `json:"top"`
-	Lit         bool      `json:"lit"`
-	Seed        int64     `json:"seed"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Output      string         `json:"output,omitempty"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Top         bool           `json:"top"`
+	Lit         bool           `json:"lit"`
+	Seed        int64          `json:"seed"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mjeepResult struct {
@@ -1879,8 +1885,8 @@ func mjeepAddArchedCanopy(m *mjeepMesh, xHalf, yBase, archH, zBack, zFront, thic
 // Scaling, Grounding, Tangent Calculation & GLB Export
 // -----------------------------------------------------------------------------
 
-func mjeepComputeBounds(specs []mjeepMatSpec) scene.Box {
-	b := scene.Box{
+func mjeepComputeBounds(specs []mjeepMatSpec) scenecore4.Box {
+	b := scenecore4.Box{
 		Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 		Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 	}
@@ -1897,7 +1903,7 @@ func mjeepComputeBounds(specs []mjeepMatSpec) scene.Box {
 	return b
 }
 
-func mjeepTransformAndGround(specs []mjeepMatSpec, opts mjeepOptions) scene.Box {
+func mjeepTransformAndGround(specs []mjeepMatSpec, opts mjeepOptions) scenecore4.Box {
 	raw := mjeepComputeBounds(specs)
 	natW := raw.Max[0] - raw.Min[0]
 	natH := raw.Max[1] - raw.Min[1]
@@ -1936,7 +1942,7 @@ func mjeepTransformAndGround(specs []mjeepMatSpec, opts mjeepOptions) scene.Box 
 }
 
 func mjeepComputeTangents(mesh *render3d.Mesh) {
-	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scenemesh.MikkTSpaceTangents(mesh) == nil {
 		return
 	}
 	nVerts := len(mesh.Positions)
@@ -2102,7 +2108,7 @@ func mjeepBuildScene(opts mjeepOptions) (*scenemodel.Built, mjeepReport, error) 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	rep := mjeepReport{
 		Style:       cfg.Style,
@@ -2132,7 +2138,7 @@ func mjeepWriteGLB(outPath string, opts mjeepOptions) (mjeepReport, error) {
 	if err != nil {
 		return mjeepReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mjeepReport{}, fmt.Errorf("meshjeep: export GLB: %w", err)
 	}

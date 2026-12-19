@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mdcmBuildSubdivSphere builds a UV-mapped subdivided box/sphere (Levels=2 => 192 triangles)
@@ -265,7 +265,7 @@ func TestMeshDecimateDeterminismAndGLBRoundTrip(t *testing.T) {
 	out2 := filepath.Join(dir, "lod1-b.glb")
 
 	b := mdcmBuildSubdivSphere(t, 2)
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

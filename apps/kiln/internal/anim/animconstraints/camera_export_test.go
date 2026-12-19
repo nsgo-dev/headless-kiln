@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
 )
 
 // dollyZoom is a camera track that dollies from 8 m out to 3 m while its lens zooms from 35 mm to 85 mm, looking at a point that rises, followed by a second track that cuts to a shot at 1 s.
@@ -122,7 +123,7 @@ func TestSampleCamerasUSDRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, _, _, err := scene.EncodeUSDA(sc.Built, scene.SolidOptions{Name: "test", Animation: &a, FPS: 10, Cameras: cams})
+	data, _, _, err := sceneexportcamera.EncodeUSDA(sc.Built, sceneexportsolid.SolidOptions{Name: "test", Animation: &a, FPS: 10, Cameras: cams})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +167,7 @@ func TestSampleCamerasUSDRoundTrip(t *testing.T) {
 	if !near(focal[0][0], 0.35, 1e-6) || !near(focal[20][0], 0.85, 1e-6) {
 		t.Errorf("focalLength %v to %v, want 0.35 to 0.85 tenths of a metre (35 to 85 mm)", focal[0][0], focal[20][0])
 	}
-	again, _, _, _ := scene.EncodeUSDA(sc.Built, scene.SolidOptions{Name: "test", Animation: &a, FPS: 10, Cameras: cams})
+	again, _, _, _ := sceneexportcamera.EncodeUSDA(sc.Built, sceneexportsolid.SolidOptions{Name: "test", Animation: &a, FPS: 10, Cameras: cams})
 	if string(again) != text {
 		t.Error("the .usda differs between two encodes")
 	}

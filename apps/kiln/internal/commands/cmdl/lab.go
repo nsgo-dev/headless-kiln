@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // labCommand generates procedural sci-fi research lab equipment, cryo-pods, server racks,
@@ -24,23 +30,23 @@ var LabCommand = &clikit.Command{
 
 type labResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Theme       string     `json:"theme"`
-	Glow        float64    `json:"glow"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Theme       string          `json:"theme"`
+	Glow        float64         `json:"glow"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineLab(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -57,11 +63,11 @@ func defineLab(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&labType, "type", scene.DefaultLabType,
-		fmt.Sprintf("sci-fi lab asset `preset`: %s", strings.Join(scene.LabTypes(), ", ")))
-	fs.StringVar(&theme, "theme", scene.DefaultLabTheme,
-		fmt.Sprintf("lab material and lighting `theme`: %s", strings.Join(scene.LabThemes(), ", ")))
-	fs.Float64Var(&glow, "glow", scene.DefaultLabGlow,
+	fs.StringVar(&labType, "type", scenebiome.DefaultLabType,
+		fmt.Sprintf("sci-fi lab asset `preset`: %s", strings.Join(scenebiome.LabTypes(), ", ")))
+	fs.StringVar(&theme, "theme", scenebiome.DefaultLabTheme,
+		fmt.Sprintf("lab material and lighting `theme`: %s", strings.Join(scenebiome.LabThemes(), ", ")))
+	fs.Float64Var(&glow, "glow", scenebiome.DefaultLabGlow,
 		"emissive glow `intensity` (0..3) for bio-fluid, holograms and status LEDs")
 	fs.Float64Var(&width, "width", 0,
 		"override asset width in `metres` (0 uses preset default)")
@@ -71,7 +77,7 @@ func defineLab(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"override asset height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional companion `.scene.yaml` file with cool clinical sci-fi lab lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultLabSeed,
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultLabSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -88,7 +94,7 @@ func defineLab(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		glowVal := glow
-		spec := scene.LabSpec{
+		spec := scenebiome.LabSpec{
 			Type:   labType,
 			Theme:  theme,
 			Glow:   &glowVal,
@@ -97,12 +103,12 @@ func defineLab(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildLab(spec)
+		builtScene, stats, err := scenebiome.BuildLab(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -121,7 +127,7 @@ func defineLab(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildLabSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenebiome.BuildLabSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

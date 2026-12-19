@@ -10,8 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestSawmillCLIDeterminismAndJSON(t *testing.T) {
@@ -72,9 +71,9 @@ func TestSawmillCLIDeterminismAndJSON(t *testing.T) {
 
 func TestSawmillCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.SawmillStyles()
+	styles := scenewaterbody.SawmillStyles()
 
-	for i, preset := range scene.SawmillTypes() {
+	for i, preset := range scenewaterbody.SawmillTypes() {
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")

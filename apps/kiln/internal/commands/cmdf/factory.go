@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenefactory"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // factoryCommand generates procedural assembly-line factory, conveyor, and industrial
@@ -26,23 +32,23 @@ var FactoryCommand = &clikit.Command{
 
 type fctrResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
-	HasEmissive bool      `json:"hasEmissive"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
+	HasEmissive bool           `json:"hasEmissive"`
 }
 
 func fctrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -58,16 +64,16 @@ func fctrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&factoryType, "type", scene.DefaultFactoryType,
-		fmt.Sprintf("factory `preset`: %s", strings.Join(scene.FactoryTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultFactoryStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scene.FactoryStyles(), ", ")))
+	fs.StringVar(&factoryType, "type", scenefactory.DefaultFactoryType,
+		fmt.Sprintf("factory `preset`: %s", strings.Join(scenefactory.FactoryTypes(), ", ")))
+	fs.StringVar(&style, "style", scenefactory.DefaultFactoryStyle,
+		fmt.Sprintf("visual `style`: %s", strings.Join(scenefactory.FactoryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with industrial high-bay lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultFactorySeed,
+	fs.Int64Var(&seed, "seed", scenefactory.DefaultFactorySeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -108,7 +114,7 @@ func fctrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.FactoryOptions{
+		opts := scenefactory.FactoryOptions{
 			Type:   factoryType,
 			Style:  style,
 			Width:  width,
@@ -117,11 +123,11 @@ func fctrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, stats, err := scene.BuildFactory(opts)
+		built, stats, err := scenefactory.BuildFactory(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -140,7 +146,7 @@ func fctrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildFactorySceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneYAML, err := scenefactory.BuildFactorySceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

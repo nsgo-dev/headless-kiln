@@ -13,7 +13,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
 )
 
 var trimCommand = &command{
@@ -37,7 +39,7 @@ type trimMapResult struct {
 	Object    string `json:"object,omitempty"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	scene.TrimMapReport
+	scenevetclinic.TrimMapReport
 }
 
 type trimHotspotResult struct {
@@ -48,17 +50,17 @@ type trimHotspotResult struct {
 	Object    string `json:"object,omitempty"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	scene.HotspotReport
+	scenevetclinic.HotspotReport
 }
 
 type trimGuideResult struct {
 	result
-	Operation   string                `json:"operation"`
-	Sheet       string                `json:"sheet"`
-	File        string                `json:"file,omitempty"`
-	Size        int                   `json:"size,omitempty"`
-	PixelSHA256 string                `json:"pixelSha256,omitempty"`
-	Strips      []scene.TrimStripSpec `json:"strips,omitempty"`
+	Operation   string                         `json:"operation"`
+	Sheet       string                         `json:"sheet"`
+	File        string                         `json:"file,omitempty"`
+	Size        int                            `json:"size,omitempty"`
+	PixelSHA256 string                         `json:"pixelSha256,omitempty"`
+	Strips      []scenevetclinic.TrimStripSpec `json:"strips,omitempty"`
 }
 
 func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -75,10 +77,10 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&sheetPath, "sheet", "", "map, hotspot: declarative trim-sheet spec `file` (*.trim.yaml)")
 	fs.StringVar(&out, "o", "", "output GLB `file` for map (default out/<name>-trim.glb) and hotspot (default out/<name>-hotspot.glb) or PNG `file` for guide (default out/<name>-trim-guide.png)")
 	fs.StringVar(&objectID, "object", "", "map, hotspot: optional object `id` (and descendants) to map instead of the whole scene")
-	fs.StringVar(&islands, "islands", string(scene.HotspotIslandsPlanar), "hotspot: island `source`: planar (faces grouped by normal and connectivity) or uv (the existing UV islands, moved whole)")
+	fs.StringVar(&islands, "islands", string(scenevetclinic.HotspotIslandsPlanar), "hotspot: island `source`: planar (faces grouped by normal and connectivity) or uv (the existing UV islands, moved whole)")
 	fs.StringVar(&tags, "tags", "", "hotspot: comma-separated rect `tags`; only rects carrying one of them take islands")
 	fs.Float64Var(&margin, "margin", -1, "hotspot: `texels` kept clear inside every rect edge; negative uses each strip's padding, else the sheet's")
-	fs.IntVar(&sz, "size", scene.DefaultTrimSheetSize, "guide: square output PNG image size in `pixels` (64-4096)")
+	fs.IntVar(&sz, "size", scenevetclinic.DefaultTrimSheetSize, "guide: square output PNG image size in `pixels` (64-4096)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -120,7 +122,7 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("trim map -o must end in .glb, got %q", out)
 			}
 
-			spec, err := scene.LoadTrimSheetSpec(sheetPath)
+			spec, err := scenevetclinic.LoadTrimSheetSpec(sheetPath)
 			if err != nil {
 				return err
 			}
@@ -139,16 +141,16 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			rep, err := scene.MapBuiltTrimSheet(sc.Built, objectID, spec)
+			rep, err := scenevetclinic.MapBuiltTrimSheet(sc.Built, objectID, spec)
 			if err != nil {
 				return err
 			}
 			var modelAnims []scenemodel.GLBAnimation
-			modelClips, _ := scene.ModelClips(sc.Built, 30)
+			modelClips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range modelClips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+			glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return fmt.Errorf("trim export: %w", err)
 			}
@@ -184,8 +186,8 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.TrimSpace(sheetPath) == "" {
 				return usagef("trim hotspot requires -sheet <file.trim.yaml>")
 			}
-			source := scene.HotspotIslandSource(strings.ToLower(strings.TrimSpace(islands)))
-			if source != scene.HotspotIslandsPlanar && source != scene.HotspotIslandsUV {
+			source := scenevetclinic.HotspotIslandSource(strings.ToLower(strings.TrimSpace(islands)))
+			if source != scenevetclinic.HotspotIslandsPlanar && source != scenevetclinic.HotspotIslandsUV {
 				return usagef("-islands must be planar or uv, got %q", islands)
 			}
 			if math.IsNaN(margin) || math.IsInf(margin, 0) {
@@ -199,7 +201,7 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("trim hotspot -o must end in .glb, got %q", out)
 			}
 
-			spec, err := scene.LoadTrimSheetSpec(sheetPath)
+			spec, err := scenevetclinic.LoadTrimSheetSpec(sheetPath)
 			if err != nil {
 				return err
 			}
@@ -223,16 +225,16 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 					tagList = append(tagList, t)
 				}
 			}
-			rep, err := scene.MapBuiltHotspots(sc.Built, objectID, spec, scene.HotspotOptions{Islands: source, Tags: tagList, Margin: margin})
+			rep, err := scenevetclinic.MapBuiltHotspots(sc.Built, objectID, spec, scenevetclinic.HotspotOptions{Islands: source, Tags: tagList, Margin: margin})
 			if err != nil {
 				return err
 			}
 			var modelAnims []scenemodel.GLBAnimation
-			modelClips, _ := scene.ModelClips(sc.Built, 30)
+			modelClips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range modelClips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+			glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return fmt.Errorf("trim export: %w", err)
 			}
@@ -276,11 +278,11 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("trim guide -o must end in .png, got %q", out)
 			}
 
-			spec, err := scene.LoadTrimSheetSpec(specPath)
+			spec, err := scenevetclinic.LoadTrimSheetSpec(specPath)
 			if err != nil {
 				return err
 			}
-			img, err := scene.RenderTrimGuide(spec, sz)
+			img, err := scenevetclinic.RenderTrimGuide(spec, sz)
 			if err != nil {
 				return err
 			}

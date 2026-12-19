@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Bones of makeConstraintTestDoc by node index.
@@ -25,7 +25,7 @@ const (
 	tbAimTarget     = 11
 )
 
-func bakeConstraints(t *testing.T, doc *gltf.Document, cs ...BoneConstraint) scene.GLBNodeAnimation {
+func bakeConstraints(t *testing.T, doc *gltf.Document, cs ...BoneConstraint) scenecore4.GLBNodeAnimation {
 	t.Helper()
 	an, _, err := ApplyConstraints(doc, ConstrainOptions{Clip: "action", FPS: 10, Constraints: cs})
 	if err != nil {

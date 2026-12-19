@@ -3,12 +3,11 @@ package animcore
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // pointerSpan places the pointer channel keys of source animation Anim in [From, To] at At+Scale*(t-From) on a rewritten clip's timeline; a negative Scale reverses them.
@@ -21,19 +20,19 @@ type PointerSpan struct {
 // asliceSourcePointers reads the pointer channels of the input GLB once, the first time a rewritten clip asks for them.
 type AsliceSourcePointers struct {
 	read   bool
-	byAnim map[int][]scene.PointerChannel
+	byAnim map[int][]scenefbx.PointerChannel
 }
 
-func (p *AsliceSourcePointers) of(glb []byte, ai int) ([]scene.PointerChannel, error) {
+func (p *AsliceSourcePointers) of(glb []byte, ai int) ([]scenefbx.PointerChannel, error) {
 	if !p.read {
 		p.read = true
-		chans, err := scene.PointerChannelsGLB(glb)
+		chans, err := scenefbx.PointerChannelsGLB(glb)
 		if err != nil {
 			return nil, err
 		}
 		for _, c := range chans {
 			if p.byAnim == nil {
-				p.byAnim = map[int][]scene.PointerChannel{}
+				p.byAnim = map[int][]scenefbx.PointerChannel{}
 			}
 			p.byAnim[c.Anim] = append(p.byAnim[c.Anim], c)
 		}
@@ -42,7 +41,7 @@ func (p *AsliceSourcePointers) of(glb []byte, ai int) ([]scene.PointerChannel, e
 }
 
 // forEntry returns the pointer channels the rewritten clip of entry carries, and a note when it drops any.
-func (p *AsliceSourcePointers) ForEntry(glb []byte, doc map[string]json.RawMessage, entry AsliceAnimEntry) ([]scene.PointerChannel, string, error) {
+func (p *AsliceSourcePointers) ForEntry(glb []byte, doc map[string]json.RawMessage, entry AsliceAnimEntry) ([]scenefbx.PointerChannel, string, error) {
 	var sources []int
 	switch {
 	case entry.Pointers != nil:
@@ -56,7 +55,7 @@ func (p *AsliceSourcePointers) ForEntry(glb []byte, doc map[string]json.RawMessa
 	case entry.ExtrasFrom >= 0:
 		sources = []int{entry.ExtrasFrom}
 	}
-	var src []scene.PointerChannel
+	var src []scenefbx.PointerChannel
 	for _, ai := range slices.Compact(slices.Sorted(slices.Values(sources))) {
 		chans, err := p.of(glb, ai)
 		if err != nil {
@@ -78,7 +77,7 @@ func (p *AsliceSourcePointers) ForEntry(glb []byte, doc map[string]json.RawMessa
 		}
 		return nil, fmt.Sprintf("clip %q drops %s, which %s does not retime", name, pointerCount(len(src)), edit), nil
 	}
-	var out []scene.PointerChannel
+	var out []scenefbx.PointerChannel
 	if entry.Pointers == nil {
 		out = slices.Clone(src)
 	} else {
@@ -88,7 +87,7 @@ func (p *AsliceSourcePointers) ForEntry(glb []byte, doc map[string]json.RawMessa
 				if !ok {
 					continue
 				}
-				i := slices.IndexFunc(out, func(o scene.PointerChannel) bool { return o.Pointer == rc.Pointer })
+				i := slices.IndexFunc(out, func(o scenefbx.PointerChannel) bool { return o.Pointer == rc.Pointer })
 				switch {
 				case i < 0:
 					out = append(out, rc)
@@ -99,7 +98,7 @@ func (p *AsliceSourcePointers) ForEntry(glb []byte, doc map[string]json.RawMessa
 		}
 	}
 	var missing []string
-	out = slices.DeleteFunc(out, func(c scene.PointerChannel) bool {
+	out = slices.DeleteFunc(out, func(c scenefbx.PointerChannel) bool {
 		if pointerTargetExists(doc, c.Pointer) {
 			return false
 		}
@@ -120,7 +119,7 @@ func pointerCount(n int) string {
 }
 
 // mergePointerKeys hands a channel over from a to b, a later span of the same pointer: a's keys before b's first key, then b's.
-func mergePointerKeys(a, b scene.PointerChannel) scene.PointerChannel {
+func mergePointerKeys(a, b scenefbx.PointerChannel) scenefbx.PointerChannel {
 	kw := len(a.Values) / max(1, len(a.Times))
 	n := 0
 	for n < len(a.Times) && a.Times[n] < b.Times[0]-1e-6 {
@@ -209,7 +208,7 @@ func PointerCycleSpans(ai int, d, shift float64) []PointerSpan {
 const pointerEps = 1e-6
 
 // marshalWithPointers marshals a rewritten animation's samplers and channels followed by those of the pointer channels pcs, whose keys timeAcc and addFloat write into the BIN chunk. Without pointer channels it marshals the node ones alone.
-func MarshalWithPointers[S, C any](samplers []S, channels []C, pcs []scene.PointerChannel, timeAcc func([]float32) int, addFloat func([]float32, string, int, bool) int) (json.RawMessage, json.RawMessage) {
+func MarshalWithPointers[S, C any](samplers []S, channels []C, pcs []scenefbx.PointerChannel, timeAcc func([]float32) int, addFloat func([]float32, string, int, bool) int) (json.RawMessage, json.RawMessage) {
 	if len(pcs) == 0 {
 		s, _ := json.Marshal(samplers)
 		c, _ := json.Marshal(channels)

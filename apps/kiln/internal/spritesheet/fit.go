@@ -6,8 +6,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // fitPlace is where -fit puts a subject: one scale for every cell, and the pixel of the cell, from its top-left corner, that the ground anchor lands on in every direction and frame.
@@ -26,7 +26,7 @@ func (e *extents) measure(b *scenemodel.Built, target string, cams []*scene3d.Ca
 	for i, c := range cams {
 		dirs[i] = axes{c.Right(), c.Up()}
 	}
-	return scene.VisitPositions(b, target, func(p math3d.Vec3) {
+	return scenecore7.VisitPositions(b, target, func(p math3d.Vec3) {
 		d := p.Sub(anchor)
 		for _, ax := range dirs {
 			u, v := float64(d.Dot(ax.right)), float64(d.Dot(ax.up))
@@ -97,5 +97,5 @@ func snapAnchor(ideal float64, margin, size int, before, after float64) (int, fl
 
 // camera returns cam moved so that it draws the place's scale with the anchor at its pixel of a w x h cell.
 func (p fitPlace) camera(cam *scene3d.Camera, anchor math3d.Vec3, w, h int) *scene3d.Camera {
-	return scene.PlaceOrthoCamera(cam, anchor, p.pxPerMetre, w, h, float64(p.ax), float64(p.ay))
+	return scenecore4.PlaceOrthoCamera(cam, anchor, p.pxPerMetre, w, h, float64(p.ax), float64(p.ay))
 }

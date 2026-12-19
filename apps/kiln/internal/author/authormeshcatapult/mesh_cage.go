@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const (
@@ -430,7 +433,7 @@ func BuildMeshCageGLB(lowPath, outPath string, opts MeshCageOptions) (MeshCageRe
 		return MeshCageReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(lowBuilt, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(lowBuilt, modelAnims)
 	if err != nil {
 		return MeshCageReport{}, fmt.Errorf("meshcage: export glb: %w", err)
 	}
@@ -455,7 +458,7 @@ func mcagLoadGLB(path string) (*scenemodel.Built, []scenemodel.GLBAnimation, err
 	if _, err := os.Stat(absPath); err != nil {
 		return nil, nil, fmt.Errorf("meshcage: %w", err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scenecore2.ImportOptions{})
 	if err != nil {
 		return nil, nil, fmt.Errorf("meshcage: load %s: %w", path, err)
 	}
@@ -468,7 +471,7 @@ func mcagLoadGLB(path string) (*scenemodel.Built, []scenemodel.GLBAnimation, err
 		return nil, nil, fmt.Errorf("meshcage: load %s: empty scene", path)
 	}
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}

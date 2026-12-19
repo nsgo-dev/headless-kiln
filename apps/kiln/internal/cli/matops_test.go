@@ -15,8 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func writeMatOpsFixtureGLB(t *testing.T, dir string) string {
@@ -74,7 +73,7 @@ func writeMatOpsFixtureGLB(t *testing.T, dir string) string {
 	b.Layers = map[string]*scene3d.Node{"main": layer}
 	b.Objects = map[string]*scene3d.Node{"Body": n1, "Shield_Left": n2, "Shield_Right": n3}
 
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}

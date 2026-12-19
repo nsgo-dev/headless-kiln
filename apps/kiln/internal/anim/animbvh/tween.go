@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -294,7 +296,7 @@ type TweenKey struct {
 	Pose string `yaml:"pose,omitempty" json:"pose,omitempty"`
 	// Bones supplies optional inline per-bone local transforms (same fields as *.pose.yaml).
 	// When combined with Pose, inline Bones override the loaded pose for those bones.
-	Bones map[string]scene.BonePose `yaml:"bones,omitempty" json:"bones,omitempty"`
+	Bones map[string]scenelod.BonePose `yaml:"bones,omitempty" json:"bones,omitempty"`
 	// Morph sets optional morph target weights (target name -> weight) at this keyframe.
 	Morph map[string]float64 `yaml:"morph,omitempty" json:"morph,omitempty"`
 	// Ease names the Blender easing curve for the transition from this key to the next key (default: linear).
@@ -384,7 +386,7 @@ func validateTweenSpec(spec *TweenSpec) error {
 	return nil
 }
 
-func validateTweenBonePose(keyIdx int, bone string, bp scene.BonePose) error {
+func validateTweenBonePose(keyIdx int, bone string, bp scenelod.BonePose) error {
 	if bp.Translation != nil {
 		for _, v := range bp.Translation {
 			if math.IsNaN(v) || math.IsInf(v, 0) {
@@ -423,8 +425,8 @@ func validateTweenBonePose(keyIdx int, bone string, bp scene.BonePose) error {
 
 // BuildTweenClip evaluates a declarative pose-to-pose TweenSpec on doc using Blender easing curves,
 // optional hold durations, morph target keyframes and named clip events.
-func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scene.GLBNodeAnimation, TweenReport, error) {
-	var none scene.GLBNodeAnimation
+func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scenecore4.GLBNodeAnimation, TweenReport, error) {
+	var none scenecore4.GLBNodeAnimation
 	var rep TweenReport
 	if err := validateTweenSpec(o.Spec); err != nil {
 		return none, rep, err
@@ -499,7 +501,7 @@ func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scene.GLBNodeAnimation,
 	}
 	slices.Sort(morphNodes)
 
-	poseCache := make(map[string]*scene.PoseAsset)
+	poseCache := make(map[string]*scenelod.PoseAsset)
 	keys := make([]resolvedKey, len(spec.Keys))
 	for i, k := range spec.Keys {
 		curve, dir, err := ParseEase(k.Ease)
@@ -519,7 +521,7 @@ func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scene.GLBNodeAnimation,
 				if err != nil {
 					return none, rep, fmt.Errorf("clip tween: key %d pose %q: %w", i, k.Pose, err)
 				}
-				pa, err = scene.UnmarshalPoseYAML(raw)
+				pa, err = scenelod.UnmarshalPoseYAML(raw)
 				if err != nil {
 					return none, rep, fmt.Errorf("clip tween: key %d pose %q: %w", i, k.Pose, err)
 				}
@@ -631,7 +633,7 @@ func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scene.GLBNodeAnimation,
 	// Emit morph weight channels if any morph keyframes were authored.
 	for _, node := range morphNodes {
 		width := len(keys[0].morphs[node])
-		ch := scene.GLBNodeChannel{
+		ch := scenecore2.GLBNodeChannel{
 			Node:   node,
 			Path:   "weights",
 			Values: make([]float32, 0, width*len(c.Times)),
@@ -659,14 +661,14 @@ func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scene.GLBNodeAnimation,
 	// Emit named clip events.
 	for _, k := range spec.Keys {
 		if k.Event != "" {
-			an.Events = append(an.Events, scene.GLBClipEvent{
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{
 				Time:    float32(animcore.R6(k.T)),
 				Name:    k.Event,
 				Payload: k.EventPayload,
 			})
 		}
 	}
-	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}
@@ -680,7 +682,7 @@ func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scene.GLBNodeAnimation,
 	return an, rep, nil
 }
 
-func applyBonePoseToRest(base math3d.Transform, bp scene.BonePose) math3d.Transform {
+func applyBonePoseToRest(base math3d.Transform, bp scenelod.BonePose) math3d.Transform {
 	out := base
 	if bp.Translation != nil {
 		out.Pos = math3d.Vec3{

@@ -8,7 +8,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
 )
 
 // modelUnits returns the units a file is authored in and the metres in one of them: a CAD file's declared units, else metres, the unit of scenes, sculpts, assemblies and imported models.
@@ -29,8 +30,8 @@ func modelUnits(path string) (string, float64, error) {
 }
 
 // featureInputs returns every visible object's world-space triangles in units of metresPerUnit metres.
-func featureInputs(sc *scene.Scene, metresPerUnit float64) []features.Input {
-	meshes := scene.WorldMeshes(sc)
+func featureInputs(sc *sceneclothedit1.Scene, metresPerUnit float64) []features.Input {
+	meshes := sceneclothedit3.WorldMeshes(sc)
 	out := make([]features.Input, len(meshes))
 	k := 1 / metresPerUnit
 	for i, m := range meshes {
@@ -47,7 +48,7 @@ func featureInputs(sc *scene.Scene, metresPerUnit float64) []features.Input {
 }
 
 // featuresOf recognises the features of every visible object of sc in the file's units.
-func featuresOf(sc *scene.Scene, units string, metresPerUnit float64) *features.Report {
+func featuresOf(sc *sceneclothedit1.Scene, units string, metresPerUnit float64) *features.Report {
 	rep := features.Analyze(units, featureInputs(sc, metresPerUnit))
 	return &rep
 }

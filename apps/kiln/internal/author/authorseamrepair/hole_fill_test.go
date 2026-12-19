@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // makeHFillCubeMesh builds a unit cube [0,1]^3 with split per-face vertices (hard edges & distinct UVs).
@@ -399,7 +399,7 @@ func TestHoleFillBuiltGLBRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("vertexColors len = %d, want %d", len(part1.VertexColors), len(part1.Mesh.Positions))
 	}
 
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB #1: %v", err)
 	}
@@ -411,7 +411,7 @@ func TestHoleFillBuiltGLBRoundTripAndDeterminism(t *testing.T) {
 	if _, err := HoleFillBuilt(b2, opts); err != nil {
 		t.Fatalf("HoleFillBuilt #2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB #2: %v", err)
 	}

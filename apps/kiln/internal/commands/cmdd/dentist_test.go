@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 func TestDentistCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestDentistCLISingleJSONAndScene(t *testing.T) {
 
 func TestDentistCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.DentistStyles()
-	for i, preset := range scene.DentistTypes() {
+	styles := sceneobject.DentistStyles()
+	for i, preset := range sceneobject.DentistTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

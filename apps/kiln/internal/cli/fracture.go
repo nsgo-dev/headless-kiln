@@ -17,7 +17,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var fractureCommand = &command{
@@ -28,16 +34,16 @@ var fractureCommand = &command{
 }
 
 type fractureShardReport struct {
-	Name         string    `json:"name"`
-	CenterOfMass scene.Vec `json:"centerOfMass"`
-	Position     scene.Vec `json:"position"`
-	Volume       float64   `json:"volume"`
-	Mass         float64   `json:"mass"`
-	SurfaceArea  float64   `json:"surfaceArea"`
-	Triangles    int       `json:"triangles"`
-	Vertices     int       `json:"vertices"`
-	Watertight   bool      `json:"watertight"`
-	Bounds       scene.Box `json:"bounds"`
+	Name         string         `json:"name"`
+	CenterOfMass scenecore2.Vec `json:"centerOfMass"`
+	Position     scenecore2.Vec `json:"position"`
+	Volume       float64        `json:"volume"`
+	Mass         float64        `json:"mass"`
+	SurfaceArea  float64        `json:"surfaceArea"`
+	Triangles    int            `json:"triangles"`
+	Vertices     int            `json:"vertices"`
+	Watertight   bool           `json:"watertight"`
+	Bounds       scenecore4.Box `json:"bounds"`
 }
 
 type fractureResult struct {
@@ -52,7 +58,7 @@ type fractureResult struct {
 	Density     float64               `json:"density"`
 	Margin      float64               `json:"margin,omitempty"`
 	Explode     float64               `json:"explode,omitempty"`
-	Impact      *scene.Vec            `json:"impact,omitempty"`
+	Impact      *scenecore2.Vec       `json:"impact,omitempty"`
 	ImpactBias  float64               `json:"impactBias,omitempty"`
 	InnerColor  string                `json:"innerColor"`
 	InputVolume float64               `json:"inputVolume"`
@@ -118,7 +124,7 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var impactPt *cadcore.Vec3
-		var impactReport *scene.Vec
+		var impactReport *scenecore2.Vec
 		if strings.TrimSpace(impactStr) != "" {
 			iv, err := parseVec3Flag("-impact", impactStr)
 			if err != nil {
@@ -174,16 +180,16 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		sc := fractureShardsToScene(stem, fres.Shards, innerColor)
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			outBytes, err = scene.EncodeGLBFull(sc.Built, nil)
+			outBytes, err = sceneexportglb.EncodeGLBFull(sc.Built, nil)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{
 				FBXSmoothing:  *fbxSmoothing,
 				Name:          stem,
 				MaterialNames: sc.MaterialNames,
@@ -226,7 +232,7 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 				Triangles:    sh.Triangles,
 				Vertices:     sh.Vertices,
 				Watertight:   sh.Watertight,
-				Bounds: scene.Box{
+				Bounds: scenecore4.Box{
 					Min: v6(sh.Bounds.Min),
 					Max: v6(sh.Bounds.Max),
 				},
@@ -251,7 +257,7 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func fractureShardsToScene(name string, shards []cadcore.FractureShard, innerColor color.RGBA) *scene.Scene {
+func fractureShardsToScene(name string, shards []cadcore.FractureShard, innerColor color.RGBA) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 
 	outerMat := scenemodel.Material{
@@ -326,8 +332,8 @@ func fractureShardsToScene(name string, shards []cadcore.FractureShard, innerCol
 		Meshes:    int(meshID),
 		Materials: len(matNames),
 	}
-	scene.NameMaterials(b, matNames)
-	return &scene.Scene{
+	scenelod.NameMaterials(b, matNames)
+	return &sceneclothedit1.Scene{
 		Path:          name + ".glb",
 		Built:         b,
 		MaterialNames: matNames,

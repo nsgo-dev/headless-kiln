@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // terraintileCommand splits a continuous heightmap or procedural terrain into
@@ -29,11 +30,11 @@ var terraintileCommand = &command{
 
 type terrainTileResult struct {
 	result
-	OutDir     string                    `json:"outDir"`
-	Manifest   string                    `json:"manifest"`
-	SceneFile  string                    `json:"sceneFile,omitempty"`
-	TotalBytes int                       `json:"totalBytes"`
-	Data       scene.TerrainTileManifest `json:"tilesManifest"`
+	OutDir     string                              `json:"outDir"`
+	Manifest   string                              `json:"manifest"`
+	SceneFile  string                              `json:"sceneFile,omitempty"`
+	TotalBytes int                                 `json:"totalBytes"`
+	Data       sceneterraingen.TerrainTileManifest `json:"tilesManifest"`
 }
 
 func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
@@ -56,19 +57,19 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&heightmapPath, "heightmap", "", "external 8-bit or 16-bit grayscale heightmap `.png` file (overrides procedural generation)")
-	fs.StringVar(&preset, "preset", string(scene.DefaultTerrainPreset),
-		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(scene.TerrainPresets(), ", ")))
-	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(scene.DefaultTerrainTileSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 128 or 256x128)")
-	fs.Float64Var(&height, "height", scene.DefaultTerrainTileHeight, "maximum terrain elevation in `metres` (> 0)")
+	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
+		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
+	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainTileSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 128 or 256x128)")
+	fs.Float64Var(&height, "height", sceneterraingen.DefaultTerrainTileHeight, "maximum terrain elevation in `metres` (> 0)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for procedural terrain")
-	fs.Float64Var(&roughness, "roughness", scene.DefaultTerrainTileRoughness, "procedural surface `roughness` (fBm persistence) in [0, 1]")
-	fs.IntVar(&octaves, "octaves", scene.DefaultTerrainOctaves, fmt.Sprintf("procedural noise octave count `N` (1-%d)", scene.MaxTerrainOctaves))
-	fs.Float64Var(&scale, "scale", scene.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
-	fs.StringVar(&tilesStr, "tiles", fmt.Sprintf("%dx%d", scene.DefaultTerrainTileCount, scene.DefaultTerrainTileCount),
-		fmt.Sprintf("tile grid dimensions `N` or `NxM` (%d-%d per axis)", scene.MinTerrainTileCount, scene.MaxTerrainTileCount))
-	fs.IntVar(&tileRes, "tile-res", scene.DefaultTerrainTileRes, fmt.Sprintf("grid cells per tile per axis at LOD0 `N` (%d-%d)", scene.MinTerrainTileRes, scene.MaxTerrainTileRes))
-	fs.IntVar(&lods, "lods", scene.DefaultTerrainTileLODs, fmt.Sprintf("halving-resolution LOD count per tile `N` (%d-%d)", scene.MinTerrainTileLODs, scene.MaxTerrainTileLODs))
-	fs.Float64Var(&skirt, "skirt", scene.DefaultTerrainTileSkirt, "downward boundary skirt depth in `metres` (>= 0; 0 disables skirts)")
+	fs.Float64Var(&roughness, "roughness", sceneterraingen.DefaultTerrainTileRoughness, "procedural surface `roughness` (fBm persistence) in [0, 1]")
+	fs.IntVar(&octaves, "octaves", sceneterraingen.DefaultTerrainOctaves, fmt.Sprintf("procedural noise octave count `N` (1-%d)", sceneterraingen.MaxTerrainOctaves))
+	fs.Float64Var(&scale, "scale", sceneterraingen.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
+	fs.StringVar(&tilesStr, "tiles", fmt.Sprintf("%dx%d", sceneterraingen.DefaultTerrainTileCount, sceneterraingen.DefaultTerrainTileCount),
+		fmt.Sprintf("tile grid dimensions `N` or `NxM` (%d-%d per axis)", sceneterraingen.MinTerrainTileCount, sceneterraingen.MaxTerrainTileCount))
+	fs.IntVar(&tileRes, "tile-res", sceneterraingen.DefaultTerrainTileRes, fmt.Sprintf("grid cells per tile per axis at LOD0 `N` (%d-%d)", sceneterraingen.MinTerrainTileRes, sceneterraingen.MaxTerrainTileRes))
+	fs.IntVar(&lods, "lods", sceneterraingen.DefaultTerrainTileLODs, fmt.Sprintf("halving-resolution LOD count per tile `N` (%d-%d)", sceneterraingen.MinTerrainTileLODs, sceneterraingen.MaxTerrainTileLODs))
+	fs.Float64Var(&skirt, "skirt", sceneterraingen.DefaultTerrainTileSkirt, "downward boundary skirt depth in `metres` (>= 0; 0 disables skirts)")
 	fs.StringVar(&outDir, "out-dir", "out/terrain-tiles", "output `directory` for tile_*.glb files and tiles.json")
 	fs.StringVar(&sceneOut, "scene", "", "optional output NSGo Game version-4 `.scene.yaml` assembling all LOD0 tiles in world space")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -98,10 +99,10 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-skirt must be finite and >= 0, got %v", skirt)
 		}
 
-		opts := scene.TerrainTileOptions{
+		opts := sceneterraingen.TerrainTileOptions{
 			Noise:        noiseControls(),
 			Name:         "terrain",
-			Preset:       scene.TerrainPreset(preset),
+			Preset:       sceneterraingen.TerrainPreset(preset),
 			TilesX:       tilesX,
 			TilesZ:       tilesZ,
 			TileRes:      tileRes,
@@ -118,7 +119,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if heightmapPath != "" {
-			hm, err := scene.LoadTerrainHeightmap(heightmapPath)
+			hm, err := sceneterraingen.LoadTerrainHeightmap(heightmapPath)
 			if err != nil {
 				return err
 			}
@@ -126,7 +127,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 			opts.HeightmapPath = heightmapPath
 		}
 
-		res, err := scene.BuildTerrainTiles(opts)
+		res, err := sceneterraingen.BuildTerrainTiles(opts)
 		if err != nil {
 			return err
 		}
@@ -139,7 +140,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 		for ti := range res.Tiles {
 			for li := range res.Tiles[ti].LODs {
 				lod := &res.Tiles[ti].LODs[li]
-				glbBytes, _, err := scene.ExportGLB(lod.Scene.Built, nil)
+				glbBytes, _, err := sceneexportglb.ExportGLB(lod.Scene.Built, nil)
 				if err != nil {
 					return fmt.Errorf("terraintile export %s: %w", lod.Info.File, err)
 				}
@@ -190,7 +191,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			stem := strings.TrimSuffix(filepath.Base(sceneOut), ".scene.yaml")
 			stem = strings.TrimSuffix(stem, ".yaml")
-			sceneYAML := scene.BuildTerrainTilesSceneYAML(stem, res.Manifest, relPaths)
+			sceneYAML := sceneterraingen.BuildTerrainTilesSceneYAML(stem, res.Manifest, relPaths)
 			if err := mediaexr.WriteFile(sceneOut, []byte(sceneYAML)); err != nil {
 				return err
 			}

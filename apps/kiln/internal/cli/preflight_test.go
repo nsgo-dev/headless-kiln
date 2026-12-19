@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 )
 
 func writeBrokenPreflightTestGLB(t *testing.T, path string) {
@@ -71,7 +71,7 @@ func writeBrokenPreflightTestGLB(t *testing.T, path string) {
 		},
 	}
 
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestPreflightCLIJSONAndFix(t *testing.T) {
 	if rep.PreflightReport == nil {
 		t.Fatal("expected PreflightReport in JSON")
 	}
-	if rep.Profile != scene.PreflightProfileMobile {
+	if rep.Profile != scenepreflight.PreflightProfileMobile {
 		t.Errorf("profile = %q, want mobile", rep.Profile)
 	}
 	if rep.Passed {

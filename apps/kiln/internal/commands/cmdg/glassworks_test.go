@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 func TestGlassworksCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestGlassworksCLISingleJSONAndScene(t *testing.T) {
 
 func TestGlassworksCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.GlassworksStyles()
-	for i, preset := range scene.GlassworksTypes() {
+	styles := scenevfx.GlassworksStyles()
+	for i, preset := range scenevfx.GlassworksTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

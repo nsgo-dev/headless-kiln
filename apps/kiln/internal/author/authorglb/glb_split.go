@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 // DefaultGLBOptMaxVerts is the largest vertex count a primitive keeps before glbopt splits it: NSGo Game's exporter writes 16-bit indices up to this count and 32-bit ones above it, which WebGL1 without OES_element_index_uint and some mobile GPUs cannot draw.
@@ -51,7 +51,7 @@ func splitGLBParts(b *scenemodel.Built, maxVerts int) (int, error) {
 				q.Mesh = p.Mesh
 				q.Mesh.Indices = tris
 				q.LODs = nil
-				att := &scene.VertexFetchAttachments{VertexColors: p.VertexColors, MorphTargets: cloneMorphTargets(targets)}
+				att := &scenemesh.VertexFetchAttachments{VertexColors: p.VertexColors, MorphTargets: cloneMorphTargets(targets)}
 				if p.Skin != nil {
 					skin := *p.Skin
 					att.Skin = &skin
@@ -149,7 +149,7 @@ func splitGLBTriangles(m render3d.Mesh, maxVerts int) [][]uint32 {
 }
 
 // compactGLBPiece keeps the vertices m.Indices references, in first-use order, and renumbers m.Indices to them. m's and att's slices other than m.Indices are only read, so a piece can share them with its source part.
-func compactGLBPiece(m *render3d.Mesh, att *scene.VertexFetchAttachments) {
+func compactGLBPiece(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
 	remap := make(map[uint32]uint32, len(m.Indices))
 	order := make([]uint32, 0, len(m.Indices))
 	for i, v := range m.Indices {

@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func txrszTestMakeColorPNG(t *testing.T, w, h int, withAlpha bool) []byte {
@@ -118,7 +118,7 @@ func txrszTestBuildGLBWithTextures(t *testing.T, colorPNG, normalPNG []byte) []b
 		Materials: 1,
 	}
 
-	baseGLB, _, err := scene.ExportGLB(built, nil)
+	baseGLB, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB fixture: %v", err)
 	}

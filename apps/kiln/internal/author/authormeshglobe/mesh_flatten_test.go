@@ -12,7 +12,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // mfltMakeColumnBuilt creates a segmented column spanning x in [-1, 1],
@@ -300,7 +304,7 @@ func TestMeshFlattenGLBDeterminismAndRoundTrip(t *testing.T) {
 	out2 := filepath.Join(dir, "out2.glb")
 
 	b := mfltMakeColumnBuilt(8, math3d.Vec3{Y: 1.0})
-	inBytes, _, err := scene.ExportGLB(b, nil)
+	inBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export input glb: %v", err)
 	}

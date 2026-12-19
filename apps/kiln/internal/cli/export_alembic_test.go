@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/alembic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // abcFrames reads an archive written by ExportAlembic back into one cache frame per sample: every Xform's PolyMesh P in turn, moved to world space by the Xform's matrix when world is set.
@@ -177,7 +178,7 @@ func TestHairCardGroomRoundTrips(t *testing.T) {
 	if code, stdout, stderr := runCapture(t, "haircard", "-style", "long", "-strands", "12", "-segments", "6", "-seed", "3", "-o", glb, "-groom", abc, "-json"); code != ExitOK {
 		t.Fatalf("haircard -groom: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	sc, _, err := scene.BuildHairCards(scene.HairCardSpec{Style: "long", Strands: 12, Segments: 6, Seed: 3})
+	sc, _, err := scenespline.BuildHairCards(scenescatter.HairCardSpec{Style: "long", Strands: 12, Segments: 6, Seed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

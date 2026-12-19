@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func muvtMakeTestQuadBuilt(withUV2, withTangents bool) *scenemodel.Built {
@@ -245,7 +245,7 @@ func TestMeshUVTransformChannel1AndRoundTripDeterminism(t *testing.T) {
 	out2 := filepath.Join(dir, "out2.glb")
 
 	built := muvtMakeTestQuadBuilt(true, true)
-	glbIn, _, err := scene.ExportGLB(built, nil)
+	glbIn, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

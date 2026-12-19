@@ -13,7 +13,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneinspect"
 )
 
 var tripoCommand = &command{
@@ -278,7 +279,7 @@ func (a *app) tripoFinish(doc *tripoResult, res *gen.Output, task *gen.TripoTask
 			doc.Error = fmt.Sprintf("kiln cannot load the model Tripo made, %s: %v", res.Path, lerr)
 			return a.finish(asJSON, doc, &doc.result)
 		}
-		if rep, _ := scene.Inspect(sc, scene.InspectOptions{}); rep != nil {
+		if rep, _ := sceneinspect.Inspect(sc, scenescatter.InspectOptions{}); rep != nil {
 			doc.Mesh = &tripoMesh{Vertices: rep.Counts.Vertices, Triangles: rep.Counts.Triangles, Meshes: rep.Counts.Meshes, Materials: rep.Counts.Materials}
 		}
 	}

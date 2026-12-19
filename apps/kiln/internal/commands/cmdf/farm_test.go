@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestFarmCLIDeterminismAndJSON(t *testing.T) {
@@ -72,10 +71,10 @@ func TestFarmCLIDeterminismAndJSON(t *testing.T) {
 
 func TestFarmCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.FarmStyles()
-	crops := scene.FarmCrops()
+	styles := scenebiome.FarmStyles()
+	crops := scenebiome.FarmCrops()
 
-	for i, preset := range scene.FarmTypes() {
+	for i, preset := range scenebiome.FarmTypes() {
 		style := styles[i%len(styles)]
 		crop := crops[i%len(crops)]
 		outGLB := filepath.Join(dir, preset+".glb")

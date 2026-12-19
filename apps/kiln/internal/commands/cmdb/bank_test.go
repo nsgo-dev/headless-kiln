@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 )
 
 func TestBankCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestBankCLISingleJSONAndScene(t *testing.T) {
 
 func TestBankCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BankStyles()
-	for i, preset := range scene.BankTypes() {
+	styles := scenemarina.BankStyles()
+	for i, preset := range scenemarina.BankTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

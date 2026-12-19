@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 )
 
 // TestMeshDecimateKeepsMorphTargets checks that kiln mesh -decimate and every level of -lods keep a sculpt's shapes as morph targets, and that a decimated vertex moved by its target lands on the shape's surface as the full mesh draws it.
@@ -305,7 +305,7 @@ parts:
 		t.Fatalf("kiln assemble: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
 	}
 	got := loadGLBDoc(t, glb).Meshes[0].TargetNames()
-	if want := append(slices.Clone(scene.VisemeShapeNames), "cheekBulge"); !slices.Equal(got, want) {
+	if want := append(slices.Clone(scenecore1.VisemeShapeNames), "cheekBulge"); !slices.Equal(got, want) {
 		t.Fatalf("assembly targets %v, want %v", got, want)
 	}
 }

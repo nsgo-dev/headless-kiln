@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // tposeArmSculpt is a body with a left arm held out along +X in a T-pose, the arm and forearm bones written with the given orient line.
@@ -132,7 +133,7 @@ func TestSculptOrientBone(t *testing.T) {
 		if err := os.WriteFile(cut, []byte("version: 2\nkind: timeline\nscene: "+filepath.Base(scenePath)+"\nlength: 1s\ntracks:\n  - id: swing\n    kind: animation\n    target: hero/upperArm\n    clips:\n      - {start: 0s, duration: 1s, animation: swing.animation.yaml}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+		sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 		if err != nil {
 			t.Fatalf("load %s: %v %v", scenePath, err, ds)
 		}

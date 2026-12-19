@@ -14,7 +14,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneautorig"
 )
 
 // The eyeballs faceHumanOBJ gives autorig's plain humanoid: 12 mm spheres either side of its head's middle, set into the face so their fronts stand out of it, right first.
@@ -85,7 +87,7 @@ func TestRigFaceBones(t *testing.T) {
 	obj := faceHumanOBJ(t, dir)
 	out, rr := rigModel(t, dir, obj, "-face-bones", "eyes,jaw,lids", "-mouth-line", "y=1.615")
 	fb := rr.FaceBones
-	if fb == nil || len(fb.Eyes) != 2 || fb.Jaw == nil || fb.Jaw.Mouth != scene.MouthGiven || fb.Jaw.MouthY != 1.615 || fb.Jaw.Vertices == 0 {
+	if fb == nil || len(fb.Eyes) != 2 || fb.Jaw == nil || fb.Jaw.Mouth != sceneface.MouthGiven || fb.Jaw.MouthY != 1.615 || fb.Jaw.Vertices == 0 {
 		t.Fatalf("face bones %+v", fb)
 	}
 	var skipped []string
@@ -98,7 +100,7 @@ func TestRigFaceBones(t *testing.T) {
 		t.Errorf("skipped %v, lids %+v; want the lids skipped", skipped, fb.Lids)
 	}
 	for _, name := range []string{"Jaw", "RightEye", "LeftEye"} {
-		if !slices.ContainsFunc(rr.Bones, func(b scene.AutoRigBone) bool { return b.Name == name && b.Parent == "Head" }) {
+		if !slices.ContainsFunc(rr.Bones, func(b sceneautorig.AutoRigBone) bool { return b.Name == name && b.Parent == "Head" }) {
 			t.Errorf("the bones %+v lack %s under Head", rr.Bones, name)
 		}
 	}
@@ -107,7 +109,7 @@ func TestRigFaceBones(t *testing.T) {
 	eyes := [2]int{jointIndex(t, pose, "RightEye"), jointIndex(t, pose, "LeftEye")}
 	bound := [2]int{}
 	for s, e := range fb.Eyes {
-		if e.Vertices != faceEyeVerts || e.Pupil != scene.PupilIris {
+		if e.Vertices != faceEyeVerts || e.Pupil != sceneface.PupilIris {
 			t.Errorf("%s binds %d vertices (%s), want %d", e.Joint, e.Vertices, e.Pupil, faceEyeVerts)
 		}
 		if d := math.Sqrt(sqDist3(jointPos(pose, eyes[s]), faceEyes[s])); d > 0.001 {
@@ -205,7 +207,7 @@ func TestRigFaceBones(t *testing.T) {
 	}
 
 	plain, pr := rigModel(t, t.TempDir(), obj)
-	if pr.FaceBones != nil || slices.ContainsFunc(pr.Bones, func(b scene.AutoRigBone) bool { return b.Name == "Jaw" || strings.HasSuffix(b.Name, "Eye") }) || len(pr.Bones) != len(autorig.HumanoidBones) {
+	if pr.FaceBones != nil || slices.ContainsFunc(pr.Bones, func(b sceneautorig.AutoRigBone) bool { return b.Name == "Jaw" || strings.HasSuffix(b.Name, "Eye") }) || len(pr.Bones) != len(autorig.HumanoidBones) {
 		t.Errorf("rigging without -face-bones adds %+v, %+v", pr.FaceBones, pr.Bones)
 	}
 	later, lr := rigModel(t, t.TempDir(), plain, "-face-bones", "eyes")
@@ -220,7 +222,7 @@ func TestRigFaceBones(t *testing.T) {
 	}
 
 	_, nr := rigModel(t, t.TempDir(), rigHuman, "-face-bones", "eyes")
-	if nr.FaceBones == nil || len(nr.FaceBones.Eyes) != 0 || len(nr.FaceBones.Skipped) != 1 || nr.FaceBones.Skipped[0].Kind != scene.FaceBoneEyes {
+	if nr.FaceBones == nil || len(nr.FaceBones.Eyes) != 0 || len(nr.FaceBones.Skipped) != 1 || nr.FaceBones.Skipped[0].Kind != sceneface.FaceBoneEyes {
 		t.Errorf("a head without eyeballs: %+v", nr.FaceBones)
 	}
 	if !slices.ContainsFunc(nr.Diagnostics, func(d diag.Diagnostic) bool {
@@ -246,7 +248,7 @@ func TestRigFaceBonesUsage(t *testing.T) {
 }
 
 // jointPos is joint i's world position in p.
-func jointPos(p *scene.SkinPose, i int) [3]float64 {
+func jointPos(p *scenetemple.SkinPose, i int) [3]float64 {
 	j := p.JointPos[i]
 	return [3]float64{float64(j.X), float64(j.Y), float64(j.Z)}
 }

@@ -11,7 +11,11 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlightmap"
 )
 
 const (
@@ -248,7 +252,7 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 		if margin*2 >= size {
 			margin = max(1, size/8)
 		}
-		if _, err := scene.GenerateBuiltUV2(built, "", scene.UV2GenerateOptions{
+		if _, err := sceneuvlightmap.GenerateBuiltUV2(built, "", sceneuvlightmap.UV2GenerateOptions{
 			Size:   size,
 			Margin: margin,
 		}); err != nil {

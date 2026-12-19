@@ -3,18 +3,17 @@ package cmdb
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestBushCLIAllTypesAndDeterminismJSON(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, kind := range scene.BushTypes() {
+	for _, kind := range scenespline.BushTypes() {
 		t.Run(kind, func(t *testing.T) {
 			outA := filepath.Join(dir, kind+"_a.glb")
 			outB := filepath.Join(dir, kind+"_b.glb")
@@ -51,10 +50,10 @@ func TestBushCLIAllTypesAndDeterminismJSON(t *testing.T) {
 			if resA.Vertices != resB.Vertices || resA.Triangles != resB.Triangles || resA.Bounds != resB.Bounds {
 				t.Fatalf("non-deterministic stats: %+v vs %+v", resA, resB)
 			}
-			if kind == scene.BushTypeIvyWall && math.Abs(resA.Bounds.Min[2]) > 1e-4 {
+			if kind == scenespline.BushTypeIvyWall && math.Abs(resA.Bounds.Min[2]) > 1e-4 {
 				t.Fatalf("ivy-wall minZ = %.6f, want 0", resA.Bounds.Min[2])
 			}
-			if kind == scene.BushTypeHangingVine && math.Abs(resA.Bounds.Max[1]) > 1e-4 {
+			if kind == scenespline.BushTypeHangingVine && math.Abs(resA.Bounds.Max[1]) > 1e-4 {
 				t.Fatalf("hanging-vine maxY = %.6f, want 0", resA.Bounds.Max[1])
 			}
 
@@ -75,7 +74,7 @@ func TestBushCLIAllTypesAndDeterminismJSON(t *testing.T) {
 
 func TestBushCLISeasonsAndBerryMaterials(t *testing.T) {
 	dir := t.TempDir()
-	for _, season := range scene.BushSeasons() {
+	for _, season := range scenespline.BushSeasons() {
 		outPath := filepath.Join(dir, "berry_"+season+".glb")
 		var out, errBuf bytes.Buffer
 		code := Run([]string{

@@ -11,7 +11,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Unwalkable is the area that leaves a material's triangles out of the navigation mesh.
@@ -21,8 +25,8 @@ const Unwalkable = "unwalkable"
 const Walk = "walk"
 
 // Builtin returns the built-in areas and their default costs per metre, walk first.
-func Builtin() []scene.NavArea {
-	return []scene.NavArea{
+func Builtin() []scenescatter.NavArea {
+	return []scenescatter.NavArea{
 		{Name: Walk, Cost: 1},
 		{Name: "road", Cost: 0.8},
 		{Name: "rough", Cost: 1.5},
@@ -121,7 +125,7 @@ type Material struct {
 }
 
 // Resolve gives every triangle of in its area: an opts.Map glob on the material name first, else the area of the material's surface. The area table holds the areas some triangle uses, built-in areas first, with opts.Costs applied.
-func Resolve(in scene.NavMeshInput, opts Options) (scene.NavAreaTags, []Material, error) {
+func Resolve(in scenescatter.NavMeshInput, opts Options) (scenescatter.NavAreaTags, []Material, error) {
 	known := map[string]bool{Unwalkable: true}
 	for _, a := range Builtin() {
 		known[a.Name] = true
@@ -131,7 +135,7 @@ func Resolve(in scene.NavMeshInput, opts Options) (scene.NavAreaTags, []Material
 	}
 	for name := range opts.Costs {
 		if !known[name] {
-			return scene.NavAreaTags{}, nil, fmt.Errorf("-area-cost %s: unknown area (built in: %s; add others with -area-map)", name, strings.Join(builtinNames(), ", "))
+			return scenescatter.NavAreaTags{}, nil, fmt.Errorf("-area-cost %s: unknown area (built in: %s; add others with -area-map)", name, strings.Join(builtinNames(), ", "))
 		}
 	}
 
@@ -159,15 +163,15 @@ func Resolve(in scene.NavMeshInput, opts Options) (scene.NavAreaTags, []Material
 	for _, mi := range in.TriMaterial {
 		used[mats[mi].Area] = true
 	}
-	var areas []scene.NavArea
+	var areas []scenescatter.NavArea
 	for _, a := range Builtin() {
 		if used[a.Name] {
 			areas = append(areas, a)
 		}
 	}
 	for _, r := range opts.Map {
-		if used[r.Area] && r.Area != Unwalkable && !slices.ContainsFunc(areas, func(a scene.NavArea) bool { return a.Name == r.Area }) {
-			areas = append(areas, scene.NavArea{Name: r.Area, Cost: 1})
+		if used[r.Area] && r.Area != Unwalkable && !slices.ContainsFunc(areas, func(a scenescatter.NavArea) bool { return a.Name == r.Area }) {
+			areas = append(areas, scenescatter.NavArea{Name: r.Area, Cost: 1})
 		}
 	}
 	if len(areas) == 0 {
@@ -178,11 +182,11 @@ func Resolve(in scene.NavMeshInput, opts Options) (scene.NavAreaTags, []Material
 			areas[i].Cost = c
 		}
 	}
-	tags := scene.NavAreaTags{Areas: areas, Tri: make([]int, len(in.TriMaterial))}
+	tags := scenescatter.NavAreaTags{Areas: areas, Tri: make([]int, len(in.TriMaterial))}
 	for ti, mi := range in.TriMaterial {
-		tags.Tri[ti] = slices.IndexFunc(areas, func(a scene.NavArea) bool { return a.Name == mats[mi].Area })
+		tags.Tri[ti] = slices.IndexFunc(areas, func(a scenescatter.NavArea) bool { return a.Name == mats[mi].Area })
 		if mats[mi].Area == Unwalkable {
-			tags.Tri[ti] = scene.NavAreaUnwalkable
+			tags.Tri[ti] = scenescatter.NavAreaUnwalkable
 		}
 	}
 	return tags, mats, nil

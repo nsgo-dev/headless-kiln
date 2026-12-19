@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenefactory"
 )
 
 func TestExcavationCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestExcavationCLISingleJSONAndScene(t *testing.T) {
 
 func TestExcavationCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ExcavationStyles()
-	for i, preset := range scene.ExcavationTypes() {
+	styles := scenefactory.ExcavationStyles()
+	for i, preset := range scenefactory.ExcavationTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

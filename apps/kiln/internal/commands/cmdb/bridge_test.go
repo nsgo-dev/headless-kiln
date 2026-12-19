@@ -3,13 +3,12 @@ package cmdb
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestBridgeCLISingleAndDeterminismJSON(t *testing.T) {
@@ -97,7 +96,7 @@ func TestBridgeCLIKitBatchExport(t *testing.T) {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
-	wantStyles := scene.BridgeKitStyles()
+	wantStyles := sceneobject.BridgeKitStyles()
 	if len(doc.Bridges) != len(wantStyles) {
 		t.Fatalf("expected %d kit bridges, got %d", len(wantStyles), len(doc.Bridges))
 	}

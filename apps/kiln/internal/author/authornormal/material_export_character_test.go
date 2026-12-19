@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -362,7 +362,7 @@ func TestCharacterPresetsTagExport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		glb, _, err := scene.ExportGLB(built, nil)
+		glb, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

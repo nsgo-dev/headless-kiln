@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
 )
 
 // Spring modes of SpringOptions.Mode.
@@ -481,7 +482,7 @@ const (
 var ErrNoSpringSetup = errors.New("the rig has hair or skirt chains but no VRMC_springBone setup; rig it again with kiln rig -chains")
 
 // BakeSprings simulates the spring chains of doc's VRMC_springBone setup over an and returns it with the chains' swing keyed in, at an's key times. A rig without a setup returns an unchanged and a nil report, and ErrNoSpringSetup when it has chains. The chains' keys in an are replaced: the springs pull each chain toward its rest pose carried by the body, as an engine's springs do on an unkeyed chain. A Loop clip is simulated in the frame travelling with its hips' mean speed, so it loops in place.
-func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions) (scene.GLBNodeAnimation, *SpringReport, error) {
+func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOptions) (scenecore4.GLBNodeAnimation, *SpringReport, error) {
 	rep := &SpringReport{Loop: o.Loop}
 	if doc.Extensions[gltf.ExtVRMCSpringBone] == nil {
 		if rig, err := anim3d.NewRigAllSkins(doc); err == nil && len(RigChains(rig)) > 0 {
@@ -528,7 +529,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 		m = animcore.InferredBoneMap(doc, rig)
 	}
 	follow := legFollow
-	if scene.HasOutfitSkirt(doc) {
+	if scenegarments.HasOutfitSkirt(doc) {
 		// The fitted tiers share their chains down to the hem. Lift them together to clear the leading thigh.
 		follow = .75
 	}
@@ -638,7 +639,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 }
 
 // finishSprings writes frames as an's replacement, with its name and events.
-func finishSprings(rp *animclipedit.RigPose, an scene.GLBNodeAnimation, frames [][]math3d.Transform, rep *SpringReport) (scene.GLBNodeAnimation, *SpringReport, error) {
+func finishSprings(rp *animclipedit.RigPose, an scenecore4.GLBNodeAnimation, frames [][]math3d.Transform, rep *SpringReport) (scenecore4.GLBNodeAnimation, *SpringReport, error) {
 	c := animcore.SampledClip{Frames: frames}
 	for _, t := range an.Times {
 		c.Times = append(c.Times, float64(t))
@@ -919,7 +920,7 @@ func QuatAngle(q math3d.Quat) float64 {
 }
 
 // clipFrames returns every joint's local transform at each of an's keys: the rest transform where no channel keys it.
-func ClipFrames(rp *animclipedit.RigPose, an scene.GLBNodeAnimation) ([][]math3d.Transform, error) {
+func ClipFrames(rp *animclipedit.RigPose, an scenecore4.GLBNodeAnimation) ([][]math3d.Transform, error) {
 	frames := make([][]math3d.Transform, len(an.Times))
 	for k := range frames {
 		frames[k] = slices.Clone(rp.RestLocal)
@@ -954,7 +955,7 @@ func ClipFrames(rp *animclipedit.RigPose, an scene.GLBNodeAnimation) ([][]math3d
 }
 
 // ClipLoops reports whether an's last key poses doc's rig as its first does, but for the chains BakeSprings keys and the hips' and root joints' horizontal travel: within half a degree for every turn and a millimetre for every other move, so it plays as a cycle.
-func ClipLoops(doc *gltf.Document, an scene.GLBNodeAnimation) bool {
+func ClipLoops(doc *gltf.Document, an scenecore4.GLBNodeAnimation) bool {
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil || len(an.Times) < 2 {
 		return false

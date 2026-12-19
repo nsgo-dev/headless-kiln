@@ -9,7 +9,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/alembic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // AlembicApplication is the _ai_Application metadata of the archives Kiln writes.
@@ -68,7 +73,7 @@ func ExportAlembic(b *scenemodel.Built, o AlembicExportOptions) ([]byte, Alembic
 		}
 		rep.Duration = o.Duration
 	default:
-		poser, err := scene.NewClipPoser(b, strings.TrimSpace(o.Clip))
+		poser, err := sceneclothproxy.NewClipPoser(b, strings.TrimSpace(o.Clip))
 		if err != nil {
 			return nil, AlembicExportReport{}, fmt.Errorf("alembic: %w", err)
 		}
@@ -177,7 +182,7 @@ const (
 )
 
 // EncodeHairGroom writes g as a static Alembic groom: a root Xform named name carrying groom_version_major and groom_version_minor, and under it the Xform <name>_Group_0_Strands holding a Curves of linear strands with a width per point, groom_group_id 0, groom_guide 0 and a groom_root_uv per strand, plus <name>_Group_0_Guides, with groom_guide 1, when g has guides. Positions are Kiln's, Y up in metres, so Unreal imports it at scale 100.
-func EncodeHairGroom(g *scene.HairGroom, name string) ([]byte, error) {
+func EncodeHairGroom(g *scenescatter.HairGroom, name string) ([]byte, error) {
 	if g == nil || len(g.Strands) == 0 {
 		return nil, errors.New("alembic: the groom has no strands")
 	}
@@ -194,7 +199,7 @@ func EncodeHairGroom(g *scene.HairGroom, name string) ([]byte, error) {
 			{Name: "groom_version_minor", Scope: alembic.ScopeConstant, Int16: []int16{groomVersionMinor}},
 		},
 	}
-	group := func(strands []scene.HairStrand, guide int32, suffix string) {
+	group := func(strands []scenescatter.HairStrand, guide int32, suffix string) {
 		c := &alembic.Curves{
 			Name: "Curves",
 			Params: []alembic.Param{

@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 var partsCommand = &command{
@@ -33,7 +35,7 @@ type partsListResult struct {
 	result
 	Operation string `json:"operation"`
 	Model     string `json:"model"`
-	scene.PartsListReport
+	scenescatter.PartsListReport
 }
 
 type partsSplitResult struct {
@@ -41,7 +43,7 @@ type partsSplitResult struct {
 	Operation string `json:"operation"`
 	Model     string `json:"model"`
 	OutDir    string `json:"outDir,omitempty"`
-	scene.PartsSplitReport
+	scenescatter.PartsSplitReport
 }
 
 type partsMergeResult struct {
@@ -50,7 +52,7 @@ type partsMergeResult struct {
 	Models    []string `json:"models"`
 	File      string   `json:"file,omitempty"`
 	Bytes     int      `json:"bytes,omitempty"`
-	scene.PartsMergeReport
+	scenescatter.PartsMergeReport
 }
 
 type partsFilterResult struct {
@@ -59,7 +61,7 @@ type partsFilterResult struct {
 	Model     string `json:"model"`
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
-	scene.PartsFilterReport
+	scenescatter.PartsFilterReport
 }
 
 func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -121,7 +123,7 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			doc.PartsListReport = scene.ListParts(sc.Built)
+			doc.PartsListReport = scenescatter.ListParts(sc.Built)
 			if !asJSON {
 				printPartsList(a, doc.PartsListReport)
 			}
@@ -132,11 +134,11 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("parts split takes one model file, got %d arguments", len(args)-1)
 			}
 			modelPath := args[1]
-			mode, err := scene.ParsePartsSplitMode(byStr)
+			mode, err := scenescatter.ParsePartsSplitMode(byStr)
 			if err != nil {
 				return usagef("-by: %v", err)
 			}
-			pivotMode, err := scene.ParsePartsSplitPivot(centerPivotStr)
+			pivotMode, err := scenescatter.ParsePartsSplitPivot(centerPivotStr)
 			if err != nil {
 				return usagef("-center-pivot: %v", err)
 			}
@@ -158,7 +160,7 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			pieces, rep, err := scene.SplitParts(sc.Built, scene.PartsSplitOptions{
+			pieces, rep, err := scenemesh.SplitParts(sc.Built, scenescatter.PartsSplitOptions{
 				By:          mode,
 				CenterPivot: pivotMode,
 			})
@@ -205,7 +207,7 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 				Operation: op,
 				Models:    modelPaths,
 			}
-			inputs := make([]scene.MergePartInput, 0, len(modelPaths))
+			inputs := make([]scenescatter.MergePartInput, 0, len(modelPaths))
 			for _, mp := range modelPaths {
 				sc, ds, err := loadMeshInput(mp)
 				doc.Diagnostics = append(doc.Diagnostics, ds...)
@@ -216,14 +218,14 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 					diag.Sort(doc.Diagnostics)
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				inputs = append(inputs, scene.MergePartInput{
+				inputs = append(inputs, scenescatter.MergePartInput{
 					Name:  sceneBase(mp),
 					Built: sc.Built,
 				})
 			}
 			diag.Sort(doc.Diagnostics)
 
-			merged, rep, err := scene.MergeParts(inputs, scene.PartsMergeOptions{
+			merged, rep, err := scenemesh.MergeParts(inputs, scenescatter.PartsMergeOptions{
 				JoinSameMaterial: joinSameMaterial,
 			})
 			if err != nil {
@@ -247,11 +249,11 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("parts filter takes one model file, got %d arguments", len(args)-1)
 			}
 			modelPath := args[1]
-			keepGlobs, err := scene.ParseGlobList(keepStr)
+			keepGlobs, err := scenescatter.ParseGlobList(keepStr)
 			if err != nil {
 				return usagef("-keep: %v", err)
 			}
-			dropGlobs, err := scene.ParseGlobList(dropStr)
+			dropGlobs, err := scenescatter.ParseGlobList(dropStr)
 			if err != nil {
 				return usagef("-drop: %v", err)
 			}
@@ -278,7 +280,7 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			filtered, rep, err := scene.FilterParts(sc.Built, scene.PartsFilterOptions{
+			filtered, rep, err := scenemesh.FilterParts(sc.Built, scenescatter.PartsFilterOptions{
 				Keep: keepGlobs,
 				Drop: dropGlobs,
 			})
@@ -303,7 +305,7 @@ func defineParts(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 func exportPartsGLB(b *scenemodel.Built, out string) (int, error) {
-	glbBytes, _, err := scene.ExportGLB(b, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		return 0, fmt.Errorf("parts export: %w", err)
 	}
@@ -313,7 +315,7 @@ func exportPartsGLB(b *scenemodel.Built, out string) (int, error) {
 	return len(glbBytes), nil
 }
 
-func printPartsList(a *app, rep scene.PartsListReport) {
+func printPartsList(a *app, rep scenescatter.PartsListReport) {
 	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "IDX\tNAME\tMATERIAL\tVERTS\tTRIS\tISLANDS\tSKINNED\tBOUNDS")
 	for _, p := range rep.Parts {

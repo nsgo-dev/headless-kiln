@@ -19,7 +19,24 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/project/sceneprojectbake"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
 )
 
 var bakemapsCommand = &command{
@@ -35,27 +52,27 @@ type bakemapsResult struct {
 	LowInput  string `json:"lowInput,omitempty"`
 	CageInput string `json:"cageInput,omitempty"`
 	// Protected are the spheres -protect weighted the auto low-poly decimation toward, presets resolved.
-	Protected      []scene.ProtectRegion `json:"protected,omitempty"`
-	File           string                `json:"file,omitempty"`
-	Bytes          int                   `json:"bytes,omitempty"`
-	HighTriangles  int                   `json:"highTriangles"`
-	LowTriangles   int                   `json:"lowTriangles"`
-	Size           int                   `json:"size"`
-	Maps           []string              `json:"maps"`
-	UVCoverage     float64               `json:"uvCoverage"`
-	RayHitRate     float64               `json:"rayHitRate"`
-	Misses         int                   `json:"misses"`
-	CageOffset     float64               `json:"cageOffset"`
-	MaxRayDist     float64               `json:"maxRayDist"`
-	CustomCage     bool                  `json:"customCage,omitempty"`
-	BakeToVColor   string                `json:"bakeToVColor,omitempty"`
-	MeanAO         float64               `json:"meanAO,omitempty"`
-	BevelRadius    float64               `json:"bevelRadius,omitempty"`
-	Margin         int                   `json:"margin,omitempty"`
-	MarginType     string                `json:"marginType,omitempty"`
-	BitDepth       int                   `json:"bitDepth,omitempty"`
-	MaterialPreset string                `json:"materialPreset,omitempty"`
-	IDMode         string                `json:"idMode,omitempty"`
+	Protected      []scenemesh.ProtectRegion `json:"protected,omitempty"`
+	File           string                    `json:"file,omitempty"`
+	Bytes          int                       `json:"bytes,omitempty"`
+	HighTriangles  int                       `json:"highTriangles"`
+	LowTriangles   int                       `json:"lowTriangles"`
+	Size           int                       `json:"size"`
+	Maps           []string                  `json:"maps"`
+	UVCoverage     float64                   `json:"uvCoverage"`
+	RayHitRate     float64                   `json:"rayHitRate"`
+	Misses         int                       `json:"misses"`
+	CageOffset     float64                   `json:"cageOffset"`
+	MaxRayDist     float64                   `json:"maxRayDist"`
+	CustomCage     bool                      `json:"customCage,omitempty"`
+	BakeToVColor   string                    `json:"bakeToVColor,omitempty"`
+	MeanAO         float64                   `json:"meanAO,omitempty"`
+	BevelRadius    float64                   `json:"bevelRadius,omitempty"`
+	Margin         int                       `json:"margin,omitempty"`
+	MarginType     string                    `json:"marginType,omitempty"`
+	BitDepth       int                       `json:"bitDepth,omitempty"`
+	MaterialPreset string                    `json:"materialPreset,omitempty"`
+	IDMode         string                    `json:"idMode,omitempty"`
 	// DirectXMaps are the -maps-dir PNGs written with -normal-format directx's inverted green channel.
 	DirectXMaps []string          `json:"directxMaps,omitempty"`
 	MapFiles    map[string]string `json:"mapFiles,omitempty"`
@@ -72,7 +89,7 @@ type bakemapsResult struct {
 }
 
 type bakemapsSetResult struct {
-	scene.BakeSetResult
+	sceneassembly.BakeSetResult
 	MapFiles map[string]string `json:"mapFiles,omitempty"`
 }
 
@@ -82,18 +99,18 @@ func isSculptFile(path string) bool {
 }
 
 // loadBakeInput loads any supported 3D input (.glb, .gltf, .obj, .stl, .fbx, *.scene.yaml, *.cad.yaml, *.sculpt.yaml) into a *scene.Scene.
-func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, error) {
+func loadBakeInput(inPath string) (*sceneclothedit1.Scene, []diag.Diagnostic, string, error) {
 	switch {
 	case isCADFile(inPath):
 		sc, _, ds, err := compileCADFile(inPath, cadOverrides{})
 		return sc, ds, cadStem(inPath), err
 
 	case isSculptFile(inPath):
-		cs, ds, err := compileSculptFile(inPath, scene.Vars{})
+		cs, ds, err := compileSculptFile(inPath, scenecore3.Vars{})
 		if cs == nil {
 			return nil, ds, sculptStem(inPath), err
 		}
-		_, _ = scene.PaintSculpt(cs.sc, cs.field, math3d.Mat4Identity(), true)
+		_, _ = sceneclinic.PaintSculpt(cs.sc, cs.field, math3d.Mat4Identity(), true)
 		return cs.sc, ds, sculptStem(inPath), err
 
 	case isMeshModel(inPath):
@@ -112,12 +129,12 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 			return nil, nil, stem, err
 		}
 		wrapper := filepath.Join(mDir, "_kiln_bakemaps_wrapper.scene.yaml")
-		sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, name), scene.LoadOptions{FS: fsys})
-		return sc, scene.WrappedModelDiagnostics(wrapper, inPath, ds), stem, err
+		sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), scenecore2.LoadOptions{FS: fsys})
+		return sc, scenecore4.WrappedModelDiagnostics(wrapper, inPath, ds), stem, err
 
 	default:
 		stem := sceneBase(inPath)
-		sc, ds, err := scene.Load(inPath, scene.LoadOptions{})
+		sc, ds, err := sceneclothedit1.Load(inPath, scenecore2.LoadOptions{})
 		return sc, ds, stem, err
 	}
 }
@@ -175,7 +192,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
 	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
 	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
-	fs.StringVar(&idModeStr, "id-mode", string(scene.BakeIDMaterial), "what each flat colour of the material-id map stands for: `mode` material, part (high-poly object) or island (high-poly UV island)")
+	fs.StringVar(&idModeStr, "id-mode", string(sceneassembly.BakeIDMaterial), "what each flat colour of the material-id map stands for: `mode` material, part (high-poly object) or island (high-poly UV island)")
 	fs.StringVar(&normalFormat, "normal-format", normalFormatOpenGL, "green-channel `convention` of the tangent-space normal and bent-normal PNGs in -maps-dir: opengl (+Y, Blender, Unity, Godot) or directx (-Y, Unreal, CryEngine); the .glb keeps the OpenGL map glTF requires")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
@@ -186,12 +203,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&thicknessDist, "thickness-distance", 0, "maximum inward ray length in `metres` for thickness maps (0 auto-computes 50% of diagonal)")
 	fs.BoolVar(&matchByName, "match-by-name", false, "match low-poly parts to high-poly parts by base name (stripping _low/_high/_lp/_hp suffixes) to prevent cross-part ray bleeding")
 	fs.IntVar(&margin, "margin", 4, "UV island dilation bleed radius in `pixels` (0..64)")
-	fs.StringVar(&marginType, "margin-type", string(scene.BakeMarginExtend), "how margin texels are filled: `type` extend (grow each island from its border) or adjacent (sample the face across a UV seam in 3D, like Blender's Adjacent Faces)")
+	fs.StringVar(&marginType, "margin-type", string(sceneassembly.BakeMarginExtend), "how margin texels are filled: `type` extend (grow each island from its border) or adjacent (sample the face across a UV seam in 3D, like Blender's Adjacent Faces)")
 	fs.IntVar(&bitDepth, "bit-depth", 8, "standalone map PNG bit depth `N` (8 or 16; 16 writes 16-bit PNGs to -maps-dir)")
 	fs.StringVar(&protectStr, "protect", "", "with the auto low-poly mesh, "+protectUsage)
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes (see -lod-layout) that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
 	fs.StringVar(&lodLayout, "lod-layout", lodLayoutAuto, lodLayoutUsage)
-	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
+	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(sceneproctex.ProcTexPresets(), ", ")+")")
 	fs.Int64Var(&matSeed, "material-seed", 0, "procedural material random `seed` (needs -material-preset)")
 	fs.Float64Var(&matScale, "material-scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -material-preset)")
 	fs.StringVar(&matColor, "material-color", "", "optional hex base color override `#rrggbb` (needs -material-preset)")
@@ -214,23 +231,23 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) > 1 || (len(args) == 0 && lowPath == "") {
 			return usagef("bakemaps takes one high-poly input file, or none with -low to bake the low-poly mesh against itself, got %d arguments", len(args))
 		}
-		var procOpts *scene.ProcTexOptions
+		var procOpts *sceneassembly.ProcTexOptions
 		if matPreset != "" {
-			preset, perr := scene.ParseProcTexPreset(matPreset)
+			preset, perr := sceneproctex.ParseProcTexPreset(matPreset)
 			if perr != nil {
 				return usagef("-material-preset: %v", perr)
 			}
 			if math.IsNaN(matScale) || math.IsInf(matScale, 0) || matScale <= 0 {
 				return usagef("-material-scale must be positive, got %v", matScale)
 			}
-			po := scene.ProcTexOptions{
+			po := sceneassembly.ProcTexOptions{
 				Preset: preset,
 				Size:   texSize,
 				Seed:   matSeed,
 				Scale:  matScale,
 			}
 			if matColor != "" {
-				c, cerr := scene.ParseHexColorRGB(matColor)
+				c, cerr := sceneproctex.ParseHexColorRGB(matColor)
 				if cerr != nil {
 					return usagef("-material-color: %v", cerr)
 				}
@@ -256,14 +273,14 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		}
-		if !scene.IsValidBakeSize(texSize) {
-			return usagef("-size must be a power of two between 64 and %d, got %d", scene.MaxTextureSize, texSize)
+		if !scenecore5.IsValidBakeSize(texSize) {
+			return usagef("-size must be a power of two between 64 and %d, got %d", scenecore3.MaxTextureSize, texSize)
 		}
-		mapSet, err := scene.ParseBakeMaps(mapsSpec)
+		mapSet, err := sceneassembly.ParseBakeMaps(mapsSpec)
 		if err != nil {
 			return usagef("%v", err)
 		}
-		idMode, err := scene.ParseBakeIDMode(idModeStr)
+		idMode, err := sceneassembly.ParseBakeIDMode(idModeStr)
 		if err != nil {
 			return usagef("-id-mode: %v", err)
 		}
@@ -276,11 +293,11 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if normalFormat == normalFormatDirectX && mapsDir == "" {
 			return usagef("-normal-format directx needs -maps-dir, since the .glb keeps the OpenGL normal map glTF requires")
 		}
-		mType, err := scene.ParseBakeMarginType(marginType)
+		mType, err := sceneassembly.ParseBakeMarginType(marginType)
 		if err != nil {
 			return usagef("-margin-type: %v", err)
 		}
-		vcolMap, err := scene.ParseBakeVColorMap(bakeToVColor)
+		vcolMap, err := sceneassembly.ParseBakeVColorMap(bakeToVColor)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -348,7 +365,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(protect) > 0 && lowPath != "" {
 			return usagef("-protect weights the auto low-poly decimation, which an explicit -low replaces")
 		}
-		tileU, tileV, err := scene.ParseBakeTile(tileSpec)
+		tileU, tileV, err := sceneassembly.ParseBakeTile(tileSpec)
 		if err != nil {
 			return usagef("-tile: %v", err)
 		}
@@ -380,7 +397,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		}
-		setMode, err := scene.ParseBakeSetMode(setsMode)
+		setMode, err := sceneassembly.ParseBakeSetMode(setsMode)
 		if err != nil {
 			return usagef("-sets: %v", err)
 		}
@@ -389,7 +406,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if setMode == "" {
 				return usagef("-set-size needs -sets")
 			}
-			if setSizes, err = scene.ParseBakeSetSizes(setSizeSpec); err != nil {
+			if setSizes, err = sceneassembly.ParseBakeSetSizes(setSizeSpec); err != nil {
 				return usagef("-set-size: %v", err)
 			}
 		}
@@ -463,10 +480,10 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		var lowSc *scene.Scene
+		var lowSc *sceneclothedit1.Scene
 		var packedSize int // the atlas size an auto-unwrap packed the charts for
 		if tiled && lowPath == "" {
-			hb, ok, _ := scene.TargetBounds(highSc.Built, "")
+			hb, ok, _ := scenecore8.TargetBounds(highSc.Built, "")
 			if !ok {
 				return errors.New("bakemaps: high-poly scene has no visible geometry")
 			}
@@ -474,13 +491,13 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				tileRect = []float64{float64(hb.Min.X), float64(hb.Min.Z), float64(hb.Max.X), float64(hb.Max.Z)}
 			}
 			y := 0.5 * float64(hb.Min.Y+hb.Max.Y)
-			if lowSc, err = scene.BuildBakeTilePlane(sanitizeFilePart(stem), tileRect[0], tileRect[1], tileRect[2], tileRect[3], y); err != nil {
+			if lowSc, err = sceneprojectbake.BuildBakeTilePlane(sanitizeFilePart(stem), tileRect[0], tileRect[1], tileRect[2], tileRect[3], y); err != nil {
 				return usagef("-tile: %v", err)
 			}
 		} else if selfBake {
 			lowSc = highSc
 			if unwrapUV {
-				if _, err := scene.ApplyMeshModifiers(lowSc.Built, scene.MeshProcessOptions{
+				if _, err := scenemeshops.ApplyMeshModifiers(lowSc.Built, scenemesh.MeshProcessOptions{
 					UnwrapUV:        true,
 					UnwrapAtlasSize: texSize,
 					UnwrapAtlasMax:  max(texSize, 2048),
@@ -499,7 +516,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			if unwrapUV {
-				if _, err := scene.ApplyMeshModifiers(lowSc.Built, scene.MeshProcessOptions{
+				if _, err := scenemeshops.ApplyMeshModifiers(lowSc.Built, scenemesh.MeshProcessOptions{
 					UnwrapUV:        true,
 					UnwrapAtlasSize: texSize,
 					UnwrapAtlasMax:  max(texSize, 2048),
@@ -508,17 +525,17 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		} else {
-			highTris := scene.CountVisibleTriangles(highSc.Built)
+			highTris := sceneassembly.CountVisibleTriangles(highSc.Built)
 			effTarget := targetTris
 			if effTarget == 0 && decimate == 0 && highTris > 4000 {
 				effTarget = 4000
 			}
-			if protect, err = scene.ResolveProtectRegions(highSc.Built, protect); err != nil {
+			if protect, err = scenemesh.ResolveProtectRegions(highSc.Built, protect); err != nil {
 				return usagef("%v", err)
 			}
 			doc.Protected = protect
-			var rep scene.MeshProcessReport
-			lowSc, rep, err = scene.BuildAutoLowPoly(highSc.Built, sanitizeFilePart(stem), effTarget, float32(decimate), texSize, protect)
+			var rep scenemesh.MeshProcessReport
+			lowSc, rep, err = sceneassembly.BuildAutoLowPoly(highSc.Built, sanitizeFilePart(stem), effTarget, float32(decimate), texSize, protect)
 			if err != nil {
 				return err
 			}
@@ -547,9 +564,9 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			mapSet.BaseColor = true
 		}
 
-		var tiling *scene.BakeTiling
+		var tiling *sceneassembly.BakeTiling
 		if tiled {
-			tl, terr := scene.BakeTilePlane(lowSc.Built, tileU, tileV)
+			tl, terr := sceneassembly.BakeTilePlane(lowSc.Built, tileU, tileV)
 			if terr != nil {
 				return usagef("-tile: %v", terr)
 			}
@@ -557,7 +574,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Tile = strings.ToLower(strings.TrimSpace(tileSpec))
 		}
 
-		bakeRes, err := scene.BakeMaps(highSc.Built, lowSc.Built, scene.BakeMapsOptions{
+		bakeRes, err := sceneassembly.BakeMaps(highSc.Built, lowSc.Built, sceneassembly.BakeMapsOptions{
 			Size:              texSize,
 			Maps:              mapSet,
 			AutoMaps:          !set["maps"],
@@ -591,7 +608,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			procOpts.AOMap = bakeRes.Images["ao"]
 			procOpts.CurvatureMap = bakeRes.Images["curvature"]
 			procOpts.BaseNormalMap = bakeRes.Images["normal"]
-			procRes, perr := scene.SynthesizeProcTex(*procOpts)
+			procRes, perr := sceneterraingen.SynthesizeProcTex(*procOpts)
 			if perr != nil {
 				return perr
 			}
@@ -601,7 +618,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 					procRes.BaseColor.Pix[o+3] = op.Pix[o]
 				}
 			}
-			if err := scene.ApplyProcTexToBuilt(lowSc.Built, procRes, sanitizeFilePart(stem), false); err != nil {
+			if err := sceneproctex.ApplyProcTexToBuilt(lowSc.Built, procRes, sanitizeFilePart(stem), false); err != nil {
 				return err
 			}
 			bakeRes.Images["basecolor"] = procRes.BaseColor
@@ -619,7 +636,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		// The merged low-poly mesh deforms with the high-poly skin, so the output keeps the skeleton and its clips.
 		highSkinned := builtSkinned(highSc.Built)
 		if lowPath == "" && !tiled && highSkinned {
-			skinned, serr := scene.TransferBakeSkin(highSc.Built, lowSc.Built)
+			skinned, serr := sceneassembly.TransferBakeSkin(highSc.Built, lowSc.Built)
 			if serr != nil {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 					Severity: diag.Error,
@@ -632,7 +649,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			if skinned != nil {
-				lowSc = &scene.Scene{Path: lowSc.Path, Built: skinned}
+				lowSc = &sceneclothedit1.Scene{Path: lowSc.Path, Built: skinned}
 			}
 		} else if lowPath != "" && highSkinned && !builtSkinned(lowSc.Built) {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
@@ -645,7 +662,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			})
 		}
 		var anims []scenemodel.GLBAnimation
-		clips, drops := scene.ModelClips(lowSc.Built, 30)
+		clips, drops := scenefbx.ModelClips(lowSc.Built, 30)
 		for _, dr := range drops {
 			doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, dr.Object, dr.Clip, dr.What))
 		}
@@ -653,7 +670,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			anims = append(anims, mc.Animation)
 		}
 		if lowPath == "" && !builtSkinned(lowSc.Built) {
-			highClips, _ := scene.ModelClips(highSc.Built, 30)
+			highClips, _ := scenefbx.ModelClips(highSc.Built, 30)
 			for _, mc := range highClips {
 				doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, mc.Object, mc.Animation.Name, "every channel, since the merged low-poly mesh has none of the nodes it moves"))
 			}
@@ -661,7 +678,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		// skipped records each export-attribute-dropped warning once, however many LOD files repeat it.
 		skipped := map[string]bool{}
 		encode := func(file string) ([]byte, error) {
-			outBytes, report, eerr := scene.ExportGLB(lowSc.Built, anims)
+			outBytes, report, eerr := sceneexportglb.ExportGLB(lowSc.Built, anims)
 			if eerr != nil {
 				return nil, eerr
 			}
@@ -762,8 +779,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			lodPath := filepath.Join(lodDir, lodStem+".glb")
 			n := len(lowSc.Built.Drawables)
-			sib, removeSiblings := scene.AddLODSiblings(lowSc.Built, coarse, false)
-			scene.DropBlankLODSiblings(lowSc.Built, n)
+			sib, removeSiblings := scenelod.AddLODSiblings(lowSc.Built, coarse, false)
+			sceneface.DropBlankLODSiblings(lowSc.Built, n)
 			outBytes, err := encode(lodPath)
 			removeSiblings()
 			restoreBase()
@@ -797,8 +814,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if preview != "" {
-			if wb, ok, _ := scene.TargetBounds(lowSc.Built, ""); ok {
-				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
+			if wb, ok, _ := scenecore8.TargetBounds(lowSc.Built, ""); ok {
+				cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
 				var img *image.RGBA
 				if fast {
 					var rerr error
@@ -814,7 +831,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				} else {
 					syncBuiltMeshIDs(lowSc.Built)
 					syncBuiltMaterialIDs(lowSc.Built)
-					restoreLight := scene.ApplyStudioLighting(lowSc.Built)
+					restoreLight := scenecore8.ApplyStudioLighting(lowSc.Built)
 					defer restoreLight()
 					sess, serr := renderanime.NewSession(lowSc.Built, rendercore.Options{
 						W:    480,

@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // armorCommand generates socket-origin-aligned modular RPG armor and equipment pieces.
@@ -23,22 +25,22 @@ var ArmorCommand = &clikit.Command{
 
 type armorResult struct {
 	clikit.Result
-	Piece           string     `json:"piece"`
-	Material        string     `json:"material"`
-	Side            string     `json:"side"`
-	Socket          string     `json:"socket"`
-	Scale           float64    `json:"scale"`
-	Ornate          float64    `json:"ornate"`
-	Seed            int64      `json:"seed"`
-	File            string     `json:"file"`
-	Bytes           int        `json:"bytes"`
-	Meshes          int        `json:"meshes"`
-	Materials       []string   `json:"materials"`
-	Vertices        int        `json:"vertices"`
-	Triangles       int        `json:"triangles"`
-	Bounds          *scene.Box `json:"bounds"`
-	HasTangents     bool       `json:"hasTangents"`
-	HasVertexColors bool       `json:"hasVertexColors"`
+	Piece           string          `json:"piece"`
+	Material        string          `json:"material"`
+	Side            string          `json:"side"`
+	Socket          string          `json:"socket"`
+	Scale           float64         `json:"scale"`
+	Ornate          float64         `json:"ornate"`
+	Seed            int64           `json:"seed"`
+	File            string          `json:"file"`
+	Bytes           int             `json:"bytes"`
+	Meshes          int             `json:"meshes"`
+	Materials       []string        `json:"materials"`
+	Vertices        int             `json:"vertices"`
+	Triangles       int             `json:"triangles"`
+	Bounds          *scenecore4.Box `json:"bounds"`
+	HasTangents     bool            `json:"hasTangents"`
+	HasVertexColors bool            `json:"hasVertexColors"`
 }
 
 func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -52,12 +54,12 @@ func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&piece, "piece", scene.DefaultArmorPiece, "armor `piece`: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack")
-	fs.StringVar(&material, "material", scene.DefaultArmorMaterial, "PBR material `style`: iron, steel, gold, obsidian, leather, or scifi-composite")
+	fs.StringVar(&piece, "piece", sceneprop.DefaultArmorPiece, "armor `piece`: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack")
+	fs.StringVar(&material, "material", sceneprop.DefaultArmorMaterial, "PBR material `style`: iron, steel, gold, obsidian, leather, or scifi-composite")
 	fs.StringVar(&side, "side", "", "attachment `side`: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces")
-	fs.Float64Var(&scale, "scale", scene.DefaultArmorScale, "uniform scale `factor` applied to the armor piece")
-	fs.Float64Var(&ornate, "ornate", scene.DefaultArmorOrnate, "ornateness `level` in [0, 1] controlling crests, trim, and rivets")
-	fs.Int64Var(&seed, "seed", scene.DefaultArmorSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Float64Var(&scale, "scale", sceneprop.DefaultArmorScale, "uniform scale `factor` applied to the armor piece")
+	fs.Float64Var(&ornate, "ornate", sceneprop.DefaultArmorOrnate, "ornateness `level` in [0, 1] controlling crests, trim, and rivets")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultArmorSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -72,7 +74,7 @@ func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.ArmorSpec{
+		spec := sceneprop.ArmorSpec{
 			Piece:    piece,
 			Material: material,
 			Side:     side,
@@ -80,11 +82,11 @@ func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Ornate:   ornate,
 			Seed:     seed,
 		}
-		builtScene, stats, err := scene.BuildArmor(spec)
+		builtScene, stats, err := sceneprop.BuildArmor(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

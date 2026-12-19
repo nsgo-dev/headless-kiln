@@ -12,7 +12,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var stackCommand = &command{
@@ -30,7 +34,7 @@ type stackResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	scene.ModifierStackReport
+	sceneclothproxy.ModifierStackReport
 }
 
 func defineStack(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,7 +57,7 @@ func defineStack(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		inPath := args[0]
 
-		spec, err := scene.LoadModifierStackFile(stackPath)
+		spec, err := sceneclothproxy.LoadModifierStackFile(stackPath)
 		if err != nil {
 			return fmt.Errorf("-stack %s: %w", stackPath, err)
 		}
@@ -86,28 +90,28 @@ func defineStack(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.ApplyModifierStackCtx(context.Background(), inScene.Built, spec, filepath.Dir(stackPath))
+		rep, err := sceneclothproxy.ApplyModifierStackCtx(context.Background(), inScene.Built, spec, filepath.Dir(stackPath))
 		if err != nil {
 			return err
 		}
 		doc.ModifierStackReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(inScene.Built, 30)
+			clips, _ := scenefbx.ModelClips(inScene.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err = scene.ExportGLB(inScene.Built, modelAnims)
+			outBytes, _, err = sceneexportglb.ExportGLB(inScene.Built, modelAnims)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

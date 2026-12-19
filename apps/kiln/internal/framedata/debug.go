@@ -11,7 +11,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // DebugGLB draws the report's swept hitboxes, one translucent node per volume and active frame turning from yellow on the first active frame to red on the last, and each move's reach bounds as a faint blue box.
@@ -69,7 +73,7 @@ func DebugGLB(rep *Report) ([]byte, error) {
 		return nil, errors.New("framedata debug glb: no move has active frames to draw")
 	}
 	built.Meshes, built.Materials = len(built.Drawables), len(built.Drawables)
-	return scene.EncodeGLBFull(built, nil)
+	return sceneexportglb.EncodeGLBFull(built, nil)
 }
 
 // boxShape is b as a collision shape, whose mesh draws it.

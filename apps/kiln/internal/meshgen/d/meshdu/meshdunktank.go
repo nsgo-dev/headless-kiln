@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshdunktankCommand = &clikit.Command{
@@ -160,7 +160,7 @@ func mdktWriteGLB(outPath string, opts mdktOptions) (mdktReport, error) {
 	if err != nil {
 		return mdktReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mdktReport{}, fmt.Errorf("meshdunktank: export glb: %w", err)
 	}

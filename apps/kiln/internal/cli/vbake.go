@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var vbakeCommand = &command{
@@ -25,11 +26,11 @@ type vbakeResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	scene.VertexBakeReport
+	scenevertex.VertexBakeReport
 }
 
 func vbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	d := scene.DefaultVertexBakeOptions()
+	d := scenevertex.DefaultVertexBakeOptions()
 	var (
 		opts             = d
 		typeStr, modeStr string
@@ -38,8 +39,8 @@ func vbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON           bool
 	)
 	fs.StringVar(&typeStr, "type", string(d.Type), "bake `type`: combined (lit albedo plus emission), diffuse (direct plus indirect light), direct, indirect, ao or shadow")
-	fs.IntVar(&opts.Samples, "samples", d.Samples, fmt.Sprintf("hemisphere rays per vertex `N` (1-%d)", scene.MaxVertexBakeSamples))
-	fs.IntVar(&opts.Bounces, "bounces", d.Bounces, fmt.Sprintf("diffuse `bounces` of indirect light (0-%d)", scene.MaxVertexBakeBounces))
+	fs.IntVar(&opts.Samples, "samples", d.Samples, fmt.Sprintf("hemisphere rays per vertex `N` (1-%d)", scenevertex.MaxVertexBakeSamples))
+	fs.IntVar(&opts.Bounces, "bounces", d.Bounces, fmt.Sprintf("diffuse `bounces` of indirect light (0-%d)", scenevertex.MaxVertexBakeBounces))
 	fs.Float64Var(&opts.Distance, "distance", 0, "ao: ray `length` in scene units (0 = a quarter of the scene's bounding diagonal)")
 	fs.StringVar(&objects, "objects", "", "comma-separated object id `patterns` (*, ?) to bake; every visible object still shadows and bounces light (default all)")
 	fs.StringVar(&exclude, "exclude", "", "comma-separated object id `patterns` (*, ?) to leave unbaked")
@@ -63,35 +64,35 @@ func vbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", outPath)
 		}
 		var err error
-		if opts.Type, err = scene.ParseVertexBakeType(typeStr); err != nil {
+		if opts.Type, err = scenevertex.ParseVertexBakeType(typeStr); err != nil {
 			return usagef("-type: %v", err)
 		}
-		if opts.Mode, err = scene.ParseVertexBakeMode(modeStr); err != nil {
+		if opts.Mode, err = scenevertex.ParseVertexBakeMode(modeStr); err != nil {
 			return usagef("-mode: %v", err)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		opts.Objects, opts.Exclude = splitPatterns(objects), splitPatterns(exclude)
 		opts.Attr = strings.TrimSpace(opts.Attr)
-		lightOnly := opts.Type == scene.VertexBakeDiffuse || opts.Type == scene.VertexBakeDirect || opts.Type == scene.VertexBakeIndirect
+		lightOnly := opts.Type == scenevertex.VertexBakeDiffuse || opts.Type == scenevertex.VertexBakeDirect || opts.Type == scenevertex.VertexBakeIndirect
 		switch {
-		case opts.Samples < 1 || opts.Samples > scene.MaxVertexBakeSamples:
-			return usagef("-samples must be between 1 and %d, got %d", scene.MaxVertexBakeSamples, opts.Samples)
-		case opts.Bounces < 0 || opts.Bounces > scene.MaxVertexBakeBounces:
-			return usagef("-bounces must be between 0 and %d, got %d", scene.MaxVertexBakeBounces, opts.Bounces)
+		case opts.Samples < 1 || opts.Samples > scenevertex.MaxVertexBakeSamples:
+			return usagef("-samples must be between 1 and %d, got %d", scenevertex.MaxVertexBakeSamples, opts.Samples)
+		case opts.Bounces < 0 || opts.Bounces > scenevertex.MaxVertexBakeBounces:
+			return usagef("-bounces must be between 0 and %d, got %d", scenevertex.MaxVertexBakeBounces, opts.Bounces)
 		case math.IsNaN(opts.Distance) || math.IsInf(opts.Distance, 0) || opts.Distance < 0:
 			return usagef("-distance must be a non-negative number, got %v", opts.Distance)
-		case set["distance"] && opts.Type != scene.VertexBakeAO:
+		case set["distance"] && opts.Type != scenevertex.VertexBakeAO:
 			return usagef("-distance applies to -type ao only")
 		case math.IsNaN(opts.SubdivideMaxEdge) || math.IsInf(opts.SubdivideMaxEdge, 0) || opts.SubdivideMaxEdge < 0:
 			return usagef("-subdivide-max-edge must be a non-negative number, got %v", opts.SubdivideMaxEdge)
 		case opts.Albedo && !lightOnly:
 			return usagef("-albedo applies to -type diffuse, direct and indirect; combined always includes albedo")
-		case opts.Attr != "" && opts.Mode != scene.VertexBakeReplace:
+		case opts.Attr != "" && opts.Mode != scenevertex.VertexBakeReplace:
 			return usagef("-mode %s combines with COLOR_0; drop -attr or use -mode replace", opts.Mode)
 		}
 		if opts.Attr != "" {
-			if err := scene.ValidateVertexColorAttribute(opts.Attr); err != nil {
+			if err := scenecore4.ValidateVertexColorAttribute(opts.Attr); err != nil {
 				return usagef("-attr: %v", err)
 			}
 		}
@@ -111,7 +112,7 @@ func vbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		data, rep, err := scene.BakeVertexLightingGLB(sc.Built, opts)
+		data, rep, err := scenevertex.BakeVertexLightingGLB(sc.Built, opts)
 		if err != nil {
 			return err
 		}

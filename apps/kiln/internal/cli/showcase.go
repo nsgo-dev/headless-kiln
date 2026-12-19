@@ -20,7 +20,19 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenemask"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvaudit"
 )
 
 // showcaseCommand renders an ArtStation / Marmoset-style multi-panel game asset presentation and technical spec sheet.
@@ -58,10 +70,10 @@ type showcaseStats struct {
 	UVCoverage   float64                          `json:"uvCoverage"`
 	ACMR         float64                          `json:"acmr"`
 	QuadRatio    float64                          `json:"quadRatio,omitempty"`
-	Bounds       *scene.Box                       `json:"bounds,omitempty"`
+	Bounds       *scenecore4.Box                  `json:"bounds,omitempty"`
 	BoundsSize   [3]float64                       `json:"boundsSize"`
 	TexelDensity *renderlookdev.TexelDensityStats `json:"texelDensity,omitempty"`
-	Asset        *scene.AssetStats                `json:"asset,omitempty"`
+	Asset        *scenecore4.AssetStats           `json:"asset,omitempty"`
 }
 
 type showcaseResult struct {
@@ -121,7 +133,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output presentation sheet PNG `file` (default out/<scene name>-showcase.png)")
 	fs.StringVar(&title, "title", "", "optional header `title` stamped on the hero panel (defaults to the asset filename)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
-	fs.StringVar(&studioPreset, "studio-preset", scene.StudioPreset3Point, "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat")
+	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPreset3Point, "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.StringVar(&look, "look", rendercore.LookNone, "contrast `look` for the hero panel: none, punchy, high-contrast, medium-high or low-contrast")
 	fs.StringVar(&matcap, "matcap", renderlookdev.MatcapPearl, "MatCap `preset` (pearl, clay, chrome, normal) or PNG/JPEG sphere-map file for the lookdev panel")
@@ -146,7 +158,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		if c.size.W < showcaseMinW || c.size.H < showcaseMinH {
 			return usagef("-size must be at least %dx%d for showcase layout, got %s", showcaseMinW, showcaseMinH, c.size.String())
 		}
-		preset, err := scene.ParseStudioPreset(studioPreset)
+		preset, err := scenecore6.ParseStudioPreset(studioPreset)
 		if err != nil {
 			return usagef("-studio-preset: %v", err)
 		}
@@ -226,13 +238,13 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
 
-		defer scene.ApplyStudioLightingWith(in.sc.Built, scene.StudioOptions{
+		defer scenecore7.ApplyStudioLightingWith(in.sc.Built, scenecore3.StudioOptions{
 			Preset:    preset,
 			RotateDeg: studioRotate,
 		})()
@@ -245,7 +257,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 			in.clip.Pose(t)
 		}
 
-		bounds, ok, err := scene.TargetBounds(in.sc.Built, target)
+		bounds, ok, err := scenecore8.TargetBounds(in.sc.Built, target)
 		if err != nil {
 			return usagef("-target: %v", err)
 		}
@@ -255,17 +267,17 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if probes == "auto" {
-			var pOpts scene.ProbeBakeOptions
+			var pOpts scenelighting.ProbeBakeOptions
 			if a.probeBakeOpts != nil {
 				pOpts = *a.probeBakeOpts
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+			doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(in.sc, pOpts)...)
 			diag.Sort(doc.Diagnostics)
 		}
 
 		// Compute asset, topology, and bounds metrics up front so the bottom spec strip height is exact.
-		assetStats := scene.MeasureAsset(in.sc)
-		topoMap := scene.AnalyzeTopology(in.sc)
+		assetStats := sceneprop.MeasureAsset(in.sc)
+		topoMap := sceneclothedit2.AnalyzeTopology(in.sc)
 		stats := buildShowcaseStats(assetStats, topoMap, bounds)
 
 		// Compute layout (tentatively with UV coverage placeholder, then format final spec lines after UV render).
@@ -275,7 +287,7 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Render UV0 layout panel and populate UV coverage.
 		cellW, cellH := layout.TechRects[0].Dx(), layout.TechRects[0].Dy()
 		uvSize := max(16, min(cellW, cellH))
-		uvImg, uvStats, err := scene.RenderUVLayoutWithOptions(in.sc, target, scene.UVLayoutOptions{
+		uvImg, uvStats, err := scenemask.RenderUVLayoutWithOptions(in.sc, target, sceneuvaudit.UVLayoutOptions{
 			Size:    uvSize,
 			Channel: 0,
 		})
@@ -398,21 +410,21 @@ func defineShowcase(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func showcaseCamera(sc *scene.Scene, camFlag string, bounds math3d.AABB, aspect float32) (*scene3d.Camera, error) {
+func showcaseCamera(sc *sceneclothedit1.Scene, camFlag string, bounds math3d.AABB, aspect float32) (*scene3d.Camera, error) {
 	if camFlag != "" && sc != nil && sc.Built != nil {
 		if cam, ok := sc.Built.ActiveCamera(aspect); ok && cam != nil {
-			return scene.FrameCameraOn(cam, bounds, aspect), nil
+			return scenecore8.FrameCameraOn(cam, bounds, aspect), nil
 		}
 	}
-	return scene.ViewCamera(bounds, scene.ViewIso, aspect)
+	return scenecore7.ViewCamera(bounds, scenecore4.ViewIso, aspect)
 }
 
-func buildShowcaseStats(asset *scene.AssetStats, topo map[string]scene.TopologyInfo, bounds math3d.AABB) showcaseStats {
+func buildShowcaseStats(asset *scenecore4.AssetStats, topo map[string]scenetopology.TopologyInfo, bounds math3d.AABB) showcaseStats {
 	sz := bounds.Size()
 	st := showcaseStats{
-		Bounds: &scene.Box{
-			Min: scene.Vec{round4f64(float64(bounds.Min.X)), round4f64(float64(bounds.Min.Y)), round4f64(float64(bounds.Min.Z))},
-			Max: scene.Vec{round4f64(float64(bounds.Max.X)), round4f64(float64(bounds.Max.Y)), round4f64(float64(bounds.Max.Z))},
+		Bounds: &scenecore4.Box{
+			Min: scenecore2.Vec{round4f64(float64(bounds.Min.X)), round4f64(float64(bounds.Min.Y)), round4f64(float64(bounds.Min.Z))},
+			Max: scenecore2.Vec{round4f64(float64(bounds.Max.X)), round4f64(float64(bounds.Max.Y)), round4f64(float64(bounds.Max.Z))},
 		},
 		BoundsSize: [3]float64{round4f64(float64(sz.X)), round4f64(float64(sz.Y)), round4f64(float64(sz.Z))},
 		Asset:      asset,
@@ -453,7 +465,7 @@ func buildShowcaseStats(asset *scene.AssetStats, topo map[string]scene.TopologyI
 	return st
 }
 
-func aggregateUVCoverage(uvStats map[string]scene.UVObjectStats) float64 {
+func aggregateUVCoverage(uvStats map[string]sceneuvaudit.UVObjectStats) float64 {
 	if len(uvStats) == 0 {
 		return 0
 	}

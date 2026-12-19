@@ -11,7 +11,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // skinmeshCommand converts a branching 3D edge/node graph into a smooth, watertight organic mesh and optional matching glTF armature.
@@ -24,12 +28,12 @@ var SkinmeshCommand = &clikit.Command{
 
 type skinmeshResult struct {
 	clikit.Result
-	Input     string              `json:"input,omitempty"`
-	File      string              `json:"file"`
-	Bytes     int                 `json:"bytes"`
-	Meshes    int                 `json:"meshes"`
-	Materials int                 `json:"materials"`
-	Stats     scene.SkinMeshStats `json:"stats"`
+	Input     string                     `json:"input,omitempty"`
+	File      string                     `json:"file"`
+	Bytes     int                        `json:"bytes"`
+	Meshes    int                        `json:"meshes"`
+	Materials int                        `json:"materials"`
+	Stats     scenescatter.SkinMeshStats `json:"stats"`
 }
 
 func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -49,13 +53,13 @@ func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 	fs.StringVar(&edgesStr, "edges", "", "inline edge graph `spec` as \"x,y,z[:r|rx,ry] -> x,y,z[:r|rx,ry]; ...\" (alternative to spec.skin.yaml)")
-	fs.Float64Var(&radius, "radius", scene.DefaultSkinMeshRadius, "default node radius in `metres` for -edges endpoints that omit :r")
-	fs.IntVar(&resolution, "resolution", scene.DefaultSkinMeshResolution, fmt.Sprintf("voxel extraction resolution `N` along the longest axis (%d-%d)", scene.SculptMinResolution, scene.SculptMaxResolution))
-	fs.Float64Var(&blend, "blend", scene.DefaultSkinMeshBlend, "smooth-union blend `factor` relative to edge radius (>= 0; 0 for sharp union)")
+	fs.Float64Var(&radius, "radius", scenelod.DefaultSkinMeshRadius, "default node radius in `metres` for -edges endpoints that omit :r")
+	fs.IntVar(&resolution, "resolution", scenelod.DefaultSkinMeshResolution, fmt.Sprintf("voxel extraction resolution `N` along the longest axis (%d-%d)", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution))
+	fs.Float64Var(&blend, "blend", scenelod.DefaultSkinMeshBlend, "smooth-union blend `factor` relative to edge radius (>= 0; 0 for sharp union)")
 	fs.IntVar(&smooth, "smooth", 0, "Taubin volume-preserving smoothing passes `N` (>= 0)")
-	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (0-%d)", scene.MaxSkinMeshSubdivide))
-	fs.StringVar(&color, "color", scene.DefaultSkinMeshColor, "material base sRGB `#rrggbb` color")
-	fs.Float64Var(&roughness, "roughness", scene.DefaultSkinMeshRoughness, "material roughness `0..1`")
+	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (0-%d)", scenelod.MaxSkinMeshSubdivide))
+	fs.StringVar(&color, "color", scenelod.DefaultSkinMeshColor, "material base sRGB `#rrggbb` color")
+	fs.Float64Var(&roughness, "roughness", scenelod.DefaultSkinMeshRoughness, "material roughness `0..1`")
 	fs.Float64Var(&metallic, "metallic", 0, "material metallic `0..1`")
 	fs.BoolVar(&rig, "rig", false, "build a matching glTF armature from the node graph (BFS tree) and bind skin weights")
 	fs.StringVar(&root, "root", "", "root node `id` for the -rig skeleton tree (defaults to node marked root, \"root\", or first node)")
@@ -76,7 +80,7 @@ func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		var spec scene.SkinMeshSpec
+		var spec scenelod.SkinMeshSpec
 		var inputPath string
 		if len(args) == 1 {
 			inputPath = args[0]
@@ -84,7 +88,7 @@ func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			spec, err = scene.ParseSkinMeshSpec(data)
+			spec, err = scenelod.ParseSkinMeshSpec(data)
 			if err != nil {
 				return err
 			}
@@ -97,7 +101,7 @@ func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if set["edges"] {
-			nodes, edges, err := scene.ParseSkinEdgesFlag(edgesStr, radius)
+			nodes, edges, err := scenelod.ParseSkinEdgesFlag(edgesStr, radius)
 			if err != nil {
 				return clikit.Usagef("-edges: %v", err)
 			}
@@ -135,12 +139,12 @@ func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.Root = root
 		}
 
-		builtScene, stats, err := scene.BuildSkinMesh(spec)
+		builtScene, stats, err := scenetannery.BuildSkinMesh(spec)
 		if err != nil {
 			return err
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

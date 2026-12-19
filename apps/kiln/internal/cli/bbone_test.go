@@ -11,8 +11,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // writeBBoneChainGLB writes a Root > Bone > Child chain along +Y skinning a strip, with a clip turning Child.
@@ -75,7 +77,7 @@ func writeBBoneChainGLB(t *testing.T, path string) {
 		Layers:    map[string]*scene3d.Node{"main": layer},
 		Objects:   map[string]*scene3d.Node{"char": root},
 	}
-	glb, err := scene.EncodeGLBFull(b, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,10 +98,10 @@ func writeBBoneChainGLB(t *testing.T, path string) {
 		}
 	}
 	q := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 1)
-	glb, _, err = scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{{
+	glb, _, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{{
 		Name:     "bend",
 		Times:    []float32{0, 1},
-		Channels: []scene.GLBNodeChannel{{Node: child, Path: "rotation", Values: []float32{0, 0, 0, 1, q.X, q.Y, q.Z, q.W}}},
+		Channels: []scenecore2.GLBNodeChannel{{Node: child, Path: "rotation", Values: []float32{0, 0, 0, 1, q.X, q.Y, q.Z, q.W}}},
 	}})
 	if err != nil {
 		t.Fatal(err)

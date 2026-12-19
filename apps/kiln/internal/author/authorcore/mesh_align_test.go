@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func malnMakeTestBuilt() *scenemodel.Built {
@@ -77,7 +77,7 @@ func malnMakeTestBuilt() *scenemodel.Built {
 
 func malnWriteTestGLB(t *testing.T, path string, b *scenemodel.Built) {
 	t.Helper()
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("export test glb: %v", err)
 	}

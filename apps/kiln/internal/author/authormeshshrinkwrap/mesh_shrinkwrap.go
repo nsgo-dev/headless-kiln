@@ -18,7 +18,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const (
@@ -395,7 +398,7 @@ func ShrinkwrapMeshGLB(inPath, outPath string, opts MeshShrinkwrapOptions) (Mesh
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(srcSc.Built, 30)
+	clips, _ := scenefbx.ModelClips(srcSc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -405,7 +408,7 @@ func ShrinkwrapMeshGLB(inPath, outPath string, opts MeshShrinkwrapOptions) (Mesh
 		return MeshShrinkwrapReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(srcSc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(srcSc.Built, modelAnims)
 	if err != nil {
 		return MeshShrinkwrapReport{}, fmt.Errorf("meshshrinkwrap: export glb: %w", err)
 	}
@@ -959,7 +962,7 @@ func mshwClosestPointOnTri(p, a, b, c [3]float64) ([3]float64, float64) {
 
 // --- Scene loading, part collection, normals, and math utilities ---
 
-func mshwLoadGLB(path string) (*scene.Scene, error) {
+func mshwLoadGLB(path string) (*sceneclothedit1.Scene, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("meshshrinkwrap: resolve %s: %w", path, err)
@@ -967,7 +970,7 @@ func mshwLoadGLB(path string) (*scene.Scene, error) {
 	if _, err := os.Stat(absPath); err != nil {
 		return nil, fmt.Errorf("meshshrinkwrap: %w", err)
 	}
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scenecore2.ImportOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("meshshrinkwrap: load %s: %w", path, err)
 	}

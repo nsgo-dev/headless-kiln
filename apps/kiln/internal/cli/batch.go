@@ -25,7 +25,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 var batchCommand = &command{
@@ -497,7 +501,7 @@ func runBatchJob(
 	}
 	o.view = strings.ToLower(strings.TrimSpace(jb.View))
 	if o.view != "" {
-		if !scene.ValidView(o.view) {
+		if !scenecore6.ValidView(o.view) {
 			return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("unknown view %q", o.view)
 		}
 		if c.camera != "" {
@@ -542,9 +546,9 @@ func runBatchJob(
 
 	// Apply per-job temporary overrides cleanly with deferred restores.
 	if c.camera != "" {
-		restoreCam, ok := scene.SetActiveCamera(in.sc.Built, c.camera)
+		restoreCam, ok := scenecore5.SetActiveCamera(in.sc.Built, c.camera)
 		if !ok {
-			ids := scene.CameraIDs(in.sc.Built)
+			ids := scenecore4.CameraIDs(in.sc.Built)
 			if len(ids) == 0 {
 				return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("camera: unknown camera id %q; the scene has no camera", c.camera)
 			}
@@ -555,13 +559,13 @@ func runBatchJob(
 		}
 		defer restoreCam()
 	}
-	restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
+	restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 	if err != nil {
 		return batchJobResult{Name: name, Scene: scenePath}, err
 	}
 	defer restoreVis()
 	if o.studio {
-		defer scene.ApplyStudioLighting(in.sc.Built)()
+		defer scenecore8.ApplyStudioLighting(in.sc.Built)()
 	}
 
 	var poseT time.Duration
@@ -654,7 +658,7 @@ func runBatchJob(
 		res.AdaptiveError = o.adaptive
 		res.SamplesTraced = sf.stats.SamplesTraced
 		res.GPUReadbacks, res.GPULightSamples = sf.stats.GPUReadbacks, sf.stats.GPULightSamples
-		res.ds = scene.PathtraceDiagnostics(in.sc, false)
+		res.ds = scenetemple.PathtraceDiagnostics(in.sc, false)
 	}
 	if len(o.passes) > 0 {
 		res.Passes = make(map[string]string, len(o.passes))

@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // heroGraph is an animation graph over the skinned template's rig: a speed blend space from idle through walk to run, and a rest state a bool switches to.
@@ -269,12 +271,12 @@ func TestClipGraphStepHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "head" })
-	hold := scene.GLBNodeAnimation{Name: "hold", Times: []float32{0, .5, 1}, Channels: []scene.GLBNodeChannel{
+	hold := scenecore4.GLBNodeAnimation{Name: "hold", Times: []float32{0, .5, 1}, Channels: []scenecore2.GLBNodeChannel{
 		{Node: pelvis, Path: "translation", Interpolation: "STEP", Values: []float32{0, .92, 0, .3, .92, 0, 0, .92, 0}},
 		{Node: head, Path: "translation", Interpolation: "LINEAR", Times: []float32{0, .375, 1}, Values: []float32{0, .34, 0, .12, .34, 0, 0, .34, 0}},
 		{Node: pelvis, Path: "scale", Interpolation: "CUBICSPLINE", Times: []float32{0, 1}, Values: []float32{0, 0, 0, 1, 1, 1, 2, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0}},
 	}}
-	data, _, err = scene.AppendGLBAnimations(data, []scene.GLBNodeAnimation{hold})
+	data, _, err = scenecore6.AppendGLBAnimations(data, []scenecore4.GLBNodeAnimation{hold})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,8 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 type curvePlayback struct {
@@ -15,7 +16,7 @@ type curvePlayback struct {
 }
 
 // RestoreCurves runs after spring and expression baking, which both require the regular sample grid. Keep their computed channels authoritative.
-func (r curvePlayback) RestoreCurves(out *scene.GLBNodeAnimation, doc *gltf.Document, springs, expressions bool) {
+func (r curvePlayback) RestoreCurves(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, springs, expressions bool) {
 	if r.source == "" || len(out.Times) == 0 {
 		return
 	}
@@ -35,7 +36,7 @@ func (r curvePlayback) RestoreCurves(out *scene.GLBNodeAnimation, doc *gltf.Docu
 			if len(ch.Times) == 0 || ch.Stride <= 0 || (ch.Path == gltf.PathWeights && expressions) || (ch.Path != gltf.PathWeights && springs) {
 				continue
 			}
-			c := scene.GLBNodeChannel{Node: ch.TargetNode, Path: string(ch.Path), Interpolation: string(ch.Interpolation)}
+			c := scenecore2.GLBNodeChannel{Node: ch.TargetNode, Path: string(ch.Path), Interpolation: string(ch.Interpolation)}
 			switch ch.Interpolation {
 			case gltf.InterpolationStep:
 				if !copySteps(&c, ch, r.start, end, a.Duration, r.loop) {
@@ -61,7 +62,7 @@ func (r curvePlayback) RestoreCurves(out *scene.GLBNodeAnimation, doc *gltf.Docu
 			if !retimeKeys(c.Times, r.start, r.speed, duration) {
 				continue
 			}
-			idx := slices.IndexFunc(out.Channels, func(x scene.GLBNodeChannel) bool { return x.Node == c.Node && x.Path == c.Path })
+			idx := slices.IndexFunc(out.Channels, func(x scenecore2.GLBNodeChannel) bool { return x.Node == c.Node && x.Path == c.Path })
 			if idx < 0 {
 				out.Channels = append(out.Channels, c)
 			} else {
@@ -73,7 +74,7 @@ func (r curvePlayback) RestoreCurves(out *scene.GLBNodeAnimation, doc *gltf.Docu
 }
 
 // Include a final key even for a trimmed hold so the animation retains its requested duration. At a loop boundary the first key wins.
-func copySteps(dst *scene.GLBNodeChannel, ch gltf.AnimationChannel, start, end, duration float32, loop bool) bool {
+func copySteps(dst *scenecore2.GLBNodeChannel, ch gltf.AnimationChannel, start, end, duration float32, loop bool) bool {
 	if len(ch.Values) != len(ch.Times)*ch.Stride {
 		return false
 	}
@@ -143,7 +144,7 @@ func clippedTimes(times []float32, start, end float32) []float32 {
 }
 
 // Keep sharp changes of direction between bake frames. Only the two cut points need interpolation.
-func copyLinear(dst *scene.GLBNodeChannel, ch gltf.AnimationChannel, start, end float32) bool {
+func copyLinear(dst *scenecore2.GLBNodeChannel, ch gltf.AnimationChannel, start, end float32) bool {
 	if len(ch.Values) != len(ch.Times)*ch.Stride {
 		return false
 	}
@@ -173,7 +174,7 @@ func copyLinear(dst *scene.GLBNodeChannel, ch gltf.AnimationChannel, start, end 
 	return true
 }
 
-func copyCubic(dst *scene.GLBNodeChannel, ch gltf.AnimationChannel, start, end, speed float32) bool {
+func copyCubic(dst *scenecore2.GLBNodeChannel, ch gltf.AnimationChannel, start, end, speed float32) bool {
 	w := ch.Stride
 	if len(ch.Times) < 2 || len(ch.Values) != 3*w*len(ch.Times) {
 		return false

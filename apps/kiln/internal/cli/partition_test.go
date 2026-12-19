@@ -12,8 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 func writeTestPartitionLevelGLB(t *testing.T, path string) {
@@ -71,7 +72,7 @@ func writeTestPartitionLevelGLB(t *testing.T, path string) {
 			}},
 		})
 	}
-	glb, _, err := scene.ExportGLB(b, nil)
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB test level: %v", err)
 	}
@@ -108,7 +109,7 @@ func TestPartitionCLIGLB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read chunks.json: %v", err)
 	}
-	var manifest scene.PartitionManifest
+	var manifest sceneperf.PartitionManifest
 	if err := json.Unmarshal(rawManifest, &manifest); err != nil {
 		t.Fatalf("decode chunks.json: %v", err)
 	}
@@ -139,7 +140,7 @@ func TestPartitionCLISceneYAML3D(t *testing.T) {
 	writeTestPartitionLevelGLB(t, tilePath)
 
 	scenePath := filepath.Join(dir, "world.scene.yaml")
-	if err := os.WriteFile(scenePath, scene.WrapModelYAML("world", "level_root", "tile.glb"), 0o644); err != nil {
+	if err := os.WriteFile(scenePath, scenecore8.WrapModelYAML("world", "level_root", "tile.glb"), 0o644); err != nil {
 		t.Fatalf("write scene.yaml: %v", err)
 	}
 

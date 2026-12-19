@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 )
 
 // moodCommand applies calibrated game-environment atmosphere, lighting and look presets to a scene file.
@@ -25,14 +25,14 @@ var moodCommand = &command{
 
 type moodListResult struct {
 	result
-	Presets []scene.MoodPreset `json:"presets"`
+	Presets []scenelighting.MoodPreset `json:"presets"`
 }
 
 type moodApplyResult struct {
 	result
-	Input  string                `json:"input"`
-	Output string                `json:"output"`
-	Report scene.MoodApplyReport `json:"report"`
+	Input  string                        `json:"input"`
+	Output string                        `json:"output"`
+	Report scenelighting.MoodApplyReport `json:"report"`
 }
 
 func defineMood(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,7 +44,7 @@ func defineMood(a *app, fs *flag.FlagSet) func(args []string) error {
 		list      bool
 		asJSON    bool
 	)
-	presetNames := strings.Join(scene.MoodPresetNames(), ", ")
+	presetNames := strings.Join(scenelighting.MoodPresetNames(), ", ")
 	fs.StringVar(&preset, "preset", "", "atmosphere `preset`: "+presetNames)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default out/<name>-<preset>.scene.yaml; '-' writes YAML to stdout; may be the input path for atomic in-place rewrite)")
 	fs.Float64Var(&intensity, "intensity", 1.0, "light and ambient intensity `multiplier` (>= 0)")
@@ -57,7 +57,7 @@ func defineMood(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(args) > 0 {
 				return usagef("mood -list takes no positional arguments, got %d", len(args))
 			}
-			presets := scene.MoodPresets()
+			presets := scenelighting.MoodPresets()
 			doc := moodListResult{
 				result:  result{Version: jsonVersion, Command: "mood"},
 				Presets: presets,
@@ -79,7 +79,7 @@ func defineMood(a *app, fs *flag.FlagSet) func(args []string) error {
 		if preset == "" {
 			return usagef("-preset is required (one of: %s)", presetNames)
 		}
-		resolvedPreset, err := scene.LookupMoodPreset(preset)
+		resolvedPreset, err := scenelighting.LookupMoodPreset(preset)
 		if err != nil {
 			return usagef("-%v", err)
 		}
@@ -108,7 +108,7 @@ func defineMood(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("parse scene %s: %w", scenePath, err)
 		}
 
-		report, err := scene.ApplyMood(doc, resolvedPreset.Name, scene.MoodOptions{
+		report, err := scenelighting.ApplyMood(doc, resolvedPreset.Name, scenelighting.MoodOptions{
 			Intensity: intensity,
 			Fog:       fog,
 		})

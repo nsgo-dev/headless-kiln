@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestPerfCLISceneAndJSONReport(t *testing.T) {
@@ -34,19 +33,19 @@ func TestPerfCLISceneAndJSONReport(t *testing.T) {
 	}
 
 	var doc struct {
-		Version   int                       `json:"version"`
-		Command   string                    `json:"command"`
-		OK        bool                      `json:"ok"`
-		File      string                    `json:"file"`
-		InputKind string                    `json:"inputKind"`
-		Target    scene.PerfTarget          `json:"target"`
-		Geometry  scene.PerfGeometryMetrics `json:"geometry"`
-		Lighting  scene.PerfLightingMetrics `json:"lighting"`
+		Version   int                           `json:"version"`
+		Command   string                        `json:"command"`
+		OK        bool                          `json:"ok"`
+		File      string                        `json:"file"`
+		InputKind string                        `json:"inputKind"`
+		Target    sceneperf.PerfTarget          `json:"target"`
+		Geometry  sceneperf.PerfGeometryMetrics `json:"geometry"`
+		Lighting  sceneperf.PerfLightingMetrics `json:"lighting"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal stdout JSON: %v\n%s", err, out.String())
 	}
-	if !doc.OK || doc.Command != "perf" || doc.InputKind != "scene" || doc.Target != scene.PerfTargetMobile {
+	if !doc.OK || doc.Command != "perf" || doc.InputKind != "scene" || doc.Target != sceneperf.PerfTargetMobile {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
 	}
 	if doc.File != reportPath {
@@ -64,7 +63,7 @@ func TestPerfCLISceneAndJSONReport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read report.json: %v", err)
 	}
-	var saved scene.PerfReport
+	var saved sceneperf.PerfReport
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		t.Fatalf("unmarshal report.json: %v", err)
 	}
@@ -83,14 +82,14 @@ func TestPerfCLIStrictBudgetGate(t *testing.T) {
 		t.Fatalf("expected ExitOK without -strict, got %d (stderr: %s)", code, errBuf.String())
 	}
 	var nonStrict struct {
-		OK     bool             `json:"ok"`
-		Status scene.PerfStatus `json:"status"`
-		Passed bool             `json:"passed"`
+		OK     bool                 `json:"ok"`
+		Status sceneperf.PerfStatus `json:"status"`
+		Passed bool                 `json:"passed"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &nonStrict); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if !nonStrict.OK || nonStrict.Status != scene.PerfStatusFail || nonStrict.Passed {
+	if !nonStrict.OK || nonStrict.Status != sceneperf.PerfStatusFail || nonStrict.Passed {
 		t.Fatalf("unexpected non-strict result: %+v", nonStrict)
 	}
 
@@ -102,14 +101,14 @@ func TestPerfCLIStrictBudgetGate(t *testing.T) {
 		t.Fatalf("expected ExitFailed with -strict on budget violation, got %d", code)
 	}
 	var strictDoc struct {
-		OK     bool             `json:"ok"`
-		Error  string           `json:"error"`
-		Status scene.PerfStatus `json:"status"`
+		OK     bool                 `json:"ok"`
+		Error  string               `json:"error"`
+		Status sceneperf.PerfStatus `json:"status"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &strictDoc); err != nil {
 		t.Fatalf("unmarshal strict JSON: %v\n%s", err, out.String())
 	}
-	if strictDoc.OK || strictDoc.Status != scene.PerfStatusFail || !strings.Contains(strictDoc.Error, "performance budget exceeded") {
+	if strictDoc.OK || strictDoc.Status != sceneperf.PerfStatusFail || !strings.Contains(strictDoc.Error, "performance budget exceeded") {
 		t.Fatalf("unexpected strict JSON doc: %+v", strictDoc)
 	}
 }

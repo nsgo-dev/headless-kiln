@@ -16,7 +16,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // reachAngle is how far, in degrees about +Y, the reach clip swings the left upper arm in from the T-pose at frame k of 31: still for ten frames, in over five, held for five, out over five and still again.
@@ -59,20 +61,20 @@ func reachRig(t *testing.T) string {
 		parent = rig.RestTransform(j).Rot.Mul(parent)
 	}
 	rest := rig.RestTransform(ua).Rot
-	clip := func(name string, angle func(k int) float64, axis math3d.Vec3) scene.GLBNodeAnimation {
-		an := scene.GLBNodeAnimation{Name: name}
-		ch := scene.GLBNodeChannel{Node: ua, Path: "rotation"}
+	clip := func(name string, angle func(k int) float64, axis math3d.Vec3) scenecore4.GLBNodeAnimation {
+		an := scenecore4.GLBNodeAnimation{Name: name}
+		ch := scenecore2.GLBNodeChannel{Node: ua, Path: "rotation"}
 		for k := range 31 {
 			an.Times = append(an.Times, float32(k)/30)
 			d := math3d.QuatFromAxisAngle(axis, float32(angle(k)*math.Pi/180))
 			q := parent.Inverse().Mul(d).Mul(parent).Mul(rest).Norm()
 			ch.Values = append(ch.Values, q.X, q.Y, q.Z, q.W)
 		}
-		an.Channels = []scene.GLBNodeChannel{ch}
+		an.Channels = []scenecore2.GLBNodeChannel{ch}
 		return an
 	}
 	lift := func(k int) float64 { return 20 * math.Sin(float64(k)*math.Pi/30) }
-	out, _, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{clip("reach", reachAngle, math3d.Vec3{Y: 1}), clip("lift", lift, math3d.Vec3{Z: 1})})
+	out, _, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{clip("reach", reachAngle, math3d.Vec3{Y: 1}), clip("lift", lift, math3d.Vec3{Z: 1})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +325,7 @@ func TestClipDepenetrateLegs(t *testing.T) {
 		t.Fatal(err)
 	}
 	// key turns bone by deg(k) degrees about the model axis at frame k.
-	key := func(bone string, axis math3d.Vec3, deg func(k int) float64) scene.GLBNodeChannel {
+	key := func(bone string, axis math3d.Vec3, deg func(k int) float64) scenecore2.GLBNodeChannel {
 		j, ok := rig.BoneIndex(bone)
 		if !ok {
 			t.Fatalf("no %s", bone)
@@ -333,7 +335,7 @@ func TestClipDepenetrateLegs(t *testing.T) {
 			parent = rig.RestTransform(p).Rot.Mul(parent)
 		}
 		rest := rig.RestTransform(j).Rot
-		ch := scene.GLBNodeChannel{Node: j, Path: "rotation"}
+		ch := scenecore2.GLBNodeChannel{Node: j, Path: "rotation"}
 		for k := range 31 {
 			d := math3d.QuatFromAxisAngle(axis, float32(deg(k)*math.Pi/180))
 			q := parent.Inverse().Mul(d).Mul(parent).Mul(rest).Norm()
@@ -344,11 +346,11 @@ func TestClipDepenetrateLegs(t *testing.T) {
 	swell := func(peak float64) func(int) float64 {
 		return func(k int) float64 { return peak * math.Sin(float64(k)*math.Pi/30) }
 	}
-	an := scene.GLBNodeAnimation{Name: "cross", Channels: []scene.GLBNodeChannel{key("LeftUpperLeg", math3d.Vec3{Z: 1}, swell(-28)), key("LeftLowerLeg", math3d.Vec3{X: 1}, swell(50))}}
+	an := scenecore4.GLBNodeAnimation{Name: "cross", Channels: []scenecore2.GLBNodeChannel{key("LeftUpperLeg", math3d.Vec3{Z: 1}, swell(-28)), key("LeftLowerLeg", math3d.Vec3{X: 1}, swell(50))}}
 	for k := range 31 {
 		an.Times = append(an.Times, float32(k)/30)
 	}
-	data, _, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+	data, _, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
 	if err != nil {
 		t.Fatal(err)
 	}

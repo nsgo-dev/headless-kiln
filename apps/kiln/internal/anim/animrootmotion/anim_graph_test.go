@@ -9,7 +9,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 type testAnimClipSpec struct {
@@ -17,7 +21,7 @@ type testAnimClipSpec struct {
 	duration   float32
 	rootSpeedZ float64 // horizontal Z travel speed in m/s
 	endRotRad  float64 // spine end-key rotation mismatch in radians (0 => seamless loop)
-	events     []scene.GLBClipEvent
+	events     []scenecore2.GLBClipEvent
 }
 
 // makeAnimGraphTestDoc builds a minimal humanoid-like rigged glTF document with the given clips
@@ -99,10 +103,10 @@ func TestBuildAnimGraphFullAndTemplates(t *testing.T) {
 	// to verify automatic speed-based sorting in the 1D blendspace.
 	sources := []AnimGraphClipSource{
 		{Path: "run.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "run", duration: 0.8, rootSpeedZ: 3.8}}, false, false)},
-		{Path: "walk.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "walk", duration: 1.0, rootSpeedZ: 1.5, events: []scene.GLBClipEvent{{Time: 0.25, Name: "footstep", Payload: "left"}}}}, false, false)},
+		{Path: "walk.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "walk", duration: 1.0, rootSpeedZ: 1.5, events: []scenecore2.GLBClipEvent{{Time: 0.25, Name: "footstep", Payload: "left"}}}}, false, false)},
 		{Path: "idle.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "idle", duration: 2.0, rootSpeedZ: 0}}, false, false)},
 		{Path: "jump.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "jump", duration: 0.9, endRotRad: 0.4}}, false, false)},
-		{Path: "attack.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "attack", duration: 0.7, endRotRad: 0.5, events: []scene.GLBClipEvent{{Time: 0.3, Name: "hit_start"}}}}, false, false)},
+		{Path: "attack.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "attack", duration: 0.7, endRotRad: 0.5, events: []scenecore2.GLBClipEvent{{Time: 0.3, Name: "hit_start"}}}}, false, false)},
 		{Path: "dodge.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "dodge", duration: 0.6, endRotRad: 0.3}}, false, false)},
 		{Path: "block.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "block", duration: 1.0}}, false, false)},
 		{Path: "hit.glb", Document: makeAnimGraphTestDoc(t, []testAnimClipSpec{{name: "hit", duration: 0.4, endRotRad: 0.3}}, false, false)},

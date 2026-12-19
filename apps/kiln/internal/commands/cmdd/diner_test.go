@@ -10,13 +10,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
 )
 
 func TestDinerCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.DinerStyles()
-	for i, preset := range scene.DinerTypes() {
+	styles := scenedistillery.DinerStyles()
+	for i, preset := range scenedistillery.DinerTypes() {
 		style := styles[i%len(styles)]
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")

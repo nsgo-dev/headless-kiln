@@ -20,7 +20,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // Names of the files kiln frames writes next to the frames.
@@ -95,7 +98,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		scenePath := args[0]
-		if scene.IsScene2DFile(scenePath) {
+		if scenefbx.IsScene2DFile(scenePath) {
 			return frames2D(a, fs, c, o, f, sel, scenePath)
 		}
 		if f.out == "" {
@@ -121,7 +124,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := checkDOFFocus(in.sc.Built, o.dof); err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -136,18 +139,18 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.lightingActive())...)
 		}
 		if o.renderer == rendererPathtrace {
-			doc.Diagnostics = append(doc.Diagnostics, scene.PathtraceDiagnostics(in.sc, in.clip != nil)...)
+			doc.Diagnostics = append(doc.Diagnostics, scenetemple.PathtraceDiagnostics(in.sc, in.clip != nil)...)
 		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
 			return err
 		}
 		if o.renderer != rendererPathtrace && !o.fast && o.probes == "auto" {
-			var pOpts scene.ProbeBakeOptions
+			var pOpts scenelighting.ProbeBakeOptions
 			if a.probeBakeOpts != nil {
 				pOpts = *a.probeBakeOpts
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+			doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(in.sc, pOpts)...)
 			diag.Sort(doc.Diagnostics)
 		}
 		clip := in.clip

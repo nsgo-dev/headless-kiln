@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mwfrTestCubeBuilt() *scenemodel.Built {
@@ -239,7 +239,7 @@ func TestMeshWireframeGLBDeterminismAndInvalidOptions(t *testing.T) {
 	out1 := filepath.Join(dir, "wire1.glb")
 	out2 := filepath.Join(dir, "wire2.glb")
 
-	glb, _, err := scene.ExportGLB(mwfrTestCubeBuilt(), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mwfrTestCubeBuilt(), nil)
 	if err != nil {
 		t.Fatalf("export test cube glb: %v", err)
 	}

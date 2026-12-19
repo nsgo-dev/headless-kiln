@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
 )
 
 func TestLootCLIDeterminismJSONAndScene(t *testing.T) {
@@ -88,10 +88,10 @@ func TestLootCLIDeterminismJSONAndScene(t *testing.T) {
 
 func TestLootCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	states := scene.LootStates()
-	tiers := scene.LootTiers()
+	states := scenebiome.LootStates()
+	tiers := scenebiome.LootTiers()
 
-	for i, lt := range scene.LootTypes() {
+	for i, lt := range scenebiome.LootTypes() {
 		st := states[i%len(states)]
 		tier := tiers[i%len(tiers)]
 		outPath := filepath.Join(dir, lt+".glb")

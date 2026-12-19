@@ -9,7 +9,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // DestructSidecarVersion is the schema version of the engine sidecars a destructible kit exports.
@@ -66,7 +72,7 @@ func writeDestructExports(looks destructLooks, ps []destructPiece, chunks []Dest
 		if wroteGLB {
 			return nil
 		}
-		data, err := scene.EncodeGLBFull(rest.Built, nil)
+		data, err := sceneexportglb.EncodeGLBFull(rest.Built, nil)
 		if err != nil {
 			return fmt.Errorf("destruct: encode %s.glb: %w", name, err)
 		}
@@ -80,7 +86,7 @@ func writeDestructExports(looks destructLooks, ps []destructPiece, chunks []Dest
 		}
 		switch engine {
 		case "unreal":
-			fbx, _, _, err := scene.EncodeFBX(rest.Built, nil, scene.SolidOptions{})
+			fbx, _, _, err := sceneexportcamera.EncodeFBX(rest.Built, nil, sceneexportsolid.SolidOptions{})
 			if err != nil {
 				return nil, fmt.Errorf("destruct: encode %s.fbx: %w", name, err)
 			}

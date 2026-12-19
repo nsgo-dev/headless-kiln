@@ -24,7 +24,21 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenefloristry"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // contactTol is the surface distance at or under which two parts touch, as kiln cad classifies them.
@@ -145,7 +159,7 @@ type spatialPart struct {
 	mesh *cadcore.SpatialMesh
 }
 
-func toPolyMesh(m scene.WorldMesh) *cadcore.PolyMesh {
+func toPolyMesh(m sceneworldmesh.WorldMesh) *cadcore.PolyMesh {
 	p := cadcore.NewPolyMesh()
 	p.Verts = make([]cadcore.Vec3, len(m.Verts))
 	for i, v := range m.Verts {
@@ -159,8 +173,8 @@ func toPolyMesh(m scene.WorldMesh) *cadcore.PolyMesh {
 }
 
 // spatialParts prepares every visible object that draws triangles, in the order the scene draws them.
-func spatialParts(sc *scene.Scene) []spatialPart {
-	meshes := scene.WorldMeshes(sc)
+func spatialParts(sc *sceneclothedit1.Scene) []spatialPart {
+	meshes := sceneclothedit3.WorldMeshes(sc)
 	out := make([]spatialPart, len(meshes))
 	for i, m := range meshes {
 		p := toPolyMesh(m)
@@ -187,19 +201,19 @@ func sig6(v float64) float64 {
 	return r
 }
 
-func v6(v cadcore.Vec3) scene.Vec { return scene.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }
+func v6(v cadcore.Vec3) scenecore2.Vec { return scenecore2.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }
 
 // measureObjects measures the exact closest distance between the surfaces of object a and object b, each with every object under it; an object that draws nothing measures from its pivot.
-func measureObjects(sc *scene.Scene, a, b string) (*scene.MeasureResult, error) {
-	ma, pa, err := scene.SubtreeMesh(sc, a)
+func measureObjects(sc *sceneclothedit1.Scene, a, b string) (*scenecore5.MeasureResult, error) {
+	ma, pa, err := sceneclothedit3.SubtreeMesh(sc, a)
 	if err != nil {
 		return nil, err
 	}
-	mb, pb, err := scene.SubtreeMesh(sc, b)
+	mb, pb, err := sceneclothedit3.SubtreeMesh(sc, b)
 	if err != nil {
 		return nil, err
 	}
-	centre := func(m scene.WorldMesh, pivot scene.Vec) cadcore.Vec3 {
+	centre := func(m sceneworldmesh.WorldMesh, pivot scenecore2.Vec) cadcore.Vec3 {
 		if len(m.Tris) == 0 {
 			return cadcore.Vec3{X: pivot[0], Y: pivot[1], Z: pivot[2]}
 		}
@@ -224,11 +238,11 @@ func measureObjects(sc *scene.Scene, a, b string) (*scene.MeasureResult, error) 
 	if q.State != cadcore.ContactIntersecting {
 		q.Clearance = q.PointB.Sub(q.PointA).Len()
 	}
-	return &scene.MeasureResult{
+	return &scenecore5.MeasureResult{
 		A:            a,
 		B:            b,
 		Distance:     r6(q.Clearance),
-		Touching:     q.Clearance <= 2*scene.IslandGap,
+		Touching:     q.Clearance <= 2*scenescatter.IslandGap,
 		Intersecting: q.State == cadcore.ContactIntersecting,
 		Penetration:  r6(q.Penetration),
 		PointA:       v6(q.PointA),
@@ -255,8 +269,8 @@ type contactPair struct {
 	PartB       string               `json:"partB"`
 	State       cadcore.ContactState `json:"state"`
 	Clearance   float64              `json:"clearance"`
-	PointA      scene.Vec            `json:"pointA"`
-	PointB      scene.Vec            `json:"pointB"`
+	PointA      scenecore2.Vec       `json:"pointA"`
+	PointB      scenecore2.Vec       `json:"pointB"`
 	Penetration float64              `json:"penetration,omitempty"`
 	// query keeps the unrounded measurement for the check diagnostics.
 	query cadcore.PairQuery
@@ -288,23 +302,23 @@ func contactsOf(parts []spatialPart, nearGap float64) *contactsInfo {
 
 // sectionInfo is the cut of the model by one axis-aligned plane: its closed loops, their summed area (holes subtract) and perimeter, and the bounds of every loop.
 type sectionInfo struct {
-	Axis      string        `json:"axis"`
-	Coord     float64       `json:"coord"`
-	LoopCount int           `json:"loopCount"`
-	Area      float64       `json:"area"`
-	Perimeter float64       `json:"perimeter"`
-	Bounds    *scene.Box    `json:"bounds,omitempty"`
-	Loops     []sectionLoop `json:"loops"`
-	SVG       string        `json:"svg,omitempty"`
+	Axis      string          `json:"axis"`
+	Coord     float64         `json:"coord"`
+	LoopCount int             `json:"loopCount"`
+	Area      float64         `json:"area"`
+	Perimeter float64         `json:"perimeter"`
+	Bounds    *scenecore4.Box `json:"bounds,omitempty"`
+	Loops     []sectionLoop   `json:"loops"`
+	SVG       string          `json:"svg,omitempty"`
 }
 
 // sectionLoop is one closed loop of a section: the object it cuts, its signed area (negative for a hole), perimeter, world bounds and point count.
 type sectionLoop struct {
-	Object    string    `json:"object"`
-	Area      float64   `json:"area"`
-	Perimeter float64   `json:"perimeter"`
-	Bounds    scene.Box `json:"bounds"`
-	Points    int       `json:"points"`
+	Object    string         `json:"object"`
+	Area      float64        `json:"area"`
+	Perimeter float64        `json:"perimeter"`
+	Bounds    scenecore4.Box `json:"bounds"`
+	Points    int            `json:"points"`
 	world     []cadcore.Vec3
 }
 
@@ -340,13 +354,13 @@ func sectionOf(parts []spatialPart, plane sectionPlane) (*sectionInfo, error) {
 			perim += l.Perimeter
 			out.Loops = append(out.Loops, sectionLoop{
 				Object: p.id, Area: sig6(l.Area), Perimeter: r6(l.Perimeter),
-				Bounds: scene.Box{Min: v6(box.Min), Max: v6(box.Max)}, Points: len(l.Points), world: world,
+				Bounds: scenecore4.Box{Min: v6(box.Min), Max: v6(box.Max)}, Points: len(l.Points), world: world,
 			})
 		}
 	}
 	out.LoopCount, out.Area, out.Perimeter = len(out.Loops), sig6(area), r6(perim)
 	if !all.IsEmpty() {
-		out.Bounds = &scene.Box{Min: v6(all.Min), Max: v6(all.Max)}
+		out.Bounds = &scenecore4.Box{Min: v6(all.Min), Max: v6(all.Max)}
 	}
 	return out, nil
 }
@@ -420,12 +434,12 @@ func svgEscape(s string) string {
 
 // wallInfo is one object's wall thickness: the thinnest sample and where it starts, the 5th percentile, the median, how many rays found the far side of a wall and, with -min-wall, how many of them were thinner.
 type wallInfo struct {
-	Min     float64   `json:"min"`
-	P05     float64   `json:"p05"`
-	Median  float64   `json:"median"`
-	Samples int       `json:"samples"`
-	Thin    int       `json:"thin,omitempty"`
-	MinAt   scene.Vec `json:"minAt"`
+	Min     float64        `json:"min"`
+	P05     float64        `json:"p05"`
+	Median  float64        `json:"median"`
+	Samples int            `json:"samples"`
+	Thin    int            `json:"thin,omitempty"`
+	MinAt   scenecore2.Vec `json:"minAt"`
 	report  cadcore.WallThicknessReport
 }
 
@@ -441,7 +455,7 @@ func thicknessOf(parts []spatialPart, minWall float64) map[string]wallInfo {
 // spatialLocator places a finding about object, near world point at, in its file: the line of the scene object, CAD part, assembly part or nearest sculpt primitive.
 type spatialLocator func(object string, at cadcore.Vec3) (field string, line, col int)
 
-func sceneLocator(sc *scene.Scene) spatialLocator {
+func sceneLocator(sc *sceneclothedit1.Scene) spatialLocator {
 	return func(object string, _ cadcore.Vec3) (string, int, int) { return sc.Locate(object, "") }
 }
 
@@ -507,7 +521,7 @@ func unitsName(units string) string {
 }
 
 // runSpatialInspect adds the -measure, -contacts, -section and -thickness results to doc.
-func runSpatialInspect(doc *inspectResult, sc *scene.Scene, f spatialFlags, plane sectionPlane, measureA, measureB string) error {
+func runSpatialInspect(doc *inspectResult, sc *sceneclothedit1.Scene, f spatialFlags, plane sectionPlane, measureA, measureB string) error {
 	if measureA != "" {
 		mr, err := measureObjects(sc, measureA, measureB)
 		if err != nil {
@@ -577,7 +591,7 @@ func isModelFile(path string) bool {
 }
 
 // loadModelFile builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a scene of its geometry, and the locator that places findings in it. The scene is nil when a diagnostic is an error.
-func loadModelFile(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic, spatialLocator, error) {
+func loadModelFile(path string, vars modelVars) (*sceneclothedit1.Scene, []diag.Diagnostic, spatialLocator, error) {
 	m, ds, err := loadModelBuild(path, vars)
 	if m == nil {
 		return nil, ds, nil, err
@@ -587,7 +601,7 @@ func loadModelFile(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic
 
 // builtModel is a model file built into a scene of its geometry.
 type builtModel struct {
-	sc  *scene.Scene
+	sc  *sceneclothedit1.Scene
 	loc spatialLocator
 	// buildFindings returns ds with what the model's own build command reports beyond loading it, so kiln check agrees with kiln cad and kiln sculpt. It may change the scene, so it runs last; nil adds nothing.
 	buildFindings func(ds []diag.Diagnostic) ([]diag.Diagnostic, error)
@@ -627,7 +641,7 @@ func loadModelBuild(path string, vars modelVars) (*builtModel, []diag.Diagnostic
 				if len(near) == 0 {
 					return "", 0, 0
 				}
-				line, col := scene.SculptFieldLine(cs.raw, near[0].Path)
+				line, col := scenesculpt.SculptFieldLine(cs.raw, near[0].Path)
 				return near[0].Path, line, col
 			},
 			buildFindings: func(ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
@@ -662,7 +676,7 @@ func loadModelBuild(path string, vars modelVars) (*builtModel, []diag.Diagnostic
 }
 
 // compileCADFile parses and compiles a *.cad.yaml file into a scene with one object per part. The scene is nil when a diagnostic is an error.
-func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
+func compileCADFile(path string, ov cadOverrides) (*sceneclothedit1.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, nil, err
@@ -685,49 +699,49 @@ func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cadcompile.Com
 	return buildCADScene(asm), asm, ds, nil
 }
 
-func cadBuildFindings(path string, sc *scene.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
+func cadBuildFindings(path string, sc *sceneclothedit1.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
 	return authorglb.CADBuildFindings(path, sc, asm)
 }
 
 // compiledSculpt is a *.sculpt.yaml file built as kiln check and inspect measure it: its surface, unpainted, with what kiln sculpt's findings read.
 type compiledSculpt struct {
-	sc         *scene.Scene
-	field      *scene.SculptField
+	sc         *sceneclothedit1.Scene
+	field      *sceneclothedit2.SculptField
 	raw        []byte
-	shells     []scene.SculptShellInfo
-	extraction scene.SculptExtraction
+	shells     []scenesculpt.SculptShellInfo
+	extraction scenesculpt.SculptExtraction
 }
 
 // compileSculptFile parses and compiles a *.sculpt.yaml file with vars and extracts its surface, unpainted, into a scene. The result is nil when a diagnostic is an error.
-func compileSculptFile(path string, vars scene.Vars) (*compiledSculpt, []diag.Diagnostic, error) {
+func compileSculptFile(path string, vars scenecore3.Vars) (*compiledSculpt, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	sdoc, ds := scene.ParseSculptVars(path, raw, vars)
+	sdoc, ds := sceneparams.ParseSculptVars(path, raw, vars)
 	if diag.HasErrors(ds) {
 		return nil, ds, nil
 	}
 	if sdoc.Name == "" {
 		sdoc.Name = sanitizeFilePart(sculptStem(path))
 	}
-	field, err := scene.CompileSculpt(sdoc, 0)
+	field, err := sceneclothedit2.CompileSculpt(sdoc, 0)
 	if err != nil {
-		return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
 	}
 	cs := &compiledSculpt{field: field, raw: raw}
 	if field.HasShells() {
-		var surf scene.SculptSurfaces
-		if cs.sc, surf, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{}); err != nil {
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		var surf scenesculpt.SculptSurfaces
+		if cs.sc, surf, err = scenefloristry.BuildSculptShellScene(sdoc.Name, field, scenesculpt.SculptSurfaceOptions{}); err != nil {
+			return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
 		}
 		cs.shells, cs.extraction = surf.Shells, surf.Extraction
 	} else {
 		mesh, _, ext, err := field.PolygonizeStats()
 		if err != nil {
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+			return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
 		}
-		cs.sc, cs.extraction = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}}), ext
+		cs.sc, cs.extraction = sceneclothedit2.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}}), ext
 	}
 	return cs, ds, nil
 }
@@ -760,7 +774,7 @@ var modelFlags = map[string]bool{
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
-func modelFindings(file string, sc *scene.Scene, loc spatialLocator, sf spatialFlags, ps *printSetup) ([]diag.Diagnostic, *printInfo, error) {
+func modelFindings(file string, sc *sceneclothedit1.Scene, loc spatialLocator, sf spatialFlags, ps *printSetup) ([]diag.Diagnostic, *printInfo, error) {
 	if ps == nil {
 		if !sf.any() {
 			return nil, nil, nil
@@ -789,7 +803,7 @@ func rejectSceneFlags(fs *flag.FlagSet, path string) error {
 }
 
 // budgetScene is the scene a model's game-asset budget is measured on. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles, the bones its skin and the textures its baked maps; an imported model is measured as loaded, in sc. The scene is nil, with the build's diagnostics, when that build fails.
-func budgetScene(path string, sc *scene.Scene, vars modelVars) (*scene.Scene, []diag.Diagnostic, buildCacheUse, error) {
+func budgetScene(path string, sc *sceneclothedit1.Scene, vars modelVars) (*sceneclothedit1.Scene, []diag.Diagnostic, buildCacheUse, error) {
 	if name, _ := modelBuilder(path); name != "" {
 		return loadModelGLB(path, vars)
 	}
@@ -816,12 +830,12 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	doc := inspectResult{
 		result: result{Version: jsonVersion, Command: "inspect", Diagnostics: ds},
 		Scene:  inspectScene{File: path, GOARCH: runtime.GOARCH},
-		Lights: []scene.LightInfo{}, Islands: []scene.Island{},
+		Lights: []scenescatter.LightInfo{}, Islands: []scenescatter.Island{},
 	}
 	if sc == nil {
 		return a.finishReport(c.json, &doc, &doc.result, nil)
 	}
-	restoreVis, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
+	restoreVis, err := scenecore6.ApplyVisibility(sc.Built, isoIDs, hideIDs)
 	if err != nil {
 		return usagef("%v", err)
 	}
@@ -832,14 +846,14 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	if doc.Variants, err = modelVariants(path); err != nil {
 		return err
 	}
-	if b, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
-		doc.Scene.WorldBounds = &scene.Box{Min: scene.Vec{round4(b.Min.X), round4(b.Min.Y), round4(b.Min.Z)}, Max: scene.Vec{round4(b.Max.X), round4(b.Max.Y), round4(b.Max.Z)}}
+	if b, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
+		doc.Scene.WorldBounds = &scenecore4.Box{Min: scenecore2.Vec{round4(b.Min.X), round4(b.Min.Y), round4(b.Min.Z)}, Max: scenecore2.Vec{round4(b.Max.X), round4(b.Max.Y), round4(b.Max.Z)}}
 	}
 	if err := runSpatialInspect(&doc, sc, sf, plane, measureA, measureB); err != nil {
 		return err
 	}
 	if topology {
-		doc.Topology = scene.AnalyzeTopology(sc)
+		doc.Topology = sceneclothedit2.AnalyzeTopology(sc)
 	}
 	if ps != nil {
 		run, err := runPrint(sc, ps)
@@ -872,7 +886,7 @@ func modelVariants(path string) ([]authorbuild.MaterialVariantInfo, error) {
 }
 
 // inspectModelAsset sets doc's asset to what check -budget measures on the model, with -isolate and -hide applied. A failed build leaves it unset and adds the build's errors.
-func inspectModelAsset(doc *inspectResult, path string, sc *scene.Scene, vars modelVars, isoIDs, hideIDs []string) error {
+func inspectModelAsset(doc *inspectResult, path string, sc *sceneclothedit1.Scene, vars modelVars, isoIDs, hideIDs []string) error {
 	asc, bds, use, err := budgetScene(path, sc, vars)
 	doc.BuildCache = use
 	if err != nil {
@@ -887,18 +901,18 @@ func inspectModelAsset(doc *inspectResult, path string, sc *scene.Scene, vars mo
 		return nil
 	}
 	if asc != sc {
-		restore, err := scene.ApplyVisibility(asc.Built, isoIDs, hideIDs)
+		restore, err := scenecore6.ApplyVisibility(asc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
 		defer restore()
 	}
-	doc.Scene.Asset = scene.MeasureAsset(asc)
+	doc.Scene.Asset = sceneprop.MeasureAsset(asc)
 	return nil
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
-func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget scene.BudgetOptions, colliderTol float64, lm lightmapGate, pen *penetrationRun) error {
+func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget sceneprop.BudgetOptions, colliderTol float64, lm lightmapGate, pen *penetrationRun) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -946,7 +960,7 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 }
 
 // modelBudgetFindings returns ds with path held to a game-asset budget, measured on the scene budgetScene gives, and how that build used the build cache. When that build fails, its errors that ds lacks are added instead.
-func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, vars modelVars, ds []diag.Diagnostic) ([]diag.Diagnostic, buildCacheUse, error) {
+func modelBudgetFindings(path string, sc *sceneclothedit1.Scene, budget sceneprop.BudgetOptions, vars modelVars, ds []diag.Diagnostic) ([]diag.Diagnostic, buildCacheUse, error) {
 	sc, bds, use, err := budgetScene(path, sc, vars)
 	if err != nil {
 		return ds, use, err
@@ -963,7 +977,7 @@ func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOption
 		}
 		return ds, use, nil
 	}
-	for _, d := range scene.CheckBudget(sc, budget) {
+	for _, d := range sceneprop.CheckBudget(sc, budget) {
 		d.File = path
 		ds = append(ds, d)
 	}

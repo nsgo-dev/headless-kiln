@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var texelCommand = &command{
@@ -132,11 +133,11 @@ func defineTexel(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if modifying {
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+			glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return fmt.Errorf("texel export: %w", err)
 			}

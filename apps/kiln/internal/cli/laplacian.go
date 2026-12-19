@@ -14,7 +14,13 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelaplaciandeform"
 )
 
 var laplacianCommand = &command{
@@ -31,7 +37,7 @@ type laplacianResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	scene.LaplacianDeformReport
+	scenelaplaciandeform.LaplacianDeformReport
 }
 
 type laplacianRegionList []string
@@ -60,7 +66,7 @@ func defineLaplacian(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&translate, "translate", "", "move the handle by `x,y,z` world units")
 	fs.StringVar(&rotate, "rotate", "", "rotate the handle about its centroid by `axis,deg`: x, y or z, or ax,ay,az, then degrees")
 	fs.StringVar(&scaleStr, "scale", "", "scale the handle about its centroid by `s` or sx,sy,sz")
-	fs.IntVar(&repeat, "repeat", scene.DefaultLaplacianRepeat, fmt.Sprintf("rotation-estimation `iterations` after the first solve (0-%d); more keeps detail better under rotation", scene.MaxLaplacianRepeat))
+	fs.IntVar(&repeat, "repeat", scenelaplaciandeform.DefaultLaplacianRepeat, fmt.Sprintf("rotation-estimation `iterations` after the first solve (0-%d); more keeps detail better under rotation", scenelaplaciandeform.MaxLaplacianRepeat))
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-laplacian.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -75,18 +81,18 @@ func defineLaplacian(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(handles) == 0 {
 			return usagef("laplacian needs at least one -handle region")
 		}
-		if repeat < 0 || repeat > scene.MaxLaplacianRepeat {
-			return usagef("-repeat must be between 0 and %d, got %d", scene.MaxLaplacianRepeat, repeat)
+		if repeat < 0 || repeat > scenelaplaciandeform.MaxLaplacianRepeat {
+			return usagef("-repeat must be between 0 and %d, got %d", scenelaplaciandeform.MaxLaplacianRepeat, repeat)
 		}
-		var groups map[string]scene.MaskSpec
+		var groups map[string]scenecore5.MaskSpec
 		if strings.TrimSpace(groupsIn) != "" {
-			spec, err := scene.LoadModifierStackFile(groupsIn)
+			spec, err := sceneclothproxy.LoadModifierStackFile(groupsIn)
 			if err != nil {
 				return fmt.Errorf("-groups %s: %w", groupsIn, err)
 			}
 			groups = spec.VertexGroups
 		}
-		opts := scene.LaplacianDeformOptions{Repeat: repeat}
+		opts := scenelaplaciandeform.LaplacianDeformOptions{Repeat: repeat}
 		for _, r := range anchors {
 			m, err := parseLaplacianRegion(r, groups)
 			if err != nil {
@@ -150,28 +156,28 @@ func defineLaplacian(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.ApplyLaplacianDeform(context.Background(), sc.Built, opts)
+		rep, err := sceneclothproxy.ApplyLaplacianDeform(context.Background(), sc.Built, opts)
 		if err != nil {
 			return err
 		}
 		doc.LaplacianDeformReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
 			var modelAnims []scenemodel.GLBAnimation
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
-			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
@@ -203,43 +209,43 @@ func defineLaplacian(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // parseLaplacianRegion reads box:min..max, sphere:x,y,z,r or a vertex group name from groups.
-func parseLaplacianRegion(s string, groups map[string]scene.MaskSpec) (scene.MaskSpec, error) {
+func parseLaplacianRegion(s string, groups map[string]scenecore5.MaskSpec) (scenecore5.MaskSpec, error) {
 	s = strings.TrimSpace(s)
 	kind, rest, hasKind := strings.Cut(s, ":")
 	switch {
 	case s == "":
-		return scene.MaskSpec{}, fmt.Errorf("empty region")
+		return scenecore5.MaskSpec{}, fmt.Errorf("empty region")
 	case hasKind && kind == "box":
 		lo, hi, ok := strings.Cut(rest, "..")
 		if !ok {
-			return scene.MaskSpec{}, fmt.Errorf("box wants minx,miny,minz..maxx,maxy,maxz, got %q", rest)
+			return scenecore5.MaskSpec{}, fmt.Errorf("box wants minx,miny,minz..maxx,maxy,maxz, got %q", rest)
 		}
 		mn, err := parseVec3CSV(lo)
 		if err != nil {
-			return scene.MaskSpec{}, fmt.Errorf("box min: %v", err)
+			return scenecore5.MaskSpec{}, fmt.Errorf("box min: %v", err)
 		}
 		mx, err := parseVec3CSV(hi)
 		if err != nil {
-			return scene.MaskSpec{}, fmt.Errorf("box max: %v", err)
+			return scenecore5.MaskSpec{}, fmt.Errorf("box max: %v", err)
 		}
-		m := scene.MaskSpec{Type: scene.MaskBox, Min: mn, Max: mx}
-		return m, scene.ValidateMaskSpec(m)
+		m := scenecore5.MaskSpec{Type: sceneclothproxy.MaskBox, Min: mn, Max: mx}
+		return m, sceneclothproxy.ValidateMaskSpec(m)
 	case hasKind && kind == "sphere":
 		vs, err := parseFloatList(rest)
 		if err != nil || len(vs) != 4 {
-			return scene.MaskSpec{}, fmt.Errorf("sphere wants x,y,z,r, got %q", rest)
+			return scenecore5.MaskSpec{}, fmt.Errorf("sphere wants x,y,z,r, got %q", rest)
 		}
-		m := scene.MaskSpec{Type: scene.MaskSphere, Center: [3]float64{vs[0], vs[1], vs[2]}, Radius: vs[3]}
-		return m, scene.ValidateMaskSpec(m)
+		m := scenecore5.MaskSpec{Type: sceneclothproxy.MaskSphere, Center: [3]float64{vs[0], vs[1], vs[2]}, Radius: vs[3]}
+		return m, sceneclothproxy.ValidateMaskSpec(m)
 	case hasKind:
-		return scene.MaskSpec{}, fmt.Errorf("unknown region kind %q (want box, sphere or a -groups vertex group)", kind)
+		return scenecore5.MaskSpec{}, fmt.Errorf("unknown region kind %q (want box, sphere or a -groups vertex group)", kind)
 	}
 	m, ok := groups[s]
 	if !ok {
 		if groups == nil {
-			return scene.MaskSpec{}, fmt.Errorf("vertex group %q needs -groups <file.yaml>", s)
+			return scenecore5.MaskSpec{}, fmt.Errorf("vertex group %q needs -groups <file.yaml>", s)
 		}
-		return scene.MaskSpec{}, fmt.Errorf("unknown vertex group %q", s)
+		return scenecore5.MaskSpec{}, fmt.Errorf("unknown vertex group %q", s)
 	}
 	return m, nil
 }

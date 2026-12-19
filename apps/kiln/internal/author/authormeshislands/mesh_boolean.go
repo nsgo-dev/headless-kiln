@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // MeshBooleanOp identifies a two-mesh Blender-style boolean modifier operation.
@@ -74,19 +75,19 @@ type MeshBooleanOptions struct {
 
 // MeshBooleanReport summarizes the inputs, result geometry and cut-face attribution.
 type MeshBooleanReport struct {
-	Op               MeshBooleanOp `json:"op"`
-	BaseVertices     int           `json:"baseVertices"`
-	BaseTriangles    int           `json:"baseTriangles"`
-	CutterVertices   int           `json:"cutterVertices"`
-	CutterTriangles  int           `json:"cutterTriangles"`
-	ResultVertices   int           `json:"resultVertices"`
-	ResultTriangles  int           `json:"resultTriangles"`
-	CutFaceTriangles int           `json:"cutFaceTriangles"`
-	ResultVolume     float64       `json:"resultVolume"`
-	SurfaceArea      float64       `json:"surfaceArea"`
-	Watertight       bool          `json:"watertight"`
-	Materials        []string      `json:"materials,omitempty"`
-	Bounds           *scene.Box    `json:"bounds,omitempty"`
+	Op               MeshBooleanOp   `json:"op"`
+	BaseVertices     int             `json:"baseVertices"`
+	BaseTriangles    int             `json:"baseTriangles"`
+	CutterVertices   int             `json:"cutterVertices"`
+	CutterTriangles  int             `json:"cutterTriangles"`
+	ResultVertices   int             `json:"resultVertices"`
+	ResultTriangles  int             `json:"resultTriangles"`
+	CutFaceTriangles int             `json:"cutFaceTriangles"`
+	ResultVolume     float64         `json:"resultVolume"`
+	SurfaceArea      float64         `json:"surfaceArea"`
+	Watertight       bool            `json:"watertight"`
+	Materials        []string        `json:"materials,omitempty"`
+	Bounds           *scenecore4.Box `json:"bounds,omitempty"`
 }
 
 func (o *MeshBooleanOptions) Normalize() error {
@@ -288,7 +289,7 @@ type extractedMesh struct {
 	tris      int
 }
 
-func extractBooleanInput(sc *scene.Scene, tag string, repair bool) (*extractedMesh, error) {
+func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*extractedMesh, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, fmt.Errorf("boolean: %s scene is empty", tag)
 	}
@@ -448,7 +449,7 @@ func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag
 // between base and cutter, optionally transforming the cutter in place, transferring or overriding
 // cut-face materials, generating world-scale triplanar UVs on cut faces, and recomputing creased
 // outward normals and glTF tangents.
-func ApplyMeshBoolean(base, cutter *scene.Scene, opts MeshBooleanOptions) (*scene.Scene, MeshBooleanReport, error) {
+func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptions) (*sceneclothedit1.Scene, MeshBooleanReport, error) {
 	if err := opts.Normalize(); err != nil {
 		return nil, MeshBooleanReport{}, err
 	}
@@ -594,7 +595,7 @@ func ApplyMeshBoolean(base, cutter *scene.Scene, opts MeshBooleanOptions) (*scen
 		Materials:        matNames,
 	}
 	if bb := resPoly.Bounds(); !bb.IsEmpty() {
-		rep.Bounds = &scene.Box{
+		rep.Bounds = &scenecore4.Box{
 			Min: [3]float64{roundSig6(bb.Min.X), roundSig6(bb.Min.Y), roundSig6(bb.Min.Z)},
 			Max: [3]float64{roundSig6(bb.Max.X), roundSig6(bb.Max.Y), roundSig6(bb.Max.Z)},
 		}
@@ -615,7 +616,7 @@ func buildBooleanResultScene(
 	matTable map[string]scenemodel.Material,
 	baseUV, cutterUV *uvSourceIndex,
 	opts MeshBooleanOptions,
-) (*scene.Scene, []string, int, int, int, error) {
+) (*sceneclothedit1.Scene, []string, int, int, int, error) {
 	nFaces := len(m.Faces)
 	if nFaces == 0 {
 		return nil, nil, 0, 0, 0, fmt.Errorf("boolean: result mesh has no faces")
@@ -901,7 +902,7 @@ func buildBooleanResultScene(
 		Meshes:    len(d.Parts),
 		Materials: len(d.Parts),
 	}
-	outScene := &scene.Scene{
+	outScene := &sceneclothedit1.Scene{
 		Path:          name + ".glb",
 		Built:         built,
 		MaterialNames: matNamesMap,

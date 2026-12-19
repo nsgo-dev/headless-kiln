@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 // AnimBoundsExtrasKey is the extras key the animated culling bounds are written under, on the glTF scene (model space) and on each mesh node (node space).
@@ -177,7 +177,7 @@ func ComputeAnimBounds(b *scenemodel.Built, o AnimBoundsOptions) (AnimBoundsRepo
 		return AnimBoundsReport{}, errors.New("animbounds: model has no mesh vertices")
 	}
 	clips := o.Clips
-	all := scene.ClipNames(b)
+	all := sceneclothproxy.ClipNames(b)
 	if len(clips) == 0 {
 		clips = all
 	}
@@ -243,7 +243,7 @@ func ComputeAnimBounds(b *scenemodel.Built, o AnimBoundsOptions) (AnimBoundsRepo
 	}
 
 	for _, name := range clips {
-		poser, err := scene.NewClipPoser(b, name)
+		poser, err := sceneclothproxy.NewClipPoser(b, name)
 		if err != nil {
 			return AnimBoundsReport{}, fmt.Errorf("animbounds: %w", err)
 		}

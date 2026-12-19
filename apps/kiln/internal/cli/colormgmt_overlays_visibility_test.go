@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
@@ -153,14 +153,14 @@ layers:
 		t.Fatal(err)
 	}
 	for _, id := range ids {
-		restore, ok := scene.SetActiveCamera(in.sc.Built, id)
+		restore, ok := scenecore5.SetActiveCamera(in.sc.Built, id)
 		if !ok {
 			t.Errorf("SetActiveCamera(%q) found no camera", id)
 			continue
 		}
 		restore()
 	}
-	if _, ok := scene.SetActiveCamera(in.sc.Built, "rig/cam_up/cam_up"); ok {
+	if _, ok := scenecore5.SetActiveCamera(in.sc.Built, "rig/cam_up/cam_up"); ok {
 		t.Error("SetActiveCamera accepted the object and node name joined onto the camera ID")
 	}
 }

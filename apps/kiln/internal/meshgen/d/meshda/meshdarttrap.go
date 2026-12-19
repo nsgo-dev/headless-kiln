@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshdarttrapCommand = &clikit.Command{
@@ -1321,7 +1321,7 @@ func mdrtpWriteGLB(outPath string, opts mdrtpOptions) (mdrtpReport, error) {
 		return mdrtpReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mdrtpReport{}, fmt.Errorf("meshdarttrap: export glb: %w", err)
 	}

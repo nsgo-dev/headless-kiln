@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // GripSocket is the node of a held prop that goes into the palm: its +Y runs from the little finger toward the index finger, the axis a fist closes round, and its +Z from the wrist toward the knuckles, as the weapon generator and kiln viewmodel place it.
@@ -201,7 +203,7 @@ func skinProbes(doc *gltf.Document) map[int][]Vec {
 }
 
 // HandPose poses o.Hands of doc's rig in o.Preset, or round o.Prop in the one hand o.Hands names, and returns the pose as a pose library asset of the finger joints' local rotations.
-func HandPose(doc *gltf.Document, o GripOptions) (*scene.PoseAsset, GripReport, error) {
+func HandPose(doc *gltf.Document, o GripOptions) (*scenelod.PoseAsset, GripReport, error) {
 	rep := GripReport{Preset: o.Preset}
 	if len(o.Hands) == 0 {
 		return nil, rep, errors.New("grip: no hand to pose")
@@ -272,9 +274,9 @@ func HandPose(doc *gltf.Document, o GripOptions) (*scene.PoseAsset, GripReport, 
 			}
 		}
 	}
-	asset := &scene.PoseAsset{Version: scene.PoseAssetVersion, Name: o.Name, Source: o.Source, Bones: map[string]scene.BonePose{}}
+	asset := &scenelod.PoseAsset{Version: scenelod.PoseAssetVersion, Name: o.Name, Source: o.Source, Bones: map[string]scenelod.BonePose{}}
 	for _, j := range posed {
-		asset.Bones[doc.Nodes[j].Name] = scene.RotationBonePose(local[j].Rot)
+		asset.Bones[doc.Nodes[j].Name] = scenelod.RotationBonePose(local[j].Rot)
 	}
 	rep.Bones = len(asset.Bones)
 	return asset, rep, nil
@@ -696,8 +698,8 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 }
 
 // OverrideClip returns doc's clip named clip with the rotation curves of the pose's bones replaced by a hold of the pose over the whole clip, every other curve and event kept, so a hand pose rides on a body clip as an override layer.
-func OverrideClip(doc *gltf.Document, clip string, pose *scene.PoseAsset) (scene.GLBNodeAnimation, []string, error) {
-	var none scene.GLBNodeAnimation
+func OverrideClip(doc *gltf.Document, clip string, pose *scenelod.PoseAsset) (scenecore4.GLBNodeAnimation, []string, error) {
+	var none scenecore4.GLBNodeAnimation
 	ai := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == clip })
 	if ai < 0 {
 		var have []string
@@ -732,24 +734,24 @@ func OverrideClip(doc *gltf.Document, clip string, pose *scene.PoseAsset) (scene
 	}
 	slices.Sort(names)
 	dur := float32(a.Duration)
-	an := scene.GLBNodeAnimation{Name: a.Name, Times: []float32{0, dur}}
+	an := scenecore4.GLBNodeAnimation{Name: a.Name, Times: []float32{0, dur}}
 	for _, ch := range a.Channels {
 		if _, ok := rots[ch.TargetNode]; ok && ch.Path == gltf.PathRotation {
 			continue
 		}
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: ch.TargetNode, Path: string(ch.Path), Values: slices.Clone(ch.Values), Times: slices.Clone(ch.Times), Interpolation: string(ch.Interpolation)})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: ch.TargetNode, Path: string(ch.Path), Values: slices.Clone(ch.Values), Times: slices.Clone(ch.Times), Interpolation: string(ch.Interpolation)})
 	}
 	for _, name := range names {
 		j, _ := rig.BoneIndex(name)
 		q := rots[j]
-		an.Channels = append(an.Channels, scene.GLBNodeChannel{Node: j, Path: "rotation", Values: []float32{q.X, q.Y, q.Z, q.W, q.X, q.Y, q.Z, q.W}})
+		an.Channels = append(an.Channels, scenecore2.GLBNodeChannel{Node: j, Path: "rotation", Values: []float32{q.X, q.Y, q.Z, q.W, q.X, q.Y, q.Z, q.W}})
 	}
 	c, err := anim3d.ClipFromGLTF(doc, ai)
 	if err != nil {
 		return none, nil, fmt.Errorf("grip: %w", err)
 	}
 	for _, ev := range c.Events {
-		an.Events = append(an.Events, scene.GLBClipEvent{Time: ev.Time, Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: ev.Time, Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
 	}
 	return an, names, nil
 }

@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 func init() {
@@ -192,7 +193,7 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 		outBytes, err = animimport.SetClipEventsGLB(glb, slices.IndexFunc(model.Animations, func(c gltf.Animation) bool { return c.Name == src }), an.Events)
 	} else {
 		an.Name = name
-		outBytes, replaced, err = scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+		outBytes, replaced, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
 	}
 	if err != nil {
 		return fail(err)
@@ -370,7 +371,7 @@ func (f *clipEventsFlags) runBlend2D(a *app, in, out, name, clips string, clipsS
 	}
 
 	an.Name = name
-	outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+	outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
 	if err != nil {
 		return fail(err)
 	}

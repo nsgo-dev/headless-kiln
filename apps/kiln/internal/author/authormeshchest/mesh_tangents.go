@@ -13,7 +13,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 const (
@@ -132,7 +136,7 @@ func ComputeMeshTangentsGLB(inPath, outPath string, opts MeshTangentsOptions) (M
 		return MeshTangentsReport{}, fmt.Errorf("meshtangents: %w", err)
 	}
 
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return MeshTangentsReport{}, fmt.Errorf("meshtangents: load %s: %w", inPath, err)
 	}
@@ -146,7 +150,7 @@ func ComputeMeshTangentsGLB(inPath, outPath string, opts MeshTangentsOptions) (M
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	for _, mc := range clips {
 		modelAnims = append(modelAnims, mc.Animation)
 	}
@@ -162,7 +166,7 @@ func ComputeMeshTangentsGLB(inPath, outPath string, opts MeshTangentsOptions) (M
 		return MeshTangentsReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshTangentsReport{}, fmt.Errorf("meshtangents: export glb: %w", err)
 	}
@@ -287,7 +291,7 @@ func mtanComputeMeshTangents(m *render3d.Mesh, opts MeshTangentsOptions, rep *Me
 
 	hasUVs := len(m.UVs) == n
 	if opts.AngleWeight && hasUVs && m.Validate() == nil {
-		tangents, unassigned := scene.MikkTSpace(m.Positions, m.Normals, m.UVs, m.Indices)
+		tangents, unassigned := scenemesh.MikkTSpace(m.Positions, m.Normals, m.UVs, m.Indices)
 		if opts.FlipHandedness {
 			for i := range tangents {
 				tangents[i].W = -tangents[i].W

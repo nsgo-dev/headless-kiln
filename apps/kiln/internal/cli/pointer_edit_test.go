@@ -11,21 +11,21 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // readPointerChannels returns the KHR_animation_pointer channels of the GLB at path by pointer.
-func readPointerChannels(t *testing.T, path string) map[string]scene.PointerChannel {
+func readPointerChannels(t *testing.T, path string) map[string]scenefbx.PointerChannel {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	chans, err := scene.PointerChannelsGLB(data)
+	chans, err := scenefbx.PointerChannelsGLB(data)
 	if err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
-	out := map[string]scene.PointerChannel{}
+	out := map[string]scenefbx.PointerChannel{}
 	for _, c := range chans {
 		out[c.Pointer] = c
 	}

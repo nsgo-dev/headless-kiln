@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // liveLinkDoc is a head turned off the model axes at rest, a left eye under it and a face mesh with four morph targets, the last resting at 0.3.
@@ -109,7 +109,7 @@ func TestParseLiveLinkCSV(t *testing.T) {
 }
 
 // liveLinkWeights returns the face node's weights channel as one series per target.
-func liveLinkWeights(t *testing.T, an scene.GLBNodeAnimation) [4][]float32 {
+func liveLinkWeights(t *testing.T, an scenecore4.GLBNodeAnimation) [4][]float32 {
 	t.Helper()
 	ch, ok := findChannel(an, 3, "weights")
 	if !ok || len(ch.Values) != 4*len(an.Times) {
@@ -209,7 +209,7 @@ func TestLiveLinkClipSmoothing(t *testing.T) {
 }
 
 // liveLinkTurn is the model-space rotation the clip adds to joint j at key k: its model-space rotation then, after its rest one's inverse.
-func liveLinkTurn(t *testing.T, doc *gltf.Document, an scene.GLBNodeAnimation, j, k int) math3d.Quat {
+func liveLinkTurn(t *testing.T, doc *gltf.Document, an scenecore4.GLBNodeAnimation, j, k int) math3d.Quat {
 	t.Helper()
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {

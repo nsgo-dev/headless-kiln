@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/draw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var drawCommand = &command{
@@ -90,7 +93,7 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 		if sc == nil || diag.HasErrors(ds) {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		restore, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
+		restore, err := scenecore6.ApplyVisibility(sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -122,16 +125,16 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // loadDrawInput builds any file kiln draws into a scene of its geometry. The scene is nil when a diagnostic is an error.
-func loadDrawInput(path string, params paramFlag) (*scene.Scene, []diag.Diagnostic, error) {
+func loadDrawInput(path string, params paramFlag) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if isModelFile(path) {
 		sc, ds, _, err := loadModelFile(path, modelVars{params: params})
 		return sc, ds, err
 	}
-	if scene.IsScene2DFile(path) {
+	if scenefbx.IsScene2DFile(path) {
 		return nil, nil, usagef("%s is a 2D scene; kiln draw takes 3D scenes and models", path)
 	}
-	sc, ds, err := scene.Load(path, scene.LoadOptions{})
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return nil, ds, err
 	}
 	if sc == nil || sc.Built == nil {

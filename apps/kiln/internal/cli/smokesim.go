@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
@@ -225,7 +225,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 			if file == "" {
 				return usagef("-emitter mesh: needs a file, as mesh:<file.glb>")
 			}
-			verts, tris, err := scene.LoadMeshTriangles(file)
+			verts, tris, err := sceneclothedit3.LoadMeshTriangles(file)
 			if err != nil {
 				return fmt.Errorf("-emitter %s: %w", emitter, err)
 			}

@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // clipLocomotion are the clip operations that generate locomotion transitions.
@@ -125,7 +126,7 @@ func (f *locomotionFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, mapFi
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
-	var anims []scene.GLBNodeAnimation
+	var anims []scenecore4.GLBNodeAnimation
 	var lines []string
 	for _, angle := range angles {
 		g.Angle = angle
@@ -163,7 +164,7 @@ func (f *locomotionFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, mapFi
 		doc.Transitions = append(doc.Transitions, transitionReport{Clip: an.Name, GaitReport: rep})
 		lines = append(lines, fmt.Sprintf("%s: %s", an.Name, summary))
 	}
-	outBytes, replaced, err := scene.AppendGLBAnimations(glb, anims)
+	outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, anims)
 	if err != nil {
 		return fail(err)
 	}

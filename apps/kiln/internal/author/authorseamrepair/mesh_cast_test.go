@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // makeCastSubdividedCube builds a closed subdivided cube of half-extent halfExtent centered at origin.
@@ -385,7 +385,7 @@ func TestMeshCastPreservesAttributesAndGLBRoundTrip(t *testing.T) {
 		t.Fatalf("Skin JOINTS_0/WEIGHTS_0 not preserved")
 	}
 
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -398,7 +398,7 @@ func TestMeshCastPreservesAttributesAndGLBRoundTrip(t *testing.T) {
 	if rep1 != rep2 {
 		t.Fatalf("reports not deterministic: %+v vs %+v", rep1, rep2)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}

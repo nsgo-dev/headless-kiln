@@ -12,7 +12,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 var hlodCommand = &command{
@@ -29,9 +34,9 @@ type hlodResult struct {
 	// Scene is the scene file -write-scene rewrote.
 	Scene string `json:"scene,omitempty"`
 	// FOV is the vertical field of view, in degrees, the switch distances assume.
-	FOV     float64                 `json:"fov"`
-	Cells   []scene.HLODProxyReport `json:"cells"`
-	Skipped []scene.HLODSkip        `json:"skipped"`
+	FOV     float64                     `json:"fov"`
+	Cells   []sceneperf.HLODProxyReport `json:"cells"`
+	Skipped []sceneperf.HLODSkip        `json:"skipped"`
 }
 
 func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,8 +53,8 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.Float64Var(&cellSize, "cell", 64, "edge in `metres` of the XZ grid cells level 1 clusters by; each object falls in the cell of its bounds centre")
 	fs.IntVar(&levels, "levels", 1, "HLOD `levels`: 1, or 2 to also cluster the level 1 proxies of each 2x2 block of cells")
-	fs.StringVar(&modeFlag, "mode", string(scene.HLODMerge), "proxy `mode`: merge joins the cell's objects, decimates them to -max-tris and rebakes their materials into one atlas; remesh voxel-remeshes them as one surface, unwraps it and bakes colour and normals from them")
-	fs.IntVar(&texSize, "tex-size", 2048, fmt.Sprintf("width and height in `pixels` of each proxy's textures, a power of two from 64 to %d", scene.MaxTextureSize))
+	fs.StringVar(&modeFlag, "mode", string(sceneperf.HLODMerge), "proxy `mode`: merge joins the cell's objects, decimates them to -max-tris and rebakes their materials into one atlas; remesh voxel-remeshes them as one surface, unwraps it and bakes colour and normals from them")
+	fs.IntVar(&texSize, "tex-size", 2048, fmt.Sprintf("width and height in `pixels` of each proxy's textures, a power of two from 64 to %d", scenecore3.MaxTextureSize))
 	fs.Float64Var(&screen, "screen", 0.05, "screen-height `fraction` a proxy's bounding sphere covers where it replaces its objects, for the first perspective camera's field of view or 60 degrees")
 	fs.IntVar(&maxTris, "max-tris", 0, "triangle `budget` of each proxy (0 keeps merge mode's joined triangles and remesh mode's extraction)")
 	fs.StringVar(&outDir, "o", "", "output `directory` for the proxy .glb files (default out/<name>-hlod)")
@@ -60,7 +65,7 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("hlod takes one scene file, got %d arguments", len(args))
 		}
-		mode, err := scene.ParseHLODMode(modeFlag)
+		mode, err := sceneperf.ParseHLODMode(modeFlag)
 		switch {
 		case err != nil:
 			return usagef("-mode: %v", err)
@@ -68,8 +73,8 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-cell must be positive and finite, got %v", cellSize)
 		case levels != 1 && levels != 2:
 			return usagef("-levels must be 1 or 2, got %d", levels)
-		case !scene.IsValidBakeSize(texSize):
-			return usagef("-tex-size must be a power of two between 64 and %d, got %d", scene.MaxTextureSize, texSize)
+		case !scenecore5.IsValidBakeSize(texSize):
+			return usagef("-tex-size must be a power of two between 64 and %d, got %d", scenecore3.MaxTextureSize, texSize)
 		case !(screen > 0 && screen < 1):
 			return usagef("-screen must be between 0 and 1, got %v", screen)
 		case maxTris < 0:
@@ -92,8 +97,8 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep := hlodResult{
 			result:  result{Version: jsonVersion, Command: "hlod"},
 			Input:   inPath,
-			Cells:   []scene.HLODProxyReport{},
-			Skipped: []scene.HLODSkip{},
+			Cells:   []sceneperf.HLODProxyReport{},
+			Skipped: []sceneperf.HLODSkip{},
 		}
 		var doc *sceneformat.SceneDoc
 		if writeScene {
@@ -114,7 +119,7 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &rep, &rep.result)
 		}
 
-		res, err := scene.BuildHLOD(sc, scene.HLODOptions{CellSize: cellSize, Levels: levels, Mode: mode, TexSize: texSize, Screen: screen, MaxTris: maxTris})
+		res, err := sceneperf.BuildHLOD(sc, sceneperf.HLODOptions{CellSize: cellSize, Levels: levels, Mode: mode, TexSize: texSize, Screen: screen, MaxTris: maxTris})
 		if err != nil {
 			return err
 		}
@@ -129,7 +134,7 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 		for i := range res.Proxies {
 			p := &res.Proxies[i]
 			path := filepath.Join(outDir, p.Report.ID+".glb")
-			data, _, err := scene.ExportGLB(p.Built, nil)
+			data, _, err := sceneexportglb.ExportGLB(p.Built, nil)
 			if err != nil {
 				return fmt.Errorf("hlod export %s: %w", p.Report.ID, err)
 			}
@@ -147,7 +152,7 @@ func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep.OutDir = outDir
 
 		if writeScene {
-			if err := scene.ApplyHLOD(doc, res, func(id string) string { return refs[id] }); err != nil {
+			if err := sceneperf.ApplyHLOD(doc, res, func(id string) string { return refs[id] }); err != nil {
 				return usagef("%v", strings.TrimPrefix(err.Error(), "hlod: "))
 			}
 			if err := writeHLODScene(inPath, doc); err != nil {
@@ -181,7 +186,7 @@ func writeHLODScene(path string, doc *sceneformat.SceneDoc) error {
 	if err := writeBytesAtomic(check, encoded); err != nil {
 		return err
 	}
-	sc, ds, err := scene.Load(check, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(check, scenecore2.LoadOptions{})
 	_ = os.Remove(check)
 	if err == nil && (sc == nil || sc.Built == nil) {
 		err = fmt.Errorf("built nothing")

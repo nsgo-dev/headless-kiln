@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // vrmRig returns a document holding a full VRM humanoid skeleton, fingers, eyes and jaw included, standing on Y = 0 and facing +Z with its arms hanging, and a face node whose mesh has a blink and one other morph target.
@@ -71,7 +71,7 @@ func vrmRig(t *testing.T) *gltf.Document {
 }
 
 // gaitFrames generates kind on doc and returns the clip, the rig's pose helper and every key's local transforms.
-func gaitFrames(t *testing.T, doc *gltf.Document, kind string) (scene.GLBNodeAnimation, animcore.GaitReport, *animclipedit.RigPose, [][]math3d.Transform) {
+func gaitFrames(t *testing.T, doc *gltf.Document, kind string) (scenecore4.GLBNodeAnimation, animcore.GaitReport, *animclipedit.RigPose, [][]math3d.Transform) {
 	t.Helper()
 	an, rep, err := animbvh.Gait(doc, animcore.GaitOptions{Kind: kind, FPS: 30})
 	if err != nil {
@@ -99,7 +99,7 @@ func boneOf(t *testing.T, rp *animclipedit.RigPose, name string) int {
 }
 
 // blinkKeys returns the blink weight of each key of an, from its weights channel on the face node.
-func blinkKeys(t *testing.T, an scene.GLBNodeAnimation) []float32 {
+func blinkKeys(t *testing.T, an scenecore4.GLBNodeAnimation) []float32 {
 	t.Helper()
 	for _, ch := range an.Channels {
 		if ch.Path == "weights" {
@@ -197,7 +197,7 @@ func TestRetargetFaceBindings(t *testing.T) {
 		{TargetNode: face, Path: gltf.PathWeights, Stride: 2, Times: []float32{0, 1}, Values: []float32{0, .2, 0, 1}, Interpolation: gltf.InterpolationStep},
 		{TargetNode: face + 1, Path: gltf.PathWeights, Stride: 2, Times: []float32{0, 1}, Values: []float32{0, .5, 0, .8}, Interpolation: gltf.InterpolationLinear},
 	}}
-	out := scene.GLBNodeAnimation{Times: []float32{0, .5, 1}}
+	out := scenecore4.GLBNodeAnimation{Times: []float32{0, .5, 1}}
 	count, err := animcore.RetargetMorphs(&out, src, dst, &clip)
 	if err != nil || count != 1 || len(out.Channels) != 1 {
 		t.Fatalf("matching face: %v %+v", err, out)

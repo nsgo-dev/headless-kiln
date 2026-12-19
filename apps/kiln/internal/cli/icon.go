@@ -20,7 +20,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 )
 
 // iconCommand bakes crisp, tightly-framed 2D RPG/inventory item icons from 3D models or a directory of .glb files.
@@ -110,7 +113,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outlineColorStr, "outline-color", "#000000", "hex `#rrggbb` silhouette outline colour")
 	fs.BoolVar(&dropShadow, "drop-shadow", false, "add a soft offset drop shadow behind the item")
 	fs.StringVar(&rarityStr, "rarity", mediatexdelight.IconRarityNone, "optional RPG rarity backdrop and rounded border `tier`: none, common, uncommon, rare, epic or legendary")
-	fs.StringVar(&studioPreset, "studio-preset", scene.StudioPresetProduct, "studio lighting `preset`: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
+	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetProduct, "studio lighting `preset`: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.Float64Var(&fov, "fov", 35, "vertical field of view in `degrees` (10-90)")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
@@ -166,7 +169,7 @@ func defineIcon(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("-rarity %v", err)
 		}
-		preset, err := scene.ParseStudioPreset(studioPreset)
+		preset, err := scenecore6.ParseStudioPreset(studioPreset)
 		if err != nil {
 			return usagef("-studio-preset: %v", err)
 		}
@@ -341,18 +344,18 @@ func (a *app) bakeOneIcon(
 		return iconEntry{}, in.ds, in.buildCache, nil
 	}
 
-	restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+	restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
 	if err != nil {
 		return iconEntry{}, nil, in.buildCache, usagef("%v", err)
 	}
 	defer restoreVis()
 
-	defer scene.ApplyStudioLightingWith(in.sc.Built, scene.StudioOptions{
+	defer scenecore7.ApplyStudioLightingWith(in.sc.Built, scenecore3.StudioOptions{
 		Preset:    preset,
 		RotateDeg: studioRotate,
 	})()
 
-	bounds, ok, err := scene.TargetBounds(in.sc.Built, target)
+	bounds, ok, err := scenecore8.TargetBounds(in.sc.Built, target)
 	if err != nil {
 		return iconEntry{}, nil, in.buildCache, usagef("-target: %v", err)
 	}
@@ -403,7 +406,7 @@ func (a *app) bakeOneIcon(
 
 // iconCamera builds an auto-framed perspective camera at spherical yaw/pitch with an optional roll around the view axis.
 func iconCamera(bounds math3d.AABB, yawDeg, pitchDeg, rollDeg, fovDeg float64) *scene3d.Camera {
-	cam := scene.OrbitCamera(bounds, float32(yawDeg), float32(pitchDeg), 0, float32(fovDeg), 1.0)
+	cam := scenecore7.OrbitCamera(bounds, float32(yawDeg), float32(pitchDeg), 0, float32(fovDeg), 1.0)
 	if rollDeg == 0 {
 		return cam
 	}

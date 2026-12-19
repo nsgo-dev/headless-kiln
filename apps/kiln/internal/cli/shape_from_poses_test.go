@@ -17,7 +17,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // faceRigPoses are the four poses of writeFaceRig's clip "face": the marker at each key time and the joint rotations (Euler XYZ degrees) it holds there.
@@ -102,7 +104,7 @@ func writeFaceRig(t *testing.T, path string) {
 	frames := scenemodel.GLBAnimation{Name: "frames", Times: []float32{0, 1}, Channels: []scenemodel.GLBChannel{
 		{Node: jaw, Path: scenemodel.GLBPathRotation, Rotations: []math3d.Quat{math3d.QuatIdentity(), faceRigQuat([3]float32{20, 0, 0})}},
 	}}
-	data, _, err := scene.ExportGLB(b, []scenemodel.GLBAnimation{face, frames})
+	data, _, err := sceneexportglb.ExportGLB(b, []scenemodel.GLBAnimation{face, frames})
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}
@@ -174,16 +176,16 @@ func TestShapeFromPosesMatchesSingleBakes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range faceRigPoses {
-		pa := &scene.PoseAsset{Bones: map[string]scene.BonePose{}}
+		pa := &scenelod.PoseAsset{Bones: map[string]scenelod.BonePose{}}
 		for bone, deg := range p.rot {
 			q := faceRigQuat(deg)
-			pa.Bones[bone] = scene.BonePose{Quaternion: &[4]float64{float64(q.X), float64(q.Y), float64(q.Z), float64(q.W)}}
+			pa.Bones[bone] = scenelod.BonePose{Quaternion: &[4]float64{float64(q.X), float64(q.Y), float64(q.Z), float64(q.W)}}
 		}
-		data, err := scene.MarshalPoseYAML(pa)
+		data, err := scenelod.MarshalPoseYAML(pa)
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeFile(t, filepath.Join(lib, p.marker+scene.PoseFileSuffix), string(data))
+		writeFile(t, filepath.Join(lib, p.marker+sceneface.PoseFileSuffix), string(data))
 	}
 	libOut := filepath.Join(dir, "lib.glb")
 	runShape(t, "from-poses", "-poses", lib, "-map", mapFile, "-o", libOut, rig)

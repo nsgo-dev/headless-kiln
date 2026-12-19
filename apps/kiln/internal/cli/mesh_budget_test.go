@@ -14,7 +14,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 // objSphere appends to b a UV sphere of rings x segs quads around c with radius r, its vertices numbered from base+1, wound outward, with smooth normals and, when uv is set, UVs mapping longitude to u0..u1 and latitude to 0..1. It returns the number of vertices it added.
@@ -136,7 +140,7 @@ func TestMeshFreeSeamsReachesBudget(t *testing.T) {
 	if free.Deviation == nil || free.Deviation.Max <= 0 {
 		t.Fatalf("deviation %+v, want a measurement", free.Deviation)
 	}
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", "free.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scenecore8.WrapModelYAML("w", "w", "free.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -241,7 +245,7 @@ func TestMeshProtectLandmarkPresets(t *testing.T) {
 	human := filepath.Join("..", "autorig", "testdata", "human.obj")
 	dir := t.TempDir()
 	doc := runMeshJSON(t, human, "-protect", "character:4", "-target-tris", "800", "-o", filepath.Join(dir, "human.glb"))
-	byName := map[string]scene.ProtectRegion{}
+	byName := map[string]scenemesh.ProtectRegion{}
 	for _, r := range doc.Protected {
 		byName[r.Name] = r
 	}
@@ -278,7 +282,7 @@ func TestMeshProtectLandmarkPresets(t *testing.T) {
 	back := filepath.Join(dir, "back.obj")
 	writeFile(t, back, turned.String())
 	bdoc := runMeshJSON(t, back, "-protect", "character:4", "-target-tris", "800", "-o", filepath.Join(dir, "back.glb"))
-	bByName := map[string]scene.ProtectRegion{}
+	bByName := map[string]scenemesh.ProtectRegion{}
 	for _, r := range bdoc.Protected {
 		bByName[r.Name] = r
 	}
@@ -426,16 +430,16 @@ func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 	in := filepath.Join(dir, "parts.obj")
 	writeFile(t, in, b.String())
 
-	load := func() *scene.Scene {
+	load := func() *sceneclothedit1.Scene {
 		t.Helper()
-		sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", "parts.obj"), scene.LoadOptions{FS: os.DirFS(dir)})
+		sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scenecore8.WrapModelYAML("w", "w", "parts.obj"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 		if err != nil || diag.HasErrors(ds) {
 			t.Fatalf("load: %v %v", err, ds)
 		}
 		return sc
 	}
-	counts := func(sc *scene.Scene) (tris, verts int, parts []int) {
-		for d := range scene.CaptureLODParts(sc.Built) {
+	counts := func(sc *sceneclothedit1.Scene) (tris, verts int, parts []int) {
+		for d := range scenelod.CaptureLODParts(sc.Built) {
 			for _, p := range d.Parts {
 				tris += partTriangles(p)
 				verts += len(p.Mesh.Positions)

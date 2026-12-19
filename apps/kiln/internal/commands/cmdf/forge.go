@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // forgeCommand generates procedural medieval blacksmith forge, anvil, tool, armor stand, and smithy workshop assets.
@@ -23,23 +25,23 @@ var ForgeCommand = &clikit.Command{
 
 type forgeResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	Style       string     `json:"style"`
-	Lit         bool       `json:"lit"`
-	Width       float64    `json:"width"`
-	Depth       float64    `json:"depth"`
-	Height      float64    `json:"height"`
-	Seed        int64      `json:"seed"`
-	Output      string     `json:"output"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	Style       string          `json:"style"`
+	Lit         bool            `json:"lit"`
+	Width       float64         `json:"width"`
+	Depth       float64         `json:"depth"`
+	Height      float64         `json:"height"`
+	Seed        int64           `json:"seed"`
+	Output      string          `json:"output"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineForge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func defineForge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scene.DefaultForgeType,
-		fmt.Sprintf("blacksmith workshop `preset`: %s", strings.Join(scene.ForgeTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultForgeStyle,
-		fmt.Sprintf("masonry and metal `style`: %s", strings.Join(scene.ForgeStyles(), ", ")))
-	fs.BoolVar(&lit, "lit", scene.DefaultForgeLit, "toggle glowing embers and white-hot steel billet (false for cold unlit forge)")
+	fs.StringVar(&assetType, "type", scenebiome.DefaultForgeType,
+		fmt.Sprintf("blacksmith workshop `preset`: %s", strings.Join(scenebiome.ForgeTypes(), ", ")))
+	fs.StringVar(&style, "style", scenebiome.DefaultForgeStyle,
+		fmt.Sprintf("masonry and metal `style`: %s", strings.Join(scenebiome.ForgeStyles(), ", ")))
+	fs.BoolVar(&lit, "lit", scenebiome.DefaultForgeLit, "toggle glowing embers and white-hot steel billet (false for cold unlit forge)")
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
 	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with warm forge-fire lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scene.DefaultForgeSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultForgeSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +96,7 @@ func defineForge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		litVal := lit
-		spec := scene.ForgeSpec{
+		spec := scenebiome.ForgeSpec{
 			Type:   assetType,
 			Style:  style,
 			Lit:    &litVal,
@@ -103,11 +105,11 @@ func defineForge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		builtScene, stats, err := scene.BuildForge(spec)
+		builtScene, stats, err := scenebiome.BuildForge(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -125,7 +127,7 @@ func defineForge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			_, sceneYAML, err := scene.BuildForgeSceneDoc(stats, relModel)
+			_, sceneYAML, err := scenebiome.BuildForgeSceneDoc(stats, relModel)
 			if err != nil {
 				return err
 			}

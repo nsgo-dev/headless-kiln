@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func mgndTestBuiltFromMesh(name string, m render3d.Mesh) *scenemodel.Built {
@@ -363,7 +363,7 @@ func TestMeshGroundDeterminismAndGLBRoundTrip(t *testing.T) {
 	out1 := filepath.Join(dir, "out1.glb")
 	out2 := filepath.Join(dir, "out2.glb")
 
-	rawProp, _, err := scene.ExportGLB(mgndTestBuiltFromMesh("prop", mgndTestCubeMesh(0.5, 1.5, 4, 5, -0.5, 0.5)), nil)
+	rawProp, _, err := sceneexportglb.ExportGLB(mgndTestBuiltFromMesh("prop", mgndTestCubeMesh(0.5, 1.5, 4, 5, -0.5, 0.5)), nil)
 	if err != nil {
 		t.Fatalf("export prop: %v", err)
 	}
@@ -371,7 +371,7 @@ func TestMeshGroundDeterminismAndGLBRoundTrip(t *testing.T) {
 		t.Fatalf("write prop: %v", err)
 	}
 
-	rawTerrain, _, err := scene.ExportGLB(mgndTestSlopedTerrain(-10, 10, -10, 10, 0.5), nil)
+	rawTerrain, _, err := sceneexportglb.ExportGLB(mgndTestSlopedTerrain(-10, 10, -10, 10, 0.5), nil)
 	if err != nil {
 		t.Fatalf("export terrain: %v", err)
 	}

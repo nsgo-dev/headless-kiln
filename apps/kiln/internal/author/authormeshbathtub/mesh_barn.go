@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshBarnStyle selects the rural farmstead building archetype to generate.
@@ -1813,7 +1814,7 @@ func BuildMeshBarn(opts MeshBarnOptions) (*scenemodel.Built, MeshBarnReport, err
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshBarnReport{
 		Style:     cfg.style,
@@ -1841,7 +1842,7 @@ func WriteMeshBarnGLB(outPath string, opts MeshBarnOptions) (MeshBarnReport, err
 	if err != nil {
 		return MeshBarnReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshBarnReport{}, fmt.Errorf("meshbarn: export GLB: %w", err)
 	}

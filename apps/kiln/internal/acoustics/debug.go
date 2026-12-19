@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // MeshGLB encodes the acoustic mesh with one material per preset, named after it and shaded by its absorption.
@@ -100,7 +101,7 @@ func DebugGLB(lv *Level) ([]byte, error) {
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	return scene.EncodeGLBFull(b, nil)
+	return sceneexportglb.EncodeGLBFull(b, nil)
 }
 
 func vec3(p [3]float64) math3d.Vec3 {
@@ -126,7 +127,7 @@ func flatNormals(m *render3d.Mesh) {
 }
 
 // boxMesh is the twelve outward triangles of b.
-func boxMesh(b scene.Box) render3d.Mesh {
+func boxMesh(b scenecore4.Box) render3d.Mesh {
 	lo, hi := b.Min, b.Max
 	corner := func(i int) [3]float64 {
 		p := lo

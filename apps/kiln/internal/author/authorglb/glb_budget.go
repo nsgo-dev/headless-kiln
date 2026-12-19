@@ -7,14 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
 	"math"
 	"os"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const (
@@ -29,18 +30,18 @@ const (
 type GLBBudgetProfile string
 
 const (
-	GLBBudgetProfileMobile  GLBBudgetProfile = GLBBudgetProfile(scene.PlatformMobile)
-	GLBBudgetProfileWeb     GLBBudgetProfile = GLBBudgetProfile(scene.PlatformWeb)
-	GLBBudgetProfileDesktop GLBBudgetProfile = GLBBudgetProfile(scene.PlatformDesktop)
-	GLBBudgetProfileConsole GLBBudgetProfile = GLBBudgetProfile(scene.PlatformConsole)
-	GLBBudgetProfileHero    GLBBudgetProfile = GLBBudgetProfile(scene.PlatformHero)
+	GLBBudgetProfileMobile  GLBBudgetProfile = GLBBudgetProfile(scenepreflight.PlatformMobile)
+	GLBBudgetProfileWeb     GLBBudgetProfile = GLBBudgetProfile(scenepreflight.PlatformWeb)
+	GLBBudgetProfileDesktop GLBBudgetProfile = GLBBudgetProfile(scenepreflight.PlatformDesktop)
+	GLBBudgetProfileConsole GLBBudgetProfile = GLBBudgetProfile(scenepreflight.PlatformConsole)
+	GLBBudgetProfileHero    GLBBudgetProfile = GLBBudgetProfile(scenepreflight.PlatformHero)
 )
 
 // ParseGLBBudgetProfile parses a platform budget profile name.
 func ParseGLBBudgetProfile(s string) (GLBBudgetProfile, error) {
-	p, err := scene.ParsePlatformProfile(s)
+	p, err := scenepreflight.ParsePlatformProfile(s)
 	if err != nil {
-		return "", fmt.Errorf("unknown budget profile %q (want %s)", s, scene.PlatformProfileNames())
+		return "", fmt.Errorf("unknown budget profile %q (want %s)", s, scenepreflight.PlatformProfileNames())
 	}
 	return GLBBudgetProfile(p), nil
 }
@@ -48,7 +49,7 @@ func ParseGLBBudgetProfile(s string) (GLBBudgetProfile, error) {
 // ListGLBBudgetProfiles returns all supported platform budget profiles in order.
 func ListGLBBudgetProfiles() []GLBBudgetProfile {
 	var out []GLBBudgetProfile
-	for _, p := range scene.PlatformProfiles() {
+	for _, p := range scenepreflight.PlatformProfiles() {
 		out = append(out, GLBBudgetProfile(p))
 	}
 	return out
@@ -68,9 +69,9 @@ type GLBBudgetLimits struct {
 
 // GLBBudgetLimitsForProfile returns the default budget limits for profile p. Unrecognized profiles fall back to web.
 func GLBBudgetLimitsForProfile(p GLBBudgetProfile) GLBBudgetLimits {
-	pb, err := scene.PlatformBudgetFor(scene.PlatformProfile(p))
+	pb, err := scenepreflight.PlatformBudgetFor(scenepreflight.PlatformProfile(p))
 	if err != nil {
-		pb, _ = scene.PlatformBudgetFor(scene.PlatformWeb)
+		pb, _ = scenepreflight.PlatformBudgetFor(scenepreflight.PlatformWeb)
 	}
 	return GLBBudgetLimits{
 		MaxFileBytes:  pb.MaxFileBytes,
@@ -381,7 +382,7 @@ func MeasureGLBBudget(glbBytes []byte) (GLBBudgetReport, error) {
 	}
 	if morphTargets > 0 {
 		// Files compress cannot read, such as meshopt-compressed ones, leave the two counts at zero.
-		if _, mrep, err := scene.CompressMorphTargetsGLB(glbBytes, scene.MorphCompressOptions{PositionTolerance: scene.DefaultMorphPositionTolerance, NormalTolerance: scene.DefaultMorphNormalTolerance}); err == nil {
+		if _, mrep, err := scenecore8.CompressMorphTargetsGLB(glbBytes, scenecore2.MorphCompressOptions{PositionTolerance: scenecore2.DefaultMorphPositionTolerance, NormalTolerance: scenecore2.DefaultMorphNormalTolerance}); err == nil {
 			for _, tc := range mrep.Targets {
 				rep.MorphTargetBytes += int64(tc.BytesBefore)
 				rep.MorphCompressedBytes += int64(tc.BytesAfter)

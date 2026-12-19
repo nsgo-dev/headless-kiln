@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 const pbrSculptYAML = `version: 1
@@ -214,7 +214,7 @@ func TestSculptPBRReloadRenderAndSkinned(t *testing.T) {
 
 	const w, h = 96, 64
 	full := litFrame(t, dir, "puppet.glb", "", w, h, nil)
-	stripped := litFrame(t, dir, "puppet.glb", "", w, h, func(sc *scene.Scene) {
+	stripped := litFrame(t, dir, "puppet.glb", "", w, h, func(sc *sceneclothedit1.Scene) {
 		for _, d := range sc.Built.Drawables {
 			for i := range d.Parts {
 				if d.Parts[i].Material.OcclusionTexture == nil || d.Parts[i].Material.MetallicRoughnessTexture == nil {

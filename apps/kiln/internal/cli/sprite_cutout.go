@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -92,7 +92,7 @@ func runSpriteCutout(a *app, fs *flag.FlagSet, args []string, f spriteCutoutFlag
 		POT:       f.pot,
 		Device:    device,
 		Image:     filepath.Base(out),
-		Load: func(path string) (*scene.Scene, []diag.Diagnostic, error) {
+		Load: func(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 			in, err := loadRenderInputs(path, cLoad)
 			if err != nil {
 				return nil, nil, err

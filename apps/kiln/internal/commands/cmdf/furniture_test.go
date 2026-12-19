@@ -3,12 +3,11 @@ package cmdf
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestFurnitureCLIDeterminismAndJSON(t *testing.T) {
@@ -67,9 +66,9 @@ func TestFurnitureCLIDeterminismAndJSON(t *testing.T) {
 
 func TestFurnitureCLIAllPiecesAndStyles(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.FurnitureStyles()
+	styles := sceneobject.FurnitureStyles()
 
-	for i, piece := range scene.FurniturePieces() {
+	for i, piece := range sceneobject.FurniturePieces() {
 		style := styles[i%len(styles)]
 		outPath := filepath.Join(dir, piece+"_"+style+".glb")
 		var out, errBuf bytes.Buffer

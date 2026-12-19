@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var mcacheQuad = []math3d.Vec3{{X: -0.5}, {X: 0.5}, {X: -0.5, Y: 1}, {X: 0.5, Y: 1}}
@@ -44,7 +47,7 @@ func mcacheQuadGLB(t *testing.T) string {
 		Times:    []float32{0, 1},
 		Channels: []scenemodel.GLBChannel{{Node: n, Path: scenemodel.GLBPathTranslation, Translations: []math3d.Vec3{{X: 2}, {X: 2, Y: 3}}}},
 	}}
-	data, err := scene.EncodeGLBFull(b, anims)
+	data, err := sceneexportglb.EncodeGLBFull(b, anims)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull: %v", err)
 	}
@@ -57,7 +60,7 @@ func mcacheQuadGLB(t *testing.T) string {
 
 func mcacheLoad(t *testing.T, path string) *scenemodel.Built {
 	t.Helper()
-	sc, _, err := scene.LoadModelFS(os.DirFS(filepath.Dir(path)), filepath.Base(path), scene.ImportOptions{})
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(path)), filepath.Base(path), scenecore2.ImportOptions{})
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load %s: %v", path, err)
 	}
@@ -269,7 +272,7 @@ func TestMeshCacheApplySceneClip(t *testing.T) {
 	if names := b.Drawables[0].MorphTargetNames(); len(names) != 3 || names[2] != "meshcache_0002" {
 		t.Fatalf("targets %v", names)
 	}
-	poser, err := scene.NewClipPoser(b, DefaultMeshCacheClip)
+	poser, err := sceneclothproxy.NewClipPoser(b, DefaultMeshCacheClip)
 	if err != nil {
 		t.Fatal(err)
 	}

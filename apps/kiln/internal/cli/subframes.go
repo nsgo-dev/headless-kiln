@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // How renderSampledFrame renders -motion-blur sub-frames.
@@ -39,7 +40,7 @@ const (
 
 // subframeReplica is an independent copy of a command's scene, cutscene and session that one goroutine poses and renders sub-frames on.
 type subframeReplica struct {
-	sc   *scene.Scene
+	sc   *sceneclothedit1.Scene
 	clip *animimport.Clip
 	sess *renderanime.Session
 }
@@ -87,7 +88,7 @@ func (p *subframePool) Close() error {
 // Rendering sub-frames on replicas spreads small frames over the cores, which NSGo's software GPU does not do within one: it rasterizes targets under 128x128 pixels on one goroutine.
 //
 // Smoke domains keep sub-frames serial because their grids depend on history: SmokeDomain.SeekTime in NSGo Game steps the simulation forward from wherever it last stood and reads the source and domain transforms at the current pose for every catch-up step, so a replica that jumps from sub-frame k-W to k steps different grids than the main scene stepping through every sub-frame when a cutscene moves a source or the domain.
-func parallelSubframes(pool *subframePool, sc *scene.Scene, c *common, o *outputFlags) int {
+func parallelSubframes(pool *subframePool, sc *sceneclothedit1.Scene, c *common, o *outputFlags) int {
 	if pool == nil || subframeMode == subframeSerial || o.motionBlur < 2 || o.renderer == rendererPathtrace || o.panorama == renderpasses.PanoramaEquirect || len(sc.Built.SmokeDomains) > 0 {
 		return 0
 	}
@@ -110,7 +111,7 @@ func parallelSubframes(pool *subframePool, sc *scene.Scene, c *common, o *output
 }
 
 // replicaBuilder returns a function that builds a replica of the scene at scenePath as the command prepared its main scene: loaded with loadRenderInputs and c, then prepare applies the command's overrides (visibility, studio lighting), the probes baked into main are shared (baked data is only read when rendering), and a session opens with o's options.
-func replicaBuilder(scenePath string, c *common, o *outputFlags, main *scene.Scene, prepare func(*scene.Scene) error) func() (*subframeReplica, error) {
+func replicaBuilder(scenePath string, c *common, o *outputFlags, main *sceneclothedit1.Scene, prepare func(*sceneclothedit1.Scene) error) func() (*subframeReplica, error) {
 	return func() (*subframeReplica, error) {
 		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
@@ -143,9 +144,9 @@ func replicaBuilder(scenePath string, c *common, o *outputFlags, main *scene.Sce
 }
 
 // sceneOverrides returns the overrides render and frames apply to their main scene before rendering: -isolate and -hide, then -studio / -studio-preset / -hdri.
-func sceneOverrides(o *outputFlags) func(*scene.Scene) error {
-	return func(sc *scene.Scene) error {
-		if _, err := scene.ApplyVisibility(sc.Built, o.isolateIDs, o.hideIDs); err != nil {
+func sceneOverrides(o *outputFlags) func(*sceneclothedit1.Scene) error {
+	return func(sc *sceneclothedit1.Scene) error {
+		if _, err := scenecore6.ApplyVisibility(sc.Built, o.isolateIDs, o.hideIDs); err != nil {
 			return err
 		}
 		if _, err := o.applyLightingOverrides(sc.Built); err != nil {
@@ -156,7 +157,7 @@ func sceneOverrides(o *outputFlags) func(*scene.Scene) error {
 }
 
 // shareBakedProbes gives dst's unbaked reflection probes and light probe grids the data scene.BakeProbes baked into the matching probes of src, so a replica renders with exactly the probes the main scene does without baking them again.
-func shareBakedProbes(src, dst *scene.Scene) {
+func shareBakedProbes(src, dst *sceneclothedit1.Scene) {
 	sb, db := src.Built, dst.Built
 	if len(sb.ReflectionProbes) == len(db.ReflectionProbes) {
 		for i, rp := range db.ReflectionProbes {

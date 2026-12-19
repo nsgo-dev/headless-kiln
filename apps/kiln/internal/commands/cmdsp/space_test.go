@@ -9,13 +9,17 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestSpaceCLIAllTypesAndFactionsJSON(t *testing.T) {
 	dir := t.TempDir()
-	factions := scene.SpaceFactions()
-	for i, sType := range scene.SpaceTypes() {
+	factions := scenewaterbody.SpaceFactions()
+	for i, sType := range scenewaterbody.SpaceTypes() {
 		faction := factions[i%len(factions)]
 		outPath := filepath.Join(dir, sType+"_"+faction+".glb")
 		var out, errBuf bytes.Buffer

@@ -14,7 +14,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshLanternStyle identifies one of the 5 procedural lantern styles.
@@ -108,7 +110,7 @@ type MeshLanternReport struct {
 	Vertices    int              `json:"vertices"`
 	Triangles   int              `json:"triangles"`
 	Materials   []string         `json:"materials"`
-	Bounds      scene.Box        `json:"bounds"`
+	Bounds      scenecore4.Box   `json:"bounds"`
 	HasUVs      bool             `json:"hasUVs"`
 	HasTangents bool             `json:"hasTangents"`
 }
@@ -1360,7 +1362,7 @@ func BuildMeshLantern(opts MeshLanternOptions) (*scenemodel.Built, MeshLanternRe
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1433,7 +1435,7 @@ func BuildMeshLantern(opts MeshLanternOptions) (*scenemodel.Built, MeshLanternRe
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshLanternReport{
 		Style:       cfg.style,
@@ -1464,7 +1466,7 @@ func WriteMeshLanternGLB(outPath string, opts MeshLanternOptions) (MeshLanternRe
 	if err != nil {
 		return MeshLanternReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshLanternReport{}, fmt.Errorf("meshlantern: export GLB: %w", err)
 	}

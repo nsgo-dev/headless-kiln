@@ -8,7 +8,10 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 )
 
 // Unreal's mannequin carries unskinned IK bones beside its deforming skeleton: root > ik_foot_root > ik_foot_l and ik_foot_r, and root > ik_hand_root > ik_hand_gun > ik_hand_l and ik_hand_r, ik_hand_gun following the right hand. Epic's docs describe the pattern, a bone parented to the root that follows a hand or foot, in https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-bones-in-unreal-engine without listing the mannequin's names; the names and parenting are the mannequin asset's, as described in https://forums.unrealengine.com/t/explanation-of-the-mannequin-ik-bones/45166.
@@ -99,12 +102,12 @@ func AddUnrealIKBones(glb []byte) ([]byte, UnrealIKBonesReport, error) {
 		return doc.Nodes[n].WorldMatrix
 	}
 	base := len(doc.Nodes)
-	var joints []scene.NewJoint
+	var joints []scenecore1.NewJoint
 	rootName, rootSpace := doc.Nodes[root].Name, root
 	if root == hips {
 		// The inserted root rests at its parent's origin, so its world is its parent's.
 		rootName, rootSpace, rep.InsertedRoot = "root", parent[hips], true
-		joints = append(joints, scene.NewJoint{Name: rootName, Parent: parent[hips], Local: math3d.TransformIdentity(), Adopt: []int{hips}})
+		joints = append(joints, scenecore1.NewJoint{Name: rootName, Parent: parent[hips], Local: math3d.TransformIdentity(), Adopt: []int{hips}})
 		root = base
 	}
 	rep.Root = rootName
@@ -131,7 +134,7 @@ func AddUnrealIKBones(glb []byte) ([]byte, UnrealIKBonesReport, error) {
 		return world(inSpace)
 	}
 	for _, s := range specs {
-		nj := scene.NewJoint{Name: s.name, Parent: root, Local: math3d.TransformIdentity()}
+		nj := scenecore1.NewJoint{Name: s.name, Parent: root, Local: math3d.TransformIdentity()}
 		parentName := rootName
 		if s.parent >= 0 {
 			nj.Parent = first + s.parent
@@ -149,24 +152,24 @@ func AddUnrealIKBones(glb []byte) ([]byte, UnrealIKBonesReport, error) {
 		}
 		rep.Bones = append(rep.Bones, b)
 	}
-	out, err := scene.AddJoints(glb, joints)
+	out, err := scenecore8.AddJoints(glb, joints)
 	if err != nil {
 		return nil, rep, fmt.Errorf("retargetmap: %w", err)
 	}
 
 	rest := AtrjSnapshotRest(doc)
 	defer AtrjRestoreRest(doc, rest)
-	adds := make([]scene.GLBNodeAnimation, len(doc.Animations))
+	adds := make([]scenecore4.GLBNodeAnimation, len(doc.Animations))
 	for ai := range doc.Animations {
 		clip := &doc.Animations[ai]
 		times := unrealIKBakeTimes(*clip)
 		if len(times) == 0 {
 			continue
 		}
-		add := scene.GLBNodeAnimation{Times: times}
-		tracks := make([][2]scene.GLBNodeChannel, len(specs))
+		add := scenecore4.GLBNodeAnimation{Times: times}
+		tracks := make([][2]scenecore2.GLBNodeChannel, len(specs))
 		for i := range specs {
-			tracks[i] = [2]scene.GLBNodeChannel{{Node: first + i, Path: "translation"}, {Node: first + i, Path: "rotation"}}
+			tracks[i] = [2]scenecore2.GLBNodeChannel{{Node: first + i, Path: "translation"}, {Node: first + i, Path: "rotation"}}
 		}
 		for _, t := range times {
 			AtrjRestoreRest(doc, rest)
@@ -198,7 +201,7 @@ func AddUnrealIKBones(glb []byte) ([]byte, UnrealIKBonesReport, error) {
 		adds[ai] = add
 		rep.Clips++
 	}
-	if out, err = scene.AddGLBAnimationChannels(out, adds); err != nil {
+	if out, err = scenecore8.AddGLBAnimationChannels(out, adds); err != nil {
 		return nil, rep, fmt.Errorf("retargetmap: %w", err)
 	}
 	return out, rep, nil

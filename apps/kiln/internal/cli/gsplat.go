@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gsplat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var gsplatCommand = &command{
@@ -180,7 +180,7 @@ func defineGsplat(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
-			glb, _, err := scene.ExportGLB(b, nil)
+			glb, _, err := sceneexportglb.ExportGLB(b, nil)
 			if err != nil {
 				return fail(err)
 			}

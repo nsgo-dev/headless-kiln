@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // mltcMakeTestPillar builds a 2x2x2 box (X in [-1,1], Y in [0,2], Z in [-1,1])
@@ -287,7 +287,7 @@ func TestMeshLatticeGLBRoundTripAndDeterminism(t *testing.T) {
 	out1 := filepath.Join(dir, "out1.glb")
 	out2 := filepath.Join(dir, "out2.glb")
 
-	glb, _, err := scene.ExportGLB(mltcMakeTestPillar(2), nil)
+	glb, _, err := sceneexportglb.ExportGLB(mltcMakeTestPillar(2), nil)
 	if err != nil {
 		t.Fatalf("export fixture: %v", err)
 	}

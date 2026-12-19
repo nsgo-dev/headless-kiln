@@ -15,7 +15,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 )
 
 // perfStreamFlags are the kiln perf flags of a kiln partition chunks.json.
@@ -40,13 +42,13 @@ func (f *perfStreamFlags) define(fs *flag.FlagSet) {
 	fs.StringVar(&f.from, "from", "", "chunks.json: navmesh path start `x,y,z`")
 	fs.StringVar(&f.to, "to", "", "chunks.json: navmesh path end `x,y,z`")
 	fs.Float64Var(&f.step, "step", 0, "chunks.json: `distance` between samples along the path (0 is a quarter of the chunk size)")
-	fs.StringVar(&f.resolution, "resolution", fmt.Sprintf("%dx%d", scene.DefaultStreamWidth, scene.DefaultStreamHeight), "chunks.json: screen `WxH` the required mips are computed for")
-	fs.Float64Var(&f.fov, "fov", scene.DefaultStreamFOVDeg, "chunks.json: vertical field of view in `degrees`")
-	fs.Float64Var(&f.eyeHeight, "eye-height", scene.DefaultStreamEyeHeight, "chunks.json: camera `height` above each path point")
+	fs.StringVar(&f.resolution, "resolution", fmt.Sprintf("%dx%d", sceneperf.DefaultStreamWidth, sceneperf.DefaultStreamHeight), "chunks.json: screen `WxH` the required mips are computed for")
+	fs.Float64Var(&f.fov, "fov", sceneperf.DefaultStreamFOVDeg, "chunks.json: vertical field of view in `degrees`")
+	fs.Float64Var(&f.eyeHeight, "eye-height", sceneperf.DefaultStreamEyeHeight, "chunks.json: camera `height` above each path point")
 	fs.StringVar(&f.format, "format", "", "chunks.json: GPU texture `format` bc7, bc1, astc4, astc6 or rgba8 (default astc4 for mobile and vr, bc7 otherwise)")
 }
 
-func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAMMB float64, topN int, strict bool, out string, asJSON bool, f perfStreamFlags) error {
+func runPerfStream(a *app, manifestPath string, target sceneperf.PerfTarget, maxVRAMMB float64, topN int, strict bool, out string, asJSON bool, f perfStreamFlags) error {
 	if math.IsNaN(f.radius) || math.IsInf(f.radius, 0) || f.radius < 0 {
 		return usagef("-radius must be >= 0, got %v", f.radius)
 	}
@@ -80,7 +82,7 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 	if err != nil {
 		return err
 	}
-	var manifest scene.PartitionManifest
+	var manifest sceneperf.PartitionManifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return fmt.Errorf("%s: not a kiln partition chunks.json: %w", manifestPath, err)
 	}
@@ -96,14 +98,14 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 		step = manifest.ChunkSize / 4
 	}
 
-	var positions []scene.Vec
+	var positions []scenecore2.Vec
 	switch {
 	case f.path != "":
 		pts, err := readPerfPath(f.path)
 		if err != nil {
 			return err
 		}
-		positions = scene.SamplePolyline(pts, step)
+		positions = sceneperf.SamplePolyline(pts, step)
 	case f.navmesh != "":
 		from, err := parseVec3CSV(f.from)
 		if err != nil {
@@ -117,7 +119,7 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 		if err != nil {
 			return err
 		}
-		var nm scene.NavMeshData
+		var nm scenescatter.NavMeshData
 		if err := json.Unmarshal(navRaw, &nm); err != nil {
 			return fmt.Errorf("%s: not a kiln navmesh JSON: %w", f.navmesh, err)
 		}
@@ -125,15 +127,15 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 		if !p.Found {
 			return fmt.Errorf("%s: no navmesh path from %s to %s", f.navmesh, f.from, f.to)
 		}
-		pts := make([]scene.Vec, len(p.Waypoints))
+		pts := make([]scenecore2.Vec, len(p.Waypoints))
 		for i, wp := range p.Waypoints {
-			pts[i] = scene.Vec(wp)
+			pts[i] = scenecore2.Vec(wp)
 		}
-		positions = scene.SamplePolyline(pts, step)
+		positions = sceneperf.SamplePolyline(pts, step)
 	}
 
 	dir := filepath.Dir(manifestPath)
-	chunks := make([]scene.PartitionChunk, 0, len(manifest.Chunks))
+	chunks := make([]sceneperf.PartitionChunk, 0, len(manifest.Chunks))
 	var ds []diag.Diagnostic
 	for _, info := range manifest.Chunks {
 		sc, cds, err := loadMeshInput(filepath.Join(dir, info.File))
@@ -145,11 +147,11 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 			doc := perfResult{result: result{Version: jsonVersion, Command: "perf", Diagnostics: ds}}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		chunks = append(chunks, scene.PartitionChunk{Info: info, Built: sc.Built})
+		chunks = append(chunks, sceneperf.PartitionChunk{Info: info, Built: sc.Built})
 	}
 
-	rep, err := scene.StreamBudget(chunks, scene.StreamBudgetOptions{
-		Mode:      scene.PartitionMode(manifest.Mode),
+	rep, err := sceneperf.StreamBudget(chunks, sceneperf.StreamBudgetOptions{
+		Mode:      sceneperf.PartitionMode(manifest.Mode),
 		Radius:    radius,
 		Positions: positions,
 		EyeHeight: f.eyeHeight,
@@ -187,16 +189,16 @@ func runPerfStream(a *app, manifestPath string, target scene.PerfTarget, maxVRAM
 }
 
 // readPerfPath reads a player path: an array of [x,y,z] points, or an object with a points or waypoints array (a kiln navmesh path).
-func readPerfPath(path string) ([]scene.Vec, error) {
+func readPerfPath(path string) ([]scenecore2.Vec, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	var pts []scene.Vec
+	var pts []scenecore2.Vec
 	if err := json.Unmarshal(raw, &pts); err != nil {
 		var obj struct {
-			Points    []scene.Vec `json:"points"`
-			Waypoints []scene.Vec `json:"waypoints"`
+			Points    []scenecore2.Vec `json:"points"`
+			Waypoints []scenecore2.Vec `json:"waypoints"`
 		}
 		if json.Unmarshal(raw, &obj) != nil {
 			return nil, fmt.Errorf("%s: want an array of [x,y,z] points or an object with points or waypoints: %w", path, err)
@@ -219,7 +221,7 @@ func readPerfPath(path string) ([]scene.Vec, error) {
 	return pts, nil
 }
 
-func printPerfStream(a *app, rep scene.StreamBudgetReport, topN int, out string) {
+func printPerfStream(a *app, rep sceneperf.StreamBudgetReport, topN int, out string) {
 	worst := rep.Samples[rep.Worst]
 	fmt.Fprintf(a.stdout, "perf streaming (%s, %s, radius %.4g, %dx%d, fov %.4g): %s\n",
 		rep.Target, rep.Format, rep.Radius, rep.Resolution[0], rep.Resolution[1], rep.FOVDeg, strings.ToUpper(string(rep.Status)))
@@ -266,6 +268,6 @@ func printPerfStream(a *app, rep scene.StreamBudgetReport, topN int, out string)
 	}
 }
 
-func fmtPerfVec(v scene.Vec) string {
+func fmtPerfVec(v scenecore2.Vec) string {
 	return fmt.Sprintf("[%.4g, %.4g, %.4g]", v[0], v[1], v[2])
 }

@@ -9,8 +9,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // The baked room is roomSize metres wide and tall; its depth is depth times that. A furnished room this size reads right behind a window of any size, since the shader stretches it to the window.
@@ -197,8 +197,8 @@ const (
 
 // furniture builds piece and places it. along is the position along the wall it stands against (x for the back wall, depth for side walls), or the centre for anchorFree; yaw turns a free-standing piece. A piece deeper than maxDepth is scaled down to fit.
 func (rb *roomBuilder) furniture(name, piece, style string, seed int64, anchor int, along, freeZ, yawDeg, maxDepth float64, lit bool) error {
-	spec := scene.FurnitureSpec{Piece: piece, Style: style, Scale: 1, Seed: seed}
-	sc, st, err := scene.BuildFurniture(spec)
+	spec := sceneobject.FurnitureSpec{Piece: piece, Style: style, Scale: 1, Seed: seed}
+	sc, st, err := sceneobject.BuildFurniture(spec)
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,7 @@ func (rb *roomBuilder) furniture(name, piece, style string, seed int64, anchor i
 	}
 	if d := st.Bounds.Max[depthAxis] - st.Bounds.Min[depthAxis]; maxDepth > 0 && d > maxDepth {
 		spec.Scale = math.Max(0.3, maxDepth/d)
-		if sc, st, err = scene.BuildFurniture(spec); err != nil {
+		if sc, st, err = sceneobject.BuildFurniture(spec); err != nil {
 			return err
 		}
 	}
@@ -336,7 +336,7 @@ func BuildRoom(room Room, v Variant, depth float64) (*scenemodel.Built, error) {
 		}
 	}
 
-	env, err := scene.BuildEnvironment(nil)
+	env, err := scenecore3.BuildEnvironment(nil)
 	if err != nil {
 		return nil, err
 	}
@@ -378,26 +378,26 @@ func furnish(rb *roomBuilder, room Room, d float64, lit bool) error {
 	case KindLiving:
 		picture = true
 		items = []item{
-			{scene.FurniturePieceCouch, anchorBack, 0, 0, 0, d * 0.4},
-			{scene.FurniturePieceRug, anchorFree, 0, -d * 0.5, 0, d * 0.6},
-			{scene.FurniturePieceTable, anchorFree, 0, -d * 0.42, 0, d * 0.25},
-			{scene.FurniturePieceLamp, anchorBack, w - 0.3, 0, 0, d * 0.3},
-			{scene.FurniturePieceBookshelf, anchorLeft, -d * 0.55, 0, 0, w * 0.5},
+			{sceneobject.FurniturePieceCouch, anchorBack, 0, 0, 0, d * 0.4},
+			{sceneobject.FurniturePieceRug, anchorFree, 0, -d * 0.5, 0, d * 0.6},
+			{sceneobject.FurniturePieceTable, anchorFree, 0, -d * 0.42, 0, d * 0.25},
+			{sceneobject.FurniturePieceLamp, anchorBack, w - 0.3, 0, 0, d * 0.3},
+			{sceneobject.FurniturePieceBookshelf, anchorLeft, -d * 0.55, 0, 0, w * 0.5},
 		}
 	case KindBedroom:
 		items = []item{
-			{scene.FurniturePieceBed, anchorBack, room.bedX, 0, 0, d * 0.7},
-			{scene.FurniturePieceCabinet, anchorRight, -d * 0.3, 0, 0, w * 0.4},
-			{scene.FurniturePieceLamp, anchorBack, -w + 0.3, 0, 0, d * 0.3},
-			{scene.FurniturePieceRug, anchorFree, 0, -d * 0.35, 0, d * 0.5},
+			{sceneobject.FurniturePieceBed, anchorBack, room.bedX, 0, 0, d * 0.7},
+			{sceneobject.FurniturePieceCabinet, anchorRight, -d * 0.3, 0, 0, w * 0.4},
+			{sceneobject.FurniturePieceLamp, anchorBack, -w + 0.3, 0, 0, d * 0.3},
+			{sceneobject.FurniturePieceRug, anchorFree, 0, -d * 0.35, 0, d * 0.5},
 		}
 	default:
 		picture = true
 		items = []item{
-			{scene.FurniturePieceDesk, anchorBack, room.deskX, 0, 0, d * 0.35},
-			{scene.FurniturePieceChair, anchorFree, room.deskX, -d + d*0.35 + 0.35, 180, d * 0.25},
-			{scene.FurniturePieceBookshelf, anchorRight, -d * 0.5, 0, 0, w * 0.5},
-			{scene.FurniturePieceCabinet, anchorLeft, -d * 0.35, 0, 0, w * 0.4},
+			{sceneobject.FurniturePieceDesk, anchorBack, room.deskX, 0, 0, d * 0.35},
+			{sceneobject.FurniturePieceChair, anchorFree, room.deskX, -d + d*0.35 + 0.35, 180, d * 0.25},
+			{sceneobject.FurniturePieceBookshelf, anchorRight, -d * 0.5, 0, 0, w * 0.5},
+			{sceneobject.FurniturePieceCabinet, anchorLeft, -d * 0.35, 0, 0, w * 0.4},
 		}
 	}
 	for i, it := range items {

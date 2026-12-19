@@ -23,7 +23,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // renderCommand renders one still of a scene, optionally posed by a timeline cutscene.
@@ -203,7 +209,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("render takes one scene file, got %d arguments", len(args))
 		}
-		if scene.IsScene2DFile(args[0]) {
+		if scenefbx.IsScene2DFile(args[0]) {
 			return render2D(a, fs, c, o, out, args[0])
 		}
 		if c.tSet && c.anim == "" {
@@ -280,7 +286,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := checkDOFFocus(in.sc.Built, o.dof); err != nil {
 			return err
 		}
-		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -296,7 +302,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			diag.Sort(doc.Diagnostics)
 		}
 		if o.renderer == rendererPathtrace {
-			doc.Diagnostics = append(doc.Diagnostics, scene.PathtraceDiagnostics(in.sc, allCameras || in.clip != nil)...)
+			doc.Diagnostics = append(doc.Diagnostics, scenetemple.PathtraceDiagnostics(in.sc, allCameras || in.clip != nil)...)
 			diag.Sort(doc.Diagnostics)
 		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
@@ -312,11 +318,11 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.renderer != rendererPathtrace && !o.fast {
 			if o.probes == "auto" {
 				// Bake unbaked probes at the authored pose, before posing the timeline.
-				var pOpts scene.ProbeBakeOptions
+				var pOpts scenelighting.ProbeBakeOptions
 				if a.probeBakeOpts != nil {
 					pOpts = *a.probeBakeOpts
 				}
-				doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+				doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(in.sc, pOpts)...)
 				diag.Sort(doc.Diagnostics)
 			}
 			sess, err = renderanime.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
@@ -394,7 +400,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				if camName == "" {
 					camName = fmt.Sprintf("camera-%d", idx+1)
 				}
-				restoreCam := scene.SetActiveCameraPtr(in.sc.Built, scCam)
+				restoreCam := scenecore4.SetActiveCameraPtr(in.sc.Built, scCam)
 				var sf *sampledFrame
 				var ferr error
 				if o.wantsBeauty() {
@@ -694,7 +700,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 
 // renderInputs is a loaded scene and, when an animation was given, the cutscene bound to it.
 type renderInputs struct {
-	sc   *scene.Scene
+	sc   *sceneclothedit1.Scene
 	clip *animimport.Clip // nil without -anim, when nothing was built, or when the cutscene has errors
 	ds   []diag.Diagnostic
 	// animFailed is set when -anim was given but the cutscene or an animation file it plays did not load cleanly against the scene, so the scene cannot be posed as the animation means.
@@ -717,8 +723,8 @@ func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
 	})
 }
 
-func loadProjectScene(path, camera, root string) (*scene.Scene, []diag.Diagnostic, error) {
-	opts := scene.LoadOptions{Camera: camera}
+func loadProjectScene(path, camera, root string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	opts := scenecore2.LoadOptions{Camera: camera}
 	if root != "" {
 		info, err := os.Stat(root)
 		if err != nil {
@@ -742,7 +748,7 @@ func loadProjectScene(path, camera, root string) (*scene.Scene, []diag.Diagnosti
 		opts.AssetRoot = root
 		opts.ProjectPath = filepath.ToSlash(rel)
 	}
-	return scene.Load(path, opts)
+	return sceneclothedit1.Load(path, opts)
 }
 
 // loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
@@ -757,11 +763,11 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 			return nil, usagef("%q is %s, not a scene: %s", scenePath, f.what, f.fix)
 		}
 	}
-	if scene.IsScene2DFile(scenePath) {
+	if scenefbx.IsScene2DFile(scenePath) {
 		return nil, usagef("%s is a 2D scene; kiln render, frames, inspect and check take 2D scenes, and the other commands 3D ones", scenePath)
 	}
 	var (
-		sc  *scene.Scene
+		sc  *sceneclothedit1.Scene
 		ds  []diag.Diagnostic
 		use buildCacheUse
 		err error
@@ -775,7 +781,7 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 		}
 	} else {
 		sc, ds, err = loadProjectScene(scenePath, c.camera, c.assetRoot)
-		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+		if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 			return nil, err
 		}
 		if err != nil && !diag.HasErrors(ds) {

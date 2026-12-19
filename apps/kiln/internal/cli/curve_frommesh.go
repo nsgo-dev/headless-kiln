@@ -12,7 +12,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // curveFromMesh holds the kiln curve flags of Blender's Convert Mesh to Curve: chaining a mesh's edges into curves and sweeping the profile along each.
@@ -28,28 +30,28 @@ var curveFromMeshFlags = []string{"from-mesh", "from-mesh-edges", "from-mesh-ang
 func defineCurveFromMesh(fs *flag.FlagSet) *curveFromMesh {
 	fm := &curveFromMesh{}
 	fs.StringVar(&fm.path, "from-mesh", "", "sweep the profile along chains of edges of a .glb, .gltf, .obj or .stl `model` or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given")
-	fs.StringVar(&fm.edges, "from-mesh-edges", scene.MeshCurveEdgesBoundary, "edges to chain with -from-mesh, by `mode`: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle)")
-	fs.Float64Var(&fm.angle, "from-mesh-angle", scene.DefaultMeshCurveSharpAngle, "crease angle in `degrees` for -from-mesh-edges sharp")
+	fs.StringVar(&fm.edges, "from-mesh-edges", scenescatter.MeshCurveEdgesBoundary, "edges to chain with -from-mesh, by `mode`: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle)")
+	fs.Float64Var(&fm.angle, "from-mesh-angle", scenescatter.DefaultMeshCurveSharpAngle, "crease angle in `degrees` for -from-mesh-edges sharp")
 	fs.StringVar(&fm.saveCurves, "save-curves", "", "also write each chained path as a curve YAML into `dir` (with -from-mesh)")
 	return fm
 }
 
 type curveFromMeshResult struct {
 	result
-	Input     string                `json:"input,omitempty"`
-	Mesh      string                `json:"mesh"`
-	File      string                `json:"file,omitempty"`
-	Bytes     int                   `json:"bytes,omitempty"`
-	Meshes    int                   `json:"meshes,omitempty"`
-	Materials int                   `json:"materials,omitempty"`
-	Stats     scene.CurveMeshStats  `json:"stats"`
-	FromMesh  scene.MeshCurveReport `json:"fromMesh"`
-	Curves    []string              `json:"curves,omitempty"`
+	Input     string                       `json:"input,omitempty"`
+	Mesh      string                       `json:"mesh"`
+	File      string                       `json:"file,omitempty"`
+	Bytes     int                          `json:"bytes,omitempty"`
+	Meshes    int                          `json:"meshes,omitempty"`
+	Materials int                          `json:"materials,omitempty"`
+	Stats     scenescatter.CurveMeshStats  `json:"stats"`
+	FromMesh  scenescatter.MeshCurveReport `json:"fromMesh"`
+	Curves    []string                     `json:"curves,omitempty"`
 }
 
 // run converts the mesh edges into curves swept with spec, whose points and closure each path replaces.
 // It reports whether -from-mesh was given, and so whether it handled the command.
-func (fm *curveFromMesh) run(a *app, set map[string]bool, spec scene.CurveMeshSpec, inputPath, out string, asJSON bool) (bool, error) {
+func (fm *curveFromMesh) run(a *app, set map[string]bool, spec scenescatter.CurveMeshSpec, inputPath, out string, asJSON bool) (bool, error) {
 	if fm.path == "" {
 		for _, f := range curveFromMeshFlags[1:] {
 			if set[f] {
@@ -61,7 +63,7 @@ func (fm *curveFromMesh) run(a *app, set map[string]bool, spec scene.CurveMeshSp
 	return true, fm.convert(a, set, spec, inputPath, out, asJSON)
 }
 
-func (fm *curveFromMesh) convert(a *app, set map[string]bool, spec scene.CurveMeshSpec, inputPath, out string, asJSON bool) error {
+func (fm *curveFromMesh) convert(a *app, set map[string]bool, spec scenescatter.CurveMeshSpec, inputPath, out string, asJSON bool) error {
 	for _, f := range []string{"points", "closed", "deform"} {
 		if set[f] {
 			return usagef("-%s cannot be combined with -from-mesh, which takes points and closure from the mesh edges", f)
@@ -70,10 +72,10 @@ func (fm *curveFromMesh) convert(a *app, set map[string]bool, spec scene.CurveMe
 	if math.IsNaN(fm.angle) || fm.angle < 0 || fm.angle > 180 {
 		return usagef("-from-mesh-angle must be in [0, 180], got %v", fm.angle)
 	}
-	if set["from-mesh-angle"] && fm.edges != scene.MeshCurveEdgesSharp {
+	if set["from-mesh-angle"] && fm.edges != scenescatter.MeshCurveEdgesSharp {
 		return usagef("-from-mesh-angle requires -from-mesh-edges sharp")
 	}
-	if fm.edges != scene.MeshCurveEdgesBoundary && fm.edges != scene.MeshCurveEdgesSharp {
+	if fm.edges != scenescatter.MeshCurveEdgesBoundary && fm.edges != scenescatter.MeshCurveEdgesSharp {
 		return usagef("-from-mesh-edges must be boundary or sharp, got %q", fm.edges)
 	}
 	if spec.Name == "" {
@@ -93,7 +95,7 @@ func (fm *curveFromMesh) convert(a *app, set map[string]bool, spec scene.CurveMe
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return a.finish(asJSON, &doc, &doc.result)
 	}
-	rep, err := scene.MeshEdgeCurvePaths(sc, scene.MeshCurveOptions{Edges: fm.edges, SharpAngleDeg: fm.angle})
+	rep, err := sceneterraingen.MeshEdgeCurvePaths(sc, scenescatter.MeshCurveOptions{Edges: fm.edges, SharpAngleDeg: fm.angle})
 	if err != nil {
 		return err
 	}
@@ -101,12 +103,12 @@ func (fm *curveFromMesh) convert(a *app, set map[string]bool, spec scene.CurveMe
 	if len(rep.Paths) == 0 {
 		return fmt.Errorf("curve: %s has no %s edges to convert into curves", fm.path, fm.edges)
 	}
-	built, stats, err := scene.BuildCurvesFromMeshPaths(spec, rep.Paths)
+	built, stats, err := sceneterraingen.BuildCurvesFromMeshPaths(spec, rep.Paths)
 	if err != nil {
 		return err
 	}
 	doc.Stats = stats
-	glbBytes, report, err := scene.ExportGLB(built.Built, nil)
+	glbBytes, report, err := sceneexportglb.ExportGLB(built.Built, nil)
 	if err != nil {
 		return err
 	}
@@ -122,7 +124,7 @@ func (fm *curveFromMesh) convert(a *app, set map[string]bool, spec scene.CurveMe
 		if err := os.MkdirAll(fm.saveCurves, 0o755); err != nil {
 			return err
 		}
-		for _, ps := range scene.MeshCurvePathSpecs(spec, rep.Paths) {
+		for _, ps := range scenescatter.MeshCurvePathSpecs(spec, rep.Paths) {
 			data, err := yaml.Marshal(ps)
 			if err != nil {
 				return err

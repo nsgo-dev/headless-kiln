@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshpressbrakeCommand = &clikit.Command{
@@ -2020,7 +2020,7 @@ func mprsbWriteGLB(outPath string, opts mprsbOptions) (mprsbReport, error) {
 		return mprsbReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mprsbReport{}, fmt.Errorf("meshpressbrake: export glb: %w", err)
 	}

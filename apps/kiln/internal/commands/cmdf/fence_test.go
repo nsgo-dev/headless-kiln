@@ -3,12 +3,11 @@ package cmdf
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestFenceCLIRectGateAndDeterminism(t *testing.T) {
@@ -44,7 +43,7 @@ func TestFenceCLIRectGateAndDeterminism(t *testing.T) {
 
 	resA := run(outA)
 	resB := run(outB)
-	if !resA.OK || resA.Command != "fence" || resA.Style != scene.FenceStyleSciFiBarrier || !resA.Closed || !resA.HasGate {
+	if !resA.OK || resA.Command != "fence" || resA.Style != scenewaterbody.FenceStyleSciFiBarrier || !resA.Closed || !resA.HasGate {
 		t.Fatalf("unexpected envelope: %+v", resA)
 	}
 	if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasTangents || resA.Bounds == nil {

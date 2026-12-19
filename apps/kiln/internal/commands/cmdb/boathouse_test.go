@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneboathousegen"
 )
 
 func TestBoathouseCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestBoathouseCLISingleJSONAndScene(t *testing.T) {
 
 func TestBoathouseCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.BoathouseStyles()
-	for i, preset := range scene.BoathouseTypes() {
+	styles := sceneboathousegen.BoathouseStyles()
+	for i, preset := range sceneboathousegen.BoathouseTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

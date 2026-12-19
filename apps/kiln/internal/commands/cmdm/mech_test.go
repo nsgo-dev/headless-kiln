@@ -10,15 +10,15 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 func TestMechCLIAllTypesAndSceneJSON(t *testing.T) {
 	dir := t.TempDir()
-	palettes := scene.MechPalettes()
-	weapons := scene.MechWeaponsList()
+	palettes := scenewaterbody.MechPalettes()
+	weapons := scenewaterbody.MechWeaponsList()
 
-	for i, mType := range scene.MechTypes() {
+	for i, mType := range scenewaterbody.MechTypes() {
 		pal := palettes[i%len(palettes)]
 		weap := weapons[i%len(weapons)]
 		outPath := filepath.Join(dir, mType+".glb")

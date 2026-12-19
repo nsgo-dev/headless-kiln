@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 )
 
 // The views a cutout is drawn from: side looks along +X so the character, facing +Z, faces right; front looks along -Z at its face.
@@ -221,7 +221,7 @@ func BakeCutout(o CutoutOptions) (*CutoutResult, error) {
 		return res, nil
 	}
 	if o.Studio {
-		scene.ApplyStudioLighting(sc.Built)
+		scenecore8.ApplyStudioLighting(sc.Built)
 	}
 	sub, err := findCutoutSubject(sc.Built, o.Target)
 	if err != nil {

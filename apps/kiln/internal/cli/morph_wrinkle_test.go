@@ -2,13 +2,12 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestMorphCLIWrinkle(t *testing.T) {
@@ -53,11 +52,11 @@ func TestMorphCLIWrinkle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var drv scene.WrinkleDriver
+	var drv scenewrinkle.WrinkleDriver
 	if err := json.Unmarshal(data, &drv); err != nil {
 		t.Fatal(err)
 	}
-	if drv.Masks[0] != "head_wrinkle_mask0.png" || drv.Normal != "head_wrinkle_normal.png" || len(drv.Regions) != len(scene.WrinkleRegionNames) {
+	if drv.Masks[0] != "head_wrinkle_mask0.png" || drv.Normal != "head_wrinkle_normal.png" || len(drv.Regions) != len(scenewrinkle.WrinkleRegionNames) {
 		t.Errorf("driver table = %+v", drv)
 	}
 	driven := 0

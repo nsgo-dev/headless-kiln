@@ -1,0 +1,120 @@
+package scenefloristry
+
+import (
+	"context"
+	"errors"
+	"strconv"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+// BuildSculptShellScene extracts the main solid and every shell of f, a sculpt with separate shells, smooths and decimates each on its own with opts so no two surfaces ever weld, and wraps them, appended in order, as the one part of a scene that kiln sculpt's other steps then take as they take WrapSculptAsScene's: ApplyMeshModifiers without smoothing or decimation, then PaintSculpt, BakeSculptColors and SkinSculpt, which evaluate each vertex on the field of the surface it came from.
+func BuildSculptShellScene(name string, f *sceneclothedit2.SculptField, opts scenesculpt.SculptSurfaceOptions) (*sceneclothedit1.Scene, scenesculpt.SculptSurfaces, error) {
+	return BuildSculptShellSceneCtx(context.Background(), name, f, opts)
+}
+
+// BuildSculptShellSceneCtx is BuildSculptShellScene that stops promptly when ctx is cancelled.
+func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedit2.SculptField, opts scenesculpt.SculptSurfaceOptions) (*sceneclothedit1.Scene, scenesculpt.SculptSurfaces, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, scenesculpt.SculptSurfaces{}, err
+	}
+	var rep scenesculpt.SculptSurfaces
+	pieces, ext, err := f.PolygonizeShellsCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
+	rep.Extraction = ext
+	if err != nil {
+		return nil, rep, err
+	}
+	tris := make([]int, len(pieces))
+	areas := make([]float64, len(pieces))
+	for k, pc := range pieces {
+		if err := ctx.Err(); err != nil {
+			return nil, rep, err
+		}
+		tris[k] = len(pc.Mesh.Indices) / 3
+		areas[k] = scenesculpt.MeshArea(pc.Mesh)
+		rep.SampledTriangles += tris[k]
+	}
+	targets := scenesculpt.ShareTriangles(opts.TargetTriangles, tris, areas)
+	for k := range pieces {
+		if err := ctx.Err(); err != nil {
+			return nil, rep, err
+		}
+		pc := &pieces[k]
+		tris := tris[k]
+		area := scenesculpt.RoundSig(areas[k])
+		iters := opts.Smooth
+		if pc.Tag == 0 {
+			rep.Main = &scenesculpt.SculptSurfaceInfo{SampledTriangles: tris, Area: area}
+		} else {
+			sh := &f.Shells[pc.Tag-1]
+			iters = sh.Smooth
+			info := scenesculpt.SculptShellInfo{Group: f.Groups[sh.Group].Name, Resolution: sh.Field.Res, SampledTriangles: tris, Area: area, Field: sh.Path}
+			if sh.Member >= 0 {
+				info.Member = f.Label(f.Paths[sh.Member])
+			}
+			// Six significant digits, as kiln sculpt reports the main voxel.
+			info.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(sh.Field.InternalVoxel, 'g', 6, 64), 64)
+			rep.Shells = append(rep.Shells, info)
+		}
+		if tris == 0 {
+			continue
+		}
+		target := targets[k]
+		if iters > 0 || target > 0 || opts.DecimateRatio > 0 {
+			ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
+			// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
+			organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
+			if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); err != nil {
+				return nil, rep, err
+			}
+			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
+		}
+		if pc.Tag > 0 {
+			rep.Shells[len(rep.Shells)-1].Triangles = len(pc.Mesh.Indices) / 3
+		} else {
+			rep.Main.Triangles = len(pc.Mesh.Indices) / 3
+		}
+	}
+	mesh, tags := scenesculpt.MergePieces(pieces)
+	// The tags ride through ApplyMeshModifiers in the vertex colours, which every modifier carries with its vertex (unwrapping copies a seam vertex's to each copy, and the similarity leaves them alone); PaintSculpt takes them back out before it colours anything.
+	carrier := make([]math3d.Vec4, len(tags))
+	for v, t := range tags {
+		carrier[v] = math3d.Vec4{X: float32(t)}
+	}
+	sc := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial(), VertexColors: carrier}})
+	sc.SculptShellCarrier = true
+	return sc, rep, nil
+}
+
+// takeShellTags moves the surface tags BuildSculptShellScene put in the vertex colours of sc's one part into sc.sculptShellTags. A sculpt with shells must come from BuildSculptShellScene.
+func TakeShellTags(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField) error {
+	if !f.HasShells() {
+		return nil
+	}
+	if sc.SculptShellTags != nil {
+		return nil
+	}
+	if !sc.SculptShellCarrier {
+		return errors.New("sculpt paint: a sculpt with separate shells must be built by BuildSculptShellScene")
+	}
+	p := &sc.Built.Drawables[0].Parts[0]
+	if len(p.VertexColors) != len(p.Mesh.Positions) {
+		return errors.New("sculpt paint: the shell tags did not survive the mesh modifiers")
+	}
+	tags := make([]int32, len(p.VertexColors))
+	for v, c := range p.VertexColors {
+		tags[v] = int32(c.X)
+	}
+	p.VertexColors = nil
+	sc.SculptShellTags, sc.SculptShellCarrier = [][]int32{tags}, false
+	return nil
+}

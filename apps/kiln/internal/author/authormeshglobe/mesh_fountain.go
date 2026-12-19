@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // MeshFountainStyle identifies one of the 5 procedural architectural fountain styles.
@@ -100,7 +101,7 @@ type MeshFountainReport struct {
 	Vertices    int               `json:"vertices"`
 	Triangles   int               `json:"triangles"`
 	Materials   []string          `json:"materials"`
-	Bounds      scene.Box         `json:"bounds"`
+	Bounds      scenecore4.Box    `json:"bounds"`
 	HasUVs      bool              `json:"hasUVs"`
 	HasTangents bool              `json:"hasTangents"`
 }
@@ -1456,7 +1457,7 @@ func BuildMeshFountain(opts MeshFountainOptions) (*scenemodel.Built, MeshFountai
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1563,7 +1564,7 @@ func WriteMeshFountainGLB(path string, opts MeshFountainOptions) (MeshFountainRe
 	if err != nil {
 		return MeshFountainReport{}, err
 	}
-	glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshFountainReport{}, fmt.Errorf("author: export fountain GLB: %w", err)
 	}

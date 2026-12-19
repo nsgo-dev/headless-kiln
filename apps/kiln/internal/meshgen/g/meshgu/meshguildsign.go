@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 var MeshguildsignCommand = &clikit.Command{
@@ -1517,7 +1517,7 @@ func mgsnWriteGLB(outPath string, opts mgsnOptions) (mgsnReport, error) {
 		return mgsnReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return mgsnReport{}, fmt.Errorf("meshguildsign: export glb: %w", err)
 	}

@@ -11,7 +11,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // siegeCommand generates procedural medieval/fantasy siege engines and war machines
@@ -25,21 +31,21 @@ var SiegeCommand = &clikit.Command{
 
 type siegeResult struct {
 	clikit.Result
-	Type        string     `json:"type"`
-	State       string     `json:"state"`
-	Scale       float64    `json:"scale"`
-	Palette     string     `json:"palette"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	SceneFile   string     `json:"sceneFile,omitempty"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasUVs      bool       `json:"hasUVs"`
-	HasTangents bool       `json:"hasTangents"`
+	Type        string          `json:"type"`
+	State       string          `json:"state"`
+	Scale       float64         `json:"scale"`
+	Palette     string          `json:"palette"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	SceneFile   string          `json:"sceneFile,omitempty"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasUVs      bool            `json:"hasUVs"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineSiege(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -54,15 +60,15 @@ func defineSiege(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&siegeType, "type", scene.DefaultSiegeType,
-		fmt.Sprintf("siege engine `preset`: %s", strings.Join(scene.SiegeTypes(), ", ")))
-	fs.StringVar(&state, "state", scene.DefaultSiegeState,
-		fmt.Sprintf("mechanical combat `state`: %s", strings.Join(scene.SiegeStates(), ", ")))
-	fs.Float64Var(&scale, "scale", scene.DefaultSiegeScale, "uniform scale `multiplier` (> 0)")
-	fs.StringVar(&palette, "palette", scene.DefaultSiegePalette,
-		fmt.Sprintf("material `palette`: %s", strings.Join(scene.SiegePalettes(), ", ")))
+	fs.StringVar(&siegeType, "type", scenebiome.DefaultSiegeType,
+		fmt.Sprintf("siege engine `preset`: %s", strings.Join(scenebiome.SiegeTypes(), ", ")))
+	fs.StringVar(&state, "state", scenebiome.DefaultSiegeState,
+		fmt.Sprintf("mechanical combat `state`: %s", strings.Join(scenebiome.SiegeStates(), ", ")))
+	fs.Float64Var(&scale, "scale", scenebiome.DefaultSiegeScale, "uniform scale `multiplier` (> 0)")
+	fs.StringVar(&palette, "palette", scenebiome.DefaultSiegePalette,
+		fmt.Sprintf("material `palette`: %s", strings.Join(scenebiome.SiegePalettes(), ", ")))
 	fs.StringVar(&sceneOut, "scene", "", "optional ready-to-render `.scene.yaml` file with dramatic battlefield lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultSiegeSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultSiegeSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -80,19 +86,19 @@ func defineSiege(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-scale must be positive, got %v", scale)
 		}
 
-		spec := scene.SiegeSpec{
+		spec := scenebiome.SiegeSpec{
 			Type:    siegeType,
 			State:   state,
 			Scale:   scale,
 			Palette: palette,
 			Seed:    seed,
 		}
-		builtScene, stats, err := scene.BuildSiege(spec)
+		builtScene, stats, err := scenebiome.BuildSiege(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -111,7 +117,7 @@ func defineSiege(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneBytes, err := scene.BuildSiegeSceneYAML(filepath.ToSlash(relGLB), stats)
+			sceneBytes, err := scenebiome.BuildSiegeSceneYAML(filepath.ToSlash(relGLB), stats)
 			if err != nil {
 				return err
 			}

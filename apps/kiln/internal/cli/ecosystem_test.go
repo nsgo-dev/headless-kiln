@@ -8,17 +8,18 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 func TestEcosystemCommand(t *testing.T) {
 	dir := t.TempDir()
 
 	// Generate a real sloped procedural terrain .glb to feed into `kiln ecosystem`.
-	terrain, err := scene.BuildTerrain(scene.TerrainOptions{
+	terrain, err := sceneterraingen.BuildTerrain(sceneterraingen.TerrainOptions{
 		Name:   "test_terrain",
-		Preset: scene.TerrainPresetMountains,
+		Preset: sceneterraingen.TerrainPresetMountains,
 		ResX:   40,
 		ResZ:   40,
 		SizeX:  48,
@@ -29,7 +30,7 @@ func TestEcosystemCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildTerrain: %v", err)
 	}
-	terrainGLB, _, err := scene.ExportGLB(terrain.Scene.Built, nil)
+	terrainGLB, _, err := sceneexportglb.ExportGLB(terrain.Scene.Built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB terrain: %v", err)
 	}
@@ -107,7 +108,7 @@ func TestEcosystemCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read ecosystem.json: %v", err)
 	}
-	var manifest scene.EcosystemManifest
+	var manifest scenespline.EcosystemManifest
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		t.Fatalf("unmarshal ecosystem.json: %v", err)
 	}

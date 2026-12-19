@@ -15,7 +15,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // ClothBakeFormat selects the output asset representation for BakeClothCache.
@@ -1290,7 +1297,7 @@ func buildClothBakeMorphGLB(
 	built.Meshes = int(meshID - 1)
 	built.Materials = int(matID - 1)
 
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1307,9 +1314,9 @@ func buildClothBakeMorphGLB(
 		values[fi*nFrames+fi] = 1.0
 	}
 
-	channels := make([]scene.GLBNodeChannel, len(meshNodes))
+	channels := make([]scenecore2.GLBNodeChannel, len(meshNodes))
 	for i, nodeIdx := range meshNodes {
-		channels[i] = scene.GLBNodeChannel{
+		channels[i] = scenecore2.GLBNodeChannel{
 			Node:          nodeIdx,
 			Path:          "weights",
 			Values:        values,
@@ -1317,7 +1324,7 @@ func buildClothBakeMorphGLB(
 		}
 	}
 
-	glbBytes, _, err = scene.AppendGLBAnimations(glbBytes, []scene.GLBNodeAnimation{{
+	glbBytes, _, err = scenecore6.AppendGLBAnimations(glbBytes, []scenecore4.GLBNodeAnimation{{
 		Name:     ex.label + "_bake",
 		Times:    times,
 		Channels: channels,
@@ -1518,7 +1525,7 @@ func buildClothBakeVAT(
 	built.Meshes = int(meshID - 1)
 	built.Materials = int(matID - 1)
 
-	glbBytes, err := scene.EncodeGLBFull(built, nil)
+	glbBytes, err := sceneexportglb.EncodeGLBFull(built, nil)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}

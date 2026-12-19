@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func muvcTestBuiltFromMesh(m render3d.Mesh) *scenemodel.Built {
@@ -268,7 +268,7 @@ func TestMeshUVCheckGLBRoundtripAndDeterminism(t *testing.T) {
 	glbPath := filepath.Join(dir, "quad.glb")
 
 	built := muvcTestBuiltFromMesh(muvcTestUnitQuad())
-	glb, _, err := scene.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB: %v", err)
 	}

@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
 )
 
 func TestArmoryCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestArmoryCLISingleJSONAndScene(t *testing.T) {
 
 func TestArmoryCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ArmoryStyles()
-	for i, preset := range scene.ArmoryTypes() {
+	styles := scenedistillery.ArmoryStyles()
+	for i, preset := range scenedistillery.ArmoryTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

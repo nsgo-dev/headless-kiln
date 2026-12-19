@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 func TestClocktowerCLISingleJSONAndScene(t *testing.T) {
@@ -64,8 +63,8 @@ func TestClocktowerCLISingleJSONAndScene(t *testing.T) {
 
 func TestClocktowerCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scene.ClocktowerStyles()
-	for i, preset := range scene.ClocktowerTypes() {
+	styles := sceneclothproxy.ClocktowerStyles()
+	for i, preset := range sceneclothproxy.ClocktowerTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

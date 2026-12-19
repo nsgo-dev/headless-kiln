@@ -9,7 +9,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Clip NLA layering operations, blend modes and additive reference poses.
@@ -231,7 +232,7 @@ func FindRigBone(rig *anim3d.Rig, m *anim3d.BoneMap, name string) (int, bool) {
 	return -1, false
 }
 
-func LayerMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, baseIdx, overIdx int, mode, addRef string, times []float64, baseDur float64, overlayAt func(float64) (float64, float32)) {
+func LayerMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, baseIdx, overIdx int, mode, addRef string, times []float64, baseDur float64, overlayAt func(float64) (float64, float32)) {
 	baseAnim := &doc.Animations[baseIdx]
 	overAnim := &doc.Animations[overIdx]
 	var nodes []int
@@ -260,7 +261,7 @@ func LayerMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, baseIdx, overI
 				}
 			}
 		}
-		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		ch := scenecore2.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
 		var a, b []float32
 		for _, t := range times {
 			var ok bool

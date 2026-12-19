@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // Quadruped gaits Quadruped generates. QuadAuto picks the gait a quadruped uses at TravelSpeed, by its Froude number.
@@ -165,8 +166,8 @@ type quadFoot struct {
 }
 
 // Quadruped generates a quadruped gait or idle clip on a rig carrying NSGo Game's quadruped roles: each paw lands at its gait's phase of the cycle, stays planted by two-bone IK for its duty factor, peels off and folds through its swing to the next plant a stride ahead, while the body bounces, rocks and flexes its back, the neck nods against it and the tail follows through. The rig faces the way its chest is from its hips and stands with up along +Y. Stride and speed default from the leg length by the Froude number, the stride after Alexander's 2.3·h·Fr^0.3. The cycle starts at the first footfall and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. Each landing marks a footstep event on the first frame the paw is down, its payload the foot. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
-func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scene.GLBNodeAnimation, QuadrupedReport, error) {
-	var none scene.GLBNodeAnimation
+func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimation, QuadrupedReport, error) {
+	var none scenecore4.GLBNodeAnimation
 	rep := QuadrupedReport{Gait: o.Gait}
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip quadruped: fps must be positive")
@@ -340,7 +341,7 @@ func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scene.GLBNodeAnimation, 
 	}
 	an := q.rp.Animation("", clip)
 	for _, e := range rep.Events {
-		an.Events = append(an.Events, scene.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
+		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}
 	return an, rep, nil
 }

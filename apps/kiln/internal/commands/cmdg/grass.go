@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 // grassCommand generates procedural game grass, wheat, fern, wildflower and moss clumps
@@ -23,18 +25,18 @@ var GrassCommand = &clikit.Command{
 }
 
 type grassItemOutput struct {
-	Preset        string    `json:"preset"`
-	File          string    `json:"file"`
-	Bytes         int       `json:"bytes"`
-	Meshes        int       `json:"meshes"`
-	Materials     []string  `json:"materials"`
-	Blades        int       `json:"blades"`
-	Flowers       int       `json:"flowers,omitempty"`
-	Vertices      int       `json:"vertices"`
-	Triangles     int       `json:"triangles"`
-	Bounds        scene.Box `json:"bounds"`
-	HasTangents   bool      `json:"hasTangents"`
-	HasWindColors bool      `json:"hasWindColors"`
+	Preset        string         `json:"preset"`
+	File          string         `json:"file"`
+	Bytes         int            `json:"bytes"`
+	Meshes        int            `json:"meshes"`
+	Materials     []string       `json:"materials"`
+	Blades        int            `json:"blades"`
+	Flowers       int            `json:"flowers,omitempty"`
+	Vertices      int            `json:"vertices"`
+	Triangles     int            `json:"triangles"`
+	Bounds        scenecore4.Box `json:"bounds"`
+	HasTangents   bool           `json:"hasTangents"`
+	HasWindColors bool           `json:"hasWindColors"`
 }
 
 type grassResult struct {
@@ -50,7 +52,7 @@ type grassResult struct {
 	Flowers       int               `json:"flowers,omitempty"`
 	Vertices      int               `json:"vertices,omitempty"`
 	Triangles     int               `json:"triangles,omitempty"`
-	Bounds        *scene.Box        `json:"bounds,omitempty"`
+	Bounds        *scenecore4.Box   `json:"bounds,omitempty"`
 	HasTangents   bool              `json:"hasTangents,omitempty"`
 	HasWindColors bool              `json:"hasWindColors,omitempty"`
 	Clumps        []grassItemOutput `json:"clumps,omitempty"`
@@ -71,13 +73,13 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir      string
 		asJSON      bool
 	)
-	fs.StringVar(&preset, "preset", scene.GrassPresetTuft, "groundcover `preset`: tuft, wheat, fern, flower, moss, or kit (all 5 presets)")
-	fs.IntVar(&blades, "blades", 0, fmt.Sprintf("blade, stalk, frond or leaf count `N` (%d-%d; 0 uses preset default, 18 for tuft)", scene.MinGrassBlades, scene.MaxGrassBlades))
+	fs.StringVar(&preset, "preset", scenevfx.GrassPresetTuft, "groundcover `preset`: tuft, wheat, fern, flower, moss, or kit (all 5 presets)")
+	fs.IntVar(&blades, "blades", 0, fmt.Sprintf("blade, stalk, frond or leaf count `N` (%d-%d; 0 uses preset default, 18 for tuft)", scenevfx.MinGrassBlades, scenevfx.MaxGrassBlades))
 	fs.Float64Var(&height, "height", 0, "clump height in `metres` (0 uses preset default, 0.45 for tuft)")
 	fs.Float64Var(&width, "width", 0, "blade or frond width in `metres` (0 scales with preset and height)")
 	fs.Float64Var(&radius, "radius", 0, "clump footprint radius in `metres` (0 uses preset default, 0.25 for tuft)")
 	fs.Float64Var(&droop, "droop", 0, "blade arch and gravity droop `factor` (>= 0; omit for preset default)")
-	fs.Int64Var(&seed, "seed", scene.DefaultGrassSeed, "deterministic RNG `seed`")
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultGrassSeed, "deterministic RNG `seed`")
 	fs.StringVar(&color, "color", "", "foliage material base sRGB `#rrggbb` color (empty uses preset default)")
 	fs.StringVar(&flowerColor, "flower-color", "", "blossom material base sRGB `#rrggbb` color for the flower preset (empty uses preset default)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-preset export)")
@@ -90,13 +92,13 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if presetNorm == "" {
-			presetNorm = scene.GrassPresetTuft
+			presetNorm = scenevfx.GrassPresetTuft
 		}
 
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		baseSpec := scene.GrassSpec{
+		baseSpec := scenevfx.GrassSpec{
 			Seed:        seed,
 			Blades:      blades,
 			Height:      height,
@@ -121,7 +123,7 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
-			kitPresets := scene.GrassKitPresets()
+			kitPresets := scenevfx.GrassKitPresets()
 			outputs := make([]grassItemOutput, 0, len(kitPresets))
 			totalBytes := 0
 			totalVerts := 0
@@ -130,11 +132,11 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for _, p := range kitPresets {
 				spec := baseSpec
 				spec.Preset = p
-				builtScene, stats, err := scene.BuildGrass(spec)
+				builtScene, stats, err := scenevfx.BuildGrass(spec)
 				if err != nil {
 					return clikit.Usagef("%v", err)
 				}
-				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 				if err != nil {
 					return err
 				}
@@ -194,11 +196,11 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		spec := baseSpec
 		spec.Preset = presetNorm
-		builtScene, stats, err := scene.BuildGrass(spec)
+		builtScene, stats, err := scenevfx.BuildGrass(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // ShipStyle identifies one of the 5 procedural ship and starcraft presets
@@ -149,22 +150,22 @@ func DefaultMeshShipOptions() MeshShipOptions {
 
 // MeshShipReport summarizes a generated procedural ship asset.
 type MeshShipReport struct {
-	Style       ShipStyle `json:"style"`
-	Length      float64   `json:"length"`
-	Width       float64   `json:"width"`
-	Height      float64   `json:"height"`
-	Sails       bool      `json:"sails"`
-	Glow        bool      `json:"glow"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file,omitempty"`
-	Bytes       int       `json:"bytes,omitempty"`
-	Meshes      int       `json:"meshes"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Materials   []string  `json:"materials"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Style       ShipStyle      `json:"style"`
+	Length      float64        `json:"length"`
+	Width       float64        `json:"width"`
+	Height      float64        `json:"height"`
+	Sails       bool           `json:"sails"`
+	Glow        bool           `json:"glow"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file,omitempty"`
+	Bytes       int            `json:"bytes,omitempty"`
+	Meshes      int            `json:"meshes"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Materials   []string       `json:"materials"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type mshpResolvedOpts struct {
@@ -1411,7 +1412,7 @@ func BuildMeshShip(opts MeshShipOptions) (*scenemodel.Built, MeshShipReport, err
 		totalTris   int
 		hasUVs      = true
 		hasTangents = true
-		bounds      = scene.Box{
+		bounds      = scenecore4.Box{
 			Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 			Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
 		}
@@ -1515,7 +1516,7 @@ func WriteMeshShipGLB(path string, opts MeshShipOptions) (MeshShipReport, error)
 	if err != nil {
 		return MeshShipReport{}, err
 	}
-	glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+	glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshShipReport{}, fmt.Errorf("meshship: export GLB: %w", err)
 	}

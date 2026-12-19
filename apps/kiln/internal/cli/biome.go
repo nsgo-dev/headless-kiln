@@ -12,7 +12,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // biomeCommand composes a complete playable procedural game biome level (terrain, water,
@@ -33,12 +34,12 @@ type biomeAssetEntry struct {
 
 type biomeResult struct {
 	result
-	OutDir      string             `json:"outDir"`
-	SceneFile   string             `json:"sceneFile"`
-	SummaryFile string             `json:"summaryFile"`
-	TotalBytes  int                `json:"totalBytes"`
-	Summary     scene.BiomeSummary `json:"summary"`
-	Files       []biomeAssetEntry  `json:"files"`
+	OutDir      string                  `json:"outDir"`
+	SceneFile   string                  `json:"sceneFile"`
+	SummaryFile string                  `json:"summaryFile"`
+	TotalBytes  int                     `json:"totalBytes"`
+	Summary     scenebiome.BiomeSummary `json:"summary"`
+	Files       []biomeAssetEntry       `json:"files"`
 }
 
 func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
@@ -51,13 +52,13 @@ func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&biome, "biome", string(scene.DefaultBiomePreset),
-		fmt.Sprintf("biome `preset`: %s", strings.Join(scene.BiomePresets(), ", ")))
-	fs.Float64Var(&size, "size", scene.DefaultBiomeSize,
-		fmt.Sprintf("terrain extent in `metres` (%.0f-%.0f)", scene.MinBiomeSize, scene.MaxBiomeSize))
-	fs.Float64Var(&density, "density", scene.DefaultBiomeDensity,
-		fmt.Sprintf("prop and foliage placement density `multiplier` (%.1f-%.1f)", scene.MinBiomeDensity, scene.MaxBiomeDensity))
-	fs.Int64Var(&seed, "seed", scene.DefaultBiomeSeed, "deterministic RNG `seed`")
+	fs.StringVar(&biome, "biome", string(scenebiome.DefaultBiomePreset),
+		fmt.Sprintf("biome `preset`: %s", strings.Join(scenebiome.BiomePresets(), ", ")))
+	fs.Float64Var(&size, "size", scenebiome.DefaultBiomeSize,
+		fmt.Sprintf("terrain extent in `metres` (%.0f-%.0f)", scenebiome.MinBiomeSize, scenebiome.MaxBiomeSize))
+	fs.Float64Var(&density, "density", scenebiome.DefaultBiomeDensity,
+		fmt.Sprintf("prop and foliage placement density `multiplier` (%.1f-%.1f)", scenebiome.MinBiomeDensity, scenebiome.MaxBiomeDensity))
+	fs.Int64Var(&seed, "seed", scenebiome.DefaultBiomeSeed, "deterministic RNG `seed`")
 	fs.StringVar(&outDir, "out-dir", "./biome", "output `directory` for biome.scene.yaml, biome.json and GLB assets")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -70,18 +71,18 @@ func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-out-dir cannot be empty")
 		}
 
-		preset, err := scene.ParseBiomePreset(biome)
+		preset, err := scenebiome.ParseBiomePreset(biome)
 		if err != nil {
 			return usagef("-biome: %v", err)
 		}
-		if size < scene.MinBiomeSize || size > scene.MaxBiomeSize {
-			return usagef("-size must be between %.0f and %.0f metres, got %v", scene.MinBiomeSize, scene.MaxBiomeSize, size)
+		if size < scenebiome.MinBiomeSize || size > scenebiome.MaxBiomeSize {
+			return usagef("-size must be between %.0f and %.0f metres, got %v", scenebiome.MinBiomeSize, scenebiome.MaxBiomeSize, size)
 		}
-		if density < scene.MinBiomeDensity || density > scene.MaxBiomeDensity {
-			return usagef("-density must be between %.1f and %.1f, got %v", scene.MinBiomeDensity, scene.MaxBiomeDensity, density)
+		if density < scenebiome.MinBiomeDensity || density > scenebiome.MaxBiomeDensity {
+			return usagef("-density must be between %.1f and %.1f, got %v", scenebiome.MinBiomeDensity, scenebiome.MaxBiomeDensity, density)
 		}
 
-		built, err := scene.BuildBiome(scene.BiomeOptions{
+		built, err := scenebiome.BuildBiome(scenebiome.BiomeOptions{
 			Preset:  preset,
 			Size:    size,
 			Density: density,
@@ -98,7 +99,7 @@ func defineBiome(a *app, fs *flag.FlagSet) func([]string) error {
 		entries := make([]biomeAssetEntry, 0, len(built.Assets))
 		totalBytes := 0
 		for _, asset := range built.Assets {
-			glbBytes, _, err := scene.ExportGLB(asset.Scene.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(asset.Scene.Built, nil)
 			if err != nil {
 				return fmt.Errorf("export %s: %w", asset.Name, err)
 			}

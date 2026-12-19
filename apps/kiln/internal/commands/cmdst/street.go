@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // streetCommand generates ground-aligned procedural urban street furniture and city props.
@@ -23,20 +24,20 @@ var StreetCommand = &clikit.Command{
 
 type streetResult struct {
 	clikit.Result
-	Piece       string     `json:"piece"`
-	Theme       string     `json:"theme"`
-	Lit         bool       `json:"lit"`
-	Scale       float64    `json:"scale"`
-	Seed        int64      `json:"seed"`
-	File        string     `json:"file"`
-	Bytes       int        `json:"bytes"`
-	Meshes      int        `json:"meshes"`
-	Materials   []string   `json:"materials"`
-	Sockets     []string   `json:"sockets,omitempty"`
-	Vertices    int        `json:"vertices"`
-	Triangles   int        `json:"triangles"`
-	Bounds      *scene.Box `json:"bounds"`
-	HasTangents bool       `json:"hasTangents"`
+	Piece       string          `json:"piece"`
+	Theme       string          `json:"theme"`
+	Lit         bool            `json:"lit"`
+	Scale       float64         `json:"scale"`
+	Seed        int64           `json:"seed"`
+	File        string          `json:"file"`
+	Bytes       int             `json:"bytes"`
+	Meshes      int             `json:"meshes"`
+	Materials   []string        `json:"materials"`
+	Sockets     []string        `json:"sockets,omitempty"`
+	Vertices    int             `json:"vertices"`
+	Triangles   int             `json:"triangles"`
+	Bounds      *scenecore4.Box `json:"bounds"`
+	HasTangents bool            `json:"hasTangents"`
 }
 
 func defineStreet(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -49,11 +50,11 @@ func defineStreet(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&piece, "piece", scene.DefaultStreetPiece, "street `piece`: streetlight, traffic-light, fire-hydrant, bench, trash-bin, bus-stop, mailbox, bollard, vending-machine, or phone-booth")
-	fs.StringVar(&theme, "theme", scene.DefaultStreetTheme, "visual `theme`: modern, vintage, cyberpunk, or industrial")
-	fs.BoolVar(&lit, "lit", scene.DefaultStreetLit, "enable emissive lamps, screens, signals, and glowing collars")
-	fs.Float64Var(&scale, "scale", scene.DefaultStreetScale, "uniform scale `factor` applied to the street prop")
-	fs.Int64Var(&seed, "seed", scene.DefaultStreetSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&piece, "piece", scenewaterbody.DefaultStreetPiece, "street `piece`: streetlight, traffic-light, fire-hydrant, bench, trash-bin, bus-stop, mailbox, bollard, vending-machine, or phone-booth")
+	fs.StringVar(&theme, "theme", scenewaterbody.DefaultStreetTheme, "visual `theme`: modern, vintage, cyberpunk, or industrial")
+	fs.BoolVar(&lit, "lit", scenewaterbody.DefaultStreetLit, "enable emissive lamps, screens, signals, and glowing collars")
+	fs.Float64Var(&scale, "scale", scenewaterbody.DefaultStreetScale, "uniform scale `factor` applied to the street prop")
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultStreetSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -68,18 +69,18 @@ func defineStreet(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.StreetSpec{
+		spec := scenewaterbody.StreetSpec{
 			Piece: piece,
 			Theme: theme,
 			Lit:   &lit,
 			Scale: scale,
 			Seed:  seed,
 		}
-		builtScene, stats, err := scene.BuildStreet(spec)
+		builtScene, stats, err := scenewaterbody.BuildStreet(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportStreetGLB(builtScene, stats)
+		glbBytes, report, err := scenewaterbody.ExportStreetGLB(builtScene, stats)
 		if err != nil {
 			return err
 		}

@@ -17,7 +17,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
 )
 
 var csgCommand = &command{
@@ -29,21 +34,21 @@ var csgCommand = &command{
 
 type csgResult struct {
 	result
-	Op          string     `json:"op"`
-	Input       string     `json:"input"`
-	Tool        string     `json:"tool,omitempty"`
-	File        string     `json:"file,omitempty"`
-	Sidecars    []string   `json:"sidecars,omitempty"`
-	Format      string     `json:"format,omitempty"`
-	Bytes       int        `json:"bytes,omitempty"`
-	Triangles   int        `json:"triangles"`
-	Vertices    int        `json:"vertices"`
-	Volume      float64    `json:"volume"`
-	SurfaceArea float64    `json:"surfaceArea"`
-	Watertight  bool       `json:"watertight"`
-	BevelEdges  int        `json:"bevelEdges,omitempty"`
-	BevelWidth  float64    `json:"bevelWidth,omitempty"`
-	Bounds      *scene.Box `json:"bounds,omitempty"`
+	Op          string          `json:"op"`
+	Input       string          `json:"input"`
+	Tool        string          `json:"tool,omitempty"`
+	File        string          `json:"file,omitempty"`
+	Sidecars    []string        `json:"sidecars,omitempty"`
+	Format      string          `json:"format,omitempty"`
+	Bytes       int             `json:"bytes,omitempty"`
+	Triangles   int             `json:"triangles"`
+	Vertices    int             `json:"vertices"`
+	Volume      float64         `json:"volume"`
+	SurfaceArea float64         `json:"surfaceArea"`
+	Watertight  bool            `json:"watertight"`
+	BevelEdges  int             `json:"bevelEdges,omitempty"`
+	BevelWidth  float64         `json:"bevelWidth,omitempty"`
+	Bounds      *scenecore4.Box `json:"bounds,omitempty"`
 }
 
 func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -163,16 +168,16 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		sc := polyMeshToScene(stem, resMesh)
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			outBytes, err = scene.EncodeGLBFull(sc.Built, nil)
+			outBytes, err = sceneexportglb.EncodeGLBFull(sc.Built, nil)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, basePath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, basePath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
@@ -207,7 +212,7 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		bb := resMesh.Bounds()
 		if !bb.IsEmpty() {
-			doc.Bounds = &scene.Box{
+			doc.Bounds = &scenecore4.Box{
 				Min: v6(bb.Min),
 				Max: v6(bb.Max),
 			}
@@ -222,7 +227,7 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 func loadPolyMesh(path string, repair bool) (*cadcore.PolyMesh, error) {
-	verts, tris, err := scene.LoadMeshTriangles(path)
+	verts, tris, err := sceneclothedit3.LoadMeshTriangles(path)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +271,7 @@ func trianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cadcore.PolyMesh 
 	return m
 }
 
-func polyMeshToScene(name string, m *cadcore.PolyMesh) *scene.Scene {
+func polyMeshToScene(name string, m *cadcore.PolyMesh) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode(name)
 	_ = root.AddChild(n)
@@ -296,7 +301,7 @@ func polyMeshToScene(name string, m *cadcore.PolyMesh) *scene.Scene {
 		Meshes:    len(d.Parts),
 		Materials: 1,
 	}
-	return &scene.Scene{
+	return &sceneclothedit1.Scene{
 		Path:          name + ".glb",
 		Built:         b,
 		MaterialNames: map[uint32]string{1: cadcompile.DefaultMaterialName},

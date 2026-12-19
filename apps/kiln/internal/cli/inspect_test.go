@@ -11,14 +11,15 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // Scene fixtures of the scene package's inspect tests.
 const (
-	twoBoxScene  = "../scene/testdata/inspect/two-box.scene.yaml"
-	twoBoxGolden = "../scene/testdata/inspect/two-box.inspect.json"
-	framingScene = "../scene/testdata/inspect/framing.scene.yaml"
+	twoBoxScene  = "../scene/project/sceneprojectbake/testdata/inspect/two-box.scene.yaml"
+	twoBoxGolden = "../scene/project/sceneprojectbake/testdata/inspect/two-box.inspect.json"
+	framingScene = "../scene/project/sceneprojectbake/testdata/inspect/framing.scene.yaml"
 	// basicScene is the render package's basic scene: a lit, grounded scene with nothing wrong.
 	basicScene = "../render/renderanime/testdata/basic.scene.yaml"
 )
@@ -50,10 +51,10 @@ func TestInspectMatchesGolden(t *testing.T) {
 		doc.Diagnostics[i].File = filepath.Base(doc.Diagnostics[i].File)
 	}
 	got, err := json.MarshalIndent(struct {
-		Report      *scene.Report     `json:"report"`
-		Diagnostics []diag.Diagnostic `json:"diagnostics"`
+		Report      *scenescatter.Report `json:"report"`
+		Diagnostics []diag.Diagnostic    `json:"diagnostics"`
 	}{
-		Report: &scene.Report{
+		Report: &scenescatter.Report{
 			Counts: *doc.Scene.Counts, WorldBounds: doc.Scene.WorldBounds, Camera: doc.Camera,
 			Nodes: doc.Nodes, Lights: doc.Lights, Islands: doc.Islands,
 		},
@@ -95,7 +96,7 @@ func TestInspectTrack(t *testing.T) {
 	}
 	for n, p := range doc.Tracks["crate"] {
 		a := 2 * math.Pi * float64(n) / 12
-		want := scene.Vec{round4(float32(0.7 * math.Cos(a))), 0.3, round4(float32(-0.7 * math.Sin(a)))}
+		want := scenecore2.Vec{round4(float32(0.7 * math.Cos(a))), 0.3, round4(float32(-0.7 * math.Sin(a)))}
 		for k := range p {
 			if math.Abs(p[k]-want[k]) > 2e-4 {
 				t.Errorf("frame %d: crate at %v, want %v", n+1, p, want)
@@ -103,7 +104,7 @@ func TestInspectTrack(t *testing.T) {
 			}
 		}
 	}
-	if sp := doc.Tracks["spinner"]; sp[0] != sp[2] || sp[0] != (scene.Vec{0, 0.3, 0}) {
+	if sp := doc.Tracks["spinner"]; sp[0] != sp[2] || sp[0] != (scenecore2.Vec{0, 0.3, 0}) {
 		t.Errorf("spinner track = %v", sp)
 	}
 	if doc.Scene.Frame != 2 || math.Abs(doc.Scene.Time-1.0/12) > 1e-9 {

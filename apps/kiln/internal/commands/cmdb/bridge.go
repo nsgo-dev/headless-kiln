@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
 )
 
 // bridgeCommand generates procedural game bridges and elevated walkways or a full 4-style kit.
@@ -22,15 +24,15 @@ var BridgeCommand = &clikit.Command{
 }
 
 type bridgeItemOutput struct {
-	Style       string    `json:"style"`
-	File        string    `json:"file"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasTangents bool      `json:"hasTangents"`
+	Style       string         `json:"style"`
+	File        string         `json:"file"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 type bridgeResult struct {
@@ -50,7 +52,7 @@ type bridgeResult struct {
 	Materials   []string           `json:"materials,omitempty"`
 	Vertices    int                `json:"vertices,omitempty"`
 	Triangles   int                `json:"triangles,omitempty"`
-	Bounds      *scene.Box         `json:"bounds,omitempty"`
+	Bounds      *scenecore4.Box    `json:"bounds,omitempty"`
 	HasTangents bool               `json:"hasTangents,omitempty"`
 	Bridges     []bridgeItemOutput `json:"bridges,omitempty"`
 }
@@ -73,14 +75,14 @@ func defineBridge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir         string
 		asJSON         bool
 	)
-	fs.StringVar(&style, "style", scene.BridgeStyleStoneArch, "bridge `style`: stone-arch, suspension, timber, catwalk, or kit (all 4 styles)")
-	fs.Float64Var(&length, "length", scene.DefaultBridgeLength, "bridge span length along Z in `metres`")
-	fs.Float64Var(&width, "width", scene.DefaultBridgeWidth, "bridge deck width along X in `metres`")
-	fs.Float64Var(&height, "height", scene.DefaultBridgeHeight, "pier depth below deck (or tower height for suspension) in `metres`")
-	fs.IntVar(&arches, "arches", scene.DefaultBridgeArches, "arch bay count `N` for stone-arch bridges (1-5)")
+	fs.StringVar(&style, "style", sceneobject.BridgeStyleStoneArch, "bridge `style`: stone-arch, suspension, timber, catwalk, or kit (all 4 styles)")
+	fs.Float64Var(&length, "length", sceneobject.DefaultBridgeLength, "bridge span length along Z in `metres`")
+	fs.Float64Var(&width, "width", sceneobject.DefaultBridgeWidth, "bridge deck width along X in `metres`")
+	fs.Float64Var(&height, "height", sceneobject.DefaultBridgeHeight, "pier depth below deck (or tower height for suspension) in `metres`")
+	fs.IntVar(&arches, "arches", sceneobject.DefaultBridgeArches, "arch bay count `N` for stone-arch bridges (1-5)")
 	fs.Float64Var(&archRise, "arch-rise", 0, "arch vault rise in `metres` for stone-arch bridges (0 uses automatic rise)")
-	fs.Float64Var(&sag, "sag", scene.DefaultBridgeSag, "mid-span catenary sag in `metres` for suspension bridges")
-	fs.Int64Var(&seed, "seed", scene.DefaultBridgeSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Float64Var(&sag, "sag", sceneobject.DefaultBridgeSag, "mid-span catenary sag in `metres` for suspension bridges")
+	fs.Int64Var(&seed, "seed", sceneobject.DefaultBridgeSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&deckColor, "deck-color", "", "deck material base sRGB `#rrggbb` color override (empty uses style default)")
 	fs.StringVar(&structureColor, "structure-color", "", "structure material base sRGB `#rrggbb` color override (empty uses style default)")
 	fs.StringVar(&railingColor, "railing-color", "", "railing material base sRGB `#rrggbb` color override (empty uses style default)")
@@ -95,10 +97,10 @@ func defineBridge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
 		if styleNorm == "" {
-			styleNorm = scene.BridgeStyleStoneArch
+			styleNorm = sceneobject.BridgeStyleStoneArch
 		}
 
-		baseSpec := scene.BridgeSpec{
+		baseSpec := sceneobject.BridgeSpec{
 			Length:         length,
 			Width:          width,
 			Height:         height,
@@ -123,7 +125,7 @@ func defineBridge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 
-			kitStyles := scene.BridgeKitStyles()
+			kitStyles := sceneobject.BridgeKitStyles()
 			outputs := make([]bridgeItemOutput, 0, len(kitStyles))
 			totalBytes := 0
 			totalVerts := 0
@@ -133,11 +135,11 @@ func defineBridge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for _, st := range kitStyles {
 				spec := baseSpec
 				spec.Style = st
-				builtScene, stats, err := scene.BuildBridge(spec)
+				builtScene, stats, err := sceneobject.BuildBridge(spec)
 				if err != nil {
 					return clikit.Usagef("%v", err)
 				}
-				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 				if err != nil {
 					return err
 				}
@@ -200,11 +202,11 @@ func defineBridge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		spec := baseSpec
 		spec.Style = styleNorm
-		builtScene, stats, err := scene.BuildBridge(spec)
+		builtScene, stats, err := sceneobject.BuildBridge(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

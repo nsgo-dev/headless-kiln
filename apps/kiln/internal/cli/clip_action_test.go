@@ -14,11 +14,11 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 // heroWorld returns the world matrix of the hero model's joint name in its current pose.
-func heroWorld(t *testing.T, sc *scene.Scene, name string) math3d.Mat4 {
+func heroWorld(t *testing.T, sc *sceneclothedit1.Scene, name string) math3d.Mat4 {
 	t.Helper()
 	mdl := sc.Built.Models["hero"]
 	for i, n := range mdl.Doc.Nodes {
@@ -31,7 +31,7 @@ func heroWorld(t *testing.T, sc *scene.Scene, name string) math3d.Mat4 {
 }
 
 // heroDir returns where the direction the joint name points along world dir in the reference pose ref points now.
-func heroDir(t *testing.T, sc *scene.Scene, name string, ref math3d.Mat4, dir math3d.Vec3) math3d.Vec3 {
+func heroDir(t *testing.T, sc *sceneclothedit1.Scene, name string, ref math3d.Mat4, dir math3d.Vec3) math3d.Vec3 {
 	t.Helper()
 	inv, ok := ref.Inverse()
 	if !ok {
@@ -43,7 +43,7 @@ func heroDir(t *testing.T, sc *scene.Scene, name string, ref math3d.Mat4, dir ma
 }
 
 // poseGolden returns the world position of every clip joint at each of frames of c, for a pose golden.
-func poseGolden(sc *scene.Scene, c *animimport.Clip, frames ...int) []retargetPoseAt {
+func poseGolden(sc *sceneclothedit1.Scene, c *animimport.Clip, frames ...int) []retargetPoseAt {
 	var golden []retargetPoseAt
 	for _, f := range frames {
 		at := time.Duration(f) * time.Second / 30

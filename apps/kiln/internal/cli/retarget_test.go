@@ -18,7 +18,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // retargetKnight is NSGo Game's CC0 knight (library/packs/cc0-adventurers/knight.gltf): a 12-bone humanoid standing with its arms down, whose bones carry the humanoid role names and whose Walk clip turns the spine, legs and upper arms and bobs the hips.
@@ -140,7 +141,7 @@ func TestRetargetWalkOntoSculpt(t *testing.T) {
 	if err := os.WriteFile(cut, []byte("version: 2\nkind: timeline\nscene: walk.scene.yaml\nlength: 800ms\ntracks:\n  - id: walk\n    kind: animation\n    target: hero\n    clips:\n      - {start: 0s, duration: 800ms, gltfClip: Walk}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sc, ds, err := scene.Load(filepath.Join(dir, "walk.scene.yaml"), scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, "walk.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}

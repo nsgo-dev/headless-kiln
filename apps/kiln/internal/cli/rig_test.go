@@ -23,7 +23,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 )
 
 // rigHuman is autorig's plain T-pose humanoid: an unskinned 1.77 m OBJ facing +Z, its left forearm running along +X from the elbow at x = 0.45 to the wrist at 0.71, 1.44 m up.
@@ -44,11 +49,11 @@ func rigModel(t *testing.T, dir, path string, flags ...string) (string, rigResul
 }
 
 // loadModelScene loads the model at path as the one object m of a scene, with no animation playing.
-func loadRestScene(t *testing.T, path string) *scene.Scene {
+func loadRestScene(t *testing.T, path string) *sceneclothedit1.Scene {
 	t.Helper()
 	dir := filepath.Dir(path)
 	yaml := fmt.Sprintf("version: 4\nname: rest\nlayers:\n  - name: main\n    objects:\n      - id: m\n        model: %q\n", filepath.Base(path))
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_rest.scene.yaml"), []byte(yaml), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "_rest.scene.yaml"), []byte(yaml), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		t.Fatalf("load %s: %v %+v", path, err, ds)
 	}
@@ -56,16 +61,16 @@ func loadRestScene(t *testing.T, path string) *scene.Scene {
 }
 
 // onlySkin returns the one skin pose of sc with its one skinned surface.
-func onlySkin(t *testing.T, sc *scene.Scene) (*scene.SkinPose, *scene.SkinSurface) {
+func onlySkin(t *testing.T, sc *sceneclothedit1.Scene) (*scenetemple.SkinPose, *scenetemple.SkinSurface) {
 	t.Helper()
-	ps := scene.SkinPoses(sc)
+	ps := scenetemple.SkinPoses(sc)
 	if len(ps) != 1 || len(ps[0].Surfaces) != 1 {
 		t.Fatalf("%d skins, want one with one surface", len(ps))
 	}
 	return ps[0], ps[0].Surfaces[0]
 }
 
-func jointIndex(t *testing.T, p *scene.SkinPose, name string) int {
+func jointIndex(t *testing.T, p *scenetemple.SkinPose, name string) int {
 	t.Helper()
 	for i, j := range p.Joints {
 		if j.ID == name || strings.HasSuffix(j.ID, "/"+name) {
@@ -159,7 +164,7 @@ func TestRigRetargetWalk(t *testing.T) {
 	sceneYAML := "version: 4\nname: Walk\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.9\n        posZ: 2.8\n        camera:\n          fov: 40\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: hero\n        model: human-walk.glb\n"
 	writeTestFile(t, filepath.Join(dir, "walk.scene.yaml"), sceneYAML)
 	cut := writeTestFile(t, filepath.Join(dir, "walk.cutscene.yaml"), "version: 2\nkind: timeline\nscene: walk.scene.yaml\nlength: 800ms\ntracks:\n  - id: walk\n    kind: animation\n    target: hero\n    clips:\n      - {start: 0s, duration: 800ms, gltfClip: Walk}\n")
-	sc, ds, err := scene.Load(filepath.Join(dir, "walk.scene.yaml"), scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, "walk.scene.yaml"), scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}
@@ -436,7 +441,7 @@ func TestRigDiagnostics(t *testing.T) {
 
 	clean, _ := rigModel(t, t.TempDir(), rigHuman)
 	sc := loadRestScene(t, clean)
-	if ds := scene.SkinCheckDiagnostics(sc); len(ds) != 0 {
+	if ds := scenesubway.SkinCheckDiagnostics(sc); len(ds) != 0 {
 		t.Fatalf("clean rig: %+v", ds)
 	}
 	var hand, foot uint16
@@ -465,7 +470,7 @@ func TestRigDiagnostics(t *testing.T) {
 			}
 		}
 	}
-	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +507,7 @@ func TestRigGoblin(t *testing.T) {
 			t.Errorf("diagnostic %+v", d)
 		}
 	}
-	at := map[string]scene.Vec{}
+	at := map[string]scenecore2.Vec{}
 	for _, l := range rr.Landmarks {
 		at[l.Name] = l.Pos
 		if l.Source != autorig.Detected {
@@ -673,7 +678,7 @@ func TestRigChains(t *testing.T) {
 			}
 		}
 	}
-	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -754,11 +759,11 @@ func TestRigChains(t *testing.T) {
 
 func plainToonRigSource(t *testing.T, dir string) string {
 	t.Helper()
-	return toonRigSource(t, dir, scene.ToonLook{Part: "skin", Toon: scene.ToonBands{Bands: 3}})
+	return toonRigSource(t, dir, scenefbx.ToonLook{Part: "skin", Toon: scenefbx.ToonBands{Bands: 3}})
 }
 
 // toonRigSource writes rigHuman to dir with one material, skin, carrying look.
-func toonRigSource(t *testing.T, dir string, look scene.ToonLook) string {
+func toonRigSource(t *testing.T, dir string, look scenefbx.ToonLook) string {
 	t.Helper()
 	sc := loadRestScene(t, rigHuman)
 	for _, d := range sc.Built.Drawables {
@@ -766,11 +771,11 @@ func toonRigSource(t *testing.T, dir string, look scene.ToonLook) string {
 			d.Parts[i].Material.Name = "skin"
 		}
 	}
-	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err = scene.WriteGLBToon(data, map[string]scene.ToonLook{"skin": look})
+	data, err = scenefbx.WriteGLBToon(data, map[string]scenefbx.ToonLook{"skin": look})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -803,7 +808,7 @@ func TestRigOutfitSkirtChains(t *testing.T) {
 	doc := loadDoc(t, rig)
 	rot := keyedNodes(t, doc, "run")
 	weighted := map[string]bool{}
-	for _, p := range scene.SkinPoses(loadRestScene(t, rig)) {
+	for _, p := range scenetemple.SkinPoses(loadRestScene(t, rig)) {
 		for _, s := range p.Surfaces {
 			for v, js := range s.Joints {
 				for i, j := range js {
@@ -865,7 +870,7 @@ func TestRigDressedJump(t *testing.T) {
 		}
 		rig, r := rigModel(t, dir, path, args...)
 		if compact {
-			for _, p := range scene.SkinPoses(loadRestScene(t, rig)) {
+			for _, p := range scenetemple.SkinPoses(loadRestScene(t, rig)) {
 				names := map[string]bool{}
 				for _, j := range p.Joints {
 					names[filepath.Base(j.ID)] = true
@@ -957,11 +962,11 @@ func TestRigCompactSkirt(t *testing.T) {
 		d.Parts[0] = body
 		d.Parts = append(d.Parts, hair)
 	}
-	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err = scene.WriteGLBToon(data, map[string]scene.ToonLook{"skin": {Part: "skin", Toon: scene.ToonBands{Bands: 3}}, "hair": {Part: "hair", Toon: scene.ToonBands{Bands: 3}}})
+	data, err = scenefbx.WriteGLBToon(data, map[string]scenefbx.ToonLook{"skin": {Part: "skin", Toon: scenefbx.ToonBands{Bands: 3}}, "hair": {Part: "hair", Toon: scenefbx.ToonBands{Bands: 3}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1038,7 +1043,7 @@ func TestRigBodyKeepSurface(t *testing.T) {
 		t.Fatalf("kept surface has %d triangles in %d parts, the plain rig %d in %d", b, bp, a, ap)
 	}
 	weighted := map[string]bool{}
-	for _, p := range scene.SkinPoses(loadRestScene(t, kept)) {
+	for _, p := range scenetemple.SkinPoses(loadRestScene(t, kept)) {
 		for _, s := range p.Surfaces {
 			for v, js := range s.Joints {
 				for i, j := range js {
@@ -1063,7 +1068,7 @@ func TestRigBodyKeepSurface(t *testing.T) {
 
 func TestRigBodyTemplateHands(t *testing.T) {
 	dir := t.TempDir()
-	path := toonRigSource(t, dir, scene.ToonLook{Part: "skin", Toon: scene.ToonBands{Bands: 3}, Outline: &scene.ToonOutline{Color: "#603020", Width: 1.2}})
+	path := toonRigSource(t, dir, scenefbx.ToonLook{Part: "skin", Toon: scenefbx.ToonBands{Bands: 3}, Outline: &scenefbx.ToonOutline{Color: "#603020", Width: 1.2}})
 	kept, r := rigModel(t, dir, path, "-body", "-body-keep-surface", "-body-hands", "template")
 	// The hands' outline is scaled by their vertex colours' alpha: none on the weld's loop, thinner on the fingers, whole on the back of the hand.
 	var hands0 *scenemodel.Part
@@ -1093,7 +1098,7 @@ func TestRigBodyTemplateHands(t *testing.T) {
 		t.Fatalf("body %+v, want both hands replaced", r.Body)
 	}
 	hands := map[string]int{}
-	for _, p := range scene.SkinPoses(loadRestScene(t, kept)) {
+	for _, p := range scenetemple.SkinPoses(loadRestScene(t, kept)) {
 		for _, s := range p.Surfaces {
 			if s.Name != "BodyHands" {
 				continue

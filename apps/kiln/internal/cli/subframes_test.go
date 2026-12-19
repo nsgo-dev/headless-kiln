@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 // rig.cutscene.yaml moves a body with an animation track, bends its leg with an ik track, turns its head with an aim track and swings its tail with a spring track, the track kinds whose pose could depend on what was posed before.
@@ -153,7 +153,7 @@ func TestParallelSubframesMatchSerialFrames(t *testing.T) {
 func TestParallelSubframesGate(t *testing.T) {
 	withSubframeMode(t, subframeAuto)
 	pool := newSubframePool(nil)
-	load := func(path string) *scene.Scene {
+	load := func(path string) *sceneclothedit1.Scene {
 		in, err := loadRenderInputs(path, &common{size: size{W: 64, H: 36}, ss: 1})
 		if err != nil {
 			t.Fatal(err)

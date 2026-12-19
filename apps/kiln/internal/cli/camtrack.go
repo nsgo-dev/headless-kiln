@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // camtrackCommand generates a Blender-style Follow-Path + Track-To 3D camera timeline cutscene (*.cutscene.yaml).
@@ -156,7 +158,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			sc         *scene.Scene
+			sc         *sceneclothedit1.Scene
 			isSceneArg bool
 			allDiags   []diag.Diagnostic
 		)
@@ -180,7 +182,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			} else {
 				var err error
-				sc, allDiags, err = scene.Load(inPath, scene.LoadOptions{AssetRoot: *assetRoot})
+				sc, allDiags, err = sceneclothedit1.Load(inPath, scenecore2.LoadOptions{AssetRoot: *assetRoot})
 				if err != nil {
 					return err
 				}
@@ -195,7 +197,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 			if focusOn != "" && sc.LookupNode(focusOn).Node == nil {
 				return usagef("-focus-target %q names no object in %s", focusOn, inPath)
 			}
-			if bounds, ok, err := scene.SubjectBounds(sc.Built, ""); err == nil && ok {
+			if bounds, ok, err := scenescatter.SubjectBounds(sc.Built, ""); err == nil && ok {
 				b := bounds
 				opts.Bounds = &b
 			}

@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 // glbDocJSON returns the JSON chunk of the binary glTF at path.
@@ -249,8 +249,8 @@ func TestVRM(t *testing.T) {
 	if err := os.WriteFile(asGLB, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := scene.RestWorldBounds(loadRestScene(t, rigged).Built)
-	after, _ := scene.RestWorldBounds(loadRestScene(t, asGLB).Built)
+	before, _ := scenemesh.RestWorldBounds(loadRestScene(t, rigged).Built)
+	after, _ := scenemesh.RestWorldBounds(loadRestScene(t, asGLB).Built)
 	if w0, w1 := before.Size().X, after.Size().X; !(w1 > w0*1.3) || math.Abs(float64(after.Size().Y-before.Size().Y)) > 0.05 {
 		t.Errorf("width %.3f -> %.3f, height %.3f -> %.3f: the mesh does not follow the arms", w0, w1, before.Size().Y, after.Size().Y)
 	}

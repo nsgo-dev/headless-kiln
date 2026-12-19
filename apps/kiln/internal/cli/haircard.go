@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // haircardCommand generates layered real-time game hair-card strips or concentric fur-shell layers.
@@ -24,19 +26,19 @@ var haircardCommand = &command{
 
 type haircardResult struct {
 	result
-	Mode          string                `json:"mode"`
-	Input         string                `json:"input,omitempty"`
-	Head          string                `json:"head,omitempty"`
-	File          string                `json:"file"`
-	Bytes         int                   `json:"bytes"`
-	Groom         string                `json:"groom,omitempty"`
-	Meshes        int                   `json:"meshes"`
-	Materials     int                   `json:"materials"`
-	CardStats     *scene.HairCardStats  `json:"cardStats,omitempty"`
-	FurShellStat  *scene.FurShellStats  `json:"furShellStats,omitempty"`
-	MaskAttribute string                `json:"maskAttribute"`
-	Guides        string                `json:"guides,omitempty"`
-	GuideStats    *scene.HairGuideStats `json:"guideStats,omitempty"`
+	Mode          string                       `json:"mode"`
+	Input         string                       `json:"input,omitempty"`
+	Head          string                       `json:"head,omitempty"`
+	File          string                       `json:"file"`
+	Bytes         int                          `json:"bytes"`
+	Groom         string                       `json:"groom,omitempty"`
+	Meshes        int                          `json:"meshes"`
+	Materials     int                          `json:"materials"`
+	CardStats     *scenescatter.HairCardStats  `json:"cardStats,omitempty"`
+	FurShellStat  *scenescatter.FurShellStats  `json:"furShellStats,omitempty"`
+	MaskAttribute string                       `json:"maskAttribute"`
+	Guides        string                       `json:"guides,omitempty"`
+	GuideStats    *scenescatter.HairGuideStats `json:"guideStats,omitempty"`
 }
 
 func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
@@ -69,31 +71,31 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 		kinkFreq     float64
 		lengthRandom float64
 	)
-	fs.StringVar(&mode, "mode", scene.HairCardModeCards, "generation `mode`: cards or fur-shells")
-	fs.StringVar(&style, "style", scene.HairStyleBob, "hairstyle `preset` for -mode cards: bob, long, spiky, ponytail or mohawk")
+	fs.StringVar(&mode, "mode", scenescatter.HairCardModeCards, "generation `mode`: cards or fur-shells")
+	fs.StringVar(&style, "style", scenescatter.HairStyleBob, "hairstyle `preset` for -mode cards: bob, long, spiky, ponytail or mohawk")
 	fs.StringVar(&headPath, "head", "", "custom head mesh `file` (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards)")
-	fs.IntVar(&strands, "strands", scene.DefaultHairCardStrands, fmt.Sprintf("number of hair-card strands `N` (1-%d, -mode cards)", scene.MaxHairCardStrands))
+	fs.IntVar(&strands, "strands", scenescatter.DefaultHairCardStrands, fmt.Sprintf("number of hair-card strands `N` (1-%d, -mode cards)", scenescatter.MaxHairCardStrands))
 	fs.Float64Var(&width, "width", 0, "hair-card ribbon width in `metres` (0 scales with head size and style, -mode cards)")
-	fs.Float64Var(&length, "length", 0, fmt.Sprintf("strand length in `metres` for -mode cards (0 uses style default), or outer fur offset in `metres` for -mode fur-shells (0 uses %.2f)", scene.DefaultFurShellLength))
-	fs.IntVar(&segments, "segments", scene.DefaultHairCardSegments, fmt.Sprintf("lengthwise subdivisions `N` per hair-card strand (%d-%d, -mode cards)", scene.MinHairCardSegments, scene.MaxHairCardSegments))
+	fs.Float64Var(&length, "length", 0, fmt.Sprintf("strand length in `metres` for -mode cards (0 uses style default), or outer fur offset in `metres` for -mode fur-shells (0 uses %.2f)", scenescatter.DefaultFurShellLength))
+	fs.IntVar(&segments, "segments", scenescatter.DefaultHairCardSegments, fmt.Sprintf("lengthwise subdivisions `N` per hair-card strand (%d-%d, -mode cards)", scenescatter.MinHairCardSegments, scenescatter.MaxHairCardSegments))
 	fs.Float64Var(&curl, "curl", 0, "helical wave curl amplitude `factor` (>= 0; omit for style default, -mode cards)")
 	fs.Float64Var(&gravity, "gravity", 0, "gravity droop strength `factor` (omit for style default, -mode cards)")
-	fs.Int64Var(&seed, "seed", scene.DefaultHairCardSeed, "deterministic RNG `seed` (-mode cards)")
-	fs.StringVar(&color, "color", "", fmt.Sprintf("material base sRGB `#rrggbb` color (defaults to %s for cards; preserves source material for fur-shells)", scene.DefaultHairCardColor))
-	fs.IntVar(&layers, "layers", scene.DefaultFurShellLayers, fmt.Sprintf("concentric shell layer count `N` (%d-%d, -mode fur-shells)", scene.MinFurShellLayers, scene.MaxFurShellLayers))
+	fs.Int64Var(&seed, "seed", scenescatter.DefaultHairCardSeed, "deterministic RNG `seed` (-mode cards)")
+	fs.StringVar(&color, "color", "", fmt.Sprintf("material base sRGB `#rrggbb` color (defaults to %s for cards; preserves source material for fur-shells)", scenescatter.DefaultHairCardColor))
+	fs.IntVar(&layers, "layers", scenescatter.DefaultFurShellLayers, fmt.Sprintf("concentric shell layer count `N` (%d-%d, -mode fur-shells)", scenescatter.MinFurShellLayers, scenescatter.MaxFurShellLayers))
 	fs.Float64Var(&gravityDroop, "gravity-droop", 0, "downward Y droop in `metres` at the outermost fur shell, scaling with h^2 (-mode fur-shells)")
 	fs.StringVar(&atlas, "atlas", "", "hair-card atlas `png` (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards)")
-	fs.IntVar(&atlasTiles, "atlas-tiles", 0, fmt.Sprintf("map each strand's U onto one of `N` equal atlas tiles, matching texhaircard -tiles (0-%d, -mode cards)", scene.MaxHairCardAtlasTiles))
+	fs.IntVar(&atlasTiles, "atlas-tiles", 0, fmt.Sprintf("map each strand's U onto one of `N` equal atlas tiles, matching texhaircard -tiles (0-%d, -mode cards)", scenescatter.MaxHairCardAtlasTiles))
 	fs.StringVar(&guidesPath, "guides", "", "guide curves YAML `file` (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards)")
-	fs.IntVar(&children, "children", 0, fmt.Sprintf("child strands `N` grown from the guides (0-%d; 0 puts one card on each guide, -guides)", scene.MaxHairCardStrands))
-	fs.StringVar(&childMode, "child-mode", scene.HairChildModeInterpolated, "child `mode`: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children)")
+	fs.IntVar(&children, "children", 0, fmt.Sprintf("child strands `N` grown from the guides (0-%d; 0 puts one card on each guide, -guides)", scenescatter.MaxHairCardStrands))
+	fs.StringVar(&childMode, "child-mode", scenescatter.HairChildModeInterpolated, "child `mode`: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children)")
 	fs.Float64Var(&childRadius, "child-radius", 0, "root scatter radius in `metres` for simple children or a single guide (0 scales with head size, -children)")
 	fs.Float64Var(&clump, "clump", 0, "clump `factor` in [-1, 1]: pull child tips toward their nearest guide, or spread them when negative (-children)")
 	fs.Float64Var(&roughness, "roughness", 0, "seeded per-child waviness at the tip in `metres` (-children)")
 	fs.Float64Var(&kink, "kink", 0, "kink curl radius in `metres` around each child's axis (-children)")
-	fs.Float64Var(&kinkFreq, "kink-freq", 0, fmt.Sprintf("kink curl `turns` along a child (0 uses %g, -kink)", scene.DefaultHairKinkFrequency))
+	fs.Float64Var(&kinkFreq, "kink-freq", 0, fmt.Sprintf("kink curl `turns` along a child (0 uses %g, -kink)", scenescatter.DefaultHairKinkFrequency))
 	fs.Float64Var(&lengthRandom, "length-random", 0, "random child shortening `fraction` in [0, 1] (-children)")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the shader masks in the "+scene.HairMaskAttribute+" VEC3 attribute instead of COLOR_0")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the shader masks in the "+scenescatter.HairMaskAttribute+" VEC3 attribute instead of COLOR_0")
 	fs.StringVar(&groomOut, "groom", "", "also write the cards' centrelines as an Alembic groom `file` .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -113,7 +115,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 
 		m := strings.ToLower(strings.TrimSpace(mode))
 		switch m {
-		case scene.HairCardModeCards:
+		case scenescatter.HairCardModeCards:
 			if len(args) > 0 {
 				return usagef("haircard -mode cards takes no positional arguments (use -head <mesh.glb> for a custom head), got %d", len(args))
 			}
@@ -123,7 +125,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 			}
 			if guidesPath != "" {
-				return runHairCardGuides(a, set, scene.HairGuideSpec{
+				return runHairCardGuides(a, set, scenescatter.HairGuideSpec{
 					HeadPath:      headPath,
 					Children:      children,
 					ChildMode:     childMode,
@@ -145,7 +147,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 			}
 
-			spec := scene.HairCardSpec{
+			spec := scenescatter.HairCardSpec{
 				Style:    style,
 				HeadPath: headPath,
 				Strands:  strands,
@@ -167,11 +169,11 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				spec.Gravity = &v
 			}
 
-			builtScene, stats, err := scene.BuildHairCards(spec)
+			builtScene, stats, err := scenespline.BuildHairCards(spec)
 			if err != nil {
 				return err
 			}
-			glbBytes, report, err := scene.ExportHairGLB(builtScene)
+			glbBytes, report, err := scenespline.ExportHairGLB(builtScene)
 			if err != nil {
 				return err
 			}
@@ -193,14 +195,14 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 					Command:     "haircard",
 					Diagnostics: []diag.Diagnostic{},
 				},
-				Mode:          scene.HairCardModeCards,
+				Mode:          scenescatter.HairCardModeCards,
 				Head:          headPath,
 				File:          out,
 				Bytes:         len(glbBytes),
 				Groom:         groomOut,
 				Meshes:        report.Meshes,
 				Materials:     report.Materials,
-				MaskAttribute: scene.HairMaskAttribute,
+				MaskAttribute: scenescatter.HairMaskAttribute,
 				CardStats:     &stats,
 			}
 			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
@@ -211,7 +213,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 			})
 
-		case scene.HairCardModeFurShells:
+		case scenescatter.HairCardModeFurShells:
 			if len(args) != 1 {
 				return usagef("haircard -mode fur-shells needs one input mesh file, got %d", len(args))
 			}
@@ -222,13 +224,13 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 
 			inputPath := args[0]
-			srcScene, err := scene.LoadDeformMesh(inputPath)
+			srcScene, err := scenespline.LoadDeformMesh(inputPath)
 			if err != nil {
 				return err
 			}
 			base := filepath.Base(inputPath)
 			stem := strings.TrimSuffix(base, filepath.Ext(base))
-			spec := scene.FurShellSpec{
+			spec := scenescatter.FurShellSpec{
 				Name:         stem + "_fur_shells",
 				Layers:       layers,
 				Length:       length,
@@ -236,11 +238,11 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				Color:        color,
 			}
 
-			builtScene, stats, err := scene.BuildFurShells(srcScene, spec)
+			builtScene, stats, err := scenespline.BuildFurShells(srcScene, spec)
 			if err != nil {
 				return err
 			}
-			glbBytes, report, err := scene.ExportHairGLB(builtScene)
+			glbBytes, report, err := scenespline.ExportHairGLB(builtScene)
 			if err != nil {
 				return err
 			}
@@ -259,13 +261,13 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 					Command:     "haircard",
 					Diagnostics: []diag.Diagnostic{},
 				},
-				Mode:          scene.HairCardModeFurShells,
+				Mode:          scenescatter.HairCardModeFurShells,
 				Input:         inputPath,
 				File:          out,
 				Bytes:         len(glbBytes),
 				Meshes:        report.Meshes,
 				Materials:     report.Materials,
-				MaskAttribute: scene.HairMaskAttribute,
+				MaskAttribute: scenescatter.HairMaskAttribute,
 				FurShellStat:  &stats,
 			}
 			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
@@ -283,7 +285,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 var hairGuideFlags = []string{"children", "child-mode", "child-radius", "clump", "roughness", "kink", "kink-freq", "length-random"}
 
 // runHairCardGuides grows hair cards along the guide curves in guidesPath.
-func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, guidesPath, out, groomOut string, asJSON bool) error {
+func runHairCardGuides(a *app, set map[string]bool, spec scenescatter.HairGuideSpec, guidesPath, out, groomOut string, asJSON bool) error {
 	for _, f := range []string{"style", "strands", "length", "curl", "gravity"} {
 		if set[f] {
 			return usagef("-%s does not apply to -guides: the guide curves shape the cards", f)
@@ -305,16 +307,16 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 	if err != nil {
 		return err
 	}
-	guides, err := scene.ParseHairGuides(data)
+	guides, err := scenescatter.ParseHairGuides(data)
 	if err != nil {
 		return err
 	}
 	spec.Guides = guides.Guides
-	builtScene, stats, gstats, err := scene.BuildHairCardsFromGuides(spec)
+	builtScene, stats, gstats, err := scenespline.BuildHairCardsFromGuides(spec)
 	if err != nil {
 		return err
 	}
-	glbBytes, report, err := scene.ExportHairGLB(builtScene)
+	glbBytes, report, err := scenespline.ExportHairGLB(builtScene)
 	if err != nil {
 		return err
 	}
@@ -335,7 +337,7 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 			Command:     "haircard",
 			Diagnostics: []diag.Diagnostic{},
 		},
-		Mode:          scene.HairCardModeCards,
+		Mode:          scenescatter.HairCardModeCards,
 		Head:          spec.HeadPath,
 		Guides:        guidesPath,
 		File:          out,
@@ -343,7 +345,7 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 		Groom:         groomOut,
 		Meshes:        report.Meshes,
 		Materials:     report.Materials,
-		MaskAttribute: scene.HairMaskAttribute,
+		MaskAttribute: scenescatter.HairMaskAttribute,
 		CardStats:     &stats,
 		GuideStats:    &gstats,
 	}
@@ -357,7 +359,7 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 }
 
 // writeHairGroom writes the strands sc traced to path as an Alembic groom, named after the hair node; an empty path writes nothing.
-func writeHairGroom(sc *scene.Scene, path string) error {
+func writeHairGroom(sc *sceneclothedit1.Scene, path string) error {
 	if path == "" {
 		return nil
 	}

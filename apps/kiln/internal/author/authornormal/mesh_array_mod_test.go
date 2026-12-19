@@ -10,7 +10,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func marrModMakeBoxBuilt(minX, minY, minZ, maxX, maxY, maxZ float32) *scenemodel.Built {
@@ -293,7 +295,7 @@ func TestMeshArrayModGLBRoundTrip(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	src := marrModMakeBoxBuilt(0, 0, 0, 1, 1, 1)
-	glb, _, err := scene.ExportGLB(src, nil)
+	glb, _, err := sceneexportglb.ExportGLB(src, nil)
 	if err != nil {
 		t.Fatalf("export src glb: %v", err)
 	}
@@ -314,7 +316,7 @@ func TestMeshArrayModGLBRoundTrip(t *testing.T) {
 	}
 	marrModAssertClose(t, "maxX", rep.BoundsMax[0], 3.0, 1e-5)
 
-	loaded, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(outPath)), filepath.Base(outPath), scene.ImportOptions{})
+	loaded, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(outPath)), filepath.Base(outPath), scenecore2.ImportOptions{})
 	if err != nil || len(ds) > 0 && loaded == nil {
 		t.Fatalf("reload output glb: err=%v ds=%v", err, ds)
 	}

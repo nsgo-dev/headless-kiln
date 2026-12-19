@@ -10,7 +10,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // curveCommand sweeps a 3D spline with a bevel profile or deforms/arrays a mesh along a spline into a game-ready GLB.
@@ -23,14 +26,14 @@ var curveCommand = &command{
 
 type curveResult struct {
 	result
-	Input       string                  `json:"input,omitempty"`
-	DeformInput string                  `json:"deformInput,omitempty"`
-	File        string                  `json:"file"`
-	Bytes       int                     `json:"bytes"`
-	Meshes      int                     `json:"meshes"`
-	Materials   int                     `json:"materials"`
-	Stats       scene.CurveMeshStats    `json:"stats"`
-	DeformStats *scene.CurveDeformStats `json:"deformStats,omitempty"`
+	Input       string                         `json:"input,omitempty"`
+	DeformInput string                         `json:"deformInput,omitempty"`
+	File        string                         `json:"file"`
+	Bytes       int                            `json:"bytes"`
+	Meshes      int                            `json:"meshes"`
+	Materials   int                            `json:"materials"`
+	Stats       scenescatter.CurveMeshStats    `json:"stats"`
+	DeformStats *scenescatter.CurveDeformStats `json:"deformStats,omitempty"`
 }
 
 func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
@@ -67,16 +70,16 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON          bool
 	)
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated `x,y,z` control points (e.g. \"0,0,0;1,0.5,0;2,0,0\")")
-	fs.StringVar(&profile, "profile", scene.CurveProfileCircle, "bevel cross-section `profile`: circle, rect, ribbon or custom")
-	fs.StringVar(&spline, "spline", scene.CurveSplineCatmullRom, "spline interpolation `type`: catmull-rom, bezier, polyline or nurbs")
-	fs.Float64Var(&radius, "radius", scene.DefaultCurveRadius, "tube radius in `metres` for -profile circle")
-	fs.Float64Var(&width, "width", scene.DefaultCurveWidth, "cross-section width in `metres` for -profile rect or ribbon")
-	fs.Float64Var(&height, "height", scene.DefaultCurveHeight, "cross-section height in `metres` for -profile rect")
-	fs.IntVar(&segments, "segments", scene.DefaultCurveSegments, "subdivisions `N` per control-point span")
-	fs.IntVar(&profileSegments, "profile-segments", scene.DefaultCurveProfileSegments, "radial segments `N` for -profile circle")
+	fs.StringVar(&profile, "profile", scenescatter.CurveProfileCircle, "bevel cross-section `profile`: circle, rect, ribbon or custom")
+	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "spline interpolation `type`: catmull-rom, bezier, polyline or nurbs")
+	fs.Float64Var(&radius, "radius", scenescatter.DefaultCurveRadius, "tube radius in `metres` for -profile circle")
+	fs.Float64Var(&width, "width", scenescatter.DefaultCurveWidth, "cross-section width in `metres` for -profile rect or ribbon")
+	fs.Float64Var(&height, "height", scenescatter.DefaultCurveHeight, "cross-section height in `metres` for -profile rect")
+	fs.IntVar(&segments, "segments", scenescatter.DefaultCurveSegments, "subdivisions `N` per control-point span")
+	fs.IntVar(&profileSegments, "profile-segments", scenescatter.DefaultCurveProfileSegments, "radial segments `N` for -profile circle")
 	fs.Float64Var(&taper, "taper", 1, "end profile scale `factor` linearly interpolated from 1 at start to factor at end")
 	fs.StringVar(&taperCurve, "taper-curve", "", "semicolon-separated `t,scale` keys of a smooth taper curve over normalized arc length, multiplying -taper and point radius (e.g. \"0,0.2;0.3,1;1,0\")")
-	fs.IntVar(&order, "order", scene.DefaultCurveNURBSOrder, "NURBS `order` 2-6, one more than the degree (with -spline nurbs)")
+	fs.IntVar(&order, "order", scenescatter.DefaultCurveNURBSOrder, "NURBS `order` 2-6, one more than the degree (with -spline nurbs)")
 	fs.BoolVar(&endpoint, "endpoint", false, "clamp an open NURBS curve to reach its first and last control points (with -spline nurbs)")
 	fs.Float64Var(&twist, "twist", 0, "total axial twist in `degrees` from start to end of the curve")
 	fs.Float64Var(&sag, "sag", 0, "catenary gravity droop in `metres` along -Y between control points")
@@ -85,9 +88,9 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&doubleSided, "double-sided", false, "mark the material double-sided (defaults to true for -profile ribbon)")
 	fs.Float64Var(&uvScale, "uv-scale", 1, "V texture tiling `repeats` per metre of cumulative arc length")
 	fs.BoolVar(&vertexColorT, "vertex-color-t", false, "write normalized arc-length t in [0,1] to vertex color R (and profile u to G)")
-	fs.StringVar(&color, "color", scene.DefaultCurveColor, "material base sRGB `#rrggbb` color")
+	fs.StringVar(&color, "color", scenescatter.DefaultCurveColor, "material base sRGB `#rrggbb` color")
 	fs.StringVar(&deformPath, "deform", "", "deform an input `.glb`/`.gltf`/`.obj`/`.stl` mesh along the curve instead of sweeping a profile")
-	fs.StringVar(&deformAxis, "deform-axis", scene.CurveDeformAxisZ, "source mesh forward `axis` mapped along curve arc length: x, y or z (with -deform)")
+	fs.StringVar(&deformAxis, "deform-axis", scenescatter.CurveDeformAxisZ, "source mesh forward `axis` mapped along curve arc length: x, y or z (with -deform)")
 	fs.Float64Var(&deformOffset, "deform-offset", 0, "starting arc-length `offset` in metres along the curve (with -deform)")
 	fs.BoolVar(&stretchToFit, "stretch-to-fit", false, "stretch the deformed mesh or tiled array to span the full curve arc length (with -deform)")
 	fs.BoolVar(&arrayFitCurve, "array-fit-curve", false, "repeat the mesh along the curve to fill its arc length (with -deform)")
@@ -112,7 +115,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		var spec scene.CurveMeshSpec
+		var spec scenescatter.CurveMeshSpec
 		var inputPath string
 		if len(args) == 1 {
 			inputPath = args[0]
@@ -120,7 +123,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			spec, err = scene.ParseCurveSpec(data)
+			spec, err = scenescatter.ParseCurveSpec(data)
 			if err != nil {
 				return err
 			}
@@ -133,7 +136,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		if set["points"] {
-			pts, err := scene.ParseCurvePointsFlag(pointsStr)
+			pts, err := scenescatter.ParseCurvePointsFlag(pointsStr)
 			if err != nil {
 				return usagef("-points: %v", err)
 			}
@@ -145,7 +148,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		if set["spline"] || spec.Spline == "" {
 			spec.Spline = spline
 			if !set["spline"] && set["from-mesh"] {
-				spec.Spline = scene.CurveSplinePolyline
+				spec.Spline = scenescatter.CurveSplinePolyline
 			}
 		}
 		if set["radius"] {
@@ -168,7 +171,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 			spec.Taper = &v
 		}
 		if set["taper-curve"] {
-			keys, err := scene.ParseCurveTaperFlag(taperCurve)
+			keys, err := scenescatter.ParseCurveTaperFlag(taperCurve)
 			if err != nil {
 				return usagef("-taper-curve: %v", err)
 			}
@@ -219,11 +222,11 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 				}
 			}
 
-			builtScene, stats, err := scene.BuildCurveMesh(spec)
+			builtScene, stats, err := sceneterraingen.BuildCurveMesh(spec)
 			if err != nil {
 				return err
 			}
-			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -254,18 +257,18 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		ax := strings.ToLower(strings.TrimSpace(deformAxis))
-		if ax != scene.CurveDeformAxisX && ax != scene.CurveDeformAxisY && ax != scene.CurveDeformAxisZ {
+		if ax != scenescatter.CurveDeformAxisX && ax != scenescatter.CurveDeformAxisY && ax != scenescatter.CurveDeformAxisZ {
 			return usagef("-deform-axis must be x, y or z, got %q", deformAxis)
 		}
 		if arrayCount < 0 {
 			return usagef("-array-count must be >= 0, got %d", arrayCount)
 		}
 
-		srcScene, err := scene.LoadDeformMesh(deformPath)
+		srcScene, err := scenespline.LoadDeformMesh(deformPath)
 		if err != nil {
 			return err
 		}
-		builtScene, dStats, err := scene.DeformMeshAlongCurve(srcScene, spec, scene.CurveDeformOptions{
+		builtScene, dStats, err := scenespline.DeformMeshAlongCurve(srcScene, spec, scenescatter.CurveDeformOptions{
 			Axis:           ax,
 			Offset:         deformOffset,
 			StretchToFit:   stretchToFit,
@@ -277,7 +280,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -288,7 +291,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 
-		stats := scene.CurveMeshStats{
+		stats := scenescatter.CurveMeshStats{
 			Spline:        dStats.Spline,
 			Profile:       "deform",
 			ControlPoints: dStats.ControlPoints,

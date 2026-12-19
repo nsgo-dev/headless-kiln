@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // MeshTowerStyle selects the architectural tower archetype to generate.
@@ -1378,7 +1379,7 @@ func BuildMeshTower(opts MeshTowerOptions) (*scenemodel.Built, MeshTowerReport, 
 		Meshes:    len(parts),
 		Materials: len(parts),
 	}
-	scene.NameMaterials(built, matNames)
+	scenelod.NameMaterials(built, matNames)
 
 	report := MeshTowerReport{
 		Style:     cfg.style,
@@ -1406,7 +1407,7 @@ func WriteMeshTowerGLB(outPath string, opts MeshTowerOptions) (MeshTowerReport, 
 	if err != nil {
 		return MeshTowerReport{}, err
 	}
-	glbBytes, _, err := scene.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
 		return MeshTowerReport{}, fmt.Errorf("meshtower: export GLB: %w", err)
 	}

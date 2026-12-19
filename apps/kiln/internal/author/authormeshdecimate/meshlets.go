@@ -15,7 +15,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshopt"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // MeshletOptions configures BuildMeshletsGLB.
@@ -260,7 +262,7 @@ func meshletPositions(ps []math3d.Vec3) [][3]float32 {
 
 // writeMeshletColorsGLB writes the model at absIn to outPath with every meshlet of every part in its own flat colour, its vertices split per meshlet, to show the clustering in any viewer. Morph targets, LODs and lightmaps are dropped and every part shares one white material, so only the colours vary.
 func writeMeshletColorsGLB(absIn, outPath string, opts MeshletOptions) error {
-	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
 		return fmt.Errorf("meshlets: load %s: %w", absIn, err)
 	}
@@ -333,7 +335,7 @@ func writeMeshletColorsGLB(absIn, outPath string, opts MeshletOptions) error {
 			p.Material = scenemodel.Material{Name: "meshlets", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.8}
 		}
 	}
-	glb, _, err := scene.ExportGLB(sc.Built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 	if err != nil {
 		return fmt.Errorf("meshlets: export %s: %w", outPath, err)
 	}

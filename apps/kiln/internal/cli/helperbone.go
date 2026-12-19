@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var helperboneCommand = &command{
@@ -24,11 +24,11 @@ type helperboneResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	*scene.HelperBonesReport
+	*scenevertex.HelperBonesReport
 }
 
 func defineHelperBone(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := scene.DefaultHelperBoneOptions()
+	opts := scenevertex.DefaultHelperBoneOptions()
 	var (
 		bones  string
 		out    string
@@ -51,7 +51,7 @@ func defineHelperBone(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("helperbone input %q must end with .glb", inPath)
 		}
 		opts.Bones = strings.Split(bones, ",")
-		if err := scene.NormalizeHelperBoneOptions(&opts); err != nil {
+		if err := scenevertex.NormalizeHelperBoneOptions(&opts); err != nil {
 			return usagef("%v", err)
 		}
 		if out == "" {
@@ -70,8 +70,8 @@ func defineHelperBone(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		outBytes, rep, err := scene.AddHelperBones(data, opts)
-		if errors.Is(err, scene.ErrHelperBoneInput) {
+		outBytes, rep, err := scenevertex.AddHelperBones(data, opts)
+		if errors.Is(err, scenevertex.ErrHelperBoneInput) {
 			return usagef("%v", err)
 		}
 		if err != nil {

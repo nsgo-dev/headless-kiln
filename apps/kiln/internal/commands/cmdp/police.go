@@ -11,7 +11,7 @@ import (
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // policeCommand generates procedural police precinct, detective office, and
@@ -35,7 +35,7 @@ type polcResult struct {
 	Materials   []string              `json:"materials"`
 	Vertices    int                   `json:"vertices"`
 	Triangles   int                   `json:"triangles"`
-	Bounds      scene.Box             `json:"bounds"`
+	Bounds      scenecore4.Box        `json:"bounds"`
 	HasUVs      bool                  `json:"hasUVs"`
 	HasTangents bool                  `json:"hasTangents"`
 }

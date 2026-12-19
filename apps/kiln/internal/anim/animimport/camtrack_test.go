@@ -9,18 +9,24 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // loadPelicanForCamTrack loads a copy of the pelican example made in a temporary directory. A cutscene names its scene by a path relative to its own directory, which cannot cross volumes, and the tests write their cutscenes to temporary directories: on Windows runners the checkout and the temporary directory are on different drives.
-func loadPelicanForCamTrack(t *testing.T) (*scene.Scene, string) {
+func loadPelicanForCamTrack(t *testing.T) (*sceneclothedit1.Scene, string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "pelican")
 	if err := os.CopyFS(dir, os.DirFS(filepath.Join("../..", "..", "examples", "pelican"))); err != nil {
 		t.Fatalf("copy the pelican example: %v", err)
 	}
 	scenePath := filepath.Join(dir, "pelican.scene.yaml")
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load: %v", err)
 	}
@@ -32,7 +38,7 @@ func loadPelicanForCamTrack(t *testing.T) (*scene.Scene, string) {
 
 func TestCamTrackAllPresetsLoadOnPelican(t *testing.T) {
 	sc, scenePath := loadPelicanForCamTrack(t)
-	bounds, ok, err := scene.SubjectBounds(sc.Built, "")
+	bounds, ok, err := scenescatter.SubjectBounds(sc.Built, "")
 	if err != nil || !ok {
 		t.Fatalf("SubjectBounds: ok=%v err=%v", ok, err)
 	}
@@ -113,7 +119,7 @@ func TestCamTrackAllPresetsLoadOnPelican(t *testing.T) {
 
 func TestCamTrackDeterminismAndLoop(t *testing.T) {
 	sc, scenePath := loadPelicanForCamTrack(t)
-	bounds, _, _ := scene.SubjectBounds(sc.Built, "")
+	bounds, _, _ := scenescatter.SubjectBounds(sc.Built, "")
 	tmpDir := t.TempDir()
 	absScene, _ := filepath.Abs(scenePath)
 	relScene, _ := filepath.Rel(tmpDir, absScene)

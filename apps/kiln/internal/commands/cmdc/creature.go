@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 )
 
 // creatureCommand generates procedural stylized game monsters and creatures.
@@ -23,21 +25,21 @@ var CreatureCommand = &clikit.Command{
 
 type creatureResult struct {
 	clikit.Result
-	Type        string                 `json:"type"`
-	Palette     string                 `json:"palette"`
-	Scale       float64                `json:"scale"`
-	Spikiness   float64                `json:"spikiness"`
-	Seed        int64                  `json:"seed"`
-	File        string                 `json:"file"`
-	Bytes       int                    `json:"bytes"`
-	Meshes      int                    `json:"meshes"`
-	Materials   []string               `json:"materials"`
-	Vertices    int                    `json:"vertices"`
-	Triangles   int                    `json:"triangles"`
-	Bounds      *scene.Box             `json:"bounds"`
-	HasTangents bool                   `json:"hasTangents"`
-	Hitboxes    []scene.CreatureHitbox `json:"hitboxes"`
-	Sockets     []scene.CreatureSocket `json:"sockets"`
+	Type        string                     `json:"type"`
+	Palette     string                     `json:"palette"`
+	Scale       float64                    `json:"scale"`
+	Spikiness   float64                    `json:"spikiness"`
+	Seed        int64                      `json:"seed"`
+	File        string                     `json:"file"`
+	Bytes       int                        `json:"bytes"`
+	Meshes      int                        `json:"meshes"`
+	Materials   []string                   `json:"materials"`
+	Vertices    int                        `json:"vertices"`
+	Triangles   int                        `json:"triangles"`
+	Bounds      *scenecore4.Box            `json:"bounds"`
+	HasTangents bool                       `json:"hasTangents"`
+	Hitboxes    []sceneprop.CreatureHitbox `json:"hitboxes"`
+	Sockets     []sceneprop.CreatureSocket `json:"sockets"`
 }
 
 func defineCreature(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -50,11 +52,11 @@ func defineCreature(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out          string
 		asJSON       bool
 	)
-	fs.StringVar(&creatureType, "type", scene.DefaultCreatureType, "creature `archetype`: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye")
-	fs.StringVar(&palette, "palette", scene.DefaultCreaturePalette, "elemental color `palette`: forest, fire, ice, shadow, poison, arcane, or bone")
-	fs.Float64Var(&scale, "scale", scene.DefaultCreatureScale, "uniform scale `factor` applied to the creature")
-	fs.Float64Var(&spikiness, "spikiness", scene.DefaultCreatureSpikiness, "spikiness `level` in [0, 1] controlling horns, dorsal spikes, and armored plates")
-	fs.Int64Var(&seed, "seed", scene.DefaultCreatureSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&creatureType, "type", sceneprop.DefaultCreatureType, "creature `archetype`: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye")
+	fs.StringVar(&palette, "palette", sceneprop.DefaultCreaturePalette, "elemental color `palette`: forest, fire, ice, shadow, poison, arcane, or bone")
+	fs.Float64Var(&scale, "scale", sceneprop.DefaultCreatureScale, "uniform scale `factor` applied to the creature")
+	fs.Float64Var(&spikiness, "spikiness", sceneprop.DefaultCreatureSpikiness, "spikiness `level` in [0, 1] controlling horns, dorsal spikes, and armored plates")
+	fs.Int64Var(&seed, "seed", sceneprop.DefaultCreatureSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -69,18 +71,18 @@ func defineCreature(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		spec := scene.CreatureSpec{
+		spec := sceneprop.CreatureSpec{
 			Type:      creatureType,
 			Palette:   palette,
 			Scale:     scale,
 			Spikiness: spikiness,
 			Seed:      seed,
 		}
-		builtScene, stats, err := scene.BuildCreature(spec)
+		builtScene, stats, err := sceneprop.BuildCreature(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
 		}

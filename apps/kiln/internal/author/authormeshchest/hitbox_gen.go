@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
 )
 
 const (
@@ -120,7 +123,7 @@ type HitboxOptions struct {
 }
 
 // GenerateHitboxes builds deterministic combat hurtbox/hitbox volumes for sc according to opts.
-func GenerateHitboxes(sc *scene.Scene, opts HitboxOptions) (*HitboxManifest, error) {
+func GenerateHitboxes(sc *sceneclothedit1.Scene, opts HitboxOptions) (*HitboxManifest, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("hitbox: nil scene")
 	}
@@ -156,9 +159,9 @@ func GenerateHitboxes(sc *scene.Scene, opts HitboxOptions) (*HitboxManifest, err
 	return manifest, nil
 }
 
-func sceneWorldVertices(sc *scene.Scene) []cadcore.Vec3 {
+func sceneWorldVertices(sc *sceneclothedit1.Scene) []cadcore.Vec3 {
 	var pts []cadcore.Vec3
-	for _, m := range scene.WorldMeshes(sc) {
+	for _, m := range sceneclothedit3.WorldMeshes(sc) {
 		for _, v := range m.Verts {
 			pts = append(pts, cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 		}
@@ -207,8 +210,8 @@ func classifyHumanoidHitboxBone(role collision.BoneRole) humanoidBoneSpec {
 	}
 }
 
-func generateHumanoidHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
-	groups := scene.BoneVertexGroups(sc.Built)
+func generateHumanoidHitboxes(sc *sceneclothedit1.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
+	groups := sceneoffice.BoneVertexGroups(sc.Built)
 	if len(groups) > 0 {
 		m, ok := generateRiggedHumanoidHitboxes(groups, padding)
 		if ok {
@@ -218,7 +221,7 @@ func generateHumanoidHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float
 	return generateAnatomicalHumanoidHitboxes(pts, padding)
 }
 
-func generateRiggedHumanoidHitboxes(groups []scene.BoneVertices, padding float64) (*HitboxManifest, bool) {
+func generateRiggedHumanoidHitboxes(groups []sceneoffice.BoneVertices, padding float64) (*HitboxManifest, bool) {
 	var volumes []HitboxVolume
 	usedNames := map[string]int{}
 	uniqueBones := map[string]bool{}
@@ -489,7 +492,7 @@ func generateAnatomicalHumanoidHitboxes(pts []cadcore.Vec3, padding float64) (*H
 	}, nil
 }
 
-func generateWeaponHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
+func generateWeaponHitboxes(sc *sceneclothedit1.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
 	obb, err := collision.FitPoints(pts, collision.Box)
 	if err != nil {
 		return nil, fmt.Errorf("hitbox weapon: %w", err)
@@ -669,7 +672,7 @@ func generateWeaponHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64
 	}, nil
 }
 
-func generatePropHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
+func generatePropHitboxes(sc *sceneclothedit1.Scene, pts []cadcore.Vec3, padding float64) (*HitboxManifest, error) {
 	boxShape, err := collision.FitPoints(pts, collision.Box)
 	if err != nil {
 		return nil, fmt.Errorf("hitbox prop: %w", err)
@@ -695,8 +698,8 @@ func generatePropHitboxes(sc *scene.Scene, pts []cadcore.Vec3, padding float64) 
 	}, nil
 }
 
-func rootBoneAttachment(sc *scene.Scene) (string, *math3d.Mat4, bool) {
-	groups := scene.BoneVertexGroups(sc.Built)
+func rootBoneAttachment(sc *sceneclothedit1.Scene) (string, *math3d.Mat4, bool) {
+	groups := sceneoffice.BoneVertexGroups(sc.Built)
 	if len(groups) == 0 {
 		return "root", nil, false
 	}
@@ -854,7 +857,7 @@ func EncodeHitboxDebugGLB(manifest *HitboxManifest) ([]byte, error) {
 		Meshes:    len(drawables),
 		Materials: len(drawables),
 	}
-	return scene.EncodeGLBFull(built, nil)
+	return sceneexportglb.EncodeGLBFull(built, nil)
 }
 
 func hitboxDebugColor(vol HitboxVolume) math3d.Vec4 {

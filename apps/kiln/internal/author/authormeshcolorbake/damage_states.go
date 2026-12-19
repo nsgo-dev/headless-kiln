@@ -21,7 +21,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const (
@@ -293,7 +297,7 @@ func (o *DamageOptions) Normalize() error {
 }
 
 // damageLoadBuilt loads the model at path as a fresh built scene, as kiln meshnoise does.
-func damageLoadBuilt(path string) (*scene.Scene, error) {
+func damageLoadBuilt(path string) (*sceneclothedit1.Scene, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("damage: resolve input path: %w", err)
@@ -304,7 +308,7 @@ func damageLoadBuilt(path string) (*scene.Scene, error) {
 		stem = "model"
 	}
 	wrapper := filepath.Join(dir, "_kiln_damage_wrapper.scene.yaml")
-	sc, _, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(stem, stem, filepath.Base(abs)), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, filepath.Base(abs)), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil {
 		return nil, fmt.Errorf("damage: load %s: %w", path, err)
 	}
@@ -530,11 +534,11 @@ func (p *damagePlan) stage(inPath string, s, removedBefore int) (DamageStage, []
 
 	st.Triangles, st.Materials = damageCounts(b)
 	var anims []scenemodel.GLBAnimation
-	clips, _ := scene.ModelClips(b, 30)
+	clips, _ := scenefbx.ModelClips(b, 30)
 	for _, mc := range clips {
 		anims = append(anims, mc.Animation)
 	}
-	glb, _, err := scene.ExportGLB(b, anims)
+	glb, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		return st, nil, fmt.Errorf("damage: export stage %s: %w", st.Name, err)
 	}

@@ -11,7 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetoyshop"
 )
 
 // tollboothCommand generates procedural highway toll plaza, border checkpoint,
@@ -25,22 +27,22 @@ var TollboothCommand = &clikit.Command{
 
 type tlbtResult struct {
 	clikit.Result
-	Type        string    `json:"type"`
-	Style       string    `json:"style"`
-	Width       float64   `json:"width"`
-	Depth       float64   `json:"depth"`
-	Height      float64   `json:"height"`
-	Seed        int64     `json:"seed"`
-	File        string    `json:"file"`
-	SceneFile   string    `json:"sceneFile,omitempty"`
-	Bytes       int       `json:"bytes"`
-	Meshes      int       `json:"meshes"`
-	Materials   []string  `json:"materials"`
-	Vertices    int       `json:"vertices"`
-	Triangles   int       `json:"triangles"`
-	Bounds      scene.Box `json:"bounds"`
-	HasUVs      bool      `json:"hasUVs"`
-	HasTangents bool      `json:"hasTangents"`
+	Type        string         `json:"type"`
+	Style       string         `json:"style"`
+	Width       float64        `json:"width"`
+	Depth       float64        `json:"depth"`
+	Height      float64        `json:"height"`
+	Seed        int64          `json:"seed"`
+	File        string         `json:"file"`
+	SceneFile   string         `json:"sceneFile,omitempty"`
+	Bytes       int            `json:"bytes"`
+	Meshes      int            `json:"meshes"`
+	Materials   []string       `json:"materials"`
+	Vertices    int            `json:"vertices"`
+	Triangles   int            `json:"triangles"`
+	Bounds      scenecore4.Box `json:"bounds"`
+	HasUVs      bool           `json:"hasUVs"`
+	HasTangents bool           `json:"hasTangents"`
 }
 
 func tlbtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -56,16 +58,16 @@ func tlbtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scene.DefaultTollboothType,
-		fmt.Sprintf("tollbooth prop `preset`: %s", strings.Join(scene.TollboothTypes(), ", ")))
-	fs.StringVar(&style, "style", scene.DefaultTollboothStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scene.TollboothStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenetoyshop.DefaultTollboothType,
+		fmt.Sprintf("tollbooth prop `preset`: %s", strings.Join(scenetoyshop.TollboothTypes(), ", ")))
+	fs.StringVar(&style, "style", scenetoyshop.DefaultTollboothStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenetoyshop.TollboothStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched highway plaza lighting")
-	fs.Int64Var(&seed, "seed", scene.DefaultTollboothSeed,
+	fs.Int64Var(&seed, "seed", scenetoyshop.DefaultTollboothSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,7 +108,7 @@ func tlbtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scene.TollboothOptions{
+		opts := scenetoyshop.TollboothOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -115,11 +117,11 @@ func tlbtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scene.BuildTollbooth(opts)
+		built, report, err := scenetoyshop.BuildTollbooth(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		glbBytes, glbReport, err := scene.ExportGLB(built, nil)
+		glbBytes, glbReport, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +140,7 @@ func tlbtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scene.BuildTollboothSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenetoyshop.BuildTollboothSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

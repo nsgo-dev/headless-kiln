@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 )
 
 var animbakeCommand = &command{
@@ -26,7 +27,7 @@ type animbakeResult struct {
 	Output string `json:"output,omitempty"`
 	*animcore.AnimCompressReport
 	// Quantize reports the outputs -quantize stored as integers, after compression.
-	Quantize *scene.AnimQuantizeReport `json:"quantize,omitempty"`
+	Quantize *scenecore2.AnimQuantizeReport `json:"quantize,omitempty"`
 }
 
 func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -123,8 +124,8 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 		if quantize {
-			qrep, qerr := scene.AnimQuantizeReport{}, error(nil)
-			if outGLB, qrep, qerr = scene.QuantizeAnimationGLB(outGLB); qerr != nil {
+			qrep, qerr := scenecore2.AnimQuantizeReport{}, error(nil)
+			if outGLB, qrep, qerr = scenecore8.QuantizeAnimationGLB(outGLB); qerr != nil {
 				return fail(qerr)
 			}
 			doc.Quantize = &qrep

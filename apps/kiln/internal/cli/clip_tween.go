@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 func init() {
@@ -62,14 +62,14 @@ func (f *tweenFlags) validateTween() error {
 	return nil
 }
 
-func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, fps int, fpsSet bool, doc *clipResult) (scene.GLBNodeAnimation, string, string, error) {
+func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, fps int, fpsSet bool, doc *clipResult) (scenecore4.GLBNodeAnimation, string, string, error) {
 	data, err := os.ReadFile(f.spec)
 	if err != nil {
-		return scene.GLBNodeAnimation{}, "", "", err
+		return scenecore4.GLBNodeAnimation{}, "", "", err
 	}
 	spec, err := animbvh.ParseTweenSpec(data)
 	if err != nil {
-		return scene.GLBNodeAnimation{}, "", "", fmt.Errorf("%s: %w", f.spec, err)
+		return scenecore4.GLBNodeAnimation{}, "", "", fmt.Errorf("%s: %w", f.spec, err)
 	}
 	overrideFPS := 0
 	if fpsSet {
@@ -82,7 +82,7 @@ func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, 
 		FPS:     overrideFPS,
 	})
 	if err != nil {
-		return scene.GLBNodeAnimation{}, "", "", err
+		return scenecore4.GLBNodeAnimation{}, "", "", err
 	}
 	if name == "" {
 		if spec.Name != "" {

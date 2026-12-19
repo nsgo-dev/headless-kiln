@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // meshaltarCommand generates procedural RPG temple altars, enchanting pedestals,
@@ -40,7 +40,7 @@ type maltResult struct {
 	Materials   []string                  `json:"materials"`
 	Vertices    int                       `json:"vertices"`
 	Triangles   int                       `json:"triangles"`
-	Bounds      scene.Box                 `json:"bounds"`
+	Bounds      scenecore4.Box            `json:"bounds"`
 	HasUVs      bool                      `json:"hasUVs"`
 	HasTangents bool                      `json:"hasTangents"`
 	HasEmissive bool                      `json:"hasEmissive"`

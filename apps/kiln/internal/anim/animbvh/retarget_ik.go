@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // retargetIKRigs holds the joints the contact pass reads on the source and moves on the target; index 0 is the left side and 1 the right.
@@ -85,7 +86,7 @@ func newRetargetIK(o animcore.RetargetIK, sr, tr *anim3d.Rig, sMap, tMap *anim3d
 }
 
 // apply runs the pass on an, the clip just retargeted from the source that sample poses, rewriting the rotation channels of the joints it moves; scale is the hip scale the clip's root travel was written with.
-func (ik *retargetIKRigs) Apply(an *scene.GLBNodeAnimation, sample func(t time.Duration, local []math3d.Transform), scale float64) (*animcore.RetargetFeetIK, *animcore.RetargetHandsIK) {
+func (ik *retargetIKRigs) Apply(an *scenecore4.GLBNodeAnimation, sample func(t time.Duration, local []math3d.Transform), scale float64) (*animcore.RetargetFeetIK, *animcore.RetargetHandsIK) {
 	n := len(an.Times)
 	times := make([]float64, n)
 	frames := make([][]math3d.Transform, n)
@@ -138,7 +139,7 @@ func (ik *retargetIKRigs) Apply(an *scene.GLBNodeAnimation, sample func(t time.D
 }
 
 // lockFoot detects the source foot's contacts with clip events -auto-footsteps' detector and pins the target foot through each one, easing in and out, to the source foot's position scaled by scale about the origin, with its height kept above the target's rest foot height as the source's is above its own. The anchor moves with the ground, so a clip walked in place keeps its treadmill.
-func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scene.GLBNodeAnimation, frames [][]math3d.Transform, srcG [][]math3d.Transform, times []float64, scale float64, rep *animcore.RetargetFeetIK) {
+func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scenecore4.GLBNodeAnimation, frames [][]math3d.Transform, srcG [][]math3d.Transform, times []float64, scale float64, rep *animcore.RetargetFeetIK) {
 	sFoot := ik.sFeet[side]
 	srcPos := make([][3]float64, len(frames))
 	for k := range frames {
@@ -194,7 +195,7 @@ func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scene.GL
 	name := [2]string{"footstep_l", "footstep_r"}[side]
 	for _, w := range windows {
 		if w.StartFrame > 0 && !animcore.HasNearbyClipEvent(an.Events, name, w.StartTime, 0.05) {
-			an.Events = append(an.Events, scene.GLBClipEvent{Time: float32(w.StartTime), Name: name})
+			an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(w.StartTime), Name: name})
 			rep.Events++
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func TestMeshBoatAllStylesAndGLBRoundTrip(t *testing.T) {
@@ -67,7 +67,7 @@ func TestMeshBoatAllStylesAndGLBRoundTrip(t *testing.T) {
 				}
 			}
 
-			glb, _, err := scene.ExportGLB(built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				t.Fatalf("ExportGLB(%s): %v", style, err)
 			}
@@ -142,7 +142,7 @@ func TestMeshBoatDeterminismAndSeedVariation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildMeshBoat 1: %v", err)
 	}
-	glb1, _, err := scene.ExportGLB(b1, nil)
+	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestMeshBoatDeterminismAndSeedVariation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildMeshBoat 2: %v", err)
 	}
-	glb2, _, err := scene.ExportGLB(b2, nil)
+	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 2: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestMeshBoatDeterminismAndSeedVariation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildMeshBoat seed 99: %v", err)
 	}
-	glb3, _, err := scene.ExportGLB(b3, nil)
+	glb3, _, err := sceneexportglb.ExportGLB(b3, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB seed 99: %v", err)
 	}

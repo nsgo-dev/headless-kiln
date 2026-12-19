@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // cylinderTris returns a capped cylinder of radius r and length l with n sides, its axis along +Y through the origin.
@@ -49,7 +49,7 @@ func cylinderGap(p, o, u animbvh.Vec, r, l float64) float64 {
 }
 
 // posedLocals returns doc's rest local transforms with the pose's rotations set.
-func posedLocals(t *testing.T, rp *animclipedit.RigPose, pose *scene.PoseAsset) []math3d.Transform {
+func posedLocals(t *testing.T, rp *animclipedit.RigPose, pose *scenelod.PoseAsset) []math3d.Transform {
 	t.Helper()
 	local := slices.Clone(rp.RestLocal)
 	for name, bp := range pose.Bones {
@@ -74,11 +74,11 @@ func TestHandPresets(t *testing.T) {
 		if len(asset.Bones) != 30 || rep.Bones != 30 || len(rep.Hands) != 2 {
 			t.Fatalf("%s: %d bones, %d hands, want 30 and 2", p, len(asset.Bones), len(rep.Hands))
 		}
-		data, err := scene.MarshalPoseYAML(asset)
+		data, err := scenelod.MarshalPoseYAML(asset)
 		if err != nil {
 			t.Fatal(err)
 		}
-		back, err := scene.UnmarshalPoseYAML(data)
+		back, err := scenelod.UnmarshalPoseYAML(data)
 		if err != nil || back.Name != p || len(back.Bones) != 30 {
 			t.Fatalf("%s: round trip %v %+v", p, err, back)
 		}
@@ -194,7 +194,7 @@ func newHandPoseRig(t *testing.T, doc *gltf.Document) (*anim3d.Rig, *animclipedi
 }
 
 // gripGolden holds every preset's pose and the cylinder grip of the VRM skeleton to testdata/golden/grip.pose.json within goldenTol.
-func gripGolden(t *testing.T, d *gltf.Document, grip *scene.PoseAsset) {
+func gripGolden(t *testing.T, d *gltf.Document, grip *scenelod.PoseAsset) {
 	t.Helper()
 	got := map[string]map[string][4]float64{"grip": quats(grip)}
 	for _, p := range animbvh.HandPresets {
@@ -259,7 +259,7 @@ func gripGolden(t *testing.T, d *gltf.Document, grip *scene.PoseAsset) {
 	}
 }
 
-func quats(p *scene.PoseAsset) map[string][4]float64 {
+func quats(p *scenelod.PoseAsset) map[string][4]float64 {
 	out := map[string][4]float64{}
 	for name, bp := range p.Bones {
 		out[name] = *bp.Quaternion

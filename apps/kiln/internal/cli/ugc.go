@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var ugcCommand = &command{
@@ -120,12 +123,12 @@ func defineUGC(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				return fmt.Errorf("ugc -fix: %w", err)
 			}
-			clips, _ := scene.ModelClips(sc.Built, 30)
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
 			anims := make([]scenemodel.GLBAnimation, 0, len(clips))
 			for _, c := range clips {
 				anims = append(anims, c.Animation)
 			}
-			if data, _, _, err = scene.EncodeFBX(sc.Built, anims, scene.SolidOptions{}); err != nil {
+			if data, _, _, err = sceneexportcamera.EncodeFBX(sc.Built, anims, sceneexportsolid.SolidOptions{}); err != nil {
 				return fmt.Errorf("ugc -fix: %w", err)
 			}
 		}
@@ -163,12 +166,12 @@ func ugcInputGLB(path string) ([]byte, []diag.Diagnostic, error) {
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return nil, ds, nil
 	}
-	clips, _ := scene.ModelClips(sc.Built, 30)
+	clips, _ := scenefbx.ModelClips(sc.Built, 30)
 	anims := make([]scenemodel.GLBAnimation, 0, len(clips))
 	for _, c := range clips {
 		anims = append(anims, c.Animation)
 	}
-	glb, err := scene.EncodeGLBFull(sc.Built, anims)
+	glb, err := sceneexportglb.EncodeGLBFull(sc.Built, anims)
 	return glb, ds, err
 }
 

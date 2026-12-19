@@ -15,7 +15,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 var glboptCommand = &command{
@@ -34,7 +40,7 @@ type glboptResult struct {
 	authorglb.GLBOptReport
 	Textures *textureReport `json:"textures,omitempty"`
 	// Meshopt reports the buffer views -meshopt or -meshopt-khr compressed.
-	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
+	Meshopt *scenecore2.MeshoptReport `json:"meshopt,omitempty"`
 }
 
 func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -130,7 +136,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var modelAnims []scenemodel.GLBAnimation
-		clips, _ := scene.ModelClips(sc.Built, 30)
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
@@ -141,7 +147,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				bytesBefore = int(info.Size())
 			}
 		} else {
-			if preBytes, _, preErr := scene.ExportGLB(sc.Built, modelAnims); preErr == nil {
+			if preBytes, _, preErr := sceneexportglb.ExportGLB(sc.Built, modelAnims); preErr == nil {
 				bytesBefore = len(preBytes)
 			}
 		}
@@ -157,14 +163,14 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			StripColors:       stripColors,
 			StripTangents:     stripTangents,
 			CacheOpt:          cacheOpt,
-			CacheSize:         scene.DefaultOptimizeCacheSize,
+			CacheSize:         scenemesh.DefaultOptimizeCacheSize,
 			MaxVerts:          maxVerts,
 			MaxDrawCalls:      maxDrawCalls,
 			MaxKB:             maxKB,
 			MaxJoints:         maxJoints,
 		}
 
-		rep, chains, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts, scene.LODChainDrawables(sc.Built))
+		rep, chains, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts, scenelod.LODChainDrawables(sc.Built))
 		if err != nil {
 			return err
 		}
@@ -175,7 +181,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return err
 		}
@@ -183,7 +189,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if outBytes, err = carryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
 			return fmt.Errorf("glbopt: %w", err)
 		}
-		outBytes, _, err = scene.RepackGLBLODs(outBytes, lods)
+		outBytes, _, err = sceneface.RepackGLBLODs(outBytes, lods)
 		if err != nil {
 			return err
 		}
@@ -191,8 +197,8 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("glbopt: %w", err)
 		}
 		if meshoptEXT || meshoptKHR {
-			var mrep scene.MeshoptReport
-			if outBytes, mrep, err = scene.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
+			var mrep scenecore2.MeshoptReport
+			if outBytes, mrep, err = scenecore6.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
 				return fmt.Errorf("glbopt: %w", err)
 			}
 			doc.Meshopt = &mrep

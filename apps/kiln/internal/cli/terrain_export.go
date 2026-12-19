@@ -12,11 +12,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // parseTerrainExport validates the kiln terrain -export flags and returns nil when no export is requested.
-func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMaps bool, collider string, layerArray bool) (*scene.TerrainExportOptions, error) {
+func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMaps bool, collider string, layerArray bool) (*sceneterraingen.TerrainExportOptions, error) {
 	if format == "" {
 		if outDir != "" || layerBiome != "" || layerRules != "" || weightMaps || collider != "" || layerArray {
 			return nil, usagef("-out-dir, -layer-biome, -layer-rules, -weightmaps, -collider and -layer-array need -export")
@@ -26,9 +26,9 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 	if layerArray && layerBiome == "" && layerRules == "" {
 		return nil, usagef("-layer-array needs -layer-biome or -layer-rules: the terrain's own grass, rock, sand and snow layers have no layer textures")
 	}
-	f := scene.TerrainExportFormat(strings.ToLower(strings.TrimSpace(format)))
-	if !slices.Contains(scene.TerrainExportFormats(), string(f)) {
-		return nil, usagef("-export must be one of %s, got %q", strings.Join(scene.TerrainExportFormats(), ", "), format)
+	f := sceneterraingen.TerrainExportFormat(strings.ToLower(strings.TrimSpace(format)))
+	if !slices.Contains(sceneterraingen.TerrainExportFormats(), string(f)) {
+		return nil, usagef("-export must be one of %s, got %q", strings.Join(sceneterraingen.TerrainExportFormats(), ", "), format)
 	}
 	if strings.TrimSpace(outDir) == "" {
 		return nil, usagef("-export needs -out-dir <dir>")
@@ -36,7 +36,7 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 	if collider != "" && collider != "heightfield" {
 		return nil, usagef("-collider must be heightfield, got %q", collider)
 	}
-	if f != scene.TerrainExportNSGo && (collider != "" || weightMaps) {
+	if f != sceneterraingen.TerrainExportNSGo && (collider != "" || weightMaps) {
 		return nil, usagef("-collider and -weightmaps apply to -export nsgo only")
 	}
 	if layerBiome != "" {
@@ -44,11 +44,11 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 			return nil, usagef("-layer-biome: %v", err)
 		}
 	}
-	return &scene.TerrainExportOptions{Format: f, LayerWeightMaps: weightMaps, Collider: collider != ""}, nil
+	return &sceneterraingen.TerrainExportOptions{Format: f, LayerWeightMaps: weightMaps, Collider: collider != ""}, nil
 }
 
 // writeTerrainExport exports res for an engine into outDir. -layer-biome and -layer-rules regenerate the layers exactly as kiln splat -heightmap would from the terrain's 16-bit heightmap with default settings.
-func writeTerrainExport(res *scene.TerrainResult, opts scene.TerrainExportOptions, outDir, layerBiome, layerRules string, layerArray bool) (*scene.TerrainExport, error) {
+func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen.TerrainExportOptions, outDir, layerBiome, layerRules string, layerArray bool) (*sceneterraingen.TerrainExport, error) {
 	biome := mediasprite.DefaultSplatBiome
 	if layerBiome != "" || layerRules != "" {
 		if layerBiome != "" {
@@ -74,13 +74,13 @@ func writeTerrainExport(res *scene.TerrainResult, opts scene.TerrainExportOption
 		if layerArray && len(gen.LayerNames) > 4 {
 			return nil, usagef("-layer-array: layers 5-%d from -layer-rules have no biome textures; only layers 1-4 do", len(gen.LayerNames))
 		}
-		layers := &scene.TerrainLayerWeights{Names: gen.LayerNames, Maps: []*image.NRGBA{gen.Splatmap}}
+		layers := &sceneterraingen.TerrainLayerWeights{Names: gen.LayerNames, Maps: []*image.NRGBA{gen.Splatmap}}
 		if gen.Splatmap1 != nil {
 			layers.Maps = append(layers.Maps, gen.Splatmap1)
 		}
 		opts.Layers = layers
 	}
-	export, err := scene.ExportTerrain(res, opts)
+	export, err := sceneterraingen.ExportTerrain(res, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func writeTerrainExport(res *scene.TerrainResult, opts scene.TerrainExportOption
 }
 
 // addTerrainLayerArrays adds the albedo, normal and ORM sheets of the export's layers to its files: layer i takes the biome's procedural material i, as kiln splat -bake does for a layer without its own textures, so slice i matches weight channel i.
-func addTerrainLayerArrays(export *scene.TerrainExport, biome mediasprite.SplatBiome, name string) error {
+func addTerrainLayerArrays(export *sceneterraingen.TerrainExport, biome mediasprite.SplatBiome, name string) error {
 	mats, err := mediasprite.GenerateBiomeLayers(biome, mediasprite.DefaultSplatLayerSize, mediasprite.DefaultSplatSeed)
 	if err != nil {
 		return err
@@ -111,7 +111,7 @@ func addTerrainLayerArrays(export *scene.TerrainExport, biome mediasprite.SplatB
 	if err != nil {
 		return err
 	}
-	la := &scene.TerrainLayerArray{Columns: cols, Rows: rows, LayerSize: mediasprite.DefaultSplatLayerSize, Layers: slices.Clone(export.Layers)}
+	la := &sceneterraingen.TerrainLayerArray{Columns: cols, Rows: rows, LayerSize: mediasprite.DefaultSplatLayerSize, Layers: slices.Clone(export.Layers)}
 	for _, m := range []struct {
 		suffix string
 		file   *string
@@ -134,7 +134,7 @@ func addTerrainLayerArrays(export *scene.TerrainExport, biome mediasprite.SplatB
 			return err
 		}
 		*m.file = fmt.Sprintf("%s_layers_%s_array.png", name, m.suffix)
-		export.Files = append(export.Files, scene.TerrainExportFile{Name: *m.file, Role: "layer-" + m.suffix + "-array", Data: buf.Bytes()})
+		export.Files = append(export.Files, sceneterraingen.TerrainExportFile{Name: *m.file, Role: "layer-" + m.suffix + "-array", Data: buf.Bytes()})
 	}
 	export.LayerArray = la
 	return nil

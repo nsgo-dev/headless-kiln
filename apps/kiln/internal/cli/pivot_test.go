@@ -12,8 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
 func makeCLIBoxMesh(lo, hi math3d.Vec3) render3d.Mesh {
@@ -65,7 +66,7 @@ func writeTransformedTestGLB(t *testing.T, path, name string, m render3d.Mesh, x
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, err := scene.EncodeGLBFull(b, nil)
+	data, err := sceneexportglb.EncodeGLBFull(b, nil)
 	if err != nil {
 		t.Fatalf("EncodeGLBFull(%s): %v", name, err)
 	}
@@ -97,10 +98,10 @@ func TestPivotCLIOriginAndJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "pivot" || !doc.TransformsBaked {
 		t.Fatalf("unexpected report: %+v", doc)
 	}
-	if doc.PivotShift != (scene.Vec{-3, -1, -5}) {
+	if doc.PivotShift != (scenecore2.Vec{-3, -1, -5}) {
 		t.Fatalf("pivotShift = %v, want [-3, -1, -5]", doc.PivotShift)
 	}
-	if doc.NewBounds == nil || doc.NewBounds.Min != (scene.Vec{-1, 0, -1}) || doc.NewBounds.Max != (scene.Vec{1, 2, 1}) {
+	if doc.NewBounds == nil || doc.NewBounds.Min != (scenecore2.Vec{-1, 0, -1}) || doc.NewBounds.Max != (scenecore2.Vec{1, 2, 1}) {
 		t.Fatalf("newBounds = %+v, want [-1,0,-1]..[1,2,1]", doc.NewBounds)
 	}
 
@@ -109,7 +110,7 @@ func TestPivotCLIOriginAndJSON(t *testing.T) {
 	if err != nil || len(ds) > 0 && reloaded == nil {
 		t.Fatalf("reload output GLB: %v", err)
 	}
-	bb, ok := scene.RestWorldBounds(reloaded.Built)
+	bb, ok := scenemesh.RestWorldBounds(reloaded.Built)
 	if !ok {
 		t.Fatal("reloaded GLB has no bounds")
 	}
@@ -188,7 +189,7 @@ func TestPivotCLICursorAndUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v", err)
 	}
-	if doc.PivotShift != (scene.Vec{-1, -2, -3}) {
+	if doc.PivotShift != (scenecore2.Vec{-1, -2, -3}) {
 		t.Fatalf("cursor shift = %v, want [-1, -2, -3]", doc.PivotShift)
 	}
 

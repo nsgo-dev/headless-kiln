@@ -25,14 +25,19 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
 )
 
 const (
 	billboardModeOctahedral = "octahedral"
-	billboardModeCross      = scene.BillboardModeCross
-	billboardModeTri        = scene.BillboardModeTri
-	billboardModeQuad       = scene.BillboardModeQuad
+	billboardModeCross      = scenevfx.BillboardModeCross
+	billboardModeTri        = scenevfx.BillboardModeTri
+	billboardModeQuad       = scenevfx.BillboardModeQuad
 )
 
 var billboardCommand = &command{
@@ -62,7 +67,7 @@ type billboardResult struct {
 	CellHeight  int                             `json:"cellHeight"`
 	Views       int                             `json:"views"`
 	Sphere      *mediatexdelight.ImpostorSphere `json:"boundingSphere,omitempty"`
-	MeshStats   *scene.BillboardMeshStats       `json:"meshStats,omitempty"`
+	MeshStats   *scenevfx.BillboardMeshStats    `json:"meshStats,omitempty"`
 	Bytes       int                             `json:"bytes,omitempty"`
 	PixelSHA256 string                          `json:"pixelSha256,omitempty"`
 	deviceDoc
@@ -109,10 +114,10 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime impostor shader `targets` to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader)")
 	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
 	fs.BoolVar(&depth, "depth", true, "bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral")
-	fs.Float64Var(&alphaCutoff, "alpha-cutoff", scene.DefaultBillboardAlphaCutoff, "alpha mask `cutoff` in [0, 1] for generated billboard/impostor GLB materials")
+	fs.Float64Var(&alphaCutoff, "alpha-cutoff", scenevfx.DefaultBillboardAlphaCutoff, "alpha mask `cutoff` in [0, 1] for generated billboard/impostor GLB materials")
 	fs.BoolVar(&unlit, "unlit", false, "mark generated billboard/impostor GLB materials as unlit")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a studio lighting rig")
-	fs.StringVar(&studioPreset, "studio-preset", scene.StudioPresetProduct, "studio lighting `preset` when -studio is enabled")
+	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetProduct, "studio lighting `preset` when -studio is enabled")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	addAssetDeviceFlag(fs, &device)
@@ -150,7 +155,7 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 		if normalSpace != mediatexdelight.ImpostorNormalSpaceTangent && normalSpace != mediatexdelight.ImpostorNormalSpaceWorld {
 			return usagef("-normal-space must be tangent or world, got %q", normalSpace)
 		}
-		preset, err := scene.ParseStudioPreset(studioPreset)
+		preset, err := scenecore6.ParseStudioPreset(studioPreset)
 		if err != nil {
 			return usagef("-studio-preset: %v", err)
 		}
@@ -234,17 +239,17 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+		restoreVis, err := scenecore6.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
 
 		if studio {
-			defer scene.ApplyStudioLightingWith(in.sc.Built, scene.StudioOptions{Preset: preset})()
+			defer scenecore7.ApplyStudioLightingWith(in.sc.Built, scenecore3.StudioOptions{Preset: preset})()
 		}
 
-		bounds, ok, err := scene.TargetBounds(in.sc.Built, target)
+		bounds, ok, err := scenecore8.TargetBounds(in.sc.Built, target)
 		if err != nil {
 			return usagef("-target: %v", err)
 		}
@@ -300,7 +305,7 @@ func (a *app) runOctahedralImpostor(
 	c *common,
 	doc *billboardResult,
 ) error {
-	center, radius, err := scene.BoundingSphere(built, target, bounds)
+	center, radius, err := scenevfx.BoundingSphere(built, target, bounds)
 	if err != nil {
 		return err
 	}
@@ -408,8 +413,8 @@ func (a *app) runOctahedralImpostor(
 	}
 
 	if meshOut != "" {
-		meshSpec := scene.BillboardSpec{
-			Mode:        scene.BillboardModeImpostor,
+		meshSpec := scenevfx.BillboardSpec{
+			Mode:        scenevfx.BillboardModeImpostor,
 			Name:        stem + "_impostor",
 			Center:      center,
 			Width:       float64(radius * 2),
@@ -423,11 +428,11 @@ func (a *app) runOctahedralImpostor(
 			meshSpec.Normal = normalAtlas
 			meshSpec.NormalName = "normal.png"
 		}
-		cardScene, stats, err := scene.BuildBillboardMesh(meshSpec)
+		cardScene, stats, err := scenevfx.BuildBillboardMesh(meshSpec)
 		if err != nil {
 			return err
 		}
-		glbBytes, _, err := scene.ExportGLB(cardScene.Built, nil)
+		glbBytes, _, err := sceneexportglb.ExportGLB(cardScene.Built, nil)
 		if err != nil {
 			return err
 		}
@@ -587,8 +592,8 @@ type crossCard struct {
 }
 
 // spec is the BillboardSpec of k's card mesh, named name, with the albedo and normal textures named albedoName and normalName.
-func (k *crossCard) spec(name, albedoName, normalName string, alphaCutoff float64, unlit bool) scene.BillboardSpec {
-	s := scene.BillboardSpec{
+func (k *crossCard) spec(name, albedoName, normalName string, alphaCutoff float64, unlit bool) scenevfx.BillboardSpec {
+	s := scenevfx.BillboardSpec{
 		Mode:        k.Mode,
 		Name:        name,
 		Center:      k.Center,
@@ -617,7 +622,7 @@ func (a *app) bakeCrossCard(
 	wantNormals bool,
 	c *common,
 ) (*crossCard, error) {
-	angles, err := scene.BillboardAngles(mode)
+	angles, err := scenevfx.BillboardAngles(mode)
 	if err != nil {
 		return nil, err
 	}
@@ -627,7 +632,7 @@ func (a *app) bakeCrossCard(
 	// Horizontal diameter enclosing all vertices around (center.X, center.Z) so
 	// no view angle clips the asset silhouette.
 	var maxHorizSq float64
-	_ = scene.VisitPositions(built, target, func(p math3d.Vec3) {
+	_ = scenecore7.VisitPositions(built, target, func(p math3d.Vec3) {
 		dx := float64(p.X - center.X)
 		dz := float64(p.Z - center.Z)
 		if sq := dx*dx + dz*dz; sq > maxHorizSq {
@@ -751,11 +756,11 @@ func (a *app) runCrossCardBillboard(
 		}
 	}
 
-	cardScene, stats, err := scene.BuildBillboardMesh(card.spec(stem+"_billboard", filepath.Base(albedoPath), filepath.Base(normalPath), alphaCutoff, unlit))
+	cardScene, stats, err := scenevfx.BuildBillboardMesh(card.spec(stem+"_billboard", filepath.Base(albedoPath), filepath.Base(normalPath), alphaCutoff, unlit))
 	if err != nil {
 		return err
 	}
-	glbBytes, _, err := scene.ExportGLB(cardScene.Built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLB(cardScene.Built, nil)
 	if err != nil {
 		return err
 	}

@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // Modes of a Spline IK constraint, Blender's chain fitting and Y and XZ scale modes.
@@ -42,7 +42,7 @@ type SplineIKOptions struct {
 	Tip   string
 	Count int
 	// Curve is the world-space curve in kiln curve's format, its tilt (plus twist) rolling the bones and its point radius scaling them with UseCurveRadius; spans are evaluated in 64 segments unless it sets segments.
-	Curve scene.CurveMeshSpec
+	Curve scenescatter.CurveMeshSpec
 	// Hooks names one node per control point whose animated world position replaces the point's each sample, as Blender's hook modifiers move a curve; bezier handles move with their point. With no Curve points, the hooks make them.
 	Hooks []string
 	// Fit is "curve" (default) to scale the joint spacing so the chain spans the whole curve, or "chain" to keep the chain's length, running straight on past the curve's end when the curve is shorter.
@@ -117,7 +117,7 @@ func (o *SplineIKOptions) InternalNormalize() error {
 	}
 	if len(o.Hooks) > 0 {
 		if len(o.Curve.Points) == 0 {
-			o.Curve.Points = make([]scene.CurveControlPoint, len(o.Hooks))
+			o.Curve.Points = make([]scenescatter.CurveControlPoint, len(o.Hooks))
 		}
 		if len(o.Curve.Points) != len(o.Hooks) {
 			return fmt.Errorf("%d hooks for %d curve points; give one hook per point", len(o.Hooks), len(o.Curve.Points))
@@ -153,7 +153,7 @@ type siCurve struct {
 	end, endIn V3
 }
 
-func newSICurve(samples []scene.CurveSample) siCurve {
+func newSICurve(samples []scenescatter.CurveSample) siCurve {
 	var c siCurve
 	for _, s := range samples {
 		if n := len(c.p); n > 0 && V3len(V3sub(s.Pos, c.p[n-1])) < 1e-12 {
@@ -306,7 +306,7 @@ func (s *splineIK) curve(pose *DrvPose) (siCurve, error) {
 			}
 		}
 	}
-	samples, err := scene.SampleCurve(spec)
+	samples, err := scenescatter.SampleCurve(spec)
 	if err != nil {
 		return siCurve{}, err
 	}
@@ -530,7 +530,7 @@ func ApplySplineIK(glb []byte, o SplineIKOptions) ([]byte, SplineIKReport, error
 	if err := s.Resolve(doc); err != nil {
 		return nil, rep, err
 	}
-	if _, err := scene.SampleCurve(o.Curve); err != nil {
+	if _, err := scenescatter.SampleCurve(o.Curve); err != nil {
 		return nil, rep, err
 	}
 

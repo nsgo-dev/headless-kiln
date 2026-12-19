@@ -8,14 +8,20 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
 )
 
 // LevelUSDPlacements is the part of a USD level LevelOptions.USDLayers can split off besides scene.USDLayerParts: the placements under the level's root prim.
 const LevelUSDPlacements = "placements"
 
 // LevelUSDLayers lists the parts LevelOptions.USDLayers takes.
-var LevelUSDLayers = append(slices.Clone(scene.USDLayerParts), LevelUSDPlacements)
+var LevelUSDLayers = append(slices.Clone(sceneexportusd.USDLayerParts), LevelUSDPlacements)
 
 // usd writes the level as a USD stage, <name>.level.usda, whose placements pull each prototype's own layer, <prototype>.usda, in by reference, instanceable where the prototype is placed more than once. layers names the parts written to sublayers: the geometry and materials of each prototype's layer, and the level's placements.
 func (lv *level) usd(layers []string) ([]DestructExportFile, []string, error) {
@@ -32,7 +38,7 @@ func (lv *level) usd(layers []string) ([]DestructExportFile, []string, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		data, extra, _, err := scene.EncodeUSDA(b, scene.SolidOptions{Name: p.Name, Sidecar: p.Name, USDLayers: protoLayers})
+		data, extra, _, err := sceneexportcamera.EncodeUSDA(b, sceneexportsolid.SolidOptions{Name: p.Name, Sidecar: p.Name, USDLayers: protoLayers})
 		if err != nil {
 			return nil, nil, fmt.Errorf("level export: %s.usda: %w", p.Name, err)
 		}
@@ -142,9 +148,9 @@ func (lv *level) usd(layers []string) ([]DestructExportFile, []string, error) {
 }
 
 // loadLevelPrototype loads prototype p's .glb as the scene its USD layer is written from.
-func loadLevelPrototype(p scene.Prototype) (*scenemodel.Built, error) {
+func loadLevelPrototype(p scenespline.Prototype) (*scenemodel.Built, error) {
 	file := p.Name + ".glb"
-	sc, ds, err := scene.LoadBytes(p.Name+".scene.yaml", scene.WrapModelYAML(p.Name, p.Name, file), scene.LoadOptions{FS: fstest.MapFS{file: {Data: p.GLB}}, SkipAutoLightmaps: true})
+	sc, ds, err := sceneclothedit1.LoadBytes(p.Name+".scene.yaml", scenecore8.WrapModelYAML(p.Name, p.Name, file), scenecore2.LoadOptions{FS: fstest.MapFS{file: {Data: p.GLB}}, SkipAutoLightmaps: true})
 	if err == nil && diag.HasErrors(ds) {
 		for _, d := range ds {
 			if d.Severity == diag.Error {

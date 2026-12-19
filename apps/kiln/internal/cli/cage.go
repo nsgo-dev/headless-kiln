@@ -11,7 +11,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 var cageCommand = &command{
@@ -29,7 +32,7 @@ type cageResult struct {
 	Sidecars  []string `json:"sidecars,omitempty"`
 	Format    string   `json:"format,omitempty"`
 	Bytes     int      `json:"bytes,omitempty"`
-	scene.BakeCageReport
+	sceneassembly.BakeCageReport
 }
 
 func defineCage(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -45,8 +48,8 @@ func defineCage(a *app, fs *flag.FlagSet) func(args []string) error {
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&offset, "offset", 0, "base outward extrusion distance along averaged smooth normals in `metres` (0 defaults to 2% of diagonal without -high, or local auto-fit with -high)")
 	fs.StringVar(&highIn, "high", "", "optional high-poly mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml) to auto-fit the cage envelope around")
-	fs.Float64Var(&padding, "padding", scene.DefaultBakeCagePadding, "extra outward safety margin in `metres` added when auto-fitting to -high")
-	fs.IntVar(&smooth, "smooth", scene.DefaultBakeCageSmooth, "envelope-preserving Laplacian smoothing `passes` on the per-vertex offset field (0 disables)")
+	fs.Float64Var(&padding, "padding", sceneassembly.DefaultBakeCagePadding, "extra outward safety margin in `metres` added when auto-fitting to -high")
+	fs.IntVar(&smooth, "smooth", sceneassembly.DefaultBakeCageSmooth, "envelope-preserving Laplacian smoothing `passes` on the per-vertex offset field (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -109,7 +112,7 @@ func defineCage(a *app, fs *flag.FlagSet) func(args []string) error {
 			highBuilt = highSc.Built
 		}
 
-		rep, err := scene.BuildBakeCage(lowSc.Built, scene.BakeCageOptions{
+		rep, err := sceneassembly.BuildBakeCage(lowSc.Built, sceneassembly.BakeCageOptions{
 			Offset:     offset,
 			High:       highBuilt,
 			Padding:    padding,
@@ -123,16 +126,16 @@ func defineCage(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.BakeCageReport = rep
 
 		var outBytes []byte
-		var sidecars []scene.MeshFile
+		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			outBytes, _, err = scene.ExportGLB(lowSc.Built, nil)
+			outBytes, _, err = sceneexportglb.ExportGLB(lowSc.Built, nil)
 			if err != nil {
 				return err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(lowSc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem + "_cage"})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(lowSc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem + "_cage"})
 			if err != nil {
 				return err
 			}

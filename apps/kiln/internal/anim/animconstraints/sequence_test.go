@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -74,12 +74,12 @@ func goldenSequence() animimport.Sequence {
 	turned := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, math.Pi/3)
 	return animimport.Sequence{
 		Name: "shot", Model: "shot.glb", FPS: 2, Duration: 1,
-		Cameras: []scene.ExportCamera{
-			{Name: "wide", Times: []float32{0, 1}, FilmWidth: 36, FilmHeight: 20.25, FStop: 2.8, Focus: true, Keys: []scene.CameraKey{
+		Cameras: []scenecore.ExportCamera{
+			{Name: "wide", Times: []float32{0, 1}, FilmWidth: 36, FilmHeight: 20.25, FStop: 2.8, Focus: true, Keys: []scenecore.CameraKey{
 				{Pos: math3d.Vec3{X: 0, Y: 1.5, Z: 6}, Rot: turned, FOVY: math.Pi / 4, FocalLength: 24.443, Near: 0.1, Far: 100, FocusDistance: 6},
 				{Pos: math3d.Vec3{X: 2, Y: 1.5, Z: 6}, Rot: turned, FOVY: math.Pi / 4, FocalLength: 24.443, Near: 0.1, Far: 100, FocusDistance: 5},
 			}},
-			{Name: "close.up", Times: []float32{0, 1}, FilmWidth: 36, FilmHeight: 20.25, Keys: []scene.CameraKey{
+			{Name: "close.up", Times: []float32{0, 1}, FilmWidth: 36, FilmHeight: 20.25, Keys: []scenecore.CameraKey{
 				{Pos: math3d.Vec3{Y: 1, Z: 2}, Rot: math3d.QuatIdentity(), FOVY: math.Pi / 6, FocalLength: 37.786, Near: 0.1, Far: 50},
 				{Pos: math3d.Vec3{Y: 1, Z: 2}, Rot: math3d.QuatIdentity(), FOVY: math.Pi / 6, FocalLength: 37.786, Near: 0.1, Far: 50},
 			}},
