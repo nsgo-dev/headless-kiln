@@ -1,0 +1,42 @@
+{
+  "asset": {
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [0]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Hero <main>",
+      "mesh": 0,
+      "colour": 1
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Body & \"Head\"",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 3
+          },
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Skin",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 2
+      }
+    },
+    {
+      "name": "Unused"
+    }
+  ]
+}

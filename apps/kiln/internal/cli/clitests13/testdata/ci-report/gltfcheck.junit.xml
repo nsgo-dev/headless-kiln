@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="kiln gltfcheck" tests="4" failures="2" errors="0" skipped="0">
+  <testsuite name="kiln gltfcheck" tests="4" failures="2" errors="0" skipped="0">
+    <properties>
+      <property name="errors" value="2"></property>
+      <property name="warnings" value="1"></property>
+      <property name="infos" value="1"></property>
+    </properties>
+    <testcase classname="clitests13/testdata/ci-report/bad mesh &amp; #1.gltf" name="UNEXPECTED_PROPERTY">
+      <system-out>clitests13/testdata/ci-report/bad mesh &amp; #1.gltf:15:7: warning UNEXPECTED_PROPERTY [Hero &lt;main&gt; (/nodes/0/colour)]: Unexpected property.</system-out>
+    </testcase>
+    <testcase classname="clitests13/testdata/ci-report/bad mesh &amp; #1.gltf" name="UNRESOLVED_REFERENCE">
+      <failure message="Unresolved reference: 3." type="UNRESOLVED_REFERENCE">clitests13/testdata/ci-report/bad mesh &amp; #1.gltf:24:13: error UNRESOLVED_REFERENCE [Body &amp; &#34;Head&#34; (/meshes/0/primitives/0/attributes/POSITION)]: Unresolved reference: 3.</failure>
+    </testcase>
+    <testcase classname="clitests13/testdata/ci-report/bad mesh &amp; #1.gltf" name="UNUSED_OBJECT">
+      <system-out>clitests13/testdata/ci-report/bad mesh &amp; #1.gltf:38:5: info UNUSED_OBJECT [Unused (/materials/1)]: This object may be unused.</system-out>
+    </testcase>
+    <testcase classname="clitests13/testdata/ci-report/bad mesh &amp; #1.gltf" name="VALUE_NOT_IN_RANGE">
+      <failure message="Value 2 is out of range." type="VALUE_NOT_IN_RANGE">clitests13/testdata/ci-report/bad mesh &amp; #1.gltf:35:9: error VALUE_NOT_IN_RANGE [Skin (/materials/0/pbrMetallicRoughness/metallicFactor)]: Value 2 is out of range.</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
