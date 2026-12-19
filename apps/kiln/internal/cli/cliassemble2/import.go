@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
@@ -29,8 +30,8 @@ import (
 
 var ImportCommand = &Command{
 	Name:    "import",
-	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply|.map>",
-	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back",
+	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>",
+	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back",
 	Define:  defineImport,
 }
 
@@ -56,18 +57,18 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml (default false for a .map, which has floors of its own)")
 	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr)")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
-	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx states its own)")
-	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx states its own)")
+	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx, USD or Collada file states its own)")
+	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx, USD or Collada file states its own)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	climesh.DefineMapScale(fs, &mapScale)
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .vox, .ply or .map), got %d arguments", len(args))
+			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply or .map), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
 		if !clicore.IsMeshModel(modelPath) {
-			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .vox, .ply or .map", modelPath)
+			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .vox, .ply or .map", modelPath)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, modelPath, mapScale)
 		if err != nil {
@@ -84,6 +85,9 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if ext == ".fbx" && (unit != "" || up != "") {
 			return clicore.Usagef("-unit and -up do not apply to an .fbx, which states its unit and axes in its GlobalSettings")
+		}
+		if (climesh.IsUSD(modelPath) || climesh.IsCollada(modelPath)) && (unit != "" || up != "") {
+			return clicore.Usagef("-unit and -up do not apply to a USD or Collada file, which states its unit and up axis itself (metersPerUnit and upAxis, asset/unit and up_axis)")
 		}
 		if ext == ".vox" && (unit != "" || up != "") {
 			return clicore.Usagef("-unit and -up do not apply to a .vox, which is converted Y-up at %g m per voxel; convert it with kiln convert -voxel-size for another size", sceneboids.DefaultVoxelSize)
@@ -113,6 +117,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		var voxRep *sceneboids.VoxReport
 		var plyRep *scenelighting.PLYReport
 		var mapRep *scenepagoda.MapReport
+		var usdRep, daeRep *sceneimport.Report
 		if climesh.IsMap(absModel) {
 			// As for a .vox, the scene draws the .map converted to <model>.map.glb beside it.
 			glb, rep, err := climesh.ConvertMapFile(absModel, mapOpts)
@@ -161,6 +166,22 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			absModel += ".glb"
 			fbxRep = &rep
+		} else if climesh.IsUSD(absModel) || climesh.IsCollada(absModel) {
+			// As for an .fbx, the scene draws the USD or Collada file converted to <model>.<ext>.glb beside it.
+			convert, rep := climesh.ConvertColladaFile, &daeRep
+			if climesh.IsUSD(absModel) {
+				convert, rep = climesh.ConvertUSDFile, &usdRep
+			}
+			glb, r, err := convert(absModel)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			*rep = &r
 		}
 		modelDir := filepath.Dir(absModel)
 		if out == "" {
@@ -201,6 +222,8 @@ layers:
 			Vox:        voxRep,
 			PLY:        plyRep,
 			Map:        mapRep,
+			USD:        usdRep,
+			Collada:    daeRep,
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
