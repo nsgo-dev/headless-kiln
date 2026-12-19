@@ -3820,6 +3820,37 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-style style` | `tactical` | minimap visual style: tactical, topo, radar or height |
 | `-walkable-mask file` |  | optional binary walkable floor vs impassable wall/void mask PNG file |
 
+## kiln heatmap
+
+Draw playtest heatmaps of death, idle or pickup events from a CSV or JSON Lines log over a level's minimap, with per-type layers, session paths and a JSON list of the hotspots.
+
+```sh
+kiln heatmap [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml|minimap.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-axes axes` | `x,y,z` | source axes giving Kiln's X, Y and Z, each x, y or z with an optional sign; x,z,-y reads a right-handed Z-up export such as Blender's |
+| `-cell metres` |  | bin events into square cells of this size in metres, aligned to the minimap's origin, instead of the Gaussian kernel |
+| `-events file` |  | playtest event log file, CSV with a header or JSON Lines, with x, y, z and optional type, session and t per row (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layers string` | `combined` | combined draws every type on one image with a hue each, per-type writes one image per type |
+| `-legend` | `true` | add a legend strip below the map; the map's pixels keep the minimap's coordinates either way |
+| `-meta file` |  | the minimap's world-to-pixel metadata JSON file from kiln minimap -meta, required when the input is a minimap image |
+| `-normalize string` | `per-type` | colour scale: per-type scales each type by its own peak, global by the peak of all types |
+| `-o file` |  | output PNG file (default out/\<name>-heatmap.png); with -layers per-type each type writes \<file stem>-\<type>.png |
+| `-padding float` | `0.05` | minimap margin when the input is a level, as kiln minimap -padding |
+| `-paths` |  | draw each session's trajectory through its events in t order, from every row with a session and a t |
+| `-radius metres` |  | Gaussian kernel standard deviation in metres (0 picks 1/64 of the map's width) |
+| `-ramp ramps` |  | comma-separated texgradientmap ramps given to the types in turn: thermal, fire, ice, toxic, gold, sunset, terrain (default thermal for one type, else fire,ice,toxic,gold,sunset,thermal) |
+| `-scale factor` | `1` | multiply event positions by this factor after -axes, such as 0.01 for centimetres |
+| `-size pixels` | `512` | minimap width and height in pixels when the input is a level, as kiln minimap -size |
+| `-style style` | `tactical` | minimap style when the input is a level, as kiln minimap -style |
+| `-summary file` |  | write the hotspot summary JSON to file |
+| `-top int` | `10` | hotspots listed per type |
+| `-type types` |  | comma-separated event types to draw, in legend order (default every type, sorted) |
+
 ## kiln trimpack
 
 Generate horizontally tileable procedural PBR trim-sheet maps and UV band manifest for kiln trim.
