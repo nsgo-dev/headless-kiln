@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestPointerSpansLeavePlainRepackUnchanged checks that the pointer spans and drops the edits pass to asliceRepackGLB change nothing in a GLB without pointer channels.

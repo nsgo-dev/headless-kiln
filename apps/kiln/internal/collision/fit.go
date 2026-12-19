@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/physics3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 )
 
 // MaxHullVertices is the most corners a convex collider may have: NSGo Game's physics3d.MaxHullVertices, the limit of its convex hulls.

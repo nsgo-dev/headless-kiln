@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/camera"
-	"github.com/nsgo-dev/game/pkg/cutscene"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/camera"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"

@@ -3,13 +3,13 @@ package scenecore6
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // partWorldPositions returns the world positions of the vertices of part pi of d at the current pose: a rigid part through its node's world matrix, a skinned part by linear blend skinning through its joints' current world matrices (sum of w_j * J_j * IBM_j * v), as the renderer draws it. A WorldSpace envelope skin's vertices are rest world positions and a glTF skin ignores its mesh node's transform, so neither goes through the node's matrix. jm caches d.Skin's joint matrices across parts; pass nil.

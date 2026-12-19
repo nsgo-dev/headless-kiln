@@ -3,7 +3,7 @@ package particleexport
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/particles"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 )
 
 // NSGo writes e.Config as NSGo Game's versioned particles3d YAML (particles.MarshalConfig3DYAML), which a scene object's particles3d field loads, and the notes on what that format has no field for.

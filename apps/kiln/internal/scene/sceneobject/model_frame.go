@@ -4,8 +4,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // MaterialNames names, by Part.MaterialID, the materials sc's objects take from a material file, after the file: materials/body.material.yaml is body. A model's own glTF materials, whose names the built scene does not keep, are left out, including those a materialOverlay object keeps under its file's shading.

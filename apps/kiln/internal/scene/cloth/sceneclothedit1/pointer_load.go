@@ -3,9 +3,9 @@ package sceneclothedit1
 import (
 	"path"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // PointerChannels returns the KHR_animation_pointer channels of the model of the object id, in file order, or nil.

@@ -3,13 +3,13 @@ package scenetemple
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // SkinPose is one skin of the built scene with the geometry it deforms, which Update refreshes to the current pose, for kiln check's per-frame skin checks.

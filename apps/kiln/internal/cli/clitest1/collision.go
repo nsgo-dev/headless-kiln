@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // loadGLTF reads path with NSGo Game's glTF loader.

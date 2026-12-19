@@ -8,9 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
@@ -22,6 +19,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/surface/scenesurfacedeform"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/surface/scenesurfacequery"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // HideMaskAttribute is the application-specific glTF vertex attribute kiln hidemask writes on the body: a FLOAT SCALAR holding an integer bitmask, bit N set when every face around the vertex is hidden under outfit N.

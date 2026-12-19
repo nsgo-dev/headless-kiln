@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // qrmTestIcosphere returns a unit icosphere subdivided sub times, with shared vertices.

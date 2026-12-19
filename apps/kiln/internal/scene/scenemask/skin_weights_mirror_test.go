@@ -5,10 +5,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneskinweights"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // mirrorTestJoints pairs as LeftArm/RightArm, thigh.L/thigh.R and hand_l/hand_r, with Hips in the middle.

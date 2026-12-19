@@ -7,13 +7,13 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestNormalLayersLeaveTheMeshAlone checks that `layer: normal` detail changes neither the field the mesh is sampled from, bit for bit, nor the extracted mesh, while the field the bake reads does move.

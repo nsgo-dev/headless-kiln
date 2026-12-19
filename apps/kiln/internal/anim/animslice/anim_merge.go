@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // AnimMergeSource is one source animation binary glTF (.glb) to merge onto a base rigged GLB.

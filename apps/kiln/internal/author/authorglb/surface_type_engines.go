@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/resource"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // surfaceMapping is the <model>_surfaces.json written beside each engine's physics materials: which surface each material and collision node has, and the engine asset of each surface.

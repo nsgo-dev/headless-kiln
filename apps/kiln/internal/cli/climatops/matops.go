@@ -10,7 +10,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -21,6 +20,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var MatopsCommand = &cliassemble2.Command{

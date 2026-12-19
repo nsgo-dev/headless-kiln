@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -15,6 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Roblox's published specifications, the only source of the limits below (read 2026-12-18).

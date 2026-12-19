@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // PivotPainterMaxDepth is the deepest hierarchy level Pivot Painter 2 wind shaders walk (root = 0, four levels in all).

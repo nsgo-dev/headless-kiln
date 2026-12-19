@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // Group tags the scene object ApplyScene writes, and Object is its id when it adds one.

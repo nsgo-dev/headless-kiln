@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -18,6 +16,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // lipJawRun runs kiln lip with args on model, writing the clip and its timeline into dir under stem, and returns the report and the timeline.

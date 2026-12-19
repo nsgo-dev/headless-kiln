@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // mtlxScene is the cube drawn five times with an opaque textured PBR paint, a clear-coated anisotropic lacquer, a sheen velvet, a transmissive glass with a volume and an alpha-masked leaf material.

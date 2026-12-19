@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func aclpBuildTestGLB(t *testing.T, extraClip bool) []byte {

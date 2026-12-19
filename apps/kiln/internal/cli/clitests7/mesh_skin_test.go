@@ -10,9 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -23,6 +20,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // skinnedRestBounds loads the model at path into a one-object scene and returns the world bounds of its skinned parts at rest, each vertex skinned by its joints' world matrices times their inverse bind matrices (Skin.JointMatrices), together with the number of skinned parts.

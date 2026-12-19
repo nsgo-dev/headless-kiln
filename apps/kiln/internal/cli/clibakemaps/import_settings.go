@@ -9,13 +9,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // clipImportSettings is the clip operation that writes engine import settings for a model's clips.

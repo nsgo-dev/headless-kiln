@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -17,6 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestAssembleSculptBuildKeepsShapes checks that a sculpt part builds with its build settings as kiln sculpt builds the file with the same flags, decimated and baked, and that the assembled .glb keeps the sculpt's shapes as named morph targets on every primitive, as an .fbx and a .usda do; an .obj output warns that it leaves them out.

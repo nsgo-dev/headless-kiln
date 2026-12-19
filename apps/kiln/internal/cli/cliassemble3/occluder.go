@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -18,6 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 var OccluderCommand = &cliassemble2.Command{

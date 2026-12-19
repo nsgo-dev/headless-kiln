@@ -10,13 +10,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // ugcRule returns the rule id of rep.

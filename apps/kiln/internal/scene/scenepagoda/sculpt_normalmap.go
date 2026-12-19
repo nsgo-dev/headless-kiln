@@ -8,14 +8,14 @@ import (
 	"math"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // BakeSculptNormals bakes the detail the extracted mesh does not hold into one size x size tangent-space normal map over the UVs of sc's parts, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before PaintSculpt split it, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). The high-resolution source is the field itself with every detail layer, `layer: normal` included, rather than a dense mesh: each covered texel's point on the low mesh is mapped into sculpt space and searched along the interpolated mesh normal, out to the cage on either side, for the detailed surface, whose gradient there, expressed in the texel's tangent frame, is the texel's normal.

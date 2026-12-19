@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // Sharp primitives (sharp: true) keep their creases and corners. Surface Nets puts one vertex in every sign-changing cell at the mass point of its edge crossings and pulls it toward the surface, which cuts corners and leaves vertices beside an edge rather than on it, and it gives each vertex one smooth normal. In the cells near a sharp primitive's surface the vertex comes instead from dual contouring: the point that best fits the tangent planes at the cell's edge crossings, which lies on the crease or corner the planes meet at. Those feature vertices then decide how their quads split and get one normal per side of each crease. The cell keeps one vertex and the quads keep their topology, so the mesh stays closed exactly as before, and a sculpt without a sharp primitive extracts byte for byte as it did.

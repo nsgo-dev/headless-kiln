@@ -8,11 +8,11 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // A character's parts, as ProjectParts splits a generated character mesh into: one material each, so a toon shader, a decimator or a rig can treat hair, skin and the face apart, and so a projection only paints hair where the model has hair.

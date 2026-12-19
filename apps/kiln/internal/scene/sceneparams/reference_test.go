@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestParseReferenceValid(t *testing.T) {

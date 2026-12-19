@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // bevelBoxCell is the UV cell, in texels of a 128 atlas, each face of bevelBox fills: faces sit in a 4x2 grid of 32-texel cells, inset by 2 texels.

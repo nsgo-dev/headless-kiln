@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // weldTouchingCubes builds two indexed unit cubes, [0,1]^3 and [1,2]x[0,1]^2, whose shared face has four coincident corners but no edge between the shells.

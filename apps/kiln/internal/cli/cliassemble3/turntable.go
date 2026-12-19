@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
@@ -35,6 +33,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // turntableCommand orbits a perspective camera 360 degrees around a scene or target object, writing numbered frames, a contact sheet, manifest.json and optional GIF/MP4 without requiring a cutscene.

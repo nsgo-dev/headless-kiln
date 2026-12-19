@@ -1,7 +1,7 @@
 package scenecore4
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // SetActiveCameraPtr temporarily marks target as the only current camera in b.Cameras and returns a restore closure.

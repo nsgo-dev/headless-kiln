@@ -8,8 +8,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -18,6 +16,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestGLBOptKeepsLODChains optimizes the LOD chains kiln mesh -lods writes in both layouts and checks that kiln glbopt keeps every node's levels, their screen coverage and the layout, draws no level with more triangles than before, and writes the same bytes twice. The two objects share a material, so joining them would merge one chain's levels into another's.

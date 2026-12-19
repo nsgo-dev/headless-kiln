@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // cubeCornerError returns the largest distance from a cube corner to the mesh vertex nearest it.

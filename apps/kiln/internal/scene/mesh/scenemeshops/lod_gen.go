@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // BuildLODChain generates a calibrated, GPU-optimized LOD chain from b.

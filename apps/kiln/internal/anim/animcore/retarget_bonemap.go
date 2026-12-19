@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"go.yaml.in/yaml/v3"
 )
 

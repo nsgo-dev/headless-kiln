@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // writeSpringCLITestGLB writes a minimal valid animated GLB with Hips -> Tail_0 -> Tail_1 -> Tail_2.

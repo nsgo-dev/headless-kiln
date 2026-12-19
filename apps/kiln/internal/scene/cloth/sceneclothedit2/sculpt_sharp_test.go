@@ -4,11 +4,11 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // TestSculptSharpHardCut cuts a sharp k 0 hole through a sphere: the rims come out as feature vertices, and no triangle folds over, facing against the field's gradient at its centroid, at any of the resolutions tried. Plain Surface Nets folds a few triangles on the same cut, which proves the check sees folds.

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // Object-space decimation follows the ACL idea of measuring error where it is seen: at virtual vertices a shell distance away from each joint, carried through the whole hierarchy, so a parent key is judged by how far it moves every descendant. Error is sampled at every key time of the source clip.

@@ -5,10 +5,10 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // densityPlaneScene is a 10x10 floor quad in one rigid part with per-vertex colours and UVs, u = (x+5)/10.

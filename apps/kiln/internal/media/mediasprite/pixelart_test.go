@@ -9,8 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 var update = flag.Bool("update", false, "rewrite the goldens in testdata/golden")

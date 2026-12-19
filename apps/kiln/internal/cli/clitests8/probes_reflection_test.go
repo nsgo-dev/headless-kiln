@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/ktx2"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // writeTwoRoomsScene writes the walled two-room building of TestPortalCLISceneYAMLAndOutputs, lit so its probes see something.

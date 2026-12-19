@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // MorphCurveType identifies a procedural or keyframed curve used to drive a morph target weight.

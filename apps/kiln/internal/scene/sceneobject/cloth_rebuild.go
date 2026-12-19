@@ -7,9 +7,6 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
@@ -18,6 +15,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/garment/scenegarmentfit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ClothFromMesh rebuilds the generated model's own clothing as clean cel clothing: its surface freed of shards and smoothly shaded, its texture redrawn in flat region colours with the light trim, such as stripes and wave borders, kept as clean lines.

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestClipQuadruped rigs autorig's test dog with the quadruped template and generates its trot, a gait picked by speed and its idle with kiln clip quadruped: the roles are guessed from the template's bone names, the paws stay planted, each paw marks a footstep a cycle into the written clip, and a bad gait or auto without a speed is a usage error.

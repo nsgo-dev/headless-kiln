@@ -6,14 +6,14 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // bruteSilhouette samples the whole field along every pixel's ray at a fine fixed step, and reports for each pixel whether it hit and how close to 0 the field's minimum along the ray came, so a test can skip the rays that only graze the surface.

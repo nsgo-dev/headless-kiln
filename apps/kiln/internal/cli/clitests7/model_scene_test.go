@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -17,6 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // TestRenderModelFiles checks that render, views and turntable take a *.cad.yaml, a *.sculpt.yaml and an imported .glb directly, staged under studio lights through a 3/4 camera, and that the CAD render matches testdata/golden/model-cad.png.

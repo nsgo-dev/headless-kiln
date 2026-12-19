@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -25,6 +24,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshtransfer"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var TransferCommand = &cliassemble2.Command{

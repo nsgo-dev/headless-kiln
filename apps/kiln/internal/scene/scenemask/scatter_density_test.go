@@ -3,10 +3,10 @@ package scenemask
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestScatterPointsFromSceneWeightDensity(t *testing.T) {

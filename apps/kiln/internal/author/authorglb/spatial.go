@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -20,6 +18,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewrinkle"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 const contactTol = 1e-4

@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // TestBakeLightmapsEndToEnd covers #17: kiln bake outputs, determinism, -json, bake-no-static, auto-loading sidecar in render/inspect/check, broken sidecar diagnostic, room golden, and emissive area-light golden.

@@ -6,10 +6,10 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ResolveProtectRegions returns regions with every preset replaced by the spheres it finds on b at rest, and the regions that weight nothing (no radius, or a weight of 1 or less) left out. The presets other than head fit autorig's humanoid landmarks to b once, however many of them regions name, and fail when no humanoid stands there.

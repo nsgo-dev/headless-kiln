@@ -6,12 +6,12 @@ import (
 	"image/png"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // partToonLooks returns, by MaterialID, the looks the parts of b draw with: those of extra, which a caller gave parts it made itself (ToonCharacter), and those of the models' glTF materials, for the parts that still draw with them. A part whose object names a material file, or whose shading a later step changed, draws something else and is left out.

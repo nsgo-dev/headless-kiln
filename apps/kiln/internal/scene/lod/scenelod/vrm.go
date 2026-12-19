@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"unicode"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // VRMHumanBones are VRM 1.0's humanoid bones; a skin joint named for one, in upper camel case as kiln rig and NSGo Game's humanoid roles name them (Hips, LeftUpperArm), maps to it.

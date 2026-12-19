@@ -8,8 +8,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
@@ -17,6 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. By default the coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game switches both objects' levels by the thresholds in the import sidecar, draws neither coarser node on its own, and stores the texture once. With -lod-layout siblings the levels stay in the scene and both objects get them there.

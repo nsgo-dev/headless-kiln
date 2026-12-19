@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math2d"
-	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -22,6 +20,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 )
 

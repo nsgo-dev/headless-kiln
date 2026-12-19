@@ -5,13 +5,13 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // gltfSkinnedBuilt builds a glTF-style skinned sphere whose rest pose differs from its bind pose: joint j0 is turned 90 degrees about Z and moved, j1 hangs off it, the inverse bind matrices are the identity, and the skinned node's own transform (which glTF ignores) is far away. A rigid prop hangs off j1, and every vertex below the sphere's equator follows j0 alone while the rest blend j0 and j1.

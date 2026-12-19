@@ -1,12 +1,12 @@
 package scenemesh
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // Decimation keeps the corners of a mesh's UV charts and walks its seams on both sides at once (render3d.SimplifyMesh), so a mesh cut into many small charts, as image-to-3D generators unwrap theirs, stops far above a small budget. Free-seam decimation decimates the geometry without its UVs and maps each new triangle back into the texture the source drew it with: it finds the source chart under the triangle's centre and gives each corner the UV of the closest point of that chart, so every triangle samples one chart and the texture needs no rebake. The chart must face the same way as the triangle: decimation moves the surface by millimetres, as far as the layers of a skirt ruffle, a cuff over an arm or a strand of hair lie apart, and the closest surface regardless of facing is often the far side of the layer or the body under the clothes. Near a seam a corner whose closest point lies across it takes the chart's border instead, which stretches the texture along the seam by up to the distance the decimation moved the surface there.

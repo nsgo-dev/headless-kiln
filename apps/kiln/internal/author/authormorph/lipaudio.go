@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/sound"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 )
 
 // Lip sync from voice-over is heuristic: a transparent set of rules over energy, zero crossings and a band-pass filter bank, not a phoneme recognizer. It aims to open and close the mouth on time and rest it in silence; which mouth shape shows inside a voiced stretch is a rough guess unless -text supplies the order.

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // TestFXAAFromScene checks that FXAAAuto follows environment.antialiasing and FXAAOn/FXAAOff override it.

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // roadNetTestNets are a T, an X (two lanes each way, U-turns allowed), a Y, a three-arm roundabout whose own U-turns are allowed, and the authoring guide's town, whose two-lane edge joins an X and a roundabout of one-lane edges.

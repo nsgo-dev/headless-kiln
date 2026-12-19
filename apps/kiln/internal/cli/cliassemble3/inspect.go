@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
@@ -41,6 +40,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenerig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.

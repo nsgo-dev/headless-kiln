@@ -1,7 +1,7 @@
 package scenefbx
 
 import (
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // handledModelExtensions are the glTF extensions NSGo Game's loader reads, decodes or converts, so a model using them renders as authored. They do not all survive a written .glb: NSGo Game's exporter writes back only unlit, emissive strength, clearcoat, transmission, ior, sheen, diffuse transmission with the volume that makes it solid, and texture transform, so lightmaps and VRMC spring bones are dropped by kiln mesh and kiln export without this warning. Variants are written back by material name where the material table survives, by kiln matswap, kiln glbopt and kiln mesh to .glb (author.GLBVariantCarry), written by kiln export -usd-variants into a .usda or .usdz as a variant set, and dropped by kiln export otherwise and every other format. Lights from KHR_lights_punctual are reported by checkModelObject instead, since they depend on modelLights.

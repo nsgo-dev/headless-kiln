@@ -4,8 +4,8 @@ import (
 	"image"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestFaceShadowFromFaceFollowsTheFace(t *testing.T) {

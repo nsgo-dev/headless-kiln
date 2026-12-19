@@ -15,8 +15,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
@@ -37,6 +35,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var BudgetfitCommand = &cliassemble2.Command{

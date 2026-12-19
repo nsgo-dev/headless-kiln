@@ -3,8 +3,8 @@ package renderpasses
 import (
 	"image"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // HoldoutCoverage returns, for each pixel of region (row-major, region.Dx() wide), the anti-aliased fraction in [0, 1] covered by a visible drawable under one of roots (the node itself or a descendant) that is frontmost there, like a Cycles holdout. It shares the Cryptomatte pass's 4x4 subsample depth test, so holdout edges line up with the cryptomatte and id mattes.

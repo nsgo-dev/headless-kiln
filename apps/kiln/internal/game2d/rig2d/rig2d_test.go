@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // figure draws a w x h canvas with an upright torso ellipse and an arm reaching right from its shoulder, both scaled from a 96 x 96 design.

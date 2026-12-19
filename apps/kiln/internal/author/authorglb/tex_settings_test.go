@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // texSettingsTestPNG is a w x h image of a gradient with seeded noise, so block compression loses something; alpha varies when withAlpha is set.

@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // Lattice deform follows Blender's Lattice modifier: an axis-aligned grid of control points fitted to the mesh bounds stores per-point offsets from its rest position, and each vertex moves by the offsets of its 4x4x4 neighbouring points weighted per axis with Blender's key interpolation weights (key_curve_position_weights) and grid indices clamped at the edges.

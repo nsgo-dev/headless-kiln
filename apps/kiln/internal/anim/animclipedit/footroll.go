@@ -4,9 +4,9 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // footPivots sets l's sole from the rest skin of its foot: the vertices weighted mostly to the foot joint or the joints below it, skinned at the rig's rest pose. The sole is the lower convex hull of their side view, the points a foot pitched toe up or down can stand on. A rig whose skin gives the foot no vertices takes a foot reaching 0.06 leg lengths behind the ankle and 0.22 ahead of it, on the ground below the ankle.

@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
@@ -18,6 +15,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneautorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // AutoRig fits the o.Template skeleton to the visible meshes of sc, a built model whose object is root, and binds them to it with weights by geodesic voxel binding (see package autorig). It bakes every visible mesh into world space, turns the meshes to stand along +Y facing +Z when o.Up or o.Front say otherwise, adds one joint per bone of the template under the object's node, named as autorig names it (a humanoid's for its anim3d role), at its head with unit scale, and skins every visible part to them, the inverse bind matrices inverting the joints' rest world matrices. A model with a skin already is refused with ErrAlreadySkinned.

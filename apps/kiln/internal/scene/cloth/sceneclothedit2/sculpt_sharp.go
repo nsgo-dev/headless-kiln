@@ -3,9 +3,9 @@ package sceneclothedit2
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // HasSharp reports whether any primitive the field's fold visits is sharp, so its mesh may carry split normals along creases that smoothing should keep.

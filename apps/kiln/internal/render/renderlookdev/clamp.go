@@ -3,8 +3,8 @@ package renderlookdev
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 )
 
 // ClampCameraImage clamps extreme bright linear HDR pixels in ci whose luminance exceeds maxLuminance,

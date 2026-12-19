@@ -7,16 +7,16 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // addOutfit adds the pieces, and the pieces cut from the model's own clothing, as drawables beside host's, skinned to host's skin: a piece bound to the body takes the body's weights nearest each vertex, a rigid one its bone's alone, the skirt hangs from the rig's skirt chains, and a cut piece keeps the weights it had. cloth is the model's clothing material, whose toon look the pieces take. It reports the rigid vertices and those of them bound to more than one bone.

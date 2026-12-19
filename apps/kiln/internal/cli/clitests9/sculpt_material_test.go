@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestSculptMaterialLookRoundTrip builds a sculpt whose materials set alpha, doubleSided, unlit and emissive, and checks the .glb carries each, by material name, through painting with vertex colours and with a baked colour atlas.

@@ -6,10 +6,10 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // WriteGLBMSFTLOD turns the <name>_LOD<n> nodes AddLODSiblings added to the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one DropBlankLODSiblings removed, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on. Face decals beside the first drawable node, the body they lie on, become children of its levels instead, each level of the decals under the same level of the body (see GLBLODChain.Under), when the body's nodes place their children where the decals stood: the decals then switch with the body however small they are on screen, while NSGo Game, which draws no child of an alternate, switches the body and draws the finest decals at every distance.

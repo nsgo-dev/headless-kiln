@@ -5,8 +5,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // TestSculptRotationMatchesSceneObjects holds a primitive's rot to the rotation NSGo Game gives a scene object's rotX, rotY and rotZ, and requires the matrix to be orthonormal, so a rotated primitive's distance is still a distance.

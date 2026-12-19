@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 )
 
 func runEmitter(t *testing.T, args ...string) emitterCLIResult {

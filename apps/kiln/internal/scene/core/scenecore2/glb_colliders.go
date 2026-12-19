@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // GLBColliderNode is one collision-only node to add to a binary glTF: its name carries the shape suffix NSGo Game's glTF loader reads (gltf.ParseNodeCollider), and its mesh, in the node's frame, gives the shape's extent.

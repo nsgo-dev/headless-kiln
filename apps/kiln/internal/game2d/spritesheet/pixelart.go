@@ -7,7 +7,7 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"

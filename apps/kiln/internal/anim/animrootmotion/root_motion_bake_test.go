@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func rmBakeChannel(t *testing.T, doc *gltf.Document, node string, path gltf.TargetPath) *gltf.AnimationChannel {

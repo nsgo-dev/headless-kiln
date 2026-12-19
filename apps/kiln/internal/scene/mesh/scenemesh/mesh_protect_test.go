@@ -3,7 +3,7 @@ package scenemesh
 import (
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestImportanceWarpInverts holds the warp to being invertible, so a decimation run on warped positions loses nothing when they come back, and to stretching the protected sphere by its weight.

@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
-	"github.com/nsgo-dev/game/pkg/project"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // Is2D reports whether doc is a 2D scene: one with no 3D content (sceneformat.SceneDoc.Has3D, the rule NSGo Game uses to choose its 3D path) that draws something 2D, a sprite, particle emitter or tilemap, or sets a virtual viewport. A document with neither stays on the 3D path, which reports what it lacks.

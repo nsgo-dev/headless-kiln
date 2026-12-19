@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // EngineNamingEngines are the import naming conventions EngineNamesGLB writes.

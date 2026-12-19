@@ -6,9 +6,9 @@ import (
 	"math"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // ColorsVary reports whether the painting primitives' colours differ, so PaintSculpt gives the mesh blended per-vertex colours.

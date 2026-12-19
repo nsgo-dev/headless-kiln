@@ -8,8 +8,8 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // Path returns the sidecar path of the asset at the operating-system path asset.

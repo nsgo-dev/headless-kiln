@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/ktx2"
+	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 )
 
 // texCompressTestImage is a 32x32 RGBA image with smooth ramps, a soft disc and a translucent band, which block formats reproduce well but not exactly.

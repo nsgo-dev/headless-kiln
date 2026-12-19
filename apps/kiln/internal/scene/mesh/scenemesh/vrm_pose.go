@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // PoseArmsT turns the arms of a humanoid kiln rig rigged out level to its sides, upper and lower arm in one line, and bakes that pose into its meshes, morph targets included, as their rest pose, with inverse bind matrices to match: the T-pose VRM 1.0 asks a humanoid to rest in. The clavicles take shoulderShare of each raise. It reports how far it turned the arms and how many triangles the bake stretched past TearStretch, which linear blend skinning does where the weights change sharply across a sleeve.

@@ -3,7 +3,7 @@ package scenecore1
 import (
 	"maps"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // withCustomAttribute returns a copy of custom, a render3d.Mesh.Custom, with the FLOAT attribute name of components values per vertex set to values, which ExportGLB writes as an accessor of that name.

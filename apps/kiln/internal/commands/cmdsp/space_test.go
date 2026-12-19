@@ -8,12 +8,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestSpaceCLIAllTypesAndFactionsJSON(t *testing.T) {

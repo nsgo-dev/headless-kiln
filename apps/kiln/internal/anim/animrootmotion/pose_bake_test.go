@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // pbakeTestSkinnedBarGLB builds a synthetic 2-bone vertical bar (y in [0, 2], x/z in [-0.1, 0.1]):

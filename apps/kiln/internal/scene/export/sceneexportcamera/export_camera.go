@@ -4,11 +4,11 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportfbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // FocalLengthFor is the focal length in millimetres that gives the vertical field of view fovY (radians) on a gate filmHeight millimetres tall.

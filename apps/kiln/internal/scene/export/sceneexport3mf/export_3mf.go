@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/hpinc/go3mf"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // threeMFUnits are the 3MF unit attributes of the units SolidOptions accepts.

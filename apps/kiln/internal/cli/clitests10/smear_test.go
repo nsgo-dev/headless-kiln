@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -20,6 +18,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/smear"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func runSmear(t *testing.T, args ...string) cliuv.SmearResult {

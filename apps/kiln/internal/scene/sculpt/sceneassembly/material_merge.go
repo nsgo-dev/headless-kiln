@@ -1,11 +1,11 @@
 package sceneassembly
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // MergeAssemblyByMaterial merges, for every cad part of an assembly MergeAssemblyParts built that keeps mergeByMaterial on, the drawables of the part's CAD sub-parts into one drawable on the part's own node with one mesh primitive per material, so the part costs one draw call per material instead of one per sub-part. A sub-part merges only when it is a static rigid leaf directly under the part's node: an identity transform, visible and enabled, no children, no skin, morph targets, LODs or lightmap, and no later part attached to it; the others keep their nodes. The merged sub-parts' nodes leave the scene, so their names no longer resolve in the output. MaterialIDs must already be shared by identical materials, as MergeAssemblyParts shares them.

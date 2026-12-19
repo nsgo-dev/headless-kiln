@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -21,6 +19,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestAtlasCLIKeepsMSFTLODs runs kiln atlas on a board whose coarser level is an MSFT_lod alternate, which NSGo Game does not load, and checks that both modes keep the level as an alternate with its screen coverage, that every level samples the atlas where the finest one does, that the same input writes the same bytes, and that kiln glbopt keeps the chain of the atlased file.

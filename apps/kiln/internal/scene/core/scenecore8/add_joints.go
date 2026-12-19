@@ -8,10 +8,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // AddJoints appends joints to the binary glTF glb in order, after every existing node so no index changes, and adds each to every skin holding its parent or a node it adopts (skin 0 when none does) with the inverse bind matrix of its rest pose; a skin whose skeleton it adopts gets it as its skeleton. No vertex is weighted to the new joints, and the animations are left as they are.

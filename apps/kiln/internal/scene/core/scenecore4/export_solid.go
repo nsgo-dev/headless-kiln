@@ -1,8 +1,8 @@
 package scenecore4
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // yUp is zUp without the turn: p scaled, in the shortest decimals of its float32 coordinates.

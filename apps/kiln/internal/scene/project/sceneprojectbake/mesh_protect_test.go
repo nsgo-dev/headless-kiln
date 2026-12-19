@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestProtectedDecimationTangentsFollowOutput holds the tangents of a normal-mapped mesh decimated with a protected region to the ones its output positions give: the decimation runs on warped positions, whose tangential stretch would otherwise rotate them.

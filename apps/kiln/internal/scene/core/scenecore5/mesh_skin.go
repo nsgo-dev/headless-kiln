@@ -1,10 +1,10 @@
 package scenecore5
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // mirroredTriangles returns, for every triangle of m, whether the rest matrices mats (one per vertex) mirror it, so its winding no longer agrees with its normals once it is mapped through them: the sum of its corners' 3x3 determinants is negative. It returns nil when no triangle is mirrored.

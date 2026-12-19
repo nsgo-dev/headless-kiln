@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // cevxSetAnimationExtras replaces animations[ai].extras in the GLB's JSON chunk, dropping it for nil, and keeps the BIN chunk as it is.

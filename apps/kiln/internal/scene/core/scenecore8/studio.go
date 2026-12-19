@@ -1,9 +1,9 @@
 package scenecore8
 
 import (
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ApplyStudioLighting replaces b.Lights with a calibrated three-point lookdev rig (warm key with shadows, cool fill, neutral back rim, at about a quarter of the intensity for a scene drawn all in toon shading) and ensures soft studio ambient fill and backdrop sky when the scene lacks one.

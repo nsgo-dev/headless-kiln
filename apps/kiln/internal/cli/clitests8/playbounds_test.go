@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/physics3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/playbounds"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // playboundsLevel is a 10 x 10 m floor block with its top at y 0, walled 3 m high on the west, north and south; its east edge at x 10 drops into the void.

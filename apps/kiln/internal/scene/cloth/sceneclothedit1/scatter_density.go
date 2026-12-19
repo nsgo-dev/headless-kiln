@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // ScatterSurfaceWithDensity returns sc's visible world-space triangles without welding, so each vertex keeps its own attribute, and the density field attr reads from them. A part that lacks the attribute has density 0, as a missing attribute reads 0 in Blender; a surface where no part has it is an error.

@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
@@ -17,6 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD or Collada file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS), any other model as it is.

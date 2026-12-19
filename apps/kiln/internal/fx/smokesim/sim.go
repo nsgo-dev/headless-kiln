@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/fluid3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/fluid3d"
 )
 
 // Flow types, Blender's flow Smoke, Fire and Fire + Smoke.

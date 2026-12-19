@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // qzTestGLB writes a triangle mesh drawn by a node with a matrix transform and a second triangle mesh drawn by a skinned node.

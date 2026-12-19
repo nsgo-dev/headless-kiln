@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level becomes a scenemodel.PartLOD, which has no material of its own, so it is exported with its finest part's material, and whose morph targets are unexported, so Kiln cannot keep them when it edits the level. UnpackGLBLODs therefore keeps every level a drawable of its own, as AddLODSiblings made it. https://github.com/nsgo-dev/nsgo-game/issues/4044 made the exporter keep a level's morph targets and _LOD0 names, but not a level's own material.

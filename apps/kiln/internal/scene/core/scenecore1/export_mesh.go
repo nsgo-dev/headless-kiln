@@ -3,7 +3,7 @@ package scenecore1
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func Mat3Det(m math3d.Mat4) float32 {

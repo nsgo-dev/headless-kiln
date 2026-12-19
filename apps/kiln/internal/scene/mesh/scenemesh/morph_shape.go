@@ -5,10 +5,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // AddMorphShape adds to b a morph target named name that moves every visible vertex to where shape, a deformed copy of b with the same visible drawables, parts and vertices in the same order, holds it at rest. The offsets are measured in world space at rest and carried into each part's own space, its node's for a rigid part and its skin's bind space for a skinned one, so the target adds to the base before skinning as glTF applies it. A drawable none of whose vertices move gets no target. Moves within a millionth of the model's size count as none, so the rounding of a re-exported copy does not make every vertex a mover.

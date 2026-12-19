@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestCADAndSculptGLBKeepCoatSheenSubsurface builds a CAD file and a sculpt whose materials set clearcoat, sheen and a thin subsurface, and checks the .glb each writes carries them as KHR_materials_clearcoat, KHR_materials_sheen and KHR_materials_diffuse_transmission, and verifies solid scattering survives export.

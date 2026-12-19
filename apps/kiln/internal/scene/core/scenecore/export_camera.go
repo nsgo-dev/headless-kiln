@@ -1,7 +1,7 @@
 package scenecore
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // ExportCamera is one cutscene camera that EncodeFBX, EncodeUSDA and EncodeUSDZ write as an animated camera node, so a shot reaches Unreal Sequencer or Unity Timeline with its lens.

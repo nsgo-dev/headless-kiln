@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit/clikittest"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
 func TestTexLayerCLIWritesTextureSetAndMaterial(t *testing.T) {

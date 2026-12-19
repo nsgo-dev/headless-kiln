@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepreflight"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestMergeSculptMaterials checks that parts whose materials a bake made identical merge into one part holding all their triangles, named after the object, and that a part whose material still differs stays apart under its own name.

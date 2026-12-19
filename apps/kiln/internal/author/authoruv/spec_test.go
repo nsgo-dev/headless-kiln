@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // TestSkyKindKeys holds the sky keys kiln spec scene gives each kind to what NSGo Game's scene parser accepts: every kind takes its own keys and refuses the others, except that physical accepts top.

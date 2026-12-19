@@ -3,10 +3,10 @@ package scenecore6
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ApplyVisibility filters b.Drawables (and updates node visibility for hidden subtrees) according to -isolate and -hide object ID lists, returning a restore function that puts b back as it was.

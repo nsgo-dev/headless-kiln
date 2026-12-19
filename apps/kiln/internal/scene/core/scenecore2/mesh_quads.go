@@ -3,7 +3,7 @@ package scenecore2
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // MeshEdge identifies an undirected edge between two welded vertex indices (A < B).

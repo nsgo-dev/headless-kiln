@@ -6,10 +6,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // DefaultGLBOptMaxVerts is the largest vertex count a primitive keeps before glbopt splits it: NSGo Game's exporter writes 16-bit indices up to this count and 32-bit ones above it, which WebGL1 without OES_element_index_uint and some mobile GPUs cannot draw.

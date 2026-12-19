@@ -1,8 +1,8 @@
 package scenecore3
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // AddedShape is a morph target AddMorphShape added: the vertices it moves and the farthest it moves one, in metres at rest.

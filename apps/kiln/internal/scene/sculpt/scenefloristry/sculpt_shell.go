@@ -5,13 +5,13 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // BuildSculptShellScene extracts the main solid and every shell of f, a sculpt with separate shells, smooths and decimates each on its own with opts so no two surfaces ever weld, and wraps them, appended in order, as the one part of a scene that kiln sculpt's other steps then take as they take WrapSculptAsScene's: ApplyMeshModifiers without smoothing or decimation, then PaintSculpt, BakeSculptColors and SkinSculpt, which evaluate each vertex on the field of the surface it came from.

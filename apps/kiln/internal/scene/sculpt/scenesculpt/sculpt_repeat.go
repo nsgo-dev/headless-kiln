@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy.

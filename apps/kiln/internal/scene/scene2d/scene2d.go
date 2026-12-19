@@ -8,10 +8,10 @@ import (
 	"path"
 	"path/filepath"
 
-	"github.com/nsgo-dev/game/pkg/project"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
 )
 
 // Load2D reads the 2D scene file at path and builds it with NSGo Game's sceneformat.Build, reporting the schema, parse and build problems as diagnostics placed on their lines, as Load does for 3D scenes. Assets resolve through NSGo Game's project.Resolver from the project root: the nearest directory above the scene holding a game.yaml, else the scene's own directory. A sprite's atlas is the path of a TexturePacker or Aseprite JSON file without .json, from the project root or by its base name. On success the Scene's Built2D is set and Built stays nil.

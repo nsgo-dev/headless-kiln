@@ -3,10 +3,10 @@ package sceneuvpack
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // uvMergeGridCells is how many grid cells mergeOverlappingCharts lays across the longer side of all islands' UV bounds to find overlapping triangles.

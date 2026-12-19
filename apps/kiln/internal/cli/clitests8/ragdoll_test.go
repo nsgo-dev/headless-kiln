@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestRagdollHumanoid rigs the humanoid fixture and bakes it falling onto the floor with a ragdoll fitted on the fly and with the same ragdoll read from kiln collision -ragdoll's file: both give the same bytes, the fall lands on the floor and the joints hold.

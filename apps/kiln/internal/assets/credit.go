@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
 )

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/jsonschema"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/jsonschema"
 )
 
 // dexpTestGLB builds Root > UpperArm > Forearm, a Body mesh with morph targets fix, smile and wide and an Anchor, and the clip "flex": UpperArm and Forearm turn through nine seeded rotations about tilted axes, keyed every 0.25 s.

@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // renderParallaxBands renders one transparent image per band. With split object each object draws, whole, in the band holding its bounds' centre; with split depth every object draws and the camera's near and far planes cut it to the band. Each band opens its own session so the renderer sees only its drawables.

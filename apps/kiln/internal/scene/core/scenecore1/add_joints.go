@@ -1,7 +1,7 @@
 package scenecore1
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // NewJoint is one unskinned joint AddJoints appends.

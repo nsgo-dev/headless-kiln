@@ -5,8 +5,8 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // FCurveGenerator is Blender's Generator modifier in its expanded polynomial form.

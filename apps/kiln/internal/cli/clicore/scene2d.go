@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // renderer2D names the renderer of a 2D scene in render -json and manifest.json: NSGo Game's software canvas rasterizer.

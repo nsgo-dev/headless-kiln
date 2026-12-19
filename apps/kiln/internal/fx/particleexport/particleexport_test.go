@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 )
 
 // sparks is an additive, velocity-stretched cone emitter with a burst, a glow, drag, swirl, turbulence and curves, so one effect reaches most of each writer.

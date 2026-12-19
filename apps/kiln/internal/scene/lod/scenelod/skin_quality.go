@@ -4,12 +4,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // bleedWeight is the weight two joints must each carry on one vertex for skin-weight-bleed to count it, and bleedHops how many bones apart in the joint hierarchy they must be, so a vertex shared by the forearm and the spine (three apart) counts and one blending across a single joint does not. bleedShare is the share of the skin's vertices that must bleed before it is reported, so the few vertices deep in an armpit or a crotch that blend three bones do not.

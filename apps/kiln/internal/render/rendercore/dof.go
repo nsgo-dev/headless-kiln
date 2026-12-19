@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // DOF sets depth of field for whichever camera renders, where CameraDOF only finds a scene camera's dof when the render camera stands where that scene camera does, so a free camera (-orbit, -cam-pos, -view) renders without it. A zero field takes the scene's active camera's dof value, then render3d.DefaultDepthOfFieldConfig's. The blur stays a screen-space focus ramp: physical f-stop and focal length are nsgo-game#4042.

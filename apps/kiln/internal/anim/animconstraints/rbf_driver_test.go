@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // rbfTestGLB builds a shoulder: Root > UpperArm (bone along +x to Forearm), a Helper beside the shoulder, a Body mesh with morph targets up and fwd, the clip "raise" lifting UpperArm about z by 0, 22.5, 45, 67.5 and 90 degrees at 0, 0.5, 1, 1.5 and 2 s, and the clip "reach" swinging it forward about y by -90 degrees over 1 s.

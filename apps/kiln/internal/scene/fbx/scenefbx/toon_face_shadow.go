@@ -5,9 +5,9 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // A face shadow map holds, for each texel of the face, the angle of a light about the head at which it falls into shadow (NSGo Game's toon.faceShadow). NSGo Game reads it at the texel's UV for a light on the head's right and at the UV mirrored in U for a light on its left, which assumes a face unwrapped symmetrically about U = 0.5. A generated face is not: kiln project packs its charts wherever they fit, and the cheeks stay in the body's atlas. So the face moves into a texture twice as wide whose left half alone holds its colours, each chart copied texel for texel so the painted eyes stay as sharp as they were, and the map's right half holds, mirrored, each texel's threshold for a light on the left.

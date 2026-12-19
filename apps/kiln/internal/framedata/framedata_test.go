@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 )
 
 func TestWindows(t *testing.T) {

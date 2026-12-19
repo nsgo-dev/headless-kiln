@@ -3,9 +3,9 @@ package scenecore7
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // packInfluences keeps the top min(limit, 4) influences, normalizes them so the float32 weights sum strictly to 1.0, and returns the packed 4-slot joint/weight arrays plus the number of nonzero influences.

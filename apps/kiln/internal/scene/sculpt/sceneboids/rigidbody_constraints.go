@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/physics3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 )
 
 // Rigid body constraint types, named as Blender's Rigid Body Constraint panel names them.

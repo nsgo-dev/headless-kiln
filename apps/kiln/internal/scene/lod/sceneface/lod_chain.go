@@ -1,9 +1,9 @@
 package sceneface
 
 import (
-	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // CaptureFaceDecalParts records the parts of b's visible face decals, for RestoreLODParts to put back after a decimation. Face decals are never decimated: their lids and lash lines lie folded to nothing at rest, which a decimation removes, and their mouth opening and line are a few quads a decimation bends out of shape, so a coarser level would no longer blink or open its mouth. At a few thousand triangles they cost little, and every level drawing them whole lets AddLODSiblings share one mesh among the levels, as NSGo Game draws the finest decals at every distance.

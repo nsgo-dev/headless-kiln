@@ -7,7 +7,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/faceart"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
@@ -15,6 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // AddFaceParts replaces the model's face with the parts design's: a head template fitted to the model's head, its eyes, lashes, brows and mouth drawn from the concept's front view, concept, as meshes of their own on a crisp atlas, moved by the shapes of sets on themselves alone; blush paints the concept's blush on the skin. The model's hair and body stay; the face triangles the template covers go.

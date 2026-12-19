@@ -4,8 +4,8 @@ import (
 	"image"
 	"image/color"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // atlasLODGrid is a cols x rows grid of quads over [0, 1]^2 on the z = 0 plane, with UVs running 0..repeat along X.

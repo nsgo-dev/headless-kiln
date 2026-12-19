@@ -5,8 +5,8 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // PanoramaEquirect is the -panorama value for a 360x180 equirectangular projection.

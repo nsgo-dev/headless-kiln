@@ -5,10 +5,10 @@ import (
 	"image"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // PanoramaFrame renders six 90-degree faces through s (which must be opened at size F x F) from cam and resamples them into an outW x outH equirectangular image.

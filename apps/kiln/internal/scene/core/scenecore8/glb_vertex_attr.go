@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // readVec3FloatAccessor reads a dense FLOAT VEC3 accessor such as POSITION.

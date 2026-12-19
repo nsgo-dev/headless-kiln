@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/cutscene"
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // TestCameraCuts checks the cut rules on bare tracks: the last track in file order to have started wins, a later track that starts earlier is covered by an earlier one that starts later only from that start, a track left out of kept leaves its span uncut, and a track starting at or past the end never cuts in.

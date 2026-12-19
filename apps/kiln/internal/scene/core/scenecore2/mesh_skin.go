@@ -1,9 +1,9 @@
 package scenecore2
 
 import (
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // skinSingularDet is the smallest |determinant| a vertex's rest blend matrix may have before ApplyMeshModifiers refuses to map the vertex between its bind space and world space.

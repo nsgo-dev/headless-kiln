@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // soundscapeLevel is a closed 8 x 3 x 6 m room with two wall torches half a metre apart, which are empties, and a fountain block.

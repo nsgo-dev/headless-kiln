@@ -3,7 +3,7 @@ package animcore
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // sampledClip is a clip as every joint's local transform at each of its key times, in seconds.

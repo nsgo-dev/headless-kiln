@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // UVEdgeLengthMode selects how Follow Active Quads spaces the grid it lays quads out on, as Blender's edge_length_mode does.

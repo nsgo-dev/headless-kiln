@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ExportHairGLB exports a BuildHairCards or BuildFurShells scene as a GLB with the shader masks the builders keep in each part's vertex colours moved to HairMaskAttribute and no COLOR_0. glTF multiplies COLOR_0 into the base colour, so writing masks there renders the roots black and tints each strand in any standard viewer or importer; an underscore-prefixed attribute is ignored by loaders that do not know it. sc is not modified.

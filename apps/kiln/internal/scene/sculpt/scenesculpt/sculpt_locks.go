@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // SculptLocks turns a tube into Count locks of hair laid over a scalp, the ellipsoid of half-axes Radii about Pos: each lock starts near Crown (the top of the scalp when nil), runs over the scalp Lift metres above it towards its azimuth, spread evenly across Around (radians about +Y, 0 at +Z, π/2 at +X), and hangs from the scalp's widest point, leaning out by Flare radians, until it is as long as its draw from Length. Sway [amplitude, waves] swings it sideways in an S growing towards the tip, and Flick turns the last 40% of it outwards (inwards when negative) by up to that many metres. Seed, with the document's seed, varies each lock's azimuth, length, sway and flick, so a few rows of locks layer like drawn hair rather than a comb.

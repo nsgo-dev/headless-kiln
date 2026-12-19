@@ -3,7 +3,7 @@ package animcore
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Blender NLA blend modes beyond replace and add. Combine follows Blender's per-channel rules for additive layers: location adds the overlay's offset from the reference, scale multiplies by its ratio to the reference, and rotation post-multiplies the reference-relative quaternion raised to the influence. Subtract undoes add exactly. Multiply scales location, scale and morph weights component-wise by lerp(1, overlay, influence) and composes rotations as Combine does against an identity reference, since a per-component quaternion product has no meaning as a rotation.

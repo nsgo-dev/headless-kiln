@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritestack"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // stackCAD is a CAD file of the given parts in metres, with a red and a blue material.

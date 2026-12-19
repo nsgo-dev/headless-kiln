@@ -3,7 +3,7 @@ package sceneexportusd
 import (
 	"slices"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // The parts of a USD stage SolidOptions.USDLayers splits into sublayers, in the order the root layer lists them.

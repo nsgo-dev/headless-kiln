@@ -8,7 +8,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/particles"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 )
 
 // UnityAxes is Unity's frame: glTFast and UnityGLTF import glTF with X mirrored, so the effects mirror X to stay beside the models.

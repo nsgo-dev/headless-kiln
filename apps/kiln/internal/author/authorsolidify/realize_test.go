@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // realizeTestGLB builds a one-triangle mesh on a node at x=10 whose EXT_mesh_gpu_instancing has three float translations and normalized SHORT rotations (no SCALE), with the extension listed as required.

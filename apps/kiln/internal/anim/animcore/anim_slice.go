@@ -3,7 +3,7 @@ package animcore
 import (
 	"encoding/json"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 type AsliceChannel struct {

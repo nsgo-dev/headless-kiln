@@ -11,9 +11,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // handDAE is a Collada 1.5 document in centimetres with Z up: a node turned, scaled and moved holding, through instance_node, a geometry of a quad (polylist) and a triangle with VERTEX, NORMAL and TEXCOORD at their own offsets, bound to a translucent phong and a textured lambert, plus a camera the import leaves out.

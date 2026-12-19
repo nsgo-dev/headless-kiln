@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // drvTestGLB builds Root > UpperArm > Forearm, a Body mesh with morph targets fix and smile, a Wheel and an Anchor at the origin, and the clip "act": Forearm bends about z by 0, 45, 90, 135 and 180 degrees at 0, 0.5, 1, 1.5 and 2 s, Wheel moves from x 0 to 2, and smile goes from 0 to 1.

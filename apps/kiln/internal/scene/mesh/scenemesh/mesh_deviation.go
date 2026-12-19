@@ -3,14 +3,14 @@ package scenemesh
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // Deviation is how far a decimated surface lies from the one it was decimated from, both ways: points of each surface measured to the other. Max is the largest distance over those points, in metres: a sampled estimate of the symmetric Hausdorff distance: the true distance can only be as large or larger. The decimated side is sampled at every corner, edge midpoint and centre, where cutting across a concavity leaves it farthest from the source; the source side at the corners and centre of each triangle, where the detail decimation cut away lies.

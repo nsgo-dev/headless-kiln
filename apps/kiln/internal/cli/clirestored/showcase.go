@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
@@ -36,6 +34,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvaudit"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
 // showcaseCommand renders an ArtStation / Marmoset-style multi-panel game asset presentation and technical spec sheet.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/cutscene"
+	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 )
 
 // selectGLTFClip is the clip of a glTF animation track active at at, its local time and its blend weight: the clip covering at, else the last one to end when it holds with no ease-out.

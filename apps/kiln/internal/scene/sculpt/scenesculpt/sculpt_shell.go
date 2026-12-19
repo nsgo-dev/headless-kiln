@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // A blend group with surface: separate is left out of the sculpt's main fold and polygonized as shells of its own: one of the whole group's field (shells: group) or one of each member (shells: member), each over its own bounds at its own resolution. Overlapping thin parts, such as feathers, scales or layered cloth, then stay distinct closed surfaces however close they lie, where one field always welds them into one slab once they are closer than about two voxels.

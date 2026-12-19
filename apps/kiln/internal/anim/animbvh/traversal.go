@@ -5,9 +5,9 @@ import (
 	"math"
 	"sort"
 
-	"github.com/nsgo-dev/game/pkg/anim3d"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Traversal clip kinds: a vault over a low obstacle, a mantle onto a ledge (low with a hop into support, high with a jump to the edge and the feet on the wall), a jump up to hang from a ledge, and a shimmy along it while hanging.

@@ -7,11 +7,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // wrinkleGridFace is a flat 2 x 2 m face in the XY plane, a vertex every 10 cm, its UVs u = (x+1)/2 and v = 1-y/2. browInnerUp lifts the brow rows 1.2-1.6 m by 8 cm so the forehead band 1.6-1.8 m shrinks to 60% of its height, eyeSquint_L squeezes x 0.6-1.0 m of the rows 0.9-1.2 m to 60% of their width, and jawOpen only stretches the chin rows.

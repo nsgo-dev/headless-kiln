@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestPackLODDrawables folds the level drawables UnpackGLBLODs lays out back into Part.LODs of their finest drawable, removing the level nodes and objects, and drops the levels of a chain whose parts do not pair with its finest drawable's.

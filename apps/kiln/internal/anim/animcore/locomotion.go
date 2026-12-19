@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Locomotion transitions Gait generates: a turn in place from standing back to standing, a start from standing into a walk or run, a stop from one back to standing, and a pivot, a plant-and-turn change of direction while moving.

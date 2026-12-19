@@ -6,8 +6,8 @@ import (
 	"image"
 	"image/color"
 
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // AssetStats is what a game engine pays for the visible parts of a built asset, as kiln check -budget measures it and kiln inspect reports it.

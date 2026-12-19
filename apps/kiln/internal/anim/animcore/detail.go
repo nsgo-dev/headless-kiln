@@ -3,7 +3,7 @@ package animcore
 import (
 	"math"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // relaxedCurl is how far a hand at rest curls its fingers toward a fist: a hanging hand's fingers fall loosely bent.

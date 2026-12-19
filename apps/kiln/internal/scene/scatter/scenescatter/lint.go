@@ -4,9 +4,9 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // fullTurn is the largest rotation in radians a scene plausibly means; a larger value was most likely written in degrees.

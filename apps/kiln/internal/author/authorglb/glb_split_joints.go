@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // A glTF node carries one skin and JOINTS_0 indexes that skin's joint array, so a primitive cannot be given its own palette while it shares a node with others. Each palette therefore becomes its own node and its own skin: a subset of the source skin's joint nodes, in source order, with their inverse bind matrices. The joint nodes themselves are shared, so every palette poses from the same skeleton and animation. This is the layout three.js, Babylon.js, Godot and Unity import as several skinned meshes on one armature, and it caps the uniform array a skinning shader needs at maxJoints matrices.
