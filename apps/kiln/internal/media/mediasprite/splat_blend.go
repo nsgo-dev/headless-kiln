@@ -207,7 +207,9 @@ type SplatGenerateOptions struct {
 	Noise       float64
 	Contrast    float64
 	HeightScale float64
-	Seed        int64
+	// HeightScaleZ replaces HeightScale between rows when they are spaced differently from columns, as in a geographic elevation grid; 0 uses HeightScale.
+	HeightScaleZ float64
+	Seed         int64
 }
 
 // SplatGenerateResult holds the generated normalized splatmaps and terrain statistics.
@@ -258,6 +260,10 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 	if math.IsNaN(heightScale) || math.IsInf(heightScale, 0) || heightScale <= 0 {
 		return nil, fmt.Errorf("splat: height scale must be > 0, got %v", heightScale)
 	}
+	heightScaleZ, err := splatHeightScaleZ(opts.HeightScaleZ, heightScale)
+	if err != nil {
+		return nil, err
+	}
 
 	biomeRules := BiomeLayerRules(biome)
 	rules := biomeRules[:]
@@ -285,7 +291,7 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			alt := heights[y*w+x]
-			slope, conc := sampleHeightFeatures(heights, w, h, x, y, heightScale)
+			slope, conc := sampleHeightFeatures(heights, w, h, x, y, heightScale, heightScaleZ)
 
 			sumAlt += alt
 			sumSlope += slope
@@ -541,9 +547,11 @@ type SplatBakeOptions struct {
 	Heightmap image.Image // optional macro heightmap for RNM normal reorientation
 	Biome     SplatBiome
 	// Layers lists up to MaxSplatLayers layers; layers 0..3 without an albedo fall back to the biome's procedural layers, and layers 4..7 need their own albedo.
-	Layers         []SplatMaterialLayer
-	Contrast       float64
-	HeightScale    float64
+	Layers      []SplatMaterialLayer
+	Contrast    float64
+	HeightScale float64
+	// HeightScaleZ replaces HeightScale between heightmap rows, as in SplatGenerateOptions; 0 uses HeightScale.
+	HeightScaleZ   float64
 	Tiling         float64
 	LayerSize      int
 	NormalStrength float64
@@ -620,6 +628,10 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 	heightScale := opts.HeightScale
 	if heightScale == 0 {
 		heightScale = DefaultSplatHeightScale
+	}
+	heightScaleZ, err := splatHeightScaleZ(opts.HeightScaleZ, heightScale)
+	if err != nil {
+		return nil, err
 	}
 
 	splat := mediatexpack.InternalToNRGBA(opts.Splatmap)
@@ -791,7 +803,7 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 			if len(macroHeights) > 0 {
 				mx := clampInt(int(u*float64(mw)), 0, mw-1)
 				my := clampInt(int(v*float64(mh)), 0, mh-1)
-				macroN = sampleMacroNormal(macroHeights, mw, mh, mx, my, heightScale)
+				macroN = sampleMacroNormal(macroHeights, mw, mh, mx, my, heightScale, heightScaleZ)
 			}
 			finalN := ReorientNormal(macroN, layerN)
 
@@ -1020,6 +1032,12 @@ func extractHeightGrid(src image.Image) ([]float64, int, int, error) {
 	}
 	grid := make([]float64, w*h)
 	switch im := src.(type) {
+	case interface{ NormalizedAt(x, y int) float64 }:
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				grid[y*w+x] = im.NormalizedAt(b.Min.X+x, b.Min.Y+y)
+			}
+		}
 	case *image.Gray16:
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
@@ -1044,7 +1062,19 @@ func extractHeightGrid(src image.Image) ([]float64, int, int, error) {
 	return grid, w, h, nil
 }
 
-func sampleHeightFeatures(heights []float64, w, h, x, y int, heightScale float64) (slope, concavity float64) {
+// splatHeightScaleZ returns the height scale between rows: scaleZ, or heightScale when it is 0.
+func splatHeightScaleZ(scaleZ, heightScale float64) (float64, error) {
+	if scaleZ == 0 {
+		return heightScale, nil
+	}
+	if math.IsNaN(scaleZ) || math.IsInf(scaleZ, 0) || scaleZ < 0 {
+		return 0, fmt.Errorf("splat: height scale along Z must be > 0, got %v", scaleZ)
+	}
+	return scaleZ, nil
+}
+
+// sampleHeightFeatures returns the slope and concavity at x, y; heightScale scales differences between columns and heightScaleZ between rows, and concavity takes their mean.
+func sampleHeightFeatures(heights []float64, w, h, x, y int, heightScale, heightScaleZ float64) (slope, concavity float64) {
 	xm := clampInt(x-1, 0, w-1)
 	xp := clampInt(x+1, 0, w-1)
 	ym := clampInt(y-1, 0, h-1)
@@ -1057,25 +1087,25 @@ func sampleHeightFeatures(heights []float64, w, h, x, y int, heightScale float64
 	hD := heights[yp*w+x]
 
 	dx := (hR - hL) * 0.5 * heightScale
-	dy := (hD - hU) * 0.5 * heightScale
+	dy := (hD - hU) * 0.5 * heightScaleZ
 	grad := math.Hypot(dx, dy)
 	slope = math.Atan(grad) / (math.Pi * 0.5)
 
 	// Discrete Laplacian: positive when neighbours are higher (concave valley/crevice),
 	// negative when centre is higher (convex ridge/peak).
-	lap := (hL + hR + hU + hD - 4.0*hC) * heightScale * 2.0
+	lap := (hL + hR + hU + hD - 4.0*hC) * ((heightScale + heightScaleZ) * 0.5) * 2.0
 	concavity = math.Tanh(lap)
 	return mediatexpack.Clamp01(slope), concavity
 }
 
-func sampleMacroNormal(heights []float64, w, h, x, y int, heightScale float64) [3]float64 {
+func sampleMacroNormal(heights []float64, w, h, x, y int, heightScale, heightScaleZ float64) [3]float64 {
 	xm := clampInt(x-1, 0, w-1)
 	xp := clampInt(x+1, 0, w-1)
 	ym := clampInt(y-1, 0, h-1)
 	yp := clampInt(y+1, 0, h-1)
 
 	dx := (heights[y*w+xp] - heights[y*w+xm]) * 0.5 * heightScale
-	dy := (heights[yp*w+x] - heights[ym*w+x]) * 0.5 * heightScale
+	dy := (heights[yp*w+x] - heights[ym*w+x]) * 0.5 * heightScaleZ
 	// OpenGL +Y tangent-space normal: +X right, +Y up (opposite image +y down).
 	return normalizeVec3([3]float64{-dx, dy, 1.0})
 }

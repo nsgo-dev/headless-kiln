@@ -50,6 +50,8 @@ type MeshGridOptions struct {
 	SegsZ int
 	// HeightmapPath is an optional PNG or JPEG heightmap path for vertical displacement.
 	HeightmapPath string
+	// Heightmap is an optional decoded heightmap that takes precedence over HeightmapPath; an elevation grid from sceneterraingen.LoadTerrainHeightmap is sampled at full precision.
+	Heightmap image.Image
 	// HeightScale is the maximum vertical displacement when HeightmapPath is set (>= 0, default 2.0).
 	HeightScale float64
 	// BaseY is the base elevation offset in metres (default 0).
@@ -104,6 +106,7 @@ type mgrdNormalizedOpts struct {
 	segsX         int
 	segsZ         int
 	heightmapPath string
+	heightmap     image.Image
 	heightScale   float64
 	baseY         float64
 	uvTileU       float64
@@ -182,6 +185,7 @@ func mgrdNormalizeOptions(opts MeshGridOptions) (mgrdNormalizedOpts, error) {
 		segsX:         opts.SegsX,
 		segsZ:         opts.SegsZ,
 		heightmapPath: strings.TrimSpace(opts.HeightmapPath),
+		heightmap:     opts.Heightmap,
 		heightScale:   opts.HeightScale,
 		baseY:         opts.BaseY,
 		uvTileU:       opts.UVTileU,
@@ -203,10 +207,15 @@ func mgrdLoadHeightmap(path string) ([]float64, int, int, error) {
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("meshgrid: decode heightmap %s: %w", path, err)
 	}
+	return mgrdHeightGrid(img, path)
+}
+
+// mgrdHeightGrid reads a heightmap's samples in [0, 1]; name identifies it in errors.
+func mgrdHeightGrid(img image.Image, name string) ([]float64, int, int, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
-		return nil, 0, 0, fmt.Errorf("meshgrid: heightmap %s has empty dimensions %dx%d", path, w, h)
+		return nil, 0, 0, fmt.Errorf("meshgrid: heightmap %s has empty dimensions %dx%d", name, w, h)
 	}
 
 	grid := make([]float64, w*h)
@@ -216,6 +225,12 @@ func mgrdLoadHeightmap(path string) ([]float64, int, int, error) {
 	)
 
 	switch src := img.(type) {
+	case interface{ NormalizedAt(x, y int) float64 }:
+		for y := range h {
+			for x := range w {
+				grid[y*w+x] = src.NormalizedAt(b.Min.X+x, b.Min.Y+y)
+			}
+		}
 	case *image.Gray16:
 		for y := range h {
 			row := y * w
@@ -297,7 +312,14 @@ func BuildMeshGrid(opts MeshGridOptions) (*scenemodel.Built, MeshGridReport, err
 		hW, hH        int
 		usedHeightmap bool
 	)
-	if cfg.heightmapPath != "" {
+	switch {
+	case cfg.heightmap != nil:
+		hGrid, hW, hH, err = mgrdHeightGrid(cfg.heightmap, cfg.heightmapPath)
+		if err != nil {
+			return nil, MeshGridReport{}, err
+		}
+		usedHeightmap = true
+	case cfg.heightmapPath != "":
 		hGrid, hW, hH, err = mgrdLoadHeightmap(cfg.heightmapPath)
 		if err != nil {
 			return nil, MeshGridReport{}, err

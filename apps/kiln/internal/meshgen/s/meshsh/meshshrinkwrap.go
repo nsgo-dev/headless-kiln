@@ -3,23 +3,27 @@ package meshsh
 import (
 	"flag"
 	"fmt"
+	"image"
 	"math"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 var MeshshrinkwrapCommand = &clikit.Command{
 	Name:    "meshshrinkwrap",
 	Args:    "<input.glb>",
-	Summary: "Conform a GLB mesh onto a target GLB surface or PNG terrain heightmap",
+	Summary: "Conform a GLB mesh onto a target GLB surface or terrain heightmap",
 	Define:  mshwDefine,
 }
 
 type mshwResult struct {
 	clikit.Result
 	authormeshshrinkwrap.MeshShrinkwrapReport
+	// HeightmapSource describes a -heightmap read as an elevation grid.
+	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 }
 
 func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -27,6 +31,7 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		targetPath       string
 		heightmapPath    string
+		heightmapRes     string
 		methodStr        string
 		axisStr          string
 		offset           float64
@@ -40,7 +45,8 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&targetPath, "target", "", "target surface GLB `file` (mutually exclusive with -heightmap)")
-	fs.StringVar(&heightmapPath, "heightmap", "", "target terrain heightmap PNG `file` (mutually exclusive with -target)")
+	fs.StringVar(&heightmapPath, "heightmap", "", "target terrain heightmap `file` (mutually exclusive with -target): 8/16-bit PNG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -terrain-height and -terrain-size unless given")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.StringVar(&methodStr, "method", defaults.Method, "wrap `method`: nearest or project (default nearest for -target, project for -heightmap)")
 	fs.StringVar(&axisStr, "axis", defaults.Axis, "projection `axis` for project mode: x, y, or z")
 	fs.Float64Var(&offset, "offset", defaults.Offset, "signed surface clearance in `metres` along the surface normal or projection axis")
@@ -81,6 +87,30 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-strength must be in [0, 1], got %v", strength)
 		}
 
+		var heightSource *sceneterraingen.TerrainHeightSource
+		var heightmap image.Image
+		terrainSizeZ := 0.0
+		if heightmapRes != "" || sceneterraingen.IsTerrainHeightmapGrid(heightmapPath) {
+			if heightmapPath == "" {
+				return clikit.Usagef("-heightmap-res needs -heightmap")
+			}
+			cols, rows, err := sceneterraingen.ParseTerrainHeightmapRes(heightmapPath, heightmapRes)
+			if err != nil {
+				return clikit.Usagef("%v", err)
+			}
+			if heightmap, heightSource, err = sceneterraingen.LoadTerrainHeightmap(heightmapPath, cols, rows); err != nil {
+				return err
+			}
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			if r := heightSource.Relief(); r > 0 && !set["terrain-height"] {
+				terrainHeight = r
+			}
+			if x, z, ok := heightSource.Footprint(); ok && heightSource.Metric && !set["terrain-size"] {
+				terrainSize, terrainSizeZ = x, z
+			}
+		}
+
 		method, err := authormeshshrinkwrap.ParseMeshShrinkwrapMethod(methodStr)
 		if err != nil {
 			return clikit.Usagef("-method: %v", err)
@@ -93,11 +123,13 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := authormeshshrinkwrap.MeshShrinkwrapOptions{
 			TargetPath:       targetPath,
 			HeightmapPath:    heightmapPath,
+			Heightmap:        heightmap,
 			Method:           method,
 			Axis:             axis,
 			Offset:           offset,
 			PreserveHeight:   preserveHeight,
 			TerrainSize:      terrainSize,
+			TerrainSizeZ:     terrainSizeZ,
 			TerrainHeight:    terrainHeight,
 			Strength:         strength,
 			RecomputeNormals: recomputeNormals,
@@ -111,6 +143,7 @@ func mshwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		doc := mshwResult{
 			Result:               clikit.Result{Version: clikit.JSONVersion, Command: "meshshrinkwrap"},
 			MeshShrinkwrapReport: rep,
+			HeightmapSource:      heightSource,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, %d verts, %d wrapped, %d missed, method=%s, offset=%.4g, maxDisp=%.4g)\n",

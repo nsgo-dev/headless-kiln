@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // splatCommand generates normalized RGBA terrain splatmaps (4 layers, or 8 across two maps) from heightmaps
@@ -82,11 +83,14 @@ type SplatResult struct {
 	Layers       []splatLayerCoverage         `json:"layers"`
 	TerrainStats *splatTerrainStats           `json:"terrainStats,omitempty"`
 	PixelStats   *mediasprite.SplatPixelStats `json:"pixelStats,omitempty"`
+	// HeightmapSource describes a -heightmap read as an elevation grid.
+	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 }
 
 func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
 		heightmapPath  string
+		heightmapRes   string
 		splatmapPath   string
 		biomeSpec      string
 		rulesSpec      string
@@ -103,7 +107,8 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&heightmapPath, "heightmap", "", "input 8-bit or 16-bit grayscale heightmap `.png` to generate a normalized RGBA splatmap (and optional macro normals for baking)")
+	fs.StringVar(&heightmapPath, "heightmap", "", "input heightmap `file` to generate a normalized RGBA splatmap (and optional macro normals for baking): 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief over its cell size sets -height-scale unless given")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.StringVar(&splatmapPath, "splatmap", "", "input RGBA splatmap `.png` to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers")
 	fs.StringVar(&biomeSpec, "biome", string(mediasprite.DefaultSplatBiome),
 		fmt.Sprintf("built-in biome `preset` for splatmap rules and procedural PBR layers: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
@@ -183,8 +188,25 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("-layers lists %d layers but only %d have rules; add -rules entries for layers 5-%d", len(customLayers), max(4, len(rules)), len(customLayers))
 		}
 
-		var heightImg image.Image
-		if hasHeightmap {
+		var (
+			heightImg    image.Image
+			heightSource *sceneterraingen.TerrainHeightSource
+			heightScaleZ float64
+		)
+		switch {
+		case heightmapRes != "" || sceneterraingen.IsTerrainHeightmapGrid(heightmapPath):
+			if !hasHeightmap {
+				return clicore.Usagef("-heightmap-res needs -heightmap")
+			}
+			cols, rows, err := sceneterraingen.ParseTerrainHeightmapRes(heightmapPath, heightmapRes)
+			if err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			if heightImg, heightSource, err = sceneterraingen.LoadTerrainHeightmap(heightmapPath, cols, rows); err != nil {
+				return err
+			}
+			heightScale, heightScaleZ = splatHeightScales(fs, heightSource, heightScale)
+		case hasHeightmap:
 			heightImg, err = DecodeTextureImage(heightmapPath)
 			if err != nil {
 				return err
@@ -235,13 +257,14 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 		if doGenerate {
 			genRes, err = mediasprite.GenerateSplatmap(mediasprite.SplatGenerateOptions{
-				Heightmap:   heightImg,
-				Biome:       biome,
-				Rules:       rules,
-				Noise:       noiseAmt,
-				Contrast:    contrast,
-				HeightScale: heightScale,
-				Seed:        seed,
+				Heightmap:    heightImg,
+				Biome:        biome,
+				Rules:        rules,
+				Noise:        noiseAmt,
+				Contrast:     contrast,
+				HeightScale:  heightScale,
+				HeightScaleZ: heightScaleZ,
+				Seed:         seed,
 			})
 			if err != nil {
 				return err
@@ -270,6 +293,7 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				Layers:         customLayers,
 				Contrast:       contrast,
 				HeightScale:    heightScale,
+				HeightScaleZ:   heightScaleZ,
 				Tiling:         tiling,
 				LayerSize:      layerSize,
 				NormalStrength: normalStrength,
@@ -377,22 +401,23 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				Command:     "splat",
 				Diagnostics: []diag.Diagnostic{},
 			},
-			Mode:         mode,
-			Biome:        string(biome),
-			Width:        width,
-			Height:       height,
-			Contrast:     contrast,
-			Seed:         seed,
-			OutDir:       outDir,
-			Splatmap:     splatOutPath,
-			Splatmap1:    splat1OutPath,
-			Albedo:       albedoOutPath,
-			Normal:       normalOutPath,
-			ORM:          ormOutPath,
-			ManifestFile: manifestPath,
-			Layers:       layerCov,
-			TerrainStats: terrainStats,
-			PixelStats:   pixelStats,
+			Mode:            mode,
+			Biome:           string(biome),
+			Width:           width,
+			Height:          height,
+			Contrast:        contrast,
+			Seed:            seed,
+			OutDir:          outDir,
+			Splatmap:        splatOutPath,
+			Splatmap1:       splat1OutPath,
+			Albedo:          albedoOutPath,
+			Normal:          normalOutPath,
+			ORM:             ormOutPath,
+			ManifestFile:    manifestPath,
+			Layers:          layerCov,
+			TerrainStats:    terrainStats,
+			PixelStats:      pixelStats,
+			HeightmapSource: heightSource,
 		}
 		if doGenerate {
 			doc.Noise = noiseAmt
@@ -415,6 +440,7 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			outs = append(outs, "splat.json")
 			fmt.Fprintf(w, "splat %s (%s, %dx%d px, contrast=%.2f) -> %s (%s)\n",
 				mode, biome, width, height, contrast, outDir, strings.Join(outs, ", "))
+			printTerrainHeightSource(w, heightSource)
 			for _, lc := range layerCov {
 				ch := lc.Channel
 				if lc.Map > 0 {
@@ -424,6 +450,17 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 	}
+}
+
+// splatHeightScales returns the height scales between columns and rows for an elevation grid: its relief over its cell size, so slopes are the real ones, unless -height-scale is given or the grid has no metric cell size.
+func splatHeightScales(fs *flag.FlagSet, src *sceneterraingen.TerrainHeightSource, heightScale float64) (float64, float64) {
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "height-scale" })
+	r := src.Relief()
+	if set || r <= 0 || len(src.CellSize) != 2 || src.CellSize[0] <= 0 || src.CellSize[1] <= 0 {
+		return heightScale, 0
+	}
+	return r / src.CellSize[0], r / src.CellSize[1]
 }
 
 func loadSplatLayersSpec(spec string) ([]mediasprite.SplatMaterialLayer, error) {
