@@ -15,7 +15,7 @@ func SkeletonFormat() (*formspec.Format, error) {
 		Name: func(n string) string { return names[n] },
 		Notes: map[string]formspec.Note{
 			"Skeleton.bones":      {Required: true, Doc: "at least one"},
-			"Skeleton.parts":      {Doc: "by part name: a PNG's file stem or an Aseprite layer"},
+			"Skeleton.parts":      {Doc: "by part name: a PNG's file stem, an Aseprite layer or a .psd or .ora sprite's part"},
 			"SkeletonBone.name":   {Required: true, Doc: "unique"},
 			"SkeletonBone.parent": {Doc: "a bone's name; exactly one bone, the root, has none"},
 			"SkeletonBone.head":   {Required: true, Doc: "pixels within " + strconv.Itoa(maxCoord) + "; the root's head is the origin"},
