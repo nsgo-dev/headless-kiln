@@ -203,7 +203,7 @@ func colorcycleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&ranges, "range", "cycle the palette `indices` start:end[:rate[:dir]] at rate steps per second (default 10), dir fwd, rev or pingpong (default fwd); repeat for more ranges, which must not overlap")
 	fs.StringVar(&palettePath, "palette", "", "map the image's colours to this palette `file` (.hex, .gpl, .pal or .png), as kiln sprite -pixel-art -palette does; needed for an image that is not indexed")
 	fs.BoolVar(&blend, "blend", false, "move each range smoothly, mixing every colour between the two it lies between, as in Mark Ferrari's demos, instead of a whole index at a time")
-	fs.IntVar(&fps, "fps", defaultFPS, fmt.Sprintf("frames per `second` (1-%d)", colorcycle.MaxFPS))
+	fs.IntVar(&fps, "fps", defaultFPS, fmt.Sprintf("frame `rate` in frames per second (1-%d)", colorcycle.MaxFPS))
 	fs.IntVar(&frames, "frames", 0, "write this many `frames` (default one loop: until every range is back at its start)")
 	fs.Float64Var(&seconds, "seconds", 0, "write this many `seconds` of frames at -fps instead of -frames")
 	fs.IntVar(&maxFrames, "max-frames", defaultMaxFrames, fmt.Sprintf("the most `frames` a loop may take before it is cut short with a warning (up to %d)", maxColorcycleFrames))

@@ -42,7 +42,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 ## Boundaries
 
 - Dependencies are acyclic. `cli` may import every internal package; `pkg/kiln` and `cli` share one check, spec and build implementation through `author`.
-- `meshrepair`, `fx/motionvec`, `character/autorig`, `game2d/parallax`, `game2d/rotsprite`, most of `formats` and `previewipc` import only the standard library, so any package may use them.
+- `meshrepair`, `fx/motionvec`, `character/autorig`, `game2d/parallax`, `game2d/rotsprite`, `game2d/colorcycle`, most of `formats` and `previewipc` import only the standard library, so any package may use them.
 - When a lower package needs a higher one, the caller passes a loader instead of importing it: `cad` reads mesh parts through `scene.LoadMeshTriangles`, and `spritesheet` loads scenes through its caller.
 - Command engines such as `assets`, `gen`, `strokes` and `localize` never import `cli`; `cli` reaches other commands through the command table, not their packages.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; errors and lints return as Go errors and `[]Diagnostic`.

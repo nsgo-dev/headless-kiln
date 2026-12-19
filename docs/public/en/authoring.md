@@ -3191,6 +3191,24 @@ kiln rotsprite sword.png -angles 0,45,90,135 -pivot 3,28 -crop -o sprites/swing.
 - `-angles` takes `start:stop:step`, with the stop left out, or a list. It writes a sheet with one cell per angle, `-columns` to a row, every cell the same size with the pivot at the same place. A JSON file beside it (`-meta`, default the sheet's name with `.json`) lists each frame's angle and rectangle, the cell's pivot, and where the cell lies on the input's canvas.
 - `-tolerance` lets opaque colours that differ by up to that much per channel match while enlarging, for art with near-duplicate shades. Inputs are limited to 512x512 pixels.
 
+### Colour cycling
+
+`kiln colorcycle` animates one indexed picture by cycling ranges of its palette, as Deluxe Paint, GrafX2 and Aseprite do and as Mark Ferrari's water and fire scenes do. Pixels keep their palette index and only the colours move, so falling water, flowing lava and shimmer cost one image.
+
+```sh
+kiln colorcycle cave.png -range 4:9:10 -range 10:15:4 -range 18:21:3:rev -o sprites/cave.png
+kiln colorcycle cave.png -range 4:9:10 -range 10:15:4:pingpong -blend -o cave.gif
+kiln colorcycle cave-rgb.png -palette cave.hex -range 4:9:10 -runtime gpu/
+```
+
+- `-range start:end[:rate[:dir]]` cycles indices `start` to `end` at `rate` steps per second (default 10, up to three decimals). `fwd`, the default, moves each colour to the next index, `rev` to the previous one, and `pingpong` forward by one less than the range's length and back. Repeat `-range` for more ranges; they must not overlap, and indices outside them never change.
+- An indexed PNG keeps its own palette. Any other image, or an indexed one with `-palette`, has each colour mapped to the nearest colour of a `.hex`, `.gpl`, `.pal` or `.png` palette, as `kiln sprite -pixel-art -palette` does, the earlier colour on a tie; pixels less than half opaque get one transparent entry added after the palette. Give an indexed PNG when the palette repeats a colour in different ranges.
+- `-blend` moves ranges smoothly: each colour is mixed between the two colours it lies between, so it never leaves its neighbours' span. Without it colours move a whole index at a time.
+- By default the command writes one loop at `-fps` (default 12): the frames after which every range is back at its start, the least common multiple of their periods. A loop longer than `-max-frames` (default 256) is cut short with a `loop-seam` warning, as are `-frames` or `-seconds` that are not a whole number of loops.
+- `-o` ending in `.png` writes the frames as a sheet, `-columns` to a row (default one row), with an atlas JSON beside it (`-meta`; `-format texturepacker` for NSGo Game's `sprite.LoadAtlas`) listing each frame's rectangle and duration. Ending in `.gif`, it writes a looping GIF whose frames keep the picture's indices with a palette each, so no colour is approximated; a GIF has one transparent colour, so palette colours less than half opaque show as transparent.
+- `-runtime <dir>` also writes, or without `-o` only writes, what cycles the picture on the GPU: `<name>-index.png`, whose red channel is each pixel's palette index, `<name>-palette.png`, the palette as one row, `<name>.colorcycle.wgsl`, an NSGo Game custom material taking the two textures as `cycle_index` and `cycle_palette` and the time in seconds as the float param `cycle_time`, `<name>.colorcycle.gdshader`, a Godot 4 `canvas_item` shader for a `Sprite2D` showing the index texture, and `<name>.colorcycle.json` listing them with the ranges. Load both textures as linear data without mipmaps; the shaders read them texel by texel.
+- Output depends only on the picture, the palette and the flags: positions are exact fractions and blends integer arithmetic. Images are limited to 1024x1024 pixels and runs to 1024 frames.
+
 ### Pixel art lint
 
 `kiln pixellint` checks pixel-art sprites for the mistakes pixel artists look for by eye. It reads a PNG, a sprite sheet's atlas JSON (`kiln sprite`'s, `kiln rotsprite -angles`' or any with `image` and `frames` of `x`, `y`, `w` and `h`), or a directory of PNGs at any depth, and lints each sprite on its own.
