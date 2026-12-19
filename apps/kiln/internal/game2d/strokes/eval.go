@@ -53,54 +53,57 @@ func (f *Frame) Strokes() int {
 func Evaluate(d *Doc, n int) *Frame {
 	fr := &Frame{Number: n, doc: d}
 	for li := range d.Layers {
-		l := &d.Layers[li]
-		if l.Hide {
-			continue
+		if !d.Layers[li].Hide {
+			fr.layers = append(fr.layers, evalLayer(d, &d.Layers[li], n))
 		}
-		el := elayer{name: l.Name, blend: l.Blend, opacity: 1}
-		if el.blend == "" {
-			el.blend = BlendRegular
-		}
-		if l.Opacity != nil {
-			el.opacity = *l.Opacity
-		}
-		t := float64(n)
-		for _, m := range l.Modifiers {
-			if m.Type == ModTime {
-				t = m.remap(t, d)
-			}
-		}
-		ki := -1
-		for i, k := range l.Frames {
-			if float64(k.Frame) <= t+1e-9 {
-				ki = i
-			}
-		}
-		if ki >= 0 {
-			key := l.Frames[ki]
-			el.strokes = make([]estroke, len(key.Strokes))
-			for i := range key.Strokes {
-				el.strokes[i] = newStroke(&key.Strokes[i])
-			}
-			if l.Interpolate && ki+1 < len(l.Frames) {
-				next := l.Frames[ki+1]
-				u := ease(l.Easing, (t-float64(key.Frame))/float64(next.Frame-key.Frame))
-				for i := range min(len(key.Strokes), len(next.Strokes)) {
-					if len(key.Strokes[i].Points) == len(next.Strokes[i].Points) {
-						el.strokes[i] = lerpStroke(el.strokes[i], newStroke(&next.Strokes[i]), u)
-					}
-				}
-			}
-			ctx := modCtx{doc: d, frame: n, t: t, key: key.Frame}
-			for _, m := range l.Modifiers {
-				if m.Type != ModTime {
-					el.strokes = m.apply(el.strokes, ctx)
-				}
-			}
-		}
-		fr.layers = append(fr.layers, el)
 	}
 	return fr
+}
+
+// evalLayer evaluates layer l of d at frame number n.
+func evalLayer(d *Doc, l *Layer, n int) elayer {
+	el := elayer{name: l.Name, blend: l.Blend, opacity: 1}
+	if el.blend == "" {
+		el.blend = BlendRegular
+	}
+	if l.Opacity != nil {
+		el.opacity = *l.Opacity
+	}
+	t := float64(n)
+	for _, m := range l.Modifiers {
+		if m.Type == ModTime {
+			t = m.remap(t, d)
+		}
+	}
+	ki := -1
+	for i, k := range l.Frames {
+		if float64(k.Frame) <= t+1e-9 {
+			ki = i
+		}
+	}
+	if ki >= 0 {
+		key := l.Frames[ki]
+		el.strokes = make([]estroke, len(key.Strokes))
+		for i := range key.Strokes {
+			el.strokes[i] = newStroke(&key.Strokes[i])
+		}
+		if l.Interpolate && ki+1 < len(l.Frames) {
+			next := l.Frames[ki+1]
+			u := ease(l.Easing, (t-float64(key.Frame))/float64(next.Frame-key.Frame))
+			for i := range min(len(key.Strokes), len(next.Strokes)) {
+				if len(key.Strokes[i].Points) == len(next.Strokes[i].Points) {
+					el.strokes[i] = lerpStroke(el.strokes[i], newStroke(&next.Strokes[i]), u)
+				}
+			}
+		}
+		ctx := modCtx{doc: d, frame: n, t: t, key: key.Frame}
+		for _, m := range l.Modifiers {
+			if m.Type != ModTime {
+				el.strokes = m.apply(el.strokes, ctx)
+			}
+		}
+	}
+	return el
 }
 
 func newStroke(s *Stroke) estroke {
