@@ -376,7 +376,7 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 
 ### Playtest heatmaps
 
-`kiln heatmap level.glb -events playtest.csv -type death,idle -radius 1.5 -paths -summary out/heat.json -o out/heat.png` draws where players died, idled or picked things up over the level's `kiln minimap`, as Unity Analytics and GameAnalytics heatmaps do.
+`kiln heatmap level.glb -events playtest.csv -type death,idle -radius 1.5 -paths -summary out/heat.json -o out/heat.png` draws where players died, idled or picked things up over the level's `kiln minimap`, as Unity Analytics and GameAnalytics heatmaps do. NSGo Game records no gameplay positions yet, so the game writes the log itself ([nsgo-game#4140](https://github.com/nsgo-dev/nsgo-game/issues/4140)).
 
 ```csv
 x,y,z,type,session,t
@@ -3222,7 +3222,7 @@ kiln colorcycle cave-rgb.png -palette cave.hex -range 4:9:10 -runtime gpu/
 - `-blend` moves ranges smoothly: each colour is mixed between the two colours it lies between, so it never leaves its neighbours' span. Without it colours move a whole index at a time.
 - By default the command writes one loop at `-fps` (default 12): the frames after which every range is back at its start, the least common multiple of their periods. A loop longer than `-max-frames` (default 256) is cut short with a `loop-seam` warning, as are `-frames` or `-seconds` that are not a whole number of loops.
 - `-o` ending in `.png` writes the frames as a sheet, `-columns` to a row (default one row), with an atlas JSON beside it (`-meta`; `-format texturepacker` for NSGo Game's `sprite.LoadAtlas`) listing each frame's rectangle and duration. Ending in `.gif`, it writes a looping GIF whose frames keep the picture's indices with a palette each, so no colour is approximated; a GIF has one transparent colour, so palette colours less than half opaque show as transparent.
-- `-runtime <dir>` also writes, or without `-o` only writes, what cycles the picture on the GPU: `<name>-index.png`, whose red channel is each pixel's palette index, `<name>-palette.png`, the palette as one row, `<name>.colorcycle.wgsl`, an NSGo Game custom material taking the two textures as `cycle_index` and `cycle_palette` and the time in seconds as the float param `cycle_time`, `<name>.colorcycle.gdshader`, a Godot 4 `canvas_item` shader for a `Sprite2D` showing the index texture, and `<name>.colorcycle.json` listing them with the ranges. Load both textures as linear data without mipmaps; the shaders read them texel by texel.
+- `-runtime <dir>` also writes, or without `-o` only writes, what cycles the picture on the GPU: `<name>-index.png`, whose red channel is each pixel's palette index, `<name>-palette.png`, the palette as one row, `<name>.colorcycle.wgsl`, an NSGo Game custom material taking the two textures as `cycle_index` and `cycle_palette` and the time in seconds as the float param `cycle_time`, which the game sets each frame because NSGo Game gives custom materials no built-in time ([nsgo-game#4130](https://github.com/nsgo-dev/nsgo-game/issues/4130)), `<name>.colorcycle.gdshader`, a Godot 4 `canvas_item` shader for a `Sprite2D` showing the index texture, and `<name>.colorcycle.json` listing them with the ranges. Load both textures as linear data without mipmaps; the shaders read them texel by texel.
 - Output depends only on the picture, the palette and the flags: positions are exact fractions and blends integer arithmetic. Images are limited to 1024x1024 pixels and runs to 1024 frames.
 
 ### Pixel art lint
