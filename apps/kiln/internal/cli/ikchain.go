@@ -3,11 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var ikchainCommand = &command{
@@ -19,7 +19,7 @@ var ikchainCommand = &command{
 
 type ikchainResult struct {
 	result
-	*anim.IKChainReport
+	*animrootmotion.IKChainReport
 }
 
 func ikchainDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,8 +53,8 @@ func ikchainDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" || !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("ikchain requires -o <output.glb>")
 		}
-		if fps < 0 || fps > anim.MaxFPS {
-			return usagef("-fps must be between 0 and %d, got %d", anim.MaxFPS, fps)
+		if fps < 0 || fps > animcore.MaxFPS {
+			return usagef("-fps must be between 0 and %d, got %d", animcore.MaxFPS, fps)
 		}
 		if newClip != "" {
 			if clip != "" {
@@ -69,20 +69,20 @@ func ikchainDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if file == "" && len(rules) == 0 {
 			return usagef("ikchain needs -iks <file> or at least one -ik")
 		}
-		var cons []anim.IKConstraint
+		var cons []animrootmotion.IKConstraint
 		if file != "" {
 			data, err := os.ReadFile(file)
 			if err != nil {
 				return usagef("-iks: %v", err)
 			}
-			fromFile, err := anim.ParseIKChainYAML(data)
+			fromFile, err := animrootmotion.ParseIKChainYAML(data)
 			if err != nil {
 				return usagef("%s: %v", file, err)
 			}
 			cons = fromFile
 		}
 		for _, r := range rules {
-			c, err := anim.ParseIKChainRule(r)
+			c, err := animrootmotion.ParseIKChainRule(r)
 			if err != nil {
 				return usagef("-ik: %v", err)
 			}
@@ -90,7 +90,7 @@ func ikchainDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := ikchainResult{result: result{Version: jsonVersion, Command: "ikchain"}}
-		rep, err := anim.ApplyIKChainsFile(in, out, anim.IKChainOptions{Clip: clip, NewClip: newClip, Frames: frames, FPS: fps, Constraints: cons})
+		rep, err := animrootmotion.ApplyIKChainsFile(in, out, animrootmotion.IKChainOptions{Clip: clip, NewClip: newClip, Frames: frames, FPS: fps, Constraints: cons})
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)

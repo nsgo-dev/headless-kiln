@@ -9,8 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 )
 
 var animsplitCommand = &command{
@@ -22,7 +21,7 @@ var animsplitCommand = &command{
 
 type asplResult struct {
 	result
-	*anim.AnimSplitReport
+	*animimport.AnimSplitReport
 }
 
 func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -78,7 +77,7 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			ranges []anim.AnimSplitRange
+			ranges []animimport.AnimSplitRange
 			err    error
 		)
 		doc := asplResult{
@@ -105,12 +104,12 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(fmt.Errorf("load %s: %w", in, err))
 			}
-			ranges, err = anim.AnimSplitMarkerRanges(src, clipName, strings.TrimSpace(markerMode), names)
+			ranges, err = animimport.AnimSplitMarkerRanges(src, clipName, strings.TrimSpace(markerMode), names)
 			if err != nil {
 				return usagef("-markers: %v", err)
 			}
 		case hasRanges:
-			ranges, err = anim.ParseAnimSplitRanges(rangesSpec)
+			ranges, err = animimport.ParseAnimSplitRanges(rangesSpec)
 			if err != nil {
 				return usagef("-ranges: %v", err)
 			}
@@ -118,13 +117,13 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 			if math.IsNaN(fps) || math.IsInf(fps, 0) || fps <= 0 {
 				return usagef("-fps must be finite and > 0, got %g", fps)
 			}
-			ranges, err = anim.ParseAnimSplitFrames(framesSpec, fps)
+			ranges, err = animimport.ParseAnimSplitFrames(framesSpec, fps)
 			if err != nil {
 				return usagef("-frames: %v", err)
 			}
 		}
 
-		rep, err := anim.SplitAnimGLB(in, out, anim.AnimSplitOptions{
+		rep, err := animimport.SplitAnimGLB(in, out, animimport.AnimSplitOptions{
 			SourceClip: clipName,
 			Ranges:     ranges,
 			KeepSource: keepSource,

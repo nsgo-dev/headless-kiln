@@ -3,12 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"math"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animinfoCommand = &command{
@@ -20,7 +19,7 @@ var animinfoCommand = &command{
 
 type ainfResult struct {
 	result
-	*anim.AnimInfoReport
+	*animcore.AnimInfoReport
 }
 
 func ainfDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -59,7 +58,7 @@ func ainfDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			result: result{Version: jsonVersion, Command: "animinfo"},
 		}
 
-		rep, err := anim.InspectAnimGLB(in, anim.AnimInfoOptions{
+		rep, err := animcore.InspectAnimGLB(in, animcore.AnimInfoOptions{
 			Clip:         clip,
 			RequireClips: requireClips,
 			MaxKeyframes: maxKeyframes,
@@ -82,7 +81,7 @@ func ainfDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func ainfPrintReport(a *app, rep anim.AnimInfoReport) {
+func ainfPrintReport(a *app, rep animcore.AnimInfoReport) {
 	status := "PASS"
 	if !rep.Pass {
 		status = "FAIL"

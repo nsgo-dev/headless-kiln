@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -44,7 +44,7 @@ func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clip, "clip", "", "embedded glTF clip `name` to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none)")
 	fs.Float64Var(&timeSec, "time", 0, "pose time in `seconds` within -clip; excludes -frame")
 	fs.IntVar(&frame, "frame", 0, "0-based pose `frame` at frame/fps within -clip; excludes -time")
-	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", anim.MaxFPS))
+	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", animcore.MaxFPS))
 	fs.StringVar(&poseFile, "pose", "", "*.pose.yaml `file` (from kiln pose save) to pose the rig with instead of -clip")
 	fs.BoolVar(&all, "all", false, "bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose")
 	fs.StringVar(&prefix, "name", scene.DefaultDQSPrefix, "-all: morph target name `prefix`; targets are <prefix>.<clip>.<frame>")
@@ -81,8 +81,8 @@ func defineDQS(a *app, fs *flag.FlagSet) func(args []string) error {
 		if frame < 0 {
 			return usagef("-frame must be >= 0, got %d", frame)
 		}
-		if fps < 1 || fps > anim.MaxFPS {
-			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		if fps < 1 || fps > animcore.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
 		}
 		if strings.TrimSpace(prefix) == "" {
 			return usagef("-name must not be empty")

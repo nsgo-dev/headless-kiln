@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animrenameCommand = &command{
@@ -18,7 +17,7 @@ var animrenameCommand = &command{
 
 type arnmResult struct {
 	result
-	*anim.AnimRenameReport
+	*animcore.AnimRenameReport
 }
 
 func arnmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -58,11 +57,11 @@ func arnmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		clipMap, err := anim.ParseAnimRenamePairs(clipMapRaw, false)
+		clipMap, err := animcore.ParseAnimRenamePairs(clipMapRaw, false)
 		if err != nil {
 			return usagef("-clip-map: %v", err)
 		}
-		nodeReplace, err := anim.ParseAnimRenamePairs(nodeReplaceRaw, true)
+		nodeReplace, err := animcore.ParseAnimRenamePairs(nodeReplaceRaw, true)
 		if err != nil {
 			return usagef("-node-replace: %v", err)
 		}
@@ -75,7 +74,7 @@ func arnmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.RenameAnimGLB(in, out, anim.AnimRenameOptions{
+		rep, err := animcore.RenameAnimGLB(in, out, animcore.AnimRenameOptions{
 			ClipMap:         clipMap,
 			StripClipPrefix: stripClipPrefix,
 			AddClipPrefix:   addClipPrefix,

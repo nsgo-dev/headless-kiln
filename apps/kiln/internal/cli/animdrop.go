@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animdropCommand = &command{
@@ -18,7 +17,7 @@ var animdropCommand = &command{
 
 type adrpResult struct {
 	result
-	*anim.AnimDropReport
+	*animcore.AnimDropReport
 }
 
 func adrpDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -72,7 +71,7 @@ func adrpDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.DropAnimClipsGLB(in, out, anim.AnimDropOptions{
+		rep, err := animcore.DropAnimClipsGLB(in, out, animcore.AnimDropOptions{
 			Drop:      dropList,
 			Keep:      keepList,
 			DropAll:   dropAll,

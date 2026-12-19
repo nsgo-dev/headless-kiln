@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -144,7 +144,7 @@ func TestRetargetWalkOntoSculpt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}
-	clip, ds, err := anim.Load(cut, sc, anim.Options{FPS: 30})
+	clip, ds, err := animimport.Load(cut, sc, animimport.Options{FPS: 30})
 	if err != nil || clip == nil || diag.HasErrors(ds) {
 		t.Fatalf("load cutscene: %v %v", err, ds)
 	}

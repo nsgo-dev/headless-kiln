@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -122,7 +122,7 @@ func clipPoses(t *testing.T, path, clip string, joints []string) ([][]math3d.Tra
 }
 
 // penetrationFindings runs kiln check -anim-penetration on path and returns its anim-penetration diagnostics and report.
-func penetrationFindings(t *testing.T, path string) ([]diag.Diagnostic, *anim.PenetrationReport) {
+func penetrationFindings(t *testing.T, path string) ([]diag.Diagnostic, *animconstraints.PenetrationReport) {
 	t.Helper()
 	code, st, stderr := runCapture(t, "check", path, "-anim-penetration", "-json")
 	if code != ExitOK {
@@ -164,7 +164,7 @@ func TestClipDepenetrate(t *testing.T) {
 	if !slices.Equal(cr.Replaced, []string{"reach"}) || cr.Depenetrate == nil || len(cr.Diagnostics) != 0 {
 		t.Fatalf("depenetrate report = %+v, want reach replaced and nothing left", cr)
 	}
-	var reach anim.PenetrationClip
+	var reach animconstraints.PenetrationClip
 	for _, c := range cr.Depenetrate.Clips {
 		if c.Name == "reach" {
 			reach = c

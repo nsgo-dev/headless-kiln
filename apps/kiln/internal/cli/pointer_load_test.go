@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -110,7 +110,7 @@ func TestPointerChannelsPose(t *testing.T) {
 	}
 	cut := filepath.Join(dir, "a.cutscene.yaml")
 	writeFile(t, cut, "version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: animation\n    target: a\n    clips:\n      - {start: 0s, duration: 1s, gltfClip: Idle}\n")
-	clip, ads, err := anim.Load(cut, sc, anim.Options{FPS: 2})
+	clip, ads, err := animimport.Load(cut, sc, animimport.Options{FPS: 2})
 	if err != nil || clip == nil || diag.HasErrors(ads) {
 		t.Fatalf("anim: %v %+v", err, ads)
 	}

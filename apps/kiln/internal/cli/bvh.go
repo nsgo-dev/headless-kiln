@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -28,12 +28,12 @@ type bvhResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	*anim.BVHExportReport
+	*animbvh.BVHExportReport
 }
 
 func defineBVH(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		o      anim.BVHExportOptions
+		o      animbvh.BVHExportOptions
 		out    string
 		asJSON bool
 	)
@@ -57,10 +57,10 @@ func defineBVH(a *app, fs *flag.FlagSet) func(args []string) error {
 		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
 			return usagef("bvh input %q must end with .glb or .gltf", in)
 		}
-		if !slices.Contains(anim.BVHRotateModes, o.RotateMode) {
-			return usagef("-rotate-mode must be one of %s, got %q", strings.Join(anim.BVHRotateModes, ", "), o.RotateMode)
+		if !slices.Contains(animbvh.BVHRotateModes, o.RotateMode) {
+			return usagef("-rotate-mode must be one of %s, got %q", strings.Join(animbvh.BVHRotateModes, ", "), o.RotateMode)
 		}
-		if _, ok := anim.BVHUnits[o.Unit]; !ok {
+		if _, ok := animbvh.BVHUnits[o.Unit]; !ok {
 			return usagef("-unit must be m, cm, mm or in, got %q", o.Unit)
 		}
 		if !(o.Scale > 0) || math.IsInf(o.Scale, 0) {
@@ -88,9 +88,9 @@ func defineBVH(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))
 		}
-		data, rep, err := anim.ExportBVH(model, o)
-		if errors.Is(err, anim.ErrBVHExportInput) {
-			return usagef("%s: %v", in, strings.TrimPrefix(err.Error(), anim.ErrBVHExportInput.Error()+": "))
+		data, rep, err := animbvh.ExportBVH(model, o)
+		if errors.Is(err, animbvh.ErrBVHExportInput) {
+			return usagef("%s: %v", in, strings.TrimPrefix(err.Error(), animbvh.ErrBVHExportInput.Error()+": "))
 		}
 		if err != nil {
 			return fail(err)

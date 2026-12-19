@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animdedupCommand = &command{
@@ -19,7 +18,7 @@ var animdedupCommand = &command{
 
 type addpResult struct {
 	result
-	*anim.AnimDedupReport
+	*animslice.AnimDedupReport
 }
 
 func addpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -79,7 +78,7 @@ func addpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.DedupAnimGLB(in, out, anim.AnimDedupOptions{
+		rep, err := animslice.DedupAnimGLB(in, out, animslice.AnimDedupOptions{
 			Clip:         clip,
 			PosTol:       posTol,
 			PosTolSet:    true,

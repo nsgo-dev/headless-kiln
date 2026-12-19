@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -97,7 +97,7 @@ func mirrorSkinLabel(d *scenemodel.Drawable) string {
 
 // mirrorJointPartners pairs a skin's joints by humanoid role before scene.MirrorJointMap falls back to side markers in their names.
 func mirrorJointPartners(names []string) []int {
-	p, _ := anim.MirrorJointPartners(names)
+	p, _ := animclipedit.MirrorJointPartners(names)
 	return p
 }
 

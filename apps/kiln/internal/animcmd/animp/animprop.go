@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +20,7 @@ var AnimpropCommand = &clikit.Command{
 
 type aprpResult struct {
 	clikit.Result
-	*anim.AnimPropReport
+	*animslice.AnimPropReport
 }
 
 func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -37,14 +37,14 @@ func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&propType, "type", string(anim.DefaultAnimPropType), "prop animation `preset`: spin, bob, spin-bob, pulse, pendulum, or orbit")
+	fs.StringVar(&propType, "type", string(animslice.DefaultAnimPropType), "prop animation `preset`: spin, bob, spin-bob, pulse, pendulum, or orbit")
 	fs.StringVar(&clip, "clip", "", "animation `clip` name (defaults to -type)")
 	fs.StringVar(&node, "node", "", "target node `name` or 0-based index (defaults to root scene node(s) or node 0)")
-	fs.Float64Var(&duration, "duration", anim.DefaultAnimPropDuration, "loop duration in `seconds`")
-	fs.Float64Var(&fps, "fps", anim.DefaultAnimPropFPS, "keyframe sampling rate in `samples/sec` (2..120)")
-	fs.StringVar(&axis, "axis", anim.DefaultAnimPropAxis, "rotation `axis` (x, y, or z) for spin, spin-bob, and pendulum")
+	fs.Float64Var(&duration, "duration", animslice.DefaultAnimPropDuration, "loop duration in `seconds`")
+	fs.Float64Var(&fps, "fps", animslice.DefaultAnimPropFPS, "keyframe sampling rate in `samples/sec` (2..120)")
+	fs.StringVar(&axis, "axis", animslice.DefaultAnimPropAxis, "rotation `axis` (x, y, or z) for spin, spin-bob, and pendulum")
 	fs.Float64Var(&amp, "amp", 0, "preset `amplitude` (meters for bob/spin-bob/orbit, scale delta for pulse, degrees for pendulum; <=0 uses preset default)")
-	fs.IntVar(&turns, "turns", anim.DefaultAnimPropTurns, "full `revolutions` per loop for spin, spin-bob, and orbit")
+	fs.IntVar(&turns, "turns", animslice.DefaultAnimPropTurns, "full `revolutions` per loop for spin, spin-bob, and orbit")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation with the same clip name instead of appending")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -64,15 +64,15 @@ func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
-		parsedType, err := anim.ParseAnimPropType(propType)
+		parsedType, err := animslice.ParseAnimPropType(propType)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
 		if math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 {
 			return clikit.Usagef("-duration must be finite and > 0, got %v", duration)
 		}
-		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < anim.MinAnimPropFPS || fps > anim.MaxAnimPropFPS {
-			return clikit.Usagef("-fps must be between %.0f and %.0f, got %v", anim.MinAnimPropFPS, anim.MaxAnimPropFPS, fps)
+		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < animslice.MinAnimPropFPS || fps > animslice.MaxAnimPropFPS {
+			return clikit.Usagef("-fps must be between %.0f and %.0f, got %v", animslice.MinAnimPropFPS, animslice.MaxAnimPropFPS, fps)
 		}
 		normAxis := strings.ToLower(strings.TrimSpace(axis))
 		if normAxis != "x" && normAxis != "y" && normAxis != "z" {
@@ -93,7 +93,7 @@ func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.GeneratePropAnimGLB(in, out, anim.AnimPropOptions{
+		rep, err := animslice.GeneratePropAnimGLB(in, out, animslice.AnimPropOptions{
 			Type:      parsedType,
 			Clip:      clip,
 			Node:      node,

@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
@@ -187,8 +188,8 @@ func (o *Options) validate() error {
 	if o.W < 1 || o.H < 1 {
 		return usagef("-size must be positive, got %dx%d", o.W, o.H)
 	}
-	if o.FPS < 1 || o.FPS > anim.MaxFPS {
-		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, o.FPS)
+	if o.FPS < 1 || o.FPS > animcore.MaxFPS {
+		return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, o.FPS)
 	}
 	if !finite(o.Elevation) || o.Elevation < -85 || o.Elevation > 89 {
 		return usagef("-elevation must be between -85 and 89 degrees, got %v", o.Elevation)
@@ -257,7 +258,7 @@ func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 // world is one loaded copy of a scene with the clips bound to it.
 type world struct {
 	sc    *scene.Scene
-	clips []*anim.Clip
+	clips []*animimport.Clip
 	// cur is the clip posed last, -1 when the scene is at rest.
 	cur int
 }
@@ -294,7 +295,7 @@ func (o *Options) load(path string) (*world, []diag.Diagnostic, error) {
 	}
 	w := &world{sc: sc, cur: -1}
 	for _, c := range o.Clips {
-		clip, ads, err := anim.Load(c.File, sc, anim.Options{FPS: o.FPS, Loop: c.Loop, Aspect: float32(o.W) / float32(o.H)})
+		clip, ads, err := animimport.Load(c.File, sc, animimport.Options{FPS: o.FPS, Loop: c.Loop, Aspect: float32(o.W) / float32(o.H)})
 		if err != nil {
 			return nil, ds, err
 		}

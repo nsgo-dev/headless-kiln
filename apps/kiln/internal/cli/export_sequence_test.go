@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 // sequenceCutscene is a wide shot that the close-up cuts away from at 1 s, the hero walking across and a door cue at 1.5 s.
@@ -43,8 +42,8 @@ func TestExportSequence(t *testing.T) {
 	dir := filepath.Dir(scenePath)
 	cut := filepath.Join(dir, "shot.cutscene.yaml")
 	writeFile(t, cut, sequenceCutscene)
-	wantCuts := []anim.CameraCut{{Camera: "wide", Start: 0, End: 1}, {Camera: "close", Start: 1, End: 2}}
-	for _, engine := range anim.Engines {
+	wantCuts := []animimport.CameraCut{{Camera: "wide", Start: 0, End: 1}, {Camera: "close", Start: 1, End: 2}}
+	for _, engine := range animimport.Engines {
 		for _, ext := range []string{"glb", "fbx"} {
 			out := filepath.Join(dir, engine, "shot."+ext)
 			code, stdout, stderr := runCapture(t, "export", scenePath, "-anim", cut, "-fps", "4", "-sequence", engine, "-o", out, "-json")
@@ -62,7 +61,7 @@ func TestExportSequence(t *testing.T) {
 			if rep == nil || rep.Engine != engine || !slices.Equal(rep.Cameras, []string{"wide", "close"}) || !slices.Equal(rep.Cuts, wantCuts) || rep.Bindings != 1 || rep.Events != 1 {
 				t.Fatalf("%s .%s: sequence report %+v", engine, ext, rep)
 			}
-			for _, name := range anim.SequenceFileNames("shot", engine) {
+			for _, name := range animimport.SequenceFileNames("shot", engine) {
 				p := filepath.Join(dir, engine, name)
 				if !slices.Contains(res.Sidecars, p) {
 					t.Errorf("%s .%s: sidecars %v leave out %s", engine, ext, res.Sidecars, name)
@@ -90,8 +89,8 @@ func TestExportSequence(t *testing.T) {
 				Time float64 `json:"time"`
 			} `json:"keys"`
 		} `json:"cameras"`
-		Cuts     []anim.CameraCut       `json:"cuts"`
-		Bindings []anim.SequenceBinding `json:"bindings"`
+		Cuts     []animimport.CameraCut       `json:"cuts"`
+		Bindings []animimport.SequenceBinding `json:"bindings"`
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "unreal", "shot.sequence.unreal.json"))
 	if err != nil {

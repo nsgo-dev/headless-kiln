@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animresampCommand = &command{
@@ -19,7 +18,7 @@ var animresampCommand = &command{
 
 type arespResult struct {
 	result
-	*anim.AnimResampleReport
+	*animrootmotion.AnimResampleReport
 }
 
 func arespDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,10 +36,10 @@ func arespDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to resample (default all clips)")
 	fs.Float64Var(&fps, "fps", 0, "uniform resample frame rate in `Hz` (> 0 resamples at 1/fps keeping exact first and last timestamps; 0 keeps original timestamps)")
 	fs.BoolVar(&simplify, "simplify", true, "apply error-bounded Ramer-Douglas-Peucker curve simplification after optional resampling")
-	fs.Float64Var(&posTol, "pos-tol", anim.DefaultResamplePosTol, "maximum translation error in `meters` for curve simplification")
-	fs.Float64Var(&rotTolDeg, "rot-tol-deg", anim.DefaultResampleRotTolDeg, "maximum rotation error in `degrees` for curve simplification")
-	fs.Float64Var(&scaleTol, "scale-tol", anim.DefaultResampleScaleTol, "maximum scale error `delta` for curve simplification")
-	fs.Float64Var(&weightTol, "weight-tol", anim.DefaultResampleWeightTol, "maximum morph weight error `delta` for curve simplification")
+	fs.Float64Var(&posTol, "pos-tol", animrootmotion.DefaultResamplePosTol, "maximum translation error in `meters` for curve simplification")
+	fs.Float64Var(&rotTolDeg, "rot-tol-deg", animrootmotion.DefaultResampleRotTolDeg, "maximum rotation error in `degrees` for curve simplification")
+	fs.Float64Var(&scaleTol, "scale-tol", animrootmotion.DefaultResampleScaleTol, "maximum scale error `delta` for curve simplification")
+	fs.Float64Var(&weightTol, "weight-tol", animrootmotion.DefaultResampleWeightTol, "maximum morph weight error `delta` for curve simplification")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -82,7 +81,7 @@ func arespDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ResampleAnimGLB(in, out, anim.AnimResampleOptions{
+		rep, err := animrootmotion.ResampleAnimGLB(in, out, animrootmotion.AnimResampleOptions{
 			Clip:      clipName,
 			FPS:       fps,
 			Simplify:  simplify,

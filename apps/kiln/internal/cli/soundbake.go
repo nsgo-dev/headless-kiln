@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sound"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -24,7 +24,7 @@ var soundbakeCommand = &command{
 
 type soundbakeResult struct {
 	result
-	*anim.SoundBakeReport
+	*animconstraints.SoundBakeReport
 }
 
 func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -35,7 +35,7 @@ func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		mapsFile  string
 		outMin    float64
 		outMax    float64
-		o         anim.SoundBakeOptions
+		o         animconstraints.SoundBakeOptions
 		out       string
 		asJSON    bool
 		clipName  string
@@ -47,20 +47,20 @@ func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&outMax, "max", 1, "`value` -target writes for a full-scale envelope")
 	fs.Var(&maps, "map", "`rule` keying one target with its own range (repeatable), e.g. 'target=Speaker/scale.y, min=1, max=1.3'")
 	fs.StringVar(&mapsFile, "maps", "", "YAML or JSON `file` listing {target, min, max}, read before -map and -target")
-	fs.StringVar(&clipName, "clip", anim.DefaultSoundClip, "animation `clip` to key, rewritten in place when the model has it (keeping its other channels), else appended")
-	fs.IntVar(&o.FPS, "fps", anim.DefaultSoundFPS, "key `rate` per second (1-240)")
+	fs.StringVar(&clipName, "clip", animconstraints.DefaultSoundClip, "animation `clip` to key, rewritten in place when the model has it (keeping its other channels), else appended")
+	fs.IntVar(&o.FPS, "fps", animconstraints.DefaultSoundFPS, "key `rate` per second (1-240)")
 	fs.Float64Var(&o.Start, "start", 0, "first `second` of the sound to bake; keys start at clip time 0")
 	fs.Float64Var(&o.End, "end", 0, "last `second` of the sound to bake (0 bakes to its end)")
 	fs.Float64Var(&o.LowFreq, "low-freq", 0, "high-pass cutoff in `Hz` (0 keeps the lows)")
-	fs.Float64Var(&o.HighFreq, "high-freq", anim.DefaultSoundHighFreq, "low-pass cutoff in `Hz` (at or above half the sample rate keeps the highs)")
-	fs.Float64Var(&o.Attack, "attack", anim.DefaultSoundAttack, "envelope rise time in `seconds` to 90% of a step")
-	fs.Float64Var(&o.Release, "release", anim.DefaultSoundRelease, "envelope fall time in `seconds` to 10% after a step")
+	fs.Float64Var(&o.HighFreq, "high-freq", animconstraints.DefaultSoundHighFreq, "low-pass cutoff in `Hz` (at or above half the sample rate keeps the highs)")
+	fs.Float64Var(&o.Attack, "attack", animconstraints.DefaultSoundAttack, "envelope rise time in `seconds` to 90% of a step")
+	fs.Float64Var(&o.Release, "release", animconstraints.DefaultSoundRelease, "envelope fall time in `seconds` to 10% after a step")
 	fs.Float64Var(&o.Threshold, "threshold", 0, "`amplitude` below which the input counts as silence")
 	fs.BoolVar(&o.Square, "square", false, "gate the envelope to 0 or 1 at -square-threshold, keyed with step interpolation")
-	fs.Float64Var(&o.SquareThreshold, "square-threshold", anim.DefaultSoundSquareThreshold, "`level` at which -square switches on")
+	fs.Float64Var(&o.SquareThreshold, "square-threshold", animconstraints.DefaultSoundSquareThreshold, "`level` at which -square switches on")
 	fs.BoolVar(&o.Accumulate, "accumulate", false, "sum the envelope's rises so the value only grows")
 	fs.BoolVar(&o.Additive, "additive", false, "with -accumulate, also follow the envelope's falls, as Blender's Additive")
-	fs.IntVar(&bandCount, "bands", 1, fmt.Sprintf("split -low-freq..-high-freq into `N` log-spaced bands (1-%d), band i driving the i-th node, in name order, of each target's glob", anim.MaxSoundBands))
+	fs.IntVar(&bandCount, "bands", 1, fmt.Sprintf("split -low-freq..-high-freq into `N` log-spaced bands (1-%d), band i driving the i-th node, in name order, of each target's glob", animconstraints.MaxSoundBands))
 	fs.BoolVar(&o.Normalize, "normalize", false, "scale each band so its loudest key reaches 1")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -102,8 +102,8 @@ func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.FPS < 1 || o.FPS > 240 {
 			return usagef("-fps must be between 1 and 240, got %d", o.FPS)
 		}
-		if bandCount < 1 || bandCount > anim.MaxSoundBands {
-			return usagef("-bands must be between 1 and %d, got %d", anim.MaxSoundBands, bandCount)
+		if bandCount < 1 || bandCount > animconstraints.MaxSoundBands {
+			return usagef("-bands must be between 1 and %d, got %d", animconstraints.MaxSoundBands, bandCount)
 		}
 		if math.IsNaN(outMin) || math.IsInf(outMin, 0) || math.IsNaN(outMax) || math.IsInf(outMax, 0) {
 			return usagef("-min and -max must be finite")
@@ -118,22 +118,22 @@ func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return usagef("-maps: %v", err)
 			}
-			fromFile, err := anim.ParseSoundMapYAML(data)
+			fromFile, err := animconstraints.ParseSoundMapYAML(data)
 			if err != nil {
 				return usagef("%s: %v", mapsFile, err)
 			}
 			o.Maps = fromFile
 		}
 		for _, r := range maps {
-			m, err := anim.ParseSoundMap(r)
+			m, err := animconstraints.ParseSoundMap(r)
 			if err != nil {
 				return usagef("-map: %v", err)
 			}
 			o.Maps = append(o.Maps, m)
 		}
 		for _, t := range targets {
-			m := anim.SoundMap{Target: t, Min: outMin, Max: outMax}
-			if _, err := anim.ParseSoundMap("target=" + t); err != nil {
+			m := animconstraints.SoundMap{Target: t, Min: outMin, Max: outMax}
+			if _, err := animconstraints.ParseSoundMap("target=" + t); err != nil {
 				return usagef("-target: %v", err)
 			}
 			o.Maps = append(o.Maps, m)
@@ -163,8 +163,8 @@ func soundbakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		res, rep, err := anim.BakeSound(glb, pcm, o)
-		if errors.Is(err, anim.ErrSoundTarget) {
+		res, rep, err := animconstraints.BakeSound(glb, pcm, o)
+		if errors.Is(err, animconstraints.ErrSoundTarget) {
 			return usagef("%v", err)
 		}
 		if err == nil {

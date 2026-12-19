@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animshiftCommand = &command{
@@ -19,7 +18,7 @@ var animshiftCommand = &command{
 
 type ashfResult struct {
 	result
-	*anim.AnimShiftReport
+	*animclipedit.AnimShiftReport
 }
 
 func ashfDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -99,7 +98,7 @@ func ashfDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ShiftAnimGLB(in, out, anim.AnimShiftOptions{
+		rep, err := animclipedit.ShiftAnimGLB(in, out, animclipedit.AnimShiftOptions{
 			Clip:             clip,
 			Mask:             mask,
 			Translate:        [3]float64{tx, ty, tz},

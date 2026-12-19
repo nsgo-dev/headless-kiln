@@ -7,7 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +20,7 @@ var AnimrootmotionCommand = &clikit.Command{
 
 type armtResult struct {
 	clikit.Result
-	*anim.AnimRootMotionReport
+	*animslice.AnimRootMotionReport
 }
 
 func armtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -76,7 +76,7 @@ func armtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.ExtractAnimRootMotionGLB(in, out, anim.AnimRootMotionOptions{
+		rep, err := animslice.ExtractAnimRootMotionGLB(in, out, animslice.AnimRootMotionOptions{
 			RootNode:  rootNode,
 			Axes:      axesNorm,
 			InPlace:   inPlace,
@@ -95,7 +95,7 @@ func armtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func armtPrintReport(a *clikit.IO, rep anim.AnimRootMotionReport) {
+func armtPrintReport(a *clikit.IO, rep animslice.AnimRootMotionReport) {
 	if len(rep.Clips) > 0 {
 		tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "CLIP\tROOT_NODE\tDURATION\tKEYS\tDISPLACEMENT\tDISTANCE\tAVG_SPEED")

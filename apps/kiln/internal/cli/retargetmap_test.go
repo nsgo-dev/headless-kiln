@@ -10,8 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 )
 
 func writeTestRigGLB(t *testing.T, path, convention string, scale, legScale float32, extraBones []string) {
@@ -69,7 +68,7 @@ func writeTestRigGLB(t *testing.T, path, convention string, scale, legScale floa
 	for i, s := range specs {
 		idx := i + 1
 		joints[i] = idx
-		name, ok := anim.StandardBoneName(convention, s.slot)
+		name, ok := animcore.StandardBoneName(convention, s.slot)
 		if !ok {
 			name = s.slot
 			if len(s.slot) > 6 && s.slot[:6] == "extra_" {
@@ -189,7 +188,7 @@ func TestRetargetmapInspectCLI(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "hero.glb")
 	mapPath := filepath.Join(dir, "retargetmap.json")
-	writeTestRigGLB(t, inPath, anim.RigConventionMixamo, 1.0, 1.0, []string{"Cape_01"})
+	writeTestRigGLB(t, inPath, animcore.RigConventionMixamo, 1.0, 1.0, []string{"Cape_01"})
 
 	code, stdout, stderr := runCapture(t, "retargetmap", "-inspect", inPath, "-map", mapPath, "-json")
 	if code != ExitOK {
@@ -200,7 +199,7 @@ func TestRetargetmapInspectCLI(t *testing.T) {
 	if !res.OK || res.Mode != "inspect" || res.RigBoneMap == nil {
 		t.Fatalf("unexpected inspect result: %+v", res)
 	}
-	if res.DetectedConvention != anim.RigConventionMixamo {
+	if res.DetectedConvention != animcore.RigConventionMixamo {
 		t.Errorf("detectedConvention = %q, want mixamo", res.DetectedConvention)
 	}
 	if res.MappedCount != 22 || res.Confidence != 1.0 {
@@ -214,7 +213,7 @@ func TestRetargetmapInspectCLI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read map file: %v", err)
 	}
-	var saved anim.RigBoneMap
+	var saved animcore.RigBoneMap
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		t.Fatalf("decode map file: %v", err)
 	}
@@ -228,7 +227,7 @@ func TestRetargetmapRenameRoundTripCLI(t *testing.T) {
 	mixamoPath := filepath.Join(dir, "mixamo.glb")
 	unrealPath := filepath.Join(dir, "unreal.glb")
 	unityPath := filepath.Join(dir, "unity.glb")
-	writeTestRigGLB(t, mixamoPath, anim.RigConventionMixamo, 1.0, 1.0, []string{"Weapon_R"})
+	writeTestRigGLB(t, mixamoPath, animcore.RigConventionMixamo, 1.0, 1.0, []string{"Weapon_R"})
 
 	// Mixamo -> Unreal
 	code, stdout, stderr := runCapture(t, "retargetmap", mixamoPath, "-to", "unreal", "-o", unrealPath, "-json")
@@ -237,7 +236,7 @@ func TestRetargetmapRenameRoundTripCLI(t *testing.T) {
 	}
 	var r1 retargetmapResult
 	decodeOne(t, stdout, &r1)
-	if !r1.OK || r1.Rename == nil || r1.Rename.TargetConvention != anim.RigConventionUnreal || r1.Rename.RenamedCount != 22 {
+	if !r1.OK || r1.Rename == nil || r1.Rename.TargetConvention != animcore.RigConventionUnreal || r1.Rename.RenamedCount != 22 {
 		t.Fatalf("unexpected unreal rename result: %+v", r1)
 	}
 
@@ -248,7 +247,7 @@ func TestRetargetmapRenameRoundTripCLI(t *testing.T) {
 	}
 	var r2 retargetmapResult
 	decodeOne(t, stdout, &r2)
-	if !r2.OK || r2.Rename == nil || r2.Rename.SourceConvention != anim.RigConventionUnreal || r2.Rename.TargetConvention != anim.RigConventionUnity {
+	if !r2.OK || r2.Rename == nil || r2.Rename.SourceConvention != animcore.RigConventionUnreal || r2.Rename.TargetConvention != animcore.RigConventionUnity {
 		t.Fatalf("unexpected unity rename result: %+v", r2)
 	}
 
@@ -264,11 +263,11 @@ func TestRetargetmapRenameRoundTripCLI(t *testing.T) {
 	if len(doc.Meshes) != 1 || len(doc.Skins) != 1 || len(doc.Skins[0].Joints) != 23 {
 		t.Fatalf("mesh/skin damaged: meshes=%d skins=%d joints=%d", len(doc.Meshes), len(doc.Skins), len(doc.Skins[0].Joints))
 	}
-	bm, err := anim.DetectRigBoneMap(doc)
+	bm, err := animcore.DetectRigBoneMap(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bm.DetectedConvention != anim.RigConventionUnity || bm.Bones["hips"] != "Hips" {
+	if bm.DetectedConvention != animcore.RigConventionUnity || bm.Bones["hips"] != "Hips" {
 		t.Errorf("final rig = %+v", bm)
 	}
 	if len(bm.UnmappedBones) != 1 || bm.UnmappedBones[0] != "Weapon_R" {
@@ -281,8 +280,8 @@ func TestRetargetmapPairMapCLI(t *testing.T) {
 	srcPath := filepath.Join(dir, "mixamo.glb")
 	dstPath := filepath.Join(dir, "unreal.glb")
 	pairPath := filepath.Join(dir, "pair_map.json")
-	writeTestRigGLB(t, srcPath, anim.RigConventionMixamo, 1.0, 1.0, nil)
-	writeTestRigGLB(t, dstPath, anim.RigConventionUnreal, 1.2, 1.5, nil)
+	writeTestRigGLB(t, srcPath, animcore.RigConventionMixamo, 1.0, 1.0, nil)
+	writeTestRigGLB(t, dstPath, animcore.RigConventionUnreal, 1.2, 1.5, nil)
 
 	code, stdout, stderr := runCapture(t, "retargetmap", srcPath, "-target", dstPath, "-map", pairPath, "-json")
 	if code != ExitOK {
@@ -310,7 +309,7 @@ func TestRetargetmapPairMapCLI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read pair map: %v", err)
 	}
-	var saved anim.RigPairMap
+	var saved animcore.RigPairMap
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		t.Fatalf("decode pair map: %v", err)
 	}

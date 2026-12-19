@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -23,7 +23,7 @@ type pbakResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.PoseBakeReport
+	*animrootmotion.PoseBakeReport
 }
 
 func pbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -97,7 +97,7 @@ func pbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		opts := anim.DefaultPoseBakeOptions()
+		opts := animrootmotion.DefaultPoseBakeOptions()
 		opts.Clip = clip
 		opts.Time = timeSec
 		if frameSet {
@@ -107,7 +107,7 @@ func pbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.Ground = ground
 		opts.RecalcNormals = recalcNormals
 
-		outGLB, rep, err := anim.BakePoseGLB(raw, opts)
+		outGLB, rep, err := animrootmotion.BakePoseGLB(raw, opts)
 		if err != nil {
 			return fail(err)
 		}

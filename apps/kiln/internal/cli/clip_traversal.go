@@ -12,7 +12,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -20,11 +21,11 @@ import (
 
 func init() {
 	obstacle := []string{"map", "duration", "obstacle-height", "obstacle-depth"}
-	clipFlags[anim.GaitVault] = append(slices.Clone(obstacle), "from-navlink", "height-bucket")
-	clipFlags[anim.GaitMantle] = append(slices.Clone(obstacle), "from-navlink", "height-bucket")
-	clipFlags[anim.GaitLedgeHang] = slices.Clone(obstacle)
-	clipFlags[anim.GaitShimmy] = append(slices.Clone(obstacle), "side", "distance")
-	clipGenerated = append(clipGenerated, anim.TraversalKinds...)
+	clipFlags[animbvh.GaitVault] = append(slices.Clone(obstacle), "from-navlink", "height-bucket")
+	clipFlags[animbvh.GaitMantle] = append(slices.Clone(obstacle), "from-navlink", "height-bucket")
+	clipFlags[animbvh.GaitLedgeHang] = slices.Clone(obstacle)
+	clipFlags[animbvh.GaitShimmy] = append(slices.Clone(obstacle), "side", "distance")
+	clipGenerated = append(clipGenerated, animbvh.TraversalKinds...)
 }
 
 // traversalFlags are the flags only the traversal clips take besides the obstacle's, which set GaitOptions directly.
@@ -33,7 +34,7 @@ type traversalFlags struct {
 	bucket      float64
 }
 
-func (f *traversalFlags) register(fs *flag.FlagSet, g *anim.GaitOptions) {
+func (f *traversalFlags) register(fs *flag.FlagSet, g *animcore.GaitOptions) {
 	fs.Float64Var(&g.ObstacleHeight, "obstacle-height", 0, "vault, mantle, ledge_hang, shimmy: `metres` from the ground to the obstacle's top edge (default 1 leg length vaulting, 1.2 mantling, 2.3 hanging, or the least the hanging feet clear the ground at)")
 	fs.Float64Var(&g.ObstacleDepth, "obstacle-depth", 0, "vault, mantle, ledge_hang, shimmy: `metres` the obstacle's top reaches along +Z from its near edge (default 0.4 leg lengths vaulting, 1 mantling, 0.5 hanging)")
 	fs.StringVar(&f.fromNavlink, "from-navlink", "", "vault, mantle: a links `file` kiln navlink -o wrote; one clip for each -height-bucket its vault links (vault) or climb-up links (mantle) fall in, named by kind and height in centimetres (vault_100cm), instead of -obstacle-height")
@@ -77,7 +78,7 @@ func (f *traversalFlags) validate(fs *flag.FlagSet, op, name string) error {
 type traversalReport struct {
 	Clip  string `json:"clip"`
 	Links []int  `json:"links"`
-	anim.GaitReport
+	animcore.GaitReport
 }
 
 // linkHeight is how far the obstacle a link crosses stands above its floor: a vault's barrier above the higher of its floors, which navlink puts NavLinkVaultApexLift below the arc's apex, and a climb-up's rise.
@@ -89,7 +90,7 @@ func linkHeight(l scene.NavLink) float64 {
 }
 
 // run is clip vault and mantle -from-navlink: a clip for each height bucket of the links of the kind's type, added to the rig at out. A bucket the rig cannot traverse is left out with a warning naming its links.
-func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile string, fps int, g anim.GaitOptions, springs, springLoop string, asJSON bool) error {
+func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile string, fps int, g animcore.GaitOptions, springs, springLoop string, asJSON bool) error {
 	set := map[string]bool{}
 	fs.Visit(func(fl *flag.Flag) { set[fl.Name] = true })
 	if set["expressions"] {
@@ -118,7 +119,7 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 		return fail(fmt.Errorf("%s: %w", f.fromNavlink, err))
 	}
 	want := scene.NavLinkVault
-	if op == anim.GaitMantle {
+	if op == animbvh.GaitMantle {
 		want = scene.NavLinkClimbUp
 	}
 	// Each bucket is a whole number of -height-bucket steps, so its clip's height and name are exact.
@@ -162,14 +163,14 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 	}) {
 		g.ObstacleHeight = float64(k) * f.bucket
 		ids := buckets[k]
-		an, rep, err := anim.Gait(model, g)
+		an, rep, err := animbvh.Gait(model, g)
 		if err != nil {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeAnimUnsupported, Stage: diag.StageAnim, File: f.fromNavlink,
 				Message: fmt.Sprintf("no clip for links %s: %v", joinInts(ids), err), Fix: "traverse these links another way, or pass -map for a rig whose arms and legs reach them"})
 			continue
 		}
 		an.Name = fmt.Sprintf("%s_%dcm", op, int(math.Round(g.ObstacleHeight*100)))
-		if springs != anim.SpringsOff {
+		if springs != animbvh.SpringsOff {
 			// A traversal from a link is a one-shot, its springs settling from rest unless -spring-loop yes.
 			var ds []diag.Diagnostic
 			an, _, ds, err = bakeClipSprings(model, an, springLoop == "yes", bm, springs, in, false)
@@ -205,7 +206,7 @@ func (f *traversalFlags) run(a *app, fs *flag.FlagSet, op, in, out, mapFile stri
 }
 
 // traversalSummary describes a traversal's obstacle and motion for the text output.
-func traversalSummary(rep anim.GaitReport) string {
+func traversalSummary(rep animcore.GaitReport) string {
 	s := fmt.Sprintf(", %.4g m obstacle %.4g m deep, %.4g m along", rep.ObstacleHeight, rep.ObstacleDepth, rep.Distance)
 	if rep.Rise != 0 {
 		s += fmt.Sprintf(", %.4g m up", rep.Rise)

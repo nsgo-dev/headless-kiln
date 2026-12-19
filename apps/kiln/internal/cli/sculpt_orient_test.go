@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -136,7 +136,7 @@ func TestSculptOrientBone(t *testing.T) {
 		if err != nil {
 			t.Fatalf("load %s: %v %v", scenePath, err, ds)
 		}
-		clip, ds, err := anim.Load(cut, sc, anim.Options{FPS: 10})
+		clip, ds, err := animimport.Load(cut, sc, animimport.Options{FPS: 10})
 		if err != nil || clip == nil {
 			t.Fatalf("anim load %s: %v %v", cut, err, ds)
 		}

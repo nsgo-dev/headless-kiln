@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/cutscene"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -78,7 +78,7 @@ func runExportAlembic(a *app, o exportAlembicOptions) error {
 	name := ""
 	if len(o.anims) == 1 {
 		spec := o.anims[0]
-		clip, ads, err := anim.Load(spec.file, sc, anim.Options{FPS: o.fps})
+		clip, ads, err := animimport.Load(spec.file, sc, animimport.Options{FPS: o.fps})
 		if err != nil {
 			return err
 		}

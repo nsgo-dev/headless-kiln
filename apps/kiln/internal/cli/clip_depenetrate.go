@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -50,7 +50,7 @@ func runDepenetrate(a *app, fs *flag.FlagSet, in, out, mapFile, clips string, ma
 		return usagef("-margin must be finite and nonnegative, got %g", margin)
 	}
 	if !flagSet(fs, "blend") {
-		blend = anim.DefaultDepenetrateBlend
+		blend = animconstraints.DefaultDepenetrateBlend
 	}
 	if blend < 0 || blend != math.Trunc(blend) || blend > 1000 {
 		return usagef("clip depenetrate: -blend must be a whole number of frames from 0 to 1000, got %g", blend)
@@ -76,7 +76,7 @@ func runDepenetrate(a *app, fs *flag.FlagSet, in, out, mapFile, clips string, ma
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
-	fixed, rep, err := anim.Depenetrate(model, anim.PenetrationOptions{Clips: splitClipList(clips), Margin: margin, Blend: int(blend), Map: bm, FPS: fps})
+	fixed, rep, err := animconstraints.Depenetrate(model, animconstraints.PenetrationOptions{Clips: splitClipList(clips), Margin: margin, Blend: int(blend), Map: bm, FPS: fps})
 	if err != nil {
 		return fail(err)
 	}
@@ -121,7 +121,7 @@ func frameRanges(rs [][2]int) string {
 }
 
 // penetrationDiagnostic is the anim-penetration warning for hit h in clip of the rig at path.
-func penetrationDiagnostic(path, clip string, h anim.PenetrationHit, margin float64, fix string) diag.Diagnostic {
+func penetrationDiagnostic(path, clip string, h animconstraints.PenetrationHit, margin float64, fix string) diag.Diagnostic {
 	how := fmt.Sprintf("%s m into", num(-h.Clearance))
 	if h.Clearance >= 0 {
 		how = fmt.Sprintf("within %s m of", num(h.Clearance))

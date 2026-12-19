@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animcopyCommand = &command{
@@ -18,7 +17,7 @@ var animcopyCommand = &command{
 
 type acpyResult struct {
 	result
-	*anim.AnimCopyReport
+	*animslice.AnimCopyReport
 }
 
 func acpyDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -73,7 +72,7 @@ func acpyDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.CopyAnimGLB(in, out, anim.AnimCopyOptions{
+		rep, err := animslice.CopyAnimGLB(in, out, animslice.AnimCopyOptions{
 			Clips:   clipsList,
 			Exclude: excludeList,
 			Clone:   cloneList,

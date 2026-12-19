@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animsnapCommand = &command{
@@ -19,7 +18,7 @@ var animsnapCommand = &command{
 
 type asnpResult struct {
 	result
-	*anim.AnimSnapReport
+	*animrootmotion.AnimSnapReport
 }
 
 func asnpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -78,7 +77,7 @@ func asnpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.SnapAnimGLB(in, out, anim.AnimSnapOptions{
+		rep, err := animrootmotion.SnapAnimGLB(in, out, animrootmotion.AnimSnapOptions{
 			Clip:          clip,
 			FPS:           fps,
 			Step:          step,

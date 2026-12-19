@@ -38,7 +38,7 @@ func TestClipFaceLiveLink(t *testing.T) {
 		}
 	}
 	dir, node := faceClipRig(t)
-	csv, err := filepath.Abs("../anim/testdata/face.livelink.csv")
+	csv, err := filepath.Abs("../anim/animconstraints/testdata/face.livelink.csv")
 	if err != nil {
 		t.Fatal(err)
 	}

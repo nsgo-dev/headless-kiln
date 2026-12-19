@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -21,7 +21,7 @@ var AnimstatCommand = &clikit.Command{
 
 type asttResult struct {
 	clikit.Result
-	*anim.AnimStatReport
+	*animcore.AnimStatReport
 }
 
 func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -73,7 +73,7 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animstat"},
 		}
 
-		rep, err := anim.InspectAnimStatGLB(in, anim.AnimStatOptions{
+		rep, err := animcore.InspectAnimStatGLB(in, animcore.AnimStatOptions{
 			Clip:          clip,
 			MaxClips:      maxClips,
 			MaxDuration:   maxDuration,
@@ -103,7 +103,7 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func asttPrintReport(a *clikit.IO, rep anim.AnimStatReport) {
+func asttPrintReport(a *clikit.IO, rep animcore.AnimStatReport) {
 	status := "PASS"
 	if len(rep.Violations) > 0 {
 		status = "FAIL"

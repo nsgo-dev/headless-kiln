@@ -8,7 +8,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -27,7 +27,7 @@ func newPlatform(sc *scene.Scene, mesh scene.WorldMesh) (rigidPlatform, error) {
 	return rigidPlatform{node: node, rest: node.WorldTransform(), mesh: mesh}, nil
 }
 
-func (p rigidPlatform) sampler(sc *scene.Scene, c *anim.Clip) func(float64) (math3d.Transform, error) {
+func (p rigidPlatform) sampler(sc *scene.Scene, c *animimport.Clip) func(float64) (math3d.Transform, error) {
 	return func(seconds float64) (math3d.Transform, error) {
 		t := time.Duration(math.Round(seconds * float64(time.Second)))
 		if t > c.Length() {

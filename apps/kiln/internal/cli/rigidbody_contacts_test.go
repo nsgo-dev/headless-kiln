@@ -2,14 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 const rigidContactScene = `version: 4
@@ -29,7 +28,7 @@ func TestRigidbodyContactEventsReachClipAndEngines(t *testing.T) {
 	bodies := writeRigidBodies(t, dir, "bodies:\n  - match: crate\n    shape: box\n    surface: wood\n")
 	args := []string{scenePath, "-bodies", bodies, "-ground", "-ground-surface", "concrete", "-frames", "48", "-contact-events"}
 
-	for _, engine := range anim.Engines {
+	for _, engine := range animimport.Engines {
 		out := filepath.Join(dir, engine, "drop.glb")
 		doc := runRigidbody(t, append(args, "-o", out, "-events-sidecar", engine)...)
 		c := doc.Contacts
@@ -45,7 +44,7 @@ func TestRigidbodyContactEventsReachClipAndEngines(t *testing.T) {
 		}
 
 		gdoc, _ := rigidClip(t, out, "rigidbody")
-		clips, err := anim.EngineClipsFromGLTF(gdoc)
+		clips, err := animimport.EngineClipsFromGLTF(gdoc)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +66,7 @@ func TestRigidbodyContactEventsReachClipAndEngines(t *testing.T) {
 				t.Errorf("%s sidecar %s lacks %q:\n%s", engine, doc.Sidecars[0], want, side)
 			}
 		}
-		if engine != anim.EngineUnity && !strings.Contains(side, "crate") {
+		if engine != animimport.EngineUnity && !strings.Contains(side, "crate") {
 			t.Errorf("%s sidecar lacks the body names:\n%s", engine, side)
 		}
 	}

@@ -10,8 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 )
 
 func TestRootMotionCLIModesAndCurveManifest(t *testing.T) {
@@ -34,7 +33,7 @@ func TestRootMotionCLIModesAndCurveManifest(t *testing.T) {
 	if curveRes.Output != "" {
 		t.Errorf("curve mode must not produce a GLB output, got %q", curveRes.Output)
 	}
-	if curveRes.Mode != anim.RootMotionExtCurve || curveRes.Frames < 5 || len(curveRes.Samples) != curveRes.Frames {
+	if curveRes.Mode != animrootmotion.RootMotionExtCurve || curveRes.Frames < 5 || len(curveRes.Samples) != curveRes.Frames {
 		t.Fatalf("unexpected curve manifest: mode=%q frames=%d samples=%d", curveRes.Mode, curveRes.Frames, len(curveRes.Samples))
 	}
 	if curveRes.TotalDistanceXZ <= 0.1 {
@@ -46,7 +45,7 @@ func TestRootMotionCLIModesAndCurveManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read curve json: %v", err)
 	}
-	var diskManifest anim.RootMotionCurveManifest
+	var diskManifest animrootmotion.RootMotionCurveManifest
 	if err := json.Unmarshal(curveRaw, &diskManifest); err != nil {
 		t.Fatalf("decode curve json: %v", err)
 	}

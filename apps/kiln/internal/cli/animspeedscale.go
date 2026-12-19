@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animspeedscaleCommand = &command{
@@ -19,7 +18,7 @@ var animspeedscaleCommand = &command{
 
 type asscResult struct {
 	result
-	*anim.AnimSpeedScaleReport
+	*animslice.AnimSpeedScaleReport
 }
 
 func asscDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -32,7 +31,7 @@ func asscDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		reverse    bool
 		asJSON     bool
 	)
-	defaults := anim.DefaultAnimSpeedScaleOptions()
+	defaults := animslice.DefaultAnimSpeedScaleOptions()
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.Float64Var(&speed, "speed", defaults.Speed, "playback speed `multiplier` (> 0; 2.0 halves duration, 0.5 doubles duration)")
 	fs.Float64Var(&duration, "duration", defaults.TargetDuration, "exact target clip duration in `seconds` (> 0; overrides -speed)")
@@ -70,7 +69,7 @@ func asscDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ScaleAnimSpeedGLB(in, out, anim.AnimSpeedScaleOptions{
+		rep, err := animslice.ScaleAnimSpeedGLB(in, out, animslice.AnimSpeedScaleOptions{
 			Speed:          speed,
 			TargetDuration: duration,
 			Clip:           clip,

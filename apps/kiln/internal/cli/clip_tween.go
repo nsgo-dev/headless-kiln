@@ -9,13 +9,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func init() {
-	clipFlags[anim.EditTween] = []string{"spec", "map"}
-	clipFlags[anim.EditCurve] = append(clipFlags[anim.EditCurve], "cycles", "cycle-count", "envelope")
+	clipFlags[animbvh.EditTween] = []string{"spec", "map"}
+	clipFlags[animbvh.EditCurve] = append(clipFlags[animbvh.EditCurve], "cycles", "cycle-count", "envelope")
 }
 
 type tweenFlags struct {
@@ -30,10 +30,10 @@ func (f *tweenFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&f.envelope, "envelope", "", "curve: piecewise-linear time envelope `t0:w0,t1:w1,...` scaling pose deltas from rest pose")
 }
 
-func (f *tweenFlags) validateCurve(fc *anim.FCurveOptions, cyclesStr string) error {
+func (f *tweenFlags) validateCurve(fc *animbvh.FCurveOptions, cyclesStr string) error {
 	if cyclesStr != "" {
 		switch cyclesStr {
-		case anim.CycleRepeat, anim.CycleRepeatOffset, anim.CycleMirrored:
+		case animbvh.CycleRepeat, animbvh.CycleRepeatOffset, animbvh.CycleMirrored:
 			fc.Cycles = cyclesStr
 		default:
 			return usagef("-cycles for curve must be repeat, repeat-offset or mirrored, got %q", cyclesStr)
@@ -46,7 +46,7 @@ func (f *tweenFlags) validateCurve(fc *anim.FCurveOptions, cyclesStr string) err
 		return usagef("-cycle-count requires -cycles")
 	}
 	if f.envelope != "" {
-		pts, err := anim.ParseEnvelope(f.envelope)
+		pts, err := animbvh.ParseEnvelope(f.envelope)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -67,7 +67,7 @@ func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, 
 	if err != nil {
 		return scene.GLBNodeAnimation{}, "", "", err
 	}
-	spec, err := anim.ParseTweenSpec(data)
+	spec, err := animbvh.ParseTweenSpec(data)
 	if err != nil {
 		return scene.GLBNodeAnimation{}, "", "", fmt.Errorf("%s: %w", f.spec, err)
 	}
@@ -75,7 +75,7 @@ func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, 
 	if fpsSet {
 		overrideFPS = fps
 	}
-	an, rep, err := anim.BuildTweenClip(model, anim.TweenOptions{
+	an, rep, err := animbvh.BuildTweenClip(model, animbvh.TweenOptions{
 		Spec:    spec,
 		BaseDir: filepath.Dir(f.spec),
 		Map:     bm,
@@ -88,7 +88,7 @@ func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, 
 		if spec.Name != "" {
 			name = spec.Name
 		} else {
-			name = anim.EditTween
+			name = animbvh.EditTween
 		}
 	}
 	doc.Tween = &rep

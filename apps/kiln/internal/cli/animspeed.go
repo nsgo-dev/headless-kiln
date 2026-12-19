@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animspeedCommand = &command{
@@ -19,7 +18,7 @@ var animspeedCommand = &command{
 
 type aspdResult struct {
 	result
-	*anim.AnimSpeedReport
+	*animslice.AnimSpeedReport
 }
 
 func aspdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -78,7 +77,7 @@ func aspdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.RetimeAnimGLB(in, out, anim.AnimSpeedOptions{
+		rep, err := animslice.RetimeAnimGLB(in, out, animslice.AnimSpeedOptions{
 			Clip:       clipName,
 			Speed:      speed,
 			Duration:   duration,

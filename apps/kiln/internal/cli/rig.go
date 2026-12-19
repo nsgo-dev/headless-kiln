@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
@@ -545,7 +546,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 					Dir:       mirrorDir,
 					Tolerance: mirrorTol,
 					Partners: func(names []string) []int {
-						p, _ := anim.MirrorJointPartners(names)
+						p, _ := animclipedit.MirrorJointPartners(names)
 						return p
 					},
 				})
@@ -596,7 +597,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			// The chains go into the file as VRMC_springBone, so kiln clip, kiln vrm and NSGo Game's spring bones all read the one setup rather than fitting their own.
 			var gd *gltf.Document
 			if gd, err = gltf.Load(data, nil); err == nil {
-				if doc.SpringBones, err = anim.AutoSpringSetup(gd, nil); err == nil && doc.SpringBones != nil {
+				if doc.SpringBones, err = animbvh.AutoSpringSetup(gd, nil); err == nil && doc.SpringBones != nil {
 					data, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, doc.SpringBones)
 				}
 			}

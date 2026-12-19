@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -78,11 +79,11 @@ func validateCheckOptions(opts *CheckOptions) error {
 	if opts.Height == 0 {
 		opts.Height = 540
 	}
-	if opts.FPS < 0 || opts.FPS > anim.MaxFPS {
-		return fmt.Errorf("kiln: fps must be between 1 and %d, got %d", anim.MaxFPS, opts.FPS)
+	if opts.FPS < 0 || opts.FPS > animcore.MaxFPS {
+		return fmt.Errorf("kiln: fps must be between 1 and %d, got %d", animcore.MaxFPS, opts.FPS)
 	}
 	if opts.FPS == 0 {
-		opts.FPS = anim.DefaultFPS
+		opts.FPS = animcore.DefaultFPS
 	}
 	if opts.ShadowRes != 0 && (opts.ShadowRes < 16 || opts.ShadowRes > 8192 || (opts.ShadowRes&(opts.ShadowRes-1)) != 0) {
 		return fmt.Errorf("kiln: shadow-res must be 0 or a power of two from 16 to 8192, got %d", opts.ShadowRes)
@@ -197,7 +198,7 @@ func checkSceneWithEnv(env *sourceEnv, entryPath string, opts CheckOptions) (*Ch
 			return res, err
 		}
 		if opts.Anim != "" && sc != nil && sc.Built2D != nil {
-			clip, ads, aerr := loadAnimWithEnv(env, opts.Anim, sc, anim.Options{FPS: opts.FPS, Loop: opts.Loop})
+			clip, ads, aerr := loadAnimWithEnv(env, opts.Anim, sc, animimport.Options{FPS: opts.FPS, Loop: opts.Loop})
 			if aerr != nil {
 				res.Dependencies = env.tracker.list()
 				return res, aerr
@@ -232,13 +233,13 @@ func checkSceneWithEnv(env *sourceEnv, entryPath string, opts CheckOptions) (*Ch
 	}
 
 	var (
-		clip       *anim.Clip
+		clip       *animimport.Clip
 		animFailed bool
 	)
 	if opts.Anim != "" && sc != nil {
 		var ads []diag.Diagnostic
 		var aerr error
-		clip, ads, aerr = loadAnimWithEnv(env, opts.Anim, sc, anim.Options{
+		clip, ads, aerr = loadAnimWithEnv(env, opts.Anim, sc, animimport.Options{
 			FPS:    opts.FPS,
 			Loop:   opts.Loop,
 			Aspect: float32(opts.Width) / float32(opts.Height),
@@ -260,7 +261,7 @@ func checkSceneWithEnv(env *sourceEnv, entryPath string, opts CheckOptions) (*Ch
 	if sc != nil && sc.Built != nil {
 		inspectOpts := scene.InspectOptions{Width: opts.Width, Height: opts.Height, ShadowRes: opts.ShadowRes}
 		if clip != nil {
-			_, sds := anim.Sweep(clip, nil)
+			_, sds := animimport.Sweep(clip, nil)
 			ds = append(ds, sds...)
 			clip.Pose(0)
 			inspectOpts.Camera, inspectOpts.CameraTrack = CutsceneCamera(clip, 0)
@@ -627,19 +628,19 @@ func loadAssemblyForCheck(env *sourceEnv, inPath string, raw []byte, vars scene.
 	return mergedSc, asmDoc, ds, nil
 }
 
-func loadAnimWithEnv(env *sourceEnv, animPath string, sc *scene.Scene, opts anim.Options) (*anim.Clip, []diag.Diagnostic, error) {
+func loadAnimWithEnv(env *sourceEnv, animPath string, sc *scene.Scene, opts animimport.Options) (*animimport.Clip, []diag.Diagnostic, error) {
 	if env.isFS() {
 		clean, err := env.resolveConfined(animPath)
 		if err != nil {
 			return nil, nil, err
 		}
-		return anim.LoadFS(env.rootFS(), clean, sc, opts)
+		return animimport.LoadFS(env.rootFS(), clean, sc, opts)
 	}
 	// Record the cutscene file itself and any animation files it references; load it under the caller's spelling so diagnostics name it as given.
 	if raw, err := env.readFile(animPath); err == nil {
 		_ = raw
 	}
-	clip, ds, err := anim.Load(animPath, sc, opts)
+	clip, ds, err := animimport.Load(animPath, sc, opts)
 	if clip != nil {
 		for _, a := range clip.Anims {
 			if a != nil && a.File != "" {
@@ -650,7 +651,7 @@ func loadAnimWithEnv(env *sourceEnv, animPath string, sc *scene.Scene, opts anim
 	return clip, ds, err
 }
 
-func validateClipLength(animPath string, clip *anim.Clip, fps int, loop bool) error {
+func validateClipLength(animPath string, clip *animimport.Clip, fps int, loop bool) error {
 	length := clip.Length()
 	switch {
 	case clip.Frames < 1:
@@ -676,7 +677,7 @@ func PoseFindings(ds []diag.Diagnostic, animFailed bool) []diag.Diagnostic {
 }
 
 // CutsceneCamera returns the cutscene camera at t and its track label, or nil when the scene's own camera applies.
-func CutsceneCamera(clip *anim.Clip, t time.Duration) (*scene3d.Camera, string) {
+func CutsceneCamera(clip *animimport.Clip, t time.Duration) (*scene3d.Camera, string) {
 	if cam, ok := clip.Camera(t); ok {
 		return cam, clip.CameraTrack(t)
 	}

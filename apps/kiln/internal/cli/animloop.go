@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -24,7 +24,7 @@ type animloopResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Check  bool   `json:"check,omitempty"`
-	*anim.AnimLoopReport
+	*animimport.AnimLoopReport
 }
 
 func defineAnimLoop(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -88,7 +88,7 @@ func defineAnimLoop(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		outGLB, rep, err := anim.CloseAnimLoop(glb, anim.AnimLoopOptions{
+		outGLB, rep, err := animimport.CloseAnimLoop(glb, animimport.AnimLoopOptions{
 			Clip:     clipName,
 			BlendPct: blendPct,
 			Cycles:   cycles,

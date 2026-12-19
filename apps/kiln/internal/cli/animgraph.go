@@ -9,7 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -26,7 +27,7 @@ type animgraphResult struct {
 	Output      string   `json:"output,omitempty"`
 	MermaidFile string   `json:"mermaidFile,omitempty"`
 	Strict      bool     `json:"strict,omitempty"`
-	*anim.AnimGraphDocument
+	*animrootmotion.AnimGraphDocument
 }
 
 func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -38,8 +39,8 @@ func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&template, "template", anim.AnimGraphTemplateFull, "state machine `template`: full, locomotion or combat")
-	fs.Float64Var(&loopTol, "loop-tol", anim.DefaultAnimGraphLoopTol, "maximum allowed start-vs-end pose delta (`rad/m`) for cyclic clips")
+	fs.StringVar(&template, "template", animrootmotion.AnimGraphTemplateFull, "state machine `template`: full, locomotion or combat")
+	fs.Float64Var(&loopTol, "loop-tol", animrootmotion.DefaultAnimGraphLoopTol, "maximum allowed start-vs-end pose delta (`rad/m`) for cyclic clips")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero if validation errors exist")
 	fs.StringVar(&mermaidOut, "mermaid", "", "optional output `file` (.mmd) for a Mermaid stateDiagram-v2 visualization")
 	fs.StringVar(&out, "o", "", "optional output `file` (.json) for the exported animation state machine")
@@ -49,7 +50,7 @@ func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) == 0 {
 			return usagef("animgraph takes a directory of .glb clips or one or more .glb/.gltf clip paths")
 		}
-		normTmpl, ok := anim.ValidAnimGraphTemplate(template)
+		normTmpl, ok := animrootmotion.ValidAnimGraphTemplate(template)
 		if !ok {
 			return usagef("-template must be full, locomotion or combat, got %q", template)
 		}
@@ -105,19 +106,19 @@ func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.Inputs = paths
 
-		sources := make([]anim.AnimGraphClipSource, 0, len(paths))
+		sources := make([]animrootmotion.AnimGraphClipSource, 0, len(paths))
 		for _, p := range paths {
 			model, err := loadGLTFModel(p)
 			if err != nil {
 				return fail(err)
 			}
-			sources = append(sources, anim.AnimGraphClipSource{
+			sources = append(sources, animrootmotion.AnimGraphClipSource{
 				Path:     p,
 				Document: model,
 			})
 		}
 
-		graph, err := anim.BuildAnimGraph(sources, anim.AnimGraphOptions{
+		graph, err := animrootmotion.BuildAnimGraph(sources, animrootmotion.AnimGraphOptions{
 			Template: normTmpl,
 			LoopTol:  loopTol,
 		})
@@ -133,7 +134,7 @@ func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Output = out
 		}
 		if mermaidOut != "" {
-			mmd := anim.FormatAnimGraphMermaid(graph)
+			mmd := animrootmotion.FormatAnimGraphMermaid(graph)
 			if err := media.WriteFile(mermaidOut, []byte(mmd)); err != nil {
 				return fail(err)
 			}
@@ -163,7 +164,7 @@ func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // graphSettings is the repeatable -set flag of kiln clip graph.
-type graphSettings []anim.GraphSetting
+type graphSettings []animclipedit.GraphSetting
 
 func (s *graphSettings) String() string {
 	var parts []string
@@ -174,7 +175,7 @@ func (s *graphSettings) String() string {
 }
 
 func (s *graphSettings) Set(v string) error {
-	set, err := anim.ParseGraphSetting(v)
+	set, err := animclipedit.ParseGraphSetting(v)
 	if err != nil {
 		return err
 	}
@@ -197,7 +198,7 @@ func checkGraph(a *app, fs *flag.FlagSet, c *common, path string) error {
 	if err != nil {
 		return err
 	}
-	_, _, ds := anim.CheckGraph(path, data, "")
+	_, _, ds := animclipedit.CheckGraph(path, data, "")
 	doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: ds}, Scene: path}
 	return a.finishReport(c.json, &doc, &doc.result, nil)
 }

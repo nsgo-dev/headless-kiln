@@ -12,7 +12,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -272,7 +272,7 @@ func mbfxGodotImport(model, script string) (string, error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	raw, err := anim.EncodeGodotImport(old, anim.ImportSettings{}, script)
+	raw, err := animimport.EncodeGodotImport(old, animimport.ImportSettings{}, script)
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", p, err)
 	}

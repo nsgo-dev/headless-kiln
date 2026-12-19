@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animblendCommand = &command{
@@ -19,7 +18,7 @@ var animblendCommand = &command{
 
 type ablnResult struct {
 	result
-	*anim.AnimBlendReport
+	*animimport.AnimBlendReport
 }
 
 func ablnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +35,7 @@ func ablnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&modeStr, "mode", string(anim.AnimBlendCrossfade), "blend `mode`: crossfade or mix")
+	fs.StringVar(&modeStr, "mode", string(animimport.AnimBlendCrossfade), "blend `mode`: crossfade or mix")
 	fs.StringVar(&clipA, "clip-a", "", "first animation clip `name` (defaults to animation 0)")
 	fs.StringVar(&clipB, "clip-b", "", "second animation clip `name` (defaults to animation 1)")
 	fs.StringVar(&outName, "name", "", "output clip `name` (defaults to <clipA>_to_<clipB> for crossfade or <clipA>_mix_<clipB> for mix)")
@@ -63,7 +62,7 @@ func ablnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		mode, err := anim.ParseAnimBlendMode(modeStr)
+		mode, err := animimport.ParseAnimBlendMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -85,7 +84,7 @@ func ablnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.BlendAnimGLB(in, out, anim.AnimBlendOptions{
+		rep, err := animimport.BlendAnimGLB(in, out, animimport.AnimBlendOptions{
 			Mode:         mode,
 			ClipA:        clipA,
 			ClipB:        clipB,

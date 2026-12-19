@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
@@ -327,7 +327,7 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 
 	if len(engines) > 0 {
 		stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
-		pairs, err := anim.RagdollTouchingPairs(ragdollAnimRig(rag).Bodies)
+		pairs, err := animrootmotion.RagdollTouchingPairs(ragdollAnimRig(rag).Bodies)
 		if err != nil {
 			return err
 		}

@@ -8,7 +8,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -389,7 +389,7 @@ func (k *skinCheck) frame(n int) {
 }
 
 // skinFindings reports what the skin checks found over the clip's frames, as sweep warnings located on the track that turns the joint, or else the nearest of its ancestor joints a track turns. Crossings between two parts of one object, such as a garment and the body under it, make one finding per pair of parts.
-func skinFindings(c *anim.Clip, checks []*skinCheck) ([]animSkinCollapse, []animSkinIntersect, []diag.Diagnostic) {
+func skinFindings(c *animimport.Clip, checks []*skinCheck) ([]animSkinCollapse, []animSkinIntersect, []diag.Diagnostic) {
 	collapses, intersects := []animSkinCollapse{}, []animSkinIntersect{}
 	var ds []diag.Diagnostic
 	for _, k := range checks {

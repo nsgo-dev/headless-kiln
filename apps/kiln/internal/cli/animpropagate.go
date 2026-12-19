@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animpropagateCommand = &command{
@@ -19,7 +18,7 @@ var animpropagateCommand = &command{
 
 type apropResult struct {
 	result
-	*anim.AnimPropagateReport
+	*animclipedit.AnimPropagateReport
 }
 
 func apropDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +35,7 @@ func apropDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&clip, "clip", "", "animation clip `name` to edit (required when the GLB has more than one clip)")
-	fs.StringVar(&mode, "mode", anim.AnimPropagateModeHeld, "keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at)")
+	fs.StringVar(&mode, "mode", animclipedit.AnimPropagateModeHeld, "keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at)")
 	fs.Float64Var(&at, "time", 0, "source pose time in `seconds`; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys)")
 	fs.Float64Var(&to, "to", 0, "mode to: last key time in `seconds`, inclusive")
 	fs.StringVar(&keys, "at", "", "mode keys: comma-separated key `times` in seconds, like Blender's selected keyframes or markers")
@@ -63,7 +62,7 @@ func apropDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		opts := anim.AnimPropagateOptions{
+		opts := animclipedit.AnimPropagateOptions{
 			Clip:     clip,
 			Mode:     strings.ToLower(strings.TrimSpace(mode)),
 			Time:     at,
@@ -72,7 +71,7 @@ func apropDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			Rest:     rest,
 			Channels: channels,
 		}
-		if set["to"] != (opts.Mode == anim.AnimPropagateModeTo) {
+		if set["to"] != (opts.Mode == animclipedit.AnimPropagateModeTo) {
 			return usagef("-mode to and -to <seconds> go together")
 		}
 		for _, s := range strings.Split(keys, ",") {
@@ -85,10 +84,10 @@ func apropDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.At = append(opts.At, v)
 		}
-		if err := anim.ValidateAnimPropagateOptions(opts); err != nil {
+		if err := animclipedit.ValidateAnimPropagateOptions(opts); err != nil {
 			return usagef("-mode/-time/-to/-at: %v", err)
 		}
-		if _, err := anim.ParseAnimSmoothChannels(channels); err != nil {
+		if _, err := animclipedit.ParseAnimSmoothChannels(channels); err != nil {
 			return usagef("-channels: %v", err)
 		}
 		for _, j := range strings.Split(joints, ",") {
@@ -98,7 +97,7 @@ func apropDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := apropResult{result: result{Version: jsonVersion, Command: "animpropagate"}}
-		rep, err := anim.PropagatePoseGLB(in, out, opts)
+		rep, err := animclipedit.PropagatePoseGLB(in, out, opts)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)

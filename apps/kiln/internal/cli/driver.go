@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -21,7 +22,7 @@ var driverCommand = &command{
 
 type driverResult struct {
 	result
-	*anim.DriverReport
+	*animconstraints.DriverReport
 }
 
 func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -75,33 +76,33 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if ue != "" && !strings.EqualFold(filepath.Ext(ue), ".py") {
 			return usagef("-unreal %q must end with .py", ue)
 		}
-		var drivers []anim.Driver
+		var drivers []animrootmotion.Driver
 		if file != "" {
 			data, err := os.ReadFile(file)
 			if err != nil {
 				return usagef("-drivers: %v", err)
 			}
-			fromFile, err := anim.ParseDriverYAML(data)
+			fromFile, err := animrootmotion.ParseDriverYAML(data)
 			if err != nil {
 				return usagef("%s: %v", file, err)
 			}
 			drivers = fromFile
 		}
 		for _, r := range rules {
-			d, err := anim.ParseDriverRule(r)
+			d, err := animrootmotion.ParseDriverRule(r)
 			if err != nil {
 				return usagef("-driver: %v", err)
 			}
 			drivers = append(drivers, d)
 		}
 
-		var rbfs []anim.RBFDriver
+		var rbfs []animconstraints.RBFDriver
 		if rbf != "" {
 			data, err := os.ReadFile(rbf)
 			if err != nil {
 				return usagef("-rbf: %v", err)
 			}
-			if rbfs, err = anim.ParseRBFYAML(data); err != nil {
+			if rbfs, err = animconstraints.ParseRBFYAML(data); err != nil {
 				return usagef("%s: %v", rbf, err)
 			}
 		}
@@ -110,13 +111,13 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := driverResult{result: result{Version: jsonVersion, Command: "driver"}}
-		opts := anim.DriverOptions{Clip: clip, FPS: fps, Drivers: drivers, RBF: rbfs, Export: export, NoBake: !bake, PoseClips: ue != ""}
+		opts := animconstraints.DriverOptions{Clip: clip, FPS: fps, Drivers: drivers, RBF: rbfs, Export: export, NoBake: !bake, PoseClips: ue != ""}
 		if len(drivers) == 0 && len(rbfs) == 0 && (rbfOut != "" || ue != "") {
 			glb, err := os.ReadFile(in)
 			if err != nil {
 				return usagef("%v", err)
 			}
-			stored, err := anim.ReadRBF(glb)
+			stored, err := animconstraints.ReadRBF(glb)
 			if err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
@@ -124,14 +125,14 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(stored) == 0 {
 				return usagef("-rbf-json and -unreal need -rbf or RBF drivers stored in %s", in)
 			}
-			storedDrivers, err := anim.ReadDrivers(glb)
+			storedDrivers, err := animrootmotion.ReadDrivers(glb)
 			if err != nil {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			opts.RBF, opts.Drivers = stored, storedDrivers
 		}
-		rep, err := anim.ApplyDriversFile(in, out, opts)
+		rep, err := animconstraints.ApplyDriversFile(in, out, opts)
 		if err == nil && side != "" {
 			var data []byte
 			if data, err = json.MarshalIndent(rep.Exported, "", "  "); err == nil {
@@ -139,7 +140,7 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if err == nil && (rbfOut != "" || ue != "") {
-			var solvers anim.RBFExport
+			var solvers animconstraints.RBFExport
 			if solvers, err = rbfSolverData(in, opts.RBF, rep.RBFExported); err == nil && rbfOut != "" {
 				var data []byte
 				if data, err = json.MarshalIndent(solvers, "", "  "); err == nil {
@@ -147,7 +148,7 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if err == nil && ue != "" {
-				err = media.WriteFile(ue, anim.RBFUnrealScript(solvers))
+				err = media.WriteFile(ue, animconstraints.RBFUnrealScript(solvers))
 			}
 		}
 		if err != nil {
@@ -169,7 +170,7 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if rep.RBFExported != nil {
-				fmt.Fprintf(a.stdout, "exported %d RBF driver(s) to extras.%s\n", len(rep.RBFExported.Solvers), anim.RBFExtrasKey)
+				fmt.Fprintf(a.stdout, "exported %d RBF driver(s) to extras.%s\n", len(rep.RBFExported.Solvers), animconstraints.RBFExtrasKey)
 			}
 			for _, c := range rep.PoseClips {
 				fmt.Fprintf(a.stdout, "added poses clip %s\n", c)
@@ -180,7 +181,7 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if rep.Exported != nil {
-				fmt.Fprintf(a.stdout, "exported %d driver(s) to extras.%s\n", len(rep.Exported.Drivers), anim.DriverExtrasKey)
+				fmt.Fprintf(a.stdout, "exported %d driver(s) to extras.%s\n", len(rep.Exported.Drivers), animrootmotion.DriverExtrasKey)
 				if side != "" {
 					fmt.Fprintf(a.stdout, "wrote %s\n", side)
 				}
@@ -192,13 +193,13 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // rbfSolverData is the solver data of the RBF drivers driver ran with: what -export stored, else rbfs resolved against the input.
-func rbfSolverData(in string, rbfs []anim.RBFDriver, exported *anim.RBFExport) (anim.RBFExport, error) {
+func rbfSolverData(in string, rbfs []animconstraints.RBFDriver, exported *animconstraints.RBFExport) (animconstraints.RBFExport, error) {
 	if exported != nil {
 		return *exported, nil
 	}
 	glb, err := os.ReadFile(in)
 	if err != nil {
-		return anim.RBFExport{}, err
+		return animconstraints.RBFExport{}, err
 	}
-	return anim.DescribeRBF(glb, rbfs)
+	return animconstraints.DescribeRBF(glb, rbfs)
 }

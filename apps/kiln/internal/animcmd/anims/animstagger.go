@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -21,7 +21,7 @@ var AnimstaggerCommand = &clikit.Command{
 
 type astgResult struct {
 	clikit.Result
-	*anim.AnimStaggerReport
+	*animslice.AnimStaggerReport
 }
 
 func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -78,7 +78,7 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-wrap must be loop or shift, got %q", wrap)
 		}
 
-		if _, err := anim.ParseAnimStaggerChannels(channels); err != nil {
+		if _, err := animslice.ParseAnimStaggerChannels(channels); err != nil {
 			return clikit.Usagef("%v", err)
 		}
 
@@ -90,7 +90,7 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.StaggerAnimGLB(in, out, anim.AnimStaggerOptions{
+		rep, err := animslice.StaggerAnimGLB(in, out, animslice.AnimStaggerOptions{
 			Clip:     clip,
 			Step:     step,
 			Order:    ord,

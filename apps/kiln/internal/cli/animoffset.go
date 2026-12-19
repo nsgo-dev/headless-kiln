@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animoffsetCommand = &command{
@@ -19,7 +18,7 @@ var animoffsetCommand = &command{
 
 type aofsResult struct {
 	result
-	*anim.AnimOffsetReport
+	*animslice.AnimOffsetReport
 }
 
 func aofsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -93,7 +92,7 @@ func aofsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.OffsetAnimGLB(in, out, anim.AnimOffsetOptions{
+		rep, err := animslice.OffsetAnimGLB(in, out, animslice.AnimOffsetOptions{
 			Clip:        clip,
 			Name:        name,
 			Phase:       phase,

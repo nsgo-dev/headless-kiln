@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var AnimquatfixCommand = &clikit.Command{
 
 type aqfxResult struct {
 	clikit.Result
-	*anim.AnimQuatFixReport
+	*animslice.AnimQuatFixReport
 }
 
 func aqfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := anim.DefaultAnimQuatFixOptions()
+	defaults := animslice.DefaultAnimQuatFixOptions()
 	var (
 		out            string
 		clip           string
@@ -54,7 +54,7 @@ func aqfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
-		opts := anim.AnimQuatFixOptions{
+		opts := animslice.AnimQuatFixOptions{
 			Clip:              clip,
 			Normalize:         normalize,
 			EnforceContinuity: continuity,
@@ -69,7 +69,7 @@ func aqfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.FixAnimQuatsGLB(in, out, opts)
+		rep, err := animslice.FixAnimQuatsGLB(in, out, opts)
 		if err != nil {
 			return fail(err)
 		}

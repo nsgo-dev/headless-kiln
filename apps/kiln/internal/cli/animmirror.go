@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -22,7 +22,7 @@ type animmirrorResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.AnimMirrorReport
+	*animslice.AnimMirrorReport
 }
 
 func defineAnimMirror(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -75,7 +75,7 @@ func defineAnimMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		outGLB, rep, err := anim.MirrorGLBAnimation(glb, anim.AnimMirrorOptions{
+		outGLB, rep, err := animslice.MirrorGLBAnimation(glb, animslice.AnimMirrorOptions{
 			Clip:         clipName,
 			Name:         newName,
 			Axis:         normAxis,

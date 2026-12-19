@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -89,7 +89,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&shadow, "shadow-res", 0, "directional and spot shadow-map resolution in `texels` (0 is 512)")
 	fs.StringVar(&out, "o", "", "output `dir` (default out/<scene name>-turntable)")
 	fs.IntVar(&frameCount, "frames", 24, "number of evenly spaced 360-degree orbit frames `N` (2-360)")
-	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("playback frames per second `N` for GIF/MP4 (1-%d)", anim.MaxFPS))
+	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("playback frames per second `N` for GIF/MP4 (1-%d)", animcore.MaxFPS))
 	fs.Float64Var(&elevation, "elevation", 20, "camera elevation angle in `degrees` (-85 to 85)")
 	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120); the camera moves to keep the framing, so it changes only the perspective")
 	fs.StringVar(&fit, "fit", "sphere", "what the framing keeps in view at every angle: `sphere`, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model")
@@ -154,8 +154,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if frameCount < 2 || frameCount > 360 {
 			return usagef("-frames must be between 2 and 360, got %d", frameCount)
 		}
-		if fps < 1 || fps > anim.MaxFPS {
-			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		if fps < 1 || fps > animcore.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
 		}
 		if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < -85 || elevation > 85 {
 			return usagef("-elevation must be between -85 and 85 degrees, got %v", elevation)

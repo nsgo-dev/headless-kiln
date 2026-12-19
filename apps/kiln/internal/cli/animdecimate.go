@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animdecimateCommand = &command{
@@ -19,7 +18,7 @@ var animdecimateCommand = &command{
 
 type adecResult struct {
 	result
-	*anim.AnimDecimateReport
+	*animrootmotion.AnimDecimateReport
 }
 
 func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -112,7 +111,7 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
 			return usagef("-tol must be finite and >= 0, got %v", tol)
 		}
-		boneTols, err := anim.ParseAnimDecimateBoneTols(boneTol)
+		boneTols, err := animrootmotion.ParseAnimDecimateBoneTols(boneTol)
 		if err != nil {
 			return usagef("-bone-tol: %v", err)
 		}
@@ -125,7 +124,7 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.DecimateAnimGLB(in, out, anim.AnimDecimateOptions{
+		rep, err := animrootmotion.DecimateAnimGLB(in, out, animrootmotion.AnimDecimateOptions{
 			Clip:             clip,
 			PosTol:           posTol,
 			PosTolSet:        posSet,

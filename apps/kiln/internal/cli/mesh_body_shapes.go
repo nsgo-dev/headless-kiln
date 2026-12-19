@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -17,7 +17,7 @@ func addBodyShapes(sc *scene.Scene, path string) ([]scene.AddedShape, *scene.Bod
 	if err != nil {
 		return nil, nil, err
 	}
-	bm, err := anim.DetectRigBoneMap(gdoc)
+	bm, err := animcore.DetectRigBoneMap(gdoc)
 	if err != nil {
 		return nil, nil, usagef("-add-shapes body: %v", err)
 	}

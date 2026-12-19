@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
@@ -199,7 +199,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas")
 	fs.Var(&clips, "anim", "timeline cutscene (*.cutscene.yaml) to bake every frame of per direction: one `file`, or repeat as name=file to put several clips in one atlas, their frames and tags named <name>_<direction>")
-	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim (1-%d)", anim.MaxFPS))
+	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim (1-%d)", animcore.MaxFPS))
 	fs.Var(&loop, "loop", "mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once")
 	fs.IntVar(&dirs, "dirs", 8, "number of evenly spaced azimuth directions `N` (1, 2, 4, 8 or 16)")
 	fs.Float64Var(&elevation, "elevation", 30, "camera elevation angle in `degrees` (-85 to 89)")

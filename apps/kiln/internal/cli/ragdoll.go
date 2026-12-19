@@ -12,7 +12,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -29,11 +30,11 @@ type ragdollResult struct {
 	result
 	Input string `json:"input"`
 	// Rig is the -rig file, empty when the ragdoll was fitted to the model.
-	Rig      string                  `json:"rig,omitempty"`
-	File     string                  `json:"file,omitempty"`
-	Bytes    int                     `json:"bytes,omitempty"`
-	Impulses []anim.RagdollImpulse   `json:"impulses,omitempty"`
-	Bake     *anim.RagdollBakeReport `json:"bake,omitempty"`
+	Rig      string                            `json:"rig,omitempty"`
+	File     string                            `json:"file,omitempty"`
+	Bytes    int                               `json:"bytes,omitempty"`
+	Impulses []animrootmotion.RagdollImpulse   `json:"impulses,omitempty"`
+	Bake     *animrootmotion.RagdollBakeReport `json:"bake,omitempty"`
 }
 
 func defineRagdoll(a *app, fs *flag.FlagSet) func([]string) error {
@@ -62,9 +63,9 @@ func defineRagdoll(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&impulses, "impulse", "hit `bone:x,y,z`: an impulse in N*s at the centre of the bone's body at the first frame (repeatable)")
 	fs.StringVar(&groundStr, "ground", "", "add a static floor whose top is at this height `y` in metres")
 	fs.StringVar(&colliders, "colliders", "", "scene or model `file` whose geometry the ragdoll collides with, held still")
-	fs.Float64Var(&duration, "duration", anim.DefaultRagdollDuration, "`seconds` to simulate")
-	fs.IntVar(&fps, "fps", anim.DefaultRagdollFPS, "key `rate` of the baked clip, per second")
-	fs.IntVar(&substeps, "substeps", anim.DefaultRagdollSubsteps, "simulation substeps `N` per key")
+	fs.Float64Var(&duration, "duration", animrootmotion.DefaultRagdollDuration, "`seconds` to simulate")
+	fs.IntVar(&fps, "fps", animrootmotion.DefaultRagdollFPS, "key `rate` of the baked clip, per second")
+	fs.IntVar(&substeps, "substeps", animrootmotion.DefaultRagdollSubsteps, "simulation substeps `N` per key")
 	fs.Int64Var(&seed, "seed", 0, "nonzero `seed` of a small random spin on every body, so a balanced pose topples")
 	fs.Float64Var(&blendIn, "blend-in", 0, "crossfade from -from-clip, which keeps playing, into the simulation over this many `seconds`")
 	fs.Float64Var(&motor, "motor", 0, "powered ragdoll `strength` in [0, 1]: each joint pulls toward the -from-clip pose (the rest pose without one); 0 is limp")
@@ -82,8 +83,8 @@ func defineRagdoll(a *app, fs *flag.FlagSet) func([]string) error {
 		switch {
 		case !finite(duration) || duration <= 0 || duration > 600:
 			return usagef("-duration must be in (0, 600] seconds, got %v", duration)
-		case fps < 1 || fps > anim.MaxFPS:
-			return usagef("-fps must be in [1, %d], got %d", anim.MaxFPS, fps)
+		case fps < 1 || fps > animcore.MaxFPS:
+			return usagef("-fps must be in [1, %d], got %d", animcore.MaxFPS, fps)
 		case substeps < 1 || substeps > 1000:
 			return usagef("-substeps must be in [1, 1000], got %d", substeps)
 		case !finite(fromTime) || fromTime < 0:
@@ -101,7 +102,7 @@ func defineRagdoll(a *app, fs *flag.FlagSet) func([]string) error {
 		case strings.TrimSpace(clipName) == "":
 			return usagef("-clip-name must not be empty")
 		}
-		var hits []anim.RagdollImpulse
+		var hits []animrootmotion.RagdollImpulse
 		for _, s := range impulses {
 			bone, vec, ok := strings.Cut(s, ":")
 			if !ok || strings.TrimSpace(bone) == "" {
@@ -111,7 +112,7 @@ func defineRagdoll(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			hits = append(hits, anim.RagdollImpulse{Bone: strings.TrimSpace(bone), Impulse: v})
+			hits = append(hits, animrootmotion.RagdollImpulse{Bone: strings.TrimSpace(bone), Impulse: v})
 		}
 		ground := strings.TrimSpace(groundStr) != ""
 		var groundY float64
@@ -179,7 +180,7 @@ func defineRagdoll(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		res, rep, err := anim.BakeRagdoll(glb, anim.RagdollBakeOptions{
+		res, rep, err := animrootmotion.BakeRagdoll(glb, animrootmotion.RagdollBakeOptions{
 			Rig:       ragdollAnimRig(rag),
 			FromClip:  fromClip,
 			FromTime:  fromTime,
@@ -234,22 +235,22 @@ func parseRagdollRig(data []byte) (*collision.Ragdoll, error) {
 }
 
 // ragdollAnimRig is r as anim.BakeRagdoll takes it.
-func ragdollAnimRig(r *collision.Ragdoll) anim.RagdollRig {
-	var out anim.RagdollRig
+func ragdollAnimRig(r *collision.Ragdoll) animrootmotion.RagdollRig {
+	var out animrootmotion.RagdollRig
 	for _, b := range r.Bodies {
-		ab := anim.RagdollBody{Bone: b.Bone, Shape: string(b.Shape), Center: b.Center, Rotation: b.Rotation, Radius: b.Radius, Height: b.Height, Mass: b.Mass}
+		ab := animrootmotion.RagdollBody{Bone: b.Bone, Shape: string(b.Shape), Center: b.Center, Rotation: b.Rotation, Radius: b.Radius, Height: b.Height, Mass: b.Mass}
 		if b.HalfExtents != nil {
 			ab.HalfExtents = *b.HalfExtents
 		}
 		out.Bodies = append(out.Bodies, ab)
 	}
 	for _, j := range r.Joints {
-		out.Joints = append(out.Joints, anim.RagdollJoint{
+		out.Joints = append(out.Joints, animrootmotion.RagdollJoint{
 			Parent: j.Parent, Child: j.Child, Type: j.Type, Anchor: j.Anchor, Axis: j.Axis,
 			Swing1Deg: j.Swing1Deg, Swing2Deg: j.Swing2Deg, TwistMinDeg: j.TwistMinDeg, TwistMaxDeg: j.TwistMaxDeg,
 		})
 		if j.Bend != nil {
-			out.Joints[len(out.Joints)-1].Bend = &anim.RagdollBend{MinDeg: j.Bend.MinDeg, MaxDeg: j.Bend.MaxDeg}
+			out.Joints[len(out.Joints)-1].Bend = &animrootmotion.RagdollBend{MinDeg: j.Bend.MinDeg, MaxDeg: j.Bend.MaxDeg}
 		}
 	}
 	out.IgnorePairs = r.IgnorePairs

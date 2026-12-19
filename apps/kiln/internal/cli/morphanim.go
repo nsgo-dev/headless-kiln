@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var morphanimCommand = &command{
@@ -19,7 +18,7 @@ var morphanimCommand = &command{
 
 type manmResult struct {
 	result
-	*anim.MorphAnimReport
+	*animrootmotion.MorphAnimReport
 }
 
 func manmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -36,13 +35,13 @@ func manmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clip, "clip", anim.DefaultMorphAnimClip, "name of the generated animation `clip`")
+	fs.StringVar(&clip, "clip", animrootmotion.DefaultMorphAnimClip, "name of the generated animation `clip`")
 	fs.StringVar(&target, "target", "", "morph target `name` (from mesh.extras.targetNames) or 0-based index (default target 0)")
-	fs.StringVar(&curve, "curve", string(anim.MorphCurveBreathe), "weight curve `type`: pulse, breathe, blink, talk, ramp, or keys")
-	fs.Float64Var(&duration, "duration", anim.DefaultMorphAnimDuration, "clip duration in `seconds`")
-	fs.Float64Var(&fps, "fps", anim.DefaultMorphAnimFPS, "keyframe sampling rate in `samples/sec`")
-	fs.Float64Var(&amp, "amp", anim.DefaultMorphAnimAmplitude, "peak morph weight `amplitude` (0..1)")
-	fs.IntVar(&cycles, "cycles", anim.DefaultMorphAnimCycles, "number of curve `cycles` over the clip duration")
+	fs.StringVar(&curve, "curve", string(animrootmotion.MorphCurveBreathe), "weight curve `type`: pulse, breathe, blink, talk, ramp, or keys")
+	fs.Float64Var(&duration, "duration", animrootmotion.DefaultMorphAnimDuration, "clip duration in `seconds`")
+	fs.Float64Var(&fps, "fps", animrootmotion.DefaultMorphAnimFPS, "keyframe sampling rate in `samples/sec`")
+	fs.Float64Var(&amp, "amp", animrootmotion.DefaultMorphAnimAmplitude, "peak morph weight `amplitude` (0..1)")
+	fs.IntVar(&cycles, "cycles", animrootmotion.DefaultMorphAnimCycles, "number of curve `cycles` over the clip duration")
 	fs.StringVar(&keysSpec, "keys", "", "comma-separated `t:w` keyframes for -curve keys (e.g. 0:0,0.5:1,1.0:0)")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation with the same clip name instead of appending")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -63,7 +62,7 @@ func manmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		curveType, err := anim.ParseMorphCurveType(curve)
+		curveType, err := animrootmotion.ParseMorphCurveType(curve)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -80,9 +79,9 @@ func manmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-cycles must be >= 1, got %d", cycles)
 		}
 
-		var keys []anim.MorphKeyframe
-		if curveType == anim.MorphCurveKeys {
-			keys, err = anim.ParseMorphKeyframes(keysSpec)
+		var keys []animrootmotion.MorphKeyframe
+		if curveType == animrootmotion.MorphCurveKeys {
+			keys, err = animrootmotion.ParseMorphKeyframes(keysSpec)
 			if err != nil {
 				return usagef("-keys: %v", err)
 			}
@@ -98,7 +97,7 @@ func manmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.GenerateMorphAnimGLB(in, out, anim.MorphAnimOptions{
+		rep, err := animrootmotion.GenerateMorphAnimGLB(in, out, animrootmotion.MorphAnimOptions{
 			Clip:      clip,
 			Target:    target,
 			Curve:     curveType,

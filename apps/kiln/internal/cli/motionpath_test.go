@@ -14,15 +14,15 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // TestMotionPathCLI covers #26: flag validation, pedal example determinism & golden, loop vs non-loop closing segment, moving camera projection parity with WorldToScreen, behind-camera safety, -ss line-width parity, and JSON/manifest fields.
 func TestMotionPathCLI(t *testing.T) {
-	pedalScene := filepath.Join("..", "anim", "testdata", "sweep.scene.yaml")
-	pedalCut := filepath.Join("..", "anim", "testdata", "sweep.cutscene.yaml")
+	pedalScene := filepath.Join("..", "anim", "animconstraints", "testdata", "sweep.scene.yaml")
+	pedalCut := filepath.Join("..", "anim", "animconstraints", "testdata", "sweep.cutscene.yaml")
 
 	// Validation: without -anim, unknown object id, and with -panorama.
 	if code, _, stderr := runCapture(t, "render", pedalScene, "-motion-path", "pedal_r_foot", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage || !strings.Contains(stderr, "-anim") {
@@ -144,11 +144,11 @@ tracks:
 	if err != nil {
 		t.Fatal(err)
 	}
-	clipSlide, _, err := anim.Load(slideCut, scSlide, anim.Options{FPS: 4, Loop: true, Aspect: 120.0 / 90.0})
+	clipSlide, _, err := animimport.Load(slideCut, scSlide, animimport.Options{FPS: 4, Loop: true, Aspect: 120.0 / 90.0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	an, _ := anim.Sweep(clipSlide, []string{"mover"})
+	an, _ := animimport.Sweep(clipSlide, []string{"mover"})
 	pts := an.Tracks["mover"]
 	camSlide, _ := scSlide.Built.ActiveCamera(120.0 / 90.0)
 	pFirst := math3d.Vec3{X: pts[0][0], Y: pts[0][1], Z: pts[0][2]}
@@ -228,8 +228,8 @@ tracks:
 	}
 	// Verify frame 3's projected point for frame 2 matches WorldToScreen on frame 3's cutscene camera.
 	scCam, _, _ := scene.Load(slideScene, scene.LoadOptions{})
-	clipCam, _, _ := anim.Load(camCut, scCam, anim.Options{FPS: 6, Aspect: 80.0 / 60.0})
-	anCam, _ := anim.Sweep(clipCam, []string{"mover"})
+	clipCam, _, _ := animimport.Load(camCut, scCam, animimport.Options{FPS: 6, Aspect: 80.0 / 60.0})
+	anCam, _ := animimport.Sweep(clipCam, []string{"mover"})
 	t3 := clipCam.Time(3)
 	clipCam.Pose(t3)
 	cam3, _ := cutsceneCamera(clipCam, t3)

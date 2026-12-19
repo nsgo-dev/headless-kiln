@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
@@ -40,7 +40,7 @@ const (
 // subframeReplica is an independent copy of a command's scene, cutscene and session that one goroutine poses and renders sub-frames on.
 type subframeReplica struct {
 	sc   *scene.Scene
-	clip *anim.Clip
+	clip *animimport.Clip
 	sess *renderanime.Session
 }
 

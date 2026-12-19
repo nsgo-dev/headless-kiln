@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -196,7 +196,7 @@ func TestClipSpringsStill(t *testing.T) {
 	for k := range 31 {
 		an.Times = append(an.Times, float32(k)/30)
 	}
-	_, rep, err := anim.BakeSprings(doc, an, anim.SpringOptions{Loop: true})
+	_, rep, err := animbvh.BakeSprings(doc, an, animbvh.SpringOptions{Loop: true})
 	if err != nil || rep == nil {
 		t.Fatalf("bake: %v %+v", err, rep)
 	}
@@ -271,7 +271,7 @@ func TestClipSpringsFollowThighs(t *testing.T) {
 			an.Times = append(an.Times, float32(k)/10)
 			an.Channels[0].Values = append(an.Channels[0].Values, local.X, local.Y, local.Z, local.W)
 		}
-		out, rep, err := anim.BakeSprings(doc, an, anim.SpringOptions{Live: true})
+		out, rep, err := animbvh.BakeSprings(doc, an, animbvh.SpringOptions{Live: true})
 		if err != nil || rep == nil {
 			t.Fatalf("bake: %v", err)
 		}
@@ -329,8 +329,8 @@ func TestClipSpringsOutdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	sb := glbDocJSON(t, rig)["extensions"].(map[string]any)["VRMC_springBone"].(map[string]any)
-	if sb["extras"].(map[string]any)["kilnSprings"] != float64(anim.SpringSetupVersion) {
-		t.Fatalf("setup extras %v, want kilnSprings %d", sb["extras"], anim.SpringSetupVersion)
+	if sb["extras"].(map[string]any)["kilnSprings"] != float64(animbvh.SpringSetupVersion) {
+		t.Fatalf("setup extras %v, want kilnSprings %d", sb["extras"], animbvh.SpringSetupVersion)
 	}
 	delete(sb, "extras")
 	raw, err := json.Marshal(sb)
@@ -364,8 +364,8 @@ func TestSpringSetupExplicitColliders(t *testing.T) {
 	if head < 0 {
 		t.Fatal("no Head")
 	}
-	setup, err := anim.SpringSetup(doc, nil, anim.SpringSetupOptions{
-		HairColliders: []anim.ExplicitCollider{{Bone: "Head", A: [3]float64{0, 1.5, 0}, B: [3]float64{0, 1.5, 0}, Radius: 0.05}},
+	setup, err := animbvh.SpringSetup(doc, nil, animbvh.SpringSetupOptions{
+		HairColliders: []animbvh.ExplicitCollider{{Bone: "Head", A: [3]float64{0, 1.5, 0}, B: [3]float64{0, 1.5, 0}, Radius: 0.05}},
 		FaceLocks:     []string{"Hair2"},
 	})
 	if err != nil || setup == nil {
@@ -421,9 +421,9 @@ func TestClipSpringsCountHits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	far := []anim.ExplicitCollider{{Bone: "Head", A: [3]float64{0, 10, 0}, B: [3]float64{0, 10, 0}, Radius: 0.01}}
+	far := []animbvh.ExplicitCollider{{Bone: "Head", A: [3]float64{0, 10, 0}, B: [3]float64{0, 10, 0}, Radius: 0.01}}
 	for _, tc := range []struct {
-		colliders []anim.ExplicitCollider
+		colliders []animbvh.ExplicitCollider
 		hits      int
 	}{{nil, 31}, {far, 0}} {
 		withSetup := data
@@ -432,7 +432,7 @@ func TestClipSpringsCountHits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			setup, err := anim.SpringSetup(doc, nil, anim.SpringSetupOptions{HairColliders: tc.colliders})
+			setup, err := animbvh.SpringSetup(doc, nil, animbvh.SpringSetupOptions{HairColliders: tc.colliders})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -451,7 +451,7 @@ func TestClipSpringsCountHits(t *testing.T) {
 			an.Times = append(an.Times, float32(k)/30)
 			an.Channels[0].Values = append(an.Channels[0].Values, q.X, q.Y, q.Z, q.W)
 		}
-		_, rep, err := anim.BakeSprings(doc, an, anim.SpringOptions{Loop: true})
+		_, rep, err := animbvh.BakeSprings(doc, an, animbvh.SpringOptions{Loop: true})
 		if err != nil || rep == nil {
 			t.Fatalf("bake: %v %+v", err, rep)
 		}

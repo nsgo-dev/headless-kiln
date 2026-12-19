@@ -7,29 +7,29 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // exportSequenceReport is what -sequence wrote: the engine, the camera tracks, the cuts between them, and how many bindings and events the sequence carries.
 type exportSequenceReport struct {
-	Engine   string           `json:"engine"`
-	Cameras  []string         `json:"cameras"`
-	Cuts     []anim.CameraCut `json:"cuts"`
-	Bindings int              `json:"bindings"`
-	Events   int              `json:"events"`
+	Engine   string                 `json:"engine"`
+	Cameras  []string               `json:"cameras"`
+	Cuts     []animimport.CameraCut `json:"cuts"`
+	Bindings int                    `json:"bindings"`
+	Events   int                    `json:"events"`
 }
 
 // exportSequence samples the cutscene clip of file, exported as the clip name, into the sequence -sequence writes, with an export-attribute-dropped warning for each orthographic camera it leaves out.
-func exportSequence(clip *anim.Clip, file, name string, fps int, focusOn, format string) (anim.Sequence, []diag.Diagnostic, error) {
-	lens, err := anim.ReadLens(file)
+func exportSequence(clip *animimport.Clip, file, name string, fps int, focusOn, format string) (animimport.Sequence, []diag.Diagnostic, error) {
+	lens, err := animimport.ReadLens(file)
 	if err != nil {
-		return anim.Sequence{}, nil, usagef("-sequence: %v", err)
+		return animimport.Sequence{}, nil, usagef("-sequence: %v", err)
 	}
-	seq, dropped, err := clip.Sequence(fps, anim.CameraOptions{Clip: name, FocusTarget: focusOn, Lens: lens})
+	seq, dropped, err := clip.Sequence(fps, animimport.CameraOptions{Clip: name, FocusTarget: focusOn, Lens: lens})
 	if err != nil {
-		return anim.Sequence{}, nil, usagef("-sequence: %v", err)
+		return animimport.Sequence{}, nil, usagef("-sequence: %v", err)
 	}
 	var ds []diag.Diagnostic
 	for _, cam := range dropped {
@@ -47,7 +47,7 @@ func exportSequence(clip *anim.Clip, file, name string, fps int, focusOn, format
 }
 
 // writeExportSequence writes seq for engine beside the model out, with the signal markers of the clip of its name among written, the clips the model holds.
-func writeExportSequence(engine string, seq anim.Sequence, written []scenemodel.GLBAnimation, out string) ([]string, *exportSequenceReport, error) {
+func writeExportSequence(engine string, seq animimport.Sequence, written []scenemodel.GLBAnimation, out string) ([]string, *exportSequenceReport, error) {
 	seq.Model = filepath.Base(out)
 	for _, a := range written {
 		if a.Name == seq.Name {
@@ -56,7 +56,7 @@ func writeExportSequence(engine string, seq anim.Sequence, written []scenemodel.
 		}
 	}
 	stem := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-	files, err := anim.EncodeSequence(engine, seq, stem)
+	files, err := animimport.EncodeSequence(engine, seq, stem)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -68,7 +68,7 @@ func writeExportSequence(engine string, seq anim.Sequence, written []scenemodel.
 		}
 		paths = append(paths, p)
 	}
-	rep := &exportSequenceReport{Engine: engine, Cameras: []string{}, Cuts: append([]anim.CameraCut{}, seq.Cuts...), Bindings: len(seq.Bindings), Events: len(seq.Events)}
+	rep := &exportSequenceReport{Engine: engine, Cameras: []string{}, Cuts: append([]animimport.CameraCut{}, seq.Cuts...), Bindings: len(seq.Bindings), Events: len(seq.Events)}
 	for _, cam := range seq.Cameras {
 		rep.Cameras = append(rep.Cameras, cam.Name)
 	}

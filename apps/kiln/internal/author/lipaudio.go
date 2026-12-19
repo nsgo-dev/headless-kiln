@@ -8,8 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/sound"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 )
 
 // Lip sync from voice-over is heuristic: a transparent set of rules over energy, zero crossings and a band-pass filter bank, not a phoneme recognizer. It aims to open and close the mouth on time and rest it in silence; which mouth shape shows inside a voiced stretch is a rough guess unless -text supplies the order.
@@ -91,7 +90,7 @@ func LipAudioCues(pcm sound.PCM, o LipAudioOptions) ([]VisemeCue, LipAudioReport
 	if math.IsNaN(o.Smooth) || math.IsInf(o.Smooth, 0) || o.Smooth < 0 {
 		return nil, rep, fmt.Errorf("smooth must be finite and >= 0, got %v", o.Smooth)
 	}
-	mono := lipResample(anim.SoundMono(pcm), pcm.SampleRate)
+	mono := lipResample(animconstraints.SoundMono(pcm), pcm.SampleRate)
 	rep.AudioSeconds = float64(pcm.Frames()) / float64(pcm.SampleRate)
 	f := lipAnalyze(mono)
 	probs := lipFrameProbs(f)

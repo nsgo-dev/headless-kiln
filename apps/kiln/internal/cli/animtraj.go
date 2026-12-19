@@ -3,12 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"math"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animtrajCommand = &command{
@@ -20,7 +19,7 @@ var animtrajCommand = &command{
 
 type atrjResult struct {
 	result
-	*anim.AnimTrajReport
+	*animcore.AnimTrajReport
 }
 
 func atrjDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -35,10 +34,10 @@ func atrjDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to evaluate (default first animation)")
-	fs.Float64Var(&fps, "fps", anim.DefaultAnimTrajFPS, "sampling `rate` in frames per second (1-240)")
+	fs.Float64Var(&fps, "fps", animcore.DefaultAnimTrajFPS, "sampling `rate` in frames per second (1-240)")
 	fs.StringVar(&nodesFlag, "nodes", "", "comma-separated node `names` to track (default all animated or skin joint nodes)")
-	fs.Float64Var(&contactHeight, "contact-height", anim.DefaultAnimTrajContactHeight, "Y `threshold` in meters at or below which a tracked node is considered in ground contact")
-	fs.Float64Var(&contactSpeed, "contact-speed", anim.DefaultAnimTrajContactSpeed, "maximum linear `speed` in m/s for ground-contact detection")
+	fs.Float64Var(&contactHeight, "contact-height", animcore.DefaultAnimTrajContactHeight, "Y `threshold` in meters at or below which a tracked node is considered in ground contact")
+	fs.Float64Var(&contactSpeed, "contact-speed", animcore.DefaultAnimTrajContactSpeed, "maximum linear `speed` in m/s for ground-contact detection")
 	fs.StringVar(&format, "format", "json", "file export `format` used with -o (json or csv)")
 	fs.StringVar(&out, "o", "", "optional output `file` path for trajectory export (.json or .csv)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -51,8 +50,8 @@ func atrjDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
 			return usagef("animtraj input %q must be a .glb file", in)
 		}
-		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < anim.MinAnimTrajFPS || fps > anim.MaxAnimTrajFPS {
-			return usagef("-fps must be between %g and %g, got %v", anim.MinAnimTrajFPS, anim.MaxAnimTrajFPS, fps)
+		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < animcore.MinAnimTrajFPS || fps > animcore.MaxAnimTrajFPS {
+			return usagef("-fps must be between %g and %g, got %v", animcore.MinAnimTrajFPS, animcore.MaxAnimTrajFPS, fps)
 		}
 		if math.IsNaN(contactHeight) || math.IsInf(contactHeight, 0) || contactHeight < 0 {
 			return usagef("-contact-height must be finite and >= 0, got %v", contactHeight)
@@ -82,7 +81,7 @@ func atrjDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ExtractAnimTrajectoryGLB(in, anim.AnimTrajOptions{
+		rep, err := animcore.ExtractAnimTrajectoryGLB(in, animcore.AnimTrajOptions{
 			Clip:          clipName,
 			FPS:           fps,
 			Nodes:         nodeFilter,
@@ -97,9 +96,9 @@ func atrjDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			rep.Output = out
 			var writeErr error
 			if fmtNorm == "csv" {
-				writeErr = anim.WriteAnimTrajectoryCSV(out, rep)
+				writeErr = animcore.WriteAnimTrajectoryCSV(out, rep)
 			} else {
-				writeErr = anim.WriteAnimTrajectoryJSON(out, rep)
+				writeErr = animcore.WriteAnimTrajectoryJSON(out, rep)
 			}
 			if writeErr != nil {
 				return fail(writeErr)
@@ -114,7 +113,7 @@ func atrjDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func atrjPrintReport(a *app, rep anim.AnimTrajReport) {
+func atrjPrintReport(a *app, rep animcore.AnimTrajReport) {
 	if len(rep.Tracks) > 0 {
 		tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "NODE\tDISTANCE\tPEAK_SPEED\tMIN_Y\tMAX_Y\tSAMPLES")

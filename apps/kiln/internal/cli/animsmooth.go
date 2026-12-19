@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animsmoothCommand = &command{
@@ -19,7 +18,7 @@ var animsmoothCommand = &command{
 
 type asmtResult struct {
 	result
-	*anim.AnimSmoothReport
+	*animclipedit.AnimSmoothReport
 }
 
 func asmtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -81,7 +80,7 @@ func asmtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 || strength > 1 {
 			return usagef("-strength must be in (0, 1], got %v", strength)
 		}
-		if _, err := anim.ParseAnimSmoothChannels(channels); err != nil {
+		if _, err := animclipedit.ParseAnimSmoothChannels(channels); err != nil {
 			return usagef("%v", err)
 		}
 
@@ -93,7 +92,7 @@ func asmtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.SmoothAnimGLB(in, out, anim.AnimSmoothOptions{
+		rep, err := animclipedit.SmoothAnimGLB(in, out, animclipedit.AnimSmoothOptions{
 			Clip:       clip,
 			Method:     m,
 			Window:     window,

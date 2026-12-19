@@ -8,12 +8,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 )
 
 // keepEventsClips reads the clips of the .glb at path with their events.
-func keepEventsClips(t *testing.T, path string) []anim.EngineClip {
+func keepEventsClips(t *testing.T, path string) []animimport.EngineClip {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -23,7 +22,7 @@ func keepEventsClips(t *testing.T, path string) []anim.EngineClip {
 	if err != nil {
 		t.Fatalf("load %s: %v", path, err)
 	}
-	clips, err := anim.EngineClipsFromGLTF(model)
+	clips, err := animimport.EngineClipsFromGLTF(model)
 	if err != nil {
 		t.Fatalf("clips of %s: %v", path, err)
 	}
@@ -38,9 +37,9 @@ func TestModelRewritesKeepClipEvents(t *testing.T) {
 	clipRun(t, plainDir, "idle", "-duration", "1")
 	plain := filepath.Join(plainDir, "rig.glb")
 
-	idle := func(t *testing.T, clips []anim.EngineClip) anim.EngineClip {
+	idle := func(t *testing.T, clips []animimport.EngineClip) animimport.EngineClip {
 		t.Helper()
-		i := slices.IndexFunc(clips, func(c anim.EngineClip) bool { return c.Name == "idle" })
+		i := slices.IndexFunc(clips, func(c animimport.EngineClip) bool { return c.Name == "idle" })
 		if i < 0 {
 			t.Fatalf("no idle clip among %d clips", len(clips))
 		}

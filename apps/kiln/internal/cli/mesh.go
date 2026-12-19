@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -1494,11 +1494,11 @@ func hairSpringSetup(data []byte, hp *scene.HairPartsReport) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := anim.SpringSetupOptions{FaceLocks: hp.FaceLocks}
+	o := animbvh.SpringSetupOptions{FaceLocks: hp.FaceLocks}
 	for _, c := range hp.Colliders {
-		o.HairColliders = append(o.HairColliders, anim.ExplicitCollider{Bone: c.Bone, A: c.A, B: c.B, Radius: c.Radius})
+		o.HairColliders = append(o.HairColliders, animbvh.ExplicitCollider{Bone: c.Bone, A: c.A, B: c.B, Radius: c.Radius})
 	}
-	sb, err := anim.SpringSetup(gd, nil, o)
+	sb, err := animbvh.SpringSetup(gd, nil, o)
 	if err != nil || sb == nil {
 		return data, err
 	}

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +20,7 @@ var AnimclampCommand = &clikit.Command{
 
 type aclpResult struct {
 	clikit.Result
-	*anim.AnimClampReport
+	*animslice.AnimClampReport
 }
 
 func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -72,7 +72,7 @@ func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			set[f.Name] = true
 		})
 
-		opts := anim.AnimClampOptions{
+		opts := animslice.AnimClampOptions{
 			Clip:         clip,
 			Mask:         mask,
 			MinX:         minX,
@@ -181,7 +181,7 @@ func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.ClampAnimGLB(in, out, opts)
+		rep, err := animslice.ClampAnimGLB(in, out, opts)
 		if err != nil {
 			return fail(err)
 		}

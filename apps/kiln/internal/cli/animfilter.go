@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animfilterCommand = &command{
@@ -18,7 +17,7 @@ var animfilterCommand = &command{
 
 type afltResult struct {
 	result
-	*anim.AnimFilterReport
+	*animslice.AnimFilterReport
 }
 
 func afltDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -62,7 +61,7 @@ func afltDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		paths, err := anim.ParseAnimFilterPaths(pathsStr)
+		paths, err := animslice.ParseAnimFilterPaths(pathsStr)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -83,7 +82,7 @@ func afltDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.FilterAnimGLB(in, out, anim.AnimFilterOptions{
+		rep, err := animslice.FilterAnimGLB(in, out, animslice.AnimFilterOptions{
 			Clip:               clip,
 			Name:               name,
 			Include:            includeList,

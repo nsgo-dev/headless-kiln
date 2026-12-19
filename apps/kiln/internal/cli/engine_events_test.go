@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 // engxRig is the skinned template's rig with an idle carrying three events.
@@ -27,8 +26,8 @@ func engxRig(t *testing.T) string {
 func TestClipEventsExportCLI(t *testing.T) {
 	dir := engxRig(t)
 	rig := filepath.Join(dir, "rig.glb")
-	for _, engine := range anim.Engines {
-		out := filepath.Join(dir, "idle."+engine+anim.EngineEventsExt(engine))
+	for _, engine := range animimport.Engines {
+		out := filepath.Join(dir, "idle."+engine+animimport.EngineEventsExt(engine))
 		code, stdout, stderr := runCapture(t, "clip", "events", rig, "-clip", "idle", "-export", engine, "-o", out, "-json")
 		var r clipResult
 		decodeOne(t, stdout, &r)
@@ -46,18 +45,18 @@ func TestClipEventsExportCLI(t *testing.T) {
 			}
 		}
 		switch engine {
-		case anim.EngineUnity:
+		case animimport.EngineUnity:
 			if !strings.Contains(text, "      - time: 0.25\n        functionName: footstep_l\n") || !strings.Contains(text, "        functionName: hit\n        data: heavy\n") {
 				t.Errorf("unity events are not at their normalised times with the payload as data:\n%s", text)
 			}
-		case anim.EngineUnreal:
+		case animimport.EngineUnreal:
 			if len(r.Sidecars) != 1 || filepath.Ext(r.Sidecars[0]) != ".py" {
 				t.Fatalf("unreal sidecars %v, want the editor script", r.Sidecars)
 			}
 			if _, err := os.Stat(r.Sidecars[0]); err != nil {
 				t.Fatal(err)
 			}
-		case anim.EngineGodot:
+		case animimport.EngineGodot:
 			if !strings.Contains(text, `"times": PackedFloat32Array(0.25, 0.5, 0.75)`) {
 				t.Errorf("godot method track is not keyed at the events' seconds:\n%s", text)
 			}
@@ -137,7 +136,7 @@ func TestExportEventsSidecar(t *testing.T) {
 				t.Errorf("the exported .glb drops the idle's events")
 			}
 		}
-		for _, engine := range anim.Engines {
+		for _, engine := range animimport.Engines {
 			code, stdout, stderr := runCapture(t, "export", sc, "-o", with, "-events-sidecar", engine, "-json")
 			var r exportResult
 			decodeOne(t, stdout, &r)

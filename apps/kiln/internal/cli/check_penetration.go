@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -21,14 +21,14 @@ type penetrationCheck struct {
 }
 
 func (p *penetrationCheck) define(fs *flag.FlagSet) {
-	fs.BoolVar(&p.on, "anim-penetration", false, fmt.Sprintf("on a rigged .glb, sample every clip at %d fps and warn where a forearm, hand or shin comes within -margin of capsules fitted around the rest skin of the hips, spine, chest, neck, head and thighs", anim.PenetrationFPS))
-	fs.Float64Var(&p.margin, "margin", anim.DefaultPenetrationMargin, "with -anim-penetration, the clearance in `metres` a limb keeps from the body")
+	fs.BoolVar(&p.on, "anim-penetration", false, fmt.Sprintf("on a rigged .glb, sample every clip at %d fps and warn where a forearm, hand or shin comes within -margin of capsules fitted around the rest skin of the hips, spine, chest, neck, head and thighs", animconstraints.PenetrationFPS))
+	fs.Float64Var(&p.margin, "margin", animconstraints.DefaultPenetrationMargin, "with -anim-penetration, the clearance in `metres` a limb keeps from the body")
 }
 
 // penetrationRun is what -anim-penetration found in one file.
 type penetrationRun struct {
 	ds  []diag.Diagnostic
-	rep *anim.PenetrationReport
+	rep *animconstraints.PenetrationReport
 }
 
 // run sweeps the clips of the rig at path, nil without -anim-penetration.
@@ -53,7 +53,7 @@ func (p *penetrationCheck) run(fs *flag.FlagSet, path string) (*penetrationRun, 
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", path, err)
 	}
-	rep, err := anim.ClipPenetration(doc, anim.PenetrationOptions{Margin: p.margin, FPS: anim.PenetrationFPS})
+	rep, err := animconstraints.ClipPenetration(doc, animconstraints.PenetrationOptions{Margin: p.margin, FPS: animconstraints.PenetrationFPS})
 	if err != nil {
 		return nil, err
 	}

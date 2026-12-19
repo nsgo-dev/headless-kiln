@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -161,7 +161,7 @@ func (p *characterRun) rigStep() (characterStep, error) {
 		inputs = append(inputs, front, back)
 	}
 	// The springs' version stands for the rig's chains and weights: a work dir rigged before they changed is rigged again.
-	settings := append(slices.Clone(args), fmt.Sprintf("springs=%d", anim.SpringSetupVersion))
+	settings := append(slices.Clone(args), fmt.Sprintf("springs=%d", animbvh.SpringSetupVersion))
 	st, err := p.local(stepRig, inputsOf(settings, inputs...), "", []string{out, p.rigReport()}, func() error {
 		data, err := p.subOut(args...)
 		if err != nil {

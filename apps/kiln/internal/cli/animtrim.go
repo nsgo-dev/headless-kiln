@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animtrimCommand = &command{
@@ -19,7 +18,7 @@ var animtrimCommand = &command{
 
 type atrmResult struct {
 	result
-	*anim.AnimTrimReport
+	*animimport.AnimTrimReport
 }
 
 func atrmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -105,7 +104,7 @@ func atrmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.TrimAnimGLB(in, out, anim.AnimTrimOptions{
+		rep, err := animimport.TrimAnimGLB(in, out, animimport.AnimTrimOptions{
 			Clip:         clip,
 			Auto:         auto,
 			AutoExplicit: autoExplicit,

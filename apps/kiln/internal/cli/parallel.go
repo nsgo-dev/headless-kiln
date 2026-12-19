@@ -7,7 +7,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -54,7 +54,7 @@ func framesWorkers(n int, sc *scene.Scene, c *common, o *outputFlags, jobs int) 
 // frameWorker is one copy of the scene kiln frames renders frames on: the scene, the cutscene posing it, its session, and the pool its -motion-blur sub-frames may use (nil keeps them serial).
 type frameWorker struct {
 	sc        *scene.Scene
-	clip      *anim.Clip
+	clip      *animimport.Clip
 	sess      *renderanime.Session
 	pool      *subframePool
 	warnedFOV bool

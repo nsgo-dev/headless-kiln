@@ -10,7 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -53,21 +54,21 @@ var poseOpFlags = map[string][]string{
 
 type poseResult struct {
 	result
-	Op         string                     `json:"op"`
-	Input      string                     `json:"input"`
-	Output     string                     `json:"output,omitempty"`
-	Bones      int                        `json:"bones,omitempty"`
-	Bake       *anim.PoseBakeReport       `json:"bake,omitempty"`
-	Pose       *scene.PoseAsset           `json:"pose,omitempty"`
-	Apply      *scene.PoseApplyReport     `json:"apply,omitempty"`
-	Rename     *scene.BoneRenameReport    `json:"rename,omitempty"`
-	Skeleton   *scene.SkeletonReport      `json:"skeleton,omitempty"`
-	AddBone    *scene.AddBoneReport       `json:"addBone,omitempty"`
-	DeleteBone *scene.DeleteBoneReport    `json:"deleteBone,omitempty"`
-	Reparent   *scene.ReparentBoneReport  `json:"reparent,omitempty"`
-	Symmetrize *scene.SymmetrizeRigReport `json:"symmetrize,omitempty"`
-	AlignRoll  *scene.AlignBoneRollReport `json:"alignRoll,omitempty"`
-	Rescale    *scene.RescaleRigReport    `json:"rescale,omitempty"`
+	Op         string                         `json:"op"`
+	Input      string                         `json:"input"`
+	Output     string                         `json:"output,omitempty"`
+	Bones      int                            `json:"bones,omitempty"`
+	Bake       *animrootmotion.PoseBakeReport `json:"bake,omitempty"`
+	Pose       *scene.PoseAsset               `json:"pose,omitempty"`
+	Apply      *scene.PoseApplyReport         `json:"apply,omitempty"`
+	Rename     *scene.BoneRenameReport        `json:"rename,omitempty"`
+	Skeleton   *scene.SkeletonReport          `json:"skeleton,omitempty"`
+	AddBone    *scene.AddBoneReport           `json:"addBone,omitempty"`
+	DeleteBone *scene.DeleteBoneReport        `json:"deleteBone,omitempty"`
+	Reparent   *scene.ReparentBoneReport      `json:"reparent,omitempty"`
+	Symmetrize *scene.SymmetrizeRigReport     `json:"symmetrize,omitempty"`
+	AlignRoll  *scene.AlignBoneRollReport     `json:"alignRoll,omitempty"`
+	Rescale    *scene.RescaleRigReport        `json:"rescale,omitempty"`
 }
 
 // renameMapFlag parses repeatable or comma-separated old=new bone rename pairs.
@@ -126,7 +127,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&tSec, "t", 0, "save: sample time in `seconds` within -clip; excludes -frame")
 	fs.Float64Var(&timeSec, "time", 0, "bake: sample time in `seconds` clamped to [0, clipDuration]")
 	fs.IntVar(&frame, "frame", 0, "bake: 0-based `frame` at frame/fps (overrides -time when >= 0); save: 1-based `frame` at (frame-1)/fps (excludes -t)")
-	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("bake/save: frame rate `N` used with -frame (1-%d)", anim.MaxFPS))
+	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("bake/save: frame rate `N` used with -frame (1-%d)", animcore.MaxFPS))
 	fs.Float64Var(&ratio, "ratio", -1, "bake: normalized clip progress in [0, 1] (overrides -time when set)")
 	fs.BoolVar(&ground, "ground", false, "bake: snap baked static mesh minY to y=0")
 	fs.BoolVar(&centerXZ, "center-xz", false, "bake: center baked static mesh horizontally around X=0, Z=0")
@@ -215,8 +216,8 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 			if ratioSet && (math.IsNaN(ratio) || math.IsInf(ratio, 0) || ratio > 1) {
 				return usagef("-ratio must be in [0, 1] (or < 0 to disable), got %v", ratio)
 			}
-			if fps < 1 || fps > anim.MaxFPS {
-				return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+			if fps < 1 || fps > animcore.MaxFPS {
+				return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
 			}
 			if out == "" {
 				out = stem + ".static.glb"
@@ -232,7 +233,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 			if ratioSet && ratio >= 0 {
 				bakeRatio = ratio
 			}
-			outGLB, rep, err := anim.BakePoseGLB(raw, anim.PoseBakeOptions{
+			outGLB, rep, err := animrootmotion.BakePoseGLB(raw, animrootmotion.PoseBakeOptions{
 				Clip:           clipName,
 				Time:           timeSec,
 				Frame:          bakeFrame,
@@ -284,8 +285,8 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 					return usagef("-frame needs -clip or -anim")
 				}
 			}
-			if fps < 1 || fps > anim.MaxFPS {
-				return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+			if fps < 1 || fps > animcore.MaxFPS {
+				return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
 			}
 			if out == "" {
 				out = stem + ".pose.yaml"

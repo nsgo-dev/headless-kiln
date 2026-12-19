@@ -9,7 +9,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -66,17 +68,17 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 		fstop      float64
 	)
 	fs.StringVar(&out, "o", "", "output timeline cutscene `file` (*.cutscene.yaml, required)")
-	fs.StringVar(&preset, "preset", anim.CamPresetOrbit, "camera rig preset `name`: "+strings.Join(anim.AllCamPresets, ", "))
+	fs.StringVar(&preset, "preset", animbvh.CamPresetOrbit, "camera rig preset `name`: "+strings.Join(animbvh.AllCamPresets, ", "))
 	fs.StringVar(&cameraID, "camera", "", "camera track `id` (defaults to the scene's active camera or main_camera)")
-	fs.Float64Var(&duration, "duration", anim.DefaultCamDuration, "cutscene duration in `seconds`")
-	fs.IntVar(&fps, "fps", anim.DefaultCamFPS, fmt.Sprintf("keyframe sampling rate in `frames` per second (1-%d)", anim.MaxFPS))
-	fs.StringVar(&ease, "ease", anim.DefaultCamEase, "Blender easing `curve` (e.g. linear, sine-in-out, quad-in-out, cubic-out, expo-in-out, back-out)")
+	fs.Float64Var(&duration, "duration", animbvh.DefaultCamDuration, "cutscene duration in `seconds`")
+	fs.IntVar(&fps, "fps", animbvh.DefaultCamFPS, fmt.Sprintf("keyframe sampling rate in `frames` per second (1-%d)", animcore.MaxFPS))
+	fs.StringVar(&ease, "ease", animbvh.DefaultCamEase, "Blender easing `curve` (e.g. linear, sine-in-out, quad-in-out, cubic-out, expo-in-out, back-out)")
 	fs.StringVar(&targetStr, "target", "", "explicit 3D look-at point `x,y,z` (defaults to scene/model world bounds center)")
 	fs.Float64Var(&radius, "radius", 0, "camera distance `r` from target (0 auto-frames from scene/model bounds)")
-	fs.Float64Var(&angleDeg, "angle-deg", anim.DefaultCamAngleDeg, "orbit sweep angle in `degrees` (orbit preset)")
+	fs.Float64Var(&angleDeg, "angle-deg", animbvh.DefaultCamAngleDeg, "orbit sweep angle in `degrees` (orbit preset)")
 	fs.Float64Var(&startAngle, "start-angle", 0, "starting azimuth angle in `degrees` around +Y (0=+Z, 90=+X)")
-	fs.Float64Var(&elevation, "elevation", anim.DefaultCamElevation, "camera elevation angle in `degrees` (-85 to 85)")
-	fs.Float64Var(&fov, "fov", anim.DefaultCamFOV, "vertical field of view in `degrees` (1 to 179)")
+	fs.Float64Var(&elevation, "elevation", animbvh.DefaultCamElevation, "camera elevation angle in `degrees` (-85 to 85)")
+	fs.Float64Var(&fov, "fov", animbvh.DefaultCamFOV, "vertical field of view in `degrees` (1 to 179)")
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D Catmull-Rom control points `x,y,z;...` (flythrough preset)")
 	fs.Float64Var(&shake, "shake", 0, "Perlin camera shake amplitude in world `units` (0 disables shake except handheld default)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic `seed` for handheld breathing and camera shake Perlin noise")
@@ -117,7 +119,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-fstop must be positive, got %v", fstop)
 		}
 
-		opts := anim.CameraTrackOptions{
+		opts := animbvh.CameraTrackOptions{
 			Preset:        preset,
 			Camera:        cameraID,
 			Duration:      duration,
@@ -137,7 +139,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if strings.TrimSpace(targetStr) != "" {
-			v, err := anim.ParseVec3(targetStr)
+			v, err := animbvh.ParseVec3(targetStr)
 			if err != nil {
 				return usagef("-target: %v", err)
 			}
@@ -146,7 +148,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if strings.TrimSpace(pointsStr) != "" {
-			pts, err := anim.ParsePoints(pointsStr)
+			pts, err := animbvh.ParsePoints(pointsStr)
 			if err != nil {
 				return usagef("-points: %v", err)
 			}
@@ -204,7 +206,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		built, err := anim.BuildCameraTrack(opts)
+		built, err := animbvh.BuildCameraTrack(opts)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -213,11 +215,11 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if focusOn != "" || fstop > 0 {
-			lens, err := anim.EncodeLens(built.Report.Camera, anim.Lens{FocusTarget: focusOn, FStop: fstop})
+			lens, err := animimport.EncodeLens(built.Report.Camera, animimport.Lens{FocusTarget: focusOn, FStop: fstop})
 			if err != nil {
 				return err
 			}
-			doc.Lens = anim.LensPath(out)
+			doc.Lens = animimport.LensPath(out)
 			if err := writeBytesAtomic(doc.Lens, lens); err != nil {
 				return err
 			}
@@ -225,7 +227,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Validate the generated cutscene against the loaded 3D scene when one was supplied.
 		if isSceneArg && sc != nil && sc.Built != nil {
-			_, loadDiags, err := anim.Load(out, sc, anim.Options{FPS: built.Report.FPS, Loop: built.Report.Loop})
+			_, loadDiags, err := animimport.Load(out, sc, animimport.Options{FPS: built.Report.FPS, Loop: built.Report.Loop})
 			if err != nil {
 				return fmt.Errorf("validate generated cutscene: %w", err)
 			}

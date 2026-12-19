@@ -7,8 +7,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 )
 
 // TestBVHCLI writes the chain's clip as BVH that kiln's own parser reads back, with the report naming what was written.
@@ -30,7 +29,7 @@ func TestBVHCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := anim.ParseBVH(data)
+	b, err := animbvh.ParseBVH(data)
 	if err != nil {
 		t.Fatalf("ParseBVH: %v\n%s", err, data)
 	}

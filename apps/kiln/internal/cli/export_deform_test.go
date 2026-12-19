@@ -12,8 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 )
 
 // writeControlRigGLB writes a skinned bar whose weighted bones lower > upper hang under the animated, unweighted control bone ctrl, beside the animated IK target ik_upper, with the unweighted socket tip under upper, and one clip, swing.
@@ -278,7 +277,7 @@ func TestExportDeformOnlyNoOpAndUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, rep, err := anim.DeformOnlyGLB(data, anim.DeformOnlyOptions{}); err != nil || len(rep.Removed) != 0 {
+	if _, rep, err := animconstraints.DeformOnlyGLB(data, animconstraints.DeformOnlyOptions{}); err != nil || len(rep.Removed) != 0 {
 		t.Fatalf("the skinned scene has unweighted joints %v (err %v), so it cannot show the no-op", rep.Removed, err)
 	}
 	game := filepath.Join(dir, "game.glb")

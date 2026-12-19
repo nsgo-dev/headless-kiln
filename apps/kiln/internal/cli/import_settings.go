@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/importsettings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
@@ -39,7 +40,7 @@ type importSettingsReport struct {
 
 type importClipReport struct {
 	Name string `json:"name"`
-	anim.ClipImport
+	animcore.ClipImport
 }
 
 // parseImportEngines splits list into engines, each once, in the order given.
@@ -47,15 +48,15 @@ func parseImportEngines(flagName, list string) ([]string, error) {
 	var out []string
 	for _, e := range splitClipList(list) {
 		e = strings.ToLower(e)
-		if !slices.Contains(anim.ImportEngines, e) {
-			return nil, usagef("-%s %q: want %s", flagName, e, strings.Join(anim.ImportEngines, ", "))
+		if !slices.Contains(animimport.ImportEngines, e) {
+			return nil, usagef("-%s %q: want %s", flagName, e, strings.Join(animimport.ImportEngines, ", "))
 		}
 		if !slices.Contains(out, e) {
 			out = append(out, e)
 		}
 	}
 	if len(out) == 0 {
-		return nil, usagef("-%s needs at least one of %s", flagName, strings.Join(anim.ImportEngines, ", "))
+		return nil, usagef("-%s needs at least one of %s", flagName, strings.Join(animimport.ImportEngines, ", "))
 	}
 	return out, nil
 }
@@ -83,7 +84,7 @@ func godotResPath(p string) string {
 
 // writeImportSettings analyses glb, the model as it is or as the .glb of a model exported as .fbx, and writes its import settings for each engine beside model, the file an engine imports, returning the files written and the report.
 func writeImportSettings(engines []string, glb []byte, model string, fps float64) ([]string, *importSettingsReport, error) {
-	s, err := anim.AnalyzeImportSettings(glb, filepath.Base(model))
+	s, err := animimport.AnalyzeImportSettings(glb, filepath.Base(model))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -92,10 +93,10 @@ func writeImportSettings(engines []string, glb []byte, model string, fps float64
 		if err != nil {
 			return nil, nil, err
 		}
-		fps = anim.GLTFFrameRate(doc)
+		fps = animimport.GLTFFrameRate(doc)
 	}
 	stem := strings.TrimSuffix(model, filepath.Ext(model)) + ".import"
-	o := anim.ImportSettingsOptions{EngineEventsOptions: anim.EngineEventsOptions{Model: filepath.Base(model), FPS: fps}}
+	o := animimport.ImportSettingsOptions{EngineEventsOptions: animimport.EngineEventsOptions{Model: filepath.Base(model), FPS: fps}}
 	var files []string
 	write := func(p string, data []byte) error {
 		if err := media.WriteFile(p, data); err != nil {
@@ -106,27 +107,27 @@ func writeImportSettings(engines []string, glb []byte, model string, fps float64
 	}
 	for _, engine := range engines {
 		switch engine {
-		case anim.EngineUnity, anim.EngineUnreal:
-			raw, err := anim.EncodeImportSettings(engine, s, o)
+		case animimport.EngineUnity, animimport.EngineUnreal:
+			raw, err := animimport.EncodeImportSettings(engine, s, o)
 			if err != nil {
 				return nil, nil, err
 			}
 			ext := ".yaml"
-			if engine == anim.EngineUnreal {
+			if engine == animimport.EngineUnreal {
 				ext = ".json"
 			}
 			p := stem + "." + engine + ext
 			if err := write(p, raw); err != nil {
 				return nil, nil, err
 			}
-			if engine == anim.EngineUnreal {
-				if err := write(strings.TrimSuffix(p, ext)+".py", anim.UnrealImportScript()); err != nil {
+			if engine == animimport.EngineUnreal {
+				if err := write(strings.TrimSuffix(p, ext)+".py", animimport.UnrealImportScript()); err != nil {
 					return nil, nil, err
 				}
 			}
-		case anim.EngineGodot:
+		case animimport.EngineGodot:
 			go2 := o
-			script := anim.GodotRootMotionScript(s)
+			script := animimport.GodotRootMotionScript(s)
 			if script != nil {
 				gd := stem + ".gd"
 				if err := write(gd, script); err != nil {
@@ -139,18 +140,18 @@ func writeImportSettings(engines []string, glb []byte, model string, fps float64
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return nil, nil, err
 			}
-			raw, err := anim.EncodeGodotImport(old, s, go2.GodotScript)
+			raw, err := animimport.EncodeGodotImport(old, s, go2.GodotScript)
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s: %w", p, err)
 			}
 			if err := write(p, raw); err != nil {
 				return nil, nil, err
 			}
-		case anim.EngineNSGo:
+		case animimport.EngineNSGo:
 			if !strings.EqualFold(filepath.Ext(model), ".glb") {
 				return nil, nil, usagef("nsgo import settings need a .glb model, which NSGo Game imports, not %s", filepath.Ext(model))
 			}
-			p, err := importsidecar.Update(model, func(f *importsettings.File) { anim.ApplyNSGoImportSettings(f, s) })
+			p, err := importsidecar.Update(model, func(f *importsettings.File) { animimport.ApplyNSGoImportSettings(f, s) })
 			if err != nil {
 				return nil, nil, err
 			}
