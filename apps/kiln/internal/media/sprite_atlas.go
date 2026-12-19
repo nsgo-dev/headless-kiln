@@ -873,6 +873,7 @@ func roundUV(v float64) float64 {
 
 // --- Multi-Engine Metadata Exporters ---
 
+// jsonSpriteAtlasManifest is kiln's own atlas JSON: Scale is the variant's scale, and Rotation is "cw" when some sprites are stored turned 90 degrees clockwise.
 type jsonSpriteAtlasManifest struct {
 	Image        string             `json:"image"`
 	Width        int                `json:"width"`
@@ -883,10 +884,9 @@ type jsonSpriteAtlasManifest struct {
 	Pow2         bool               `json:"pow2"`
 	Pad          int                `json:"pad"`
 	Extrude      int                `json:"extrude"`
-	// Scale is the variant's scale; Rotation is "cw" when some sprites are stored turned 90 degrees clockwise.
-	Scale    float64            `json:"scale,omitempty"`
-	Rotation string             `json:"rotation,omitempty"`
-	Sprites  []SpriteAtlasEntry `json:"sprites"`
+	Scale        float64            `json:"scale,omitempty"`
+	Rotation     string             `json:"rotation,omitempty"`
+	Sprites      []SpriteAtlasEntry `json:"sprites"`
 }
 
 type phaserFrame struct {
