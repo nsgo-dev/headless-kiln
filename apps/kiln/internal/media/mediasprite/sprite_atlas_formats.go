@@ -177,6 +177,19 @@ func encodeCocos2dPlist(res *SpriteAtlasResult, imageFile string) []byte {
 		} else {
 			b.WriteString(in + "<false/>\n")
 		}
+		if len(e.Vertices) > 0 {
+			// Format 3's polygon strings, which cocos2d-x reads as whole numbers: vertices in pixels of the untrimmed source (y down), verticesUV in pixels of the sheet.
+			ints := func(n int, at func(i int) int) string {
+				parts := make([]string, n)
+				for i := range parts {
+					parts[i] = strconv.Itoa(at(i))
+				}
+				return strings.Join(parts, " ")
+			}
+			str(&b, in, "triangles", ints(3*len(e.Triangles), func(i int) int { return e.Triangles[i/3][i%3] }))
+			str(&b, in, "vertices", ints(2*len(e.Vertices), func(i int) int { return e.Vertices[i/2][i%2] }))
+			str(&b, in, "verticesUV", ints(2*len(e.VerticesUV), func(i int) int { return e.VerticesUV[i/2][i%2] }))
+		}
 		b.WriteString("        </dict>\n")
 	}
 	b.WriteString("    </dict>\n    <key>metadata</key>\n    <dict>\n")

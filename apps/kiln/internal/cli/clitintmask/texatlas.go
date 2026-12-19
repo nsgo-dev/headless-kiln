@@ -24,7 +24,7 @@ import (
 var TexatlasCommand = &cliassemble2.Command{
 	Name:    "texatlas",
 	Args:    "<dir-or-png...>",
-	Summary: "Pack 2D sprites, icons and VFX frames into a MaxRects texture atlas with multi-engine metadata",
+	Summary: "Pack 2D sprites, icons and VFX frames into a MaxRects or polygon texture atlas with multi-engine metadata",
 	Define:  defineTexAtlas,
 }
 
@@ -48,6 +48,10 @@ type TexatlasResult struct {
 	// Rotated and Aliases count the first scale's sprites stored turned and stored once for another name.
 	Rotated int `json:"rotated,omitempty"`
 	Aliases int `json:"aliases,omitempty"`
+	// Packing, PolygonArea and RectArea say, with -polygon, which packer the first scale kept and the sheet area in pixels each reached over its pages.
+	Packing     string `json:"packing,omitempty"`
+	PolygonArea int    `json:"polygonArea,omitempty"`
+	RectArea    int    `json:"rectArea,omitempty"`
 	// Pages lists every page of every scale when -multipack or -scales is given; the fields above describe the first.
 	Pages []texatlasPage `json:"pages,omitempty"`
 }
@@ -61,6 +65,7 @@ type texatlasPage struct {
 	Height     int                            `json:"height"`
 	Count      int                            `json:"count"`
 	Efficiency float64                        `json:"efficiency"`
+	Packing    string                         `json:"packing,omitempty"`
 	Sprites    []mediasprite.SpriteAtlasEntry `json:"sprites"`
 }
 
@@ -78,6 +83,10 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		multipack bool
 		alias     bool
 		scales    string
+		polygon   bool
+		polyVerts int
+		threshold float64
+		dilateArg string
 		asJSON    bool
 	)
 
@@ -94,6 +103,10 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.BoolVar(&multipack, "multipack", false, "start a new page <name>-<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file")
 	fs.BoolVar(&alias, "alias", false, "store pixel-identical sprites once, every name pointing at the shared rectangle")
 	fs.StringVar(&scales, "scales", "", "comma-separated `scales`, such as 1,0.5: pack each scale of the sprites as its own <name>@<scale>x variant")
+	fs.BoolVar(&polygon, "polygon", false, "pack sprites by their outline polygons, which may interlock where their rectangles would overlap, and write each sprite's mesh; keeps the rectangle packing when that is no larger (json, phaser, unity or cocos2d)")
+	fs.IntVar(&polyVerts, "polygon-verts", mediasprite.DefaultSpritePolygonVerts, fmt.Sprintf("-polygon: most outline `vertices` per sprite (%d-%d); a larger budget keeps more of a concave outline", mediasprite.MinSpritePolygonVerts, mediasprite.MaxSpritePolygonVerts))
+	fs.Float64Var(&threshold, "threshold", mediasprite.DefaultCardfitThreshold, "-polygon: alpha `fraction` (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it")
+	fs.StringVar(&dilateArg, "dilate", "1px", fmt.Sprintf("-polygon: grow the opaque area by this many `pixels` (0-%d, rounded up to whole pixels) before fitting the outline, as kiln cardfit does", mediasprite.MaxCardfitDilate))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -132,6 +145,22 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			if opts.Rotate, err = mediasprite.SpriteAtlasFormatRotation(fmtName); err != nil {
 				return clicore.Usagef("-rotate: %v", err)
 			}
+		}
+		if polygon {
+			if !mediasprite.SpriteAtlasFormatMeshes(fmtName) {
+				return clicore.Usagef("-polygon: atlas format %q has no sprite meshes; use json, phaser, unity or cocos2d", fmtName)
+			}
+			if polyVerts < mediasprite.MinSpritePolygonVerts || polyVerts > mediasprite.MaxSpritePolygonVerts {
+				return clicore.Usagef("-polygon-verts must be from %d to %d, got %d", mediasprite.MinSpritePolygonVerts, mediasprite.MaxSpritePolygonVerts, polyVerts)
+			}
+			if math.IsNaN(threshold) || threshold < 0 || threshold >= 1 {
+				return clicore.Usagef("-threshold must be at least 0 and below 1, got %g", threshold)
+			}
+			d, derr := mediasprite.ParseCardfitDilate(dilateArg)
+			if derr != nil {
+				return clicore.Usagef("-dilate: %v", derr)
+			}
+			opts.Polygon, opts.PolygonVerts, opts.PolygonThreshold, opts.PolygonDilate = true, polyVerts, threshold, int(math.Ceil(d))
 		}
 		// A scale of 0 is the single unscaled atlas without an @<scale>x suffix.
 		variants := []float64{0}
@@ -255,6 +284,7 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 					Height:     p.Height,
 					Count:      len(p.Entries),
 					Efficiency: p.Efficiency,
+					Packing:    p.Packing,
 					Sprites:    p.Entries,
 				})
 			}
@@ -282,6 +312,9 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Pad:          res.Pad,
 			Extrude:      res.Extrude,
 			Sprites:      res.Entries,
+			Packing:      res.Packing,
+			PolygonArea:  res.PolygonArea,
+			RectArea:     res.RectArea,
 		}
 		for _, p := range packed[0].pages {
 			doc.Aliases += p.Aliases
@@ -295,6 +328,14 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			doc.Pages = pages
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+			switch {
+			case doc.Packing == mediasprite.SpritePackingPolygon:
+				fmt.Fprintf(w, "polygon packing: %d px of sheet against %d px for rectangles\n", doc.PolygonArea, doc.RectArea)
+			case doc.Packing == mediasprite.SpritePackingRect && doc.PolygonArea == 0:
+				fmt.Fprintf(w, "note: the sprite outlines did not fit -max-size; kept the rectangle packing (%d px), with meshes\n", doc.RectArea)
+			case doc.Packing == mediasprite.SpritePackingRect:
+				fmt.Fprintf(w, "note: polygon packing (%d px of sheet) was no smaller than rectangles (%d px); kept the rectangle packing, with meshes\n", doc.PolygonArea, doc.RectArea)
+			}
 			if doc.Pages == nil {
 				fmt.Fprintf(w, "packed %d sprites into %dx%d atlas (%.1f%% efficiency, format=%s) -> %s, %s\n",
 					len(res.Entries), res.Width, res.Height, res.Efficiency, fmtName, doc.Image, doc.MetaFile)
