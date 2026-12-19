@@ -266,8 +266,8 @@ func (a *art) render(s float64, l look, face func(px float64) font.Face) *image.
 
 	for j := range h {
 		for i := range w {
-			x := (float64(i)+0.5-ox)/s
-			y := (float64(j)+0.5-m)/s
+			x := (float64(i) + 0.5 - ox) / s
+			y := (float64(j) + 0.5 - m) / s
 			var p premul
 			if l.style == Style3D {
 				d := a.cap(x, y-depth-shadowDrop)
