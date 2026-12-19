@@ -24,72 +24,11 @@ const float KILN_DEPTH_NEAR = {{f .DepthNear}};
 const float KILN_DEPTH_FAR = {{f .DepthFar}};
 const float KILN_ALPHA_CUTOFF = {{f .AlphaCutoff}};
 
-float kiln_sign_not_zero(float v) { return v < 0.0 ? -1.0 : 1.0; }
+{{template "godot_codec" .}}
 
-vec2 kiln_oct_encode(vec3 d) {
-{{- if .Hemi}}
-	d.y = max(d.y, 0.0);
-{{- end}}
-	float l1 = abs(d.x) + abs(d.y) + abs(d.z);
-	if (l1 < 1e-8) { return vec2(0.5); }
-	vec3 p = d / l1;
-{{- if .Hemi}}
-	return vec2(p.x + p.z, p.x - p.z) * 0.5 + 0.5;
-{{- else}}
-	if (p.y < 0.0) {
-		float nx = (1.0 - abs(p.z)) * kiln_sign_not_zero(p.x);
-		float nz = (1.0 - abs(p.x)) * kiln_sign_not_zero(p.z);
-		p.x = nx;
-		p.z = nz;
-	}
-	return vec2(p.x, p.z) * 0.5 + 0.5;
-{{- end}}
-}
+{{template "godot_basis" .}}
 
-vec3 kiln_oct_decode(vec2 uv) {
-	float ox = uv.x * 2.0 - 1.0;
-	float oz = uv.y * 2.0 - 1.0;
-{{- if .Hemi}}
-	float x = (ox + oz) * 0.5;
-	float z = (ox - oz) * 0.5;
-	float y = max(1.0 - abs(x) - abs(z), 0.0);
-{{- else}}
-	float y = 1.0 - abs(ox) - abs(oz);
-	float x = ox;
-	float z = oz;
-	if (y < 0.0) {
-		x = (1.0 - abs(oz)) * kiln_sign_not_zero(ox);
-		z = (1.0 - abs(ox)) * kiln_sign_not_zero(oz);
-	}
-{{- end}}
-	return normalize(vec3(x, y, z));
-}
-
-vec3 kiln_frame_dir(vec2 cell) { return kiln_oct_decode(cell / (KILN_GRID - 1.0)); }
-
-vec3 kiln_frame_right(vec3 dir) {
-	vec3 hint = abs(dir.y) > 0.995 ? (dir.y > 0.0 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 0.0, 1.0)) : vec3(0.0, 1.0, 0.0);
-	return normalize(cross(-dir, hint));
-}
-
-vec3 kiln_frame_up(vec3 dir, vec3 right) { return cross(right, -dir); }
-
-// kiln_blend picks the three frames around view and their barycentric weights.
-void kiln_blend(vec3 view, out vec2 c0, out vec2 c1, out vec2 c2, out vec3 w) {
-	float n = KILN_GRID - 1.0;
-	vec2 g = clamp(kiln_oct_encode(view) * n, 0.0, n);
-	vec2 b = min(floor(g), n - 1.0);
-	vec2 f = g - b;
-	c1 = b + vec2(1.0, 0.0);
-	c2 = b + vec2(0.0, 1.0);
-	if (f.x + f.y < 1.0) {
-		c0 = b;
-		w = vec3(1.0 - f.x - f.y, f.x, f.y);
-	} else {
-		c0 = b + vec2(1.0, 1.0);
-		w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x);
-	}
-}
+{{template "godot_blend" .}}
 
 // kiln_frame_uv intersects the ray p + t*ray with the plane height above the center along dir and returns the hit in the frame's image, v down.
 vec2 kiln_frame_uv(vec3 dir, vec3 right, vec3 up, vec3 p, vec3 ray, float height) {
@@ -100,9 +39,7 @@ vec2 kiln_frame_uv(vec3 dir, vec3 right, vec3 up, vec3 p, vec3 ray, float height
 
 vec2 kiln_atlas_uv(vec2 cell, vec2 fuv) { return (cell + fuv) / KILN_GRID; }
 
-float kiln_height(float d) {
-	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
-}
+{{template "godot_height" .}}
 
 // kiln_sample_frame returns the frame's premultiplied color scaled by w, and in normal its normal scaled the same way.
 vec4 kiln_sample_frame(vec2 cell, float w, vec3 p, vec3 ray, out vec3 normal) {
@@ -145,16 +82,7 @@ vec4 kiln_shade(vec3 p, vec3 ray, vec3 view, out vec3 normal) {
 	return vec4(acc.rgb / max(acc.a, 1e-4), acc.a);
 }
 
-// kiln_corner returns the Kiln-space position of a camera-facing quad corner covering the bounding sphere seen from cam, relative to the center; uv in [0, 1]^2 picks the corner.
-vec3 kiln_corner(vec2 uv, vec3 cam) {
-	float dist = length(cam);
-	vec3 view = cam / max(dist, 1e-5);
-	vec3 right = kiln_frame_right(view);
-	vec3 up = kiln_frame_up(view, right);
-	float k = KILN_RADIUS / max(dist, 1e-5);
-	float s = KILN_RADIUS * inversesqrt(max(1.0 - k * k, 0.0025));
-	return (right * (uv.x * 2.0 - 1.0) + up * (1.0 - uv.y * 2.0)) * s;
-}
+{{template "godot_corner" .}}
 // kiln:core end
 
 void vertex() {
@@ -174,3 +102,95 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * (MODEL_MATRIX * vec4(n, 0.0))).xyz);
 }
 {{end}}
+
+{{define "godot_codec" -}}
+float kiln_sign_not_zero(float v) { return v < 0.0 ? -1.0 : 1.0; }
+
+vec2 kiln_oct_encode(vec3 d) {
+{{- if .Hemi}}
+	d.y = max(d.y, 0.0);
+{{- end}}
+	float l1 = abs(d.x) + abs(d.y) + abs(d.z);
+	if (l1 < 1e-8) { return vec2(0.5); }
+	vec3 p = d / l1;
+{{- if .Hemi}}
+	return vec2(p.x + p.z, p.x - p.z) * 0.5 + 0.5;
+{{- else}}
+	if (p.y < 0.0) {
+		float nx = (1.0 - abs(p.z)) * kiln_sign_not_zero(p.x);
+		float nz = (1.0 - abs(p.x)) * kiln_sign_not_zero(p.z);
+		p.x = nx;
+		p.z = nz;
+	}
+	return vec2(p.x, p.z) * 0.5 + 0.5;
+{{- end}}
+}
+
+vec3 kiln_oct_decode(vec2 uv) {
+	float ox = uv.x * 2.0 - 1.0;
+	float oz = uv.y * 2.0 - 1.0;
+{{- if .Hemi}}
+	float x = (ox + oz) * 0.5;
+	float z = (ox - oz) * 0.5;
+	float y = max(1.0 - abs(x) - abs(z), 0.0);
+{{- else}}
+	float y = 1.0 - abs(ox) - abs(oz);
+	float x = ox;
+	float z = oz;
+	if (y < 0.0) {
+		x = (1.0 - abs(oz)) * kiln_sign_not_zero(ox);
+		z = (1.0 - abs(ox)) * kiln_sign_not_zero(oz);
+	}
+{{- end}}
+	return normalize(vec3(x, y, z));
+}
+
+vec3 kiln_frame_dir(vec2 cell) { return kiln_oct_decode(cell / (KILN_GRID - 1.0)); }
+{{- end}}
+
+{{define "godot_basis" -}}
+vec3 kiln_frame_right(vec3 dir) {
+	vec3 hint = abs(dir.y) > 0.995 ? (dir.y > 0.0 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 0.0, 1.0)) : vec3(0.0, 1.0, 0.0);
+	return normalize(cross(-dir, hint));
+}
+
+vec3 kiln_frame_up(vec3 dir, vec3 right) { return cross(right, -dir); }
+{{- end}}
+
+{{define "godot_blend" -}}
+// kiln_blend picks the three frames around view and their barycentric weights.
+void kiln_blend(vec3 view, out vec2 c0, out vec2 c1, out vec2 c2, out vec3 w) {
+	float n = KILN_GRID - 1.0;
+	vec2 g = clamp(kiln_oct_encode(view) * n, 0.0, n);
+	vec2 b = min(floor(g), n - 1.0);
+	vec2 f = g - b;
+	c1 = b + vec2(1.0, 0.0);
+	c2 = b + vec2(0.0, 1.0);
+	if (f.x + f.y < 1.0) {
+		c0 = b;
+		w = vec3(1.0 - f.x - f.y, f.x, f.y);
+	} else {
+		c0 = b + vec2(1.0, 1.0);
+		w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x);
+	}
+}
+{{- end}}
+
+{{define "godot_height" -}}
+float kiln_height(float d) {
+	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+}
+{{- end}}
+
+{{define "godot_corner" -}}
+// kiln_corner returns the Kiln-space position of a camera-facing quad corner covering the bounding sphere seen from cam, relative to the center; uv in [0, 1]^2 picks the corner.
+vec3 kiln_corner(vec2 uv, vec3 cam) {
+	float dist = length(cam);
+	vec3 view = cam / max(dist, 1e-5);
+	vec3 right = kiln_frame_right(view);
+	vec3 up = kiln_frame_up(view, right);
+	float k = KILN_RADIUS / max(dist, 1e-5);
+	float s = KILN_RADIUS * inversesqrt(max(1.0 - k * k, 0.0025));
+	return (right * (uv.x * 2.0 - 1.0) + up * (1.0 - uv.y * 2.0)) * s;
+}
+{{- end}}

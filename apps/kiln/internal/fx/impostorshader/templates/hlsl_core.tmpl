@@ -16,11 +16,85 @@
 // The frame mapping of Kiln's octahedral impostor bake (internal/impostorshader/spec.go), in the bake's right-handed Y-up space relative to the bounding sphere's center.
 struct {{.Struct}}
 {
-	// Engine object space to Kiln's axes and back; the swizzle is its own inverse.
-	float3 FromEngine(float3 v) { return {{.FromEngine}}; }
-	float3 ToEngine(float3 v) { return {{.FromEngine}}; }
+{{template "hlsl_engine" .}}
 
-	float SignNotZero(float v) { return v < 0.0 ? -1.0 : 1.0; }
+{{template "hlsl_codec" .}}
+
+{{template "hlsl_basis" .}}
+
+{{template "hlsl_blend" .}}
+
+	// FrameUV intersects the ray p + t*ray with the plane height above the center along dir and returns the hit in the frame's image, v down.
+	float2 FrameUV(float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
+	{
+		float facing = min(dot(ray, dir), -0.1);
+		float3 x = p + ray * ((height - dot(p, dir)) / facing);
+		return float2(dot(x, right), -dot(x, up)) / (2.0 * KILN_RADIUS) + 0.5;
+	}
+
+	float2 AtlasUV(float2 cell, float2 fuv)
+	{
+		float2 uv = (cell + fuv) / KILN_GRID;
+{{- if .FlipV}}
+		uv.y = 1.0 - uv.y;
+{{- end}}
+		return uv;
+	}
+
+{{template "hlsl_height" .}}
+
+	// SampleFrame returns the frame's premultiplied color scaled by w, and in normal its normal scaled the same way.
+	float4 SampleFrame({{template "hlsl_tex_params" .}}, float2 cell, float w, float3 p, float3 ray, out float3 normal)
+	{
+		normal = float3(0.0, 0.0, 0.0);
+		float3 dir = FrameDir(cell);
+		float3 right = FrameRight(dir);
+		float3 up = FrameUp(dir, right);
+		float2 fuv = FrameUV(dir, right, up, p, ray, 0.0);
+{{- if .HasDepth}}
+		float d = depthTex.SampleLevel(depthS, AtlasUV(cell, saturate(fuv)), 0.0).r;
+		fuv = FrameUV(dir, right, up, p, ray, Height(d));
+{{- end}}
+		if (any(fuv < 0.0) || any(fuv > 1.0)) { return float4(0.0, 0.0, 0.0, 0.0); }
+		float2 uv = AtlasUV(cell, fuv);
+		float4 c = albedoTex.SampleLevel(albedoS, uv, 0.0);
+		float a = c.a * w;
+{{- if .HasNormal}}
+		float3 n = normalTex.SampleLevel(normalS, uv, 0.0).rgb * 2.0 - 1.0;
+{{- if .Tangent}}
+		n = n.x * right + n.y * up + n.z * dir;
+{{- end}}
+		normal = n * a;
+{{- end}}
+		return float4(c.rgb * a, a);
+	}
+
+	// Shade blends the three frames around view for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes.
+	float4 Shade({{template "hlsl_tex_params" .}}, float3 p, float3 ray, float3 view, out float3 normal)
+	{
+		float2 c0, c1, c2;
+		float3 w;
+		Blend(view, c0, c1, c2, w);
+		float3 n0, n1, n2;
+		float4 acc = SampleFrame({{template "hlsl_tex_args" .}}, c0, w.x, p, ray, n0)
+			+ SampleFrame({{template "hlsl_tex_args" .}}, c1, w.y, p, ray, n1)
+			+ SampleFrame({{template "hlsl_tex_args" .}}, c2, w.z, p, ray, n2);
+		float3 accN = n0 + n1 + n2;
+		normal = dot(accN, accN) > 1e-12 ? normalize(accN) : view;
+		return float4(acc.rgb / max(acc.a, 1e-4), acc.a);
+	}
+
+{{template "hlsl_corner" .}}
+
+{{template "hlsl_kiln_space" .}}
+};
+{{- end}}
+
+{{define "hlsl_engine"}}	// Engine object space to Kiln's axes and back; the swizzle is its own inverse.
+	float3 FromEngine(float3 v) { return {{.FromEngine}}; }
+	float3 ToEngine(float3 v) { return {{.FromEngine}}; }{{end}}
+
+{{define "hlsl_codec"}}	float SignNotZero(float v) { return v < 0.0 ? -1.0 : 1.0; }
 
 	float2 OctEncode(float3 d)
 	{
@@ -65,17 +139,17 @@ struct {{.Struct}}
 		return normalize(float3(x, y, z));
 	}
 
-	float3 FrameDir(float2 cell) { return OctDecode(cell / (KILN_GRID - 1.0)); }
+	float3 FrameDir(float2 cell) { return OctDecode(cell / (KILN_GRID - 1.0)); }{{end}}
 
-	float3 FrameRight(float3 dir)
+{{define "hlsl_basis"}}	float3 FrameRight(float3 dir)
 	{
 		float3 hint = abs(dir.y) > 0.995 ? (dir.y > 0.0 ? float3(0.0, 0.0, -1.0) : float3(0.0, 0.0, 1.0)) : float3(0.0, 1.0, 0.0);
 		return normalize(cross(-dir, hint));
 	}
 
-	float3 FrameUp(float3 dir, float3 right) { return cross(right, -dir); }
+	float3 FrameUp(float3 dir, float3 right) { return cross(right, -dir); }{{end}}
 
-	// Blend picks the three frames around view and their barycentric weights.
+{{define "hlsl_blend"}}	// Blend picks the three frames around view and their barycentric weights.
 	void Blend(float3 view, out float2 c0, out float2 c1, out float2 c2, out float3 w)
 	{
 		float n = KILN_GRID - 1.0;
@@ -94,72 +168,14 @@ struct {{.Struct}}
 			c0 = b + float2(1.0, 1.0);
 			w = float3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x);
 		}
-	}
+	}{{end}}
 
-	// FrameUV intersects the ray p + t*ray with the plane height above the center along dir and returns the hit in the frame's image, v down.
-	float2 FrameUV(float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
-	{
-		float facing = min(dot(ray, dir), -0.1);
-		float3 x = p + ray * ((height - dot(p, dir)) / facing);
-		return float2(dot(x, right), -dot(x, up)) / (2.0 * KILN_RADIUS) + 0.5;
-	}
-
-	float2 AtlasUV(float2 cell, float2 fuv)
-	{
-		float2 uv = (cell + fuv) / KILN_GRID;
-{{- if .FlipV}}
-		uv.y = 1.0 - uv.y;
-{{- end}}
-		return uv;
-	}
-
-	float Height(float d)
+{{define "hlsl_height"}}	float Height(float d)
 	{
 		return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
-	}
+	}{{end}}
 
-	// SampleFrame returns the frame's premultiplied color scaled by w, and in normal its normal scaled the same way.
-	float4 SampleFrame({{template "hlsl_tex_params" .}}, float2 cell, float w, float3 p, float3 ray, out float3 normal)
-	{
-		normal = float3(0.0, 0.0, 0.0);
-		float3 dir = FrameDir(cell);
-		float3 right = FrameRight(dir);
-		float3 up = FrameUp(dir, right);
-		float2 fuv = FrameUV(dir, right, up, p, ray, 0.0);
-{{- if .HasDepth}}
-		float d = depthTex.SampleLevel(depthS, AtlasUV(cell, saturate(fuv)), 0.0).r;
-		fuv = FrameUV(dir, right, up, p, ray, Height(d));
-{{- end}}
-		if (any(fuv < 0.0) || any(fuv > 1.0)) { return float4(0.0, 0.0, 0.0, 0.0); }
-		float2 uv = AtlasUV(cell, fuv);
-		float4 c = albedoTex.SampleLevel(albedoS, uv, 0.0);
-		float a = c.a * w;
-{{- if .HasNormal}}
-		float3 n = normalTex.SampleLevel(normalS, uv, 0.0).rgb * 2.0 - 1.0;
-{{- if .Tangent}}
-		n = n.x * right + n.y * up + n.z * dir;
-{{- end}}
-		normal = n * a;
-{{- end}}
-		return float4(c.rgb * a, a);
-	}
-
-	// Shade blends the three frames around view for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes.
-	float4 Shade({{template "hlsl_tex_params" .}}, float3 p, float3 ray, float3 view, out float3 normal)
-	{
-		float2 c0, c1, c2;
-		float3 w;
-		Blend(view, c0, c1, c2, w);
-		float3 n0, n1, n2;
-		float4 acc = SampleFrame({{template "hlsl_tex_args" .}}, c0, w.x, p, ray, n0)
-			+ SampleFrame({{template "hlsl_tex_args" .}}, c1, w.y, p, ray, n1)
-			+ SampleFrame({{template "hlsl_tex_args" .}}, c2, w.z, p, ray, n2);
-		float3 accN = n0 + n1 + n2;
-		normal = dot(accN, accN) > 1e-12 ? normalize(accN) : view;
-		return float4(acc.rgb / max(acc.a, 1e-4), acc.a);
-	}
-
-	// Corner returns the Kiln-space position of a camera-facing quad corner covering the bounding sphere seen from cam, relative to the center; uv in [0, 1]^2 picks the corner.
+{{define "hlsl_corner"}}	// Corner returns the Kiln-space position of a camera-facing quad corner covering the bounding sphere seen from cam, relative to the center; uv in [0, 1]^2 picks the corner.
 	float3 Corner(float2 uv, float3 cam)
 	{
 		float dist = length(cam);
@@ -169,9 +185,7 @@ struct {{.Struct}}
 		float k = KILN_RADIUS / max(dist, 1e-5);
 		float s = KILN_RADIUS * rsqrt(max(1.0 - k * k, 0.0025));
 		return (right * (uv.x * 2.0 - 1.0) + up * (1.0 - uv.y * 2.0)) * s;
-	}
+	}{{end}}
 
-	float3 ToKiln(float3 positionEngine) { return FromEngine(positionEngine / KILN_ENGINE_SCALE) - KILN_CENTER; }
-	float3 FromKiln(float3 positionKiln) { return ToEngine(positionKiln + KILN_CENTER) * KILN_ENGINE_SCALE; }
-};
-{{- end}}
+{{define "hlsl_kiln_space"}}	float3 ToKiln(float3 positionEngine) { return FromEngine(positionEngine / KILN_ENGINE_SCALE) - KILN_CENTER; }
+	float3 FromKiln(float3 positionKiln) { return ToEngine(positionKiln + KILN_CENTER) * KILN_ENGINE_SCALE; }{{end}}
