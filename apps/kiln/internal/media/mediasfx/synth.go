@@ -13,8 +13,8 @@ const SynthRate = 44100
 // Supersample is how many oscillator and filter steps make one output sample.
 const Supersample = 8
 
-// outputGain scales the mean of the supersamples, times Volume, to the output; sfxr's WAV export scales it by 0.4 times its volume.
-const outputGain = 0.5
+// outputGain scales the mean of the supersamples, times Volume, to the output, as sfxr's WAV export does.
+const outputGain = 0.4
 
 // noiseStream is the PCG stream of the noise oscillator.
 const noiseStream = 0x6e6f697365 // "noise"

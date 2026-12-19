@@ -64,7 +64,7 @@ type Params struct {
 	HighPass      float64 `json:"highPass"`
 	HighPassSweep float64 `json:"highPassSweep"`
 
-	// Volume scales the output, which is clipped to ±1: at 0.5 a square wave peaks at 0.25 (-12 dBFS) before punch and filters, 1.25 times sfxr's WAV export.
+	// Volume scales the output, which is clipped to ±1, as in sfxr's WAV export: at 0.5 a square wave peaks at 0.2 (-14 dBFS) before punch and filters.
 	Volume float64 `json:"volume"`
 
 	NoiseSeed uint64 `json:"noiseSeed"`
