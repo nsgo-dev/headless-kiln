@@ -197,6 +197,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 		if out != "" && !ortho {
+			// NSGo Game's inline TilemapDoc has no orientation fields yet (https://github.com/nsgo-dev/nsgo-game/issues/4113), so non-orthogonal maps go to a .tmx the scene loads through tilemap.source.
 			return clicore.Usagef("-o writes an NSGo Game scene, whose inline tile grid is orthogonal; write the %s map with -tmx, which NSGo Game's tilemap loader reads", grid.Orientation)
 		}
 		ownTileset := godotOut != "" && (!ortho || occluders)
