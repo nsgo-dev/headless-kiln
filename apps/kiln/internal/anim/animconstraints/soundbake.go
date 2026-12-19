@@ -234,12 +234,12 @@ func sndResolveNodes(doc *gltf.Document, spec string) ([]int, error) {
 	if len(out) == 0 {
 		return nil, fmt.Errorf("no node matches %q", spec)
 	}
-	slices.SortStableFunc(out, func(a, b int) int { return naturalCompare(doc.Nodes[a].Name, doc.Nodes[b].Name) })
+	slices.SortStableFunc(out, func(a, b int) int { return NaturalCompare(doc.Nodes[a].Name, doc.Nodes[b].Name) })
 	return out, nil
 }
 
-// naturalCompare orders names with their digit runs compared as numbers, so Bar2 sorts before Bar10.
-func naturalCompare(a, b string) int {
+// NaturalCompare orders names with their digit runs compared as numbers, so Bar2 sorts before Bar10.
+func NaturalCompare(a, b string) int {
 	for a != "" && b != "" {
 		da, db := digitPrefix(a), digitPrefix(b)
 		if da > 0 && db > 0 {
