@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// UnityJSON returns the sidecar UnityScript applies: per part, its sprite rectangle on the page (pixels from the page's bottom left) and pivot at the root bone's head, the bones in that sprite's space (the root at pixels from the rectangle's bottom left, the others in their parent's space, y up, degrees counter-clockwise), and its mesh: vertices in pixels from the rectangle's bottom left, triangle indices, the hull's edges and, per vertex, four bone indices and weights.
+// UnityJSON returns the sidecar UnityScript applies: per part, its sprite rectangle on the page (pixels from the page's bottom left) and pivot at the root bone's head, the bones in that sprite's space (the root at pixels from the rectangle's bottom left, the others in their parent's space, y up, degrees counter-clockwise), and its mesh: vertices in pixels from the rectangle's bottom left, triangle indices, each region's outline as edges and, per vertex, four bone indices and weights.
 func (r *Rig) UnityJSON(p Page, image string) ([]byte, error) {
 	type bone struct {
 		Name     string     `json:"name"`
@@ -58,8 +58,11 @@ func (r *Rig) UnityJSON(p Page, image string) ([]byte, error) {
 			// Reversed so the triangles run clockwise with y up, Unity's front-face winding.
 			s.Indices = append(s.Indices, t[0], t[2], t[1])
 		}
-		for i := range m.Hull {
-			s.Edges = append(s.Edges, i, (i+1)%m.Hull)
+		// One sprite holds every region: Unity's sprite mesh takes any number of outline loops as edges, as its own geometry tools trace a sprite of several islands.
+		for _, rg := range m.Regions {
+			for i := range rg.Hull {
+				s.Edges = append(s.Edges, rg.First+i, rg.First+(i+1)%rg.Hull)
+			}
 		}
 		d.Sprites = append(d.Sprites, s)
 	}

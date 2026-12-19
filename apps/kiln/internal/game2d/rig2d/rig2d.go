@@ -89,7 +89,7 @@ type Influence struct {
 	Weight float64 `json:"weight"`
 }
 
-// Mesh is one part's triangle mesh: the outline of its largest island first (Hull vertices, in order around it), then every other vertex; triangles index Vertices; Weights holds each vertex's influences, heaviest first, summing to 1. Rect is the part's texture on the canvas and Image its pixels.
+// Mesh is one part's triangle mesh, its islands one Region after another, largest first: each region's outline (in order around it), then its other vertices. Hull is the first region's outline length; triangles index Vertices; Weights holds each vertex's influences, heaviest first, summing to 1. Rect is the part's texture on the canvas and Image its pixels.
 type Mesh struct {
 	Name      string        `json:"name"`
 	Bone      int           `json:"bone"`
@@ -98,24 +98,38 @@ type Mesh struct {
 	Vertices  []Vec         `json:"vertices"`
 	Triangles [][3]int      `json:"triangles"`
 	Weights   [][]Influence `json:"weights"`
+	Regions   []Region      `json:"regions"`
 	// Loops are the traced outlines, islands' outer loops and their holes, which bound the triangles.
 	Loops [][]Vec      `json:"-"`
 	Image *image.NRGBA `json:"-"`
 }
 
-// Rig is a built rig: the canvas size, the bones and a mesh per part with pixels, back to front.
+// Region is one island of a part's mesh: Vertices[First:End], the first Hull of them its outline in order, and Triangles[TriFirst:TriEnd], which index only the region's own vertices, so engines that take one outline per mesh can export each region on its own. Area is its outline's area less its holes', in square pixels.
+type Region struct {
+	First    int     `json:"first"`
+	Hull     int     `json:"hull"`
+	End      int     `json:"end"`
+	TriFirst int     `json:"triFirst"`
+	TriEnd   int     `json:"triEnd"`
+	Area     float64 `json:"area"`
+	// Loops are the region's outline and then its holes.
+	Loops [][]Vec `json:"-"`
+}
+
+// Rig is a built rig: the canvas size, the bones and a mesh per part with pixels, back to front. Warnings name the islands left out of the meshes for being under Options.MinArea.
 type Rig struct {
-	Width   int      `json:"width"`
-	Height  int      `json:"height"`
-	Bones   []Bone   `json:"bones"`
-	Meshes  []Mesh   `json:"meshes"`
-	Skipped []string `json:"skipped,omitempty"`
+	Width    int      `json:"width"`
+	Height   int      `json:"height"`
+	Bones    []Bone   `json:"bones"`
+	Meshes   []Mesh   `json:"meshes"`
+	Skipped  []string `json:"skipped,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Origin is where the skeleton's origin sits on the canvas: the root bone's head.
 func (r *Rig) Origin() Vec { return r.Bones[0].Head }
 
-// Build meshes every part, weights it to the skeleton's bones and returns the rig. Parts with no pixels above the threshold are skipped and listed in Rig.Skipped.
+// Build meshes every part, weights it to the skeleton's bones and returns the rig. Every island of a part's alpha of at least Options.MinArea becomes a region of its mesh, and smaller ones are left out with a warning. Parts with no pixels above the threshold are skipped and listed in Rig.Skipped.
 func Build(parts []Part, sk *Skeleton, opts Options) (*Rig, error) {
 	if err := opts.Validate(); err != nil {
 		return nil, err
@@ -148,9 +162,12 @@ func Build(parts []Part, sk *Skeleton, opts Options) (*Rig, error) {
 		}
 	}
 	for _, p := range parts {
-		m, ok, err := buildMesh(p, opts)
+		m, specks, ok, err := buildMesh(p, opts)
 		if err != nil {
 			return nil, fmt.Errorf("part %q: %w", p.Name, err)
+		}
+		for _, sp := range specks {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("part %q: left out an island of %v square pixels around (%v, %v), under the minimum area of %v", p.Name, round4(sp.Area), round4(sp.Center[0]), round4(sp.Center[1]), opts.MinArea))
 		}
 		if !ok {
 			r.Skipped = append(r.Skipped, p.Name)
@@ -189,18 +206,18 @@ func dominantBone(m *Mesh, n int) int {
 	return best
 }
 
-// buildMesh traces the part's alpha into outlines and triangulates them with interior vertices; ok is false for a part with nothing above the threshold.
-func buildMesh(p Part, opts Options) (Mesh, bool, error) {
+// buildMesh traces the part's alpha into outlines and triangulates them with interior vertices, one region per island, and returns the islands too small to mesh; ok is false for a part with nothing above the threshold.
+func buildMesh(p Part, opts Options) (Mesh, []spritephysics.Speck, bool, error) {
 	b := p.Image.Bounds()
 	po := spritephysics.DefaultOptions()
 	po.Threshold, po.MinArea, po.Tolerance = opts.Threshold, opts.MinArea, opts.Tolerance
 	sheet, err := spritephysics.Trace(p.Image, p.Name, spritephysics.WholeImage(p.Name, b.Dx(), b.Dy(), nil), po)
 	if err != nil {
-		return Mesh{}, false, err
+		return Mesh{}, nil, false, err
 	}
-	polys := sheet.Frames[0].Polygons
+	polys, specks := sheet.Frames[0].Polygons, sheet.Frames[0].Specks
 	if len(polys) == 0 {
-		return Mesh{}, false, nil
+		return Mesh{}, specks, false, nil
 	}
 	toVec := func(loop [][2]float64) []Vec {
 		out := make([]Vec, len(loop))
@@ -239,11 +256,15 @@ func buildMesh(p Part, opts Options) (Mesh, bool, error) {
 		return loop
 	}
 	var loops [][]Vec
-	for _, is := range isl {
+	// regionLoops[r] is the range of loops that bound island r: its outline, then its holes.
+	regionLoops := make([][2]int, len(isl))
+	for r, is := range isl {
+		start := len(loops)
 		loops = append(loops, snap(is.outer))
 		for _, h := range is.holes {
 			loops = append(loops, snap(h))
 		}
+		regionLoops[r] = [2]int{start, len(loops)}
 	}
 	m := Mesh{Name: p.Name, Loops: loops}
 	rect := image.Rect(int(math.Floor(x0))-1, int(math.Floor(y0))-1, int(math.Ceil(x1))+1, int(math.Ceil(y1))+1).Intersect(b)
@@ -280,52 +301,69 @@ func buildMesh(p Part, opts Options) (Mesh, bool, error) {
 		addPt(v)
 	}
 	if len(pts) > maxMeshVertices {
-		return Mesh{}, false, fmt.Errorf("its mesh would have %d vertices, more than %d; raise -spacing or -tolerance", len(pts), maxMeshVertices)
+		return Mesh{}, nil, false, fmt.Errorf("its mesh would have %d vertices, more than %d; raise -spacing or -tolerance", len(pts), maxMeshVertices)
 	}
 	tris, _, err := triangulate(pts, cons)
 	if err != nil {
-		return Mesh{}, false, err
+		return Mesh{}, nil, false, err
 	}
 	pos := func(i int) Vec { return Vec{float64(pts[i].x) / gridScale, float64(pts[i].y) / gridScale} }
-	// Keep the triangles inside the outlines: with every outline edge in the triangulation each triangle lies wholly inside or outside, so its centroid decides.
-	var kept [][3]int
+	// Keep the triangles inside an island: with every outline edge in the triangulation each triangle lies wholly inside or outside, so its centroid decides, and which island's loops hold it is its region. Islands do not overlap, so at most one does.
+	regionTris := make([][][3]int, len(isl))
 	for _, tr := range tris {
 		a, bb, c := pos(tr[0]), pos(tr[1]), pos(tr[2])
-		if insideLoops(loops, Vec{(a[0] + bb[0] + c[0]) / 3, (a[1] + bb[1] + c[1]) / 3}) {
-			kept = append(kept, tr)
+		ctr := Vec{(a[0] + bb[0] + c[0]) / 3, (a[1] + bb[1] + c[1]) / 3}
+		for ri, rl := range regionLoops {
+			if insideLoops(loops[rl[0]:rl[1]], ctr) {
+				regionTris[ri] = append(regionTris[ri], tr)
+				break
+			}
 		}
 	}
-	if len(kept) == 0 {
-		return Mesh{}, false, nil
-	}
-	// Number the hull (the largest island's outline, in order) first, then every other used vertex in insertion order.
+	// Number each region's vertices on their own, its outline in order first, then every other vertex its triangles use in insertion order; a point two islands' outlines happen to share is given to each.
 	used := make([]bool, len(pts))
-	for _, tr := range kept {
-		for _, v := range tr {
-			used[v] = true
+	for ri, rt := range regionTris {
+		if len(rt) == 0 {
+			continue
 		}
-	}
-	remap := make([]int, len(pts))
-	for i := range remap {
-		remap[i] = -1
-	}
-	for _, v := range loopIdx[0] {
-		if remap[v] < 0 {
-			remap[v] = len(m.Vertices)
-			m.Vertices = append(m.Vertices, pos(v))
+		rl := regionLoops[ri]
+		rg := Region{First: len(m.Vertices), TriFirst: len(m.Triangles), Loops: loops[rl[0]:rl[1]]}
+		for _, l := range rg.Loops {
+			rg.Area += loopArea(l)
 		}
-	}
-	m.Hull = len(m.Vertices)
-	for i := range pts {
-		if used[i] && remap[i] < 0 {
-			remap[i] = len(m.Vertices)
-			m.Vertices = append(m.Vertices, pos(i))
+		local := map[int]int{}
+		add := func(v int) {
+			if _, ok := local[v]; !ok {
+				local[v] = len(m.Vertices)
+				m.Vertices = append(m.Vertices, pos(v))
+			}
 		}
+		for _, v := range loopIdx[rl[0]] {
+			add(v)
+		}
+		rg.Hull = len(m.Vertices) - rg.First
+		clear(used)
+		for _, tr := range rt {
+			for _, v := range tr {
+				used[v] = true
+			}
+		}
+		for i := range pts {
+			if used[i] {
+				add(i)
+			}
+		}
+		for _, tr := range rt {
+			m.Triangles = append(m.Triangles, [3]int{local[tr[0]], local[tr[1]], local[tr[2]]})
+		}
+		rg.End, rg.TriEnd = len(m.Vertices), len(m.Triangles)
+		m.Regions = append(m.Regions, rg)
 	}
-	for _, tr := range kept {
-		m.Triangles = append(m.Triangles, [3]int{remap[tr[0]], remap[tr[1]], remap[tr[2]]})
+	if len(m.Regions) == 0 {
+		return Mesh{}, specks, false, nil
 	}
-	return m, true, nil
+	m.Hull = m.Regions[0].Hull
+	return m, specks, true, nil
 }
 
 // loopArea is the shoelace area of a closed loop, positive clockwise on screen (y down).

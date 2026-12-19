@@ -168,14 +168,22 @@ type rawIsland struct {
 	holes [][]Vec
 }
 
-// islands traces the mask and groups its loops into islands, dropping loops (and the holes of a dropped island) of less than minArea square pixels. Islands come in the order of their first contour point, row by row from the top left.
-func islands(mask []bool, w, h int, minArea float64) []rawIsland {
+// islands traces the mask and groups its loops into islands, dropping loops (and the holes of a dropped island) of less than minArea square pixels and returning the dropped islands as specks. Islands and specks come in the order of their first contour point, row by row from the top left.
+func islands(mask []bool, w, h int, minArea float64) ([]rawIsland, []Speck) {
 	var outs []rawIsland
 	var outArea []float64
 	var holes [][]Vec
+	var specks []Speck
 	for _, l := range traceLoops(mask, w, h) {
 		p := toPixels(l)
 		a := signedArea(p)
+		if a > 0 && a < minArea {
+			x0, y0, x1, y1 := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+			for _, q := range p {
+				x0, y0, x1, y1 = min(x0, q[0]), min(y0, q[1]), max(x1, q[0]), max(y1, q[1])
+			}
+			specks = append(specks, Speck{Area: a, Center: [2]float64{(x0 + x1) / 2, (y0 + y1) / 2}})
+		}
 		if math.Abs(a) < minArea || a == 0 {
 			continue
 		}
@@ -197,5 +205,5 @@ func islands(mask []bool, w, h int, minArea float64) []rawIsland {
 			outs[best].holes = append(outs[best].holes, hole)
 		}
 	}
-	return outs
+	return outs, specks
 }

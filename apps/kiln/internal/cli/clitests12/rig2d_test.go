@@ -2,14 +2,18 @@ package clitests12
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/skeletal"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
 )
 
@@ -143,5 +147,72 @@ func TestRig2dAutoSkeleton(t *testing.T) {
 	}
 	if string(a) != string(b) {
 		t.Fatal("the written skeleton rigs differently from the guess")
+	}
+}
+
+// TestRig2dRegions rigs a PNG of two separate blobs and a speck: both blobs are meshed, the Spine rig gives the second its own slot, NSGo Game loads the rig with every vertex weighted, and the speck is left out with a warning.
+func TestRig2dRegions(t *testing.T) {
+	dir := t.TempDir()
+	png, skel := clitest4.Rig2dBlobs(t, dir)
+	out := filepath.Join(dir, "rig")
+	code, stdout, stderr := clitest1.RunCapture(t, "rig2d", "-in", png, "-skeleton", skel, "-o", out, "-engine", "spine,nsgo", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc clidraw.Rig2dResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Parts) != 1 || doc.Parts[0].Regions != 2 || len(doc.Warnings) != 1 || !strings.Contains(doc.Warnings[0], "(50.5, 60.5)") {
+		t.Fatalf("result %+v", doc)
+	}
+	want := []string{"blobs.png", "blobs.spine.json", "blobs.atlas", "blobs.skel.yaml", "blobs.json"}
+	if len(doc.Files) != len(want) {
+		t.Fatalf("files %v", doc.Files)
+	}
+	for i, f := range doc.Files {
+		if f != filepath.Join(out, want[i]) {
+			t.Fatalf("file %d %s, want %s", i, f, want[i])
+		}
+	}
+	var spine struct {
+		Slots []struct{ Name, Bone string }
+	}
+	if err := json.Unmarshal(clitest3.ReadFile(t, filepath.Join(out, "blobs.spine.json")), &spine); err != nil {
+		t.Fatal(err)
+	}
+	if len(spine.Slots) != 2 || spine.Slots[0].Name != "blobs" || spine.Slots[1].Name != "blobs-2" {
+		t.Fatalf("spine slots %+v", spine.Slots)
+	}
+	sd, err := skeletal.Load(clitest3.ReadFile(t, filepath.Join(out, "blobs.skel.yaml")))
+	if err != nil {
+		t.Fatalf("skeletal.Load: %v", err)
+	}
+	atlas := clitest3.LoadAtlas(t, clitest3.ReadFile(t, filepath.Join(out, "blobs.png")), clitest3.ReadFile(t, filepath.Join(out, "blobs.json")))
+	att := sd.Skins["default"]["blobs"]
+	if _, ok := atlas.Frames[att.Frame]; !ok || att.Mesh == nil || len(sd.Bones) != 2 {
+		t.Fatalf("attachment %+v, bones %+v", att, sd.Bones)
+	}
+	if len(att.Mesh.Weights) != doc.Parts[0].Vertices || len(att.Mesh.Triangles) != 3*doc.Parts[0].Triangles {
+		t.Fatalf("mesh of %d vertices and %d indices; want %+v", len(att.Mesh.Weights), len(att.Mesh.Triangles), doc.Parts[0])
+	}
+	sk := skeletal.NewSkeleton(sd, atlas)
+	sk.UpdateWorldTransforms()
+	xy, tris, ok := sk.DeformedMesh("blobs", nil)
+	if !ok {
+		t.Fatal("no mesh on slot blobs")
+	}
+	area := 0.0
+	for i := 0; i+2 < len(tris); i += 3 {
+		a, b, c := tris[i], tris[i+1], tris[i+2]
+		area += math.Abs(float64((xy[2*b]-xy[2*a])*(xy[2*c+1]-xy[2*a+1])-(xy[2*b+1]-xy[2*a+1])*(xy[2*c]-xy[2*a]))) / 2
+	}
+	if want := math.Pi * (18*22 + 12*14); math.Abs(area-want) > 0.08*want {
+		t.Errorf("NSGo Game draws %v square pixels, want about %v", area, want)
+	}
+	// Without -json the warning goes to stderr.
+	code, stdout, stderr = clitest1.RunCapture(t, "rig2d", "-in", png, "-skeleton", skel, "-o", filepath.Join(dir, "plain"))
+	if code != clicore.ExitOK || !strings.Contains(stderr, "kiln rig2d: warning: part \"blobs\"") {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
 	}
 }
