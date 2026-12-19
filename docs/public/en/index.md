@@ -67,6 +67,7 @@ img, stats, err := sess.Render(cam)
 5. [Vertex animation textures](vat.md): skinned, morph and rigid-body animation baked for game shaders.
 6. [Octahedral impostors](impostors.md): models baked into impostor atlases and the shaders that draw them.
 7. [Interiors](interiors.md): room atlases and tagged windows that put a room behind every window of a building, and walkable floorplans with rooms, doorways and stairs.
-8. [Command reference](cli-reference.md): every command and flag.
+8. [Sprite shapes](spriteshape.md): 2D spline terrain with a tiled fill, edge sprites chosen by slope, corners and colliders.
+9. [Command reference](cli-reference.md): every command and flag.
 
 The examples [`pelican`](../../../apps/kiln/examples/pelican/README.md) and [`hop`](../../../apps/kiln/examples/hop/README.md), a small 2D scene, walk through complete scenes. Kiln is open source under the [Apache-2.0 License](../../../LICENSE).

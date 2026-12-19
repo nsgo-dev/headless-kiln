@@ -67,6 +67,7 @@ img, stats, err := sess.Render(cam)
 5. [顶点动画贴图](vat.md)：为游戏着色器烘焙的蒙皮、形变和刚体动画。
 6. [八面体替身](impostors.md)：烘焙成替身贴图集的模型，以及绘制它们的着色器。
 7. [室内](interiors.md)：房间贴图集和标记好的窗户，让建筑的每扇窗后都有一个房间；以及带房间、门洞和楼梯的可行走平面布局。
-8. [命令参考](cli-reference.md)：全部命令和参数。
+8. [精灵形状](spriteshape.md)：带平铺填充、按坡度挑选的边缘精灵、转角和碰撞体的 2D 样条地形。
+9. [命令参考](cli-reference.md)：全部命令和参数。
 
 示例 [`pelican`](../../../apps/kiln/examples/pelican/README.md) 和 [`hop`](../../../apps/kiln/examples/hop/README.md)（一个小型 2D 场景）完整演示了场景的写法。Kiln 以 [Apache-2.0 许可证](../../../LICENSE)开源。
