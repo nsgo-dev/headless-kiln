@@ -237,7 +237,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, rend
 	}
 
 	img16, img8, allClear := s.resolvePNG16(s.readScratch, rw, rh)
-	empty := ps.VisibleItems == 0 && ps.Particles == 0 || allClear
+	empty := s.drawsNothing(ps) || allClear
 	if s.opts.FXAA == rendercore.FXAAOn {
 		img8 = render3d.ApplyFXAA(img8, render3d.DefaultFXAAOptions())
 	}

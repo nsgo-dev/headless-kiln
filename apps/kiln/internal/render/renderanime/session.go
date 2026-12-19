@@ -437,7 +437,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 	if s.post != nil && s.built.Environment.SkyKind == sceneformat.SkyColor {
 		checkBg = s.built.Environment.SkyClearColor
 	}
-	empty := ps.VisibleItems == 0 && ps.Particles == 0 || rendercore.Uniform(raw, rendercore.Rgba8(checkBg))
+	empty := s.drawsNothing(ps) || rendercore.Uniform(raw, rendercore.Rgba8(checkBg))
 	img := rendercore.Downsample(raw, s.opts.SS)
 	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
 		if img == raw {
@@ -700,4 +700,9 @@ func (s *Session) Close() error {
 	}
 	s.r, s.auxR, s.post, s.hdrRT, s.msaaRT, s.sr, s.auxSR = nil, nil, nil, nil, nil, nil, nil
 	return err
+}
+
+// drawsNothing reports whether a frame prepared with stats ps drew no mesh, particle, sprite3d or label3d: the renderer's stats count no billboards, so a scene of only sprites and labels would otherwise read as empty however it fills the frame.
+func (s *Session) drawsNothing(ps render3d.RenderStats) bool {
+	return ps.VisibleItems == 0 && ps.Particles == 0 && len(s.built.Sprites3D) == 0 && len(s.built.Labels3D) == 0
 }
