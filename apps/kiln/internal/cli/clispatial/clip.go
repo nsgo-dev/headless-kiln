@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animphysics"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -120,6 +121,8 @@ type ClipResult struct {
 	Springs *animbvh.SpringReport `json:"springs,omitempty"`
 	// Depenetrate is what clip depenetrate found and corrected in each clip.
 	Depenetrate *animconstraints.PenetrationReport `json:"depenetrate,omitempty"`
+	// Physics is the mass model clip physics measured each clip with, and what it found and corrected.
+	Physics *animphysics.Report `json:"physics,omitempty"`
 	// LiveLink is what clip face -livelink matched in the face capture.
 	LiveLink *animbvh.LiveLinkReport `json:"liveLink,omitempty"`
 }

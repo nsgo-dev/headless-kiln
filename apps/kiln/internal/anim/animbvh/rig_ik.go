@@ -146,8 +146,8 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 
 	hips := resolveSlot("hips")
 	legs := [2]animcore.RigIKLeg{
-		resolveRigIKLeg(rp, resolveSlot("upper_leg_l"), resolveSlot("lower_leg_l"), resolveSlot("foot_l")),
-		resolveRigIKLeg(rp, resolveSlot("upper_leg_r"), resolveSlot("lower_leg_r"), resolveSlot("foot_r")),
+		ResolveRigIKLeg(rp, resolveSlot("upper_leg_l"), resolveSlot("lower_leg_l"), resolveSlot("foot_l")),
+		ResolveRigIKLeg(rp, resolveSlot("upper_leg_r"), resolveSlot("lower_leg_r"), resolveSlot("foot_r")),
 	}
 	if (o.LockFeet || o.ClampFloor) && !legs[0].Valid && !legs[1].Valid {
 		return none, rep, errors.New("rigik: could not detect humanoid leg chains (upper_leg_l/r -> lower_leg_l/r -> foot_l/r)")
@@ -284,7 +284,8 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 	return an, rep, nil
 }
 
-func resolveRigIKLeg(rp *animclipedit.RigPose, upper, lower, foot int) animcore.RigIKLeg {
+// ResolveRigIKLeg returns the two-bone chain from upper through lower to foot, invalid when a joint is missing, out of hierarchy order or of no length.
+func ResolveRigIKLeg(rp *animclipedit.RigPose, upper, lower, foot int) animcore.RigIKLeg {
 	if upper < 0 || lower < 0 || foot < 0 {
 		return animcore.RigIKLeg{}
 	}
@@ -518,11 +519,11 @@ func solveLegTwoBoneIK(rp *animclipedit.RigPose, local []math3d.Transform, hips 
 		fwd = fwd.Norm()
 	}
 	pole := gl[leg.Lower].Pos.Add(fwd.Scale(leg.Length))
-	solveTwoBoneChain(rp, local, leg, target, pole, gl[leg.Foot].Rot.Norm())
+	SolveTwoBoneChain(rp, local, leg, target, pole, gl[leg.Foot].Rot.Norm())
 }
 
-// solveTwoBoneChain turns chain's upper and lower joints so its end reaches target, bending towards pole, and gives the end the model-space rotation endRot.
-func solveTwoBoneChain(rp *animclipedit.RigPose, local []math3d.Transform, chain animcore.RigIKLeg, target, pole math3d.Vec3, endRot math3d.Quat) {
+// SolveTwoBoneChain turns chain's upper and lower joints so its end reaches target, bending towards pole, and gives the end the model-space rotation endRot.
+func SolveTwoBoneChain(rp *animclipedit.RigPose, local []math3d.Transform, chain animcore.RigIKLeg, target, pole math3d.Vec3, endRot math3d.Quat) {
 	gl := rp.Globals(local)
 	u, k, f := gl[chain.Upper].Pos, gl[chain.Lower].Pos, gl[chain.Foot].Pos
 	_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, target, pole)
