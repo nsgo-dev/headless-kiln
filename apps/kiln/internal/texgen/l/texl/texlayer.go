@@ -59,7 +59,7 @@ func texlayerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		spec, err := parseTexLayerSpec(data)
+		spec, err := ParseTexLayerSpec(data)
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", specPath, err))
 		}
@@ -122,8 +122,8 @@ func texlayerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// parseTexLayerSpec decodes a texlayer spec strictly.
-func parseTexLayerSpec(data []byte) (*mediasprite.TexLayerSpec, error) {
+// ParseTexLayerSpec decodes a texlayer spec strictly.
+func ParseTexLayerSpec(data []byte) (*mediasprite.TexLayerSpec, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	var s mediasprite.TexLayerSpec

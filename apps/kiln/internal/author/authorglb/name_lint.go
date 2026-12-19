@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
@@ -25,28 +26,28 @@ var NameLintEngines = []string{"unreal", "unity", "godot", "nsgo"}
 
 // Asset kinds a naming rule set can name.
 const (
-	NameKindStaticMesh   = "staticMesh"
-	NameKindSkeletalMesh = "skeletalMesh"
-	NameKindSkeleton     = "skeleton"
-	NameKindClip         = "clip"
-	NameKindMaterial     = "material"
-	NameKindTexture      = "texture"
+	NameKindStaticMesh   = glbrules.NameKindStaticMesh
+	NameKindSkeletalMesh = glbrules.NameKindSkeletalMesh
+	NameKindSkeleton     = glbrules.NameKindSkeleton
+	NameKindClip         = glbrules.NameKindClip
+	NameKindMaterial     = glbrules.NameKindMaterial
+	NameKindTexture      = glbrules.NameKindTexture
 )
 
 // nameKinds lists the asset kinds in the order they are linted and reported.
-var nameKinds = []string{NameKindStaticMesh, NameKindSkeletalMesh, NameKindSkeleton, NameKindClip, NameKindMaterial, NameKindTexture}
+var nameKinds = glbrules.NameKinds
 
 // Texture roles, how the materials sample an image; a texture suffix names one.
 const (
-	TextureRoleBaseColor         = "baseColor"
-	TextureRoleNormal            = "normal"
-	TextureRoleORM               = "orm"
-	TextureRoleMetallicRoughness = "metallicRoughness"
-	TextureRoleOcclusion         = "occlusion"
-	TextureRoleEmissive          = "emissive"
+	TextureRoleBaseColor         = glbrules.TextureRoleBaseColor
+	TextureRoleNormal            = glbrules.TextureRoleNormal
+	TextureRoleORM               = glbrules.TextureRoleORM
+	TextureRoleMetallicRoughness = glbrules.TextureRoleMetallicRoughness
+	TextureRoleOcclusion         = glbrules.TextureRoleOcclusion
+	TextureRoleEmissive          = glbrules.TextureRoleEmissive
 )
 
-var textureRoles = []string{TextureRoleBaseColor, TextureRoleNormal, TextureRoleORM, TextureRoleMetallicRoughness, TextureRoleOcclusion, TextureRoleEmissive}
+var textureRoles = glbrules.TextureRoles
 
 // srgbTextureRole reports whether a role holds colour, sampled through the sRGB transfer function; the others hold linear data.
 func srgbTextureRole(role string) bool {
@@ -174,25 +175,9 @@ func NameRulesFor(engine string) (NameRules, error) {
 	return NameRules{}, fmt.Errorf("engine %q is not one of %s", engine, strings.Join(NameLintEngines, ", "))
 }
 
-// nameRulesFile is the -rules YAML: every field is optional and overrides the engine's rule set.
-type nameRulesFile struct {
-	MaxLength        *int                        `yaml:"maxLength"`
-	InvalidChars     *string                     `yaml:"invalidChars"`
-	NodeInvalidChars *string                     `yaml:"nodeInvalidChars"`
-	Kinds            map[string]nameKindRuleFile `yaml:"kinds"`
-	TextureSuffixes  map[string][]string         `yaml:"textureSuffixes"`
-	Remove           []string                    `yaml:"remove"`
-}
-
-type nameKindRuleFile struct {
-	Prefixes      []string `yaml:"prefixes"`
-	ExtraPrefixes []string `yaml:"extraPrefixes"`
-	Case          *string  `yaml:"case"`
-}
-
 // ApplyNameRulesYAML returns base with the overrides of a -rules YAML document: maxLength, invalidChars and nodeInvalidChars replace the engine's; kinds.<kind>.prefixes and case replace that kind's (adding the kind when the engine checks none), extraPrefixes append accepted prefixes; textureSuffixes.<role> replaces that role's suffixes; remove lists kinds to stop checking.
 func ApplyNameRulesYAML(base NameRules, data []byte) (NameRules, error) {
-	var f nameRulesFile
+	var f glbrules.NameRulesFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
@@ -243,12 +228,10 @@ func ApplyNameRulesYAML(base NameRules, data []byte) (NameRules, error) {
 			}
 		}
 		if v.Case != nil {
-			switch *v.Case {
-			case "pascal", "snake", "any":
-				r.Case = *v.Case
-			default:
+			if !slices.Contains(glbrules.NameCases, *v.Case) {
 				return base, fmt.Errorf("rules: kinds.%s.case must be pascal, snake or any, got %q", kind, *v.Case)
 			}
+			r.Case = *v.Case
 		}
 		out.Kinds[kind] = r
 	}

@@ -209,6 +209,8 @@ type Format struct {
 	List bool
 	// BareKey names a list key of Root whose items may also make up the whole file as a bare list, as the RBF and IK files take either.
 	BareKey string
+	// Map makes the file a YAML mapping of names to Root objects rather than one, as the surface type and budget files are.
+	Map bool
 	// Exprs is whether every number and integer also takes an arithmetic expression string, as in sculpt and assembly files.
 	Exprs bool
 	// Example is a minimal valid file.

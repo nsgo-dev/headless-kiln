@@ -10,7 +10,7 @@ import (
 // SchemaDraft is the JSON Schema dialect JSONSchema writes.
 const SchemaDraft = "https://json-schema.org/draft/2020-12/schema"
 
-// JSONSchema returns the format's JSON Schema (draft 2020-12) as indented JSON: the root object inline, every other object under $defs; a List format is a list of its root object and a BareKey format either form, the root then under $defs too. Arithmetic expressions are strings; the schema checks keys, types and enums, while ranges and cross-key rules stay with kiln's diagnostics.
+// JSONSchema returns the format's JSON Schema (draft 2020-12) as indented JSON: the root object inline, every other object under $defs; a List format is a list of its root object, a Map format a mapping of names to it and a BareKey format either form, the root then under $defs too. Arithmetic expressions are strings; the schema checks keys, types and enums, while ranges and cross-key rules stay with kiln's diagnostics.
 func JSONSchema(f *Format) ([]byte, error) {
 	objs := f.Objects()
 	var root map[string]any
@@ -18,6 +18,8 @@ func JSONSchema(f *Format) ([]byte, error) {
 	case f.List:
 		// A list file keeps its item object under $defs with the rest.
 		root = map[string]any{"type": "array", "items": typeSchema(Ref(f.Root), f.Exprs), "minItems": 1}
+	case f.Map:
+		root = map[string]any{"type": "object", "additionalProperties": typeSchema(Ref(f.Root), f.Exprs)}
 	case f.BareKey != "":
 		fd, ok := f.Root.Field(f.BareKey)
 		if !ok || fd.Type.Kind != KList {
