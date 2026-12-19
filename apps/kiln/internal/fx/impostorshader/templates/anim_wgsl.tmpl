@@ -27,6 +27,9 @@ const KILN_ATLAS_PX: vec2<f32> = vec2<f32>({{index .AtlasPixels 0}}.0, {{index .
 const KILN_VIEW_GRID: vec2<f32> = vec2<f32>({{.ViewCols}}.0, {{.ViewRows}}.0);
 const KILN_BLOCK_COLS: f32 = {{.BlockCols}}.0;
 const KILN_BLOCKS_PER_PAGE: f32 = {{mul .BlockCols .BlockRows}}.0;
+{{- if .HasDepth}}
+{{template "wgsl_march_consts" .}}
+{{- end}}
 {{- if not .Yaw}}
 
 struct KilnBlend {
@@ -37,10 +40,7 @@ struct KilnBlend {
 }
 {{- end}}
 
-struct KilnSample {
-	color: vec4<f32>,
-	normal: vec3<f32>,
-}
+{{template "wgsl_sample" .}}
 {{- if not .Yaw}}
 
 {{template "wgsl_codec" .}}
@@ -51,8 +51,6 @@ struct KilnSample {
 
 {{template "wgsl_blend" .}}
 {{- end}}
-
-{{template "wgsl_height" .}}
 
 // kiln_clip_info returns clip i's first frame, frame count, frames per second and whether it loops (1) or holds its ends (0); i below 0 is the first clip and beyond the last the last.
 fn kiln_clip_info(i: i32) -> vec4<f32> {
@@ -88,8 +86,7 @@ fn kiln_cell_uv(g: f32, cell: vec2<f32>, fuv: vec2<f32>) -> vec3<f32> {
 
 // kiln_view_uv intersects the ray p + t*ray with the plane height above the center along the view direction dir and returns the hit in the view's cell, v down.
 fn kiln_view_uv(dir: vec3<f32>, right: vec3<f32>, up: vec3<f32>, p: vec3<f32>, ray: vec3<f32>, height: f32) -> vec2<f32> {
-	let facing = min(dot(ray, dir), -0.1);
-	let x = p + ray * ((height - dot(p, dir)) / facing) + KILN_CENTER;
+	let x = p + ray * kiln_ray_t(dir, p, ray, height) + KILN_CENTER;
 	return vec2<f32>(dot(x, right) - KILN_CARD_CENTER.x, KILN_CARD_CENTER.y - dot(x, up)) / KILN_CELL_SIZE + 0.5;
 }
 
@@ -107,28 +104,59 @@ fn kiln_{{$k}}(a: vec3<f32>) -> vec4<f32> {
 }
 {{- end}}
 
-// kiln_sample_view returns view cell (column, row), looking along dir, of frame g for the ray p + t*ray: its premultiplied color scaled by w, and its normal scaled the same way.
+// kiln_view returns view cell (column, row) of frame g, looking along dir.
+fn kiln_view(g: f32, cell: vec2<f32>, dir: vec3<f32>) -> KilnFrame {
+	var f: KilnFrame;
+	f.dir = dir;
+	f.right = kiln_frame_right(dir);
+	f.up = kiln_frame_up(dir, f.right);
+	f.cell = cell;
+	f.g = g;
+	return f;
+}
+{{- if .HasDepth}}
+
+fn kiln_ray_uv(f: KilnFrame, p: vec3<f32>, ray: vec3<f32>, height: f32) -> vec2<f32> { return kiln_view_uv(f.dir, f.right, f.up, p, ray, height); }
+
+// kiln_depth_at returns the normalized depth and the coverage of view f's cell at fuv. The bake stores straight depth and gives the empty texels beside the silhouette their covered neighbours' depth, so a filtered sample's red is the depth of the surface there and its alpha the beauty's coverage.
+fn kiln_depth_at(f: KilnFrame, fuv: vec2<f32>) -> vec2<f32> { return kiln_depth(kiln_cell_uv(f.g, f.cell, fuv)).ra; }
+
+{{template "wgsl_height" .}}
+
+{{template "wgsl_march" .}}
+{{- end}}
+
+// kiln_sample_view returns view cell (column, row), looking along dir, of frame g for the ray p + t*ray: its premultiplied color scaled by w, and its normal and hit distance scaled the same way, with w as known unless the ray passes behind the view's surface.
 fn kiln_sample_view(g: f32, cell: vec2<f32>, dir: vec3<f32>, w: f32, p: vec3<f32>, ray: vec3<f32>) -> KilnSample {
 	var out: KilnSample;
-	out.color = vec4<f32>(0.0);
-	out.normal = vec3<f32>(0.0);
 	if (w <= 0.0) { return out; }
-	let right = kiln_frame_right(dir);
-	let up = kiln_frame_up(dir, right);
-	var fuv = kiln_view_uv(dir, right, up, p, ray, 0.0);
+	let f = kiln_view(g, cell, dir);
 {{- if .HasDepth}}
-	let d = kiln_depth(kiln_cell_uv(g, cell, clamp(fuv, vec2<f32>(0.0), vec2<f32>(1.0))));
-	fuv = kiln_view_uv(dir, right, up, p, ray, kiln_height(d));
-{{- end}}
+	let m = kiln_march(f, p, ray);
+	if (m.w < -0.5) { return out; }
+	out.known = w;
+	if (m.w < 0.5) { return out; }
+	let fuv = m.xy;
+	let t = kiln_ray_t(dir, p, ray, m.z);
+{{- else}}
+	out.known = w;
+	let fuv = kiln_view_uv(dir, f.right, f.up, p, ray, 0.0);
 	if (any(fuv < vec2<f32>(0.0)) || any(fuv > vec2<f32>(1.0))) { return out; }
+	let t = kiln_ray_t(dir, p, ray, 0.0);
+{{- end}}
 	let a = kiln_cell_uv(g, cell, fuv);
 	let c = kiln_albedo(a);
+{{- if .HasDepth}}
+	let cov = w;
+{{- else}}
 	let cov = c.a * w;
+{{- end}}
 {{- if .HasNormal}}
 	let n = kiln_normal(a).rgb * 2.0 - 1.0;
-	out.normal = (n.x * right + n.y * up + n.z * dir) * cov;
+	out.normal = (n.x * f.right + n.y * f.up + n.z * dir) * cov;
 {{- end}}
 	out.color = vec4<f32>(c.rgb * cov, cov);
+	out.t = t * cov;
 	return out;
 }
 {{- if .Yaw}}
@@ -140,38 +168,26 @@ fn kiln_yaw_dir(k: f32) -> vec3<f32> {
 }
 {{- end}}
 
-// kiln_shade {{if .Yaw}}{{if .BlendViews}}blends the two yaw views around{{else}}picks the yaw view nearest{{end}}{{else}}blends the three views around{{end}} view (from the center toward the viewer) of frame g for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes.
+// kiln_shade {{if .Yaw}}{{if .BlendViews}}blends the two yaw views around{{else}}picks the yaw view nearest{{end}}{{else}}blends the three views around{{end}} view (from the center toward the viewer) of frame g for the ray p + t*ray and returns straight color and coverage, the surface normal in Kiln's axes and how far along the ray the surface lies.
 fn kiln_shade(g: f32, p: vec3<f32>, ray: vec3<f32>, view: vec3<f32>) -> KilnSample {
 {{- if .Yaw}}
+	var none: KilnSample;
 	var s = atan2(view.x, view.z) / (6.283185307179586 / KILN_VIEWS);
 	s = s - KILN_VIEWS * floor(s / KILN_VIEWS);
 {{- if .BlendViews}}
 	let k0 = min(floor(s), KILN_VIEWS - 1.0);
 	let k1 = select(k0 + 1.0, 0.0, k0 + 1.0 > KILN_VIEWS - 0.5);
 	let w1 = clamp(s - k0, 0.0, 1.0);
-	let s0 = kiln_sample_view(g, vec2<f32>(k0, 0.0), kiln_yaw_dir(k0), 1.0 - w1, p, ray);
-	let s1 = kiln_sample_view(g, vec2<f32>(k1, 0.0), kiln_yaw_dir(k1), w1, p, ray);
-	let acc = s0.color + s1.color;
-	let acc_n = s0.normal + s1.normal;
+	return kiln_resolve(kiln_sample_view(g, vec2<f32>(k0, 0.0), kiln_yaw_dir(k0), 1.0 - w1, p, ray), kiln_sample_view(g, vec2<f32>(k1, 0.0), kiln_yaw_dir(k1), w1, p, ray), none, view);
 {{- else}}
 	var k = round(s);
 	k = select(k, 0.0, k > KILN_VIEWS - 0.5);
-	let s0 = kiln_sample_view(g, vec2<f32>(k, 0.0), kiln_yaw_dir(k), 1.0, p, ray);
-	let acc = s0.color;
-	let acc_n = s0.normal;
+	return kiln_resolve(kiln_sample_view(g, vec2<f32>(k, 0.0), kiln_yaw_dir(k), 1.0, p, ray), none, none, view);
 {{- end}}
 {{- else}}
 	let b = kiln_blend(view);
-	let s0 = kiln_sample_view(g, b.c0, kiln_frame_dir(b.c0), b.w.x, p, ray);
-	let s1 = kiln_sample_view(g, b.c1, kiln_frame_dir(b.c1), b.w.y, p, ray);
-	let s2 = kiln_sample_view(g, b.c2, kiln_frame_dir(b.c2), b.w.z, p, ray);
-	let acc = s0.color + s1.color + s2.color;
-	let acc_n = s0.normal + s1.normal + s2.normal;
+	return kiln_resolve(kiln_sample_view(g, b.c0, kiln_frame_dir(b.c0), b.w.x, p, ray), kiln_sample_view(g, b.c1, kiln_frame_dir(b.c1), b.w.y, p, ray), kiln_sample_view(g, b.c2, kiln_frame_dir(b.c2), b.w.z, p, ray), view);
 {{- end}}
-	var out: KilnSample;
-	out.normal = select(view, normalize(acc_n), dot(acc_n, acc_n) > 1e-12);
-	out.color = vec4<f32>(acc.rgb / max(acc.a, 1e-4), acc.a);
-	return out;
 }
 
 {{template "wgsl_corner" .}}

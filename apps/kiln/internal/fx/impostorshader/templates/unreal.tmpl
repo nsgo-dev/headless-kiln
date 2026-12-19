@@ -9,7 +9,7 @@ return k.FromKiln(k.Corner(UV, k.ToKiln(CameraLocal)));
 {{end}}
 
 {{define "unreal_pixel" -}}
-// Kiln octahedral impostor, Unreal Custom expression for the pixel shader; see KilnImpostorUnreal.md. Inputs: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} (Texture Object), PositionLocal (float3), CameraLocal (float3). Output: float4 color and coverage; additional output NormalLocal (float3).
+// Kiln octahedral impostor, Unreal Custom expression for the pixel shader; see KilnImpostorUnreal.md. Inputs: Albedo{{if .HasNormal}}, Normal{{end}}{{if .HasDepth}}, Depth{{end}} (Texture Object), PositionLocal (float3), CameraLocal (float3). Output: float4 color and coverage; additional output NormalLocal (float3){{if .HasDepth}} and DepthOffset (float){{end}}.
 {{template "hlsl_defines" .}}
 
 {{template "hlsl_core" .}}
@@ -18,8 +18,12 @@ return k.FromKiln(k.Corner(UV, k.ToKiln(CameraLocal)));
 float3 p = k.ToKiln(PositionLocal);
 float3 cam = k.ToKiln(CameraLocal);
 float3 n;
-float4 c = k.Shade(Albedo, AlbedoSampler, {{if .HasNormal}}Normal, NormalSampler, {{end}}{{if .HasDepth}}Depth, DepthSampler, {{end}}p, normalize(p - cam), normalize(cam), n);
+float hit;
+float4 c = k.Shade(Albedo, AlbedoSampler, {{if .HasNormal}}Normal, NormalSampler, {{end}}{{if .HasDepth}}Depth, DepthSampler, {{end}}p, normalize(p - cam), normalize(cam), n, hit);
 NormalLocal = normalize(k.ToEngine(n));
+{{- if .HasDepth}}
+DepthOffset = max(hit, 0.0) * KILN_ENGINE_SCALE;
+{{- end}}
 return c;
 {{end}}
 
@@ -35,10 +39,10 @@ Material: Blend Mode Masked, Two Sided, Tangent Space Normal off, Opacity Mask C
    - `CameraLocal`: TransformPosition (Absolute World Space to Local Space) of Camera Position
 
    World Position Offset = TransformVector (Local Space to World Space) of (Custom - LocalPosition).
-2. Add a second Custom expression, paste `KilnImpostorPixel.hlsl`, Output Type Float 4, an Additional Output `NormalLocal` (Float 3), and inputs:
+2. Add a second Custom expression, paste `KilnImpostorPixel.hlsl`, Output Type Float 4, an Additional Output `NormalLocal` (Float 3){{if .HasDepth}} and one `DepthOffset` (Float 1){{end}}, and inputs:
    - `Albedo`{{if .HasNormal}}, `Normal`{{end}}{{if .HasDepth}}, `Depth`{{end}}: Texture Object of albedo.png{{if .HasNormal}}, normal.png{{end}}{{if .HasDepth}}, depth.png{{end}}
    - `PositionLocal`: TransformPosition (Absolute World Space to Local Space) of Absolute World Position
    - `CameraLocal`: as above
 
-   Base Color = its RGB, Opacity Mask = its A, Normal = TransformVector (Local Space to World Space) of `NormalLocal`.
+   Base Color = its RGB, Opacity Mask = its A, Normal = TransformVector (Local Space to World Space) of `NormalLocal`.{{if .HasDepth}} Pixel Depth Offset = `DepthOffset` times the actor's scale: how far behind the card the surface the ray meets lies, so the impostor meets the ground and other geometry where its surface does (Unreal only pushes pixels away, so a surface in front of the card keeps the card's depth).{{end}}
 {{end}}

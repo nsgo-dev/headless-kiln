@@ -6,7 +6,21 @@
 #define KILN_DEPTH_FAR {{f .DepthFar}}
 #define KILN_ALPHA_CUTOFF {{f .AlphaCutoff}}
 #define KILN_ENGINE_SCALE {{f .Scale}}
+{{- if .HasDepth}}
+{{template "hlsl_march_defines" .}}
 {{- end}}
+{{- end}}
+
+{{define "hlsl_march_defines" -}}
+// The depth ray-march through each blended frame: KILN_MARCH_STEPS even steps through the depth range, and KILN_REFINE_STEPS halvings of each step that passes behind a surface. Each depth texel is a shell KILN_SHELL of the depth range deep: a ray entering a surface deeper than that passes behind it.
+#define KILN_MARCH_STEPS {{.MarchSteps}}
+#define KILN_REFINE_STEPS {{.RefineSteps}}
+#define KILN_SHELL {{f .Shell}}
+{{- end}}
+
+{{define "hlsl_any_tex_params"}}{{if .Animated}}{{template "anim_hlsl_tex_params" .}}{{else}}{{template "hlsl_tex_params" .}}{{end}}{{end}}
+
+{{define "hlsl_any_tex_args"}}{{if .Animated}}{{template "anim_hlsl_tex_args" .}}{{else}}{{template "hlsl_tex_args" .}}{{end}}{{end}}
 
 {{define "hlsl_tex_params"}}Texture2D albedoTex, SamplerState albedoS{{if .HasNormal}}, Texture2D normalTex, SamplerState normalS{{end}}{{if .HasDepth}}, Texture2D depthTex, SamplerState depthS{{end}}{{end}}
 
@@ -24,11 +38,12 @@ struct {{.Struct}}
 
 {{template "hlsl_blend" .}}
 
-	// FrameUV intersects the ray p + t*ray with the plane height above the center along dir and returns the hit in the frame's image, v down.
-	float2 FrameUV(float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
+{{template "hlsl_ray" .}}
+
+	// RayUV intersects the ray p + t*ray with the plane height above the center along dir and returns the hit in the frame's image, v down.
+	float2 RayUV(float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
 	{
-		float facing = min(dot(ray, dir), -0.1);
-		float3 x = p + ray * ((height - dot(p, dir)) / facing);
+		float3 x = p + ray * RayT(dir, p, ray, height);
 		return float2(dot(x, right), -dot(x, up)) / (2.0 * KILN_RADIUS) + 0.5;
 	}
 
@@ -41,24 +56,43 @@ struct {{.Struct}}
 		return uv;
 	}
 
+{{- if .HasDepth}}
+
+	// DepthAt returns the normalized depth and the coverage of frame cg.xy's depth atlas at fuv. The bake stores straight depth and gives the empty texels beside the silhouette their covered neighbours' depth, so a filtered sample's red is the depth of the surface there and its alpha the beauty's coverage.
+	float2 DepthAt({{template "hlsl_tex_params" .}}, float3 cg, float2 fuv)
+	{
+		return depthTex.SampleLevel(depthS, AtlasUV(cg.xy, fuv), 0.0).ra;
+	}
+
 {{template "hlsl_height" .}}
 
-	// SampleFrame returns the frame's premultiplied color scaled by w, and in normal its normal scaled the same way.
-	float4 SampleFrame({{template "hlsl_tex_params" .}}, float2 cell, float w, float3 p, float3 ray, out float3 normal)
+{{template "hlsl_march" .}}
+{{- end}}
+
+	// SampleFrame returns, for the ray p + t*ray, the frame's color scaled by its coverage times w, with that in alpha; in normal and hit its normal and hit distance scaled the same way, and in known w unless the ray passes behind the frame's surface.
+	float4 SampleFrame({{template "hlsl_tex_params" .}}, float2 cell, float w, float3 p, float3 ray, out float3 normal, out float hit, out float known)
 	{
 		normal = float3(0.0, 0.0, 0.0);
+		hit = 0.0;
+		known = 0.0;
 		float3 dir = FrameDir(cell);
 		float3 right = FrameRight(dir);
 		float3 up = FrameUp(dir, right);
-		float2 fuv = FrameUV(dir, right, up, p, ray, 0.0);
 {{- if .HasDepth}}
-		float4 d = depthTex.SampleLevel(depthS, AtlasUV(cell, saturate(fuv)), 0.0);
-		fuv = FrameUV(dir, right, up, p, ray, Height(d));
+		float2 m = March({{template "hlsl_tex_args" .}}, float3(cell, 0.0), dir, right, up, p, ray);
+		if (m.y < -0.5) { return float4(0.0, 0.0, 0.0, 0.0); }
+		known = w;
+		if (m.y < 0.5) { return float4(0.0, 0.0, 0.0, 0.0); }
+		float height = m.x;
+{{- else}}
+		known = w;
+		float height = 0.0;
 {{- end}}
+		float2 fuv = RayUV(dir, right, up, p, ray, height);
 		if (any(fuv < 0.0) || any(fuv > 1.0)) { return float4(0.0, 0.0, 0.0, 0.0); }
 		float2 uv = AtlasUV(cell, fuv);
 		float4 c = albedoTex.SampleLevel(albedoS, uv, 0.0);
-		float a = c.a * w;
+		float a = {{if .HasDepth}}w{{else}}c.a * w{{end}};
 {{- if .HasNormal}}
 		float3 n = normalTex.SampleLevel(normalS, uv, 0.0).rgb * 2.0 - 1.0;
 {{- if .Tangent}}
@@ -66,22 +100,22 @@ struct {{.Struct}}
 {{- end}}
 		normal = n * a;
 {{- end}}
+		hit = RayT(dir, p, ray, height) * a;
 		return float4(c.rgb * a, a);
 	}
 
-	// Shade blends the three frames around view for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes.
-	float4 Shade({{template "hlsl_tex_params" .}}, float3 p, float3 ray, float3 view, out float3 normal)
+	// Shade blends the three frames around view for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes and in hit how far along the ray the surface lies.
+	float4 Shade({{template "hlsl_tex_params" .}}, float3 p, float3 ray, float3 view, out float3 normal, out float hit)
 	{
 		float2 c0, c1, c2;
 		float3 w;
 		Blend(view, c0, c1, c2, w);
 		float3 n0, n1, n2;
-		float4 acc = SampleFrame({{template "hlsl_tex_args" .}}, c0, w.x, p, ray, n0)
-			+ SampleFrame({{template "hlsl_tex_args" .}}, c1, w.y, p, ray, n1)
-			+ SampleFrame({{template "hlsl_tex_args" .}}, c2, w.z, p, ray, n2);
-		float3 accN = n0 + n1 + n2;
-		normal = dot(accN, accN) > 1e-12 ? normalize(accN) : view;
-		return float4(acc.rgb / max(acc.a, 1e-4), acc.a);
+		float h0, h1, h2, k0, k1, k2;
+		float4 acc = SampleFrame({{template "hlsl_tex_args" .}}, c0, w.x, p, ray, n0, h0, k0)
+			+ SampleFrame({{template "hlsl_tex_args" .}}, c1, w.y, p, ray, n1, h1, k1)
+			+ SampleFrame({{template "hlsl_tex_args" .}}, c2, w.z, p, ray, n2, h2, k2);
+		return Resolve(acc, n0 + n1 + n2, h0 + h1 + h2, k0 + k1 + k2, view, normal, hit);
 	}
 
 {{template "hlsl_corner" .}}
@@ -170,11 +204,80 @@ struct {{.Struct}}
 		}
 	}{{end}}
 
-{{define "hlsl_height"}}	// Height returns the height above the view plane of depth atlas sample d. Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
-	float Height(float4 d)
+{{define "hlsl_height"}}	// Height returns the height above the frame's plane of normalized depth d.
+	float Height(float d)
 	{
-		if (d.a < 0.5) { return 0.0; }
-		return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d.r * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+		return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+	}{{end}}
+
+{{define "hlsl_ray"}}	// RayT returns how far along ray from p the ray reaches height above the center along dir, as seen from a camera on the dir side.
+	float RayT(float3 dir, float3 p, float3 ray, float height)
+	{
+		return (height - dot(p, dir)) / min(dot(ray, dir), -0.1);
+	}
+
+	// Resolve turns summed frame samples into straight color and coverage: color weighs each frame by its view weight and its coverage, and coverage is the hits' share of the frames that can tell (known), so a frame whose ray passes behind its own surface neither adds nor removes coverage. It returns the normal, or view where no frame has one, and the hit distance along the ray.
+	float4 Resolve(float4 acc, float3 accN, float accHit, float known, float3 view, out float3 normal, out float hit)
+	{
+		float a = max(acc.a, 1e-4);
+		normal = dot(accN, accN) > 1e-12 ? normalize(accN) : view;
+		hit = accHit / a;
+		return float4(acc.rgb / a, acc.a / max(known, 1e-4));
+	}{{end}}
+
+{{define "hlsl_march"}}	// Shell returns the depth of the shell behind each depth texel.
+	float Shell()
+	{
+		float range = KILN_DEPTH_FAR - KILN_DEPTH_NEAR;
+		return max(KILN_SHELL * range, 2.0 * range / (float)KILN_MARCH_STEPS * exp2(-(float)KILN_REFINE_STEPS));
+	}
+
+	// Behind returns how far behind the surface of the frame looking along dir (cg.xy its cell, cg.z its animation frame) the ray p + t*ray lies at height above the center, negative in front of it, or -1e4 where the ray meets the frame beside its silhouette.
+	float Behind({{template "hlsl_any_tex_params" .}}, float3 cg, float3 dir, float3 right, float3 up, float3 p, float3 ray, float height)
+	{
+		float2 fuv = RayUV(dir, right, up, p, ray, height);
+		if (any(fuv < 0.0) || any(fuv > 1.0)) { return -1e4; }
+		float2 d = DepthAt({{template "hlsl_any_tex_args" .}}, cg, fuv);
+		if (d.y < 0.5) { return -1e4; }
+		return Height(d.x) - height;
+	}
+
+	// March ray-marches the ray p + t*ray through the frame's depth from the near side of its depth range to the far. Where a step passes behind the surface it halves back to where the ray crossed into it: through the surface's front is a hit, and through the side of the silhouette is one only within the shell's depth of the surface, since deeper the ray passes behind what the frame saw. It returns the first hit's height above the center in x with y 1; or y 0 when the ray meets no surface, and -1 when it passes behind one without a hit.
+	float2 March({{template "hlsl_any_tex_params" .}}, float3 cg, float3 dir, float3 right, float3 up, float3 p, float3 ray)
+	{
+		float top = 0.5 * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR);
+		float stepH = 2.0 * top / (float)KILN_MARCH_STEPS;
+		float shell = Shell();
+		float above = top;
+		bool wasBehind = false;
+		float state = 0.0;
+		[loop] for (int i = 0; i <= KILN_MARCH_STEPS; i++)
+		{
+			float h = top - stepH * (float)i;
+			bool behind = Behind({{template "hlsl_any_tex_args" .}}, cg, dir, right, up, p, ray, h) >= 0.0;
+			if (behind && !wasBehind)
+			{
+				float lo = above;
+				float hi = h;
+				[loop] for (int j = 0; j < KILN_REFINE_STEPS; j++)
+				{
+					float mid = 0.5 * (lo + hi);
+					if (Behind({{template "hlsl_any_tex_args" .}}, cg, dir, right, up, p, ray, mid) >= 0.0)
+					{
+						hi = mid;
+					}
+					else
+					{
+						lo = mid;
+					}
+				}
+				if (Behind({{template "hlsl_any_tex_args" .}}, cg, dir, right, up, p, ray, hi) <= shell) { return float2(hi, 1.0); }
+				state = -1.0;
+			}
+			if (!behind) { above = h; }
+			wasBehind = behind;
+		}
+		return float2(0.0, state);
 	}{{end}}
 
 {{define "hlsl_corner"}}	// Corner returns the Kiln-space position of a camera-facing quad corner covering the bounding sphere seen from cam, relative to the center; uv in [0, 1]^2 picks the corner.

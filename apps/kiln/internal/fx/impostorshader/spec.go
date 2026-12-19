@@ -1,6 +1,6 @@
 // Package impostorshader writes the runtime shaders that draw the octahedral impostor atlases kiln billboard -mode octahedral bakes, for Unity, Unreal, Godot and NSGo-style WGSL renderers.
 //
-// This file is the reference of the frame mapping every generated shader implements: which three atlas frames a view direction blends and with what weights, each frame's camera basis, where a view ray lands in a frame, and how a depth texel becomes a height. The templates spell the same steps in each language, and the tests hold this reference to the baker.
+// This file is the reference of the frame mapping every generated shader implements: which three atlas frames a view direction blends and with what weights, each frame's camera basis, where a view ray lands in a frame, how a depth texel becomes a height, and how a ray marches through a frame's depth. The templates spell the same steps in each language, and the tests hold this reference to the baker.
 package impostorshader
 
 import (
@@ -93,4 +93,37 @@ func normalize(a [3]float64) [3]float64 {
 		return a
 	}
 	return scale(a, 1/l)
+}
+
+// Beside is what a march's behind function returns where the ray meets the frame beside its silhouette.
+const Beside = -1e4
+
+// March is the depth ray-march every generated shader runs through each blended frame, for a ray whose height above the impostor's center along the frame's direction falls from top to -top: steps even steps, refine halvings of each step that passes behind the frame's surface, and a crossing into the surface more than shell behind it taken as the side of a surface the frame cannot see behind. behind returns how far behind the surface the ray lies at a height, negative in front of it, or Beside. March returns the height of the first hit and state 1; or state 0 when the ray meets no surface, and -1 when it passes behind one without a hit.
+func March(top float64, steps, refine int, shell float64, behind func(h float64) float64) (float64, int) {
+	step := 2 * top / float64(steps)
+	above, wasBehind, state := top, false, 0
+	for i := 0; i <= steps; i++ {
+		h := top - step*float64(i)
+		in := behind(h) >= 0
+		if in && !wasBehind {
+			lo, hi := above, h
+			for range refine {
+				mid := 0.5 * (lo + hi)
+				if behind(mid) >= 0 {
+					hi = mid
+				} else {
+					lo = mid
+				}
+			}
+			if behind(hi) <= shell {
+				return hi, 1
+			}
+			state = -1
+		}
+		if !in {
+			above = h
+		}
+		wasBehind = in
+	}
+	return 0, state
 }

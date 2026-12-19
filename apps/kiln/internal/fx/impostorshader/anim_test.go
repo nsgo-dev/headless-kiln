@@ -244,8 +244,8 @@ func TestGeneratedAnimShadersCompileWithGlslc(t *testing.T) {
 			utype+" MakeTex("+tex+" t, SamplerState s) { "+utype+" u; u.tex = t; u.samplerstate = s; return u; }\n"+
 			unity+"\nfloat4 main(float4 pos : SV_Position, float3 posOS : TEXCOORD0, float4 inst : TEXCOORD1) : SV_Target {\n"+
 			"\tfloat3 corner; KilnAnimImpostorVertex_float(posOS, float3(3.0, 2.0, 5.0), corner);\n"+
-			"\tfloat3 c, n; float a, clip;\n"+
-			"\tKilnAnimImpostorFragment_float("+strings.Join(sgArgs, ", ")+", corner, float3(3.0, 2.0, 5.0), inst.x, inst.y, inst.z, inst.w, c, a, clip, n);\n"+
+			"\tfloat3 c, n; float a, clip, depth = 0.0;\n"+
+			"\tKilnAnimImpostorFragment_float("+strings.Join(sgArgs, ", ")+", corner, float3(3.0, 2.0, 5.0), inst.x, inst.y, inst.z, inst.w, c, a, clip, n"+depthArg(p.HasDepth, "depth")+");\n"+
 			"\treturn float4(c * n, a - clip);\n}\n")
 
 		// glslang rejects member functions of a struct declared inside a function, which DXC and FXC accept, so the struct before each body's "k" moves to file scope.
@@ -262,9 +262,9 @@ func TestGeneratedAnimShadersCompileWithGlslc(t *testing.T) {
 			"float4 main(float3 pos : POSITION) : SV_Position {\n\treturn float4(KilnVertex(pos, float3(300.0, 500.0, 200.0)), 1.0);\n}\n")
 		pGlobal, pLocal := hoist(fileNamed(t, all[TargetUnreal], "KilnAnimImpostorPixel.hlsl"), "KilnAnimImpostorPS")
 		compile(fmt.Sprintf("anim_unreal_pixel%d.hlsl", i), "hlsl", "frag", pGlobal+strings.Join(decl, "\n")+"\n"+
-			"float4 KilnPixel("+strings.Join(texParams, ", ")+", float3 PositionLocal, float3 CameraLocal, float Clip, float Time, float TimeOffset, float Speed, out float3 NormalLocal) {\n"+pLocal+"}\n"+
+			"float4 KilnPixel("+strings.Join(texParams, ", ")+", float3 PositionLocal, float3 CameraLocal, float Clip, float Time, float TimeOffset, float Speed, out float3 NormalLocal"+depthArg(p.HasDepth, "out float DepthOffset")+") {\n"+pLocal+"}\n"+
 			"float4 main(float4 pos : SV_Position, float3 posL : TEXCOORD0, float4 inst : TEXCOORD1) : SV_Target {\n"+
-			"\tfloat3 n;\n\tfloat4 c = KilnPixel("+strings.Join(uArgs, ", ")+", posL, float3(300.0, 500.0, 200.0), inst.x, inst.y, inst.z, inst.w, n);\n"+
+			"\tfloat3 n;\n\tfloat depth = 0.0;\n\tfloat4 c = KilnPixel("+strings.Join(uArgs, ", ")+", posL, float3(300.0, 500.0, 200.0), inst.x, inst.y, inst.z, inst.w, n"+depthArg(p.HasDepth, "depth")+");\n"+
 			"\treturn c * n.x;\n}\n")
 
 		godot := fileNamed(t, all[TargetGodot], "kiln_anim_impostor.gdshader")
@@ -282,7 +282,7 @@ func TestGeneratedAnimShadersCompileWithGlslc(t *testing.T) {
 		}
 		glsl += "layout(location = 0) in vec3 kiln_pos;\nlayout(location = 1) in vec3 kiln_cam;\nlayout(location = 2) in vec4 inst;\nlayout(location = 0) out vec4 frag;\n" +
 			godot[begin:end] +
-			"void main() {\n\tvec3 n;\n\tvec3 p = kiln_corner(kiln_card_uv(kiln_pos), kiln_cam) + kiln_pos;\n\tfrag = kiln_shade(kiln_frame(inst.x, inst.y + inst.z * inst.w), p, normalize(p - kiln_cam), normalize(kiln_cam), n) * n.x;\n}\n"
+			"void main() {\n\tvec3 n;\n\tfloat hit;\n\tvec3 p = kiln_corner(kiln_card_uv(kiln_pos), kiln_cam) + kiln_pos;\n\tfrag = kiln_shade(kiln_frame(inst.x, inst.y + inst.z * inst.w), p, normalize(p - kiln_cam), normalize(kiln_cam), n, hit) * n.x * hit;\n}\n"
 		compile(fmt.Sprintf("anim_godot%d.frag", i), "glsl", "frag", glsl)
 	}
 }

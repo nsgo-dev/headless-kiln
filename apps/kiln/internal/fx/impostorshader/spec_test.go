@@ -114,3 +114,29 @@ func TestHeightAndQuadScale(t *testing.T) {
 		t.Errorf("QuadScale inside the sphere = %v, want 20", s)
 	}
 }
+
+func TestMarch(t *testing.T) {
+	// A slab whose top lies at height 0.25 under the ray from x 0 to 1, beside the silhouette elsewhere: the ray falls one unit per height step, so x is how far it has fallen below the top at 1.
+	slab := func(x func(h float64) float64) func(h float64) float64 {
+		return func(h float64) float64 {
+			if px := x(h); px < 0 || px > 1 {
+				return Beside
+			}
+			return 0.25 - h
+		}
+	}
+	if h, state := March(1, 8, 4, 0.06, slab(func(h float64) float64 { return 0.5 })); state != 1 || math.Abs(h-0.25) > 2.0/8/16 {
+		t.Errorf("ray through the top: height %v state %d, want 0.25 and 1", h, state)
+	}
+	if _, state := March(1, 8, 4, 0.06, slab(func(h float64) float64 { return 2 })); state != 0 {
+		t.Errorf("ray beside the slab: state %d, want 0", state)
+	}
+	// Entering through the side at height -0.5, far below the top, is passing behind what the frame saw.
+	if _, state := March(1, 8, 4, 0.06, slab(func(h float64) float64 { return -0.5 - h })); state != -1 {
+		t.Errorf("ray into the side: state %d, want -1", state)
+	}
+	// Entering through the side just under the top, within the shell, is a hit.
+	if h, state := March(1, 8, 4, 0.06, slab(func(h float64) float64 { return 0.22 - h })); state != 1 || h > 0.25 || h < 0.25-0.06 {
+		t.Errorf("ray into the side within the shell: height %v state %d, want a hit just under 0.25", h, state)
+	}
+}

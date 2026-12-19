@@ -12,6 +12,9 @@ const KILN_RADIUS: f32 = {{f .Radius}};
 const KILN_DEPTH_NEAR: f32 = {{f .DepthNear}};
 const KILN_DEPTH_FAR: f32 = {{f .DepthFar}};
 const KILN_ALPHA_CUTOFF: f32 = {{f .AlphaCutoff}};
+{{- if .HasDepth}}
+{{template "wgsl_march_consts" .}}
+{{- end}}
 
 struct KilnBlend {
 	c0: vec2<f32>,
@@ -20,10 +23,7 @@ struct KilnBlend {
 	w: vec3<f32>,
 }
 
-struct KilnSample {
-	color: vec4<f32>,
-	normal: vec3<f32>,
-}
+{{template "wgsl_sample" .}}
 
 {{template "wgsl_codec" .}}
 
@@ -33,55 +33,76 @@ struct KilnSample {
 
 // kiln_frame_uv intersects the ray p + t*ray with the plane height above the center along dir and returns the hit in the frame's image, v down.
 fn kiln_frame_uv(dir: vec3<f32>, right: vec3<f32>, up: vec3<f32>, p: vec3<f32>, ray: vec3<f32>, height: f32) -> vec2<f32> {
-	let facing = min(dot(ray, dir), -0.1);
-	let x = p + ray * ((height - dot(p, dir)) / facing);
+	let x = p + ray * kiln_ray_t(dir, p, ray, height);
 	return vec2<f32>(dot(x, right), -dot(x, up)) / (2.0 * KILN_RADIUS) + 0.5;
 }
 
 fn kiln_atlas_uv(cell: vec2<f32>, fuv: vec2<f32>) -> vec2<f32> { return (cell + fuv) / KILN_GRID; }
 
+// kiln_frame returns the frame of atlas cell cell.
+fn kiln_frame(cell: vec2<f32>) -> KilnFrame {
+	var f: KilnFrame;
+	f.dir = kiln_frame_dir(cell);
+	f.right = kiln_frame_right(f.dir);
+	f.up = kiln_frame_up(f.dir, f.right);
+	f.cell = cell;
+	f.g = 0.0;
+	return f;
+}
+{{- if .HasDepth}}
+
+fn kiln_ray_uv(f: KilnFrame, p: vec3<f32>, ray: vec3<f32>, height: f32) -> vec2<f32> { return kiln_frame_uv(f.dir, f.right, f.up, p, ray, height); }
+
+// kiln_depth_at returns the normalized depth and the coverage of frame f's depth atlas at fuv. The bake stores straight depth and gives the empty texels beside the silhouette their covered neighbours' depth, so a filtered sample's red is the depth of the surface there and its alpha the beauty's coverage.
+fn kiln_depth_at(f: KilnFrame, fuv: vec2<f32>) -> vec2<f32> {
+	return textureSampleLevel(impostor_depth, impostor_depth_sampler, kiln_atlas_uv(f.cell, fuv), 0.0).ra;
+}
+
 {{template "wgsl_height" .}}
 
-// kiln_sample_frame returns the frame's premultiplied color scaled by w, and its normal scaled the same way.
+{{template "wgsl_march" .}}
+{{- end}}
+
+// kiln_sample_frame returns, for the ray p + t*ray, the frame's premultiplied color scaled by w, and its normal and hit distance scaled the same way, with w as known unless the ray passes behind the frame's surface.
 fn kiln_sample_frame(cell: vec2<f32>, w: f32, p: vec3<f32>, ray: vec3<f32>) -> KilnSample {
 	var out: KilnSample;
-	out.color = vec4<f32>(0.0);
-	out.normal = vec3<f32>(0.0);
-	let dir = kiln_frame_dir(cell);
-	let right = kiln_frame_right(dir);
-	let up = kiln_frame_up(dir, right);
-	var fuv = kiln_frame_uv(dir, right, up, p, ray, 0.0);
+	let f = kiln_frame(cell);
 {{- if .HasDepth}}
-	let d = textureSampleLevel(impostor_depth, impostor_depth_sampler, kiln_atlas_uv(cell, clamp(fuv, vec2<f32>(0.0), vec2<f32>(1.0))), 0.0);
-	fuv = kiln_frame_uv(dir, right, up, p, ray, kiln_height(d));
-{{- end}}
+	let m = kiln_march(f, p, ray);
+	if (m.w < -0.5) { return out; }
+	out.known = w;
+	if (m.w < 0.5) { return out; }
+	let fuv = m.xy;
+	let t = kiln_ray_t(f.dir, p, ray, m.z);
+{{- else}}
+	out.known = w;
+	let fuv = kiln_frame_uv(f.dir, f.right, f.up, p, ray, 0.0);
 	if (any(fuv < vec2<f32>(0.0)) || any(fuv > vec2<f32>(1.0))) { return out; }
+	let t = kiln_ray_t(f.dir, p, ray, 0.0);
+{{- end}}
 	let uv = kiln_atlas_uv(cell, fuv);
 	let c = textureSampleLevel(impostor_albedo, impostor_albedo_sampler, uv, 0.0);
+{{- if .HasDepth}}
+	let a = w;
+{{- else}}
 	let a = c.a * w;
+{{- end}}
 {{- if .HasNormal}}
 	var n = textureSampleLevel(impostor_normal, impostor_normal_sampler, uv, 0.0).rgb * 2.0 - 1.0;
 {{- if .Tangent}}
-	n = n.x * right + n.y * up + n.z * dir;
+	n = n.x * f.right + n.y * f.up + n.z * f.dir;
 {{- end}}
 	out.normal = n * a;
 {{- end}}
 	out.color = vec4<f32>(c.rgb * a, a);
+	out.t = t * a;
 	return out;
 }
 
-// kiln_shade blends the three frames around view for the ray p + t*ray and returns straight color and coverage, with the surface normal in Kiln's axes.
+// kiln_shade blends the three frames around view for the ray p + t*ray and returns straight color and coverage, the surface normal in Kiln's axes and how far along the ray the surface lies.
 fn kiln_shade(p: vec3<f32>, ray: vec3<f32>, view: vec3<f32>) -> KilnSample {
 	let b = kiln_blend(view);
-	let s0 = kiln_sample_frame(b.c0, b.w.x, p, ray);
-	let s1 = kiln_sample_frame(b.c1, b.w.y, p, ray);
-	let s2 = kiln_sample_frame(b.c2, b.w.z, p, ray);
-	let acc = s0.color + s1.color + s2.color;
-	let acc_n = s0.normal + s1.normal + s2.normal;
-	var out: KilnSample;
-	out.normal = select(view, normalize(acc_n), dot(acc_n, acc_n) > 1e-12);
-	out.color = vec4<f32>(acc.rgb / max(acc.a, 1e-4), acc.a);
-	return out;
+	return kiln_resolve(kiln_sample_frame(b.c0, b.w.x, p, ray), kiln_sample_frame(b.c1, b.w.y, p, ray), kiln_sample_frame(b.c2, b.w.z, p, ray), view);
 }
 
 {{template "wgsl_corner" .}}
@@ -213,10 +234,105 @@ fn kiln_blend(view: vec3<f32>) -> KilnBlend {
 {{- end}}
 
 {{define "wgsl_height" -}}
-// kiln_height returns the height above the view plane of depth atlas sample d. Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
-fn kiln_height(d: vec4<f32>) -> f32 {
-	if (d.a < 0.5) { return 0.0; }
-	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d.r * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+// kiln_height returns the height above the frame's plane of normalized depth d.
+fn kiln_height(d: f32) -> f32 {
+	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+}
+{{- end}}
+
+{{define "wgsl_march_consts" -}}
+// The depth ray-march through each blended frame: KILN_MARCH_STEPS even steps through the depth range, and KILN_REFINE_STEPS halvings of each step that passes behind a surface. Each depth texel is a shell KILN_SHELL of the depth range deep: a ray entering a surface deeper than that passes behind it.
+const KILN_MARCH_STEPS: i32 = {{.MarchSteps}};
+const KILN_REFINE_STEPS: i32 = {{.RefineSteps}};
+const KILN_SHELL: f32 = {{f .Shell}};
+{{- end}}
+
+{{define "wgsl_sample" -}}
+// KilnFrame is one baked view a pixel blends: its direction toward its camera and image axes, its atlas cell and, for an animated impostor, its frame.
+struct KilnFrame {
+	dir: vec3<f32>,
+	right: vec3<f32>,
+	up: vec3<f32>,
+	cell: vec2<f32>,
+	g: f32,
+}
+
+// KilnSample is a frame's or a blend's color, normal and hit distance t along the ray; a frame's are premultiplied by its coverage times its view weight, and known is the view weight when the frame can tell what the ray meets.
+struct KilnSample {
+	color: vec4<f32>,
+	normal: vec3<f32>,
+	t: f32,
+	known: f32,
+}
+
+// kiln_ray_t returns how far along ray from p the ray reaches height above the center along dir, as seen from a camera on the dir side.
+fn kiln_ray_t(dir: vec3<f32>, p: vec3<f32>, ray: vec3<f32>, height: f32) -> f32 {
+	return (height - dot(p, dir)) / min(dot(ray, dir), -0.1);
+}
+
+// kiln_resolve blends frame samples into straight color and coverage: color weighs each frame by its view weight and its coverage, and coverage is the hits' share of the frames that can tell, so a frame whose ray passes behind its own surface neither adds nor removes coverage.
+fn kiln_resolve(s0: KilnSample, s1: KilnSample, s2: KilnSample, view: vec3<f32>) -> KilnSample {
+	let acc = s0.color + s1.color + s2.color;
+	let acc_n = s0.normal + s1.normal + s2.normal;
+	let a = max(acc.a, 1e-4);
+	var out: KilnSample;
+	out.normal = select(view, normalize(acc_n), dot(acc_n, acc_n) > 1e-12);
+	out.known = s0.known + s1.known + s2.known;
+	out.color = vec4<f32>(acc.rgb / a, acc.a / max(out.known, 1e-4));
+	out.t = (s0.t + s1.t + s2.t) / a;
+	return out;
+}
+{{- end}}
+
+{{define "wgsl_march" -}}
+// kiln_shell returns the depth of the shell behind each depth texel.
+fn kiln_shell() -> f32 {
+	let range = KILN_DEPTH_FAR - KILN_DEPTH_NEAR;
+	return max(KILN_SHELL * range, 2.0 * range / f32(KILN_MARCH_STEPS) * exp2(-f32(KILN_REFINE_STEPS)));
+}
+
+// kiln_behind returns how far behind frame f's surface the ray p + t*ray lies at height above the center, negative in front of it, or -1e4 where the ray meets the frame beside its silhouette.
+fn kiln_behind(f: KilnFrame, p: vec3<f32>, ray: vec3<f32>, height: f32) -> f32 {
+	let fuv = kiln_ray_uv(f, p, ray, height);
+	if (any(fuv < vec2<f32>(0.0)) || any(fuv > vec2<f32>(1.0))) { return -1e4; }
+	let d = kiln_depth_at(f, fuv);
+	if (d.y < 0.5) { return -1e4; }
+	return kiln_height(d.x) - height;
+}
+
+// kiln_march ray-marches the ray p + t*ray through frame f's depth from the near side of its depth range to the far. Where a step passes behind the surface it halves back to where the ray crossed into it: through the surface's front is a hit, and through the side of the silhouette is one only within the shell's depth of the surface, since deeper the ray passes behind what the frame saw. It returns the first hit as image coordinates in xy and height above the center in z, with w 1; or w 0 when the ray meets no surface, and -1 when it passes behind one without a hit.
+fn kiln_march(f: KilnFrame, p: vec3<f32>, ray: vec3<f32>) -> vec4<f32> {
+	let top = 0.5 * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR);
+	let step = 2.0 * top / f32(KILN_MARCH_STEPS);
+	let shell = kiln_shell();
+	var above = top;
+	var was_behind = false;
+	var state = 0.0;
+	for (var i = 0; i <= KILN_MARCH_STEPS; i = i + 1) {
+		let h = top - step * f32(i);
+		let behind = kiln_behind(f, p, ray, h) >= 0.0;
+		if (behind && !was_behind) {
+			var lo = above;
+			var hi = h;
+			for (var j = 0; j < KILN_REFINE_STEPS; j = j + 1) {
+				let mid = 0.5 * (lo + hi);
+				if (kiln_behind(f, p, ray, mid) >= 0.0) {
+					hi = mid;
+				} else {
+					lo = mid;
+				}
+			}
+			if (kiln_behind(f, p, ray, hi) <= shell) {
+				return vec4<f32>(kiln_ray_uv(f, p, ray, hi), hi, 1.0);
+			}
+			state = -1.0;
+		}
+		if (!behind) {
+			above = h;
+		}
+		was_behind = behind;
+	}
+	return vec4<f32>(0.0, 0.0, 0.0, state);
 }
 {{- end}}
 
@@ -252,5 +368,11 @@ fn kiln_eye() -> vec4<f32> {
 		return vec4<f32>(inv * (camera.eye.xyz - pbr_draw.model[3].xyz) - KILN_CENTER, 1.0);
 	}
 	return vec4<f32>(normalize(inv * camera.eye.xyz), 0.0);
+}
+
+// kiln_clip_depth returns the clip-space depth of x, in Kiln space relative to the center. A renderer that writes @builtin(frag_depth) writes kiln_clip_depth(in.kiln_pos + ray * s.t) from kiln_shade's s, so the impostor meets the ground and other geometry where its surface does; NSGo's WGSL front end accepts no fragment builtin outputs yet, so in NSGo Game fs_main keeps the card's depth.
+fn kiln_clip_depth(x: vec3<f32>) -> f32 {
+	let clip = camera.view_proj * (pbr_draw.model * vec4<f32>(x + KILN_CENTER, 1.0));
+	return clip.z / clip.w;
 }
 {{- end}}
