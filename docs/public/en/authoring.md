@@ -2713,6 +2713,20 @@ kiln aseprite export out/hero.json -o hero.aseprite
 - Raw, compressed and linked cels are read, and tilemap cels from a tileset kept in the file, flips included; a tileset in an external file is refused by name.
 - Export rebuilds each frame's untrimmed cell, mirroring `-mirror` frames, as a cel of one layer trimmed to its opaque pixels, links a frame whose picture repeats an earlier one, and gives a sprite of at most 256 colours its palette. Tags are the atlas's own, or one per clip and direction as `kiln sprite` tags them, played once unless the clip loops; `-points` become one-pixel slices pivoted on their pixel and `-hitboxes` slices of their bounds.
 
+### Texture atlases
+
+`kiln texatlas` packs loose sprites, icons and VFX frames into MaxRects atlases with each engine's metadata, as TexturePacker does: `json` (kiln's own), `phaser` (TexturePacker's JSON Hash), `godot`, `unity`, `libgdx`, `spine`, `starling` (Sparrow XML) and `cocos2d` (plist format 3).
+
+```sh
+kiln texatlas icons/ -out-dir out -name hud -format phaser -rotate -alias
+kiln texatlas fx/ -out-dir out -name fx -format libgdx -multipack -max-size 1024 -scales 1,0.5
+```
+
+- `-rotate` turns a sprite 90° where that packs tighter, in the direction the format's runtime turns it back: clockwise for json, phaser, starling and cocos2d, counter-clockwise for libgdx and spine. Godot's AtlasTexture and Unity's sprite rects cannot describe a turned sprite, so they refuse it. Kiln's own readers (`texspritelight`, `spritephysics`, `aseprite`, NSGo Game's `sprite.LoadAtlas`) process frames as stored and refuse rotated atlases too.
+- `-multipack` starts a new page whenever the rest no longer fit `-max-size`, each page `<name>-<n>.png`; libgdx, spine and godot list every page in one file, the other formats write one file per page.
+- `-alias` stores sprites whose trimmed pixels are identical once; every name keeps its own trim and points at the shared rectangle, and cocos2d lists an alias trimmed alike in its sprite's `aliases`.
+- `-scales` packs each scale as its own `<name>@<scale>x` variant from sprites resampled with premultiplied area averaging, so each variant trims and packs at its own resolution and Phaser's `meta.scale` records it. Polygon (mesh) packing is not supported.
+
 ### Sprite collision shapes
 
 `kiln spritephysics` gives a sprite the collision shapes a 2D physics engine needs, as CodeAndWeb's PhysicsEditor does: it outlines the opaque pixels, holes and separate islands included, simplifies the outlines and cuts them into convex pieces, and writes them for Godot, Unity, Phaser and Box2D.
@@ -2725,7 +2739,7 @@ kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,ph
 - A pixel is solid above `-threshold` alpha, after `-dilate` grows the solid area; outlines run through the midpoints between solid and empty pixel centres (marching squares), so a diagonal touch joins two pixels as kiln's other masks do. Islands and holes under `-min-area` square pixels are dropped.
 - `-tolerance` is the farthest a simplified outline may stray from the traced one (Douglas–Peucker); `-max-verts` caps each outline and wins over the tolerance. Outlines that would cross after simplifying get vertices back until they do not, so pieces never come from a self-intersecting outline.
 - Pieces come from triangulating each island with its holes and merging triangles while the result stays convex and within `-piece-verts` (8, Box2D's limit). They never overlap and cover the island exactly, though they are not the fewest possible.
-- With `-atlas` (kiln sprite's, kiln spriteslice's, kiln texatlas's or TexturePacker's JSON), every frame is traced alone and its shapes are placed in the untrimmed frame. The shapes JSON (`-o`) holds every frame's outlines, holes and pieces in pixels of that frame from its top left, y down.
+- With `-atlas` (kiln sprite's, kiln spriteslice's, kiln texatlas's or TexturePacker's JSON, without rotated frames), every frame is traced alone and its shapes are placed in the untrimmed frame. The shapes JSON (`-o`) holds every frame's outlines, holes and pieces in pixels of that frame from its top left, y down.
 - Each engine gets its own axes: Godot a `.tscn` whose body holds a `CollisionPolygon2D` per outline (pieces for islands with holes, which its solid build mode cannot take, or for all with `-convex`), in pixels from the pivot, y down, the frames after the first disabled for an AnimationPlayer to switch; Unity a `.unity.json` and `KilnSpritePhysics.cs`, an editor script that sets the paths as each sprite's Custom Physics Shape through the Sprite Editor's data provider (package `com.unity.2d.sprite`; holes are paths of their own); Phaser PhysicsEditor's Matter.js JSON for `this.matter.add.sprite(x, y, key, frame, { shape })`, in pixels from the frame's top left, which Phaser positions by the centre of mass; Box2D a RUBE scene with a body per frame, in metres (`-ppu` pixels each) from the pivot, y up, counter-clockwise.
 - The pivot is the atlas's, or the frame's centre (where a centred Sprite2D draws), unless `-pivot x,y` gives fractions of the untrimmed frame from its top left.
 
@@ -2782,7 +2796,7 @@ kiln texspritelight -in crate.png -height-mask crate-planks.png -engine unreal -
 
 - `-profile` shapes the bevel: `round` is a quarter circle, steep at the edge, `linear` a chamfer, `flat-top` a soft S-curve, and `pillow` swells over the whole sprite like a cushion. Past the bevel the sprite is a flat plateau; `-depth` sets how high it rises as a fraction of `-bevel`.
 - `-relief` adds the drawing's own detail: luminance finer than `-relief-radius`, so flat colour stays flat and only strokes and texture emboss. `-height-mask` adds a painted height on top (negative `-mask-strength` carves), for seams and panels the colours do not show.
-- With `-atlas` (kiln sprite's or kiln texatlas's JSON, or TexturePacker's), every frame is processed alone and its border counts as the sprite's edge, so no frame's height, blur or occlusion reaches its neighbours. Rotated frames are refused.
+- With `-atlas` (kiln sprite's or kiln texatlas's JSON, or TexturePacker's, without rotated frames), every frame is processed alone and its border counts as the sprite's edge, so no frame's height, blur or occlusion reaches its neighbours. Rotated frames are refused.
 - Occlusion is measured above each pixel's tangent plane, so a convex bevel stays unoccluded and only creases darken; specular follows brightness and dims in creases, where roughness rises. The maps are deterministic.
 - Normals are OpenGL (green up), which Unity and Godot read; `-engine unreal` or `-flip-y` writes DirectX (green down) for Unreal.
 
