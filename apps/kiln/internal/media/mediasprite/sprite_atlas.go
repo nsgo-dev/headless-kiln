@@ -98,6 +98,12 @@ type SpriteAtlasOptions struct {
 	Rotate SpriteRotation
 	// Alias stores sprites whose packed pixels are identical once; every name keeps its own trim and points at the shared rectangle.
 	Alias bool
+	// Polygon packs sprites by their outline polygons instead of their rectangles, keeping the rectangle packing when that is no larger, and gives every entry its mesh. With Rotate it tries all four quarter turns.
+	Polygon bool
+	// PolygonVerts is the most vertices an outline has (MinSpritePolygonVerts to MaxSpritePolygonVerts, 0 for DefaultSpritePolygonVerts). PolygonThreshold is the alpha fraction a pixel must exceed to count, as kiln cardfit's -threshold, and PolygonDilate the whole pixels the counted area grows by first.
+	PolygonVerts     int
+	PolygonThreshold float64
+	PolygonDilate    int
 }
 
 // DefaultSpriteAtlasOptions returns the standard sprite-sheet packing defaults.
@@ -136,11 +142,17 @@ type SpriteAtlasEntry struct {
 	UV               [4]float64 `json:"uv"` // [u0, v0, u1, v1]
 	// AliasOf names the sprite whose identical pixels this one shares (Alias).
 	AliasOf string `json:"aliasOf,omitempty"`
+	// Rotation is a polygon-packed sprite's clockwise turn in degrees (90, 180 or 270); Rotated is also set when the turn is the 90 degrees the format reads. Frame is then the turned crop's top left with the sprite's own size.
+	Rotation int `json:"rotation,omitempty"`
+	// Vertices, VerticesUV and Triangles are the sprite's mesh with Polygon: its outline in pixels of the untrimmed source, the same points in pixels of the sheet, and triangles indexing them, all wound clockwise on the image (y down). In a polygon-packed sheet only the mesh says which pixels are the sprite's.
+	Vertices   [][2]int `json:"vertices,omitempty"`
+	VerticesUV [][2]int `json:"verticesUV,omitempty"`
+	Triangles  [][3]int `json:"triangles,omitempty"`
 }
 
 // Footprint is the rectangle the entry's pixels cover on the sheet: Frame, with W and H swapped when Rotated.
 func (e SpriteAtlasEntry) Footprint() SpriteRect {
-	if e.Rotated {
+	if e.Rotated || e.Rotation == 90 || e.Rotation == 270 {
 		return SpriteRect{X: e.Frame.X, Y: e.Frame.Y, W: e.Frame.H, H: e.Frame.W}
 	}
 	return e.Frame
@@ -165,6 +177,10 @@ type SpriteAtlasResult struct {
 	Aliases  int
 	// Scale is the variant's scale the metadata records, 0 for an atlas that is not one of several scales.
 	Scale float64
+	// Packing is SpritePackingPolygon or SpritePackingRect for a Polygon atlas and "" otherwise. PolygonArea and RectArea are the sheet areas in pixels the two packers reached (over every page of a multipack), PolygonArea 0 when the outlines did not fit.
+	Packing     string
+	PolygonArea int
+	RectArea    int
 }
 
 type preparedSprite struct {
@@ -214,13 +230,16 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 		return nil, err
 	}
 	res, ok := packSpriteAtlasPage(items, maxSize, opts)
+	if opts.Polygon {
+		return packPolygonAtlas(items, maxSize, opts, res, ok)
+	}
 	if !ok {
 		return nil, fmt.Errorf("sprites (%d items) do not fit within max-size %dx%d", len(items), maxSize, maxSize)
 	}
 	return res, nil
 }
 
-// PackSpriteAtlasPages packs sprites as PackSpriteAtlas does, starting a new page whenever the rest no longer fit within MaxSize: each page holds the sprites, taken largest first, that MaxRects fits on the largest page allowed (a power of two with Pow2), and is then shrunk as a single atlas is. Aliases share their sprite's page.
+// PackSpriteAtlasPages packs sprites as PackSpriteAtlas does, starting a new page whenever the rest no longer fit within MaxSize: each page holds the sprites, taken largest first, that MaxRects fits on the largest page allowed (a power of two with Pow2), and is then shrunk as a single atlas is. Aliases share their sprite's page. With Polygon the outline packer fills pages the same way, and its pages are kept when they total less area than the rectangle packer's.
 func PackSpriteAtlasPages(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([]*SpriteAtlasResult, error) {
 	items, maxSize, err := prepareSpriteAtlas(inputs, opts)
 	if err != nil {
@@ -235,6 +254,7 @@ func PackSpriteAtlasPages(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([
 		}
 	}
 	var pages []*SpriteAtlasResult
+	all := items
 	for len(items) > 0 {
 		placed, rest := maxRectsFill(items, pageSize+opts.Pad, pageSize+opts.Pad, opts.Rotate != SpriteRotateNone)
 		if len(placed) == 0 {
@@ -250,6 +270,21 @@ func PackSpriteAtlasPages(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([
 		}
 		pages = append(pages, res)
 		items = rest
+	}
+	if opts.Polygon {
+		polyPages, shapes := packPolygonPages(all, pageSize, maxSize, opts)
+		rectArea, polyArea := pagesArea(pages), pagesArea(polyPages)
+		if polyPages != nil && polyArea < rectArea {
+			pages = polyPages
+		} else {
+			for _, p := range pages {
+				p.Packing = SpritePackingRect
+				attachRectMeshes(p, shapes)
+			}
+		}
+		for _, p := range pages {
+			p.PolygonArea, p.RectArea = polyArea, rectArea
+		}
 	}
 	return pages, nil
 }
@@ -274,6 +309,17 @@ func prepareSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([]*
 	}
 	if opts.Rotate < SpriteRotateNone || opts.Rotate > SpriteRotateCCW {
 		return nil, 0, fmt.Errorf("unknown sprite rotation %d", opts.Rotate)
+	}
+	if opts.Polygon {
+		if v := opts.PolygonVerts; v != 0 && (v < MinSpritePolygonVerts || v > MaxSpritePolygonVerts) {
+			return nil, 0, fmt.Errorf("polygon vertices must be from %d to %d, got %d", MinSpritePolygonVerts, MaxSpritePolygonVerts, v)
+		}
+		if t := opts.PolygonThreshold; math.IsNaN(t) || t < 0 || t >= 1 {
+			return nil, 0, fmt.Errorf("polygon alpha threshold must be at least 0 and below 1, got %g", t)
+		}
+		if opts.PolygonDilate < 0 || opts.PolygonDilate > MaxCardfitDilate {
+			return nil, 0, fmt.Errorf("polygon dilate must be from 0 to %d pixels, got %d", MaxCardfitDilate, opts.PolygonDilate)
+		}
 	}
 
 	seen := make(map[string]struct{}, len(inputs))
@@ -888,7 +934,11 @@ type jsonSpriteAtlasManifest struct {
 	Extrude      int                `json:"extrude"`
 	Scale        float64            `json:"scale,omitempty"`
 	Rotation     string             `json:"rotation,omitempty"`
-	Sprites      []SpriteAtlasEntry `json:"sprites"`
+	// Packing, PolygonArea and RectArea record which packer a -polygon atlas kept and the sheet area each reached.
+	Packing     string             `json:"packing,omitempty"`
+	PolygonArea int                `json:"polygonArea,omitempty"`
+	RectArea    int                `json:"rectArea,omitempty"`
+	Sprites     []SpriteAtlasEntry `json:"sprites"`
 }
 
 type phaserFrame struct {
@@ -897,6 +947,10 @@ type phaserFrame struct {
 	Trimmed          bool       `json:"trimmed"`
 	SpriteSourceSize SpriteRect `json:"spriteSourceSize"`
 	SourceSize       SpriteSize `json:"sourceSize"`
+	// Vertices, VerticesUV and Triangles are TexturePacker's polygon mesh: points in pixels of the untrimmed source and of the sheet, and triangles indexing them.
+	Vertices   [][2]int `json:"vertices,omitempty"`
+	VerticesUV [][2]int `json:"verticesUV,omitempty"`
+	Triangles  [][3]int `json:"triangles,omitempty"`
 }
 
 type phaserMeta struct {
@@ -937,6 +991,9 @@ type unitySpriteEntry struct {
 	Trimmed          bool       `json:"trimmed"`
 	SourceSize       unitySize  `json:"sourceSize"`
 	SpriteSourceSize unityRect  `json:"spriteSourceSize"`
+	// Vertices and Triangles are the sprite's mesh for Sprite.OverrideGeometry, flat as kiln cardfit's unity sidecar writes them: x, y pairs in Sprite.rect space (y up) and counter-clockwise triangle indices.
+	Vertices  []int `json:"vertices,omitempty"`
+	Triangles []int `json:"triangles,omitempty"`
 }
 
 type unityAtlasManifest struct {
@@ -959,6 +1016,9 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 	if err := checkSpriteAtlasRotation(res, fmtName); err != nil {
 		return nil, "", err
 	}
+	if err := checkSpriteAtlasMeshes(res, fmtName); err != nil {
+		return nil, "", err
+	}
 
 	switch fmtName {
 	case SpriteAtlasFormatJSON:
@@ -973,6 +1033,9 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 			Pad:          res.Pad,
 			Extrude:      res.Extrude,
 			Scale:        res.Scale,
+			Packing:      res.Packing,
+			PolygonArea:  res.PolygonArea,
+			RectArea:     res.RectArea,
 			Sprites:      res.Entries,
 		}
 		if res.Rotation == SpriteRotateCW {
@@ -990,6 +1053,9 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 				Trimmed:          e.Trimmed,
 				SpriteSourceSize: e.SpriteSourceSize,
 				SourceSize:       e.SourceSize,
+				Vertices:         e.Vertices,
+				VerticesUV:       e.VerticesUV,
+				Triangles:        e.Triangles,
 			}
 		}
 		doc := phaserAtlasManifest{
@@ -1029,7 +1095,17 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 			if e.SpriteSourceSize.H > 0 {
 				pivotY = roundUV((float64(e.SourceSize.H)*0.5 - float64(srcTrimBottom)) / float64(e.SpriteSourceSize.H))
 			}
+			var verts, tris []int
+			for _, v := range e.Vertices {
+				verts = append(verts, v[0]-e.SpriteSourceSize.X, e.SpriteSourceSize.Y+e.SpriteSourceSize.H-v[1])
+			}
+			for _, t := range e.Triangles {
+				// Flipping y reverses the winding.
+				tris = append(tris, t[0], t[2], t[1])
+			}
 			sprites[i] = unitySpriteEntry{
+				Vertices:  verts,
+				Triangles: tris,
 				Name: e.Name,
 				Rect: unityRect{
 					X:      e.Frame.X,
@@ -1085,6 +1161,9 @@ func EncodeSpriteAtlasPages(pages []*SpriteAtlasResult, format string, imageFile
 		if err := checkSpriteAtlasRotation(p, fmtName); err != nil {
 			return nil, "", err
 		}
+		if err := checkSpriteAtlasMeshes(p, fmtName); err != nil {
+			return nil, "", err
+		}
 	}
 	switch fmtName {
 	case SpriteAtlasFormatGodot:
@@ -1096,8 +1175,16 @@ func EncodeSpriteAtlasPages(pages []*SpriteAtlasResult, format string, imageFile
 }
 
 // checkSpriteAtlasRotation refuses a page with rotated sprites in a format that cannot describe them or whose readers turn them back the other way.
+// checkSpriteAtlasMeshes refuses a polygon-packed page, whose rectangles overlap, in a format without meshes.
+func checkSpriteAtlasMeshes(res *SpriteAtlasResult, format string) error {
+	if res.Packing == SpritePackingPolygon && !SpriteAtlasFormatMeshes(format) {
+		return fmt.Errorf("atlas format %q has no sprite meshes, which a polygon-packed atlas needs; use json, phaser, unity or cocos2d", format)
+	}
+	return nil
+}
+
 func checkSpriteAtlasRotation(res *SpriteAtlasResult, format string) error {
-	if !slices.ContainsFunc(res.Entries, func(e SpriteAtlasEntry) bool { return e.Rotated }) {
+	if !slices.ContainsFunc(res.Entries, func(e SpriteAtlasEntry) bool { return e.Rotated || e.Rotation != 0 }) {
 		return nil
 	}
 	want, err := SpriteAtlasFormatRotation(format)
