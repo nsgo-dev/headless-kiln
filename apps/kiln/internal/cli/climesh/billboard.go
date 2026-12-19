@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenebillboardcloud"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -24,6 +25,7 @@ const (
 	BillboardModeCross      = scenevfx.BillboardModeCross
 	BillboardModeTri        = scenevfx.BillboardModeTri
 	BillboardModeQuad       = scenevfx.BillboardModeQuad
+	BillboardModeCloud      = scenevfx.BillboardModeCloud
 )
 
 type BillboardResult struct {
@@ -47,6 +49,7 @@ type BillboardResult struct {
 	Views       int                             `json:"views"`
 	Sphere      *mediatexdelight.ImpostorSphere `json:"boundingSphere,omitempty"`
 	MeshStats   *scenevfx.BillboardMeshStats    `json:"meshStats,omitempty"`
+	Cloud       *scenebillboardcloud.Report     `json:"cloud,omitempty"`
 	Bytes       int                             `json:"bytes,omitempty"`
 	PixelSHA256 string                          `json:"pixelSha256,omitempty"`
 	clicore.DeviceDoc

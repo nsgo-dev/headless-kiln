@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenebillboardcloud"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelodgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -51,6 +52,7 @@ type LodgenResult struct {
 	BoundingDiagonal     float64                      `json:"boundingDiagonal"`
 	Levels               []scenelod.LODGenLevelReport `json:"levels"`
 	VertexAO             *scenelod.LODVertexAOReport  `json:"vertexAO,omitempty"`
+	FarCloud             *scenebillboardcloud.Report  `json:"farCloud,omitempty"`
 }
 
 type LodgenManifest struct {
@@ -74,6 +76,8 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		farLOD     string
 		farScreen  float64
 		farSize    int
+		cloudPlns  int
+		cloudErr   float64
 		boneLOD    string
 		minWeight  float64
 		vertexAO   bool
@@ -90,9 +94,11 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.Float64Var(&pixelError, "pixel-error", scenelod.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
-	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material")
+	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads), quad (1 card) or cloud (a billboard cloud of cards fitted to the model's surfaces), with an alpha-cutout material")
 	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
+	fs.IntVar(&cloudPlns, "cloud-planes", scenebillboardcloud.DefaultMaxPlanes, fmt.Sprintf("most cards `N` of -far-lod cloud (1-%d)", scenebillboardcloud.MaxPlanesLimit))
+	fs.Float64Var(&cloudErr, "cloud-error", scenebillboardcloud.DefaultError, fmt.Sprintf("distance a triangle may lie from its -far-lod cloud card, as a `fraction` of the bounding diagonal (above 0, at most %g)", scenebillboardcloud.MaxError))
 	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(animimport.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
 	fs.Float64Var(&minWeight, "bone-lod-min-weight", 0, "drop from each coarser level's skin the joints whose largest influence on that level is below `weight` (0 keeps them), folding their weights into their nearest kept ancestor")
 	fs.BoolVar(&vertexAO, "vertex-ao", false, "bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch")
@@ -118,22 +124,30 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		farLOD = strings.ToLower(strings.TrimSpace(farLOD))
 		switch farLOD {
-		case "", climesh.BillboardModeCross, climesh.BillboardModeTri, climesh.BillboardModeQuad:
+		case "", climesh.BillboardModeCross, climesh.BillboardModeTri, climesh.BillboardModeQuad, climesh.BillboardModeCloud:
 		case climesh.BillboardModeOctahedral:
 			return clicore.Usagef("-far-lod octahedral is not supported: an octahedral impostor needs its runtime shader; use kiln billboard -mode octahedral -shader")
 		default:
-			return clicore.Usagef("-far-lod must be cross, tri or quad, got %q", farLOD)
+			return clicore.Usagef("-far-lod must be cross, tri, quad or cloud, got %q", farLOD)
 		}
-		if farLOD == "" {
-			var stray []string
-			fs.Visit(func(f *flag.Flag) {
-				if f.Name == "far-screen" || f.Name == "far-size" {
-					stray = append(stray, "-"+f.Name)
-				}
-			})
-			if len(stray) > 0 {
-				return clicore.Usagef("%s needs -far-lod", strings.Join(stray, " and "))
+		var farStray, cloudStray []string
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "far-screen", "far-size":
+				farStray = append(farStray, "-"+f.Name)
+			case "cloud-planes", "cloud-error":
+				cloudStray = append(cloudStray, "-"+f.Name)
 			}
+		})
+		if farLOD == "" && len(farStray) > 0 {
+			return clicore.Usagef("%s needs -far-lod", strings.Join(farStray, " and "))
+		}
+		if farLOD != climesh.BillboardModeCloud && len(cloudStray) > 0 {
+			return clicore.Usagef("%s needs -far-lod cloud", strings.Join(cloudStray, " and "))
+		}
+		cloudOpts, err := cliassemble2.ParseCloudOptions(cloudPlns, cloudErr)
+		if err != nil {
+			return err
 		}
 		if math.IsNaN(farScreen) || farScreen <= 0 || farScreen >= 1 {
 			return clicore.Usagef("-far-screen must be between 0 and 1, got %v", farScreen)
@@ -256,7 +270,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		var card *sceneclothedit1.Scene
 		if farLOD != "" {
-			if card, err = a.LodgenFarCard(sc.Built, stem, farLOD, farSize, asJSON); err != nil {
+			if card, doc.FarCloud, err = a.LodgenFarCard(sc.Built, stem, farLOD, farSize, cloudOpts, asJSON); err != nil {
 				return err
 			}
 			if err := chain.AppendCard(card.Built.Drawables[0], farLOD, farScreen); err != nil {
