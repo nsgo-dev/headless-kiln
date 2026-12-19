@@ -476,3 +476,56 @@ func TestPreviewGolden(t *testing.T) {
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "preview.png"), r.Preview(parts, 2), gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
 }
+
+// TestUnityJSON checks each sprite's rectangle lies on the page, its pivot is the root's head, and its mesh and weights line up.
+func TestUnityJSON(t *testing.T) {
+	r := buildFigure(t, DefaultOptions())
+	page := r.Pack()
+	data, err := r.UnityJSON(page, "figure.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Image   string
+		Sprites []struct {
+			Name  string
+			Rect  [4]int
+			Pivot [2]float64
+			Bones []struct {
+				Name     string
+				Parent   int
+				Position [2]float64
+			}
+			Vertices []float64
+			Indices  []int
+			Edges    []int
+			Weights  []float64
+		}
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Image != "figure.png" || len(doc.Sprites) != 1 {
+		t.Fatalf("doc %+v", doc)
+	}
+	s, m := doc.Sprites[0], r.Meshes[0]
+	pb := page.Image.Bounds()
+	if s.Rect[0] < 0 || s.Rect[1] < 0 || s.Rect[0]+s.Rect[2] > pb.Dx() || s.Rect[1]+s.Rect[3] > pb.Dy() {
+		t.Fatalf("rect %v outside the %v page", s.Rect, pb)
+	}
+	root := s.Bones[0].Position
+	if math.Abs(root[0]-s.Pivot[0]*float64(s.Rect[2])) > 1e-2 || math.Abs(root[1]-s.Pivot[1]*float64(s.Rect[3])) > 1e-2 {
+		t.Fatalf("root %v, pivot %v", root, s.Pivot)
+	}
+	if len(s.Vertices) != 2*len(m.Vertices) || len(s.Weights) != 8*len(m.Vertices) || len(s.Indices) != 3*len(m.Triangles) || len(s.Edges) != 2*m.Hull {
+		t.Fatalf("sizes %d %d %d %d", len(s.Vertices), len(s.Weights), len(s.Indices), len(s.Edges))
+	}
+	for i := 0; i < len(s.Vertices); i += 2 {
+		if s.Vertices[i] < 0 || s.Vertices[i] > float64(s.Rect[2]) || s.Vertices[i+1] < 0 || s.Vertices[i+1] > float64(s.Rect[3]) {
+			t.Fatalf("vertex %d at %v,%v outside the sprite", i/2, s.Vertices[i], s.Vertices[i+1])
+		}
+	}
+	if !strings.Contains(UnityScript, "ISpriteMeshDataProvider") || !strings.Contains(UnityScript, "ISpriteBoneDataProvider") {
+		t.Fatal("script lacks the data providers")
+	}
+}

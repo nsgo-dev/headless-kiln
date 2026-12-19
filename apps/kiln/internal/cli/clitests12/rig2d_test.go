@@ -19,7 +19,7 @@ func TestRig2dPNG(t *testing.T) {
 	png, skel := clitest4.Rig2dFigure(t, dir)
 	out := filepath.Join(dir, "rig")
 	preview := filepath.Join(dir, "preview.png")
-	code, stdout, stderr := clitest1.RunCapture(t, "rig2d", "-in", png, "-skeleton", skel, "-o", out, "-preview", preview, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "rig2d", "-in", png, "-skeleton", skel, "-o", out, "-engine", "spine,godot,unity", "-preview", preview, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
 	}
@@ -30,7 +30,7 @@ func TestRig2dPNG(t *testing.T) {
 	if doc.Bones != 4 || len(doc.Parts) != 1 || doc.Parts[0].Name != "figure" || doc.Parts[0].Triangles == 0 || doc.Preview != preview {
 		t.Fatalf("result %+v", doc)
 	}
-	want := []string{"figure.png", "figure.spine.json", "figure.atlas", "figure.tscn"}
+	want := []string{"figure.png", "figure.spine.json", "figure.atlas", "figure.tscn", "figure.unity.json", "KilnRig2D.cs"}
 	if len(doc.Files) != len(want) {
 		t.Fatalf("files %v", doc.Files)
 	}
