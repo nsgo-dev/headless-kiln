@@ -331,6 +331,16 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - Regions connect through `kiln navlink`'s jumps, drops, vaults and climbs, and through the drops and climbs the probes find. A region the player reaches from `-start`, or from the largest region, but cannot return from is `stuck` and warned about; one never reached is `unreachable`.
 - `-write-scene` adds the boxes as one invisible object with a static `body3d` and a `collider3d` of box `shapes`, tagged `kiln-playbounds` and replaced on a rerun. `-glb` copies the level with each box as a `-boxcolonly` collision-only node.
 
+### Culling what the player never sees
+
+`kiln mesh level.scene.yaml -visible-from playbounds -o out/level.glb` removes the triangles no place the player reaches shows: the backs of buildings at a level's edge, the insides of sealed rooms, roofs above every eye and undersides. `kiln hlod` and `kiln lodgen` take the same flags and cull each proxy, or the model before LOD0, so their triangle budgets go to what is seen.
+
+- Each viewpoint renders a cube map of triangle IDs on the CPU, `-visible-res` pixels a face, and a triangle stays when it covers `-visible-min-pixels` of one from any viewpoint; one smaller than a pixel counts one where its centre is not hidden. A face hides what lies behind it unless its material is blended, cut out or transmissive, and the back of a single-sided face neither shows nor hides.
+- `playbounds` stands on the floors `kiln playbounds` finds the player reaches from the largest region, so a room without a way in is never seen from; `navmesh` stands on every floor. Both sample every `-visible-spacing` metres at each of `-visible-eyes`. `cameras` takes the scene's cameras at rest, and points come inline or from a file. `ground:<y>` removes the faces turned down at or below the plane.
+- Viewpoints and pixels are samples, so a face seen only between them can go; `-visible-grow 1` also keeps the ring of triangles around everything kept.
+- `-json` reports the viewpoints, the kept and removed triangles and the removed area in square metres, under `cleanup.visible` for `kiln mesh`, `visible` for `kiln lodgen` and each `kiln hlod` cell. When no viewpoint sees anything, the model stays as it was (`visible-none-seen`).
+- Removing faces opens the surface, so cull a final mesh rather than one that is rigged next, and add an animated camera's path as points, since only rest poses count.
+
 ### Level acoustics
 
 `kiln acoustics level.scene.yaml -engine steamaudio,wwise,godot,unity,unreal -out-dir out/audio` prepares a level for game audio middleware: an acoustic mesh with per-band materials, each room's volume, surfaces and reverberation time, a reverb zone per room and a portal per doorway.
@@ -3348,6 +3358,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `mirror-bones-unpaired` | mesh | warning | `kiln mirror`, `meshmirror`, `symmetrize` or `meshsymmetry` found no left/right joint pair in a skin, by humanoid role or by a `.L`/`.R`, `_L`/`_R` or `Left`/`Right` name, so the mirrored half of its mesh stays bound to the original side's bones and moves with them. |
 | `lod-target-missed` | mesh | warning | A `-lods` triangle count could not be reached: decimation keeps the corners of the model's UV charts and its open borders. |
 | `lod-skipped` | mesh | warning | `-lods` left a node at one level: it has no name or shares it with another node, a coarser level decimated one of its parts away, or a node already has its `_LOD<n>` name. |
+| `visible-none-seen` | mesh | warning | `-visible-from` sees no triangle of the model, so it keeps them all: the viewpoints are in another space than the model, inside a wall, or see only back faces. |
+| `visible-all-seen` | mesh | warning | `-visible-from` sees every triangle of the model, so it removes none. |
 | `skirt-no-contact` | mesh | warning | `kiln meshdirtskirt` found no object within `-contact` of the ground, so it wrote nothing: the object floats, is buried whole, or the ground is not the one it stands on. |
 | `skirt-off-ground` | mesh | warning | Some of the skirt `kiln meshdirtskirt` built lies past the edge of the `-ground` mesh or terrain; those vertices and their triangles are left out. |
 | `rig-fit-failed` | mesh | error | `kiln rig` cannot fit the skeleton: the mesh is already skinned, has no arms or legs it can find and no `-landmark` for them, or two landmarks coincide; nothing is written. |
