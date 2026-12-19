@@ -3,6 +3,7 @@ package mediacore
 import (
 	"image"
 	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -93,5 +94,57 @@ func TestReadPalette(t *testing.T) {
 	}
 	if _, err := ReadPalette(bad); err == nil {
 		t.Error("a 4-digit colour was accepted")
+	}
+}
+
+// TestReadPaletteFormats reads the same three colours from each palette format ReadPalette takes, and refuses malformed GIMP and JASC files.
+func TestReadPaletteFormats(t *testing.T) {
+	dir := t.TempDir()
+	want := []color.RGBA{{0, 0, 0, 255}, {255, 128, 0, 255}, {16, 32, 48, 255}}
+	pngPath := filepath.Join(dir, "p.png")
+	img := image.NewNRGBA(image.Rect(0, 0, 4, 1))
+	for i, c := range want {
+		img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3] = c.R, c.G, c.B, 255
+	}
+	img.Pix[12], img.Pix[15] = 255, 0 // a transparent pixel is no colour
+	f, err := os.Create(pngPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	files := map[string]string{
+		"p.hex": "000000\n#ff8000\n102030\n",
+		"p.gpl": "GIMP Palette\r\nName: Test\r\nColumns: 3\r\n#\r\n  0   0   0\tBlack\r\n255 128   0\tOrange\r\n 16  32  48\r\n",
+		"p.pal": "JASC-PAL\n0100\n3\n0 0 0\n255 128 0\n16 32 48\n",
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"p.hex", "p.gpl", "p.pal", "p.png"} {
+		pal, err := ReadPalette(filepath.Join(dir, name))
+		if err != nil || !slices.Equal(pal, want) {
+			t.Errorf("%s: ReadPalette = %v, %v; want %v", name, pal, err, want)
+		}
+	}
+	for name, body := range map[string]string{
+		"no-header.gpl": "0 0 0\n",
+		"range.gpl":     "GIMP Palette\n256 0 0\n",
+		"short.gpl":     "GIMP Palette\n1 2\n",
+		"count.pal":     "JASC-PAL\n0100\n4\n0 0 0\n",
+		"header.pal":    "PAL\n0100\n1\n0 0 0\n",
+		"riff.pal":      "RIFF\x10\x00\x00\x00PAL data",
+	} {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReadPalette(p); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
 	}
 }

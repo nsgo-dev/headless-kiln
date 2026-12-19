@@ -37,7 +37,7 @@ func parsePixelArt(fs *flag.FlagSet, on bool, oversample int, filter, paletteArg
 	if p := strings.TrimSpace(paletteArg); p != "" {
 		if n, err := strconv.Atoi(p); err == nil {
 			if n < 2 || n > mediacore.MaxPalette {
-				return nil, clicore.Usagef("-palette must be a colour count from 2 to %d or a .hex or .png file, got %d", mediacore.MaxPalette, n)
+				return nil, clicore.Usagef("-palette must be a colour count from 2 to %d or a .hex, .gpl, .pal or .png file, got %d", mediacore.MaxPalette, n)
 			}
 			pa.Colors = n
 		} else {

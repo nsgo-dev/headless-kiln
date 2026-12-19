@@ -214,7 +214,7 @@ func Outline(img *image.RGBA, cell image.Rectangle, col color.RGBA) {
 	}
 }
 
-// ReadPalette reads a fixed palette: a .hex file, one RRGGBB colour per line as Lospec exports it (a leading # and blank lines are allowed), or a .png whose distinct opaque colours, in reading order, are the palette. It refuses an empty palette and one of more than MaxPalette colours.
+// ReadPalette reads a fixed palette: a .hex file, one RRGGBB colour per line as Lospec exports it (a leading # and blank lines are allowed), a GIMP .gpl or JASC .pal file, or a .png whose distinct opaque colours, in reading order, are the palette. It refuses an empty palette and one of more than MaxPalette colours.
 func ReadPalette(path string) ([]color.RGBA, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -235,6 +235,14 @@ func ReadPalette(path string) ([]color.RGBA, error) {
 			}
 			pal = append(pal, color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 255})
 		}
+	case ".gpl":
+		if pal, err = readGPL(path, data); err != nil {
+			return nil, err
+		}
+	case ".pal":
+		if pal, err = readJASC(path, data); err != nil {
+			return nil, err
+		}
 	case ".png":
 		img, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
@@ -253,13 +261,96 @@ func ReadPalette(path string) ([]color.RGBA, error) {
 			}
 		}
 	default:
-		return nil, fmt.Errorf("%s: a palette is a .hex file (one RRGGBB per line) or a .png of its colours", path)
+		return nil, fmt.Errorf("%s: a palette is a .hex file (one RRGGBB per line), a GIMP .gpl or JASC .pal file, or a .png of its colours", path)
 	}
 	switch {
 	case len(pal) == 0:
 		return nil, fmt.Errorf("%s holds no colours", path)
 	case len(pal) > MaxPalette:
 		return nil, fmt.Errorf("%s holds %d colours, more than %d", path, len(pal), MaxPalette)
+	}
+	return pal, nil
+}
+
+// paletteRGB reads the first three whitespace-separated fields of a .gpl or .pal colour line as 0-255 channels; GIMP allows a colour name after them.
+func paletteRGB(path string, line int, text string, fields []string) (color.RGBA, error) {
+	if len(fields) < 3 {
+		return color.RGBA{}, fmt.Errorf("%s:%d: %q is not a colour R G B", path, line, text)
+	}
+	var c [3]uint8
+	for i := range c {
+		v, err := strconv.ParseUint(fields[i], 10, 8)
+		if err != nil {
+			return color.RGBA{}, fmt.Errorf("%s:%d: %q is not a colour R G B of 0-255 each", path, line, text)
+		}
+		c[i] = uint8(v)
+	}
+	return color.RGBA{R: c[0], G: c[1], B: c[2], A: 255}, nil
+}
+
+// readGPL reads a GIMP palette: a "GIMP Palette" line, optional Name: and Columns: lines, # comments, and one "R G B [name]" line per colour.
+func readGPL(path string, data []byte) ([]color.RGBA, error) {
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	var pal []color.RGBA
+	for line := 1; sc.Scan(); line++ {
+		text := strings.TrimSpace(sc.Text())
+		if line == 1 {
+			if text != "GIMP Palette" {
+				return nil, fmt.Errorf("%s:1: a .gpl palette starts with \"GIMP Palette\", got %q", path, text)
+			}
+			continue
+		}
+		if text == "" || strings.HasPrefix(text, "#") || strings.HasPrefix(text, "Name:") || strings.HasPrefix(text, "Columns:") {
+			continue
+		}
+		c, err := paletteRGB(path, line, text, strings.Fields(text))
+		if err != nil {
+			return nil, err
+		}
+		pal = append(pal, c)
+	}
+	return pal, sc.Err()
+}
+
+// readJASC reads a JASC (Paint Shop Pro) palette, as Lospec and Aseprite write .pal files: "JASC-PAL", the version 0100, the colour count, and one "R G B" line per colour.
+func readJASC(path string, data []byte) ([]color.RGBA, error) {
+	if bytes.HasPrefix(data, []byte("RIFF")) {
+		return nil, fmt.Errorf("%s: a binary RIFF .pal palette is not supported; export it as JASC-PAL", path)
+	}
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	var pal []color.RGBA
+	count := -1
+	for line := 1; sc.Scan(); line++ {
+		text := strings.TrimSpace(sc.Text())
+		switch {
+		case line == 1:
+			if text != "JASC-PAL" {
+				return nil, fmt.Errorf("%s:1: a .pal palette starts with JASC-PAL, got %q", path, text)
+			}
+			continue
+		case line == 2:
+			continue // the format version, 0100
+		case line == 3:
+			n, err := strconv.Atoi(text)
+			if err != nil || n < 0 {
+				return nil, fmt.Errorf("%s:3: %q is not a colour count", path, text)
+			}
+			count = n
+			continue
+		case text == "":
+			continue
+		}
+		c, err := paletteRGB(path, line, text, strings.Fields(text))
+		if err != nil {
+			return nil, err
+		}
+		pal = append(pal, c)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if count >= 0 && count != len(pal) {
+		return nil, fmt.Errorf("%s: says %d colours but lists %d", path, count, len(pal))
 	}
 	return pal, nil
 }

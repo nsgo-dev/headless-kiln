@@ -226,7 +226,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&pixelArt, "pixel-art", false, "pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline")
 	fs.IntVar(&oversample, "oversample", 4, "internal render factor `N` (1-8) of -pixel-art")
 	fs.StringVar(&filter, "filter", "area", "-pixel-art downsample `filter`: area (mean of each NxN block) or nearest (its centre pixel)")
-	fs.StringVar(&paletteArg, "palette", "", "-pixel-art palette: a colour count `N` (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, or .png of its colours)")
+	fs.StringVar(&paletteArg, "palette", "", "-pixel-art palette: a colour count `N` (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, GIMP .gpl, JASC .pal, or .png of its colours)")
 	fs.BoolVar(&dither, "dither", false, "ordered (4x4 Bayer) dithering when mapping to -palette")
 	fs.StringVar(&outlineArg, "outline", "", "-pixel-art 1px outline colour `#rrggbb` drawn around each sprite's opaque pixels")
 	fs.BoolVar(&trim, "trim", false, "crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim")
