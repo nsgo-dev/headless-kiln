@@ -2592,6 +2592,7 @@ glTF viewers and engines multiply `COLOR_0` into the base colour, so generators 
 
 - `kiln waterbody` writes `_WATER_MASK` on every part: R foam, G depth from 0 shallow to 1 deep, B flow speed and A edge fade on the water, and R 0, G depth below the surface, B wetness and A 1 on the riverbed or basin. The flow direction stays in `TEXCOORD_1`.
 - `kiln water` writes `_WAVE_MASK`: R the height across the mesh from 0 to 1, G the Jacobian foam and crest mask, B the slope and A 1.
+- `kiln cloud` writes `_CLOUD_MASK`: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade. Alpha-blended parts, cirrus ribbons and the storm glow, also keep a white `COLOR_0` whose alpha is that fade, so their edges stay soft in any viewer.
 
 ### Pivot Painter textures
 

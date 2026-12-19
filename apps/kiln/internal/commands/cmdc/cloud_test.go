@@ -44,7 +44,7 @@ func TestCloudCLIAllTypesAndDeterminismJSON(t *testing.T) {
 			if !resA.OK || resA.Command != "cloud" || resA.Type != kind || resA.Mood != "sunset" || resA.Seed != 23 {
 				t.Fatalf("unexpected envelope: %+v", resA)
 			}
-			if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasUVs || !resA.HasNormals || !resA.HasTangents || !resA.HasVertexColors {
+			if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasUVs || !resA.HasNormals || !resA.HasTangents || resA.MaskAttribute != sceneperf.CloudMaskAttribute || resA.HasVertexColors != (kind == sceneperf.CloudTypeCirrus) {
 				t.Fatalf("expected valid geometry and attributes: %+v", resA)
 			}
 			if resA.Vertices != resB.Vertices || resA.Triangles != resB.Triangles || resA.Bounds != resB.Bounds {
@@ -61,6 +61,9 @@ func TestCloudCLIAllTypesAndDeterminismJSON(t *testing.T) {
 			}
 			if !bytes.Equal(bytesA, bytesB) {
 				t.Fatalf("%s GLB outputs are not byte-identical", kind)
+			}
+			if !bytes.Contains(bytesA, []byte(`"`+sceneperf.CloudMaskAttribute+`"`)) || bytes.Contains(bytesA, []byte(`"COLOR_0"`)) != resA.HasVertexColors {
+				t.Fatalf("%s GLB must carry %s, and COLOR_0 only on alpha-blended parts", kind, sceneperf.CloudMaskAttribute)
 			}
 		})
 	}

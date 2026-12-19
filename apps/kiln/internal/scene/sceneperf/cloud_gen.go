@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -109,8 +110,12 @@ type CloudStats struct {
 	HasUVs          bool           `json:"hasUVs"`
 	HasNormals      bool           `json:"hasNormals"`
 	HasTangents     bool           `json:"hasTangents"`
-	HasVertexColors bool           `json:"hasVertexColors"`
+	HasVertexColors bool           `json:"hasVertexColors"`         // true when an alpha-blended part (cirrus ribbons, storm glow) keeps white COLOR_0 carrying the edge fade in alpha
+	MaskAttribute   string         `json:"maskAttribute,omitempty"` // custom vertex attribute holding the cloud mask (R sun-lit height, G thickness, B phase, A edge fade), kept out of COLOR_0
 }
+
+// CloudMaskAttribute is the custom vertex attribute (glTF `_CLOUD_MASK`, four floats) on every part kiln cloud builds, holding the mask a game's cloud shader reads: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade.
+const CloudMaskAttribute = "_CLOUD_MASK"
 
 type cloudTypeDefaults struct {
 	width      float64
@@ -337,7 +342,7 @@ type cloudCluster struct {
 	radii     [3]float64
 }
 
-// cloudMeshBuilder accumulates cloud geometry with positions, normals, UVs, and COLOR_0 channels:
+// cloudMeshBuilder accumulates cloud geometry with positions, normals, UVs, and the cloud mask channels that cloudPart moves into CloudMaskAttribute:
 //   - R (X): vertical sun-lit height gradient [0 dark underside -> 1 bright sun-kissed top]
 //   - G (Y): core-to-rim thickness [0 thin rim -> 1 dense core] for subsurface/silver-lining shaders
 //   - B (Z): per-lobe phase offset [0..1]
@@ -462,10 +467,7 @@ func (b *cloudMeshBuilder) addCloudPuff(
 	}
 }
 
-// BuildCloud generates a deterministic procedural stylized or volumetric game sky cloud mesh
-// (cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank) with soft spherical
-// canopy normals, COLOR_0 lighting/AO/thickness/phase/fade channels, UVs, tangents, and mood-themed
-// PBR materials.
+// BuildCloud generates a deterministic procedural stylized or volumetric game sky cloud mesh (cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank) with soft spherical canopy normals, sun-lit height/thickness/phase/fade mask channels in CloudMaskAttribute rather than COLOR_0, UVs, tangents, and mood-themed PBR materials.
 func BuildCloud(spec CloudSpec) (*sceneclothedit1.Scene, CloudStats, error) {
 	norm, err := resolveCloudSpec(spec)
 	if err != nil {
@@ -509,7 +511,7 @@ func BuildCloud(spec CloudSpec) (*sceneclothedit1.Scene, CloudStats, error) {
 	// Blend geometric normals toward outward spherical canopy normals per cluster.
 	applyCloudSphericalNormals(&cloudB, norm.normalBlend, norm.kind == CloudTypeCirrus)
 
-	// Bake COLOR_0: R = vertical height gradient, G = core-to-rim thickness,
+	// Bake the cloud mask: R = vertical height gradient, G = core-to-rim thickness,
 	// B = per-lobe phase (preserved), A = soft edge fade (preserved/refined).
 	bakeCloudVertexColors(&cloudB, bounds, norm.kind == CloudTypeCirrus)
 
@@ -553,13 +555,7 @@ func BuildCloud(spec CloudSpec) (*sceneclothedit1.Scene, CloudStats, error) {
 		AlphaMode:   alphaMode,
 		DoubleSided: doubleSided,
 	}
-	parts = append(parts, scenemodel.Part{
-		Mesh:         cloudMesh,
-		MeshID:       nextID,
-		MaterialID:   nextID,
-		Material:     cloudMat,
-		VertexColors: cloudMesh.LinearColors,
-	})
+	parts = append(parts, cloudPart(cloudMesh, nextID, cloudMat))
 	matNames[nextID] = cloudMat.Name
 	matList = append(matList, cloudMat.Name)
 	nextID++
@@ -589,13 +585,7 @@ func BuildCloud(spec CloudSpec) (*sceneclothedit1.Scene, CloudStats, error) {
 			AlphaMode:   render3d.AlphaBlend,
 			DoubleSided: true,
 		}
-		parts = append(parts, scenemodel.Part{
-			Mesh:         glowMesh,
-			MeshID:       nextID,
-			MaterialID:   nextID,
-			Material:     glowMat,
-			VertexColors: glowMesh.LinearColors,
-		})
+		parts = append(parts, cloudPart(glowMesh, nextID, glowMat))
 		matNames[nextID] = glowMat.Name
 		matList = append(matList, glowMat.Name)
 		nextID++
@@ -648,9 +638,26 @@ func BuildCloud(spec CloudSpec) (*sceneclothedit1.Scene, CloudStats, error) {
 		HasUVs:          true,
 		HasNormals:      true,
 		HasTangents:     hasTangents,
-		HasVertexColors: true,
+		HasVertexColors: slices.ContainsFunc(parts, func(p scenemodel.Part) bool { return len(p.VertexColors) > 0 }),
+		MaskAttribute:   CloudMaskAttribute,
 	}
 	return sc, stats, nil
+}
+
+// cloudPart builds the part for mesh, whose linear colours hold the cloud mask, moving the mask into CloudMaskAttribute: glTF multiplies COLOR_0 into the base colour, so the mask would tint the cloud. An alpha-blended part keeps COLOR_0 as white with the mask's edge fade in alpha, so its edges stay soft in any viewer.
+func cloudPart(mesh render3d.Mesh, id uint32, mat scenemodel.Material) scenemodel.Part {
+	var fade []math3d.Vec4
+	if mat.AlphaMode == render3d.AlphaBlend {
+		fade = make([]math3d.Vec4, len(mesh.LinearColors))
+		for i, c := range mesh.LinearColors {
+			fade[i] = math3d.Vec4{X: 1, Y: 1, Z: 1, W: c.W}
+		}
+	}
+	m := scenescatter.MaskMesh(mesh, CloudMaskAttribute)
+	if fade != nil {
+		m.LinearColors = fade
+	}
+	return scenemodel.Part{Mesh: m, MeshID: id, MaterialID: id, Material: mat, VertexColors: fade}
 }
 
 func (b *cloudMeshBuilder) toRenderMesh() render3d.Mesh {
@@ -845,8 +852,7 @@ func buildStylizedPuffCloud(b *cloudMeshBuilder, norm resolvedCloudSpec, rng *cl
 	})
 }
 
-// buildCirrusCloud builds high-altitude wispy stretched feathered cloud ribbons
-// with soft tapered edge alpha (COLOR_0.A = 0 at ribbon ends and lateral edges).
+// buildCirrusCloud builds high-altitude wispy stretched feathered cloud ribbons with a soft tapered edge fade (mask A = 0 at ribbon ends and lateral edges), which cloudPart also keeps as the COLOR_0 alpha.
 func buildCirrusCloud(b *cloudMeshBuilder, norm resolvedCloudSpec, rng *cloudRNG) {
 	startVert := len(b.positions)
 	segsU := 10 + norm.detail*6 // lengthwise resolution
@@ -1246,7 +1252,7 @@ func buildCloudBank(b *cloudMeshBuilder, norm resolvedCloudSpec, rng *cloudRNG) 
 }
 
 // -----------------------------------------------------------------------------
-// Pivot Alignment, Soft Spherical Normals & COLOR_0 Baking
+// Pivot Alignment, Soft Spherical Normals & Cloud Mask Baking
 // -----------------------------------------------------------------------------
 
 // alignCloudPivot centers XZ around 0 and shifts Y so the minimum Y rests at 0.
@@ -1340,7 +1346,7 @@ func applyCloudSphericalNormals(b *cloudMeshBuilder, blend float64, isCirrus boo
 	}
 }
 
-// bakeCloudVertexColors writes COLOR_0:
+// bakeCloudVertexColors writes the cloud mask into the builder's colours:
 //   - R: vertical sun-lit height gradient (0 at dark underside -> 1 at sun-kissed top)
 //   - G: core-to-rim thickness (1 at dense core -> 0 at thin rim/edges)
 //   - B: per-lobe phase offset (preserved)

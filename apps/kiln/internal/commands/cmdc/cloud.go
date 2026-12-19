@@ -15,8 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 )
 
-// cloudCommand generates procedural stylized and volumetric game sky clouds with soft
-// spherical canopy normals and COLOR_0 vertical sun-lit / thickness / phase / edge-fade weights.
+// CloudCommand generates procedural stylized and volumetric game sky clouds with soft spherical canopy normals and a sun-lit height / thickness / phase / edge-fade mask in the sceneperf.CloudMaskAttribute vertex attribute (not COLOR_0).
 var CloudCommand = &clikit.Command{
 	Name:    "cloud",
 	Summary: "Generate procedural stylized and volumetric game sky cloud meshes",
@@ -55,7 +54,7 @@ func defineCloud(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&normalBlend, "normal-blend", sceneperf.DefaultCloudNormalBlend, "blend `weight` toward outward spherical canopy normals (0-1)")
 	fs.BoolVar(&stormGlow, "storm-glow", false, "add internal emissive lightning glow veins (for storm-anvil thunderheads)")
 	fs.Int64Var(&seed, "seed", sceneperf.DefaultCloudSeed, "deterministic RNG `seed`")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the cloud mask (R sun-lit height, G thickness, B phase, A edge fade) in the "+sceneperf.CloudMaskAttribute+" VEC4 attribute instead of COLOR_0, which alpha-blended parts keep as white with the edge fade in alpha")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
