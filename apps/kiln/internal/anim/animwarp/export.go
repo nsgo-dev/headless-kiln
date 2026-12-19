@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// ExtrasKey is the key of an animation's glTF extras that holds its warp windows, beside the "events" NSGo Game reads.
+// ExtrasKey is the key of an animation's glTF extras that holds its warp windows, beside the "events" NSGo Game reads; NSGo Game has no type for them yet (https://github.com/nsgo-dev/nsgo-game/issues/4137).
 const ExtrasKey = "motion_warp"
 
 // Version is the version of the extras and sidecar schema.
