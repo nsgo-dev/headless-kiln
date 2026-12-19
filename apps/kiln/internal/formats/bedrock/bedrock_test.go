@@ -192,6 +192,9 @@ func TestBoxIsOneCube(t *testing.T) {
 			t.Fatalf("face %s texel %v", face, px)
 		}
 	}
+	if !strings.Contains(string(r.Geometry), `"size": [8, 4, 12]`) {
+		t.Fatalf("points are not written on one line:\n%s", r.Geometry)
+	}
 	if r.Report.BoxCubes != 1 || r.Report.VoxelCubes != 0 {
 		t.Fatalf("report %+v", r.Report)
 	}

@@ -40,7 +40,74 @@ func encode(v any) []byte {
 		// Every value written is built here from numbers, strings and objects, which always marshal.
 		panic(err)
 	}
-	return append(data, '\n')
+	return append(inlineLeafArrays(data), '\n')
+}
+
+// inlineLeafArrays puts each array of scalars, such as a point or a UV, on one line, as Bedrock's files are written.
+func inlineLeafArrays(data []byte) []byte {
+	out := make([]byte, 0, len(data))
+	for i := 0; i < len(data); i++ {
+		c := data[i]
+		if c == '"' {
+			j := skipString(data, i)
+			out = append(out, data[i:j]...)
+			i = j - 1
+			continue
+		}
+		if c != '[' {
+			out = append(out, c)
+			continue
+		}
+		// Find the closing bracket; give up on inlining at a nested array or object.
+		var items [][]byte
+		var item []byte
+		j, leaf := i+1, true
+		for ; j < len(data) && data[j] != ']'; j++ {
+			switch data[j] {
+			case '[', '{':
+				leaf = false
+			case '"':
+				k := skipString(data, j)
+				item = append(item, data[j:k]...)
+				j = k - 1
+				continue
+			case ',':
+				items, item = append(items, item), nil
+				continue
+			case ' ', '\n', '\t':
+				continue
+			}
+			if !leaf {
+				break
+			}
+			item = append(item, data[j])
+		}
+		if !leaf || j >= len(data) {
+			out = append(out, c)
+			continue
+		}
+		if len(item) > 0 {
+			items = append(items, item)
+		}
+		out = append(out, '[')
+		out = append(out, bytes.Join(items, []byte(", "))...)
+		out = append(out, ']')
+		i = j
+	}
+	return out
+}
+
+// skipString returns the index just past the JSON string starting at data[i].
+func skipString(data []byte, i int) int {
+	for j := i + 1; j < len(data); j++ {
+		switch data[j] {
+		case '\\':
+			j++
+		case '"':
+			return j + 1
+		}
+	}
+	return len(data)
 }
 
 // Geometry format versions: 1.12.0 is the first with bone and cube rotation as written here, 1.16.0 adds poly meshes.
