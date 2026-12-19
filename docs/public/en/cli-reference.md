@@ -2519,6 +2519,27 @@ kiln vectorfield [flags]
 | `-vortex cx,cy,cz,ax,ay,az,speed,radius` |  | vortex cx,cy,cz,ax,ay,az,speed,radius: counterclockwise about the axis seen from its tip, speed m/s at radius metres from it; repeatable |
 | `-wind x,y,z` | `0,0,0` | uniform base velocity x,y,z in m/s |
 
+## kiln pcache
+
+Bake a VFX point cache from a model's surface, volume or vertices, with normals, vertex colours, UVs and base colour, as a Unity VFX Graph .pcache or as EXR/PNG point textures with a JSON sidecar.
+
+```sh
+kiln pcache [flags] <model|scene>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attrs attributes` | `position,normal` | comma-separated attributes to write: position (required), normal, color (interpolated linear vertex colour), uv, albedo (linear base colour factor times the base colour texture at the uv) |
+| `-encoding encoding` | `binary` | encoding of a .pcache: binary (little-endian float32) or ascii |
+| `-format format` |  | format: pcache, exr (float32 point textures) or png (16-bit point textures over each attribute's range) (default from -o's extension, else pcache) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode string` | `surface` | where points go: surface (area-weighted on the triangles), volume (inside the closed mesh, taking the nearest surface point's other attributes) or vertex (on each vertex) |
+| `-o file` |  | output file: a .pcache, or for -format exr\|png the position texture, with \<stem>.\<attribute>.\<ext> textures and the \<stem>.json sidecar beside it |
+| `-points points` | `4096` | exact number of points, at most 4194304 (1048576 with -uniform); in vertex mode 0 keeps every vertex and fewer keeps a seeded subset (default 4096, and every vertex in vertex mode) |
+| `-preview file` |  | also write a PNG file of the mesh beside its points from the same view |
+| `-seed seed` | `1` | seed of every random draw; the same seed writes the same bytes |
+| `-uniform` |  | relax surface and volume points into blue noise (Poisson-disk-like spacing) by weighted sample elimination from five times as many candidates |
+
 ## kiln flipbook
 
 Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.

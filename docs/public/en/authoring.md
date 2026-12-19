@@ -2747,6 +2747,25 @@ glTF viewers and engines multiply `COLOR_0` into the base colour, so generators 
 
 Engines draw particles their own way, so the mappings are close rather than exact, and every one that is not is a note in the `engines` part of the result: Kiln's drag is a share of the speed per second, which becomes Godot's damping at the mean initial speed and Unity's Limit Velocity drag; its turbulence becomes each engine's noise, set by eye; its swirl becomes Godot's tangential acceleration and Unity's orbital velocity about Y; a velocity-stretched streak keeps the length it has at the mean speed; Unity's cone fans directions by where a particle starts on the base; NSGo Game's ring emits on its outer circle only and its file holds no burst, glow or tall billboards. The emissive strength makes additive particles' colours HDR in Godot and the URP material's base colour in Unity. With no texture the quads draw as solid squares until a particle texture is set. Unreal is left out: a Niagara system is a stack of emitter modules that Unreal's editor Python cannot set.
 
+### Point caches
+
+`kiln pcache` bakes the points a particle system spawns from, as Unity VFX Graph's Point Cache Bake Tool and Houdini's point attribute textures do. It writes a `.pcache` for VFX Graph's Point Cache operator, or point textures and a JSON sidecar for engines that read textures, such as a Godot or NSGo Game particle shader.
+
+```sh
+kiln pcache statue.glb -points 8192 -attrs position,normal,albedo -o fx/statue.pcache
+kiln pcache rock.glb -mode volume -uniform -points 4096 -o fx/rock.exr -preview fx/rock.png
+kiln pcache ship.glb -mode vertex -attrs position,normal,color -encoding ascii -o fx/ship.pcache
+```
+
+- `-mode surface` (the default) places points on the triangles weighted by area. `-mode volume` places them inside the closed mesh by rejection sampling against its winding number, so a mesh with small holes still works, and gives each point the normal, colour, UV and albedo of the nearest surface point. `-mode vertex` places one point on each vertex a triangle uses, and `-points` then picks a seeded subset. A vertex split along a UV seam or hard edge appears once per split.
+- `-uniform` spreads surface and volume points out like Poisson-disk samples. It draws five times as many candidates and removes the most crowded until `-points` remain, by Yuksel's weighted sample elimination.
+- `-points` is exact. The same input, flags and `-seed` write the same bytes on one architecture.
+- `-attrs` picks from `position` (required), `normal`, `color` (the interpolated vertex colour, white without one), `uv` (the first UV set) and `albedo` (the base colour factor times the base colour texture at the uv). Colours are linear and positions are world metres in Kiln's Y-up frame.
+- A `.pcache` has Unity's header: `pcache`, a `comment`, `format binary 1.0` or, with `-encoding ascii`, `format ascii 1.0`, `elements N`, one `property float` line per component (`position.x`, `normal.x`, `color.r`, `uv.x`, `albedo.r` and so on) and `end_header`. Binary values are little-endian float32.
+- `-o fx/rock.exr` or `-format exr` writes float32 RGBA textures, and `.png` writes 16-bit PNGs. The position texture is the `-o` file. Each other attribute gets `rock.<attribute>.exr` beside it, and `rock.json` gives the count, width, height, pixel order and bounds. Point `i` is at pixel `(i mod width, i div width)`, the texture is the smallest square that fits the points, and padding pixels are all zero. Every texture's entry decodes channel `k` as `texel * scale[k] + offset[k]`. PNG positions and UVs span their bounds and normals map from -1..1.
+- `-preview fx/rock.png` draws the mesh beside its points from the same view.
+- NSGo Game's `particles3d` emitters cannot read either file yet. A `points` shape takes inline positions and normals, without colours or UVs, and a `mesh` shape loaded from a file emits nothing. Convert a cache into a `points` shape, or sample the point textures in a shader.
+
 ### Vector fields
 
 `kiln vectorfield -curl 1 -vortex 0,0,0,0,1,0,2,0.5 -mesh rock.glb -wind 1,0,0 -o out/swirl` bakes a 3D velocity field for GPU particles, the field Niagara's Vector Field module and VFX Graph's Vector Field Force block sample. Sources add up, in metres and m/s in Kiln's Y-up frame; `field.json` beside the files gives the box, cell size, largest speed and, per file, its engine frame, resolution, bounds and encoding.
