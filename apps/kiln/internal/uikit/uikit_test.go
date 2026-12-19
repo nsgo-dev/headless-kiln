@@ -34,7 +34,9 @@ func testKit(t *testing.T, style string, scales ...int) *Kit {
 	return k
 }
 
-func testGUID(file string, data []byte) (string, error) { return "0123456789abcdef0123456789abcdef", nil }
+func testGUID(file string, data []byte) (string, error) {
+	return "0123456789abcdef0123456789abcdef", nil
+}
 
 // TestStretchMatchesDrawnBox holds the 9-slice borders: every effect must fade out inside them, so stretching a sprite by its borders, as engines do, gives the box drawn directly at the larger size, and the corners stay the sprite's own pixels.
 func TestStretchMatchesDrawnBox(t *testing.T) {
