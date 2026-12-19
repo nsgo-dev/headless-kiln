@@ -371,6 +371,24 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - A rule's emitters stay at least its `spacing` apart, so a river gets one every few metres and two torches on one wall share an emitter. Each emitter sits at the area-weighted centre of the sources nearest to it, unless that would break the spacing, and lists those sources. `max` keeps a rule's largest emitters, such as on a lawn, and warns about the rest.
 - `-write-scene` writes every emitter as an autoplaying, looping NSGo Game `sound` emitter, with `near`, `far`, `volume` and `bus` from the rule. The emitters are the children of one object tagged `kiln-soundscape`, which a rerun replaces. Each emitter carries a `soundscape-<category>` group and its kind, rule and room as properties. Sound paths are those the rules name. Kiln writes no audio, so add the `.sound.yaml` files or point the rules at your own.
 
+### Game audio prep
+
+`kiln audiopack` conditions sound effects and music as Wwise and FMOD do on import, and packs them into audio sprites as the `audiosprite` tool does for web and mobile games. It takes `.wav` files or directories of them and writes 16-bit WAV.
+
+```sh
+kiln audiopack sfx/ -lufs -16 -true-peak -1 -trim -60dB -mono -rate 44100 -o out/sfx
+kiln audiopack ambience/rain.wav -loop crossfade:50ms -lufs -20 -o out/loops
+kiln audiopack out/sfx out/loops/rain.wav -sprite web/sfx.wav -gap 0.25s -json
+```
+
+- Steps run in a fixed order: `-mono` mixes stereo to the mean of both channels, `-rate` resamples, `-trim` cuts silence, `-loop` makes the loop, `-lufs` sets the gain, and the result is dithered to 16 bits. Clips that no step changes, such as finished clips given only `-sprite`, are copied sample for sample.
+- `-lufs` measures integrated loudness as ITU-R BS.1770-4 and EBU R128 do: K-weighted, in 400 ms blocks overlapping by 75%, gated at -70 LUFS and 10 LU below the ungated level. A clip shorter than 400 ms is measured as one block. The gain moves that loudness to the target. `-true-peak` (default -1 with `-lufs`) caps the peak measured at 4x oversampling. Where the gain alone would pass it, a look-ahead limiter (5 ms attack, 80 ms release) takes the peaks down. More gain then makes up the loudness the limiter took. The report's `limited`, `limiterReductionDB` and `notes` show when this happened.
+- `-trim -60dB` removes the leading and trailing frames below that level on every channel and keeps `-preroll` (10 ms) before the first loud frame. Each cut then moves, within 10 ms, to the nearest zero crossing of the channel sum, so a clip starts and ends near zero without a click. `trimmedStartMs` and `trimmedEndMs` report the cuts.
+- `-loop crossfade:50ms` folds the last 50 ms into the first with an equal-power crossfade, so the loop covers the whole clip. The loop end is a zero crossing whose slope matches the head's, chosen within 10 ms of where the crossfade begins by how closely the audio after it matches the head. `-loop auto` picks the crossfade length (an eighth of the clip, within 10 to 250 ms). It also chooses the end within one crossfade length by correlation with the head. The loop points go into the WAV's `smpl` chunk and into the report's `loop`. Its seam values give the jump at the loop point before and after, measured as how far the samples around the seam are from a straight-line continuation. `seamTypicalDB` gives the same measure across the whole clip for comparison. Without `-loop`, an input's own `smpl` loop is kept, moved by the trim and scaled by the rate.
+- `-rate` uses a polyphase Kaiser-windowed sinc filter, cut off at 93% of the lower Nyquist frequency so nothing above it aliases. Dither is triangular (TPDF), 1 LSB peak, seeded from the clip's name, so output is identical across runs and does not depend on which other clips are processed.
+- `-sprite web/sfx.wav` concatenates the processed clips, in argument order with each directory's files sorted by name, with `-gap` of digital silence between them. Beside the sprite it writes `sfx.howler.json`, options for `new Howl(...)`, and `sfx.phaser.json` for Phaser 3's `load.audioSprite`. It also writes `sfx.json`, Kiln's manifest with exact frame offsets and each clip's loop points. Every clip must have the same sample rate and channel count, so pass `-rate` and `-mono` when they differ. Howler and Phaser loop only whole clips, which is what `-loop` produces. A partial loop kept from an input appears only in `sfx.json`.
+- Input is WAV only: 8, 16, 24 or 32-bit PCM, or 32 or 64-bit float, mono or stereo. NSGo Game decodes neither OGG nor MP3, nor WAVs with more than two channels.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.
