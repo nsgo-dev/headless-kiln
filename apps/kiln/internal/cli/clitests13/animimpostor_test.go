@@ -10,9 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -26,9 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/animimpostor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // runAnimimpostor bakes rig into out and returns its report.
@@ -57,6 +53,11 @@ func impostorCell(t *testing.T, dir string, m *animimpostor.Metadata, v, g int) 
 
 // cellCamera rebuilds, from the metadata alone, the camera that drew view v with the character's root moved by shift from rest.
 func cellCamera(m *animimpostor.Metadata, v int, shift math3d.Vec3) *scene3d.Camera {
+	return tiltedCellCamera(m, v, shift, 0)
+}
+
+// tiltedCellCamera is cellCamera with the camera raised by tilt degrees about the cell's centre, so the view looks across the cell plane rather than straight down onto it.
+func tiltedCellCamera(m *animimpostor.Metadata, v int, shift math3d.Vec3, tilt float64) *scene3d.Camera {
 	vec := func(a [3]float64) math3d.Vec3 {
 		return math3d.Vec3{X: float32(a[0]), Y: float32(a[1]), Z: float32(a[2])}
 	}
@@ -64,6 +65,8 @@ func cellCamera(m *animimpostor.Metadata, v int, shift math3d.Vec3) *scene3d.Cam
 	c := m.Cell
 	target := vec(m.Pivot.World).Sub(right.Scale(float32((c.Pivot[0] - 0.5) * c.WorldWidth))).Sub(up.Scale(float32((0.5 - c.Pivot[1]) * c.WorldHeight))).Add(shift)
 	dist := float32(m.Bounds.Radius*4 + c.WorldHeight + 2)
+	sin, cos := math.Sincos(tilt * math.Pi / 180)
+	dir = dir.Scale(float32(cos)).Add(up.Scale(float32(sin)))
 	cam := scene3d.NewOrthographicCamera(target.Add(dir.Scale(dist)), float32(c.WorldHeight), float32(c.Width)/float32(c.Height), 0.05, 3*dist)
 	cam.LookAt(target, up)
 	return cam
@@ -140,10 +143,13 @@ func TestAnimimpostor(t *testing.T) {
 				t.Errorf("frame %d = %+v, want frame %d at %v", g, f, g%8, want)
 			}
 		}
-		for _, f := range []string{"albedo.png", "normal.png", "depth.png", "albedo.ktx2", "normal.ktx2", "depth.ktx2", animimpostor.MeshFile, animimpostor.SceneFile, animimpostor.MetadataFile, "strips/00_walk.png", "strips/01_idle.png"} {
+		for _, f := range []string{"albedo.png", "normal.png", "depth.png", "albedo.ktx2", "normal.ktx2", "depth.ktx2", animimpostor.MeshFile, animimpostor.SceneFile, animimpostor.MetadataFile, animimpostor.MaterialFile, "shaders/kiln_anim_impostor.wgsl"} {
 			if _, err := os.Stat(filepath.Join(out, f)); err != nil {
 				t.Errorf("missing %s: %v", f, err)
 			}
+		}
+		if _, err := os.Stat(filepath.Join(out, "strips")); !os.IsNotExist(err) {
+			t.Errorf("strips/ written for the shader scene: %v", err)
 		}
 		if b := clitest2.DecodePNGFile(t, filepath.Join(out, "albedo.png")).Bounds(); b.Dx() != 512 || b.Dy() != 384 {
 			t.Errorf("albedo.png is %v", b)
@@ -274,7 +280,7 @@ func TestAnimimpostor(t *testing.T) {
 	t.Run("deterministic", func(t *testing.T) {
 		again := filepath.Join(dir, "again")
 		runAnimimpostor(t, rig, again, "-clips", "walk,idle", "-views", "8", "-frames", "8", "-size", "32x48", "-depth", "-ktx2")
-		for _, f := range []string{"albedo.png", "normal.png", "depth.png", "albedo.ktx2", animimpostor.MeshFile, animimpostor.SceneFile, animimpostor.MetadataFile, "strips/00_walk.png"} {
+		for _, f := range []string{"albedo.png", "normal.png", "depth.png", "albedo.ktx2", animimpostor.MeshFile, animimpostor.SceneFile, animimpostor.MaterialFile, "shaders/kiln_anim_impostor.wgsl", animimpostor.MetadataFile} {
 			a, errA := os.ReadFile(filepath.Join(out, f))
 			b, errB := os.ReadFile(filepath.Join(again, f))
 			if errA != nil || errB != nil || !bytes.Equal(a, b) {
@@ -283,36 +289,13 @@ func TestAnimimpostor(t *testing.T) {
 		}
 	})
 
-	t.Run("scene", func(t *testing.T) {
-		// NSGo Game plays each clip's front-view strip as a sprite3d flipbook.
-		s, ds, err := sceneclothedit1.Load(filepath.Join(out, animimpostor.SceneFile), scenecore2.LoadOptions{})
-		if err != nil || s == nil || s.Built == nil || len(s.Built.Sprites3D) != 2 {
-			t.Fatalf("load scene: %v %v", err, ds)
-		}
-		frame := func(at time.Duration) *image.RGBA {
-			s.Built.SeekTime(at)
-			cam, ok := s.Built.ActiveCamera(64.0 / 36)
-			if !ok {
-				t.Fatal("scene has no camera")
-			}
-			sess, err := renderanime.NewSession(s.Built, rendercore.Options{W: 64, H: 36, SS: 1, MSAA: 4, Device: rendercore.DeviceCPU})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer sess.Close()
-			img, _, err := sess.Frame(cam)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return img
-		}
-		if s.Built.Sprites3D[0].Doc.Frames != [2]int{8, 1} {
-			t.Errorf("walk sprite grid %v, want 8x1", s.Built.Sprites3D[0].Doc.Frames)
-		}
-		first, later := frame(0), frame(time.Duration(float64(time.Second)*2.5/m.Clips[0].FPS))
-		if bytes.Equal(first.Pix, later.Pix) {
-			t.Error("the scene shows the same picture at two times: the sprites do not play")
-		}
-		gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "animimpostor-scene.png"), later, clitest1.PixelTolerance)
+	t.Run("scene", func(t *testing.T) { checkShaderScene(t, out, m) })
+
+	t.Run("scene sprites", func(t *testing.T) {
+		sprites := filepath.Join(dir, "sprites")
+		runAnimimpostor(t, rig, sprites, "-clips", "walk,idle", "-views", "8", "-frames", "8", "-size", "32x48", "-scene-sprites", "-mesh", "none")
+		checkSpriteScene(t, sprites, m)
 	})
+
+	t.Run("shaders", func(t *testing.T) { checkAnimShaders(t, rig, dir) })
 }

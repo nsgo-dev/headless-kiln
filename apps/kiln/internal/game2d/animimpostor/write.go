@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
@@ -43,8 +44,12 @@ type WriteOptions struct {
 	AlphaCutoff float64
 	// KTX2 also writes every page as a UASTC KTX2 texture.
 	KTX2 bool
-	// Scene writes an NSGo Game scene playing each clip's front view, with each clip's strip under strips/: a sprite3d cannot pick a cell by the camera's direction (https://github.com/nsgo-dev/nsgo-game/issues/4127).
+	// Scene writes an NSGo Game scene with one card per clip, side by side, drawn through the animated WGSL shader (ShaderDir) by the material file MaterialFile; each card's tint is its playhead (impostorshader.PlayheadTint). It needs a Mesh.
 	Scene bool
+	// SceneSprites writes the scene with sprite3d flipbooks of each clip's front view instead, each clip's strip under strips/, which play by themselves but cannot pick a cell by the camera's direction (https://github.com/nsgo-dev/nsgo-game/issues/4127).
+	SceneSprites bool
+	// BlendViews blends the two nearest yaw views in the scene's shader.
+	BlendViews bool
 }
 
 // Write writes r into dir: the atlas pages, the card mesh, the scene and impostor.json, recording their names in r.Meta. It returns every file written, impostor.json last.
@@ -111,7 +116,7 @@ func (r *Result) Write(dir string, wo WriteOptions) ([]string, error) {
 	}
 
 	m.Scene = ""
-	if wo.Scene {
+	if wo.Scene && wo.SceneSprites {
 		front := m.nearestView(math3d.Vec3{Z: 1})
 		var objs []sceneSprite
 		for ci, c := range m.Clips {
@@ -127,9 +132,30 @@ func (r *Result) Write(dir string, wo WriteOptions) ([]string, error) {
 			if err := put(name, func(path string) error { return mediaexr.WritePNG(path, strip) }); err != nil {
 				return written, err
 			}
-			objs = append(objs, sceneSprite{id: fmt.Sprintf("clip%02d_%s", ci, safeName(c.Name)), texture: name, frames: c.Frames, fps: c.FPS})
+			objs = append(objs, sceneSprite{id: clipObjectID(ci, c.Name), texture: name, frames: c.Frames, fps: c.FPS})
 		}
 		data := []byte(m.sceneYAML(objs))
+		if err := put(SceneFile, func(path string) error { return mediaexr.WriteFile(path, data) }); err != nil {
+			return written, err
+		}
+		m.Scene = SceneFile
+	} else if wo.Scene {
+		if m.Mesh == "" {
+			return written, fmt.Errorf("animimpostor: the scene draws the card mesh, so it needs a Mesh")
+		}
+		files, err := impostorshader.GenerateAnim(impostorshader.TargetWGSL, r.ShaderParams(wo.AlphaCutoff, wo.BlendViews))
+		if err != nil {
+			return written, err
+		}
+		shader := ShaderDir + "/" + impostorshader.AnimWGSLFile
+		if err := put(shader, func(path string) error { return mediaexr.WriteFile(path, files[0].Data) }); err != nil {
+			return written, err
+		}
+		material := []byte(materialYAML(m, shader))
+		if err := put(MaterialFile, func(path string) error { return mediaexr.WriteFile(path, material) }); err != nil {
+			return written, err
+		}
+		data := []byte(m.cardSceneYAML())
 		if err := put(SceneFile, func(path string) error { return mediaexr.WriteFile(path, data) }); err != nil {
 			return written, err
 		}
@@ -220,22 +246,40 @@ type sceneSprite struct {
 	fps         float64
 }
 
-// sceneYAML returns an NSGo Game scene with one camera-turning sprite3d per clip, side by side on the ground, each playing its clip's strip.
-func (m *Metadata) sceneYAML(objs []sceneSprite) string {
+// sceneHead starts an NSGo Game scene of n clips side by side on the ground, with a camera framing them; place returns clip i's x.
+func (m *Metadata) sceneHead(n int) (b *strings.Builder, place func(i int) float64) {
 	w, h := m.Cell.WorldWidth, m.Cell.WorldHeight
 	spacing := w * 1.1
-	row := spacing * float64(len(objs))
+	row := spacing * float64(n)
 	dist := max(h, row/1.6) / (2 * math.Tan(17.5*math.Pi/180)) * 1.2
-	var b strings.Builder
-	fmt.Fprintf(&b, "version: 4\nname: Animated impostor\nenvironment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.6\nlayers:\n  - name: main\n    objects:\n")
-	fmt.Fprintf(&b, "      - id: cam\n        \"y\": %s\n        posZ: %s\n        camera:\n          fov: 35\n          current: true\n", num(h*0.5), num(dist))
+	b = &strings.Builder{}
+	fmt.Fprintf(b, "version: 4\nname: Animated impostor\nenvironment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.6\nlayers:\n  - name: main\n    objects:\n")
+	fmt.Fprintf(b, "      - id: cam\n        \"y\": %s\n        posZ: %s\n        camera:\n          fov: 35\n          current: true\n", num(h*0.5), num(dist))
+	return b, func(i int) float64 { return (float64(i) - float64(n-1)/2) * spacing }
+}
+
+// sceneYAML returns an NSGo Game scene with one camera-turning sprite3d per clip, side by side on the ground, each playing its clip's strip.
+func (m *Metadata) sceneYAML(objs []sceneSprite) string {
+	b, place := m.sceneHead(len(objs))
 	for i, o := range objs {
-		x := (float64(i) - float64(len(objs)-1)/2) * spacing
-		fmt.Fprintf(&b, "      - id: %s\n        x: %s\n        \"y\": %s\n        sprite3d:\n          texture: %s\n          frames: [%d, 1]\n          fps: %s\n          pixelSize: %s\n          billboard: axial\n",
-			o.id, num(x), num((m.Cell.Pivot[1]-0.5)*h), o.texture, o.frames, num(o.fps), num(1/m.Cell.PixelsPerMetre))
+		fmt.Fprintf(b, "      - id: %s\n        x: %s\n        \"y\": %s\n        sprite3d:\n          texture: %s\n          frames: [%d, 1]\n          fps: %s\n          pixelSize: %s\n          billboard: axial\n",
+			o.id, num(place(i)), num((m.Cell.Pivot[1]-0.5)*m.Cell.WorldHeight), o.texture, o.frames, num(o.fps), num(1/m.Cell.PixelsPerMetre))
 	}
 	return b.String()
 }
+
+// cardSceneYAML returns an NSGo Game scene with one card per clip, side by side on the ground with its pivot at the object's position, drawn with MaterialFile and tinted with its clip's playhead at time 0.
+func (m *Metadata) cardSceneYAML() string {
+	b, place := m.sceneHead(len(m.Clips))
+	for ci, c := range m.Clips {
+		fmt.Fprintf(b, "      - id: %s\n        x: %s\n        model: %s\n        material: %s\n        tint: \"%s\"\n        castShadow: \"off\"\n        extraCullMargin: %s\n",
+			clipObjectID(ci, c.Name), num(place(ci)), m.Mesh, MaterialFile, impostorshader.PlayheadTint(ci, 0), num(2*m.Bounds.Radius))
+	}
+	return b.String()
+}
+
+// clipObjectID returns the scene object ID of clip ci named name.
+func clipObjectID(ci int, name string) string { return fmt.Sprintf("clip%02d_%s", ci, safeName(name)) }
 
 func num(v float64) string {
 	return strconv.FormatFloat(round6(v), 'f', -1, 64)
