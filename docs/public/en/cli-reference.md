@@ -4509,7 +4509,7 @@ kiln surfacetype [flags] <model.glb>
 
 ## kiln physprop
 
-Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints and write them as KHR\_physics\_rigid\_bodies with Unity, Unreal and Godot files.
+Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints, float bodies on buoyancy pontoons and write them as KHR\_physics\_rigid\_bodies with Unity, Unreal and Godot files.
 
 ```sh
 kiln physprop [flags] <model.glb>
@@ -4518,14 +4518,17 @@ kiln physprop [flags] <model.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bodies globs` |  | globs on node names, separated by commas, of the dynamic bodies (default: the jointed nodes when there are joints, else every top-most node that draws a mesh) |
+| `-buoyancy` |  | float each body upright in still water: its waterline, draft and freeboard, centre of buoyancy, metacentric heights for roll and pitch and buoyancy pontoons, added under it in the .glb and listed in the sidecars |
 | `-density kg/m³` | `1000` | density in kg/m³ of geometry whose material has no kiln surfacetype tag; tagged materials take their surface's density |
 | `-engine engines` |  | engines, separated by commas, to write \<model>.physprop.\<engine>.json for in their axes and units: unity (with an editor script adding Rigidbody and joint components), unreal (with a script adding mass overrides and PhysicsConstraint actors) or godot (with a .tscn of RigidBody3D and joint nodes) |
+| `-fluid-density kg/m³` | `1000` | water density in kg/m³ for -buoyancy: 1000 fresh, 1025 sea |
 | `-joint spec` |  | repeatable joint spec type:node\[,key=value...\], node a glob, with type hinge, slider or fixed and keys to (the node it holds to; default the world), axis (auto finds a hinge on the node's bounding-box edge, else x,y,z in model space; default 0,1,0 for a hinge and 0,0,1 for a slider), pivot (x,y,z), limits (min,max in degrees or metres), motor (velocity,maxForce\[,damping\]), spring (stiffness,damping\[,target\]) and name |
 | `-joints file` |  | YAML or JSON file with a joints list of mappings with the -joint keys plus type and node |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mass glob=kg` |  | glob=kg pairs separated by commas, such as 'Door=25,Lid\*=4', that set the total mass of matching bodies, scaling their density |
 | `-o model.glb` |  | output model.glb (default out/\<name>-physprop.glb), with \<name>.physprop.json beside it |
 | `-out-dir directory` |  | directory for the engine files (default: the output model's directory) |
+| `-pontoons int` |  | buoyancy sample points per body for -buoyancy, at most 64 (default 0: 4 to 8 from the waterplane's length over width) |
 
 ## kiln acoustics
 
