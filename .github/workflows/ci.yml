@@ -70,6 +70,13 @@ jobs:
         with:
           go-version-file: apps/kiln/go.mod
           cache: false
+      # Hosted Windows runners keep the workspace on D: but Go's build cache, module cache and temporary files on C:, which has far less free space; a build of every package and its test binaries without a restored cache filled C: and failed the job with "There is not enough space on the disk". The cache paths below follow go env, so they move with it.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $base = '${{ runner.temp }}'
+          New-Item -ItemType Directory -Force "$base\go-tmp" | Out-Null
+          "GOCACHE=$base\go-build", "GOMODCACHE=$base\go-mod", "GOTMPDIR=$base\go-tmp", "TMP=$base\go-tmp", "TEMP=$base\go-tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - id: go-env
         shell: bash
         run: |
