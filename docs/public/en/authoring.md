@@ -2816,6 +2816,20 @@ kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,ph
 - Each engine gets its own axes: Godot a `.tscn` whose body holds a `CollisionPolygon2D` per outline (pieces for islands with holes, which its solid build mode cannot take, or for all with `-convex`), in pixels from the pivot, y down, the frames after the first disabled for an AnimationPlayer to switch; Unity a `.unity.json` and `KilnSpritePhysics.cs`, an editor script that sets the paths as each sprite's Custom Physics Shape through the Sprite Editor's data provider (package `com.unity.2d.sprite`; holes are paths of their own); Phaser PhysicsEditor's Matter.js JSON for `this.matter.add.sprite(x, y, key, frame, { shape })`, in pixels from the frame's top left, which Phaser positions by the centre of mass; Box2D a RUBE scene with a body per frame, in metres (`-ppu` pixels each) from the pivot, y up, counter-clockwise.
 - The pivot is the atlas's, or the frame's centre (where a centred Sprite2D draws), unless `-pivot x,y` gives fractions of the untrimmed frame from its top left.
 
+### 2D skeletal rigs
+
+`kiln rig2d` rigs a 2D character for mesh deformation, as Spine's weighted meshes, Godot's Skeleton2D with Polygon2D and Unity's 2D Animation do: a triangle mesh per part traced from its alpha, a bone hierarchy and per-vertex bone weights, written for each engine on one atlas page.
+
+```sh
+kiln rig2d -in hero.png -preview hero-rig.png
+kiln rig2d -in hero.aseprite -skeleton hero.skeleton.yaml -engine spine,godot,unity -o rigs/hero
+```
+
+- A PNG is one part; an Aseprite file gives a part per visible layer of `-frame`, back to front, each its own slot and Polygon2D. Every part's outline is traced and simplified as `kiln spritephysics` does (`-threshold`, `-min-area`, `-tolerance`), its long edges split and a triangular lattice of interior vertices laid every `-spacing` pixels, then triangulated with the outlines as constraints (constrained Delaunay on a 1/64-pixel grid with exact predicates), so the same input always gives the same mesh.
+- The skeleton file lists `bones`, each with a `name`, a `parent` (none for the one root) and `head` and `tail` points in pixels from the canvas's top left, y down; `parts`, keyed by part name, may limit a part to some `bones` and name its slot's `bone`, otherwise the bone carrying most of its weight. Without `-skeleton`, a one-part sprite's skeleton is guessed from its silhouette's medial axis and written as `<name>.skeleton.yaml` to edit and rerun: bumps shorter than the silhouette is thick are dropped, and limbs are cut where they bend and into fifths of its size, with the root at the point nearest its centroid.
+- Weights are bone heat (Baran and Popović 2007): each bone's weight diffuses along the mesh from the vertices that see it as their nearest bone without leaving the part, so weight does not leak across gaps between an arm and the body. Each vertex keeps its `-influences` heaviest bones (at most 4) above `-min-weight`, normalized.
+- The skeleton's origin is the root bone's head. Spine gets `<name>.spine.json` (4.x, y up) with a weighted mesh attachment per slot and `<name>.atlas`; Godot `<name>.tscn`, with the Bone2D rests set to the setup pose and each Polygon2D's outline first and its other vertices counted as internal; Unity `<name>.unity.json` and `KilnRig2D.cs`, an editor script that makes each part a sprite of the page pivoted at the origin and sets its bones and weighted mesh through the 2D Animation package's data providers, after which a SpriteSkin's Create Bones builds the transforms. `-preview` draws the parts with the mesh tinted by bone weights and the bones over it.
+
 ### Tilesets
 
 `kiln tileset` renders a 2D autotile sheet from a modular kit's four base pieces, so one kit gives the 47-tile blob set (`-layout blob`) or the 16-tile Wang corner or edge set, top-down or 2:1 isometric, with a Godot 4 TileSet (`-godot`) and a Tiled wangset (`-tiled`) that paint it.
