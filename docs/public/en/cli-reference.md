@@ -8314,6 +8314,33 @@ kiln solarfarm [flags]
 | `-type preset` | `solar-tracker` | solarfarm prop preset: solar-tracker, battery-bank, inverter-skid, heliostat-mirror, combiner-box, solar-carport, pyranometer-post, solarfarm-bay |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln snow
+
+Lay a closed shell of snow, moss, sand or ash on the surfaces of a model or scene that face the sky, tapering at its edges and hanging a lip over them.
+
+```sh
+kiln snow [flags] <model.glb|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `45` | largest angle in degrees between a receiving surface's normal and the cover direction, below 90 |
+| `-color color` |  | base color as sRGB #RRGGBB instead of the material's |
+| `-coverage share` | `1` | share of the receiving surface covered, 0-1; below 1 noise leaves bare patches |
+| `-dir direction` | `0,1,0` | cover direction the receiving surfaces face, x,y,z or an axis such as y or -z |
+| `-edge length` |  | shell edge length in metres, independent of the source's tessellation (default from -thickness, -lip and the model's size) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lip metres` | `0.02` | how far in metres the cover hangs over the edges it lies on |
+| `-material preset` | `snow` | material preset: snow, moss, sand, ash |
+| `-noise amount` | `0.35` | amount the depth varies, 0-1 |
+| `-noise-scale metres` | `0.5` | size in metres of the depth noise's features; bare patches are twice as large |
+| `-o file` |  | output file: for a model, the .glb with the shell added (default out/\<name>-\<material>.glb); for a scene, a new .scene.yaml beside it (default \<name>-\<material>.scene.yaml), with each object's shell in \<scene name>.\<object>.glb beside it, drawn as its child \<object>\_\<material>, or its sibling where it is scaled unevenly |
+| `-only` |  | for a model, write the shell alone instead of the model with it |
+| `-rays rays` | `8` | sky rays each sample casts in a cone around the cover direction, 1-64 |
+| `-seed seed` | `1` | seed of the sky rays and the noise |
+| `-sky share` | `0.5` | share of sky rays that must escape for a surface to receive, 0-1; the depth scales with the share |
+| `-thickness metres` |  | cover depth in metres where fully exposed (default the material's: snow 0.05, moss 0.015, sand 0.03, ash 0.01) |
+
 ## kiln windfarm
 
 Generate procedural wind turbine, substation transformer, met-mast and windfarm prop assets.
