@@ -70,7 +70,7 @@ func defineWrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.IntVar(&smooth, "smooth", templatewrap.DefaultSmooth, "smoothing passes `N` the final projection spreads its move over, so the template's triangles keep their shape (0-100)")
 	fs.BoolVar(&bakeTexture, "bake-texture", false, "bake the target's base colour onto the template's UVs, as kiln bakemaps -maps basecolor does")
 	fs.IntVar(&bakeSize, "bake-size", 1024, "baked texture size `N` in texels for -bake-texture (power of two in 64..4096)")
-	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<template>-wrap.glb)")
+	fs.StringVar(&out, "o", "", "output .glb `file` (default out/<template>-wrap.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
