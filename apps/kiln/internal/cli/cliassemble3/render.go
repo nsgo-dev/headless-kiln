@@ -27,7 +27,7 @@ import (
 // renderCommand renders one still of a scene, optionally posed by a timeline cutscene.
 var RenderCommand = &cliassemble2.Command{
 	Name:    "render",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG",
 	Define:  defineRender,
 }

@@ -57,7 +57,8 @@ func CheckFiles(args []string) (files []string, many bool, err error) {
 				}
 				return nil
 			}
-			if isSceneFileName(p) || IsModelFile(p) || animclipedit.IsGraphFile(p) {
+			// A directory gives only the models a scene loads as they are: .map, .ply and the other files kiln converts share their extensions with other tools' files, such as source maps and point clouds.
+			if isSceneFileName(p) || (IsModelFile(p) && !clicore.IsConvertedModel(p)) || animclipedit.IsGraphFile(p) {
 				found = append(found, p)
 			}
 			return nil

@@ -485,7 +485,7 @@ func unitsName(units string) string {
 	return name
 }
 
-// isModelFile reports whether path is a model kiln inspect and check measure without a scene: *.cad.yaml, *.sculpt.yaml, *.assembly.yaml or an imported .glb, .gltf, .obj or .stl.
+// isModelFile reports whether path is a model kiln inspect and check measure without a scene: *.cad.yaml, *.sculpt.yaml, *.assembly.yaml or an imported model file (clicore.IsMeshModel).
 func IsModelFile(path string) bool {
 	return clicore.IsCADFile(path) || clibakemaps.IsSculptFile(path) || clicore.IsAssemblyFile(path) || clicore.IsStandaloneModelPath(path)
 }

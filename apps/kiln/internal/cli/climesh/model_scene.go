@@ -31,26 +31,26 @@ const (
 )
 
 // variantUsage is the usage of -variant on the commands that draw a model.
-const VariantUsage = "draw a .glb or .gltf with the materials of its KHR_materials_variants variant `name`, as kiln inspect lists them"
+const VariantUsage = "draw a model file with the materials of its KHR_materials_variants variant `name`, as kiln inspect lists them"
 
-// checkVariantInput reports -variant given with an input that is not a .glb or .gltf, the only files that carry variants.
+// checkVariantInput reports -variant given with an input that is not a model file. A model file other than glTF is converted and carries no variants, which loadModelVariant reports.
 func CheckVariantInput(variant, path string) error {
 	if variant == "" {
 		return nil
 	}
-	if ext := strings.ToLower(filepath.Ext(path)); ext != ".glb" && ext != ".gltf" {
-		return clicore.Usagef("-variant needs a .glb or .gltf model, got %s", path)
+	if !clicore.IsMeshModel(path) {
+		return clicore.Usagef("-variant needs a model file, got %s", path)
 	}
 	return nil
 }
 
-// loadModelVariant loads the .glb or .gltf at path into a one-object scene, as loadBakeInput does, with every primitive drawing the material the named KHR_materials_variants variant gives it. The scene is nil when a diagnostic is an error.
+// loadModelVariant loads the model file at path into a one-object scene, as loadBakeInput does, with every primitive drawing the material the named KHR_materials_variants variant gives it; a file other than glTF is converted by ImportGLB first. The scene is nil when a diagnostic is an error.
 func LoadModelVariant(path, variant string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	data, err := os.ReadFile(abs)
+	data, err := ReadModelGLTF(abs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -63,6 +63,10 @@ func LoadModelVariant(path, variant string) (*sceneclothedit1.Scene, []diag.Diag
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
 	stem := clicore.SanitizeFilePart(strings.TrimSuffix(name, filepath.Ext(name)))
+	if ext := strings.ToLower(filepath.Ext(name)); ext != ".glb" && ext != ".gltf" {
+		// The scene loader reads the converted GLB by its extension.
+		name += ".glb"
+	}
 	wrapper := filepath.Join(dir, "_kiln_bakemaps_wrapper.scene.yaml")
 	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(dir), map[string][]byte{name: sel})})
 	ds = scenecore4.WrappedModelDiagnostics(wrapper, path, ds)

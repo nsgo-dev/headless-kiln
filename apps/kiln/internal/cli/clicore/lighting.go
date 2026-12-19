@@ -136,8 +136,10 @@ type LightingListResult struct {
 
 type LightingApplyResult struct {
 	JSONResult
-	Input     string                          `json:"input"`
-	InputKind string                          `json:"inputKind"`
-	Output    string                          `json:"output"`
+	Input     string `json:"input"`
+	InputKind string `json:"inputKind"`
+	Output    string `json:"output"`
+	// Converted is the .glb a model file the scene cannot load was converted to beside it, which the scene draws.
+	Converted string                          `json:"converted,omitempty"`
 	Report    scenelighting.LightingRigReport `json:"report"`
 }

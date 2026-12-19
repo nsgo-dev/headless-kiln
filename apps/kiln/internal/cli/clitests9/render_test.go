@@ -171,6 +171,10 @@ func TestSceneBase(t *testing.T) {
 		"d.scene.yml":                         "d",
 		".scene.yaml":                         ".scene",
 		"noext":                               "noext",
+		"m/crate.glb":                         "crate",
+		"hero.FBX":                            "hero",
+		"column.dae":                          "column",
+		"set.usdz":                            "set",
 	} {
 		if got := clicore.SceneBase(in); got != want {
 			t.Errorf("sceneBase(%q) = %q, want %q", in, got, want)

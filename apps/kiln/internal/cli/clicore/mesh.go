@@ -37,3 +37,15 @@ func IsMeshModel(path string) bool {
 	}
 	return false
 }
+
+// IsConvertedModel reports whether path names a model file IsMeshModel takes that a scene's model: cannot load, which kiln converts to a .glb as it reads it: an .fbx, .vox, .ply, .map, USD or Collada file.
+func IsConvertedModel(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".glb", ".gltf", ".obj", ".stl":
+		return false
+	}
+	return IsMeshModel(path)
+}
+
+// ModelArgExts lists the model file extensions IsMeshModel takes for a command's Args, after the stem: model + ModelArgExts reads model.glb|.gltf|...
+const ModelArgExts = ".glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map"

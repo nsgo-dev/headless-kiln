@@ -12,6 +12,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -24,7 +25,7 @@ import (
 // cameraCommand builds calibrated game-genre camera rigs, frustums and controller manifests for a 3D asset or scene YAML.
 var CameraCommand = &Command{
 	Name:    "camera",
-	Args:    "[asset.glb | scene.yaml]",
+	Args:    "[model" + clicore.ModelArgExts + " | scene.yaml]",
 	Summary: "Build a calibrated game-genre camera rig, frustum and controller manifest for a GLB asset or scene YAML",
 	Define:  defineCamera,
 }
@@ -36,9 +37,11 @@ type CameraListResult struct {
 
 type CameraApplyResult struct {
 	clicore.JSONResult
-	Input     string                        `json:"input"`
-	InputKind string                        `json:"inputKind"`
-	Output    string                        `json:"output"`
+	Input     string `json:"input"`
+	InputKind string `json:"inputKind"`
+	Output    string `json:"output"`
+	// Converted is the .glb a model file the scene cannot load was converted to beside it, which the scene draws.
+	Converted string                        `json:"converted,omitempty"`
 	SpecFile  string                        `json:"specFile,omitempty"`
 	Report    scenelighting.CameraRigReport `json:"report"`
 }
@@ -91,7 +94,7 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if len(args) != 1 {
-			return clicore.Usagef("expected one .glb asset or scene YAML path, got %d (or pass -list)", len(args))
+			return clicore.Usagef("expected one model file or scene YAML path, got %d (or pass -list)", len(args))
 		}
 
 		resolvedPreset, err := scenelighting.LookupCameraPreset(preset)
@@ -136,10 +139,10 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		ext := strings.ToLower(filepath.Ext(inPath))
-		isAsset := ext == ".glb" || ext == ".gltf" || ext == ".obj" || ext == ".stl"
+		isAsset := clicore.IsMeshModel(inPath)
 		isScene := ext == ".yaml" || ext == ".yml"
 		if !isAsset && !isScene {
-			return clicore.Usagef("input %q must be a .glb/.gltf/.obj/.stl asset or .scene.yaml file", inPath)
+			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply or .map) or a .scene.yaml file", inPath)
 		}
 
 		out = strings.TrimSpace(out)
@@ -175,28 +178,16 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 			report    scenelighting.CameraRigReport
 			ds        []diag.Diagnostic
 			inputKind string
+			model     *climesh.SceneModel
 		)
 
 		if isAsset {
 			inputKind = "asset"
-			absModel, err := filepath.Abs(inPath)
-			if err != nil {
+			var err error
+			if model, err = climesh.OpenSceneModel(inPath, out); err != nil {
 				return err
 			}
-			if _, err := os.Stat(absModel); err != nil {
-				return err
-			}
-			modelDir := filepath.Dir(absModel)
-			modelBase := filepath.Base(absModel)
-			modelRef := modelBase
-			if out != "-" {
-				if absOut, err := filepath.Abs(out); err == nil {
-					if rel, err := filepath.Rel(filepath.Dir(absOut), absModel); err == nil && !strings.HasPrefix(rel, "..") {
-						modelRef = filepath.ToSlash(rel)
-					}
-				}
-			}
-			doc, report, ds, err = scenelighting.BuildCameraScene(os.DirFS(modelDir), modelBase, modelRef, opts)
+			doc, report, ds, err = scenelighting.BuildCameraScene(model.FS, model.Name, model.Ref, opts)
 			if err != nil {
 				return err
 			}
@@ -253,6 +244,13 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
+		var converted string
+		if model != nil {
+			if err := model.WriteConverted(); err != nil {
+				return err
+			}
+			converted = model.Converted
+		}
 		if err := mediaexr.WriteFile(out, encoded); err != nil {
 			return err
 		}
@@ -262,8 +260,12 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 			Input:      inPath,
 			InputKind:  inputKind,
 			Output:     out,
+			Converted:  converted,
 			SpecFile:   specPath,
 			Report:     report,
+		}
+		if !asJSON && converted != "" {
+			fmt.Fprintln(a.Stdout, converted)
 		}
 		if !asJSON {
 			sp := report.Spec
