@@ -2017,7 +2017,7 @@ kiln water [flags]
 | `-flowmap-out .png` |  | optional output 2D flow-map .png (R=flowX\*0.5+0.5, G=flowY\*0.5+0.5, B=speed) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-out .png` |  | optional output seamless tileable tangent-space wave normal .png |
-| `-o .glb` |  | optional output .glb Gerstner water mesh file |
+| `-o .glb` |  | optional output .glb Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the \_WAVE\_MASK VEC4 attribute instead of COLOR\_0 |
 | `-preset preset` | `ocean` | wave spectrum preset: calm, ocean, choppy, stylized |
 | `-res N` | `128` | mesh grid vertex resolution N or \`NxN\` (2-1024 per axis) |
 | `-seed seed` |  | deterministic integer seed for wave directions, phases and maps |
@@ -3937,7 +3937,7 @@ kiln waterbody [flags]
 | `-flowmap .png` |  | optional output top-down 2D RG flowmap + B foam .png texture |
 | `-height metres` | `8` | waterfall drop height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required unless -flowmap is set) |
+| `-o .glb` |  | output .glb file (required unless -flowmap is set), with the shader mask (R foam, G depth, B flow speed, A edge fade) in the \_WATER\_MASK VEC4 attribute instead of COLOR\_0 |
 | `-points x,y,z` |  | semicolon-separated 3D x,y,z or 2D \`x,z\` spline points for river (optional; defaults to a meandering river) |
 | `-pool-radius metres` |  | waterfall splash pool radius in metres (0 auto-scales from width) |
 | `-radius metres` | `8` | pond radius in metres (> 0) |
@@ -5025,7 +5025,7 @@ kiln cloud [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mood mood` |  | lighting palette mood: day, sunset, storm or alien (defaults to storm for storm-anvil, day otherwise) |
 | `-normal-blend weight` | `0.75` | blend weight toward outward spherical canopy normals (0-1) |
-| `-o .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required), with the cloud mask (R sun-lit height, G thickness, B phase, A edge fade) in the \_CLOUD\_MASK VEC4 attribute instead of COLOR\_0, which alpha-blended parts keep as white with the edge fade in alpha |
 | `-puff-count int` |  | number of cloud lobes or ribbons (1-96, 0 uses type default) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-storm-glow` |  | add internal emissive lightning glow veins (for storm-anvil thunderheads) |
