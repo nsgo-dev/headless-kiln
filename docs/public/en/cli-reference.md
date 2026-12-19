@@ -1163,7 +1163,9 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-bone-lod spec` |  | skeleton LOD spec level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is fingers, face, twist, helpers or a glob on joint names such as \*\_twist\*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor |
 | `-bone-lod-min-weight weight` |  | drop from each coarser level's skin the joints whose largest influence on that level is below weight (0 keeps them), folding their weights into their nearest kept ancestor |
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
-| `-far-lod layout` |  | append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: layout cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material |
+| `-cloud-error fraction` | `0.03` | distance a triangle may lie from its -far-lod cloud card, as a fraction of the bounding diagonal (above 0, at most 0.5) |
+| `-cloud-planes N` | `16` | most cards N of -far-lod cloud (1-256) |
+| `-far-lod layout` |  | append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: layout cross (2 crossed quads), tri (3 star-crossed quads), quad (1 card) or cloud (a billboard cloud of cards fitted to the model's surfaces), with an alpha-cutout material |
 | `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize |
 | `-far-size pixels` | `512` | -far-lod card atlas width in pixels (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -3348,7 +3350,9 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | --- | --- | --- |
 | `-alpha-cutoff cutoff` | `0.5` | alpha mask cutoff in \[0, 1\] for generated billboard/impostor GLB materials |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-atlas-size pixels` | `1024` | target atlas width in pixels (16-4096) |
+| `-atlas-size pixels` | `1024` | target atlas width in pixels (16-4096); for -mode cloud the largest atlas edge |
+| `-cloud-error fraction` | `0.03` | distance a triangle may lie from its -mode cloud card, as a fraction of the bounding diagonal (above 0, at most 0.5) |
+| `-cloud-planes N` | `16` | most cards N of -mode cloud (1-256); triangles no card takes within the budget are left out and counted in the JSON |
 | `-depth` | `true` | bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-grid N` | `8` | octahedral grid resolution N (2-32, produces NxN views) for -mode octahedral |
@@ -3357,12 +3361,12 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mesh .glb` |  | optional single-quad impostor card .glb file to write in -mode octahedral, sized to the bounding sphere |
-| `-mode mode` | `octahedral` | far-LOD bake mode: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris) or quad (1 card = 2 tris) |
+| `-mode mode` | `octahedral` | far-LOD bake mode: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris), quad (1 card = 2 tris) or cloud (a billboard cloud: cards fitted to the model's surfaces, one quad each) |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
 | `-normal-space space` | `tangent` | normal atlas coordinate space for -mode octahedral: tangent (camera/tangent space) or world (world space) |
-| `-normals` | `true` | bake a pixel-aligned normal atlas (normal.png in octahedral mode, or \<stem>\_normal.png + embedded NormalTexture in cross-card modes) |
-| `-o directory` |  | output directory for -mode octahedral (default out/\<name>-impostor) or output \`.glb\` file for -mode cross\|tri\|quad (default out/\<name>-billboard.glb) |
+| `-normals` | `true` | bake a pixel-aligned normal atlas (normal.png in octahedral mode, or \<stem>\_normal.png + embedded NormalTexture in the card modes) |
+| `-o directory` |  | output directory for -mode octahedral (default out/\<name>-impostor) or output \`.glb\` file for -mode cross\|tri\|quad\|cloud (default out/\<name>-billboard.glb) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-shader targets` |  | comma-separated runtime impostor shader targets to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader) |
 | `-shader-out directory` |  | output directory for -shader files (default \<-o>/shaders) |

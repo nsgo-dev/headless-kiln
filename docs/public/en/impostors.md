@@ -1,6 +1,6 @@
 ---
 title: Octahedral impostors
-description: Bake a model into octahedral impostor atlases and draw them in Unity, Unreal, Godot or NSGo Game with a generated shader.
+description: Bake a model into octahedral impostor atlases and draw them in Unity, Unreal, Godot or NSGo Game with a generated shader, or into a billboard cloud of cards that needs none.
 group: Guides
 order: 46
 ---
@@ -28,3 +28,13 @@ The files land in `<-o>/shaders` unless `-shader-out` names another directory, a
 - The shaders map Kiln's axes to the engine's the way its glTF importer does: Unity mirrors X, and Unreal swaps Y and Z and scales metres to centimetres. A card brought in another way needs the one-line `FromEngine` swizzle changed.
 
 Kiln's tests compile the WGSL shader with NSGo Game and, where glslang is installed, the HLSL and Godot frame mapping with its HLSL and GLSL front ends; Unity, Unreal and Godot themselves do not compile them in CI.
+
+## Billboard clouds
+
+When a far level must hold up from every side without a runtime shader, `kiln billboard -mode cloud` fits cards to the model's own surfaces rather than crossing them through its centre, after Décoret et al.'s *Billboard Clouds for Extreme Model Simplification* (2003). Each card stands for the triangles within `-cloud-error` of it, a share of the bounding diagonal, and shows them as rendered on their own, so the result is a plain `.glb` of alpha-tested quads that keeps the silhouette from above and between the cards, where crossed cards thin to a line. `kiln lodgen -far-lod cloud` appends one as the last level of a chain.
+
+```sh
+kiln billboard -mode cloud -cloud-planes 12 -o out/tree-cloud.glb tree.glb
+```
+
+Triangles left without a card when `-cloud-planes` runs out are not drawn; the JSON's `cloud` counts them beside the largest distance any vertex moved. Raise the budget until they are few, and lower the error if thin parts such as a trunk split into cards that stand apart.
