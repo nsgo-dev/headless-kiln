@@ -77,5 +77,8 @@ func LoadRenderInputs(scenePath string, c *clicore.Common) (*climesh.RenderInput
 
 // finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
 func (a *App) Finish(asJSON bool, doc any, r *clicore.JSONResult) error {
+	if a.OnResult != nil {
+		a.OnResult(r)
+	}
 	return a.KitIO().Finish(asJSON, doc, r)
 }

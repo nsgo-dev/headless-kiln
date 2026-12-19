@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/features"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -443,6 +444,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	sf.DefineCheck(fs)
 	var pf clispatial.PrintFlags
 	pf.Define(fs, &sf)
+	report := clireport.Define(fs)
 	checkOne := func(a *cliassemble2.App, path string) error {
 		if animPlatform != "" && animGround != "" {
 			return clicore.Usagef("choose either -anim-platform or -anim-ground")
@@ -581,14 +583,31 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err := c.Validate(fs); err != nil {
 			return err
 		}
+		if err := report.Validate(c.Json); err != nil {
+			return clicore.Usagef("%v", err)
+		}
 		files, many, err := clispatial.CheckFiles(args)
 		if err != nil {
 			return err
 		}
-		if !many {
-			return checkOne(a, files[0])
+		// -report sees the result the run ends with: the file's, or with many files the merged one
+		stdout := a.Stdout
+		var last *clicore.JSONResult
+		if report.Active() {
+			a.Stdout = report.Stdout(stdout, a.Stderr)
+			a.OnResult = func(r *clicore.JSONResult) { last = r }
 		}
-		return checkMany(a, c, files, checkOne)
+		if !many {
+			err = checkOne(a, files[0])
+		} else {
+			err = checkMany(a, c, files, checkOne)
+		}
+		if last != nil {
+			if werr := report.Write(stdout, &clireport.Run{Command: "check", Inputs: files, Findings: clireport.Diagnostics(last.Diagnostics)}); werr != nil {
+				return werr
+			}
+		}
+		return err
 	}
 }
 

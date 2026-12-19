@@ -237,6 +237,36 @@ func DefaultSeverity(code string) (Severity, bool) {
 	return d.severity, ok
 }
 
+// Describe returns a code's message with "…" where the reporter fills in a value, and whether the code exists.
+func Describe(code string) (string, bool) {
+	d, ok := codes[code]
+	if !ok {
+		return "", false
+	}
+	var b strings.Builder
+	for i := 0; i < len(d.format); i++ {
+		c := d.format[i]
+		if c != '%' {
+			b.WriteByte(c)
+			continue
+		}
+		if i+1 < len(d.format) && d.format[i+1] == '%' {
+			b.WriteByte('%')
+			i++
+			continue
+		}
+		// skip the verb's flags, width and precision up to its letter
+		for i+1 < len(d.format) && !isVerb(d.format[i+1]) {
+			i++
+		}
+		i++
+		b.WriteString("…")
+	}
+	return b.String(), true
+}
+
+func isVerb(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
 // Message is one issue, in the Khronos validator's shape: Pointer is a JSON pointer into the glTF JSON, and Offset is a byte offset into the GLB for container issues.
 type Message struct {
 	Code     string   `json:"code"`

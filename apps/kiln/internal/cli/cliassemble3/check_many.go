@@ -23,6 +23,7 @@ func checkMany(a *cliassemble2.App, c *clicore.Common, files []string, checkOne 
 		var out bytes.Buffer
 		sub := *a
 		sub.Stdout = &out
+		sub.OnResult = nil // the merged result below is the run's
 		runErr := checkOne(&sub, path)
 		fr := clispatial.CheckFileResult{File: path}
 		var one clicore.JSONResult

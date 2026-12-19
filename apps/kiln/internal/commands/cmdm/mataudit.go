@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -46,10 +47,14 @@ func maudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "optional output GLB `file`; when set, writes the fixed GLB")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero if any warning or error issue is reported")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	report := clireport.Define(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clikit.Usagef("mataudit takes one input GLB file, got %d arguments", len(args))
+		}
+		if err := report.Validate(asJSON); err != nil {
+			return clikit.Usagef("%v", err)
 		}
 		if maxMaterials < 1 {
 			return clikit.Usagef("-max-materials must be >= 1, got %d", maxMaterials)
@@ -96,10 +101,32 @@ func maudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strict && !rep.Pass {
 			doc.Error = fmt.Sprintf("material audit failed with %d issue(s)", len(rep.Issues))
 		}
+		stdout := a.Stdout
+		if err := report.Write(stdout, maudRun(args[0], rep)); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			maudPrintReport(w, rep)
 		})
 	}
+}
+
+// maudRun returns the audit's issues as a -report run; a material's issue names the material.
+func maudRun(path string, rep authorbuild.MatAuditReport) *clireport.Run {
+	run := &clireport.Run{Command: "mataudit", Inputs: []string{path}, Describe: describeMatAudit}
+	for _, iss := range rep.Issues {
+		f := clireport.Finding{Rule: iss.Code, Severity: iss.Severity, Message: iss.Message, File: path, Category: "material"}
+		if iss.MaterialIndex >= 0 {
+			f.Logical = []clireport.Logical{{Name: iss.MaterialName, FullyQualifiedName: fmt.Sprintf("/materials/%d", iss.MaterialIndex), Kind: "object"}}
+		}
+		run.Findings = append(run.Findings, f)
+	}
+	return run
+}
+
+func describeMatAudit(code string) clireport.Rule {
+	return clireport.Rule{Short: clireport.Humanize(code), Full: "kiln mataudit issue " + code + ": " + strings.ToLower(clireport.Humanize(code)) + ", a material setting that costs or looks wrong in a real-time engine."}
 }
 
 func maudPrintReport(w io.Writer, rep authorbuild.MatAuditReport) {

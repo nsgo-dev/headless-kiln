@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 )
 
 var animauditCommand = &cliassemble2.Command{
@@ -40,10 +41,14 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&checkLoop, "check-loop", false, "warn when start/end loop seam exceeds 0.01 m or 2.0 deg")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when the audit fails (for CI gating)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	report := clireport.Define(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("animaudit takes one .glb file, got %d argument(s)", len(args))
+		}
+		if err := report.Validate(asJSON); err != nil {
+			return clicore.Usagef("%v", err)
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
@@ -85,11 +90,40 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			doc.Error = fmt.Sprintf("animaudit failed with %d error issue(s)", errCount)
 		}
 
+		stdout := a.Stdout
+		if err := report.Write(stdout, aaudRun(in, rep)); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		if !asJSON {
 			aaudPrintReport(a, rep)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// aaudRun returns the audit's issues as a -report run; an issue names its clip and, for a channel, the node it animates.
+func aaudRun(path string, rep animimport.AnimAuditReport) *clireport.Run {
+	run := &clireport.Run{Command: "animaudit", Inputs: []string{path}, Describe: describeAnimAudit}
+	for _, iss := range rep.Issues {
+		f := clireport.Finding{Rule: iss.Code, Severity: iss.Severity, Message: iss.Message, File: path, Category: "animation"}
+		if iss.Clip != "" {
+			f.Logical = append(f.Logical, clireport.Logical{Name: iss.Clip, Kind: "object"})
+		}
+		if iss.NodeName != "" || iss.Channel >= 0 {
+			l := clireport.Logical{Name: iss.NodeName, Kind: "object"}
+			if iss.Channel >= 0 {
+				l.FullyQualifiedName = fmt.Sprintf("channels[%d]", iss.Channel)
+			}
+			f.Logical = append(f.Logical, l)
+		}
+		run.Findings = append(run.Findings, f)
+	}
+	return run
+}
+
+func describeAnimAudit(code string) clireport.Rule {
+	return clireport.Rule{Short: clireport.Humanize(code), Full: "kiln animaudit issue " + code + ": " + strings.ToLower(clireport.Humanize(code)) + " in an animation clip of the model."}
 }
 
 func aaudPrintReport(a *cliassemble2.App, rep animimport.AnimAuditReport) {

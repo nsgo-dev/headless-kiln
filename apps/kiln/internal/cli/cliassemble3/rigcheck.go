@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -46,10 +47,14 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&fix, "fix", false, "repair vertex skin weights and write the fixed .glb to -o")
 	fs.StringVar(&out, "o", "", "output `file` (.glb) when -fix is set")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	report := clireport.Define(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("rigcheck takes one model file, got %d arguments", len(args))
+		}
+		if err := report.Validate(asJSON); err != nil {
+			return clicore.Usagef("%v", err)
 		}
 		inPath := args[0]
 		if !clicore.IsMeshModel(inPath) {
@@ -123,11 +128,29 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.Error = fmt.Sprintf("rigcheck failed with %d error issue(s)", errCount)
 		}
 
+		stdout := a.Stdout
+		if err := report.Write(stdout, rigcheckRun(inPath, rep)); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		if !asJSON {
 			printRigCheckReport(a, inPath, doc.Output, rep)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// rigcheckRun returns the check's issues as a -report run; an issue counts the joints, weights or primitives it found, so its message carries the count.
+func rigcheckRun(path string, rep animbvh.RigCheckReport) *clireport.Run {
+	run := &clireport.Run{Command: "rigcheck", Inputs: []string{path}, Describe: describeRigCheck}
+	for _, iss := range rep.Issues {
+		run.Findings = append(run.Findings, clireport.Finding{Rule: iss.Code, Severity: string(iss.Severity), Message: iss.Message, File: path, Category: "rig"})
+	}
+	return run
+}
+
+func describeRigCheck(code string) clireport.Rule {
+	return clireport.Rule{Short: clireport.Humanize(code), Full: "kiln rigcheck issue " + code + ": " + strings.ToLower(clireport.Humanize(code)) + " in the model's skins or skin weights."}
 }
 
 func printRigCheckReport(a *cliassemble2.App, inPath, outPath string, rep animbvh.RigCheckReport) {
