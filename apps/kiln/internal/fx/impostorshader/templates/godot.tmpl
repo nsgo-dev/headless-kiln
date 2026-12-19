@@ -49,7 +49,7 @@ vec4 kiln_sample_frame(vec2 cell, float w, vec3 p, vec3 ray, out vec3 normal) {
 	vec3 up = kiln_frame_up(dir, right);
 	vec2 fuv = kiln_frame_uv(dir, right, up, p, ray, 0.0);
 {{- if .HasDepth}}
-	float d = textureLod(kiln_depth, kiln_atlas_uv(cell, clamp(fuv, 0.0, 1.0)), 0.0).r;
+	vec4 d = textureLod(kiln_depth, kiln_atlas_uv(cell, clamp(fuv, 0.0, 1.0)), 0.0);
 	fuv = kiln_frame_uv(dir, right, up, p, ray, kiln_height(d));
 {{- end}}
 	if (any(lessThan(fuv, vec2(0.0))) || any(greaterThan(fuv, vec2(1.0)))) { return vec4(0.0); }
@@ -177,8 +177,10 @@ void kiln_blend(vec3 view, out vec2 c0, out vec2 c1, out vec2 c2, out vec3 w) {
 {{- end}}
 
 {{define "godot_height" -}}
-float kiln_height(float d) {
-	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+// kiln_height returns the height above the view plane of depth atlas sample d. Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
+float kiln_height(vec4 d) {
+	if (d.a < 0.5) { return 0.0; }
+	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d.r * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
 }
 {{- end}}
 

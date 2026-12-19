@@ -52,7 +52,7 @@ fn kiln_sample_frame(cell: vec2<f32>, w: f32, p: vec3<f32>, ray: vec3<f32>) -> K
 	let up = kiln_frame_up(dir, right);
 	var fuv = kiln_frame_uv(dir, right, up, p, ray, 0.0);
 {{- if .HasDepth}}
-	let d = textureSampleLevel(impostor_depth, impostor_depth_sampler, kiln_atlas_uv(cell, clamp(fuv, vec2<f32>(0.0), vec2<f32>(1.0))), 0.0).r;
+	let d = textureSampleLevel(impostor_depth, impostor_depth_sampler, kiln_atlas_uv(cell, clamp(fuv, vec2<f32>(0.0), vec2<f32>(1.0))), 0.0);
 	fuv = kiln_frame_uv(dir, right, up, p, ray, kiln_height(d));
 {{- end}}
 	if (any(fuv < vec2<f32>(0.0)) || any(fuv > vec2<f32>(1.0))) { return out; }
@@ -213,8 +213,10 @@ fn kiln_blend(view: vec3<f32>) -> KilnBlend {
 {{- end}}
 
 {{define "wgsl_height" -}}
-fn kiln_height(d: f32) -> f32 {
-	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+// kiln_height returns the height above the view plane of depth atlas sample d. Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
+fn kiln_height(d: vec4<f32>) -> f32 {
+	if (d.a < 0.5) { return 0.0; }
+	return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d.r * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
 }
 {{- end}}
 

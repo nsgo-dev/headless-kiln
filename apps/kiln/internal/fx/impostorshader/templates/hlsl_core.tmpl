@@ -52,7 +52,7 @@ struct {{.Struct}}
 		float3 up = FrameUp(dir, right);
 		float2 fuv = FrameUV(dir, right, up, p, ray, 0.0);
 {{- if .HasDepth}}
-		float d = depthTex.SampleLevel(depthS, AtlasUV(cell, saturate(fuv)), 0.0).r;
+		float4 d = depthTex.SampleLevel(depthS, AtlasUV(cell, saturate(fuv)), 0.0);
 		fuv = FrameUV(dir, right, up, p, ray, Height(d));
 {{- end}}
 		if (any(fuv < 0.0) || any(fuv > 1.0)) { return float4(0.0, 0.0, 0.0, 0.0); }
@@ -170,9 +170,11 @@ struct {{.Struct}}
 		}
 	}{{end}}
 
-{{define "hlsl_height"}}	float Height(float d)
+{{define "hlsl_height"}}	// Height returns the height above the view plane of depth atlas sample d. Pixels outside the silhouette hold no depth, so a ray that first lands on one stays on the view plane rather than jumping toward the camera.
+	float Height(float4 d)
 	{
-		return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
+		if (d.a < 0.5) { return 0.0; }
+		return 0.5 * (KILN_DEPTH_NEAR + KILN_DEPTH_FAR) - (KILN_DEPTH_NEAR + d.r * (KILN_DEPTH_FAR - KILN_DEPTH_NEAR));
 	}{{end}}
 
 {{define "hlsl_corner"}}	// Corner returns the Kiln-space position of a camera-facing quad corner covering the bounding sphere seen from cam, relative to the center; uv in [0, 1]^2 picks the corner.
