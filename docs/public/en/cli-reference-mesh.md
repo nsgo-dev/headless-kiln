@@ -780,6 +780,28 @@ kiln meshskirt [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-taper taper` |  | horizontal skirt bottom taper in \[-0.5, 0.5\] (> 0 flares outward, \< 0 tucks inward) |
 
+## kiln meshdirtskirt
+
+Blend a placed object into the ground with a terrain-hugging dirt skirt that fades out from where they meet.
+
+```sh
+kiln meshdirtskirt [flags] <model.glb|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#5c4a37` | skirt material base color as sRGB #RRGGBB |
+| `-contact height` | `0.02` | height above the ground the object is cut at to find where it meets it |
+| `-ground file` |  | ground model file, or for a scene the id of its ground object (a mesh or heightmap terrain); a flat plane at -y when empty |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift metres` | `0.005` | metres the skirt floats above the ground to avoid z-fighting |
+| `-o file` |  | output GLB file (required) |
+| `-only` |  | write the skirt alone instead of the model with the skirt added (always so for a scene) |
+| `-segments rows` | `4` | rows across the skirt; columns along it are -width/-segments apart |
+| `-uv mapping` | `strip` | UV mapping: strip (u along the contact line, v across, in metres) or world (world X and Z in metres) |
+| `-width metres` | `0.5` | how far the skirt reaches out from the contact line, in metres |
+| `-y height` |  | flat ground height in metres when there is no -ground |
+
 ## kiln meshcap
 
 Detect and cap open boundary edge loops on GLB meshes to make them watertight (Blender Fill Holes).
