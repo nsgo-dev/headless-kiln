@@ -10211,7 +10211,7 @@ kiln uikit [flags]
 
 ## kiln tilemap
 
-Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, a Godot 4 scene and an NSGo Game scene.
+Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene.
 
 ```sh
 kiln tilemap [flags]
@@ -10225,6 +10225,7 @@ kiln tilemap [flags]
 | `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `ground,decor` | comma-separated layers: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers) |
+| `-ldtk file` |  | write an LDtk project file (.ldtk) of one level: a Tiles layer per tile layer, a collision IntGrid layer marking the solid cells (on half tiles for a wang-corner tileset) in place of the collision shapes, and a decor Entities layer of the markers, naming the sheet by path from the project; orthogonal maps of square tiles without -flip only, since LDtk has no other grids and does not turn tiles, and without occluders, since it has no polygons |
 | `-map file` |  | ASCII map file in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
 | `-nav` |  | add a NavigationRegion2D over the open cells to the Godot scene |
 | `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid |

@@ -2941,10 +2941,10 @@ kiln uikit -style scifi -palette ff8a00,14161c -widgets button,panel,progress -s
 
 ### Tile maps
 
-`kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
+`kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), an LDtk project (`-ldtk`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
 
 ```sh
-kiln tilemap -tileset tiles/ground.json -gen bsp -size 64x48 -seed 7 -layers ground,walls,decor -tmx maps/level.tmx -godot godot/level.tscn -nav -o level.scene.yaml
+kiln tilemap -tileset tiles/ground.json -gen bsp -size 64x48 -seed 7 -layers ground,walls,decor -tmx maps/level.tmx -ldtk maps/level.ldtk -godot godot/level.tscn -nav -o level.scene.yaml
 kiln tilemap -tileset tiles/cliffs.json -orientation staggered -gen wfc -size 24x48 -layers ground,walls -occluders -tmx maps/cliffs.tmx -godot godot/cliffs.tscn
 ```
 
@@ -2957,6 +2957,7 @@ kiln tilemap -tileset tiles/cliffs.json -orientation staggered -gen wfc -size 24
 - Where several tiles fit a cell, `-seed` picks among them. `-flip` also lets every tile stand flipped or turned wherever that fits, which fills in a tileset that draws only some neighbourhoods; a lit 3D tile then shows its light from another side. Iso and hex tiles only mirror left to right, which keeps their floor at the bottom. Cells no tile fits stay empty and are counted in the JSON report.
 - `-occluders` gives every walls tile a light occluder, the outline of its largest opaque island as `kiln spritephysics` traces it: an `OccluderPolygon2D` on the Godot TileSet's occlusion layer, in Godot 4.3's one polygon per tile, and an `occluders` group of polygons in the Tiled map. The Godot ground layer casts no shadows, since the floor may use the walls' tiles.
 - `-tmx` writes Tiled's XML format, or its JSON map format when the file is named `.tmj` or `.json`, with the same content either way; a scene's `tilemap.source` loads `.tmx` and `.tmj` but not `.json`. The Tiled map names the `.tsx` when `-tileset` is one and embeds the sheet otherwise; on an isometric map its objects sit in Tiled's unprojected object space. The Godot scene of an orthogonal map paints with the TileSet `kiln tileset -godot` wrote (`-godot-tileset`, by default the tileset's name with `.tres`); any other map, or one with `-occluders`, gets its own TileSet beside the scene, whose `tile_shape`, `tile_layout` and `tile_offset_axis` place each cell where Tiled does. `-nav` adds a navigation region over the open cells.
+- `-ldtk` writes an LDtk 1.5 project of one level naming the sheet by its path from the project: a Tiles layer per tile layer, a `decor` Entities layer with one tile-sized entity per marker, named by its kind, and a `collision` IntGrid layer whose value 1, `wall`, marks the solid cells, on half tiles for a Wang corner tileset. LDtk has no collision or occluder polygons, so that grid stands for the collision, which covers the same cells, and occluders stay in the Tiled map and the Godot TileSet. LDtk lays levels out on square grids of square tiles and flips tiles but never turns them, so other maps and `-flip` are refused.
 - The NSGo Game scene writes a YAML tileset beside itself, and both name the sheet by its path from the scene's project root, so the sheet must sit inside that project. Its inline tile grid is orthogonal, so other maps reach NSGo Game as the Tiled map, which a scene's `tilemap.source` loads in every orientation.
 
 ### Parallax backgrounds
