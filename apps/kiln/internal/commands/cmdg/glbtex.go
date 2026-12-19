@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -22,12 +22,12 @@ var GlbtexCommand = &clikit.Command{
 
 type gtexResult struct {
 	clikit.Result
-	Mode     string                   `json:"mode"`
-	Input    string                   `json:"input"`
-	Dir      string                   `json:"dir"`
-	Output   string                   `json:"output,omitempty"`
-	Manifest *author.GLBTexManifest   `json:"manifest,omitempty"`
-	Pack     *author.GLBTexPackReport `json:"pack,omitempty"`
+	Mode     string                      `json:"mode"`
+	Input    string                      `json:"input"`
+	Dir      string                      `json:"dir"`
+	Output   string                      `json:"output,omitempty"`
+	Manifest *authorglb.GLBTexManifest   `json:"manifest,omitempty"`
+	Pack     *authorglb.GLBTexPackReport `json:"pack,omitempty"`
 }
 
 func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -57,7 +57,7 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				stem := strings.TrimSuffix(inPath, filepath.Ext(inPath))
 				targetDir = stem + "_textures"
 			}
-			manifest, err := author.UnpackGLBTextures(inPath, targetDir)
+			manifest, err := authorglb.UnpackGLBTextures(inPath, targetDir)
 			if err != nil {
 				return err
 			}
@@ -88,7 +88,7 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if strings.ToLower(filepath.Ext(outPath)) != ".glb" {
 				return clikit.Usagef("-o must end in .glb, got %q", outPath)
 			}
-			rep, err := author.PackGLBTextures(inPath, srcDir, outPath)
+			rep, err := authorglb.PackGLBTextures(inPath, srcDir, outPath)
 			if err != nil {
 				return err
 			}
@@ -114,7 +114,7 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func gtexPrintUnpackSummary(w io.Writer, dir string, m author.GLBTexManifest) {
+func gtexPrintUnpackSummary(w io.Writer, dir string, m authorglb.GLBTexManifest) {
 	fmt.Fprintf(w, "unpacked %d textures (%d bytes) to %s\n", m.TextureCount, m.TotalBytes, dir)
 	if len(m.Textures) == 0 {
 		return
@@ -128,7 +128,7 @@ func gtexPrintUnpackSummary(w io.Writer, dir string, m author.GLBTexManifest) {
 	_ = tw.Flush()
 }
 
-func gtexPrintPackSummary(w io.Writer, rep author.GLBTexPackReport) {
+func gtexPrintPackSummary(w io.Writer, rep authorglb.GLBTexPackReport) {
 	fmt.Fprintf(w, "packed %d textures into %s (%d -> %d bytes)\n",
 		rep.ReplacedCount, rep.Output, rep.BytesBefore, rep.BytesAfter)
 }

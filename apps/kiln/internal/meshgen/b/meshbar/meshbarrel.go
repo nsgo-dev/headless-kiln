@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbarrelCommand = &clikit.Command{
 
 type mbrlResult struct {
 	clikit.Result
-	author.MeshBarrelReport
+	authormeshbathtub.MeshBarrelReport
 }
 
 func mbrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBarrelOptions()
+	defaults := authormeshbathtub.DefaultMeshBarrelOptions()
 	var (
 		outPath   string
 		style     string
@@ -94,7 +94,7 @@ func mbrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 128], got %d", segments)
 		}
 
-		opts := author.MeshBarrelOptions{
+		opts := authormeshbathtub.MeshBarrelOptions{
 			Style:     style,
 			Height:    height,
 			Radius:    radius,
@@ -107,7 +107,7 @@ func mbrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshBarrelGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBarrelGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

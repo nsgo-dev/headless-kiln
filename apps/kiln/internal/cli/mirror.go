@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,15 +32,15 @@ type mirrorOpResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	*author.MirrorReport
-	Snap *author.SymmetrySnapReport `json:"snap,omitempty"`
+	*authormeshchair.MirrorReport
+	Snap *authormeshchair.SymmetrySnapReport `json:"snap,omitempty"`
 }
 
 type mirrorAuditResult struct {
 	result
 	Input string `json:"input"`
 	Mode  string `json:"mode"`
-	author.SymmetryAuditReport
+	authormeshchair.SymmetryAuditReport
 }
 
 func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -58,17 +59,17 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.StringVar(&axisStr, "axis", string(author.MirrorAxisX), "symmetry plane normal `axis`: x, y or z")
-	fs.StringVar(&sideStr, "side", string(author.MirrorSidePositive), "kept `side` of the symmetry plane when bisecting: + or -")
+	fs.StringVar(&axisStr, "axis", string(authormeshchair.MirrorAxisX), "symmetry plane normal `axis`: x, y or z")
+	fs.StringVar(&sideStr, "side", string(authormeshchair.MirrorSidePositive), "kept `side` of the symmetry plane when bisecting: + or -")
 	fs.Float64Var(&planeOffset, "plane-offset", 0, "symmetry plane `offset` along -axis in metres")
 	fs.BoolVar(&bisect, "bisect", false, "clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles")
-	fs.Float64Var(&weldEps, "weld-eps", author.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
+	fs.Float64Var(&weldEps, "weld-eps", authormeshchair.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
 	fs.BoolVar(&flipU, "flip-u", false, "flip mirrored UV.u coordinate as 1 - u")
 	fs.Float64Var(&uvOffsetU, "uv-offset-u", 0, "add `offset` to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts)")
 	mirrorBonesFlag(fs, &groups)
 	fs.BoolVar(&snap, "snap", false, "Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute")
 	fs.BoolVar(&audit, "audit", false, "audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol")
-	fs.Float64Var(&tol, "tol", author.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit and -snap")
+	fs.Float64Var(&tol, "tol", authormeshchair.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit and -snap")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-mirrored.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -77,11 +78,11 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("mirror takes one model or scene file, got %d arguments", len(args))
 		}
-		axis, err := author.ParseMirrorAxis(axisStr)
+		axis, err := authormeshchair.ParseMirrorAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
-		side, err := author.ParseMirrorSide(sideStr)
+		side, err := authormeshchair.ParseMirrorSide(sideStr)
 		if err != nil {
 			return usagef("-side: %v", err)
 		}
@@ -128,7 +129,7 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 
-			rep, err := author.AuditBuiltSymmetry(sc.Built, author.SymmetryAuditOptions{
+			rep, err := authormeshchair.AuditBuiltSymmetry(sc.Built, authormeshchair.SymmetryAuditOptions{
 				Axis:        axis,
 				PlaneOffset: planeOffset,
 				Tolerance:   tol,
@@ -192,7 +193,7 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if snap {
-			srep, err := author.SnapBuiltSymmetry(sc.Built, author.SymmetrySnapOptions{
+			srep, err := authormeshchair.SnapBuiltSymmetry(sc.Built, authormeshchair.SymmetrySnapOptions{
 				Axis:        axis,
 				Side:        side,
 				PlaneOffset: planeOffset,
@@ -203,7 +204,7 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Snap = &srep
 		} else {
-			rep, err := author.MirrorBuilt(sc.Built, author.MirrorOptions{
+			rep, err := authorseamrepair.MirrorBuilt(sc.Built, authormeshchair.MirrorOptions{
 				Axis:        axis,
 				Side:        side,
 				PlaneOffset: planeOffset,
@@ -285,7 +286,7 @@ func mirrorBonesFlag(fs *flag.FlagSet, groups *bool) {
 }
 
 // mirrorBonesMode turns -mirror-groups into an author.MirrorBones and reports whether the flag was given.
-func mirrorBonesMode(fs *flag.FlagSet, groups bool) (author.MirrorBones, bool) {
+func mirrorBonesMode(fs *flag.FlagSet, groups bool) (authormeshchair.MirrorBones, bool) {
 	set := false
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "mirror-groups" {
@@ -294,16 +295,16 @@ func mirrorBonesMode(fs *flag.FlagSet, groups bool) (author.MirrorBones, bool) {
 	})
 	switch {
 	case !set:
-		return author.MirrorBonesAuto, false
+		return authormeshchair.MirrorBonesAuto, false
 	case groups:
-		return author.MirrorBonesOn, true
+		return authormeshchair.MirrorBonesOn, true
 	default:
-		return author.MirrorBonesOff, true
+		return authormeshchair.MirrorBonesOff, true
 	}
 }
 
 // mirrorBonesDiagnostics warns about each skin whose mirrored copies stay on the original side's bones because no left/right joint pair was found in it.
-func mirrorBonesDiagnostics(file string, rep author.MirrorBonesReport) []diag.Diagnostic {
+func mirrorBonesDiagnostics(file string, rep authormeshchair.MirrorBonesReport) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, name := range rep.UnpairedSkins {
 		ds = append(ds, diag.Diagnostic{
@@ -320,7 +321,7 @@ func mirrorBonesDiagnostics(file string, rep author.MirrorBonesReport) []diag.Di
 }
 
 // mirrorBonesNote is the text summary of the rebinding, empty when no skinned part was rebound.
-func mirrorBonesNote(rep author.MirrorBonesReport) string {
+func mirrorBonesNote(rep authormeshchair.MirrorBonesReport) string {
 	if !rep.MirrorGroups {
 		return ""
 	}

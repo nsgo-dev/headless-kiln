@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +20,7 @@ var Outline3dCommand = &clikit.Command{
 
 type out3Result struct {
 	clikit.Result
-	author.Outline3DReport
+	authormeshcolorbake.Outline3DReport
 }
 
 func out3Define(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -31,10 +32,10 @@ func out3Define(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.Float64Var(&thickness, "thickness", author.DefaultOutline3DThickness, "outward outline shell inflation in `metres` (> 0)")
-	fs.StringVar(&color, "color", author.DefaultOutline3DColor, "outline ink hex `color` (#RRGGBB)")
+	fs.Float64Var(&thickness, "thickness", authormeshcolorbake.DefaultOutline3DThickness, "outward outline shell inflation in `metres` (> 0)")
+	fs.StringVar(&color, "color", authormeshcolorbake.DefaultOutline3DColor, "outline ink hex `color` (#RRGGBB)")
 	fs.BoolVar(&shellOnly, "shell-only", false, "output only the inverted outline shell without the original mesh")
-	fs.Float64Var(&weldTol, "weld-tol", author.DefaultOutline3DWeldTol, "spatial weld tolerance in `metres` for smooth corner normal averaging (> 0)")
+	fs.Float64Var(&weldTol, "weld-tol", authormeshcolorbake.DefaultOutline3DWeldTol, "spatial weld tolerance in `metres` for smooth corner normal averaging (> 0)")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -51,17 +52,17 @@ func out3Define(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := out3CheckPositive("weld-tol", weldTol); err != nil {
 			return err
 		}
-		if _, _, err := author.ParseOutline3DColor(color); err != nil {
+		if _, _, err := authormeshcolorbake.ParseOutline3DColor(color); err != nil {
 			return clikit.Usagef("-color: %v", err)
 		}
 
-		opts := author.DefaultOutline3DOptions()
+		opts := authormeshcolorbake.DefaultOutline3DOptions()
 		opts.Thickness = thickness
 		opts.Color = color
 		opts.ShellOnly = shellOnly
 		opts.WeldTol = weldTol
 
-		report, err := author.GenerateOutline3DGLB(args[0], out, opts)
+		report, err := authormeshcolorbake.GenerateOutline3DGLB(args[0], out, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshfiretruckCommand = &clikit.Command{
 
 type mftrResult struct {
 	clikit.Result
-	author.MeshFiretruckReport
+	authormeshfiretruck.MeshFiretruckReport
 }
 
 func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFiretruckOptions()
+	defaults := authormeshfiretruck.DefaultMeshFiretruckOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +97,7 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshFiretruckOptions{
+		opts := authormeshfiretruck.MeshFiretruckOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -114,7 +114,7 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshFiretruckGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshFiretruckGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

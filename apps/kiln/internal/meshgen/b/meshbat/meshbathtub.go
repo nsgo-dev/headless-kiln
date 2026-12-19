@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbathtubCommand = &clikit.Command{
 
 type mbtbResult struct {
 	clikit.Result
-	author.MeshBathtubReport
+	authormeshbathtub.MeshBathtubReport
 }
 
 func mbtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBathtubOptions()
+	defaults := authormeshbathtub.DefaultMeshBathtubOptions()
 	var (
 		outPath    string
 		style      string
@@ -75,7 +76,7 @@ func mbtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and in [0.30, 2.0], got %v", height)
 		}
 
-		opts := author.MeshBathtubOptions{
+		opts := authormeshbathtub.MeshBathtubOptions{
 			Style:      style,
 			Length:     length,
 			Width:      width,
@@ -87,7 +88,7 @@ func mbtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WaterColor: waterColor,
 		}
 
-		rep, err := author.WriteMeshBathtubGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBathtubGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

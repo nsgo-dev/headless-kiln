@@ -9,7 +9,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -26,7 +27,7 @@ type texresizeResult struct {
 	clikit.Result
 	Input string `json:"input"`
 	File  string `json:"file"`
-	author.TexResizeReport
+	authorglb.TexResizeReport
 }
 
 func defineTexResize(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,10 +40,10 @@ func defineTexResize(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.IntVar(&maxSize, "max-size", author.DefaultTexResizeMaxSize, "maximum texture width or height in `pixels` (>= 1)")
+	fs.IntVar(&maxSize, "max-size", authorglb.DefaultTexResizeMaxSize, "maximum texture width or height in `pixels` (>= 1)")
 	fs.BoolVar(&pow2, "pow2", false, "snap resized texture dimensions down to powers of two")
-	fs.StringVar(&formatStr, "format", string(author.TexResizeFormatKeep), "output image `format`: keep, auto, png or jpeg")
-	fs.IntVar(&jpegQuality, "jpeg-quality", author.DefaultTexResizeJPEGQuality, "JPEG encoding `quality` in [1, 100]")
+	fs.StringVar(&formatStr, "format", string(authorglb.TexResizeFormatKeep), "output image `format`: keep, auto, png or jpeg")
+	fs.IntVar(&jpegQuality, "jpeg-quality", authorglb.DefaultTexResizeJPEGQuality, "JPEG encoding `quality` in [1, 100]")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,7 +62,7 @@ func defineTexResize(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if maxSize < 1 {
 			return clikit.Usagef("-max-size must be >= 1, got %d", maxSize)
 		}
-		format, err := author.ParseTexResizeFormat(formatStr)
+		format, err := authorglb.ParseTexResizeFormat(formatStr)
 		if err != nil {
 			return clikit.Usagef("-format: %v", err)
 		}
@@ -74,13 +75,13 @@ func defineTexResize(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("read %s: %w", inPath, err)
 		}
 
-		opts := author.TexResizeOptions{
+		opts := authorglb.TexResizeOptions{
 			MaxSize:     maxSize,
 			Pow2:        pow2,
 			Format:      format,
 			JPEGQuality: jpegQuality,
 		}
-		outBytes, rep, err := author.ResizeGLBTextures(inBytes, opts)
+		outBytes, rep, err := authorglb.ResizeGLBTextures(inBytes, opts)
 		if err != nil {
 			return err
 		}
@@ -107,7 +108,7 @@ func defineTexResize(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func printTexResizeSummary(w io.Writer, out string, rep author.TexResizeReport) {
+func printTexResizeSummary(w io.Writer, out string, rep authorglb.TexResizeReport) {
 	fmt.Fprintf(w, "wrote %s (%d -> %d bytes, %.2f%% savings; VRAM %.3f -> %.3f MB; resized %d/%d, converted %d)\n",
 		out, rep.FileBytesBefore, rep.FileBytesAfter, rep.SavingsPct,
 		rep.VRAMMBBefore, rep.VRAMMBAfter, rep.ImagesResized, rep.ImagesTotal, rep.ImagesConverted)

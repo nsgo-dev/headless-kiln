@@ -3,12 +3,12 @@ package cmdsk
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestSkateparkCLISingleJSON(t *testing.T) {
@@ -30,7 +30,7 @@ func TestSkateparkCLISingleJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "skatepark" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected sktpResult: %+v", doc)
 	}
-	if doc.Kind != author.SkateparkHalfPipe || doc.Seed != 19 {
+	if doc.Kind != authorcore.SkateparkHalfPipe || doc.Seed != 19 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if doc.Triangles <= 0 || len(doc.Materials) < 4 || !doc.HasUVs || !doc.HasTangents {
@@ -48,7 +48,7 @@ func TestSkateparkCLISingleJSON(t *testing.T) {
 
 func TestSkateparkCLIAllKinds(t *testing.T) {
 	dir := t.TempDir()
-	for _, kind := range author.SkateparkKinds() {
+	for _, kind := range authorcore.SkateparkKinds() {
 		out := filepath.Join(dir, kind+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -85,7 +85,7 @@ func TestSkateparkCLIDimensions(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Kind != author.SkateparkFunboxLedge {
+	if doc.Kind != authorcore.SkateparkFunboxLedge {
 		t.Fatalf("unexpected kind: %+v", doc)
 	}
 	if doc.Height < 1.2 || doc.Height > 1.4 {

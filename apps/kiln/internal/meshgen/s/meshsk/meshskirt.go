@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshskirtCommand = &clikit.Command{
 
 type mskrResult struct {
 	clikit.Result
-	author.MeshSkirtReport
+	authorcore.MeshSkirtReport
 }
 
 func mskrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSkirtOptions()
+	defaults := authorcore.DefaultMeshSkirtOptions()
 	var (
 		depth      float64
 		flatBottom bool
@@ -60,7 +60,7 @@ func mskrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-height must be finite and >= 0, got %v", maxHeight)
 		}
 
-		opts := author.MeshSkirtOptions{
+		opts := authorcore.MeshSkirtOptions{
 			Depth:      depth,
 			FlatBottom: flatBottom,
 			Taper:      taper,
@@ -68,7 +68,7 @@ func mskrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CapBottom:  capBottom,
 		}
 
-		rep, err := author.SkirtMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.SkirtMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshhelicopterCommand = &clikit.Command{
 
 type mhlcResult struct {
 	clikit.Result
-	author.MeshHelicopterReport
+	authormeshhydrant.MeshHelicopterReport
 }
 
 func mhlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHelicopterOptions()
+	defaults := authormeshhydrant.DefaultMeshHelicopterOptions()
 	var (
 		outPath    string
 		style      string
@@ -68,7 +69,7 @@ func mhlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-rotor-angle must be finite, got %v", rotorAngle)
 		}
 
-		opts := author.MeshHelicopterOptions{
+		opts := authormeshhydrant.MeshHelicopterOptions{
 			Style:      style,
 			Length:     length,
 			RotorAngle: rotorAngle,
@@ -78,7 +79,7 @@ func mhlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor:  trimColor,
 		}
 
-		rep, err := author.WriteMeshHelicopterGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHelicopterGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

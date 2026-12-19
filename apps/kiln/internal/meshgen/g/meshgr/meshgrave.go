@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgraveCommand = &clikit.Command{
 
 type mgrvResult struct {
 	clikit.Result
-	author.MeshGraveReport
+	authorcore.MeshGraveReport
 }
 
 func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGraveOptions()
+	defaults := authorcore.DefaultMeshGraveOptions()
 	var (
 		outPath    string
 		styleStr   string
@@ -39,7 +39,7 @@ func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&styleStr, "style", defaults.Style,
-		fmt.Sprintf("monument `style`: %s", strings.Join(author.MeshGraveStyles(), ", ")))
+		fmt.Sprintf("monument `style`: %s", strings.Join(authorcore.MeshGraveStyles(), ", ")))
 	fs.Float64Var(&height, "height", defaults.Height, "total monument height in `meters`")
 	fs.Float64Var(&width, "width", defaults.Width, "monument width in `meters`")
 	fs.Float64Var(&tilt, "tilt", defaults.Tilt, "weathered lean angle in `degrees` (-25..25)")
@@ -59,7 +59,7 @@ func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshgrave needs -o <output.glb>")
 		}
 
-		style, err := author.ParseMeshGraveStyle(styleStr)
+		style, err := authorcore.ParseMeshGraveStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
@@ -69,20 +69,20 @@ func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
 			return clikit.Usagef("-width must be > 0 and finite, got %v", width)
 		}
-		if math.IsNaN(tilt) || math.IsInf(tilt, 0) || tilt < author.MinMeshGraveTilt || tilt > author.MaxMeshGraveTilt {
-			return clikit.Usagef("-tilt must be in [%.0f, %.0f] degrees, got %v", author.MinMeshGraveTilt, author.MaxMeshGraveTilt, tilt)
+		if math.IsNaN(tilt) || math.IsInf(tilt, 0) || tilt < authorcore.MinMeshGraveTilt || tilt > authorcore.MaxMeshGraveTilt {
+			return clikit.Usagef("-tilt must be in [%.0f, %.0f] degrees, got %v", authorcore.MinMeshGraveTilt, authorcore.MaxMeshGraveTilt, tilt)
 		}
 		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
 			return clikit.Usagef("-wear must be in [0, 1], got %v", wear)
 		}
-		if _, err := author.ParseMeshGraveColor(stoneColor); err != nil {
+		if _, err := authorcore.ParseMeshGraveColor(stoneColor); err != nil {
 			return clikit.Usagef("-stone-color: %v", err)
 		}
-		if _, err := author.ParseMeshGraveColor(moundColor); err != nil {
+		if _, err := authorcore.ParseMeshGraveColor(moundColor); err != nil {
 			return clikit.Usagef("-mound-color: %v", err)
 		}
 
-		opts := author.MeshGraveOptions{
+		opts := authorcore.MeshGraveOptions{
 			Style:      style,
 			Height:     height,
 			Width:      width,
@@ -94,7 +94,7 @@ func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.BuildMeshGraveGLB(outPath, opts)
+		rep, err := authorcore.BuildMeshGraveGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

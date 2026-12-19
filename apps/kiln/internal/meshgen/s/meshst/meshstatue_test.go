@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshStatueCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.StatueStyleNames() {
+	for _, style := range authorcore.StatueStyleNames() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer

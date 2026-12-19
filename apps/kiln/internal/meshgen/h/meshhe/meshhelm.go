@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshhelmCommand = &clikit.Command{
 
 type mhlmResult struct {
 	clikit.Result
-	author.MeshHelmReport
+	authormeshbook.MeshHelmReport
 }
 
 func mhlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHelmOptions()
+	defaults := authormeshbook.DefaultMeshHelmOptions()
 	var (
 		outPath     string
 		style       string
@@ -53,7 +53,7 @@ func mhlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshhelm needs -o <output.glb>")
 		}
 
-		opts := author.MeshHelmOptions{
+		opts := authormeshbook.MeshHelmOptions{
 			Style:       style,
 			Radius:      radius,
 			Crest:       crest,
@@ -63,7 +63,7 @@ func mhlmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshHelmGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshHelmGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshhelm: ") &&
 				!strings.Contains(err.Error(), "export glb") &&

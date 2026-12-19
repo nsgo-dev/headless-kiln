@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = author.Formats()
+var formatNames = authoruv.Formats()
 
 const formatArgs = "[cad|sculpt|assembly|reference|texture|character|batch|scene|material|animation|cutscene]"
 
@@ -79,7 +79,7 @@ func formatArg(cmd string, args []string, def string) (string, error) {
 	return args[0], nil
 }
 
-func kilnFormat(name string) (*formspec.Format, error) { return author.KilnFormat(name) }
-func formatSchema(name string) ([]byte, error)         { return author.Schema(name) }
-func formatSpec(name string) (string, error)           { return author.Spec(name) }
-func specIndex() (string, error)                       { return author.SpecIndex() }
+func kilnFormat(name string) (*formspec.Format, error) { return authoruv.KilnFormat(name) }
+func formatSchema(name string) ([]byte, error)         { return authoruv.Schema(name) }
+func formatSpec(name string) (string, error)           { return authoruv.Spec(name) }
+func specIndex() (string, error)                       { return authoruv.SpecIndex() }

@@ -10,8 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 )
 
 // viewmodelBody is a T-posed humanoid sculpt with VRM-named arm, hand, leg and head bones, its arms clear of the torso past the shoulders.
@@ -172,9 +171,9 @@ func TestViewmodelFromRiggedHumanoid(t *testing.T) {
 	}
 
 	// Only the arms remain, re-rooted under the camera bone.
-	allowed := []string{author.ViewmodelCameraBone, "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand"}
+	allowed := []string{authormeshislands.ViewmodelCameraBone, "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand"}
 	skin := doc.Skins[0]
-	if doc.Nodes[skin.Joints[0]].Name != author.ViewmodelCameraBone || doc.Nodes[skin.Joints[0]].Parent >= 0 || doc.Nodes[skin.Joints[0]].Camera < 0 {
+	if doc.Nodes[skin.Joints[0]].Name != authormeshislands.ViewmodelCameraBone || doc.Nodes[skin.Joints[0]].Parent >= 0 || doc.Nodes[skin.Joints[0]].Camera < 0 {
 		t.Fatalf("joint 0 is %q, want the root camera bone", doc.Nodes[skin.Joints[0]].Name)
 	}
 	var names []string
@@ -204,11 +203,11 @@ func TestViewmodelFromRiggedHumanoid(t *testing.T) {
 	}
 
 	// The socket rides on the right hand.
-	sock := vmNodeIndex(t, doc, author.ViewmodelSocket)
+	sock := vmNodeIndex(t, doc, authormeshislands.ViewmodelSocket)
 	if p := doc.Nodes[sock].Parent; p < 0 || doc.Nodes[p].Name != "RightHand" {
 		t.Fatalf("socket parent %d, want RightHand", p)
 	}
-	sight, ik, hand := vmNodeIndex(t, doc, author.ViewmodelSight), vmNodeIndex(t, doc, author.ViewmodelLeftIK), vmNodeIndex(t, doc, "LeftHand")
+	sight, ik, hand := vmNodeIndex(t, doc, authormeshislands.ViewmodelSight), vmNodeIndex(t, doc, authormeshislands.ViewmodelLeftIK), vmNodeIndex(t, doc, "LeftHand")
 
 	// Aiming puts the sight on the camera's forward axis with the barrel pointing ahead.
 	for k := range vmKeys(t, doc, "ads") {
@@ -281,8 +280,8 @@ func TestViewmodelTemplateWeaponDeterministic(t *testing.T) {
 	if bad := vmWatertight(doc, 0); bad > 0 || rep.SeamLoops != 2 {
 		t.Errorf("%d open arm edges, %d seams", bad, rep.SeamLoops)
 	}
-	w := vmNodeIndex(t, doc, author.ViewmodelWeaponNode)
-	if p := doc.Nodes[w].Parent; doc.Nodes[p].Name != author.ViewmodelSocket || doc.Nodes[w].Mesh < 0 {
+	w := vmNodeIndex(t, doc, authormeshislands.ViewmodelWeaponNode)
+	if p := doc.Nodes[w].Parent; doc.Nodes[p].Name != authormeshislands.ViewmodelSocket || doc.Nodes[w].Mesh < 0 {
 		t.Fatalf("weapon node under %q", doc.Nodes[p].Name)
 	}
 	// The left hand reaches the weapon's foregrip: its IK target is the grip less the palm offset.
@@ -291,7 +290,7 @@ func TestViewmodelTemplateWeaponDeterministic(t *testing.T) {
 			t.Errorf("%s: hands off by %g and %g", c.Name, c.RightError, c.LeftError)
 		}
 	}
-	if cam := doc.Cameras[doc.Nodes[0].Camera]; math.Abs(float64(cam.YFOV)-author.DefaultViewmodelFOV*math.Pi/180) > 1e-6 {
+	if cam := doc.Cameras[doc.Nodes[0].Camera]; math.Abs(float64(cam.YFOV)-authormeshislands.DefaultViewmodelFOV*math.Pi/180) > 1e-6 {
 		t.Errorf("camera yfov %g", cam.YFOV)
 	}
 	if !strings.Contains(strings.Join(rep.EngineNotes, " "), "shadow") {

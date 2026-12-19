@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshmatassignCommand = &clikit.Command{
 
 type mmasResult struct {
 	clikit.Result
-	author.MeshMatAssignReport
+	authormeshobservatory.MeshMatAssignReport
 }
 
 func mmasDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMatAssignOptions()
+	defaults := authormeshobservatory.DefaultMeshMatAssignOptions()
 	var (
 		matchStr         string
 		renameStr        string
@@ -81,12 +81,12 @@ func mmasDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if set["alpha-cutoff"] && (math.IsNaN(alphaCutoff) || math.IsInf(alphaCutoff, 0) || alphaCutoff < 0 || alphaCutoff > 1) {
 			return clikit.Usagef("-alpha-cutoff must be in [0, 1], got %v", alphaCutoff)
 		}
-		alphaMode, err := author.ParseMeshMatAssignAlphaMode(alphaModeStr)
+		alphaMode, err := authormeshobservatory.ParseMeshMatAssignAlphaMode(alphaModeStr)
 		if err != nil {
 			return clikit.Usagef("-alpha-mode: %v", err)
 		}
 
-		opts := author.MeshMatAssignOptions{
+		opts := authormeshobservatory.MeshMatAssignOptions{
 			Match:               matchStr,
 			Rename:              renameStr,
 			Color:               colorStr,
@@ -109,7 +109,7 @@ func mmasDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshmatassign needs at least one override flag (e.g. -color, -metallic, -roughness, -emissive, -alpha-mode, -double-sided, -rename)")
 		}
 
-		rep, err := author.AssignMeshMatGLB(args[0], outPath, opts)
+		rep, err := authormeshobservatory.AssignMeshMatGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

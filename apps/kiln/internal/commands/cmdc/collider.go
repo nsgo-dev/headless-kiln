@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +21,7 @@ var ColliderCommand = &clikit.Command{
 
 type cldrResult struct {
 	clikit.Result
-	author.ColliderReport
+	authormeshcolorbake.ColliderReport
 }
 
 func cldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,13 +34,13 @@ func cldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		jsonOut  string
 		asJSON   bool
 	)
-	fs.StringVar(&shapeRaw, "shape", string(author.DefaultColliderShape),
-		fmt.Sprintf("collider `shape`: %s", strings.Join(author.ListColliderShapes(), ", ")))
-	fs.Float64Var(&margin, "margin", author.DefaultColliderMargin,
+	fs.StringVar(&shapeRaw, "shape", string(authormeshcolorbake.DefaultColliderShape),
+		fmt.Sprintf("collider `shape`: %s", strings.Join(authormeshcolorbake.ListColliderShapes(), ", ")))
+	fs.Float64Var(&margin, "margin", authormeshcolorbake.DefaultColliderMargin,
 		"outward inflation margin in `metres` (>= 0)")
-	fs.IntVar(&maxBoxes, "max-boxes", author.DefaultColliderMaxBoxes,
+	fs.IntVar(&maxBoxes, "max-boxes", authormeshcolorbake.DefaultColliderMaxBoxes,
 		"maximum number of boxes `N` for multi-box decomposition (>= 1)")
-	fs.IntVar(&segments, "segments", author.DefaultColliderSegments,
+	fs.IntVar(&segments, "segments", authormeshcolorbake.DefaultColliderSegments,
 		"radial tessellation `segments` for sphere and capsule preview meshes (>= 4)")
 	fs.StringVar(&out, "o", "", "optional visual collider preview `.glb` output file")
 	fs.StringVar(&jsonOut, "json-out", "", "optional engine-ready collider descriptor `.json` output file")
@@ -49,7 +50,7 @@ func cldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return clikit.Usagef("collider takes one input .glb file, got %d arguments", len(args))
 		}
-		shape, err := author.ParseColliderShape(shapeRaw)
+		shape, err := authormeshcolorbake.ParseColliderShape(shapeRaw)
 		if err != nil {
 			return clikit.Usagef("-shape: %v", err)
 		}
@@ -73,14 +74,14 @@ func cldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
-		opts := author.ColliderOptions{
+		opts := authormeshcolorbake.ColliderOptions{
 			Shape:    shape,
 			Margin:   margin,
 			MaxBoxes: maxBoxes,
 			Segments: segments,
 		}
 
-		rep, err := author.GenerateColliderGLB(inPath, outPath, jsonOutPath, opts)
+		rep, err := authormeshcolorbake.GenerateColliderGLB(inPath, outPath, jsonOutPath, opts)
 		if err != nil {
 			return err
 		}
@@ -96,7 +97,7 @@ func cldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func cldrPrintReport(a *clikit.IO, rep author.ColliderReport) {
+func cldrPrintReport(a *clikit.IO, rep authormeshcolorbake.ColliderReport) {
 	fmt.Fprintf(a.Stdout,
 		"collider %s (shape=%s, primitives=%d, volume=%.4g, mesh-volume=%.4g, tightness=%.3f)\n",
 		rep.Input, rep.Shape, rep.PrimitiveCount, rep.TotalVolume, rep.MeshVolumeEst, rep.TightnessRatio,

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbowlingCommand = &clikit.Command{
 
 type mbwlResult struct {
 	clikit.Result
-	author.MeshBowlingReport
+	authormeshcatapult.MeshBowlingReport
 }
 
 func mbwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBowlingOptions()
+	defaults := authormeshcatapult.DefaultMeshBowlingOptions()
 	var (
 		outPath     string
 		preset      string
@@ -91,7 +91,7 @@ func mbwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshBowlingOptions{
+		opts := authormeshcatapult.MeshBowlingOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -108,7 +108,7 @@ func mbwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			NeonColor:   neonColor,
 		}
 
-		rep, err := author.WriteMeshBowlingGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshBowlingGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

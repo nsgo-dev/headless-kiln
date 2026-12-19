@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbasketballCommand = &clikit.Command{
 
 type mbskResult struct {
 	clikit.Result
-	author.MeshBasketballReport
+	authormeshbathtub.MeshBasketballReport
 }
 
 func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBasketballOptions()
+	defaults := authormeshbathtub.DefaultMeshBasketballOptions()
 	var (
 		outPath         string
 		preset          string
@@ -93,7 +94,7 @@ func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshBasketballOptions{
+		opts := authormeshbathtub.MeshBasketballOptions{
 			Preset:          preset,
 			Height:          height,
 			BackboardWidth:  backboardWidth,
@@ -111,7 +112,7 @@ func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BallColor:       ballColor,
 		}
 
-		rep, err := author.WriteMeshBasketballGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBasketballGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshmonasteryCommand = &clikit.Command{
 
 type mmnsResult struct {
 	clikit.Result
-	author.MeshMonasteryReport
+	authormeshobservatory.MeshMonasteryReport
 }
 
 func mmnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMonasteryOptions()
+	defaults := authormeshobservatory.DefaultMeshMonasteryOptions()
 	var (
 		outPath     string
 		preset      string
@@ -97,7 +98,7 @@ func mmnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshMonasteryOptions{
+		opts := authormeshobservatory.MeshMonasteryOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -114,7 +115,7 @@ func mmnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshMonasteryGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMonasteryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/project"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/uikit"
@@ -151,7 +151,7 @@ func defineUikit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		guid := func(file string, data []byte) (string, error) {
-			return author.UnityGUID(filepath.Join(outDir, filepath.FromSlash(file)+".meta"), file, func() ([]byte, error) { return data, nil })
+			return authorglb.UnityGUID(filepath.Join(outDir, filepath.FromSlash(file)+".meta"), file, func() ([]byte, error) { return data, nil })
 		}
 		files, err := kit.Files(name, engineList, prefix, guid)
 		if err != nil {

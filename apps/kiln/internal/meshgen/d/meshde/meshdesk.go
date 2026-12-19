@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshdeskCommand = &clikit.Command{
 
 type mdskResult struct {
 	clikit.Result
-	author.MeshDeskReport
+	authormeshfiretruck.MeshDeskReport
 }
 
 func mdskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDeskOptions()
+	defaults := authormeshfiretruck.DefaultMeshDeskOptions()
 	var (
 		outPath     string
 		style       string
@@ -87,7 +87,7 @@ func mdskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshDeskOptions{
+		opts := authormeshfiretruck.MeshDeskOptions{
 			Style:       style,
 			Width:       width,
 			Depth:       depth,
@@ -106,7 +106,7 @@ func mdskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Monitors = &m
 		}
 
-		rep, err := author.WriteMeshDeskGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshDeskGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

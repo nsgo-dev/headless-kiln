@@ -3,12 +3,11 @@ package cmdv
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestVikingCLISingleJSON(t *testing.T) {
@@ -30,7 +29,7 @@ func TestVikingCLISingleJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "viking" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected vkngResult: %+v", doc)
 	}
-	if doc.Kind != author.VikingDragonProw || doc.Seed != 19 {
+	if doc.Kind != authormeshdecimate.VikingDragonProw || doc.Seed != 19 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if doc.Triangles <= 0 || len(doc.Materials) < 4 || !doc.HasUVs || !doc.HasTangents {
@@ -48,7 +47,7 @@ func TestVikingCLISingleJSON(t *testing.T) {
 
 func TestVikingCLIAllKinds(t *testing.T) {
 	dir := t.TempDir()
-	for _, kind := range author.VikingKinds() {
+	for _, kind := range authormeshdecimate.VikingKinds() {
 		out := filepath.Join(dir, string(kind)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -84,7 +83,7 @@ func TestVikingCLIDimensions(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Kind != author.VikingTimberGate {
+	if doc.Kind != authormeshdecimate.VikingTimberGate {
 		t.Fatalf("unexpected kind: %+v", doc)
 	}
 }

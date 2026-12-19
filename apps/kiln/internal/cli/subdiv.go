@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type subdivResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.SubdivReport
+	authormeshdecimate.SubdivReport
 }
 
 func defineSubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,9 +44,9 @@ func defineSubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-subdiv.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.StringVar(&schemeStr, "scheme", string(author.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split)")
-	fs.IntVar(&levels, "levels", author.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", author.MaxSubdivLevels))
-	fs.Float64Var(&creaseAngle, "crease-angle", author.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
+	fs.StringVar(&schemeStr, "scheme", string(authormeshdecimate.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split)")
+	fs.IntVar(&levels, "levels", authormeshdecimate.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", authormeshdecimate.MaxSubdivLevels))
+	fs.Float64Var(&creaseAngle, "crease-angle", authormeshdecimate.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
 	fs.IntVar(&smoothIters, "smooth", 0, "optional post-subdivision Taubin volume-preserving smoothing `iterations` (>= 0)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -54,12 +54,12 @@ func defineSubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("subdiv takes one model or scene file, got %d arguments", len(args))
 		}
-		scheme, err := author.ParseSubdivScheme(schemeStr)
+		scheme, err := authormeshdecimate.ParseSubdivScheme(schemeStr)
 		if err != nil {
 			return usagef("-scheme: %v", err)
 		}
-		if levels < 1 || levels > author.MaxSubdivLevels {
-			return usagef("-levels must be between 1 and %d, got %d", author.MaxSubdivLevels, levels)
+		if levels < 1 || levels > authormeshdecimate.MaxSubdivLevels {
+			return usagef("-levels must be between 1 and %d, got %d", authormeshdecimate.MaxSubdivLevels, levels)
 		}
 		if math.IsNaN(creaseAngle) || math.IsInf(creaseAngle, 0) || creaseAngle < 0 || creaseAngle > 180 {
 			return usagef("-crease-angle must be in [0, 180], got %v", creaseAngle)
@@ -96,7 +96,7 @@ func defineSubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.SubdivBuilt(sc.Built, author.SubdivOptions{
+		rep, err := authormeshdecimate.SubdivBuilt(sc.Built, authormeshdecimate.SubdivOptions{
 			Scheme:           scheme,
 			Levels:           levels,
 			CreaseAngleDeg:   creaseAngle,

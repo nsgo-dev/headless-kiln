@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,7 +31,7 @@ type arrayResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.MeshArrayReport
+	authornormal.MeshArrayReport
 }
 
 func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -64,24 +64,24 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(author.ArrayModeLinear), "array `mode`: linear, radial, grid or spiral")
-	fs.IntVar(&count, "count", author.DefaultArrayCount, "number of copies `N` (>= 1) for linear, radial and spiral modes")
+	fs.StringVar(&modeStr, "mode", string(authornormal.ArrayModeLinear), "array `mode`: linear, radial, grid or spiral")
+	fs.IntVar(&count, "count", authornormal.DefaultArrayCount, "number of copies `N` (>= 1) for linear, radial and spiral modes")
 	fs.StringVar(&offsetStr, "offset", "", "constant translation step `dx,dy,dz` in metres for linear and grid modes")
 	fs.StringVar(&relativeStr, "relative", "", "bounding-box-relative translation step `rx,ry,rz` for linear and grid modes (default 1,0,0 for linear and 1,1,1 for grid when neither -offset nor -relative is set)")
 	fs.StringVar(&rotStepStr, "rot-step", "", "incremental Euler rotation `rx,ry,rz` in degrees applied per step")
 	fs.StringVar(&scaleStepStr, "scale-step", "", "incremental scale multiplier `sx,sy,sz` applied per step (default 1,1,1)")
-	fs.StringVar(&axisStr, "axis", string(author.ArrayAxisY), "primary rotation/helix `axis` (x, y or z) for radial and spiral modes")
+	fs.StringVar(&axisStr, "axis", string(authornormal.ArrayAxisY), "primary rotation/helix `axis` (x, y or z) for radial and spiral modes")
 	fs.Float64Var(&radius, "radius", 0, "radial distance in `metres` from -axis for radial and spiral modes")
-	fs.Float64Var(&sweepDeg, "sweep", author.DefaultArraySweepDeg, "total angular sweep in `degrees` for radial mode (360 distributes copies evenly around a full circle; partial arcs span [0, sweep])")
+	fs.Float64Var(&sweepDeg, "sweep", authornormal.DefaultArraySweepDeg, "total angular sweep in `degrees` for radial mode (360 distributes copies evenly around a full circle; partial arcs span [0, sweep])")
 	fs.BoolVar(&align, "align", true, "rotate each copy around -axis to face outward/tangent in radial and spiral modes")
 	fs.StringVar(&gridStr, "grid", "2,1,2", "2D/3D lattice counts `nx,ny,nz` for grid mode")
 	fs.Float64Var(&jitter, "jitter", 0, "seeded random per-copy translation amplitude in `metres` (>= 0); grid mode jitters only the axes it spans")
-	fs.Int64Var(&seed, "seed", author.DefaultArraySeed, "deterministic PRNG `seed` for -jitter, -rot-jitter and -scale-jitter")
-	fs.StringVar(&offsetModeStr, "offset-mode", string(author.ArrayOffsetIndependent), "linear `mode`: independent keeps copies on a line and turns each in place; object composes each copy's transform with the -offset/-relative, -rot-step and -scale-step step, so copies curl along an arc or spiral (Blender Object Offset)")
+	fs.Int64Var(&seed, "seed", authornormal.DefaultArraySeed, "deterministic PRNG `seed` for -jitter, -rot-jitter and -scale-jitter")
+	fs.StringVar(&offsetModeStr, "offset-mode", string(authornormal.ArrayOffsetIndependent), "linear `mode`: independent keeps copies on a line and turns each in place; object composes each copy's transform with the -offset/-relative, -rot-step and -scale-step step, so copies curl along an arc or spiral (Blender Object Offset)")
 	fs.StringVar(&rotJitterStr, "rot-jitter", "", "seeded random per-copy Euler rotation amplitude `rx,ry,rz` in degrees (>= 0)")
 	fs.Float64Var(&scaleJitter, "scale-jitter", 0, "seeded random per-copy uniform scale amplitude `f` in [0, 1): each copy scales by a factor in [1-f, 1+f]")
-	fs.Float64Var(&turns, "turns", author.DefaultArrayTurns, "number of full 360-degree `revolutions` for spiral mode")
-	fs.Float64Var(&height, "height", author.DefaultArrayHeight, "total axial displacement in `metres` for spiral mode")
+	fs.Float64Var(&turns, "turns", authornormal.DefaultArrayTurns, "number of full 360-degree `revolutions` for spiral mode")
+	fs.Float64Var(&height, "height", authornormal.DefaultArrayHeight, "total axial displacement in `metres` for spiral mode")
 	fs.StringVar(&uvOffsetStr, "uv-offset", "", "per-copy UV shift `du,dv` added to TEXCOORD_0")
 	fs.Float64Var(&mergeEps, "merge", 0, "weld touching seam vertices between adjacent copies within `eps` metres (> 0, ignored with -separate-nodes)")
 	fs.BoolVar(&separateNodes, "separate-nodes", false, "export each copy as a named glTF node (copy_000, copy_001, ...) instead of merging into one mesh")
@@ -102,11 +102,11 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			visited[f.Name] = true
 		})
 
-		mode, err := author.ParseArrayMode(modeStr)
+		mode, err := authornormal.ParseArrayMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseArrayAxis(axisStr)
+		axis, err := authornormal.ParseArrayAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
@@ -114,21 +114,21 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			if visited["count"] {
 				return usagef("-fit-length and -count are mutually exclusive")
 			}
-			if mode != author.ArrayModeLinear {
+			if mode != authornormal.ArrayModeLinear {
 				return usagef("-fit-length needs -mode linear, got %s", mode)
 			}
 			if math.IsNaN(fitLength) || math.IsInf(fitLength, 0) || fitLength <= 0 {
 				return usagef("-fit-length must be finite and > 0, got %v", fitLength)
 			}
 		}
-		if (startCapPath != "" || endCapPath != "") && mode != author.ArrayModeLinear {
+		if (startCapPath != "" || endCapPath != "") && mode != authornormal.ArrayModeLinear {
 			return usagef("-start-cap and -end-cap need -mode linear, got %s", mode)
 		}
-		if mode != author.ArrayModeGrid && count < 1 {
+		if mode != authornormal.ArrayModeGrid && count < 1 {
 			return usagef("-count must be >= 1, got %d", count)
 		}
 
-		opts := author.MeshArrayOptions{
+		opts := authornormal.MeshArrayOptions{
 			Mode:          mode,
 			Count:         count,
 			Axis:          axis,
@@ -171,11 +171,11 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.RotStep = v
 		}
-		offsetMode, err := author.ParseArrayOffsetMode(offsetModeStr)
+		offsetMode, err := authornormal.ParseArrayOffsetMode(offsetModeStr)
 		if err != nil {
 			return usagef("-offset-mode: %v", err)
 		}
-		if offsetMode == author.ArrayOffsetObject && mode != author.ArrayModeLinear {
+		if offsetMode == authornormal.ArrayOffsetObject && mode != authornormal.ArrayModeLinear {
 			return usagef("-offset-mode object needs -mode linear, got %s", mode)
 		}
 		opts.OffsetMode = offsetMode
@@ -201,7 +201,7 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.ScaleStep = v
 			opts.HasScaleStep = true
 		}
-		if mode == author.ArrayModeGrid || visited["grid"] {
+		if mode == authornormal.ArrayModeGrid || visited["grid"] {
 			g, err := parseArrayGrid(gridStr)
 			if err != nil {
 				return usagef("-grid: %v", err)
@@ -280,7 +280,7 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			*c.dst = csc.Built
 		}
 
-		built, rep, err := author.BuildMeshArray(sc.Built, opts)
+		built, rep, err := authornormal.BuildMeshArray(sc.Built, opts)
 		if err != nil {
 			return err
 		}

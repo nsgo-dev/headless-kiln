@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshblimpCommand = &clikit.Command{
 
 type mblpResult struct {
 	clikit.Result
-	author.MeshBlimpReport
+	authorcrowd.MeshBlimpReport
 }
 
 func mblpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBlimpOptions()
+	defaults := authorcrowd.DefaultMeshBlimpOptions()
 	var (
 		outPath      string
 		preset       string
@@ -89,7 +90,7 @@ func mblpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshBlimpOptions{
+		opts := authorcrowd.MeshBlimpOptions{
 			Preset:       preset,
 			Length:       length,
 			Radius:       radius,
@@ -105,7 +106,7 @@ func mblpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshBlimpGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshBlimpGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

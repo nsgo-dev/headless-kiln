@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/vehicle3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -26,7 +27,7 @@ var vehiclerigCommand = &command{
 
 type vehiclerigResult struct {
 	result
-	author.VehicleRigReport
+	authormeshislands.VehicleRigReport
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Config string `json:"config,omitempty"`
@@ -34,7 +35,7 @@ type vehiclerigResult struct {
 
 func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		opts       author.VehicleRigOptions
+		opts       authormeshislands.VehicleRigOptions
 		wheelsStr  string
 		outPath    string
 		configPath string
@@ -44,7 +45,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&opts.Convention, "convention", "", "node and bone `naming`: unreal (wheel_front_left), unity (Wheel_FL with a WheelCollider_FL anchor at each hub) or nsgo (front-left, matching -config)")
 	fs.BoolVar(&opts.Skeleton, "skeleton", false, "write one mesh skinned to a Root bone with a bone per wheel at its hub (unreal)")
 	fs.StringVar(&opts.Forward, "forward", "", "`axis` the vehicle faces: +z, -z, +x or -x (default the longer horizontal extent, positive)")
-	fs.StringVar(&opts.Drive, "drive", author.VehicleRigRWD, "driven `wheels` in the config: fwd, rwd or awd")
+	fs.StringVar(&opts.Drive, "drive", authormeshislands.VehicleRigRWD, "driven `wheels` in the config: fwd, rwd or awd")
 	fs.StringVar(&configPath, "config", "", "also write a vehicle3d config to this .vehicle.yaml `path`")
 	fs.StringVar(&outPath, "o", "", "output .glb `path` (default <input>.rig.glb beside the input)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -60,15 +61,15 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch opts.Convention {
 		case "":
 			return usagef("vehiclerig needs -convention unreal, unity or nsgo")
-		case author.VehicleRigUnreal, author.VehicleRigUnity, author.VehicleRigNSGo:
+		case authormeshislands.VehicleRigUnreal, authormeshislands.VehicleRigUnity, authormeshislands.VehicleRigNSGo:
 		default:
 			return usagef("-convention must be unreal, unity or nsgo, got %q", opts.Convention)
 		}
-		if opts.Skeleton && opts.Convention != author.VehicleRigUnreal {
+		if opts.Skeleton && opts.Convention != authormeshislands.VehicleRigUnreal {
 			return usagef("-skeleton needs -convention unreal")
 		}
 		switch opts.Drive {
-		case author.VehicleRigFWD, author.VehicleRigRWD, author.VehicleRigAWD:
+		case authormeshislands.VehicleRigFWD, authormeshislands.VehicleRigRWD, authormeshislands.VehicleRigAWD:
 		default:
 			return usagef("-drive must be fwd, rwd or awd, got %q", opts.Drive)
 		}
@@ -78,7 +79,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-forward must be +z, -z, +x or -x, got %q", opts.Forward)
 		}
 		if w := strings.TrimSpace(wheelsStr); w != "" && w != "auto" {
-			m, err := author.ParseVehicleRigWheels(w)
+			m, err := authormeshislands.ParseVehicleRigWheels(w)
 			if err != nil {
 				return usagef("-wheels: %v", err)
 			}
@@ -104,7 +105,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
-		rig, err := author.BuildVehicleRig(sc.Built, opts)
+		rig, err := authormeshislands.BuildVehicleRig(sc.Built, opts)
 		if err != nil {
 			return errors.New(strings.TrimPrefix(err.Error(), "vehiclerig: "))
 		}
@@ -114,7 +115,7 @@ func defineVehiclerig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if len(rig.Anchors) > 0 {
-			if data, _, err = author.UpsertSockets(data, rig.Anchors); err != nil {
+			if data, _, err = authorcrowd.UpsertSockets(data, rig.Anchors); err != nil {
 				return fmt.Errorf("vehiclerig: add wheel collider anchors: %w", err)
 			}
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshfurnaceCommand = &clikit.Command{
 
 type mfrnResult struct {
 	clikit.Result
-	author.MeshFurnaceReport
+	authormeshglobe.MeshFurnaceReport
 }
 
 func mfrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFurnaceOptions()
+	defaults := authormeshglobe.DefaultMeshFurnaceOptions()
 	var (
 		outPath    string
 		style      string
@@ -55,14 +56,14 @@ func mfrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshfurnace needs -o <output.glb>")
 		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < author.MinMeshFurnaceHeight || height > author.MaxMeshFurnaceHeight {
-			return clikit.Usagef("-height must be finite and in [%g, %g], got %v", author.MinMeshFurnaceHeight, author.MaxMeshFurnaceHeight, height)
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < authormeshglobe.MinMeshFurnaceHeight || height > authormeshglobe.MaxMeshFurnaceHeight {
+			return clikit.Usagef("-height must be finite and in [%g, %g], got %v", authormeshglobe.MinMeshFurnaceHeight, authormeshglobe.MaxMeshFurnaceHeight, height)
 		}
-		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < author.MinMeshFurnaceRadius || radius > author.MaxMeshFurnaceRadius {
-			return clikit.Usagef("-radius must be finite and in [%g, %g], got %v", author.MinMeshFurnaceRadius, author.MaxMeshFurnaceRadius, radius)
+		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < authormeshglobe.MinMeshFurnaceRadius || radius > authormeshglobe.MaxMeshFurnaceRadius {
+			return clikit.Usagef("-radius must be finite and in [%g, %g], got %v", authormeshglobe.MinMeshFurnaceRadius, authormeshglobe.MaxMeshFurnaceRadius, radius)
 		}
 
-		opts := author.MeshFurnaceOptions{
+		opts := authormeshglobe.MeshFurnaceOptions{
 			Style:      style,
 			Height:     height,
 			Radius:     radius,
@@ -73,7 +74,7 @@ func mfrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.BuildMeshFurnaceGLB(outPath, opts)
+		rep, err := authormeshglobe.BuildMeshFurnaceGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsnowplowCommand = &clikit.Command{
 
 type msnpResult struct {
 	clikit.Result
-	author.MeshSnowplowReport
+	authormeshsplit.MeshSnowplowReport
 }
 
 func msnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSnowplowOptions()
+	defaults := authormeshsplit.DefaultMeshSnowplowOptions()
 	var (
 		outPath    string
 		preset     string
@@ -99,7 +99,7 @@ func msnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshSnowplowOptions{
+		opts := authormeshsplit.MeshSnowplowOptions{
 			Preset:     preset,
 			Length:     length,
 			Width:      width,
@@ -117,7 +117,7 @@ func msnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor: lightColor,
 		}
 
-		rep, err := author.WriteMeshSnowplowGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSnowplowGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

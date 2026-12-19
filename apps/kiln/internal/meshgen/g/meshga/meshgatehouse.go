@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgatehouseCommand = &clikit.Command{
 
 type mgthResult struct {
 	clikit.Result
-	author.MeshGatehouseReport
+	authorcrowd.MeshGatehouseReport
 }
 
 func mgthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGatehouseOptions()
+	defaults := authorcrowd.DefaultMeshGatehouseOptions()
 	var (
 		outPath   string
 		style     string
@@ -65,8 +65,8 @@ func mgthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-open must be finite and in [0, 1], got %v", open)
 		}
 
-		opts := author.MeshGatehouseOptions{
-			Style:     author.MeshGatehouseStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshGatehouseOptions{
+			Style:     authorcrowd.MeshGatehouseStyle(strings.TrimSpace(style)),
 			Width:     width,
 			Height:    height,
 			Open:      open,
@@ -76,7 +76,7 @@ func mgthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshGatehouseGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshGatehouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

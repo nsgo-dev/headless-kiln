@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshgymCommand = &clikit.Command{
 
 type mgymResult struct {
 	clikit.Result
-	author.MeshGymReport
+	authormeshhydrant.MeshGymReport
 }
 
 func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGymOptions()
+	defaults := authormeshhydrant.DefaultMeshGymOptions()
 	var (
 		outPath     string
 		preset      string
@@ -89,7 +90,7 @@ func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshGymOptions{
+		opts := authormeshhydrant.MeshGymOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -105,7 +106,7 @@ func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshGymGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshGymGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshraftCommand = &clikit.Command{
 
 type mrftResult struct {
 	clikit.Result
-	author.MeshRaftReport
+	authormeshrocket.MeshRaftReport
 }
 
 func mrftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRaftOptions()
+	defaults := authormeshrocket.DefaultMeshRaftOptions()
 	var (
 		outPath     string
 		preset      string
@@ -91,7 +91,7 @@ func mrftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshRaftOptions{
+		opts := authormeshrocket.MeshRaftOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -108,7 +108,7 @@ func mrftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshRaftGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRaftGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

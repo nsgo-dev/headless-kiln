@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -262,7 +262,7 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "hero.glb")
 	writeHeavyBudgetGLB(t, in)
-	before, err := author.AuditGLBBudget(in, author.GLBBudgetOptions{Profile: author.GLBBudgetProfileMobile})
+	before, err := authorglb.AuditGLBBudget(in, authorglb.GLBBudgetOptions{Profile: authorglb.GLBBudgetProfileMobile})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 	if last := mobile.Steps[len(mobile.Steps)-1]; last.Before.Triangles <= 15000 || last.After.Triangles > 15000 {
 		t.Errorf("decimation went %d -> %d triangles, want from over 15000 to within", last.Before.Triangles, last.After.Triangles)
 	}
-	audit, err := author.AuditGLBBudget(mobile.File, author.GLBBudgetOptions{Profile: author.GLBBudgetProfileMobile})
+	audit, err := authorglb.AuditGLBBudget(mobile.File, authorglb.GLBBudgetOptions{Profile: authorglb.GLBBudgetProfileMobile})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +489,7 @@ func TestBudgetFitMorphPrune(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "face.glb")
 	writeShapeTestGLB(t, in)
-	rep, err := author.MeasureGLBBudget(mustRead(t, in))
+	rep, err := authorglb.MeasureGLBBudget(mustRead(t, in))
 	if err != nil {
 		t.Fatal(err)
 	}

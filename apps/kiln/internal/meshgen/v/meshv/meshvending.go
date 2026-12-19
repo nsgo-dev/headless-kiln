@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshvendingCommand = &clikit.Command{
 
 type mvndResult struct {
 	clikit.Result
-	author.MeshVendingReport
+	authormeshweld.MeshVendingReport
 }
 
 func mvndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshVendingOptions()
+	defaults := authormeshweld.DefaultMeshVendingOptions()
 	var (
 		outPath   string
 		style     string
@@ -77,7 +77,7 @@ func mvndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 
-		opts := author.MeshVendingOptions{
+		opts := authormeshweld.MeshVendingOptions{
 			Style:     style,
 			Width:     width,
 			Depth:     depth,
@@ -90,7 +90,7 @@ func mvndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshVendingGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshVendingGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

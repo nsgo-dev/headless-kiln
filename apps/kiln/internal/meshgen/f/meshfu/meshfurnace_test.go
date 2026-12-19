@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshFurnaceCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshFurnaceStyles() {
+	for _, style := range authormeshglobe.MeshFurnaceStyles() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer

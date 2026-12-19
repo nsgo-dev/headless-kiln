@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshturretCommand = &clikit.Command{
 
 type mtrtResult struct {
 	clikit.Result
-	author.MeshTurretReport
+	authormeshuvcopy.MeshTurretReport
 }
 
 func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTurretOptions()
+	defaults := authormeshuvcopy.DefaultMeshTurretOptions()
 	var (
 		outPath    string
 		style      string
@@ -60,22 +60,22 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case author.MeshTurretStyleSentry, author.MeshTurretStyleGatling, author.MeshTurretStyleMissile, author.MeshTurretStyleLaser, author.MeshTurretStyleTesla:
+		case authormeshuvcopy.MeshTurretStyleSentry, authormeshuvcopy.MeshTurretStyleGatling, authormeshuvcopy.MeshTurretStyleMissile, authormeshuvcopy.MeshTurretStyleLaser, authormeshuvcopy.MeshTurretStyleTesla:
 		default:
 			return clikit.Usagef("-style must be sentry, gatling, missile, laser, or tesla, got %q", style)
 		}
 
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < author.MinMeshTurretHeight || height > author.MaxMeshTurretHeight {
-			return clikit.Usagef("-height must be in [%.2f, %.2f], got %v", author.MinMeshTurretHeight, author.MaxMeshTurretHeight, height)
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < authormeshuvcopy.MinMeshTurretHeight || height > authormeshuvcopy.MaxMeshTurretHeight {
+			return clikit.Usagef("-height must be in [%.2f, %.2f], got %v", authormeshuvcopy.MinMeshTurretHeight, authormeshuvcopy.MaxMeshTurretHeight, height)
 		}
-		if math.IsNaN(yaw) || math.IsInf(yaw, 0) || yaw < author.MinMeshTurretYaw || yaw > author.MaxMeshTurretYaw {
-			return clikit.Usagef("-yaw must be in [%.0f, %.0f], got %v", author.MinMeshTurretYaw, author.MaxMeshTurretYaw, yaw)
+		if math.IsNaN(yaw) || math.IsInf(yaw, 0) || yaw < authormeshuvcopy.MinMeshTurretYaw || yaw > authormeshuvcopy.MaxMeshTurretYaw {
+			return clikit.Usagef("-yaw must be in [%.0f, %.0f], got %v", authormeshuvcopy.MinMeshTurretYaw, authormeshuvcopy.MaxMeshTurretYaw, yaw)
 		}
-		if math.IsNaN(pitch) || math.IsInf(pitch, 0) || pitch < author.MinMeshTurretPitch || pitch > author.MaxMeshTurretPitch {
-			return clikit.Usagef("-pitch must be in [%.0f, %.0f], got %v", author.MinMeshTurretPitch, author.MaxMeshTurretPitch, pitch)
+		if math.IsNaN(pitch) || math.IsInf(pitch, 0) || pitch < authormeshuvcopy.MinMeshTurretPitch || pitch > authormeshuvcopy.MaxMeshTurretPitch {
+			return clikit.Usagef("-pitch must be in [%.0f, %.0f], got %v", authormeshuvcopy.MinMeshTurretPitch, authormeshuvcopy.MaxMeshTurretPitch, pitch)
 		}
 
-		opts := author.MeshTurretOptions{
+		opts := authormeshuvcopy.MeshTurretOptions{
 			Style:      style,
 			Height:     height,
 			Yaw:        yaw,
@@ -87,7 +87,7 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshTurretGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTurretGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

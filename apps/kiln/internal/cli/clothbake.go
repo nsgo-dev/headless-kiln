@@ -10,7 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -24,17 +25,17 @@ var clothbakeCommand = &command{
 
 type clothBakeResult struct {
 	result
-	Input        string                       `json:"input"`
-	Format       string                       `json:"format"`
-	File         string                       `json:"file,omitempty"`
-	OutDir       string                       `json:"outDir,omitempty"`
-	PosTexture   string                       `json:"posTexture,omitempty"`
-	NormTexture  string                       `json:"normTexture,omitempty"`
-	MetadataFile string                       `json:"metadataFile,omitempty"`
-	Bytes        int                          `json:"bytes,omitempty"`
-	Stats        *author.ClothBakeStats       `json:"stats,omitempty"`
-	VAT          *author.ClothBakeVATMetadata `json:"vat,omitempty"`
-	Alembic      *author.AlembicExportReport  `json:"alembic,omitempty"`
+	Input        string                            `json:"input"`
+	Format       string                            `json:"format"`
+	File         string                            `json:"file,omitempty"`
+	OutDir       string                            `json:"outDir,omitempty"`
+	PosTexture   string                            `json:"posTexture,omitempty"`
+	NormTexture  string                            `json:"normTexture,omitempty"`
+	MetadataFile string                            `json:"metadataFile,omitempty"`
+	Bytes        int                               `json:"bytes,omitempty"`
+	Stats        *authormorph.ClothBakeStats       `json:"stats,omitempty"`
+	VAT          *authormorph.ClothBakeVATMetadata `json:"vat,omitempty"`
+	Alembic      *authorbuild.AlembicExportReport  `json:"alembic,omitempty"`
 }
 
 func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
@@ -56,17 +57,17 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&windStr, "wind", fmt.Sprintf("%g,%g,%g", author.DefaultClothBakeWind[0], author.DefaultClothBakeWind[1], author.DefaultClothBakeWind[2]), "wind velocity vector `vx,vy,vz` in m/s")
-	fs.Float64Var(&turbulence, "turbulence", author.DefaultClothBakeTurbulence, "Perlin wind `turbulence` intensity (>= 0)")
-	fs.Float64Var(&stiffness, "stiffness", author.DefaultClothBakeStiffness, "PBD constraint `stiffness` in [0, 1]")
-	fs.Float64Var(&damping, "damping", author.DefaultClothBakeDamping, fmt.Sprintf("per-frame velocity `damping` in [%g, %g]", author.MinClothBakeDamping, author.MaxClothBakeDamping))
-	fs.Float64Var(&gravity, "gravity", author.DefaultClothBakeGravity, "vertical `gravity` acceleration in m/s^2")
-	fs.StringVar(&pin, "pin", string(author.ClothBakePinAuto), fmt.Sprintf("vertex pinning `mode`: %s (auto uses COLOR_0.R==0 pins when present, else top)", strings.Join(author.ClothBakePinModes(), ", ")))
-	fs.IntVar(&frames, "frames", author.DefaultClothBakeFrames, fmt.Sprintf("captured animation `frames` (%d-%d)", author.MinClothBakeFrames, author.MaxClothBakeFrames))
-	fs.IntVar(&fps, "fps", author.DefaultClothBakeFPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", author.MinClothBakeFPS, author.MaxClothBakeFPS))
-	fs.IntVar(&warmup, "warmup", author.DefaultClothBakeWarmup, fmt.Sprintf("pre-capture settle `frames` (0-%d)", author.MaxClothBakeWarmup))
+	fs.StringVar(&windStr, "wind", fmt.Sprintf("%g,%g,%g", authormorph.DefaultClothBakeWind[0], authormorph.DefaultClothBakeWind[1], authormorph.DefaultClothBakeWind[2]), "wind velocity vector `vx,vy,vz` in m/s")
+	fs.Float64Var(&turbulence, "turbulence", authormorph.DefaultClothBakeTurbulence, "Perlin wind `turbulence` intensity (>= 0)")
+	fs.Float64Var(&stiffness, "stiffness", authormorph.DefaultClothBakeStiffness, "PBD constraint `stiffness` in [0, 1]")
+	fs.Float64Var(&damping, "damping", authormorph.DefaultClothBakeDamping, fmt.Sprintf("per-frame velocity `damping` in [%g, %g]", authormorph.MinClothBakeDamping, authormorph.MaxClothBakeDamping))
+	fs.Float64Var(&gravity, "gravity", authormorph.DefaultClothBakeGravity, "vertical `gravity` acceleration in m/s^2")
+	fs.StringVar(&pin, "pin", string(authormorph.ClothBakePinAuto), fmt.Sprintf("vertex pinning `mode`: %s (auto uses COLOR_0.R==0 pins when present, else top)", strings.Join(authormorph.ClothBakePinModes(), ", ")))
+	fs.IntVar(&frames, "frames", authormorph.DefaultClothBakeFrames, fmt.Sprintf("captured animation `frames` (%d-%d)", authormorph.MinClothBakeFrames, authormorph.MaxClothBakeFrames))
+	fs.IntVar(&fps, "fps", authormorph.DefaultClothBakeFPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", authormorph.MinClothBakeFPS, authormorph.MaxClothBakeFPS))
+	fs.IntVar(&warmup, "warmup", authormorph.DefaultClothBakeWarmup, fmt.Sprintf("pre-capture settle `frames` (0-%d)", authormorph.MaxClothBakeWarmup))
 	fs.BoolVar(&loop, "loop", false, "cross-fade tail frames smoothly into frame 0 for a seamless cycle")
-	fs.StringVar(&format, "format", string(author.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s, or abc, an Alembic geometry cache sampled from the morph bake's clip at -fps", strings.Join(author.ClothBakeFormats(), ", ")))
+	fs.StringVar(&format, "format", string(authormorph.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s, or abc, an Alembic geometry cache sampled from the morph bake's clip at -fps", strings.Join(authormorph.ClothBakeFormats(), ", ")))
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wind turbulence")
 	fs.StringVar(&out, "o", "", "output `file`: the .glb -format morph writes (required unless -out-dir is set), or the .abc -format abc writes (required)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat bundle (vat_pos.png, vat_norm.png, clothbake.json and base .glb)")
@@ -79,13 +80,13 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		// -format abc bakes the morph clip and samples it into an Alembic archive.
 		asABC := strings.EqualFold(strings.TrimSpace(format), "abc")
 		if asABC {
-			format = string(author.ClothBakeFormatMorph)
+			format = string(authormorph.ClothBakeFormatMorph)
 		}
-		fmtMode, err := author.ParseClothBakeFormat(format)
+		fmtMode, err := authormorph.ParseClothBakeFormat(format)
 		if err != nil {
 			return usagef("-format: %v", err)
 		}
-		pinMode, err := author.ParseClothBakePinMode(pin)
+		pinMode, err := authormorph.ParseClothBakePinMode(pin)
 		if err != nil {
 			return usagef("-pin: %v", err)
 		}
@@ -103,7 +104,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		} else if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o must end in .glb, got %q", out)
 		}
-		if fmtMode == author.ClothBakeFormatMorph && out == "" && outDir == "" {
+		if fmtMode == authormorph.ClothBakeFormatMorph && out == "" && outDir == "" {
 			return usagef("clothbake -format morph needs -o <out.glb> or -out-dir <dir>")
 		}
 
@@ -137,14 +138,14 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		var glbPath string
 		meshFileName := stem + ".glb"
 		switch fmtMode {
-		case author.ClothBakeFormatMorph:
+		case authormorph.ClothBakeFormatMorph:
 			if out != "" {
 				glbPath = out
 			} else {
 				glbPath = filepath.Join(outDir, stem+"-clothbake.glb")
 			}
 			meshFileName = filepath.Base(glbPath)
-		case author.ClothBakeFormatVAT:
+		case authormorph.ClothBakeFormatVAT:
 			if outDir != "" {
 				bundleDir = outDir
 				if out != "" {
@@ -159,7 +160,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 			glbPath = filepath.Join(bundleDir, meshFileName)
 		}
 
-		res, err := author.BakeClothCache(sc.Built, author.ClothBakeOptions{
+		res, err := authormorph.BakeClothCache(sc.Built, authormorph.ClothBakeOptions{
 			Name:         stem,
 			MeshFileName: meshFileName,
 			Wind:         wind,
@@ -184,7 +185,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return fmt.Errorf("clothbake: read the morph bake back: %w", err)
 			}
-			data, rep, err := author.ExportAlembic(msc.Built, author.AlembicExportOptions{FPS: fps, Space: "object"})
+			data, rep, err := authorbuild.ExportAlembic(msc.Built, authorbuild.AlembicExportOptions{FPS: fps, Space: "object"})
 			if err != nil {
 				return err
 			}
@@ -201,7 +202,7 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		if fmtMode == author.ClothBakeFormatMorph {
+		if fmtMode == authormorph.ClothBakeFormatMorph {
 			if err := os.MkdirAll(filepath.Dir(glbPath), 0o755); err != nil {
 				return err
 			}

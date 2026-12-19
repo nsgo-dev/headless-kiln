@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshjettyCommand = &clikit.Command{
 
 type mjtyResult struct {
 	clikit.Result
-	author.MeshJettyReport
+	authormeshlightmap.MeshJettyReport
 }
 
 func mjtyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshJettyOptions()
+	defaults := authormeshlightmap.DefaultMeshJettyOptions()
 	var (
 		outPath       string
 		preset        string
@@ -92,7 +92,7 @@ func mjtyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 32], got %d", segments)
 		}
 
-		opts := author.MeshJettyOptions{
+		opts := authormeshlightmap.MeshJettyOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -108,7 +108,7 @@ func mjtyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:    lightColor,
 		}
 
-		rep, err := author.WriteMeshJettyGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshJettyGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

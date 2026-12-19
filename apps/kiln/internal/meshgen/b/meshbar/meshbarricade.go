@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbarricadeCommand = &clikit.Command{
 
 type mbrcResult struct {
 	clikit.Result
-	author.MeshBarricadeReport
+	authormeshbathtub.MeshBarricadeReport
 }
 
 func mbrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBarricadeOptions()
+	defaults := authormeshbathtub.DefaultMeshBarricadeOptions()
 	var (
 		outPath     string
 		style       string
@@ -71,7 +71,7 @@ func mbrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-curve must be in [0, 90], got %v", curve)
 		}
 
-		opts := author.MeshBarricadeOptions{
+		opts := authormeshbathtub.MeshBarricadeOptions{
 			Style:       style,
 			Length:      length,
 			Height:      height,
@@ -81,7 +81,7 @@ func mbrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshBarricadeGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshBarricadeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type wireResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.WireframeReport
+	authorsolidify.WireframeReport
 }
 
 func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -50,16 +50,16 @@ func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-wire.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.Float64Var(&thickness, "thickness", author.DefaultWireThickness, "strut cross-section radius in `metres` (> 0)")
-	fs.IntVar(&sides, "sides", author.DefaultWireSides, fmt.Sprintf("cross-section side count `N` (%d-%d: 4 square beams, 6 hexagonal struts, 8 smooth pipes)", author.MinWireSides, author.MaxWireSides))
+	fs.Float64Var(&thickness, "thickness", authorsolidify.DefaultWireThickness, "strut cross-section radius in `metres` (> 0)")
+	fs.IntVar(&sides, "sides", authorsolidify.DefaultWireSides, fmt.Sprintf("cross-section side count `N` (%d-%d: 4 square beams, 6 hexagonal struts, 8 smooth pipes)", authorsolidify.MinWireSides, authorsolidify.MaxWireSides))
 	fs.BoolVar(&skipDiagonals, "skip-diagonals", true, "reconstruct coplanar quads and skip internal coplanar quad diagonals")
 	fs.Float64Var(&minAngle, "min-angle", 0, "optional crease angle filter in `degrees` (0-180): only turn edges sharper than this angle into struts")
 	fs.BoolVar(&joints, "joints", true, "place spherical joint hubs at every vertex where struts meet so angled junctions have no gaps")
 	fs.BoolVar(&replace, "replace", true, "replace the original surface with the 3D wireframe; false keeps the surface underneath with a distinct wireframe material slot")
-	fs.StringVar(&colorHex, "color", author.DefaultWireColor, "wireframe material sRGB hex colour `#RRGGBB`")
-	fs.Float64Var(&metallic, "metallic", author.DefaultWireMetallic, "wireframe material PBR metallic factor `f` in [0, 1]")
-	fs.Float64Var(&roughness, "roughness", author.DefaultWireRoughness, "wireframe material PBR roughness factor `f` in [0, 1]")
-	fs.Float64Var(&emissive, "emissive", author.DefaultWireEmissive, "wireframe emissive intensity multiplier `f` (>= 0) scaled by -color for glowing hologram wireframes")
+	fs.StringVar(&colorHex, "color", authorsolidify.DefaultWireColor, "wireframe material sRGB hex colour `#RRGGBB`")
+	fs.Float64Var(&metallic, "metallic", authorsolidify.DefaultWireMetallic, "wireframe material PBR metallic factor `f` in [0, 1]")
+	fs.Float64Var(&roughness, "roughness", authorsolidify.DefaultWireRoughness, "wireframe material PBR roughness factor `f` in [0, 1]")
+	fs.Float64Var(&emissive, "emissive", authorsolidify.DefaultWireEmissive, "wireframe emissive intensity multiplier `f` (>= 0) scaled by -color for glowing hologram wireframes")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -69,8 +69,8 @@ func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(thickness) || math.IsInf(thickness, 0) || thickness <= 0 {
 			return usagef("-thickness must be > 0, got %v", thickness)
 		}
-		if sides < author.MinWireSides || sides > author.MaxWireSides {
-			return usagef("-sides must be between %d and %d, got %d", author.MinWireSides, author.MaxWireSides, sides)
+		if sides < authorsolidify.MinWireSides || sides > authorsolidify.MaxWireSides {
+			return usagef("-sides must be between %d and %d, got %d", authorsolidify.MinWireSides, authorsolidify.MaxWireSides, sides)
 		}
 		if math.IsNaN(minAngle) || math.IsInf(minAngle, 0) || minAngle < 0 || minAngle > 180 {
 			return usagef("-min-angle must be in [0, 180], got %v", minAngle)
@@ -84,7 +84,7 @@ func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(emissive) || math.IsInf(emissive, 0) || emissive < 0 {
 			return usagef("-emissive must be >= 0, got %v", emissive)
 		}
-		if _, err := author.ParseWireframeColor(colorHex); err != nil {
+		if _, err := authorsolidify.ParseWireframeColor(colorHex); err != nil {
 			return usagef("-color %q must be a 6-digit hex colour (#RRGGBB)", colorHex)
 		}
 
@@ -116,7 +116,7 @@ func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.WireframeBuilt(sc.Built, author.WireframeOptions{
+		rep, err := authorsolidify.WireframeBuilt(sc.Built, authorsolidify.WireframeOptions{
 			Thickness:     thickness,
 			Sides:         sides,
 			SkipDiagonals: skipDiagonals,

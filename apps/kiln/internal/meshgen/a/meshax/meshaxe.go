@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshaxeCommand = &clikit.Command{
 
 type maxeResult struct {
 	clikit.Result
-	author.MeshAxeReport
+	authorcrowd.MeshAxeReport
 }
 
 func maxeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAxeOptions()
+	defaults := authorcrowd.DefaultMeshAxeOptions()
 	var (
 		outPath    string
 		style      string
@@ -63,8 +64,8 @@ func maxeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-head-size must be in [0.5, 2.0], got %v", headSize)
 		}
 
-		opts := author.MeshAxeOptions{
-			Style:      author.MeshAxeStyle(strings.ToLower(strings.TrimSpace(style))),
+		opts := authorcrowd.MeshAxeOptions{
+			Style:      authorcrowd.MeshAxeStyle(strings.ToLower(strings.TrimSpace(style))),
 			Length:     length,
 			HeadSize:   headSize,
 			BladeColor: bladeColor,
@@ -73,7 +74,7 @@ func maxeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshAxeGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshAxeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

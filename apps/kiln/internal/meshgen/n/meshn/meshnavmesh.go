@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshnavmeshCommand = &clikit.Command{
 
 type mnvmResult struct {
 	clikit.Result
-	author.MeshNavMeshReport
+	authormeshobservatory.MeshNavMeshReport
 }
 
 func mnvmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshNavMeshOptions()
+	defaults := authormeshobservatory.DefaultMeshNavMeshOptions()
 	var (
 		outPath      string
 		maxSlope     float64
@@ -89,7 +90,7 @@ func mnvmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-y-offset must be finite and >= 0, got %v", yOffset)
 		}
 
-		opts := author.MeshNavMeshOptions{
+		opts := authormeshobservatory.MeshNavMeshOptions{
 			MaxSlope:     maxSlope,
 			AgentHeight:  agentHeight,
 			MinArea:      minArea,
@@ -102,7 +103,7 @@ func mnvmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaterialName: materialName,
 		}
 
-		rep, err := author.BuildMeshNavMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshobservatory.BuildMeshNavMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

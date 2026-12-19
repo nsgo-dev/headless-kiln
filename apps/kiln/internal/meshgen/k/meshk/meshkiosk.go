@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshkioskCommand = &clikit.Command{
 
 type mkskResult struct {
 	clikit.Result
-	author.MeshKioskReport
+	authormeshbook.MeshKioskReport
 }
 
 func mkskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshKioskOptions()
+	defaults := authormeshbook.DefaultMeshKioskOptions()
 	var (
 		style       string
 		width       float64
@@ -72,7 +72,7 @@ func mkskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			resolvedStools = s == "yatai" || s == "cyberpunk"
 		}
 
-		opts := author.MeshKioskOptions{
+		opts := authormeshbook.MeshKioskOptions{
 			Style:       style,
 			Width:       width,
 			Depth:       depth,
@@ -84,7 +84,7 @@ func mkskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshKioskGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshKioskGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshkiosk:") {
 				return clikit.Usagef("%v", err)

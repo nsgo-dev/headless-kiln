@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshcarCommand = &clikit.Command{
 
 type mcarResult struct {
 	clikit.Result
-	author.MeshCarReport
+	authorcrowd.MeshCarReport
 }
 
 func mcarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCarOptions()
+	defaults := authorcrowd.DefaultMeshCarOptions()
 	var (
 		outPath    string
 		style      string
@@ -55,8 +56,8 @@ func mcarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be 0 or a positive finite number, got %v", length)
 		}
 
-		opts := author.MeshCarOptions{
-			Style:      author.MeshCarStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshCarOptions{
+			Style:      authorcrowd.MeshCarStyle(strings.TrimSpace(style)),
 			Length:     length,
 			Lit:        lit,
 			BodyColor:  bodyColor,
@@ -64,7 +65,7 @@ func mcarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WheelColor: wheelColor,
 		}
 
-		rep, err := author.WriteMeshCarGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshCarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

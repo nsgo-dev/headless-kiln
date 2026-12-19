@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsledCommand = &clikit.Command{
 
 type msledResult struct {
 	clikit.Result
-	author.MeshSledReport
+	authormeshsplit.MeshSledReport
 }
 
 func msledDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSledOptions()
+	defaults := authormeshsplit.DefaultMeshSledOptions()
 	var (
 		outPath     string
 		preset      string
@@ -92,7 +93,7 @@ func msledDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshSledOptions{
+		opts := authormeshsplit.MeshSledOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -108,7 +109,7 @@ func msledDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshSledGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSledGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type smoothResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.SmoothReport
+	authorseamrepair.SmoothReport
 }
 
 func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -50,28 +50,28 @@ func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-smooth.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.StringVar(&modeStr, "mode", string(author.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor)")
-	fs.IntVar(&iterations, "iterations", author.DefaultSmoothIterations, fmt.Sprintf("smoothing `iterations` (1-%d)", author.MaxSmoothIterations))
-	fs.Float64Var(&factor, "factor", author.DefaultSmoothFactor, "smoothing strength `factor` in [0, 1]")
-	fs.Float64Var(&alpha, "alpha", author.DefaultSmoothAlpha, "original-position anchor `weight` in [0, 1] for -mode hc")
-	fs.Float64Var(&beta, "beta", author.DefaultSmoothBeta, "volume push-back `weight` in [0, 1] for -mode hc")
+	fs.StringVar(&modeStr, "mode", string(authorseamrepair.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor)")
+	fs.IntVar(&iterations, "iterations", authorseamrepair.DefaultSmoothIterations, fmt.Sprintf("smoothing `iterations` (1-%d)", authorseamrepair.MaxSmoothIterations))
+	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultSmoothFactor, "smoothing strength `factor` in [0, 1]")
+	fs.Float64Var(&alpha, "alpha", authorseamrepair.DefaultSmoothAlpha, "original-position anchor `weight` in [0, 1] for -mode hc")
+	fs.Float64Var(&beta, "beta", authorseamrepair.DefaultSmoothBeta, "volume push-back `weight` in [0, 1] for -mode hc")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", true, "lock open mesh boundary vertices so tile borders and hems stay exact")
 	fs.BoolVar(&preserveVolume, "preserve-volume", false, "apply global post-pass volume restoration scaling around centroid for closed shells")
 	fs.StringVar(&axesStr, "axes", "xyz", "subset of `xyz` axes to allow vertex movement along (e.g. y for terrain height smoothing)")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute smooth/hard-angle unit normals and glTF tangents after smoothing")
-	fs.Float64Var(&hardAngle, "hard-angle", author.DefaultSmoothHardAngleDeg, "crease angle threshold in `degrees` (0-180) when recalculating normals")
+	fs.Float64Var(&hardAngle, "hard-angle", authorseamrepair.DefaultSmoothHardAngleDeg, "crease angle threshold in `degrees` (0-180) when recalculating normals")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("smooth takes one model or scene file, got %d arguments", len(args))
 		}
-		mode, err := author.ParseSmoothMode(modeStr)
+		mode, err := authorseamrepair.ParseSmoothMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		if iterations < 1 || iterations > author.MaxSmoothIterations {
-			return usagef("-iterations must be between 1 and %d, got %d", author.MaxSmoothIterations, iterations)
+		if iterations < 1 || iterations > authorseamrepair.MaxSmoothIterations {
+			return usagef("-iterations must be between 1 and %d, got %d", authorseamrepair.MaxSmoothIterations, iterations)
 		}
 		if math.IsNaN(factor) || math.IsInf(factor, 0) || factor < 0 || factor > 1 {
 			return usagef("-factor must be in [0, 1], got %v", factor)
@@ -82,7 +82,7 @@ func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(beta) || math.IsInf(beta, 0) || beta < 0 || beta > 1 {
 			return usagef("-beta must be in [0, 1], got %v", beta)
 		}
-		if _, _, err := author.ParseSmoothAxes(axesStr); err != nil {
+		if _, _, err := authorseamrepair.ParseSmoothAxes(axesStr); err != nil {
 			return usagef("-axes: %v", err)
 		}
 		if math.IsNaN(hardAngle) || math.IsInf(hardAngle, 0) || hardAngle < 0 || hardAngle > 180 {
@@ -117,7 +117,7 @@ func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.SmoothBuilt(sc.Built, author.SmoothOptions{
+		rep, err := authorseamrepair.SmoothBuilt(sc.Built, authorseamrepair.SmoothOptions{
 			Mode:           mode,
 			Iterations:     iterations,
 			Factor:         factor,

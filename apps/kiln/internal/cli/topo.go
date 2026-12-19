@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type topoResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.TopoReport
+	authormeshcolorbake.TopoReport
 }
 
 func defineTopo(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -42,8 +42,8 @@ func defineTopo(a *app, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&opStr, "op", string(author.TopoOpSubdivide), "topology or shading `op`: subdivide, poke, flat, smooth or flip")
-	fs.IntVar(&levels, "levels", author.DefaultTopoLevels, "subdivision level `count` (1-4, used by subdivide)")
+	fs.StringVar(&opStr, "op", string(authormeshcolorbake.TopoOpSubdivide), "topology or shading `op`: subdivide, poke, flat, smooth or flip")
+	fs.IntVar(&levels, "levels", authormeshcolorbake.DefaultTopoLevels, "subdivision level `count` (1-4, used by subdivide)")
 	fs.Float64Var(&pokeOffset, "poke-offset", 0, "outward centroid offset in `metres` along each face normal (used by poke)")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after topology or normal updates")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-topo.glb)")
@@ -54,12 +54,12 @@ func defineTopo(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("topo takes one model or scene file, got %d arguments", len(args))
 		}
-		op, err := author.ParseTopoOp(opStr)
+		op, err := authormeshcolorbake.ParseTopoOp(opStr)
 		if err != nil {
 			return usagef("-op: %v", err)
 		}
-		if levels < 1 || levels > author.MaxTopoLevels {
-			return usagef("-levels must be in [1, %d], got %d", author.MaxTopoLevels, levels)
+		if levels < 1 || levels > authormeshcolorbake.MaxTopoLevels {
+			return usagef("-levels must be in [1, %d], got %d", authormeshcolorbake.MaxTopoLevels, levels)
 		}
 		if math.IsNaN(pokeOffset) || math.IsInf(pokeOffset, 0) {
 			return usagef("-poke-offset must be finite, got %v", pokeOffset)
@@ -93,7 +93,7 @@ func defineTopo(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.TopoBuilt(sc.Built, author.TopoOptions{
+		rep, err := authormeshcolorbake.TopoBuilt(sc.Built, authormeshcolorbake.TopoOptions{
 			Op:                op,
 			Levels:            levels,
 			LevelsSet:         true,

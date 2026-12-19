@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type solidifyResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.SolidifyReport
+	authorsolidify.SolidifyReport
 }
 
 func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -45,8 +45,8 @@ func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.Float64Var(&thickness, "thickness", author.DefaultSolidifyThickness, "shell wall thickness in `metres` (must be > 0)")
-	fs.Float64Var(&offset, "offset", author.DefaultSolidifyOffset, "shell placement bias `f` in [-1, 1] (-1 extrudes inward, 0 centers equally, +1 extrudes outward)")
+	fs.Float64Var(&thickness, "thickness", authorsolidify.DefaultSolidifyThickness, "shell wall thickness in `metres` (must be > 0)")
+	fs.Float64Var(&offset, "offset", authorsolidify.DefaultSolidifyOffset, "shell placement bias `f` in [-1, 1] (-1 extrudes inward, 0 centers equally, +1 extrudes outward)")
 	fs.BoolVar(&even, "even", true, "Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness")
 	fs.BoolVar(&rim, "rim", true, "stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads")
 	fs.BoolVar(&onlyRim, "only-rim", false, "emit only the boundary rim strip (omits outer and inner shells)")
@@ -98,7 +98,7 @@ func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.SolidifyBuilt(sc.Built, author.SolidifyOptions{
+		rep, err := authorsolidify.SolidifyBuilt(sc.Built, authorsolidify.SolidifyOptions{
 			Thickness:   thickness,
 			Offset:      offset,
 			Even:        even,

@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type deformResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.SimpleDeformReport
+	authorseamrepair.SimpleDeformReport
 }
 
 func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,16 +53,16 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-<op>.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&opStr, "op", "", "deformation `operation`: bend, taper, twist, inflate, spherify, wave or noise (required)")
-	fs.StringVar(&axisStr, "axis", string(author.DeformAxisY), "primary deformation `axis`: x, y or z")
+	fs.StringVar(&axisStr, "axis", string(authorseamrepair.DeformAxisY), "primary deformation `axis`: x, y or z")
 	fs.Float64Var(&angle, "angle", 0, "angle in `degrees` for bend (default 45) and twist (default 90)")
 	fs.Float64Var(&factor, "factor", 0, "strength `factor` for taper (default 0.5; >0 narrows top, <0 flares), inflate (default 0.1) and spherify (default 1.0 in [0, 1])")
 	fs.Float64Var(&radius, "radius", 0, "target sphere `radius` in metres for spherify (0 uses the mesh bounding sphere radius)")
-	fs.Float64Var(&amplitude, "amplitude", author.DefaultDeformAmplitude, "displacement `amplitude` in metres for wave and noise")
-	fs.Float64Var(&frequency, "frequency", author.DefaultDeformFrequency, "spatial `frequency` in cycles per metre for wave and noise")
+	fs.Float64Var(&amplitude, "amplitude", authorseamrepair.DefaultDeformAmplitude, "displacement `amplitude` in metres for wave and noise")
+	fs.Float64Var(&frequency, "frequency", authorseamrepair.DefaultDeformFrequency, "spatial `frequency` in cycles per metre for wave and noise")
 	fs.Float64Var(&phase, "phase", 0, "phase offset in `radians` for wave")
-	fs.Int64Var(&seed, "seed", author.DefaultDeformSeed, "deterministic RNG `seed` for noise")
+	fs.Int64Var(&seed, "seed", authorseamrepair.DefaultDeformSeed, "deterministic RNG `seed` for noise")
 	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -axis to restrict deformation")
-	fs.Float64Var(&creaseAngle, "crease-angle", author.DefaultDeformCreaseDeg, "dihedral angle threshold in `degrees` (0-180) for recomputing smooth/creased vertex normals")
+	fs.Float64Var(&creaseAngle, "crease-angle", authorseamrepair.DefaultDeformCreaseDeg, "dihedral angle threshold in `degrees` (0-180) for recomputing smooth/creased vertex normals")
 	fs.BoolVar(&keepGrounded, "keep-grounded", false, "re-seat the deformed mesh's minimum Y back to its original floor height")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -73,15 +73,15 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(opStr) == "" {
 			return usagef("deform requires -op (bend, taper, twist, inflate, spherify, wave or noise)")
 		}
-		op, err := author.ParseDeformOp(opStr)
+		op, err := authorseamrepair.ParseDeformOp(opStr)
 		if err != nil {
 			return usagef("-op: %v", err)
 		}
-		axis, err := author.ParseDeformAxis(axisStr)
+		axis, err := authorseamrepair.ParseDeformAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
-		limits, err := author.ParseDeformLimits(limitsStr)
+		limits, err := authorseamrepair.ParseDeformLimits(limitsStr)
 		if err != nil {
 			return usagef("-limits: %v", err)
 		}
@@ -94,7 +94,7 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			setFlags[f.Name] = true
 		})
 
-		opts := author.SimpleDeformOptions{
+		opts := authorseamrepair.SimpleDeformOptions{
 			Op:             op,
 			Axis:           axis,
 			Angle:          angle,
@@ -115,7 +115,7 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			KeepGrounded:   keepGrounded,
 		}
 
-		if op == author.DeformSpherify && opts.FactorSet && (math.IsNaN(factor) || math.IsInf(factor, 0) || factor < 0 || factor > 1) {
+		if op == authorseamrepair.DeformSpherify && opts.FactorSet && (math.IsNaN(factor) || math.IsInf(factor, 0) || factor < 0 || factor > 1) {
 			return usagef("-factor for spherify must be in [0, 1], got %v", factor)
 		}
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
@@ -153,7 +153,7 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.DeformBuilt(sc.Built, opts)
+		rep, err := authorseamrepair.DeformBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

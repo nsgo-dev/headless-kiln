@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +21,7 @@ var ManifoldCommand = &clikit.Command{
 
 type mnfdResult struct {
 	clikit.Result
-	author.ManifoldReport
+	authormeshcolorbake.ManifoldReport
 }
 
 func mnfdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,8 +33,8 @@ func mnfdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out     string
 		asJSON  bool
 	)
-	fs.Float64Var(&weldTol, "weld-tol", author.DefaultManifoldWeldTol, "spatial quantization tolerance in `metres` for stitching split-normal and UV-seam vertices")
-	fs.Float64Var(&minArea, "min-area", author.DefaultManifoldMinArea, "degenerate triangle area threshold in `m^2`")
+	fs.Float64Var(&weldTol, "weld-tol", authormeshcolorbake.DefaultManifoldWeldTol, "spatial quantization tolerance in `metres` for stitching split-normal and UV-seam vertices")
+	fs.Float64Var(&minArea, "min-area", authormeshcolorbake.DefaultManifoldMinArea, "degenerate triangle area threshold in `m^2`")
 	fs.BoolVar(&repair, "repair", false, "strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero if the mesh is not both watertight and manifold")
 	fs.StringVar(&out, "o", "", "optional repaired output GLB `file`")
@@ -70,13 +71,13 @@ func mnfdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
-		opts := author.ManifoldOptions{
+		opts := authormeshcolorbake.ManifoldOptions{
 			WeldTol: weldTol,
 			MinArea: minArea,
 			Repair:  repair,
 		}
 
-		rep, err := author.AuditManifoldGLB(inPath, outPath, opts)
+		rep, err := authormeshcolorbake.AuditManifoldGLB(inPath, outPath, opts)
 		if err != nil {
 			return err
 		}
@@ -100,7 +101,7 @@ func mnfdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func mnfdPrintReport(a *clikit.IO, rep author.ManifoldReport) {
+func mnfdPrintReport(a *clikit.IO, rep authormeshcolorbake.ManifoldReport) {
 	status := "OK"
 	if !rep.Watertight || !rep.Manifold {
 		status = "ISSUES"

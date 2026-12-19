@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshplaneCommand = &clikit.Command{
 
 type mplnResult struct {
 	clikit.Result
-	author.MeshPlaneReport
+	authormeshpotion.MeshPlaneReport
 }
 
 func mplnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPlaneOptions()
+	defaults := authormeshpotion.DefaultMeshPlaneOptions()
 	var (
 		outPath    string
 		style      string
@@ -55,7 +56,7 @@ func mplnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-wingspan must be finite and >= 0, got %v", wingspan)
 		}
 
-		opts := author.MeshPlaneOptions{
+		opts := authormeshpotion.MeshPlaneOptions{
 			Style:      strings.ToLower(strings.TrimSpace(style)),
 			Wingspan:   wingspan,
 			Lit:        lit,
@@ -64,7 +65,7 @@ func mplnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlassColor: strings.TrimSpace(glassColor),
 		}
 
-		rep, err := author.WriteMeshPlaneGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPlaneGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshwatertowerCommand = &clikit.Command{
 
 type mwtrResult struct {
 	clikit.Result
-	author.MeshWatertowerReport
+	authormeshweld.MeshWatertowerReport
 }
 
 func mwtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWatertowerOptions()
+	defaults := authormeshweld.DefaultMeshWatertowerOptions()
 	var (
 		outPath     string
 		preset      string
@@ -44,7 +44,7 @@ func mwtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("water tower `preset`: %s", strings.Join(author.MeshWatertowerPresets(), ", ")))
+		fmt.Sprintf("water tower `preset`: %s", strings.Join(authormeshweld.MeshWatertowerPresets(), ", ")))
 	fs.Float64Var(&tankRadius, "tank-radius", 0, "tank `radius` in meters (0 uses preset default)")
 	fs.Float64Var(&tankHeight, "tank-height", 0, "tank body `height` in meters (0 uses preset default)")
 	fs.Float64Var(&towerHeight, "tower-height", 0, "support structure `height` under the tank in meters (0 uses preset default)")
@@ -95,7 +95,7 @@ func mwtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshWatertowerOptions{
+		opts := authormeshweld.MeshWatertowerOptions{
 			Preset:      preset,
 			TankRadius:  tankRadius,
 			TankHeight:  tankHeight,
@@ -112,7 +112,7 @@ func mwtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BeaconColor: beaconColor,
 		}
 
-		rep, err := author.WriteMeshWatertowerGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshWatertowerGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

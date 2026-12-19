@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshaqueductCommand = &clikit.Command{
 
 type maqdResult struct {
 	clikit.Result
-	author.MeshAqueductReport
+	authormeshbathtub.MeshAqueductReport
 }
 
 func maqdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAqueductOptions()
+	defaults := authormeshbathtub.DefaultMeshAqueductOptions()
 	var (
 		outPath    string
 		preset     string
@@ -100,7 +101,7 @@ func maqdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshAqueductOptions{
+		opts := authormeshbathtub.MeshAqueductOptions{
 			Preset:     preset,
 			Bays:       bays,
 			Tiers:      tiers,
@@ -117,7 +118,7 @@ func maqdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MossColor:  mossColor,
 		}
 
-		rep, err := author.WriteMeshAqueductGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshAqueductGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

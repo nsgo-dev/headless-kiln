@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshjitterCommand = &clikit.Command{
 
 type mjtrResult struct {
 	clikit.Result
-	author.MeshJitterReport
+	authormeshlightmap.MeshJitterReport
 }
 
 func mjtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshJitterOptions()
+	defaults := authormeshlightmap.DefaultMeshJitterOptions()
 	var (
 		amount           float64
 		modeStr          string
@@ -66,16 +66,16 @@ func mjtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-frequency must be finite and > 0, got %v", frequency)
 		}
 
-		mode, err := author.ParseMeshJitterMode(modeStr)
+		mode, err := authormeshlightmap.ParseMeshJitterMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		axes, err := author.ParseMeshJitterAxes(axesStr)
+		axes, err := authormeshlightmap.ParseMeshJitterAxes(axesStr)
 		if err != nil {
 			return clikit.Usagef("-axes: %v", err)
 		}
 
-		opts := author.MeshJitterOptions{
+		opts := authormeshlightmap.MeshJitterOptions{
 			Amount:           amount,
 			Mode:             mode,
 			Axes:             axes,
@@ -86,7 +86,7 @@ func mjtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.JitterMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshlightmap.JitterMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

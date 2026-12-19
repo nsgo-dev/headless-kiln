@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,23 +31,23 @@ type quadremeshResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.QuadRemeshReport
+	authormeshchair.QuadRemeshReport
 }
 
 func defineQuadRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := author.DefaultQuadRemeshOptions()
+	opts := authormeshchair.DefaultQuadRemeshOptions()
 	var (
 		out    string
 		asJSON bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.IntVar(&opts.Faces, "faces", opts.Faces, fmt.Sprintf("target `count` of output faces over all parts (%d-%d)", author.MinQuadRemeshFaces, author.MaxQuadRemeshFaces))
+	fs.IntVar(&opts.Faces, "faces", opts.Faces, fmt.Sprintf("target `count` of output faces over all parts (%d-%d)", authormeshchair.MinQuadRemeshFaces, authormeshchair.MaxQuadRemeshFaces))
 	fs.Float64Var(&opts.EdgeLength, "edge-length", 0, "target quad edge `length` in world units, instead of -faces")
 	fs.BoolVar(&opts.PreserveSharp, "preserve-sharp", false, "align the quads to sharp edges and keep vertices on them")
 	fs.Float64Var(&opts.SharpAngleDeg, "sharp-angle", opts.SharpAngleDeg, "dihedral angle in `degrees` (0-180, exclusive) above which an edge is sharp")
 	fs.BoolVar(&opts.PreserveBoundary, "preserve-boundary", opts.PreserveBoundary, "align the quads to open boundaries and keep vertices on them")
-	fs.IntVar(&opts.Smooth, "smooth", opts.Smooth, fmt.Sprintf("relaxation `passes` after extraction, each reprojected onto the input (0-%d)", author.MaxQuadRemeshSmooth))
+	fs.IntVar(&opts.Smooth, "smooth", opts.Smooth, fmt.Sprintf("relaxation `passes` after extraction, each reprojected onto the input (0-%d)", authormeshchair.MaxQuadRemeshSmooth))
 	fs.Int64Var(&opts.Seed, "seed", 0, "random `seed` of the initial fields; the same seed gives the same mesh")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -67,14 +67,14 @@ func defineQuadRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if opts.EdgeLength > 0 && facesSet {
 			return usagef("-faces and -edge-length are exclusive; set the density one way")
 		}
-		if opts.EdgeLength == 0 && (opts.Faces < author.MinQuadRemeshFaces || opts.Faces > author.MaxQuadRemeshFaces) {
-			return usagef("-faces must be in [%d, %d], got %d", author.MinQuadRemeshFaces, author.MaxQuadRemeshFaces, opts.Faces)
+		if opts.EdgeLength == 0 && (opts.Faces < authormeshchair.MinQuadRemeshFaces || opts.Faces > authormeshchair.MaxQuadRemeshFaces) {
+			return usagef("-faces must be in [%d, %d], got %d", authormeshchair.MinQuadRemeshFaces, authormeshchair.MaxQuadRemeshFaces, opts.Faces)
 		}
 		if math.IsNaN(opts.SharpAngleDeg) || opts.SharpAngleDeg <= 0 || opts.SharpAngleDeg >= 180 {
 			return usagef("-sharp-angle must be in (0, 180), got %v", opts.SharpAngleDeg)
 		}
-		if opts.Smooth < 0 || opts.Smooth > author.MaxQuadRemeshSmooth {
-			return usagef("-smooth must be in [0, %d], got %d", author.MaxQuadRemeshSmooth, opts.Smooth)
+		if opts.Smooth < 0 || opts.Smooth > authormeshchair.MaxQuadRemeshSmooth {
+			return usagef("-smooth must be in [0, %d], got %d", authormeshchair.MaxQuadRemeshSmooth, opts.Smooth)
 		}
 
 		inPath := args[0]
@@ -105,7 +105,7 @@ func defineQuadRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, layout, err := author.QuadRemeshBuilt(sc.Built, opts)
+		rep, layout, err := authormeshchair.QuadRemeshBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

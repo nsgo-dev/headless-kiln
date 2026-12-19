@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
@@ -182,7 +182,7 @@ func Analyze(doc *gltf.Document, opts Options) (*Analysis, error) {
 		density = DefaultDensity
 	}
 	surfaces := map[string]float64{}
-	for _, s := range author.BuiltinSurfaceTypes() {
+	for _, s := range authorglb.BuiltinSurfaceTypes() {
 		surfaces[s.Name] = s.Density
 	}
 	an := &Analysis{Bodies: []Body{}, Joints: []Joint{}, doc: doc}
@@ -364,7 +364,7 @@ func surfaceTag(extras json.RawMessage) string {
 		return ""
 	}
 	var s string
-	_ = json.Unmarshal(e[author.SurfaceExtrasKey], &s)
+	_ = json.Unmarshal(e[authorglb.SurfaceExtrasKey], &s)
 	return s
 }
 

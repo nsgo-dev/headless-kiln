@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -59,14 +60,14 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&style, "style", string(author.DefaultCauldronStyle),
-		fmt.Sprintf("cauldron `style`: %s", strings.Join(author.CauldronStyleNames(), ", ")))
-	fs.Float64Var(&radius, "radius", author.DefaultCauldronRadius,
+	fs.StringVar(&style, "style", string(authorcore.DefaultCauldronStyle),
+		fmt.Sprintf("cauldron `style`: %s", strings.Join(authorcore.CauldronStyleNames(), ", ")))
+	fs.Float64Var(&radius, "radius", authorcore.DefaultCauldronRadius,
 		"belly radius in `metres`")
 	fs.Float64Var(&height, "height", 0,
 		"vessel or tripod assembly height in `metres` (0 uses style default: 0.55 for witch, 1.45 for tripod)")
-	fs.IntVar(&segments, "segments", author.DefaultCauldronSegments,
-		fmt.Sprintf("radial lathe `segments` (%d..%d)", author.MinCauldronSegments, author.MaxCauldronSegments))
+	fs.IntVar(&segments, "segments", authorcore.DefaultCauldronSegments,
+		fmt.Sprintf("radial lathe `segments` (%d..%d)", authorcore.MinCauldronSegments, authorcore.MaxCauldronSegments))
 	fs.BoolVar(&liquid, "liquid", true,
 		"generate interior liquid surface disc and bubbling spheres submesh")
 	fs.BoolVar(&glow, "glow", true,
@@ -77,7 +78,7 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"optional `#RRGGBB` sRGB override for the interior liquid material")
 	fs.StringVar(&trimColor, "trim-color", "",
 		"optional `#RRGGBB` sRGB override for handles, rings, bands and tripod hardware")
-	fs.Int64Var(&seed, "seed", author.DefaultCauldronSeed,
+	fs.Int64Var(&seed, "seed", authorcore.DefaultCauldronSeed,
 		"deterministic RNG `seed` for bubble placement")
 	fs.BoolVar(&asJSON, "json", false,
 		"write one JSON document to stdout, also on failure")
@@ -103,8 +104,8 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := author.CauldronOptions{
-			Style:       author.CauldronStyle(style),
+		opts := authorcore.CauldronOptions{
+			Style:       authorcore.CauldronStyle(style),
 			Radius:      radius,
 			Height:      height,
 			Segments:    segments,
@@ -116,7 +117,7 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshCauldronGLB(out, opts)
+		rep, err := authorcore.WriteMeshCauldronGLB(out, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshcauldron:") {
 				return clikit.Usagef("%v", err)

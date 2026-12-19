@@ -10,13 +10,13 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 )
 
 func TestMeshAnvilCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshAnvilStyles() {
+	for _, style := range authormeshbathtub.MeshAnvilStyles() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, "anvil-"+style+".glb")
 			var stdout, stderr bytes.Buffer

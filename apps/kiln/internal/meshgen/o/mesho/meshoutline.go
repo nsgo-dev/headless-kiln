@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshoutlineCommand = &clikit.Command{
 
 type moutResult struct {
 	clikit.Result
-	author.MeshOutlineReport
+	authormeshbook.MeshOutlineReport
 }
 
 func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshOutlineOptions()
+	defaults := authormeshbook.DefaultMeshOutlineOptions()
 	var (
 		thickness float64
 		relative  bool
@@ -54,7 +54,7 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-thickness must be finite and > 0, got %v", thickness)
 		}
 
-		opts := author.MeshOutlineOptions{
+		opts := authormeshbook.MeshOutlineOptions{
 			Thickness:    thickness,
 			Relative:     relative,
 			Color:        color,
@@ -62,7 +62,7 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ShellOnly:    shellOnly,
 		}
 
-		rep, err := author.OutlineMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshbook.OutlineMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "color") {
 				return clikit.Usagef("%v", err)

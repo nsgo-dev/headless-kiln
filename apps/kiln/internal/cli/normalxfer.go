@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -32,7 +32,7 @@ type normalxferResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.NormalTransferReport
+	authornormal.NormalTransferReport
 }
 
 func defineNormalXfer(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,10 +49,10 @@ func defineNormalXfer(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&sourcePath, "source", "", "source proxy mesh `file` for nearest-surface or nearest-vertex normal transfer")
 	fs.StringVar(&modeStr, "mode", "", "normal transfer `mode`: nearest-surface, nearest-vertex, radial or hemisphere (default nearest-surface with -source, else radial)")
-	fs.Float64Var(&blend, "blend", author.DefaultNormalTransferBlend, "spherical blend `factor` in [0, 1] between original and transferred normals (1 = full transfer)")
+	fs.Float64Var(&blend, "blend", authornormal.DefaultNormalTransferBlend, "spherical blend `factor` in [0, 1] between original and transferred normals (1 = full transfer)")
 	fs.Float64Var(&maxDist, "max-dist", 0, "maximum distance in `metres` from the source proxy beyond which vertices keep their original normals (0 = unlimited)")
 	fs.StringVar(&centerStr, "center", "", "optional `x,y,z` center override for radial or hemisphere mode (defaults to bounding-box center, or bottom-center for hemisphere)")
-	fs.Float64Var(&upBias, "up-bias", author.DefaultNormalTransferUpBias, "upward +Y `bias` for hemisphere foliage shading mode")
+	fs.Float64Var(&upBias, "up-bias", authornormal.DefaultNormalTransferUpBias, "upward +Y `bias` for hemisphere foliage shading mode")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents so normal maps align with the new custom normals")
 	fs.StringVar(&out, "o", "", "required output mesh `file` ending in "+meshFormatExts)
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -66,7 +66,7 @@ func defineNormalXfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		sourcePath = strings.TrimSpace(sourcePath)
 		hasSource := sourcePath != ""
 
-		mode, err := author.ParseNormalTransferMode(modeStr, hasSource)
+		mode, err := authornormal.ParseNormalTransferMode(modeStr, hasSource)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -139,7 +139,7 @@ func defineNormalXfer(a *app, fs *flag.FlagSet) func(args []string) error {
 			srcBuilt = srcSc.Built
 		}
 
-		rep, err := author.NormalTransferBuilt(tgtSc.Built, srcBuilt, author.NormalTransferOptions{
+		rep, err := authornormal.NormalTransferBuilt(tgtSc.Built, srcBuilt, authornormal.NormalTransferOptions{
 			Mode:              mode,
 			Blend:             blend,
 			BlendSet:          true,

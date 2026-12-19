@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshphoneboothCommand = &clikit.Command{
 
 type mphbResult struct {
 	clikit.Result
-	author.MeshPhoneboothReport
+	authormeshpotion.MeshPhoneboothReport
 }
 
 func mphbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPhoneboothOptions()
+	defaults := authormeshpotion.DefaultMeshPhoneboothOptions()
 	var (
 		outPath    string
 		style      string
@@ -70,7 +71,7 @@ func mphbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-door-angle must be in [0, 110], got %v", doorAngle)
 		}
 
-		opts := author.MeshPhoneboothOptions{
+		opts := authormeshpotion.MeshPhoneboothOptions{
 			Style:      style,
 			Height:     height,
 			DoorAngle:  doorAngle,
@@ -81,7 +82,7 @@ func mphbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshPhoneboothGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPhoneboothGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshswingCommand = &clikit.Command{
 
 type mswgResult struct {
 	clikit.Result
-	author.MeshSwingReport
+	authormeshtelevision.MeshSwingReport
 }
 
 func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSwingOptions()
+	defaults := authormeshtelevision.DefaultMeshSwingOptions()
 	var (
 		outPath    string
 		style      string
@@ -37,7 +38,7 @@ func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style,
-		fmt.Sprintf("playground prop `style`: %s", strings.Join(author.MeshSwingStyles(), ", ")))
+		fmt.Sprintf("playground prop `style`: %s", strings.Join(authormeshtelevision.MeshSwingStyles(), ", ")))
 	fs.Float64Var(&width, "width", defaults.Width, "overall frame `width` along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall frame `height` along +Y in meters (> 0)")
 	fs.IntVar(&seats, "seats", defaults.Seats, "number of suspended swing `seats` on park style (1..4)")
@@ -75,7 +76,7 @@ func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-swing-angle must be finite and in [-45, 45], got %v", swingAngle)
 		}
 
-		opts := author.MeshSwingOptions{
+		opts := authormeshtelevision.MeshSwingOptions{
 			Style:      style,
 			Width:      width,
 			Height:     height,
@@ -85,7 +86,7 @@ func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeatColor:  seatColor,
 		}
 
-		rep, err := author.WriteMeshSwingGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshSwingGLB(outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "color") {
 				return clikit.Usagef("%v", err)

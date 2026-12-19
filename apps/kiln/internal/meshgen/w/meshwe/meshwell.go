@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshwellCommand = &clikit.Command{
 
 type mwelResult struct {
 	clikit.Result
-	author.MeshWellReport
+	authorsolidify.MeshWellReport
 }
 
 func mwelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWellOptions()
+	defaults := authorsolidify.DefaultMeshWellOptions()
 	var (
 		outPath    string
 		style      string
@@ -89,7 +89,7 @@ func mwelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			roofPtr = &v
 		}
 
-		opts := author.MeshWellOptions{
+		opts := authorsolidify.MeshWellOptions{
 			Style:      style,
 			Radius:     radius,
 			WallHeight: wallHeight,
@@ -102,7 +102,7 @@ func mwelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshWellGLB(outPath, opts)
+		rep, err := authorsolidify.WriteMeshWellGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

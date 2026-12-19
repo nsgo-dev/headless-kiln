@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgeneratorCommand = &clikit.Command{
 
 type mgnrResult struct {
 	clikit.Result
-	author.MeshGeneratorReport
+	authormeshglobe.MeshGeneratorReport
 }
 
 func mgnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGeneratorOptions()
+	defaults := authormeshglobe.DefaultMeshGeneratorOptions()
 	var (
 		outPath    string
 		style      string
@@ -55,8 +55,8 @@ func mgnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be finite and in [0.5, 2.0], got %v", scale)
 		}
 
-		opts := author.MeshGeneratorOptions{
-			Style:      author.MeshGeneratorStyle(strings.ToLower(strings.TrimSpace(style))),
+		opts := authormeshglobe.MeshGeneratorOptions{
+			Style:      authormeshglobe.MeshGeneratorStyle(strings.ToLower(strings.TrimSpace(style))),
 			Scale:      scale,
 			Lit:        lit,
 			BodyColor:  strings.TrimSpace(bodyColor),
@@ -64,7 +64,7 @@ func mgnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  strings.TrimSpace(glowColor),
 		}
 
-		rep, err := author.WriteMeshGeneratorGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshGeneratorGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

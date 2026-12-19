@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgazeboCommand = &clikit.Command{
 
 type mgzbResult struct {
 	clikit.Result
-	author.MeshGazeboReport
+	authormeshglobe.MeshGazeboReport
 }
 
 func mgzbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGazeboOptions()
+	defaults := authormeshglobe.DefaultMeshGazeboOptions()
 	var (
 		outPath    string
 		style      string
@@ -73,7 +73,7 @@ func mgzbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-sides must be 0 (style default) or in [4, 12], got %d", sides)
 		}
 
-		opts := author.MeshGazeboOptions{
+		opts := authormeshglobe.MeshGazeboOptions{
 			Style:      style,
 			Radius:     radius,
 			Height:     height,
@@ -84,7 +84,7 @@ func mgzbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FloorColor: floorColor,
 		}
 
-		rep, err := author.WriteMeshGazeboGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshGazeboGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

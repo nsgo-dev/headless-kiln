@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcryopodCommand = &clikit.Command{
 
 type mcrypResult struct {
 	clikit.Result
-	author.MeshCryopodReport
+	authormeshdam.MeshCryopodReport
 }
 
 func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCryopodOptions()
+	defaults := authormeshdam.DefaultMeshCryopodOptions()
 	var (
 		outPath      string
 		preset       string
@@ -90,7 +90,7 @@ func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshCryopodOptions{
+		opts := authormeshdam.MeshCryopodOptions{
 			Preset:       preset,
 			Radius:       radius,
 			Height:       height,
@@ -105,7 +105,7 @@ func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor:  accentColor,
 		}
 
-		rep, err := author.WriteMeshCryopodGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCryopodGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

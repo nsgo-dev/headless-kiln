@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshpillarCommand = &clikit.Command{
 
 type mplrResult struct {
 	clikit.Result
-	author.MeshPillarReport
+	authormeshpotion.MeshPillarReport
 }
 
 func mplrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPillarOptions()
+	defaults := authormeshpotion.DefaultMeshPillarOptions()
 	var (
 		outPath   string
 		style     string
@@ -81,7 +81,7 @@ func mplrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-taper must be in (0.2, 1.5], got %v", taper)
 		}
 
-		opts := author.MeshPillarOptions{
+		opts := authormeshpotion.MeshPillarOptions{
 			Style:     style,
 			Height:    height,
 			Radius:    radius,
@@ -93,7 +93,7 @@ func mplrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshPillarGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPillarGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

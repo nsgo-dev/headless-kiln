@@ -13,7 +13,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -27,9 +27,9 @@ var meshboundsfixCommand = &command{
 
 type mbfxResult struct {
 	result
-	author.MeshBoundsFixReport
+	authorbuild.MeshBoundsFixReport
 	// Anim holds the animated culling bounds with -anim.
-	Anim *author.AnimBoundsReport `json:"anim,omitempty"`
+	Anim *authorbuild.AnimBoundsReport `json:"anim,omitempty"`
 	// Sidecars are the engine files -engine wrote.
 	Sidecars []string `json:"sidecars,omitempty"`
 	// Notes are what an engine still needs done by hand.
@@ -82,12 +82,12 @@ func mbfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return mbfxRunAnim(a, args[0], outPath, animList, fps, pad, allAcc, checkOnly, engines, outDir, asJSON)
 		}
 
-		opts := author.DefaultMeshBoundsFixOptions()
+		opts := authorbuild.DefaultMeshBoundsFixOptions()
 		opts.Pad = pad
 		opts.AllAccessors = allAcc
 		opts.CheckOnly = checkOnly
 
-		rep, err := author.FixMeshBoundsGLB(args[0], outPath, opts)
+		rep, err := authorbuild.FixMeshBoundsGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}
@@ -108,7 +108,7 @@ func mbfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func mbfxPrintReport(a *app, rep author.MeshBoundsFixReport, checkOnly bool) {
+func mbfxPrintReport(a *app, rep authorbuild.MeshBoundsFixReport, checkOnly bool) {
 	status := "OK"
 	if checkOnly {
 		if rep.Pass {
@@ -174,8 +174,8 @@ func mbfxRunAnim(a *app, in, outPath, animList string, fps int, pad float64, all
 	var engines []string
 	for _, e := range splitClipList(engineList) {
 		e = strings.ToLower(e)
-		if !slices.Contains(author.AnimBoundsEngines, e) {
-			return usagef("-engine %q: want %s", e, strings.Join(author.AnimBoundsEngines, ", "))
+		if !slices.Contains(authorbuild.AnimBoundsEngines, e) {
+			return usagef("-engine %q: want %s", e, strings.Join(authorbuild.AnimBoundsEngines, ", "))
 		}
 		if !slices.Contains(engines, e) {
 			engines = append(engines, e)
@@ -197,9 +197,9 @@ func mbfxRunAnim(a *app, in, outPath, animList string, fps int, pad float64, all
 	if err != nil {
 		return fail(err)
 	}
-	opts := author.DefaultMeshBoundsFixOptions()
+	opts := authorbuild.DefaultMeshBoundsFixOptions()
 	opts.AllAccessors = allAcc
-	glb, rep, err := author.FixMeshBoundsGLBBytes(inBytes, opts)
+	glb, rep, err := authorbuild.FixMeshBoundsGLBBytes(inBytes, opts)
 	if err != nil {
 		return fail(err)
 	}
@@ -214,12 +214,12 @@ func mbfxRunAnim(a *app, in, outPath, animList string, fps int, pad float64, all
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return a.finish(asJSON, &doc, &doc.result)
 	}
-	ab, err := author.ComputeAnimBounds(sc.Built, author.AnimBoundsOptions{Clips: clips, FPS: fps, Pad: pad})
+	ab, err := authorbuild.ComputeAnimBounds(sc.Built, authorbuild.AnimBoundsOptions{Clips: clips, FPS: fps, Pad: pad})
 	if err != nil {
 		return fail(err)
 	}
 	doc.Anim = &ab
-	if glb, err = author.WriteAnimBoundsGLB(glb, ab); err != nil {
+	if glb, err = authorbuild.WriteAnimBoundsGLB(glb, ab); err != nil {
 		return fail(err)
 	}
 	if dir := filepath.Dir(outPath); dir != "." {
@@ -232,7 +232,7 @@ func mbfxRunAnim(a *app, in, outPath, animList string, fps int, pad float64, all
 	}
 	doc.Output = outPath
 
-	files, err := author.AnimBoundsEngineFiles(ab, filepath.Base(outPath), engines)
+	files, err := authorbuild.AnimBoundsEngineFiles(ab, filepath.Base(outPath), engines)
 	if err != nil {
 		return fail(err)
 	}

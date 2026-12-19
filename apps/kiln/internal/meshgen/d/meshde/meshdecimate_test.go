@@ -9,18 +9,17 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 )
 
 func mdcmWriteTestSphereGLB(t *testing.T, path string) {
 	t.Helper()
 	cubePath := filepath.Join(filepath.Dir(path), ".cube-src.glb")
 	msbdModWriteTestCubeGLB(t, cubePath)
-	opts := author.DefaultMeshSubdivOptions()
+	opts := authormeshdecimate.DefaultMeshSubdivOptions()
 	opts.Mode = "loop"
 	opts.Levels = 2
-	if _, err := author.SubdivMeshGLB(cubePath, path, opts); err != nil {
+	if _, err := authormeshdecimate.SubdivMeshGLB(cubePath, path, opts); err != nil {
 		t.Fatalf("prepare subdivided test GLB: %v", err)
 	}
 }

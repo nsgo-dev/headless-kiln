@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshquadbikeCommand = &clikit.Command{
 
 type mqdbResult struct {
 	clikit.Result
-	author.MeshQuadbikeReport
+	authormeshrocket.MeshQuadbikeReport
 }
 
 func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshQuadbikeOptions()
+	defaults := authormeshrocket.DefaultMeshQuadbikeOptions()
 	var (
 		outPath     string
 		preset      string
@@ -94,7 +95,7 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshQuadbikeOptions{
+		opts := authormeshrocket.MeshQuadbikeOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -111,7 +112,7 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshQuadbikeGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshQuadbikeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

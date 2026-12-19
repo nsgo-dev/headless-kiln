@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -22,7 +22,7 @@ type splitResult struct {
 	result
 	OutDir   string `json:"outDir,omitempty"`
 	Manifest string `json:"manifest,omitempty"`
-	author.MeshSplitReport
+	authormeshsplit.MeshSplitReport
 }
 
 func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -36,10 +36,10 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for split GLB files and manifest.json (default out/<name>-split)")
-	fs.StringVar(&byStr, "by", string(author.MeshSplitLoose), "separation `mode`: loose, material, primitive, or normals (face sets bounded by creases sharper than -angle)")
+	fs.StringVar(&byStr, "by", string(authormeshsplit.MeshSplitLoose), "separation `mode`: loose, material, primitive, or normals (face sets bounded by creases sharper than -angle)")
 	fs.BoolVar(&recenter, "recenter", false, "shift each part pivot to its own bottom-center (X/Z=0, minY=0) and record originalOffset")
-	fs.IntVar(&minTris, "min-tris", author.DefaultMeshSplitMinTris, "minimum triangle `count` to keep a split part")
-	fs.Float64Var(&angleDeg, "angle", author.DefaultMeshSplitAngleDeg, "largest dihedral angle in `degrees` (0-180) between faces of one face set, for -by normals")
+	fs.IntVar(&minTris, "min-tris", authormeshsplit.DefaultMeshSplitMinTris, "minimum triangle `count` to keep a split part")
+	fs.Float64Var(&angleDeg, "angle", authormeshsplit.DefaultMeshSplitAngleDeg, "largest dihedral angle in `degrees` (0-180) between faces of one face set, for -by normals")
 	fs.StringVar(&prefix, "prefix", "", "filename `prefix` for emitted GLB parts (default input basename)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -47,7 +47,7 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("split takes one input model file, got %d arguments", len(args))
 		}
-		mode, err := author.ParseMeshSplitMode(byStr)
+		mode, err := authormeshsplit.ParseMeshSplitMode(byStr)
 		if err != nil {
 			return usagef("-by: %v", err)
 		}
@@ -57,7 +57,7 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(angleDeg) || angleDeg < 0 || angleDeg > 180 {
 			return usagef("-angle must be in [0, 180], got %v", angleDeg)
 		}
-		if mode != author.MeshSplitNormals && flagSet(fs, "angle") {
+		if mode != authormeshsplit.MeshSplitNormals && flagSet(fs, "angle") {
 			return usagef("-angle applies only to -by normals")
 		}
 
@@ -78,7 +78,7 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc := splitResult{
 			result: result{Version: jsonVersion, Command: "split", Diagnostics: ds},
 			OutDir: outDir,
-			MeshSplitReport: author.MeshSplitReport{
+			MeshSplitReport: authormeshsplit.MeshSplitReport{
 				Mode:  mode,
 				Input: inPath,
 			},
@@ -87,7 +87,7 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.SplitBuiltMeshToDir(sc.Built, outDir, author.MeshSplitOptions{
+		rep, err := authormeshsplit.SplitBuiltMeshToDir(sc.Built, outDir, authormeshsplit.MeshSplitOptions{
 			Mode:     mode,
 			Recenter: recenter,
 			MinTris:  minTris,

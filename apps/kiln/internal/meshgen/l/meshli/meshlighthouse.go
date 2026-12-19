@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshlighthouseCommand = &clikit.Command{
 
 type mlthResult struct {
 	clikit.Result
-	author.MeshLighthouseReport
+	authormeshlightmap.MeshLighthouseReport
 }
 
 func mlthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLighthouseOptions()
+	defaults := authormeshlightmap.DefaultMeshLighthouseOptions()
 	var (
 		outPath       string
 		preset        string
@@ -92,7 +92,7 @@ func mlthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshLighthouseOptions{
+		opts := authormeshlightmap.MeshLighthouseOptions{
 			Preset:        preset,
 			Height:        height,
 			BaseRadius:    baseRadius,
@@ -108,7 +108,7 @@ func mlthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			StoneColor:    stoneColor,
 		}
 
-		rep, err := author.WriteMeshLighthouseGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshLighthouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

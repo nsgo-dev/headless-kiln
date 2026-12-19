@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshjukeboxCommand = &clikit.Command{
 
 type mjbkResult struct {
 	clikit.Result
-	author.MeshJukeboxReport
+	authormeshlightmap.MeshJukeboxReport
 }
 
 func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshJukeboxOptions()
+	defaults := authormeshlightmap.DefaultMeshJukeboxOptions()
 	var (
 		outPath     string
 		preset      string
@@ -92,7 +92,7 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshJukeboxOptions{
+		opts := authormeshlightmap.MeshJukeboxOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -108,7 +108,7 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			NeonBColor:  neonBColor,
 		}
 
-		rep, err := author.WriteMeshJukeboxGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshJukeboxGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

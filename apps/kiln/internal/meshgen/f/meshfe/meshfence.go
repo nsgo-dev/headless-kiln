@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshfenceCommand = &clikit.Command{
 
 type mfncResult struct {
 	clikit.Result
-	author.MeshFenceReport
+	authormeshfiretruck.MeshFenceReport
 }
 
 func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFenceOptions()
+	defaults := authormeshfiretruck.DefaultMeshFenceOptions()
 	var (
 		outPath   string
 		style     string
@@ -74,7 +75,7 @@ func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-pickets must be in [2, 64], got %d", pickets)
 		}
 
-		opts := author.MeshFenceOptions{
+		opts := authormeshfiretruck.MeshFenceOptions{
 			Style:     style,
 			Length:    length,
 			Height:    height,
@@ -85,7 +86,7 @@ func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			PostColor: postColor,
 		}
 
-		rep, err := author.WriteMeshFenceGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshFenceGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

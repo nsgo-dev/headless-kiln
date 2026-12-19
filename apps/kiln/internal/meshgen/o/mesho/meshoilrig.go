@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshoilrigCommand = &clikit.Command{
 
 type moilResult struct {
 	clikit.Result
-	author.MeshOilrigReport
+	authormeshpotion.MeshOilrigReport
 }
 
 func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshOilrigOptions()
+	defaults := authormeshpotion.DefaultMeshOilrigOptions()
 	var (
 		outPath       string
 		preset        string
@@ -45,7 +45,7 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("oil rig `preset`: %s", strings.Join(author.MeshOilrigPresets(), ", ")))
+		fmt.Sprintf("oil rig `preset`: %s", strings.Join(authormeshpotion.MeshOilrigPresets(), ", ")))
 	fs.Float64Var(&length, "length", defaults.Length, "platform length along X in `meters` (0 uses preset default)")
 	fs.Float64Var(&width, "width", defaults.Width, "platform width along Z in `meters` (0 uses preset default)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "main deck elevation above Y=0 in `meters` (0 uses preset default)")
@@ -103,7 +103,7 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 32], got %d", segments)
 		}
 
-		opts := author.MeshOilrigOptions{
+		opts := authormeshpotion.MeshOilrigOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -121,7 +121,7 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FlameColor:    flameColor,
 		}
 
-		rep, err := author.WriteMeshOilrigGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshOilrigGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshfireplaceCommand = &clikit.Command{
 
 type mfplResult struct {
 	clikit.Result
-	author.MeshFireplaceReport
+	authormeshfiretruck.MeshFireplaceReport
 }
 
 func mfplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshFireplaceOptions()
+	defaults := authormeshfiretruck.DefaultMeshFireplaceOptions()
 	var (
 		outPath    string
 		style      string
@@ -76,7 +77,7 @@ func mfplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		defW, defH := author.MeshFireplaceStyleDefaults(style)
+		defW, defH := authormeshfiretruck.MeshFireplaceStyleDefaults(style)
 		if !widthSet {
 			width = defW
 		}
@@ -91,7 +92,7 @@ func mfplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 
-		opts := author.MeshFireplaceOptions{
+		opts := authormeshfiretruck.MeshFireplaceOptions{
 			Style:      style,
 			Width:      width,
 			Height:     height,
@@ -103,7 +104,7 @@ func mfplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshFireplaceGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshFireplaceGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

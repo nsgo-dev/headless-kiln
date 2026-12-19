@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,7 +31,7 @@ type shrinkwrapResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.ShrinkwrapReport
+	authornormal.ShrinkwrapReport
 }
 
 func defineShrinkwrap(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,15 +48,15 @@ func defineShrinkwrap(a *app, fs *flag.FlagSet) func(args []string) error {
 		out             string
 		asJSON          bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.ShrinkwrapNearest), "wrap `mode`: nearest, project, outside or inside")
-	fs.StringVar(&axisStr, "axis", string(author.ShrinkwrapAxisNormal), "raycast `direction` for -mode project: +x, -x, +y, -y, +z, -z or normal")
+	fs.StringVar(&modeStr, "mode", string(authornormal.ShrinkwrapNearest), "wrap `mode`: nearest, project, outside or inside")
+	fs.StringVar(&axisStr, "axis", string(authornormal.ShrinkwrapAxisNormal), "raycast `direction` for -mode project: +x, -x, +y, -y, +z, -z or normal")
 	fs.BoolVar(&bothSides, "both-sides", false, "in -mode project, cast rays in both +axis and -axis directions and keep the nearest hit")
 	fs.Float64Var(&maxDist, "max-dist", 0, "maximum snap or projection distance in `metres` (0 = unlimited)")
-	fs.Float64Var(&offset, "offset", author.DefaultShrinkwrapOffset, "surface standoff distance in `metres` along the target normal (positive = outward)")
-	fs.Float64Var(&blend, "blend", author.DefaultShrinkwrapBlend, "blend `factor` in [0, 1] between original and wrapped positions (1 = full conform)")
+	fs.Float64Var(&offset, "offset", authornormal.DefaultShrinkwrapOffset, "surface standoff distance in `metres` along the target normal (positive = outward)")
+	fs.Float64Var(&blend, "blend", authornormal.DefaultShrinkwrapBlend, "blend `factor` in [0, 1] between original and wrapped positions (1 = full conform)")
 	fs.BoolVar(&transferNormals, "transfer-normals", false, "blend/copy target surface normals at hit points onto wrapped vertices")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute smooth/creased normals and tangents after wrapping")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultShrinkwrapHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authornormal.DefaultShrinkwrapHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<source>-shrinkwrap.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -67,11 +67,11 @@ func defineShrinkwrap(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		srcPath, tgtPath := args[0], args[1]
 
-		mode, err := author.ParseShrinkwrapMode(modeStr)
+		mode, err := authornormal.ParseShrinkwrapMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseShrinkwrapAxis(axisStr)
+		axis, err := authornormal.ParseShrinkwrapAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
@@ -125,7 +125,7 @@ func defineShrinkwrap(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.ShrinkwrapBuilt(srcSc.Built, tgtSc.Built, author.ShrinkwrapOptions{
+		rep, err := authornormal.ShrinkwrapBuilt(srcSc.Built, tgtSc.Built, authornormal.ShrinkwrapOptions{
 			Mode:            mode,
 			Axis:            axis,
 			BothSides:       bothSides,

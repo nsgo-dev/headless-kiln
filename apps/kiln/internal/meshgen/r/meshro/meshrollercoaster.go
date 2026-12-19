@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshrollercoasterCommand = &clikit.Command{
 
 type mrrcResult struct {
 	clikit.Result
-	author.MeshRollercoasterReport
+	authormeshshrinkwrap.MeshRollercoasterReport
 }
 
 func mrrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRollercoasterOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshRollercoasterOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +97,7 @@ func mrrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [24, 256], got %d", segments)
 		}
 
-		opts := author.MeshRollercoasterOptions{
+		opts := authormeshshrinkwrap.MeshRollercoasterOptions{
 			Preset:       preset,
 			Length:       length,
 			Height:       height,
@@ -114,7 +114,7 @@ func mrrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshRollercoasterGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshRollercoasterGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

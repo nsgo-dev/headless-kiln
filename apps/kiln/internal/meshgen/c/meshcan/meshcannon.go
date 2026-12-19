@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcannonCommand = &clikit.Command{
 
 type mcnnResult struct {
 	clikit.Result
-	author.MeshCannonReport
+	authorcrowd.MeshCannonReport
 }
 
 func mcnnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCannonOptions()
+	defaults := authorcrowd.DefaultMeshCannonOptions()
 	var (
 		outPath       string
 		style         string
@@ -57,8 +57,8 @@ func mcnnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		switch author.MeshCannonStyle(styleNorm) {
-		case author.MeshCannonNaval, author.MeshCannonField, author.MeshCannonMortar, author.MeshCannonFortress, author.MeshCannonSciFi:
+		switch authorcrowd.MeshCannonStyle(styleNorm) {
+		case authorcrowd.MeshCannonNaval, authorcrowd.MeshCannonField, authorcrowd.MeshCannonMortar, authorcrowd.MeshCannonFortress, authorcrowd.MeshCannonSciFi:
 		default:
 			return clikit.Usagef("-style must be naval, field, mortar, fortress, or scifi, got %q", style)
 		}
@@ -79,8 +79,8 @@ func mcnnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.MeshCannonOptions{
-			Style:         author.MeshCannonStyle(styleNorm),
+		opts := authorcrowd.MeshCannonOptions{
+			Style:         authorcrowd.MeshCannonStyle(styleNorm),
 			Length:        length,
 			HasElevation:  elevSet,
 			Ammo:          ammo,
@@ -93,7 +93,7 @@ func mcnnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Elevation = elevation
 		}
 
-		rep, err := author.WriteMeshCannonGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshCannonGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

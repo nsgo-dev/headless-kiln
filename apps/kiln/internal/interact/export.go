@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -109,7 +111,7 @@ func Write(in, out string, opts Options) (Report, error) {
 		rep.Counts[a.Kind]++
 	}
 
-	sockets, err := author.ListSockets(glb)
+	sockets, err := authorcrowd.ListSockets(glb)
 	if err != nil {
 		return rep, err
 	}
@@ -119,16 +121,16 @@ func Write(in, out string, opts Options) (Report, error) {
 		}
 	}
 	if len(rep.Replaced) > 0 {
-		if glb, _, err = author.RemoveSockets(glb, rep.Replaced); err != nil {
+		if glb, _, err = authorcrowd.RemoveSockets(glb, rep.Replaced); err != nil {
 			return rep, err
 		}
 	}
 	if len(rep.Anchors) > 0 {
-		specs := make([]author.SocketSpec, len(rep.Anchors))
+		specs := make([]authormeshislands.SocketSpec, len(rep.Anchors))
 		for i, a := range rep.Anchors {
-			specs[i] = author.SocketSpec{Name: a.Name, LocalPosition: a.Position, LocalRotation: a.Rotation, HasQuat: true}
+			specs[i] = authormeshislands.SocketSpec{Name: a.Name, LocalPosition: a.Position, LocalRotation: a.Rotation, HasQuat: true}
 		}
-		if glb, _, err = author.UpsertSockets(glb, specs); err != nil {
+		if glb, _, err = authorcrowd.UpsertSockets(glb, specs); err != nil {
 			return rep, err
 		}
 	}

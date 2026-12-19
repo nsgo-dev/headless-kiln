@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbowCommand = &clikit.Command{
 
 type mbowResult struct {
 	clikit.Result
-	author.MeshBowReport
+	authorcrowd.MeshBowReport
 }
 
 func mbowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBowOptions()
+	defaults := authorcrowd.DefaultMeshBowOptions()
 	var (
 		outPath     string
 		style       string
@@ -62,8 +62,8 @@ func mbowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-draw must be in [0, 1], got %v", draw)
 		}
 
-		opts := author.MeshBowOptions{
-			Style:       author.MeshBowStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshBowOptions{
+			Style:       authorcrowd.MeshBowStyle(strings.TrimSpace(style)),
 			Length:      length,
 			Draw:        draw,
 			Arrow:       arrow,
@@ -73,7 +73,7 @@ func mbowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshBowGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshBowGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbirdhouseCommand = &clikit.Command{
 
 type mbrdResult struct {
 	clikit.Result
-	author.MeshBirdhouseReport
+	authorseamrepair.MeshBirdhouseReport
 }
 
 func mbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBirdhouseOptions()
+	defaults := authorseamrepair.DefaultMeshBirdhouseOptions()
 	var (
 		outPath   string
 		style     string
@@ -66,7 +66,7 @@ func mbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		postVal := post
-		opts := author.MeshBirdhouseOptions{
+		opts := authorseamrepair.MeshBirdhouseOptions{
 			Style:     style,
 			Height:    height,
 			Post:      &postVal,
@@ -76,7 +76,7 @@ func mbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshBirdhouseGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBirdhouseGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

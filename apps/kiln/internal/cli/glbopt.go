@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +31,7 @@ type glboptResult struct {
 	File  string `json:"file,omitempty"`
 	// ImportSidecar is the import sidecar written beside File with the thresholds of the LOD chain the input holds.
 	ImportSidecar string `json:"importSidecar,omitempty"`
-	author.GLBOptReport
+	authorglb.GLBOptReport
 	Textures *textureReport `json:"textures,omitempty"`
 	// Meshopt reports the buffer views -meshopt or -meshopt-khr compressed.
 	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
@@ -59,13 +60,13 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-optimized.glb)")
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call")
 	fs.BoolVar(&dedupVerts, "dedup-verts", true, "weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon")
-	fs.Float64Var(&posEps, "pos-eps", author.DefaultGLBOptPosEps, "spatial position epsilon in `metres` for -dedup-verts")
+	fs.Float64Var(&posEps, "pos-eps", authorglb.DefaultGLBOptPosEps, "spatial position epsilon in `metres` for -dedup-verts")
 	fs.BoolVar(&stripDegen, "strip-degen", true, "remove zero-area and index-degenerate triangles and unreferenced vertices")
 	fs.BoolVar(&stripUV2, "strip-uv2", false, "strip secondary UV channel (TEXCOORD_1)")
 	fs.BoolVar(&stripColors, "strip-colors", false, "strip vertex color attributes (COLOR_0)")
 	fs.BoolVar(&stripTangents, "strip-tangents", false, "strip vertex tangent attributes (TANGENT)")
 	fs.BoolVar(&cacheOpt, "cache-opt", true, "reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality")
-	fs.IntVar(&maxVerts, "max-verts", author.DefaultGLBOptMaxVerts, "split each primitive with more than `n` vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole)")
+	fs.IntVar(&maxVerts, "max-verts", authorglb.DefaultGLBOptMaxVerts, "split each primitive with more than `n` vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole)")
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "fail if optimized draw calls exceed `n` (0 disables)")
 	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
 	fs.IntVar(&maxJoints, "max-joints", 0, "split skinned meshes so each skin, and so each draw's joint palette, has at most `n` joints, one node per palette on the shared skeleton (0 disables)")
@@ -145,13 +146,13 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.GLBOptOptions{
+		opts := authorglb.GLBOptOptions{
 			MergeByMaterial:   mergeByMaterial,
-			MaterialTolerance: author.DefaultGLBOptMaterialTolerance,
+			MaterialTolerance: authorglb.DefaultGLBOptMaterialTolerance,
 			DedupVerts:        dedupVerts,
 			PosEps:            posEps,
 			StripDegen:        stripDegen,
-			AreaEps:           author.DefaultGLBOptAreaEps,
+			AreaEps:           authorglb.DefaultGLBOptAreaEps,
 			StripUV2:          stripUV2,
 			StripColors:       stripColors,
 			StripTangents:     stripTangents,
@@ -163,7 +164,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			MaxJoints:         maxJoints,
 		}
 
-		rep, chains, err := author.OptimizeBuiltGLBLevels(sc.Built, opts, scene.LODChainDrawables(sc.Built))
+		rep, chains, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts, scene.LODChainDrawables(sc.Built))
 		if err != nil {
 			return err
 		}
@@ -206,7 +207,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if doc.ImportSidecar, err = writeGLBOptLODSidecar(inPath, out, lods); err != nil {
 			return err
 		}
-		author.EvaluateGLBOptBudget(&rep, bytesBefore, len(outBytes), opts)
+		authorglb.EvaluateGLBOptBudget(&rep, bytesBefore, len(outBytes), opts)
 		doc.File = out
 		doc.GLBOptReport = rep
 		if !rep.Passed {
@@ -242,7 +243,7 @@ func carryVariants(in string, out []byte, ds *[]diag.Diagnostic) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	carry, warns, err := author.CaptureGLBVariants(data)
+	carry, warns, err := authorbuild.CaptureGLBVariants(data)
 	if err != nil {
 		return nil, err
 	}

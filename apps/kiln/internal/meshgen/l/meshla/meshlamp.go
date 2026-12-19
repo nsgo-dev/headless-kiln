@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshlampCommand = &clikit.Command{
 
 type mlampResult struct {
 	clikit.Result
-	author.MeshLampReport
+	authormeshlightmap.MeshLampReport
 }
 
 func mlampDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLampOptions()
+	defaults := authormeshlightmap.DefaultMeshLampOptions()
 	var (
 		outPath      string
 		style        string
@@ -64,14 +64,14 @@ func mlampDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-glow-strength must be finite and >= 0, got %v", glowStrength)
 		}
 
-		opts := author.MeshLampOptions{
+		opts := authormeshlightmap.MeshLampOptions{
 			Style:        style,
 			Height:       height,
 			BodyColor:    bodyColor,
 			GlowColor:    glowColor,
 			GlowStrength: glowStrength,
 		}
-		rep, err := author.WriteMeshLampGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshLampGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

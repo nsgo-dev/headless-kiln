@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var MeshcutCommand = &clikit.Command{
 
 type mcutResult struct {
 	clikit.Result
-	author.MeshCutReport
+	authormeshdam.MeshCutReport
 }
 
 func mcutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -35,12 +35,12 @@ func mcutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&axis, "axis", author.DefaultMeshCutAxis, "cutting plane `axis`: x, y or z (ignored when -normal is set)")
+	fs.StringVar(&axis, "axis", authormeshdam.DefaultMeshCutAxis, "cutting plane `axis`: x, y or z (ignored when -normal is set)")
 	fs.StringVar(&normal, "normal", "", "custom cutting plane normal as `nx,ny,nz` (overrides -axis)")
-	fs.Float64Var(&offset, "offset", author.DefaultMeshCutOffset, "plane `offset`: normalized [0..1] along bounds when -relative is true, or world-space distance in metres when -relative=false")
+	fs.Float64Var(&offset, "offset", authormeshdam.DefaultMeshCutOffset, "plane `offset`: normalized [0..1] along bounds when -relative is true, or world-space distance in metres when -relative=false")
 	fs.BoolVar(&relative, "relative", true, "interpret -offset as a normalized fraction [0..1] along mesh bounds")
-	fs.StringVar(&keep, "keep", string(author.MeshCutKeepBoth), "side(s) to keep: `mode` is pos, neg or both")
-	fs.Float64Var(&gap, "gap", author.DefaultMeshCutGap, "separation gap in `metres` between pos and neg halves when -keep=both (>= 0)")
+	fs.StringVar(&keep, "keep", string(authormeshdam.MeshCutKeepBoth), "side(s) to keep: `mode` is pos, neg or both")
+	fs.Float64Var(&gap, "gap", authormeshdam.DefaultMeshCutGap, "separation gap in `metres` between pos and neg halves when -keep=both (>= 0)")
 	fs.BoolVar(&capCut, "cap", true, "close cross-section boundary loops on the cut plane with planar-UV cap faces")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -59,12 +59,12 @@ func mcutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(gap) || math.IsInf(gap, 0) || gap < 0 {
 			return clikit.Usagef("-gap must be >= 0, got %v", gap)
 		}
-		parsedKeep, err := author.ParseMeshCutKeep(keep)
+		parsedKeep, err := authormeshdam.ParseMeshCutKeep(keep)
 		if err != nil {
 			return clikit.Usagef("-keep: %v", err)
 		}
 
-		opts := author.DefaultMeshCutOptions()
+		opts := authormeshdam.DefaultMeshCutOptions()
 		opts.Offset = offset
 		opts.Relative = relative
 		opts.Keep = parsedKeep
@@ -73,7 +73,7 @@ func mcutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		normal = strings.TrimSpace(normal)
 		if normal != "" {
-			n, err := author.ParseMeshCutNormal(normal)
+			n, err := authormeshdam.ParseMeshCutNormal(normal)
 			if err != nil {
 				return clikit.Usagef("-normal: %v", err)
 			}
@@ -87,7 +87,7 @@ func mcutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Axis = ax
 		}
 
-		rep, err := author.CutMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshdam.CutMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

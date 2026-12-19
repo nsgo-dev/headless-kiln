@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshladderCommand = &clikit.Command{
 
 type mldrResult struct {
 	clikit.Result
-	author.MeshLadderReport
+	authormeshlightmap.MeshLadderReport
 }
 
 func mldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLadderOptions()
+	defaults := authormeshlightmap.DefaultMeshLadderOptions()
 	var (
 		outPath   string
 		style     string
@@ -81,7 +82,7 @@ func mldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-lean is only supported for wood and steel styles, got %q", style)
 		}
 
-		opts := author.MeshLadderOptions{
+		opts := authormeshlightmap.MeshLadderOptions{
 			Style:     style,
 			Height:    height,
 			Width:     width,
@@ -93,7 +94,7 @@ func mldrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshLadderGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshLadderGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

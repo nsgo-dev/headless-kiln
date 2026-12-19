@@ -22,7 +22,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -103,10 +103,10 @@ type budgetfitClip struct {
 }
 
 type budgetfitProfileReport struct {
-	Profile string                 `json:"profile"`
-	Limits  author.GLBBudgetLimits `json:"limits"`
-	File    string                 `json:"file"`
-	Report  string                 `json:"report"`
+	Profile string                    `json:"profile"`
+	Limits  authorglb.GLBBudgetLimits `json:"limits"`
+	File    string                    `json:"file"`
+	Report  string                    `json:"report"`
 	// Copied is set when the input was within budget and File is a byte-identical copy of it.
 	Copied   bool               `json:"copied"`
 	Passed   bool               `json:"passed"`
@@ -182,7 +182,7 @@ func defineBudgetFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(names) == 0 {
 			return usagef("budgetfit requires -profile, such as mobile or mobile,desktop")
 		}
-		limits := make([]author.GLBBudgetLimits, len(names))
+		limits := make([]authorglb.GLBBudgetLimits, len(names))
 		for i, name := range names {
 			if limits[i], err = budgetFitLimits(name, overrides); err != nil {
 				return usagef("-profile: %v", err)
@@ -258,11 +258,11 @@ func readBudgetFitFile(path string) (map[string]budgetfitLimitsDoc, error) {
 }
 
 // budgetFitLimits returns the limits of the profile name: a platform profile's, with what the -budget file sets for it over them, or only what the file sets.
-func budgetFitLimits(name string, overrides map[string]budgetfitLimitsDoc) (author.GLBBudgetLimits, error) {
-	var l author.GLBBudgetLimits
+func budgetFitLimits(name string, overrides map[string]budgetfitLimitsDoc) (authorglb.GLBBudgetLimits, error) {
+	var l authorglb.GLBBudgetLimits
 	o, inFile := overrides[name]
-	if p, err := author.ParseGLBBudgetProfile(name); err == nil {
-		l = author.GLBBudgetLimitsForProfile(p)
+	if p, err := authorglb.ParseGLBBudgetProfile(name); err == nil {
+		l = authorglb.GLBBudgetLimitsForProfile(p)
 	} else if !inFile {
 		return l, fmt.Errorf("unknown profile %q (want %s, or a profile the -budget file defines)", name, scene.PlatformProfileNames())
 	}
@@ -300,9 +300,9 @@ func budgetFitLimits(name string, overrides map[string]budgetfitLimitsDoc) (auth
 // budgetFitter fits one GLB to one profile's limits.
 type budgetFitter struct {
 	inPath string
-	limits author.GLBBudgetLimits
+	limits authorglb.GLBBudgetLimits
 	data   []byte
-	rep    author.GLBBudgetReport
+	rep    authorglb.GLBBudgetReport
 	// notes are why a step could not do more for a metric, for the failures.
 	notes map[string][]string
 	tried map[string][]string
@@ -311,7 +311,7 @@ type budgetFitter struct {
 }
 
 // fitBudget fits data, the GLB at inPath, to limits, and returns its report and the fitted GLB: data itself when it is already within them.
-func fitBudget(inPath string, data []byte, profile string, limits author.GLBBudgetLimits, maxPasses int) (budgetfitProfileReport, []byte, []diag.Diagnostic, error) {
+func fitBudget(inPath string, data []byte, profile string, limits authorglb.GLBBudgetLimits, maxPasses int) (budgetfitProfileReport, []byte, []diag.Diagnostic, error) {
 	f := &budgetFitter{inPath: inPath, limits: limits, data: data, notes: map[string][]string{}, tried: map[string][]string{}}
 	if err := f.measure(); err != nil {
 		return budgetfitProfileReport{}, nil, nil, err
@@ -365,11 +365,11 @@ func fitBudget(inPath string, data []byte, profile string, limits author.GLBBudg
 }
 
 func (f *budgetFitter) measure() error {
-	rep, err := author.MeasureGLBBudget(f.data)
+	rep, err := authorglb.MeasureGLBBudget(f.data)
 	if err != nil {
 		return err
 	}
-	author.CheckGLBBudget(&rep, f.limits)
+	authorglb.CheckGLBBudget(&rep, f.limits)
 	f.rep = rep
 	return nil
 }
@@ -511,7 +511,7 @@ func (f *budgetFitter) atlas(pass int) error {
 
 // textures downscales the embedded images to the largest size that brings texture size, VRAM and file size within budget.
 func (f *budgetFitter) textures(pass int) error {
-	imgs, err := author.GLBImages(f.data)
+	imgs, err := authorglb.GLBImages(f.data)
 	if err != nil || len(imgs) == 0 {
 		return err
 	}
@@ -759,7 +759,7 @@ func (f *budgetFitter) decimate(pass int) error {
 	}
 	if len(f.over(bfFile)) > 0 {
 		var texBytes int64
-		if imgs, err := author.GLBImages(f.data); err == nil {
+		if imgs, err := authorglb.GLBImages(f.data); err == nil {
 			for _, im := range imgs {
 				texBytes += int64(im.Bytes)
 			}
@@ -807,7 +807,7 @@ func (f *budgetFitter) decimate(pass int) error {
 }
 
 // reason says why the metric of v is still over budget: which steps tried it and what stopped them.
-func (f *budgetFitter) reason(v author.GLBBudgetViolation) string {
+func (f *budgetFitter) reason(v authorglb.GLBBudgetViolation) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d over the limit of %d", v.Actual, v.Limit)
 	if tried := f.tried[v.Metric]; len(tried) > 0 {
@@ -825,7 +825,7 @@ func (f *budgetFitter) reason(v author.GLBBudgetViolation) string {
 	return b.String()
 }
 
-func bfMetrics(r author.GLBBudgetReport) budgetfitMetrics {
+func bfMetrics(r authorglb.GLBBudgetReport) budgetfitMetrics {
 	return budgetfitMetrics{
 		FileBytes:     r.FileBytes,
 		VRAMBytes:     r.TotalVRAMBytes,

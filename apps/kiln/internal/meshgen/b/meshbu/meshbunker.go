@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbunkerCommand = &clikit.Command{
 
 type mbnkResult struct {
 	clikit.Result
-	author.MeshBunkerReport
+	authormeshcatapult.MeshBunkerReport
 }
 
 func mbnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBunkerOptions()
+	defaults := authormeshcatapult.DefaultMeshBunkerOptions()
 	var (
 		outPath     string
 		style       string
@@ -78,7 +78,7 @@ func mbnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-slits must be between 1 and 5, got %d", slits)
 		}
 
-		opts := author.MeshBunkerOptions{
+		opts := authormeshcatapult.MeshBunkerOptions{
 			Style:       style,
 			Width:       width,
 			Depth:       depth,
@@ -89,7 +89,7 @@ func mbnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 			Seed:        seed,
 		}
-		rep, err := author.WriteMeshBunkerGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshBunkerGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

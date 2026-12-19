@@ -11,12 +11,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 )
 
 // ugcRule returns the rule id of rep.
-func ugcRule(t *testing.T, rep author.UGCReport, id string) author.UGCRule {
+func ugcRule(t *testing.T, rep authorglb.UGCReport, id string) authorglb.UGCRule {
 	t.Helper()
 	for _, r := range rep.Rules {
 		if r.ID == id {
@@ -24,7 +23,7 @@ func ugcRule(t *testing.T, rep author.UGCReport, id string) author.UGCRule {
 		}
 	}
 	t.Fatalf("no rule %s in %+v", id, rep.Rules)
-	return author.UGCRule{}
+	return authorglb.UGCRule{}
 }
 
 // runUGC runs kiln ugc with args and -json and decodes its result.
@@ -44,10 +43,10 @@ func TestUGCRoblox(t *testing.T) {
 	dir := t.TempDir()
 	rigged, _ := rigModel(t, dir, filepath.Join("..", "autorig", "testdata", "human.obj"))
 	check, _ := runUGC(t, rigged, "-platform", "roblox")
-	if check.Passed || ugcRule(t, check.UGCReport, "r15_bones").Status != author.UGCFail || !ugcRule(t, check.UGCReport, "r15_bones").Fixable {
+	if check.Passed || ugcRule(t, check.UGCReport, "r15_bones").Status != authorglb.UGCFail || !ugcRule(t, check.UGCReport, "r15_bones").Fixable {
 		t.Fatalf("the rig passed as R15: %+v", check.Rules)
 	}
-	if r := ugcRule(t, check.UGCReport, "triangles_total"); r.Status != author.UGCPass || r.Limit != "10742" {
+	if r := ugcRule(t, check.UGCReport, "triangles_total"); r.Status != authorglb.UGCPass || r.Limit != "10742" {
 		t.Errorf("triangles_total %+v", r)
 	}
 
@@ -64,12 +63,12 @@ func TestUGCRoblox(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"r15_bones", "r15_hierarchy", "extra_bones", "attachments", "units", "size", "facing"} {
-		if r := ugcRule(t, fixed.UGCReport, id); r.Status != author.UGCPass {
+		if r := ugcRule(t, fixed.UGCReport, id); r.Status != authorglb.UGCPass {
 			t.Errorf("after the fix %s is %+v", id, r)
 		}
 	}
 	// Splitting the body into _Geo meshes and caging it are left to the artist.
-	if ugcRule(t, fixed.UGCReport, "body_meshes").Status != author.UGCFail || fixed.Passed {
+	if ugcRule(t, fixed.UGCReport, "body_meshes").Status != authorglb.UGCFail || fixed.Passed {
 		t.Errorf("body_meshes %+v, passed %v", ugcRule(t, fixed.UGCReport, "body_meshes"), fixed.Passed)
 	}
 
@@ -158,29 +157,29 @@ func TestUGCVRChat(t *testing.T) {
 		t.Fatalf("mesh -add-shapes: exit %d\n%s\n%s", code, st, stderr)
 	}
 	check, _ := runUGC(t, shaped, "-platform", "vrchat")
-	if check.VRChat == nil || check.VRChat.PC != author.VRChatExcellent || check.VRChat.Mobile != author.VRChatExcellent {
+	if check.VRChat == nil || check.VRChat.PC != authorglb.VRChatExcellent || check.VRChat.Mobile != authorglb.VRChatExcellent {
 		t.Errorf("ranks %+v", check.VRChat)
 	}
-	if r := ugcRule(t, check.UGCReport, "pose"); r.Status != author.UGCWarn || !r.Fixable {
+	if r := ugcRule(t, check.UGCReport, "pose"); r.Status != authorglb.UGCWarn || !r.Fixable {
 		t.Errorf("an I-pose: %+v", r)
 	}
-	if r := ugcRule(t, check.UGCReport, "visemes"); r.Status != author.UGCWarn || !r.Fixable || r.Value != "0 of 15" {
+	if r := ugcRule(t, check.UGCReport, "visemes"); r.Status != authorglb.UGCWarn || !r.Fixable || r.Value != "0 of 15" {
 		t.Errorf("viseme_ shapes: %+v", r)
 	}
-	if r := ugcRule(t, check.UGCReport, "humanoid_bones"); r.Status != author.UGCPass {
+	if r := ugcRule(t, check.UGCReport, "humanoid_bones"); r.Status != authorglb.UGCPass {
 		t.Errorf("humanoid_bones %+v", r)
 	}
 
 	for _, out := range []string{filepath.Join(dir, "avatar.glb"), filepath.Join(dir, "avatar.fbx")} {
 		fixed, _ := runUGC(t, shaped, "-platform", "vrchat", "-fix", "-o", out)
 		for _, id := range []string{"pose", "visemes", "rank_pc", "rank_mobile"} {
-			if r := ugcRule(t, fixed.UGCReport, id); r.Status != author.UGCPass {
+			if r := ugcRule(t, fixed.UGCReport, id); r.Status != authorglb.UGCPass {
 				t.Errorf("%s: after the fix %s is %+v", filepath.Base(out), id, r)
 			}
 		}
 		// The written file reads back with the same checks.
 		back, _ := runUGC(t, out, "-platform", "vrchat")
-		if r := ugcRule(t, back.UGCReport, "visemes"); r.Status != author.UGCPass {
+		if r := ugcRule(t, back.UGCReport, "visemes"); r.Status != authorglb.UGCPass {
 			t.Errorf("%s read back: visemes %+v", filepath.Base(out), r)
 		}
 	}
@@ -196,7 +195,7 @@ func TestUGCVRChat(t *testing.T) {
 	for _, m := range doc.Meshes {
 		names = append(names, m.TargetNames()...)
 	}
-	for _, v := range author.VRChatVisemes {
+	for _, v := range authorglb.VRChatVisemes {
 		if !slices.Contains(names, "vrc.v_"+v) {
 			t.Errorf("no vrc.v_%s among %v", v, names)
 		}
@@ -257,17 +256,17 @@ func TestUGCRobloxClothing(t *testing.T) {
 	}
 	args := []string{in, "-platform", "roblox", "-kind", "clothing", "-attachment", "BodyFrontAttachment"}
 	check, _ := runUGC(t, args...)
-	if r := ugcRule(t, check.UGCReport, "cages"); r.Status != author.UGCFail || !r.Fixable {
+	if r := ugcRule(t, check.UGCReport, "cages"); r.Status != authorglb.UGCFail || !r.Fixable {
 		t.Errorf("cages %+v", r)
 	}
 	// The cages count toward no budget and are not render meshes.
-	if r := ugcRule(t, check.UGCReport, "single_mesh"); r.Status != author.UGCPass {
+	if r := ugcRule(t, check.UGCReport, "single_mesh"); r.Status != authorglb.UGCPass {
 		t.Errorf("single_mesh %+v", r)
 	}
 	out := filepath.Join(dir, "shirt-roblox.glb")
 	fixed, _ := runUGC(t, append(args, "-fix", "-o", out)...)
 	for _, id := range []string{"cages", "cage_vertices", "r15_bones", "r15_hierarchy", "units"} {
-		if r := ugcRule(t, fixed.UGCReport, id); r.Status != author.UGCPass {
+		if r := ugcRule(t, fixed.UGCReport, id); r.Status != authorglb.UGCPass {
 			t.Errorf("after the fix %s is %+v", id, r)
 		}
 	}

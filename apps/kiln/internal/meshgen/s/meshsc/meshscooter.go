@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshscooterCommand = &clikit.Command{
 
 type msctScooterResult struct {
 	clikit.Result
-	author.MeshScooterReport
+	authormeshshrinkwrap.MeshScooterReport
 }
 
 func msctScooterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshScooterOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshScooterOptions()
 	var (
 		outPath     string
 		preset      string
@@ -94,7 +94,7 @@ func msctScooterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshScooterOptions{
+		opts := authormeshshrinkwrap.MeshScooterOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -111,7 +111,7 @@ func msctScooterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshScooterGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshScooterGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

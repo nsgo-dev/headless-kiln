@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshpianoCommand = &clikit.Command{
 
 type mpnoResult struct {
 	clikit.Result
-	author.MeshPianoReport
+	authormeshpotion.MeshPianoReport
 }
 
 func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPianoOptions()
+	defaults := authormeshpotion.DefaultMeshPianoOptions()
 	var (
 		outPath       string
 		preset        string
@@ -94,7 +95,7 @@ func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshPianoOptions{
+		opts := authormeshpotion.MeshPianoOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -111,7 +112,7 @@ func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FeltColor:     feltColor,
 		}
 
-		rep, err := author.WriteMeshPianoGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPianoGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

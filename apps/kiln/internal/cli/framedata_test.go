@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/framedata"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
@@ -60,9 +60,9 @@ func TestFramedataCLI(t *testing.T) {
 	if code, _, stderr := runCapture(t, "hitbox", rig, "-o", hb); code != ExitOK {
 		t.Fatalf("hitbox: exit %d\n%s", code, stderr)
 	}
-	var manifest author.HitboxManifest
+	var manifest authormeshchest.HitboxManifest
 	readJSON(t, hb, &manifest)
-	var arm author.HitboxVolume
+	var arm authormeshchest.HitboxVolume
 	for _, v := range manifest.Volumes {
 		if v.Name == "upper_arm_r" {
 			arm = v

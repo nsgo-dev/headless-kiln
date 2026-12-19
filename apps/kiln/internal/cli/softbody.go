@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -27,21 +27,21 @@ var softbodyCommand = &command{
 
 type softBodyResult struct {
 	result
-	Input        string                       `json:"input"`
-	Format       string                       `json:"format"`
-	File         string                       `json:"file,omitempty"`
-	OutDir       string                       `json:"outDir,omitempty"`
-	PosTexture   string                       `json:"posTexture,omitempty"`
-	NormTexture  string                       `json:"normTexture,omitempty"`
-	MetadataFile string                       `json:"metadataFile,omitempty"`
-	Bytes        int                          `json:"bytes,omitempty"`
-	Stats        *author.SoftBodyStats        `json:"stats,omitempty"`
-	VAT          *author.ClothBakeVATMetadata `json:"vat,omitempty"`
-	Fields       []scene.ForceField           `json:"fields,omitempty"`
+	Input        string                            `json:"input"`
+	Format       string                            `json:"format"`
+	File         string                            `json:"file,omitempty"`
+	OutDir       string                            `json:"outDir,omitempty"`
+	PosTexture   string                            `json:"posTexture,omitempty"`
+	NormTexture  string                            `json:"normTexture,omitempty"`
+	MetadataFile string                            `json:"metadataFile,omitempty"`
+	Bytes        int                               `json:"bytes,omitempty"`
+	Stats        *authormorph.SoftBodyStats        `json:"stats,omitempty"`
+	VAT          *authormorph.ClothBakeVATMetadata `json:"vat,omitempty"`
+	Fields       []scene.ForceField                `json:"fields,omitempty"`
 }
 
 func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
-	o := author.DefaultSoftBodyOptions()
+	o := authormorph.DefaultSoftBodyOptions()
 	var (
 		format     string
 		ground     string
@@ -51,11 +51,11 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 		fields     forceFieldFlags
 	)
-	fs.StringVar(&format, "format", string(author.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s (vat writes clothbake's bundle layout)", strings.Join(author.ClothBakeFormats(), ", ")))
+	fs.StringVar(&format, "format", string(authormorph.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s (vat writes clothbake's bundle layout)", strings.Join(authormorph.ClothBakeFormats(), ", ")))
 	fs.StringVar(&o.Clip, "clip", "", "embedded animation `clip` the goal follows (default the first clip; a model without clips keeps a static goal)")
-	fs.IntVar(&o.Frames, "frames", 0, fmt.Sprintf("baked `frames` (0 covers the clip, or %d for a static model; max %d)", author.DefaultSoftBodyStaticFrames, author.MaxClothBakeFrames))
-	fs.IntVar(&o.FPS, "fps", o.FPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", author.MinClothBakeFPS, author.MaxClothBakeFPS))
-	fs.IntVar(&o.Substeps, "substeps", o.Substeps, fmt.Sprintf("fixed solver `steps` per frame (1-%d)", author.MaxSoftBodySubsteps))
+	fs.IntVar(&o.Frames, "frames", 0, fmt.Sprintf("baked `frames` (0 covers the clip, or %d for a static model; max %d)", authormorph.DefaultSoftBodyStaticFrames, authormorph.MaxClothBakeFrames))
+	fs.IntVar(&o.FPS, "fps", o.FPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", authormorph.MinClothBakeFPS, authormorph.MaxClothBakeFPS))
+	fs.IntVar(&o.Substeps, "substeps", o.Substeps, fmt.Sprintf("fixed solver `steps` per frame (1-%d)", authormorph.MaxSoftBodySubsteps))
 	fs.Float64Var(&o.Goal, "goal", o.Goal, "uniform goal `weight` in [0, 1]; 1 follows the input exactly, 0 is free")
 	fs.Float64Var(&o.GoalMin, "goal-min", o.GoalMin, "goal `weight` that a painted or gradient weight of 0 maps to")
 	fs.Float64Var(&o.GoalMax, "goal-max", o.GoalMax, "goal `weight` that a painted or gradient weight of 1 maps to")
@@ -64,13 +64,13 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&o.GoalVColor, "goal-vcolor", "", "read goal weights from a COLOR_0 `channel`: r, g, b or a")
 	fs.StringVar(&o.GoalGradient, "goal-gradient", "", "goal weights rising along an `axis`: x, y or z, signed (+y pins the top, -y the bottom)")
 	fs.Float64Var(&o.Mass, "mass", o.Mass, "mass of each point in `kg`")
-	fs.Float64Var(&o.Friction, "friction", o.Friction, fmt.Sprintf("media (air) `friction` slowing every point, in [0, %d]", author.MaxSoftBodyFriction))
+	fs.Float64Var(&o.Friction, "friction", o.Friction, fmt.Sprintf("media (air) `friction` slowing every point, in [0, %d]", authormorph.MaxSoftBodyFriction))
 	fs.Float64Var(&o.Pull, "pull", o.Pull, "edge spring `stiffness` when stretched, in [0, 1]")
 	fs.Float64Var(&o.Push, "push", o.Push, "edge spring `stiffness` when compressed, in [0, 1]")
 	fs.Float64Var(&o.Bending, "bending", o.Bending, "bending spring `stiffness` across neighbouring triangles, in [0, 1]")
 	fs.Float64Var(&o.Damping, "damping", o.Damping, "edge spring `damping` in [0, 1]")
 	fs.Float64Var(&o.Gravity, "gravity", o.Gravity, "vertical `gravity` acceleration in m/s^2")
-	fs.StringVar(&ground, "ground", string(author.SoftBodyGroundAuto), "ground plane `y`: a height in metres, auto (the lowest goal point) or none")
+	fs.StringVar(&ground, "ground", string(authormorph.SoftBodyGroundAuto), "ground plane `y`: a height in metres, auto (the lowest goal point) or none")
 	fs.Float64Var(&o.GroundFriction, "ground-friction", o.GroundFriction, "ground contact `friction` in [0, 1]")
 	fs.Float64Var(&o.Drop, "drop", 0, "drop the model from this `height` in metres onto the ground at frame 0")
 	fs.StringVar(&impulseStr, "impulse", "0,0,0", "initial velocity `vx,vy,vz` in m/s given to every free point")
@@ -83,7 +83,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 1 {
 			return usagef("softbody takes one input model file, got %d", len(args))
 		}
-		fmtMode, err := author.ParseClothBakeFormat(format)
+		fmtMode, err := authormorph.ParseClothBakeFormat(format)
 		if err != nil {
 			return usagef("-format: %v", err)
 		}
@@ -91,7 +91,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o must end in .glb, got %q", out)
 		}
-		if fmtMode == author.ClothBakeFormatMorph && out == "" && outDir == "" {
+		if fmtMode == authormorph.ClothBakeFormatMorph && out == "" && outDir == "" {
 			return usagef("softbody -format morph needs -o <out.glb> or -out-dir <dir>")
 		}
 		visited := map[string]bool{}
@@ -103,14 +103,14 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-goal-vcolor and -goal-gradient are exclusive")
 		}
 		switch g := strings.ToLower(strings.TrimSpace(ground)); g {
-		case string(author.SoftBodyGroundAuto), string(author.SoftBodyGroundNone):
-			o.GroundMode = author.SoftBodyGroundMode(g)
+		case string(authormorph.SoftBodyGroundAuto), string(authormorph.SoftBodyGroundNone):
+			o.GroundMode = authormorph.SoftBodyGroundMode(g)
 		default:
 			y, perr := strconv.ParseFloat(g, 64)
 			if perr != nil || math.IsNaN(y) || math.IsInf(y, 0) {
 				return usagef("-ground: want a height in metres, auto or none, got %q", ground)
 			}
-			o.GroundMode, o.GroundY = author.SoftBodyGroundFixed, y
+			o.GroundMode, o.GroundY = authormorph.SoftBodyGroundFixed, y
 		}
 		if o.Impulse, err = parseVec3CSV(impulseStr); err != nil {
 			return usagef("-impulse: %v", err)
@@ -145,9 +145,9 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		bundleDir := ""
 		meshFileName := stem + ".glb"
 		switch {
-		case fmtMode == author.ClothBakeFormatMorph && out == "":
+		case fmtMode == authormorph.ClothBakeFormatMorph && out == "":
 			glbPath = filepath.Join(outDir, stem+"-softbody.glb")
-		case fmtMode == author.ClothBakeFormatVAT:
+		case fmtMode == authormorph.ClothBakeFormatVAT:
 			switch {
 			case outDir != "":
 				bundleDir = outDir
@@ -163,7 +163,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		o.Name, o.MeshFileName = stem, meshFileName
 
-		res, err := author.BakeSoftBody(sc.Built, o)
+		res, err := authormorph.BakeSoftBody(sc.Built, o)
 		if err != nil {
 			return err
 		}
@@ -172,7 +172,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		doc.File = glbPath
 		doc.Bytes = len(res.GLB)
 
-		if fmtMode == author.ClothBakeFormatMorph {
+		if fmtMode == authormorph.ClothBakeFormatMorph {
 			if err := os.MkdirAll(filepath.Dir(glbPath), 0o755); err != nil {
 				return err
 			}

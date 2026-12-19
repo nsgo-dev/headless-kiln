@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshShipCLIAllStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.ShipStyleNames() {
+	for _, style := range authormeshshrinkwrap.ShipStyleNames() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
@@ -39,19 +40,19 @@ func TestMeshShipCLIAllStylesJSON(t *testing.T) {
 			if !doc.OK || doc.Command != "meshship" {
 				t.Fatalf("unexpected envelope: ok=%v cmd=%q", doc.OK, doc.Command)
 			}
-			parsedStyle, _ := author.ParseShipStyle(style)
+			parsedStyle, _ := authormeshshrinkwrap.ParseShipStyle(style)
 			if doc.Style != parsedStyle {
 				t.Fatalf("style = %q, want %q", doc.Style, parsedStyle)
 			}
-			wantLen := author.DefaultShipLength(parsedStyle)
+			wantLen := authormeshshrinkwrap.DefaultShipLength(parsedStyle)
 			if math.Abs(doc.Length-wantLen) > 1e-3 {
 				t.Fatalf("length = %.6f, want %.6f", doc.Length, wantLen)
 			}
-			if doc.Sails != author.DefaultShipSails(parsedStyle) {
-				t.Fatalf("sails = %v, want %v", doc.Sails, author.DefaultShipSails(parsedStyle))
+			if doc.Sails != authormeshshrinkwrap.DefaultShipSails(parsedStyle) {
+				t.Fatalf("sails = %v, want %v", doc.Sails, authormeshshrinkwrap.DefaultShipSails(parsedStyle))
 			}
-			if doc.Glow != author.DefaultShipGlow(parsedStyle) {
-				t.Fatalf("glow = %v, want %v", doc.Glow, author.DefaultShipGlow(parsedStyle))
+			if doc.Glow != authormeshshrinkwrap.DefaultShipGlow(parsedStyle) {
+				t.Fatalf("glow = %v, want %v", doc.Glow, authormeshshrinkwrap.DefaultShipGlow(parsedStyle))
 			}
 			if math.Abs(doc.Bounds.Min[1]) > 1e-4 {
 				t.Fatalf("expected grounded at Y=0, got minY=%.6f", doc.Bounds.Min[1])

@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -33,22 +34,22 @@ type maskextractResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.MaskExtractReport
+	authornormal.MaskExtractReport
 }
 
 func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := author.MaskExtractOptions{}
+	opts := authornormal.MaskExtractOptions{}
 	var (
 		mask   string
 		out    string
 		asJSON bool
 	)
 	fs.StringVar(&mask, "mask", "", "mask `channel`: joint:<name> (that joint's skin weights), color:r|g|b|a (a COLOR_0 channel, such as one kiln vcolor baked from curvature or AO), box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r in world units (required)")
-	fs.Float64Var(&opts.Threshold, "threshold", author.DefaultMaskExtractThreshold, "mask `value` in [0, 1] every vertex of a face must reach for the face to be extracted")
+	fs.Float64Var(&opts.Threshold, "threshold", authornormal.DefaultMaskExtractThreshold, "mask `value` in [0, 1] every vertex of a face must reach for the face to be extracted")
 	fs.BoolVar(&opts.Invert, "invert", false, "extract the unmasked region instead (1 - w)")
-	fs.IntVar(&opts.Smooth, "smooth", author.DefaultMaskExtractSmooth, "relaxation `passes` (0-100) along the extracted border, removing the staircase the mesh edges leave")
-	fs.Float64Var(&opts.Thickness, "thickness", author.DefaultMaskExtractThickness, "shell thickness in `metres`; 0 keeps the region as an open surface")
-	fs.Float64Var(&opts.Offset, "offset", author.DefaultMaskExtractOffset, "shell placement `f` in [-1, 1]: +1 over the source surface, -1 under it, 0 centred")
+	fs.IntVar(&opts.Smooth, "smooth", authornormal.DefaultMaskExtractSmooth, "relaxation `passes` (0-100) along the extracted border, removing the staircase the mesh edges leave")
+	fs.Float64Var(&opts.Thickness, "thickness", authornormal.DefaultMaskExtractThickness, "shell thickness in `metres`; 0 keeps the region as an open surface")
+	fs.Float64Var(&opts.Offset, "offset", authornormal.DefaultMaskExtractOffset, "shell placement `f` in [-1, 1]: +1 over the source surface, -1 under it, 0 centred")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-maskextract.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -64,7 +65,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 		var region *scene.MaskSpec
 		switch kind, _, _ := strings.Cut(mask, ":"); strings.ToLower(kind) {
 		case "joint", "color":
-			if err := author.ParseMeshDeformVGroup(mask); err != nil {
+			if err := authormeshchair.ParseMeshDeformVGroup(mask); err != nil {
 				return usagef("-mask %q must be joint:<name> or color:r|g|b|a", mask)
 			}
 		case "box", "sphere":
@@ -129,7 +130,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(fmt.Errorf("-mask: %w", err))
 		}
 
-		rep, err := author.MaskExtractBuilt(sc.Built, opts)
+		rep, err := authornormal.MaskExtractBuilt(sc.Built, opts)
 		if err != nil {
 			return fail(err)
 		}

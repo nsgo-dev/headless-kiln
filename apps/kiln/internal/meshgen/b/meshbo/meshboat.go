@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshboatCommand = &clikit.Command{
 
 type mbatResult struct {
 	clikit.Result
-	author.MeshBoatReport
+	authorcrowd.MeshBoatReport
 }
 
 func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBoatOptions()
+	defaults := authorcrowd.DefaultMeshBoatOptions()
 	var (
 		outPath   string
 		style     string
@@ -79,7 +80,7 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			resolvedSail = true
 		}
 
-		opts := author.MeshBoatOptions{
+		opts := authorcrowd.MeshBoatOptions{
 			Style:     normStyle,
 			Length:    length,
 			Beam:      beam,
@@ -91,7 +92,7 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshBoatGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshBoatGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

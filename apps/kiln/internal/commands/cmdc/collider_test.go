@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -103,7 +104,7 @@ func TestColliderCLIAABBAndOutputs(t *testing.T) {
 	if !doc.OK || doc.Command != "collider" {
 		t.Fatalf("unexpected envelope: %+v", doc.Result)
 	}
-	if doc.Shape != author.ColliderShapeAABB || doc.PrimitiveCount != 1 {
+	if doc.Shape != authormeshcolorbake.ColliderShapeAABB || doc.PrimitiveCount != 1 {
 		t.Fatalf("unexpected report: %+v", doc.ColliderReport)
 	}
 	if math.Abs(doc.Primitives[0].HalfExtents[1]-2.05) > 1e-4 {
@@ -122,7 +123,7 @@ func TestColliderCLIAABBAndOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read collider.json: %v", err)
 	}
-	var desc author.ColliderReport
+	var desc authormeshcolorbake.ColliderReport
 	if err := json.Unmarshal(rawJSON, &desc); err != nil {
 		t.Fatalf("unmarshal collider.json: %v", err)
 	}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtrumpetCommand = &clikit.Command{
 
 type mtrmResult struct {
 	clikit.Result
-	author.MeshTrumpetReport
+	authormeshuvcopy.MeshTrumpetReport
 }
 
 func mtrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTrumpetOptions()
+	defaults := authormeshuvcopy.DefaultMeshTrumpetOptions()
 	var (
 		outPath     string
 		preset      string
@@ -89,7 +89,7 @@ func mtrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshTrumpetOptions{
+		opts := authormeshuvcopy.MeshTrumpetOptions{
 			Preset:      preset,
 			Scale:       scale,
 			Length:      length,
@@ -105,7 +105,7 @@ func mtrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CordColor:   cordColor,
 		}
 
-		rep, err := author.WriteMeshTrumpetGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTrumpetGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

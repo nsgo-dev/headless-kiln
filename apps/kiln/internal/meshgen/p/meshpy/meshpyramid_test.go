@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 )
 
 func TestMeshPyramidCLIJSON(t *testing.T) {
@@ -32,7 +32,7 @@ func TestMeshPyramidCLIJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "meshpyramid" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected mpyrResult: %+v", doc)
 	}
-	if doc.Style != author.MeshPyramidEgyptian || doc.Base != 18 || doc.Height != 12 || doc.Seed != 11 {
+	if doc.Style != authormeshrocket.MeshPyramidEgyptian || doc.Base != 18 || doc.Height != 12 || doc.Seed != 11 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if !doc.Capstone || doc.Glow || doc.HasEmissive {
@@ -56,7 +56,7 @@ func TestMeshPyramidCLIJSON(t *testing.T) {
 
 func TestMeshPyramidCLIAllStyles(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshPyramidStyles() {
+	for _, style := range authormeshrocket.MeshPyramidStyles() {
 		out := filepath.Join(dir, string(style)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshnormalizeCommand = &clikit.Command{
 
 type mnrmResult struct {
 	clikit.Result
-	author.MeshNormalizeReport
+	authormeshobservatory.MeshNormalizeReport
 }
 
 func mnrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshNormalizeOptions()
+	defaults := authormeshobservatory.DefaultMeshNormalizeOptions()
 	var (
 		dropDegenerates  bool
 		areaEps          float64
@@ -58,7 +58,7 @@ func mnrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-area-eps must be finite and >= 0, got %v", areaEps)
 		}
 
-		opts := author.MeshNormalizeOptions{
+		opts := authormeshobservatory.MeshNormalizeOptions{
 			DropDegenerates:  dropDegenerates,
 			AreaEps:          areaEps,
 			FixNormals:       fixNormals,
@@ -68,7 +68,7 @@ func mnrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FixNaN:           fixNaN,
 		}
 
-		rep, err := author.NormalizeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshobservatory.NormalizeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

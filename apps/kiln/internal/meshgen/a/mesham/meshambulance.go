@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshambulanceCommand = &clikit.Command{
 
 type mambResult struct {
 	clikit.Result
-	author.MeshAmbulanceReport
+	authormeshbathtub.MeshAmbulanceReport
 }
 
 func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAmbulanceOptions()
+	defaults := authormeshbathtub.DefaultMeshAmbulanceOptions()
 	var (
 		outPath     string
 		preset      string
@@ -92,7 +93,7 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshAmbulanceOptions{
+		opts := authormeshbathtub.MeshAmbulanceOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -108,7 +109,7 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshAmbulanceGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshAmbulanceGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type wnormalsResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.WeightedNormalsReport
+	authorsolidify.WeightedNormalsReport
 }
 
 func defineWNormals(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,12 +47,12 @@ func defineWNormals(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-wnormals.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
-	fs.StringVar(&modeStr, "mode", string(author.WeightedNormalsFaceArea), "weighting `mode`: face-area, corner-angle, or area-angle")
-	fs.IntVar(&weight, "weight", author.DefaultWeightedNormalsWeight, fmt.Sprintf("face-area dominance `weight` (%d-%d: 50 strong bias, 100 near-exclusive dominant face)", author.MinWeightedNormalsWeight, author.MaxWeightedNormalsWeight))
+	fs.StringVar(&modeStr, "mode", string(authorsolidify.WeightedNormalsFaceArea), "weighting `mode`: face-area, corner-angle, or area-angle")
+	fs.IntVar(&weight, "weight", authorsolidify.DefaultWeightedNormalsWeight, fmt.Sprintf("face-area dominance `weight` (%d-%d: 50 strong bias, 100 near-exclusive dominant face)", authorsolidify.MinWeightedNormalsWeight, authorsolidify.MaxWeightedNormalsWeight))
 	fs.BoolVar(&keepSharp, "keep-sharp", true, "split smooth normal fans across sharp edges exceeding -sharp-angle")
-	fs.Float64Var(&sharpAngle, "sharp-angle", author.DefaultWeightedNormalsSharpAngleDeg, "dihedral angle threshold in `degrees` (0-180) preserved as sharp when -keep-sharp is set")
-	fs.Float64Var(&coplanarAngle, "coplanar-angle", author.DefaultWeightedNormalsCoplanarAngleDeg, "angle threshold in `degrees` (0-90) for grouping coplanar triangles into logical planar faces")
-	fs.Float64Var(&threshold, "threshold", author.DefaultWeightedNormalsThreshold, "relative weight `threshold` in [0, 1] below which two face weights are treated as equal")
+	fs.Float64Var(&sharpAngle, "sharp-angle", authorsolidify.DefaultWeightedNormalsSharpAngleDeg, "dihedral angle threshold in `degrees` (0-180) preserved as sharp when -keep-sharp is set")
+	fs.Float64Var(&coplanarAngle, "coplanar-angle", authorsolidify.DefaultWeightedNormalsCoplanarAngleDeg, "angle threshold in `degrees` (0-90) for grouping coplanar triangles into logical planar faces")
+	fs.Float64Var(&threshold, "threshold", authorsolidify.DefaultWeightedNormalsThreshold, "relative weight `threshold` in [0, 1] below which two face weights are treated as equal")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after updating vertex normals")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,12 +60,12 @@ func defineWNormals(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("wnormals takes one model or scene file, got %d arguments", len(args))
 		}
-		mode, err := author.ParseWeightedNormalsMode(modeStr)
+		mode, err := authorsolidify.ParseWeightedNormalsMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		if weight < author.MinWeightedNormalsWeight || weight > author.MaxWeightedNormalsWeight {
-			return usagef("-weight must be between %d and %d, got %d", author.MinWeightedNormalsWeight, author.MaxWeightedNormalsWeight, weight)
+		if weight < authorsolidify.MinWeightedNormalsWeight || weight > authorsolidify.MaxWeightedNormalsWeight {
+			return usagef("-weight must be between %d and %d, got %d", authorsolidify.MinWeightedNormalsWeight, authorsolidify.MaxWeightedNormalsWeight, weight)
 		}
 		if math.IsNaN(sharpAngle) || math.IsInf(sharpAngle, 0) || sharpAngle < 0 || sharpAngle > 180 {
 			return usagef("-sharp-angle must be in [0, 180], got %v", sharpAngle)
@@ -105,7 +105,7 @@ func defineWNormals(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.ApplyWeightedNormalsBuilt(sc.Built, author.WeightedNormalsOptions{
+		rep, err := authorsolidify.ApplyWeightedNormalsBuilt(sc.Built, authorsolidify.WeightedNormalsOptions{
 			Mode:             mode,
 			Weight:           weight,
 			WeightSet:        true,

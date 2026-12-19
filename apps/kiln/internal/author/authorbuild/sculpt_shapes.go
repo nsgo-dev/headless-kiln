@@ -1,0 +1,104 @@
+package authorbuild
+
+import (
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// shapeCrossings counts, for every shape of m, the triangle pairs of sc's mesh that cross with the shape at full weight but not at rest, and records a point where two do. Only triangles the shape moves are tested, against every other; triangles sharing a vertex, welded by position across the parts' seams, are not compared.
+func shapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
+	parts := sc.Built.Drawables[0].Parts
+	type tri struct {
+		part int
+		v    [3]uint32
+		ids  [3]int32
+	}
+	weld := map[math3d.Vec3]int32{}
+	var tris []tri
+	for pi := range parts {
+		mesh := &parts[pi].Mesh
+		for t := 0; t+2 < len(mesh.Indices); t += 3 {
+			tr := tri{part: pi}
+			for c := range 3 {
+				vi := mesh.Indices[t+c]
+				tr.v[c] = vi
+				id, ok := weld[mesh.Positions[vi]]
+				if !ok {
+					id = int32(len(weld))
+					weld[mesh.Positions[vi]] = id
+				}
+				tr.ids[c] = id
+			}
+			tris = append(tris, tr)
+		}
+	}
+	corners := func(tr tri, si int, w float32) [3]cadcore.Vec3 {
+		var vs [3]cadcore.Vec3
+		for c, vi := range tr.v {
+			p := parts[tr.part].Mesh.Positions[vi]
+			if w != 0 {
+				p = p.Add(m.Targets[tr.part][si].Positions[vi].Scale(w))
+			}
+			vs[c] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+		}
+		return vs
+	}
+	box := func(vs [3]cadcore.Vec3) cadcore.BBox {
+		bb := cadcore.EmptyBBox()
+		for _, v := range vs {
+			bb.Expand(v)
+		}
+		return bb
+	}
+	for si := range m.Shapes {
+		info := &m.Shapes[si]
+		all := make([]cadcore.BVHTri, len(tris))
+		var movedTris []cadcore.BVHTri
+		moved := make([]bool, len(tris))
+		for ti, tr := range tris {
+			vs := corners(tr, si, 1)
+			all[ti] = cadcore.BVHTri{V: vs, Bounds: box(vs), Index: ti}
+			for _, vi := range tr.v {
+				if m.Targets[tr.part][si].Positions[vi] != (math3d.Vec3{}) {
+					moved[ti] = true
+				}
+			}
+			if moved[ti] {
+				movedTris = append(movedTris, all[ti])
+			}
+		}
+		if len(movedTris) == 0 {
+			continue
+		}
+		bvhAll, bvhMoved := cadcore.NewTriBVH(all), cadcore.NewTriBVH(movedTris)
+		for _, op := range bvhMoved.OverlapPairs(bvhAll, 0) {
+			a, b := movedTris[op[0]], all[op[1]]
+			// A pair of two moved triangles is found from both sides; it is counted once.
+			if a.Index == b.Index || (moved[b.Index] && b.Index < a.Index) || shareVertex(tris[a.Index].ids, tris[b.Index].ids) {
+				continue
+			}
+			pt, ok := cadcore.TrisIntersect(a.V, b.V)
+			if !ok {
+				continue
+			}
+			if _, rest := cadcore.TrisIntersect(corners(tris[a.Index], si, 0), corners(tris[b.Index], si, 0)); rest {
+				continue
+			}
+			if info.SelfIntersections == 0 {
+				info.Crossing = &[3]float64{pt.X, pt.Y, pt.Z}
+			}
+			info.SelfIntersections++
+		}
+	}
+}
+
+// shareVertex reports whether triangles a and b, by welded vertex ids, share a vertex.
+func shareVertex(a, b [3]int32) bool {
+	for _, x := range a {
+		if x == b[0] || x == b[1] || x == b[2] {
+			return true
+		}
+	}
+	return false
+}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshlightmapCommand = &clikit.Command{
 
 type mlmpResult struct {
 	clikit.Result
-	author.MeshLightmapReport
+	authormeshlightmap.MeshLightmapReport
 }
 
 func mlmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLightmapOptions()
+	defaults := authormeshlightmap.DefaultMeshLightmapOptions()
 	var (
 		uvChannel  int
 		angleLimit float64
@@ -61,14 +61,14 @@ func mlmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-pad-pixels must be >= 0 and < resolution/2, got %d (resolution %d)", padPixels, resolution)
 		}
 
-		opts := author.MeshLightmapOptions{
+		opts := authormeshlightmap.MeshLightmapOptions{
 			UVChannel:  uvChannel,
 			AngleLimit: angleLimit,
 			Resolution: resolution,
 			PadPixels:  padPixels,
 		}
 
-		rep, err := author.BuildMeshLightmapGLB(args[0], outPath, opts)
+		rep, err := authormeshlightmap.BuildMeshLightmapGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func TestMeshRobotCLIAllStylesAndJSON(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshRobotStyles() {
+	for _, style := range authormeshchair.MeshRobotStyles() {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
@@ -36,7 +37,7 @@ func TestMeshRobotCLIAllStylesAndJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			wantH := author.DefaultMeshRobotHeight(style)
+			wantH := authormeshchair.DefaultMeshRobotHeight(style)
 			if !doc.OK || doc.Command != "meshrobot" || doc.Style != style ||
 				doc.Output != outPath || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 || !doc.Glow {
 				t.Fatalf("unexpected json report: %+v", doc)

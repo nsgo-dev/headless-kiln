@@ -18,7 +18,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -52,7 +54,7 @@ type inspectResult struct {
 	Islands   []scene.Island      `json:"islands"`
 	Lightmaps *scene.LightmapInfo `json:"lightmaps,omitempty"`
 	// Variants are a .glb or .gltf model's KHR_materials_variants, which kiln render -variant draws.
-	Variants []author.MaterialVariantInfo `json:"variants,omitempty"`
+	Variants []authorbuild.MaterialVariantInfo `json:"variants,omitempty"`
 	// Skins has one record per skin of the scene, glTF and envelope alike; present with -skins.
 	Skins []scene.SkinInfo `json:"skins,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
@@ -419,7 +421,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	pen.define(fs)
 	var lm lightmapGate
 	fs.IntVar(&lm.res, "lightmap-res", 0, "hold a model's meshes, or a scene's lightmap-static objects, to a lightmap of `N` texels per side (8-4096) in TEXCOORD_1: gutters, charts sharing texels, charts outside [0,1] and charts under a texel (0 disables)")
-	fs.IntVar(&lm.minGutter, "min-gutter-px", author.DefaultLightmapMinGutterPx, "with -lightmap-res, the fewest `texels` no chart samples bilinearly between two charts")
+	fs.IntVar(&lm.minGutter, "min-gutter-px", authorcore.DefaultLightmapMinGutterPx, "with -lightmap-res, the fewest `texels` no chart samples bilinearly between two charts")
 	var colliderTol float64
 	fs.Float64Var(&colliderTol, "collider-tolerance", 0, "how far, in `metres`, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side)")
 	var sf spatialFlags
@@ -481,7 +483,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
-			res, err := author.Check(context.Background(), path, author.CheckOptions{
+			res, err := authorglb.Check(context.Background(), path, authorglb.CheckOptions{
 				Camera:            c.camera,
 				Width:             c.size.W,
 				Height:            c.size.H,
@@ -500,7 +502,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				MinGutterPx:       lm.minGutter,
 			})
 			if err != nil {
-				if ue, ok := errors.AsType[*author.UsageError](err); ok {
+				if ue, ok := errors.AsType[*authorcore.UsageError](err); ok {
 					return usagef("%s", ue.Msg)
 				}
 				return err
@@ -579,8 +581,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 type lightmapGate struct{ res, minGutter int }
 
 func (g lightmapGate) validate(fs *flag.FlagSet) error {
-	if g.res != 0 && (g.res < 8 || g.res > author.MaxLightmapCheckResolution) {
-		return usagef("-lightmap-res must be between 8 and %d, got %d", author.MaxLightmapCheckResolution, g.res)
+	if g.res != 0 && (g.res < 8 || g.res > authorcore.MaxLightmapCheckResolution) {
+		return usagef("-lightmap-res must be between 8 and %d, got %d", authorcore.MaxLightmapCheckResolution, g.res)
 	}
 	if g.minGutter < 0 {
 		return usagef("-min-gutter-px must be >= 0, got %d", g.minGutter)
@@ -597,9 +599,9 @@ func (g lightmapGate) findings(path string, sc *scene.Scene, isScene bool) []dia
 		return nil
 	}
 	if !isScene {
-		return author.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, nil, nil)
+		return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, nil, nil)
 	}
-	return author.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, author.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
+	return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, authorglb.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
 }
 
 // finishReport ends inspect and check: with -json it writes doc, whose embedded result is r, as finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout, since the findings are the command's output. r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.

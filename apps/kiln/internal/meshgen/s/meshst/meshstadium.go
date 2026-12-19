@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshstadiumCommand = &clikit.Command{
 
 type mstdResult struct {
 	clikit.Result
-	author.MeshStadiumReport
+	authormeshtelevision.MeshStadiumReport
 }
 
 func mstdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshStadiumOptions()
+	defaults := authormeshtelevision.DefaultMeshStadiumOptions()
 	var (
 		outPath       string
 		preset        string
@@ -97,7 +98,7 @@ func mstdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [16, 96], got %d", segments)
 		}
 
-		opts := author.MeshStadiumOptions{
+		opts := authormeshtelevision.MeshStadiumOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -114,7 +115,7 @@ func mstdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:    lightColor,
 		}
 
-		rep, err := author.WriteMeshStadiumGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshStadiumGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

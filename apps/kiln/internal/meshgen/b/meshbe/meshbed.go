@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbedCommand = &clikit.Command{
 
 type mbedResult struct {
 	clikit.Result
-	author.MeshBedReport
+	authorseamrepair.MeshBedReport
 }
 
 func mbedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBedOptions()
+	defaults := authorseamrepair.DefaultMeshBedOptions()
 	var (
 		outPath      string
 		style        string
@@ -75,7 +75,7 @@ func mbedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-pillows must be in [0, 2], got %d", pillows)
 		}
 
-		opts := author.MeshBedOptions{
+		opts := authorseamrepair.MeshBedOptions{
 			Style:        style,
 			Length:       length,
 			Width:        width,
@@ -87,7 +87,7 @@ func mbedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.WriteMeshBedGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBedGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

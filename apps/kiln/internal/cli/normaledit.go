@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type normaleditResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.NormalEditReport
+	authornormal.NormalEditReport
 }
 
 func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,13 +44,13 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 		out                      string
 		asJSON                   bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.NormalEditRadial), "`mode`: radial (away from a center) or directional (toward -target or -center)")
+	fs.StringVar(&modeStr, "mode", string(authornormal.NormalEditRadial), "`mode`: radial (away from a center) or directional (toward -target or -center)")
 	fs.StringVar(&target, "target", "", "`node` whose origin is the radial center or directional target; its own meshes are left alone")
 	fs.StringVar(&centerStr, "center", "", "world-space `x,y,z` point used as -target's origin would be")
 	fs.StringVar(&offsetStr, "offset", "", "`x,y,z` in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0)")
 	fs.StringVar(&sizeStr, "size", "", "radial ellipsoid half extents `x,y,z` in object space (default half the object's bounding box)")
 	fs.BoolVar(&parallel, "parallel", false, "directional: make every normal the direction from -offset to the target")
-	fs.StringVar(&mixStr, "mix", string(author.NormalEditCopy), "how new normals combine with the existing ones: `mode` copy, add, subtract or multiply")
+	fs.StringVar(&mixStr, "mix", string(authornormal.NormalEditCopy), "how new normals combine with the existing ones: `mode` copy, add, subtract or multiply")
 	fs.Float64Var(&mixFactor, "mix-factor", 1, "blend `factor` in [0, 1] from the existing normals (0) to the mixed ones (1)")
 	fs.Float64Var(&mixLimit, "mix-limit", 180, "largest angle in `degrees` (0-180) a normal may turn; 180 does not limit")
 	fs.StringVar(&vgroup, "vgroup", "", "`channel` scaling -mix-factor per vertex: joint:<name> (skin weight) or color:r|g|b|a (COLOR_0 channel)")
@@ -64,15 +64,15 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("normaledit takes one model or scene file, got %d arguments", len(args))
 		}
-		mode, err := author.ParseNormalEditMode(modeStr)
+		mode, err := authornormal.ParseNormalEditMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		mix, err := author.ParseNormalEditMix(mixStr)
+		mix, err := authornormal.ParseNormalEditMix(mixStr)
 		if err != nil {
 			return usagef("-mix: %v", err)
 		}
-		opts := author.NormalEditOptions{Mode: mode, Mix: mix, MixFactor: mixFactor, MixLimitDeg: mixLimit, Parallel: parallel, InvertWeights: invertVGroup, LockPolygons: noPolynors}
+		opts := authornormal.NormalEditOptions{Mode: mode, Mix: mix, MixFactor: mixFactor, MixLimitDeg: mixLimit, Parallel: parallel, InvertWeights: invertVGroup, LockPolygons: noPolynors}
 		if !(mixFactor >= 0 && mixFactor <= 1) {
 			return usagef("-mix-factor must be in [0, 1], got %v", mixFactor)
 		}
@@ -96,7 +96,7 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		switch mode {
-		case author.NormalEditRadial:
+		case authornormal.NormalEditRadial:
 			if parallel {
 				return usagef("-parallel needs -mode directional")
 			}
@@ -113,7 +113,7 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				opts.Size = &s
 			}
-		case author.NormalEditDirectional:
+		case authornormal.NormalEditDirectional:
 			if target == "" && centerStr == "" {
 				return usagef("-mode directional needs -target <node> or -center x,y,z")
 			}
@@ -170,7 +170,7 @@ func defineNormalEdit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		rep, err := author.NormalEditBuilt(sc.Built, opts)
+		rep, err := authornormal.NormalEditBuilt(sc.Built, opts)
 		if err != nil {
 			return fail(err)
 		}

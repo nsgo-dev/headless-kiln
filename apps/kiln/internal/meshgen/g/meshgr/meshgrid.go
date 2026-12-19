@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgridCommand = &clikit.Command{
 
 type mgrdResult struct {
 	clikit.Result
-	author.MeshGridReport
+	authorcrowd.MeshGridReport
 }
 
 func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGridOptions()
+	defaults := authorcrowd.DefaultMeshGridOptions()
 	var (
 		outPath       string
 		width         float64
@@ -91,7 +91,7 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-skirt must be finite and >= 0, got %v", skirtDepth)
 		}
 
-		opts := author.MeshGridOptions{
+		opts := authorcrowd.MeshGridOptions{
 			Width:         width,
 			Depth:         depth,
 			SegsX:         segsX,
@@ -106,7 +106,7 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaterialName:  materialName,
 		}
 
-		rep, err := author.WriteMeshGridGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshGridGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

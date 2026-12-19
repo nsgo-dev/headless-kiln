@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshshrineCommand = &clikit.Command{
 
 type mshrnResult struct {
 	clikit.Result
-	author.MeshShrineReport
+	authormeshshrinkwrap.MeshShrineReport
 }
 
 func mshrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshShrineOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshShrineOptions()
 	var (
 		outPath      string
 		preset       string
@@ -90,7 +90,7 @@ func mshrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 64], got %d", segments)
 		}
 
-		opts := author.MeshShrineOptions{
+		opts := authormeshshrinkwrap.MeshShrineOptions{
 			Preset:       preset,
 			Width:        width,
 			Depth:        depth,
@@ -105,7 +105,7 @@ func mshrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.WriteMeshShrineGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshShrineGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

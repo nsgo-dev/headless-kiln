@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/sound"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -149,7 +149,7 @@ func TestLipCLITextAutoMorphTimelineAndReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read timeline json: %v", err)
 	}
-	var tl author.LipSyncTimeline
+	var tl authormorph.LipSyncTimeline
 	if err := json.Unmarshal(tlRaw, &tl); err != nil {
 		t.Fatalf("unmarshal timeline json: %v", err)
 	}
@@ -285,17 +285,17 @@ func TestLipCLIAudioExportCuesRoundTripAndSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cues, err := author.ParseVisemeCuesJSON(raw)
+	cues, err := authormorph.ParseVisemeCuesJSON(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var order []author.Viseme
+	var order []authormorph.Viseme
 	for _, c := range cues {
 		if len(order) == 0 || order[len(order)-1] != c.Viseme {
 			order = append(order, c.Viseme)
 		}
 	}
-	if want := []author.Viseme{author.VisemeSIL, author.VisemeAA, author.VisemeSIL}; !slices.Equal(order, want) {
+	if want := []authormorph.Viseme{authormorph.VisemeSIL, authormorph.VisemeAA, authormorph.VisemeSIL}; !slices.Equal(order, want) {
 		t.Fatalf("cue order %v, want %v", order, want)
 	}
 

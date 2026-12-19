@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -273,7 +273,7 @@ func TestGLBOptAndMeshKeepVariants(t *testing.T) {
 			if seen == 0 {
 				t.Fatal("no Armor primitive")
 			}
-			vs, err := author.ListGLBVariants(data)
+			vs, err := authorbuild.ListGLBVariants(data)
 			if err != nil || len(vs) != 2 || vs[0].Primitives == 0 {
 				t.Fatalf("variants = %+v (%v)", vs, err)
 			}

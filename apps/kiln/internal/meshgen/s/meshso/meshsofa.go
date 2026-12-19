@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsofaCommand = &clikit.Command{
 
 type msfaResult struct {
 	clikit.Result
-	author.MeshSofaReport
+	authormeshsplit.MeshSofaReport
 }
 
 func msfaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSofaOptions()
+	defaults := authormeshsplit.DefaultMeshSofaOptions()
 	var (
 		outPath     string
 		style       string
@@ -83,7 +84,7 @@ func msfaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-pillows must be in [0, 4], got %d", pillows)
 		}
 
-		opts := author.MeshSofaOptions{
+		opts := authormeshsplit.MeshSofaOptions{
 			Style:       style,
 			Length:      length,
 			Depth:       depth,
@@ -96,7 +97,7 @@ func msfaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshSofaGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSofaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

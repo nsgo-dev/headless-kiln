@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshportalCommand = &clikit.Command{
 
 type mprtResult struct {
 	clikit.Result
-	author.MeshPortalReport
+	authormeshpotion.MeshPortalReport
 }
 
 func mprtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPortalOptions()
+	defaults := authormeshpotion.DefaultMeshPortalOptions()
 	var (
 		outPath     string
 		style       string
@@ -72,7 +72,7 @@ func mprtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-chevrons must be in [4, 12], got %d", chevrons)
 		}
 
-		opts := author.MeshPortalOptions{
+		opts := authormeshpotion.MeshPortalOptions{
 			Style:       style,
 			Radius:      radius,
 			Active:      active,
@@ -84,7 +84,7 @@ func mprtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshPortalGLB(outPath, opts)
+		rep, err := authormeshpotion.WriteMeshPortalGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

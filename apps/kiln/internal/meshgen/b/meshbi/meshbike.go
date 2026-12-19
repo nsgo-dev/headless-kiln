@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshbikeCommand = &clikit.Command{
 
 type mbikResult struct {
 	clikit.Result
-	author.MeshBikeReport
+	authorseamrepair.MeshBikeReport
 }
 
 func mbikDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBikeOptions()
+	defaults := authorseamrepair.DefaultMeshBikeOptions()
 	var (
 		outPath    string
 		style      string
@@ -65,7 +66,7 @@ func mbikDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be 0 or in [0.4, 10.0], got %v", length)
 		}
 
-		opts := author.MeshBikeOptions{
+		opts := authorseamrepair.MeshBikeOptions{
 			Style:      style,
 			Length:     length,
 			Lit:        lit,
@@ -75,7 +76,7 @@ func mbikDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  glowColor,
 		}
 
-		rep, err := author.WriteMeshBikeGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBikeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

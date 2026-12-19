@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshcageCommand = &clikit.Command{
 
 type mcagResult struct {
 	clikit.Result
-	author.MeshCageReport
+	authormeshcatapult.MeshCageReport
 }
 
 func mcagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCageOptions()
+	defaults := authormeshcatapult.DefaultMeshCageOptions()
 	var (
 		outPath          string
 		highPath         string
@@ -67,7 +68,7 @@ func mcagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-smooth-passes must be in [0, 16], got %d", smoothPasses)
 		}
 
-		opts := author.MeshCageOptions{
+		opts := authormeshcatapult.MeshCageOptions{
 			Push:             push,
 			Relative:         relative,
 			HighPath:         strings.TrimSpace(highPath),
@@ -77,7 +78,7 @@ func mcagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.BuildMeshCageGLB(args[0], outPath, opts)
+		rep, err := authormeshcatapult.BuildMeshCageGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsnowmobileCommand = &clikit.Command{
 
 type msnmResult struct {
 	clikit.Result
-	author.MeshSnowmobileReport
+	authormeshsplit.MeshSnowmobileReport
 }
 
 func msnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSnowmobileOptions()
+	defaults := authormeshsplit.DefaultMeshSnowmobileOptions()
 	var (
 		outPath     string
 		preset      string
@@ -99,7 +100,7 @@ func msnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshSnowmobileOptions{
+		opts := authormeshsplit.MeshSnowmobileOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -117,7 +118,7 @@ func msnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshSnowmobileGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSnowmobileGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

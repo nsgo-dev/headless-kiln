@@ -10,7 +10,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +31,7 @@ type seamResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.SeamRepairReport
+	authormeshchair.SeamRepairReport
 }
 
 func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -56,12 +57,12 @@ func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&keepUVSeams, "keep-uv-seams", false, "with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match")
 	fs.BoolVar(&clean, "clean", false, "remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices")
 	fs.BoolVar(&fillHoles, "fill-holes", false, "detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan")
-	fs.IntVar(&maxHoleEdges, "max-hole-edges", author.DefaultSeamMaxHoleEdges, "maximum boundary edge count `N` for a hole loop to be filled by -fill-holes")
+	fs.IntVar(&maxHoleEdges, "max-hole-edges", authormeshchair.DefaultSeamMaxHoleEdges, "maximum boundary edge count `N` for a hole loop to be filled by -fill-holes")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "propagate consistent winding per connected shell and flip closed shells to point strictly outward")
 	fs.BoolVar(&weightedNormals, "weighted-normals", false, "compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultSeamHardAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which -weighted-normals splits sharp edges")
-	fs.StringVar(&weightModeStr, "weight-mode", string(author.SeamWeightArea), "face weighting `mode` for -weighted-normals: area, angle or combined")
-	fs.Float64Var(&weightPower, "weight-power", author.DefaultSeamWeightPower, "exponent `f` (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authormeshchair.DefaultSeamHardAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which -weighted-normals splits sharp edges")
+	fs.StringVar(&weightModeStr, "weight-mode", string(authormeshchair.SeamWeightArea), "face weighting `mode` for -weighted-normals: area, angle or combined")
+	fs.Float64Var(&weightPower, "weight-power", authormeshchair.DefaultSeamWeightPower, "exponent `f` (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -83,7 +84,7 @@ func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(hardAngleDeg) || math.IsInf(hardAngleDeg, 0) || hardAngleDeg < 0 || hardAngleDeg > 180 {
 			return usagef("-hard-angle must be in [0, 180], got %v", hardAngleDeg)
 		}
-		weightMode, err := author.ParseSeamWeightMode(weightModeStr)
+		weightMode, err := authormeshchair.ParseSeamWeightMode(weightModeStr)
 		if err != nil {
 			return usagef("-weight-mode: %v", err)
 		}
@@ -94,7 +95,7 @@ func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
 		doWeld := weldFlagSet || all
 		effectiveWeldEps := weldEps
 		if doWeld && !weldFlagSet {
-			effectiveWeldEps = author.DefaultSeamWeldEpsilon
+			effectiveWeldEps = authormeshchair.DefaultSeamWeldEpsilon
 		}
 		doClean := clean || all
 		doFillHoles := fillHoles || all
@@ -133,7 +134,7 @@ func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.RepairBuiltSeams(sc.Built, author.SeamRepairOptions{
+		rep, err := authorseamrepair.RepairBuiltSeams(sc.Built, authormeshchair.SeamRepairOptions{
 			Weld:            doWeld,
 			WeldEpsilon:     effectiveWeldEps,
 			KeepUVSeams:     keepUVSeams,

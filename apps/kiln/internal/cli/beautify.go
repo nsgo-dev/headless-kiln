@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,11 +30,11 @@ type beautifyResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.BeautifyReport
+	authormeshdecimate.BeautifyReport
 }
 
 func defineBeautify(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := author.DefaultBeautifyOptions()
+	opts := authormeshdecimate.DefaultBeautifyOptions()
 	var (
 		shortest bool
 		out      string
@@ -54,7 +54,7 @@ func defineBeautify(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-angle must be in [0, 180], got %v", opts.AngleDeg)
 		}
 		if shortest {
-			opts.Method = author.BeautifyShortest
+			opts.Method = authormeshdecimate.BeautifyShortest
 		}
 
 		inPath := args[0]
@@ -85,7 +85,7 @@ func defineBeautify(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.BeautifyBuilt(sc.Built, opts)
+		rep, err := authormeshdecimate.BeautifyBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

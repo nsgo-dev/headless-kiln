@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsewerCommand = &clikit.Command{
 
 type mswrResult struct {
 	clikit.Result
-	author.MeshSewerReport
+	authormeshshrinkwrap.MeshSewerReport
 }
 
 func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSewerOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshSewerOptions()
 	var (
 		outPath      string
 		preset       string
@@ -96,7 +96,7 @@ func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSewerOptions{
+		opts := authormeshshrinkwrap.MeshSewerOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -114,7 +114,7 @@ func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:   lightColor,
 		}
 
-		rep, err := author.WriteMeshSewerGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshSewerGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

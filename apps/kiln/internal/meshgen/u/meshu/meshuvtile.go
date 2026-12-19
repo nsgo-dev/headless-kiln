@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshuvtileCommand = &clikit.Command{
 
 type muvtlResult struct {
 	clikit.Result
-	author.MeshUVTileReport
+	authormeshweld.MeshUVTileReport
 }
 
 func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshUVTileOptions()
+	defaults := authormeshweld.DefaultMeshUVTileOptions()
 	var (
 		uvChannel          int
 		targetTexelDensity float64
@@ -73,7 +73,7 @@ func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-udim must be 0 or in [1001, 1100], got %d", udim)
 		}
 
-		opts := author.MeshUVTileOptions{
+		opts := authormeshweld.MeshUVTileOptions{
 			UVChannel:          uvChannel,
 			TargetTexelDensity: targetTexelDensity,
 			TextureSize:        textureSize,
@@ -83,7 +83,7 @@ func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Match:              match,
 		}
 
-		rep, err := author.TileMeshUVGLB(args[0], outPath, opts)
+		rep, err := authormeshweld.TileMeshUVGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

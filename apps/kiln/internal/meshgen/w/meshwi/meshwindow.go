@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshwindowCommand = &clikit.Command{
 
 type mwndResult struct {
 	clikit.Result
-	author.MeshWindowReport
+	authorsolidify.MeshWindowReport
 }
 
 func mwndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWindowOptions()
+	defaults := authorsolidify.DefaultMeshWindowOptions()
 	var (
 		outPath      string
 		style        string
@@ -81,7 +81,7 @@ func mwndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-panes-y must be in [1, 8], got %d", panesY)
 		}
 
-		opts := author.MeshWindowOptions{
+		opts := authorsolidify.MeshWindowOptions{
 			Style:        style,
 			Width:        width,
 			Height:       height,
@@ -93,7 +93,7 @@ func mwndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlassColor:   glassColor,
 		}
 
-		rep, err := author.WriteMeshWindowGLB(outPath, opts)
+		rep, err := authorsolidify.WriteMeshWindowGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

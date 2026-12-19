@@ -7,7 +7,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -21,7 +22,7 @@ var GlbbudgetCommand = &clikit.Command{
 
 type glbbResult struct {
 	clikit.Result
-	*author.GLBBudgetReport
+	*authorglb.GLBBudgetReport
 }
 
 func glbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -38,7 +39,7 @@ func glbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		strict       bool
 		asJSON       bool
 	)
-	fs.StringVar(&profileStr, "profile", string(author.GLBBudgetProfileWeb), "target platform budget `profile`: "+scene.PlatformProfileNames())
+	fs.StringVar(&profileStr, "profile", string(authorglb.GLBBudgetProfileWeb), "target platform budget `profile`: "+scene.PlatformProfileNames())
 	fs.IntVar(&maxTris, "max-tris", 0, "override maximum triangle `count` (0 uses profile)")
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "override maximum draw call `count` (0 uses profile)")
 	fs.IntVar(&maxMaterials, "max-materials", 0, "override maximum material `count` (0 uses profile)")
@@ -54,7 +55,7 @@ func glbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return clikit.Usagef("glbbudget takes one .glb file, got %d arguments", len(args))
 		}
-		profile, err := author.ParseGLBBudgetProfile(profileStr)
+		profile, err := authorglb.ParseGLBBudgetProfile(profileStr)
 		if err != nil {
 			return clikit.Usagef("-profile: %v", err)
 		}
@@ -83,7 +84,7 @@ func glbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-vram-mb must be >= 0, got %v", maxVRAMMB)
 		}
 
-		rep, err := author.AuditGLBBudget(args[0], author.GLBBudgetOptions{
+		rep, err := authorglb.AuditGLBBudget(args[0], authorglb.GLBBudgetOptions{
 			Profile:       profile,
 			MaxTriangles:  maxTris,
 			MaxDrawCalls:  maxDrawCalls,
@@ -117,7 +118,7 @@ func glbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func glbbPrintReport(a *clikit.IO, rep author.GLBBudgetReport) {
+func glbbPrintReport(a *clikit.IO, rep authorglb.GLBBudgetReport) {
 	const mib = 1024.0 * 1024.0
 	verdict := "PASS"
 	if !rep.Pass {

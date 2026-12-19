@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -21,7 +22,7 @@ var SkateparkCommand = &clikit.Command{
 
 type sktpResult struct {
 	clikit.Result
-	author.SkateparkReport
+	authorcore.SkateparkReport
 }
 
 func sktpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -35,12 +36,12 @@ func sktpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(author.DefaultSkateparkKind),
-		fmt.Sprintf("skatepark prop `kind`: %s", strings.Join(author.SkateparkKinds(), ", ")))
+	fs.StringVar(&kind, "kind", string(authorcore.DefaultSkateparkKind),
+		fmt.Sprintf("skatepark prop `kind`: %s", strings.Join(authorcore.SkateparkKinds(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses kind default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses kind default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses kind default)")
-	fs.Int64Var(&seed, "seed", author.DefaultSkateparkSeed,
+	fs.Int64Var(&seed, "seed", authorcore.DefaultSkateparkSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -81,15 +82,15 @@ func sktpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := author.SkateparkOptions{
-			Kind:   author.SkateparkKind(kind),
+		opts := authorcore.SkateparkOptions{
+			Kind:   authorcore.SkateparkKind(kind),
 			Width:  width,
 			Depth:  depth,
 			Height: height,
 			Seed:   seed,
 		}
 
-		report, err := author.WriteSkateparkGLB(out, opts)
+		report, err := authorcore.WriteSkateparkGLB(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "unsupported kind") || strings.Contains(err.Error(), "must be positive") {
 				return clikit.Usagef("%v", err)

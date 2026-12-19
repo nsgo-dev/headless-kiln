@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MesharenaCommand = &clikit.Command{
 
 type marnResult struct {
 	clikit.Result
-	author.MeshArenaReport
+	authorcrowd.MeshArenaReport
 }
 
 func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshArenaOptions()
+	defaults := authorcrowd.DefaultMeshArenaOptions()
 	var (
 		outPath     string
 		style       string
@@ -75,8 +75,8 @@ func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshArenaOptions{
-			Style:       author.MeshArenaStyle(strings.TrimSpace(style)),
+		opts := authorcrowd.MeshArenaOptions{
+			Style:       authorcrowd.MeshArenaStyle(strings.TrimSpace(style)),
 			Radius:      radius,
 			Tiers:       tiers,
 			Gates:       gates,
@@ -87,7 +87,7 @@ func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshArenaGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshArenaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

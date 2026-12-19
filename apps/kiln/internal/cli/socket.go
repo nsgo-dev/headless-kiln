@@ -9,7 +9,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
@@ -22,16 +23,16 @@ var socketCommand = &command{
 
 type socketResult struct {
 	result
-	Input      string                         `json:"input"`
-	Output     string                         `json:"output,omitempty"`
-	Manifest   string                         `json:"manifest,omitempty"`
-	Bytes      int                            `json:"bytes,omitempty"`
-	Preset     string                         `json:"preset,omitempty"`
-	Added      []string                       `json:"added,omitempty"`
-	Updated    []string                       `json:"updated,omitempty"`
-	Removed    []string                       `json:"removed,omitempty"`
-	Sockets    []author.SocketEntry           `json:"sockets"`
-	Validation *author.SocketValidationReport `json:"validation,omitempty"`
+	Input      string                                    `json:"input"`
+	Output     string                                    `json:"output,omitempty"`
+	Manifest   string                                    `json:"manifest,omitempty"`
+	Bytes      int                                       `json:"bytes,omitempty"`
+	Preset     string                                    `json:"preset,omitempty"`
+	Added      []string                                  `json:"added,omitempty"`
+	Updated    []string                                  `json:"updated,omitempty"`
+	Removed    []string                                  `json:"removed,omitempty"`
+	Sockets    []authormeshislands.SocketEntry           `json:"sockets"`
+	Validation *authormeshislands.SocketValidationReport `json:"validation,omitempty"`
 }
 
 func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,7 +49,7 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&list, "list", false, "list all empty/socket nodes with their parent bone/node, local TRS and world position/forward/up vectors")
 	fs.Var(&adds, "add", "insert or update a named socket empty node as `name[:parent][:x,y,z[:rx,ry,rz]]` (positions in metres, rotations in XYZ degrees); repeatable")
 	fs.Var(&removes, "remove", "remove the named socket empty node `name`; repeatable")
-	fs.StringVar(&autoPreset, "auto", "", "auto-place standard game-engine hardpoints for `preset`: "+strings.Join(author.AutoSocketPresets, ", "))
+	fs.StringVar(&autoPreset, "auto", "", "auto-place standard game-engine hardpoints for `preset`: "+strings.Join(authormeshislands.AutoSocketPresets, ", "))
 	fs.BoolVar(&validate, "validate", false, "validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes")
 	fs.StringVar(&manifest, "manifest", "", "export an engine-ready JSON socket manifest to `file`")
 	fs.StringVar(&out, "o", "", "output `.glb` `file` (default out/<name>-sockets.glb when modifying sockets)")
@@ -63,18 +64,18 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("socket takes a .glb file, got %q", inPath)
 		}
 
-		var preset author.AutoSocketPreset
+		var preset authormeshislands.AutoSocketPreset
 		if strings.TrimSpace(autoPreset) != "" {
 			var err error
-			preset, err = author.ParseAutoSocketPreset(autoPreset)
+			preset, err = authormeshislands.ParseAutoSocketPreset(autoPreset)
 			if err != nil {
 				return usagef("-auto: %v", err)
 			}
 		}
 
-		addSpecs := make([]author.SocketSpec, 0, len(adds))
+		addSpecs := make([]authormeshislands.SocketSpec, 0, len(adds))
 		for _, raw := range adds {
-			spec, err := author.ParseSocketSpec(raw)
+			spec, err := authormeshislands.ParseSocketSpec(raw)
 			if err != nil {
 				return usagef("-add: %v", err)
 			}
@@ -111,8 +112,8 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if preset != "" {
-			var rep author.SocketEditReport
-			glb, rep, err = author.AutoPlaceSockets(glb, preset)
+			var rep authormeshislands.SocketEditReport
+			glb, rep, err = authorcrowd.AutoPlaceSockets(glb, preset)
 			if err != nil {
 				return err
 			}
@@ -121,8 +122,8 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if len(addSpecs) > 0 {
-			var rep author.SocketEditReport
-			glb, rep, err = author.UpsertSockets(glb, addSpecs)
+			var rep authormeshislands.SocketEditReport
+			glb, rep, err = authorcrowd.UpsertSockets(glb, addSpecs)
 			if err != nil {
 				return err
 			}
@@ -131,20 +132,20 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if len(removes) > 0 {
-			var rep author.SocketEditReport
-			glb, rep, err = author.RemoveSockets(glb, removes)
+			var rep authormeshislands.SocketEditReport
+			glb, rep, err = authorcrowd.RemoveSockets(glb, removes)
 			if err != nil {
 				return err
 			}
 			doc.Removed = append(doc.Removed, rep.Removed...)
 		}
 
-		sockets, err := author.ListSockets(glb)
+		sockets, err := authorcrowd.ListSockets(glb)
 		if err != nil {
 			return err
 		}
 		if sockets == nil {
-			sockets = []author.SocketEntry{}
+			sockets = []authormeshislands.SocketEntry{}
 		}
 		doc.Sockets = sockets
 
@@ -164,7 +165,7 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 			if out != "" {
 				srcName = out
 			}
-			m, err := author.BuildSocketManifest(glb, srcName, string(preset))
+			m, err := authorcrowd.BuildSocketManifest(glb, srcName, string(preset))
 			if err != nil {
 				return err
 			}
@@ -183,7 +184,7 @@ func defineSocket(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if validate {
-			vrep, err := author.ValidateSockets(glb)
+			vrep, err := authorcrowd.ValidateSockets(glb)
 			if err != nil {
 				return err
 			}

@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -46,10 +47,10 @@ type uvResult struct {
 	DistortionAfter  *scene.UVDistortion            `json:"distortionAfter,omitempty"`
 	Rectified        bool                           `json:"rectified,omitempty"`
 	AlignedIslands   bool                           `json:"alignedIslands,omitempty"`
-	AlignReport      *author.UVAlignReport          `json:"alignReport,omitempty"`
+	AlignReport      *authoruv.UVAlignReport        `json:"alignReport,omitempty"`
 	FixedOverlaps    bool                           `json:"fixedOverlaps,omitempty"`
-	OverlapFix       *author.UVOverlapFixReport     `json:"overlapFix,omitempty"`
-	MarginAudit      *author.UVMarginAuditReport    `json:"marginAudit,omitempty"`
+	OverlapFix       *authoruv.UVOverlapFixReport   `json:"overlapFix,omitempty"`
+	MarginAudit      *authoruv.UVMarginAuditReport  `json:"marginAudit,omitempty"`
 	Packed           bool                           `json:"packed,omitempty"`
 	Transformed      bool                           `json:"transformed,omitempty"`
 	GeneratedUV2     bool                           `json:"generatedUV2,omitempty"`
@@ -144,8 +145,8 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&alignIslands, "align-islands", false, "rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes")
 	fs.BoolVar(&fixOverlaps, "fix-overlaps", false, "detect cross-island UV triangle overlaps and repack colliding islands into non-overlapping [0,1]^2 space with -margin padding")
 	fs.BoolVar(&marginAudit, "margin-audit", false, "audit minimum pixel gutter between distinct UV islands and from the [0,1]^2 border against -min-gutter-px at -tex-size")
-	fs.IntVar(&texSize, "tex-size", author.DefaultUVToolTexSize, "texture size in `pixels` (64-8192) for -margin-audit")
-	fs.Float64Var(&minGutterPx, "min-gutter-px", author.DefaultUVMinGutterPx, "minimum required mipmap bleed margin in `pixels` for -margin-audit")
+	fs.IntVar(&texSize, "tex-size", authoruv.DefaultUVToolTexSize, "texture size in `pixels` (64-8192) for -margin-audit")
+	fs.Float64Var(&minGutterPx, "min-gutter-px", authoruv.DefaultUVMinGutterPx, "minimum required mipmap bleed margin in `pixels` for -margin-audit")
 	fs.Float64Var(&angleLimit, "angle-limit", scene.DefaultSmartAngleLimit, "face angle limit in `degrees` (0-90) for -project smart and -project lscm")
 	fs.StringVar(&axis, "axis", scene.DefaultProjectAxis, "symmetry `axis` (x, y or z) for -project cylinder and -project sphere")
 	fs.BoolVar(&packFlag, "pack", false, "repack UV islands into [0,1]^2 with uniform world-scale texel density")
@@ -491,7 +492,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if projectMode == "follow-quads" {
 				projOpts.EdgeLength = scene.UVEdgeLengthMode(edgeLengthMode)
-				projOpts.PairQuads = author.UVQuadPairs
+				projOpts.PairQuads = authormeshdecimate.UVQuadPairs
 			}
 			projRep, err := scene.ProjectBuiltUVs(sc.Built, objectID, projOpts)
 			if err != nil {
@@ -549,7 +550,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.MinimizeStretch = &msRep
 		}
 		if alignIslands {
-			alignRep, err := author.AlignBuiltUVIslands(sc.Built, objectID, author.UVAlignOptions{
+			alignRep, err := authoruv.AlignBuiltUVIslands(sc.Built, objectID, authoruv.UVAlignOptions{
 				Channel: channel,
 			})
 			if err != nil {
@@ -563,7 +564,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			if texSizeSet && !uvSizeSet {
 				fixSize = texSize
 			}
-			fixRep, err := author.FixBuiltUVOverlaps(sc.Built, objectID, author.UVOverlapFixOptions{
+			fixRep, err := authoruv.FixBuiltUVOverlaps(sc.Built, objectID, authoruv.UVOverlapFixOptions{
 				Size:     fixSize,
 				Margin:   margin,
 				NoRotate: noRotate || alignIslands,
@@ -649,7 +650,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			if !texSizeSet && uvSizeSet {
 				auditTexSize = uvSize
 			}
-			mRep, err := author.AuditBuiltUVMargins(sc.Built, objectID, author.UVMarginAuditOptions{
+			mRep, err := authoruv.AuditBuiltUVMargins(sc.Built, objectID, authoruv.UVMarginAuditOptions{
 				TexSize:     auditTexSize,
 				MinGutterPx: minGutterPx,
 				Channel:     channel,

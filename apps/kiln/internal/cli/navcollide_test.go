@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -332,7 +332,7 @@ func TestNavcollideCLILevel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: navcollide", author.NavCollideGroup, "model: level.collision.glb", "shape: trimesh", "kind: static"} {
+	for _, want := range []string{"id: navcollide", authormeshdecimate.NavCollideGroup, "model: level.collision.glb", "shape: trimesh", "kind: static"} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("scene lacks %q:\n%s", want, raw)
 		}

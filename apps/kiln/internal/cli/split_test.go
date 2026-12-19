@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -95,7 +95,7 @@ func TestSplitCLI(t *testing.T) {
 		Command  string `json:"command"`
 		OutDir   string `json:"outDir"`
 		Manifest string `json:"manifest"`
-		author.MeshSplitReport
+		authormeshsplit.MeshSplitReport
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 		t.Fatalf("unmarshal stdout JSON: %v\nraw: %s", err, stdout.String())
@@ -103,7 +103,7 @@ func TestSplitCLI(t *testing.T) {
 	if !res.OK || res.Command != "split" {
 		t.Fatalf("unexpected envelope: ok=%v command=%q", res.OK, res.Command)
 	}
-	if res.Mode != author.MeshSplitLoose || res.PartsCount != 3 {
+	if res.Mode != authormeshsplit.MeshSplitLoose || res.PartsCount != 3 {
 		t.Fatalf("mode=%q partsCount=%d, want loose, 3", res.Mode, res.PartsCount)
 	}
 	if _, err := os.Stat(filepath.Join(outLoose, "manifest.json")); err != nil {

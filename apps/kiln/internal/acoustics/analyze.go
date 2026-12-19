@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -28,7 +28,7 @@ var sabineK = 24 * math.Ln10 / SpeedOfSound
 // Options configures Analyze.
 type Options struct {
 	Portal scene.PortalOptions
-	Mesh   author.AcousticMeshOptions
+	Mesh   authormeshdecimate.AcousticMeshOptions
 	Map    []MapRule
 }
 
@@ -36,7 +36,7 @@ type Options struct {
 func DefaultOptions() Options {
 	return Options{
 		Portal: scene.DefaultPortalOptions(),
-		Mesh:   author.AcousticMeshOptions{DropSmallerThan: DefaultDropSmallerThan, MaxError: DefaultMaxError},
+		Mesh:   authormeshdecimate.AcousticMeshOptions{DropSmallerThan: DefaultDropSmallerThan, MaxError: DefaultMaxError},
 	}
 }
 
@@ -91,7 +91,7 @@ type Portal struct {
 }
 
 // Skip is an object left out of the acoustic geometry and why.
-type Skip = author.NavCollideSkip
+type Skip = authormeshdecimate.NavCollideSkip
 
 // Level is a level's acoustic data.
 type Level struct {
@@ -110,7 +110,7 @@ type Level struct {
 	// CellSize is the portal graph's voxel edge.
 	CellSize float64 `json:"cellSize"`
 	// Mesh's material indices index Presets.
-	Mesh *author.AcousticMesh `json:"-"`
+	Mesh *authormeshdecimate.AcousticMesh `json:"-"`
 }
 
 // Analyze reads the static geometry of sc, leaving out the objects skips names (see author.NavCollideSkips), and returns its acoustic data.
@@ -157,7 +157,7 @@ func Analyze(sc *scene.Scene, skips map[string]string, opts Options) (*Level, er
 		return nil, errors.New("acoustics: the level has no static visible triangles")
 	}
 
-	mesh, err := author.BuildAcousticMesh(author.AcousticMeshInput{Tris: tris, TriObject: triObject, TriMaterial: triPreset}, opts.Mesh)
+	mesh, err := authormeshdecimate.BuildAcousticMesh(authormeshdecimate.AcousticMeshInput{Tris: tris, TriObject: triObject, TriMaterial: triPreset}, opts.Mesh)
 	if err != nil {
 		return nil, err
 	}

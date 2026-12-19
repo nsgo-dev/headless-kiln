@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
@@ -131,7 +131,7 @@ func TestCollisionRagdollExport(t *testing.T) {
 
 	for _, engine := range []string{"unreal", "unity", "godot"} {
 		back := ragdollExportBack[engine]
-		var side author.RagdollSidecar
+		var side authormeshislands.RagdollSidecar
 		if err := json.Unmarshal(outs[0][stem+".ragdoll."+engine+".json"], &side); err != nil {
 			t.Fatalf("%s sidecar: %v", engine, err)
 		}
@@ -212,7 +212,7 @@ func TestCollisionRagdollExport(t *testing.T) {
 				t.Errorf("%s %s twist axis %v, want %v", engine, j.Child, twist, j.Axis)
 			}
 			swing := testQuatRotate(cr.Rot, back.axis(sj.SwingAxis))
-			if d := swing.Sub(author.RagdollSwingAxis(rv3(j.Axis).Norm())).Len(); d > 1e-5 {
+			if d := swing.Sub(authormeshislands.RagdollSwingAxis(rv3(j.Axis).Norm())).Len(); d > 1e-5 {
 				t.Errorf("%s %s swing axis %v, want the shared convention", engine, j.Child, swing)
 			}
 			tmin, tmax, s1, s2 := j.TwistMinDeg, j.TwistMaxDeg, j.Swing1Deg, j.Swing2Deg

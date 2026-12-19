@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsubmarineCommand = &clikit.Command{
 
 type msubResult struct {
 	clikit.Result
-	author.MeshSubmarineReport
+	authormeshtelevision.MeshSubmarineReport
 }
 
 func msubDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSubmarineOptions()
+	defaults := authormeshtelevision.DefaultMeshSubmarineOptions()
 	var (
 		outPath    string
 		style      string
@@ -63,7 +64,7 @@ func msubDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be finite and >= 0, got %v", length)
 		}
 
-		opts := author.MeshSubmarineOptions{
+		opts := authormeshtelevision.MeshSubmarineOptions{
 			Style:      style,
 			Length:     length,
 			Lit:        lit,
@@ -72,7 +73,7 @@ func msubDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlassColor: glassColor,
 		}
 
-		rep, err := author.WriteMeshSubmarineGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshSubmarineGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

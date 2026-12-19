@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshlanternCommand = &clikit.Command{
 
 type mlntResult struct {
 	clikit.Result
-	author.MeshLanternReport
+	authormeshlightmap.MeshLanternReport
 }
 
 func mlntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLanternOptions()
+	defaults := authormeshlightmap.DefaultMeshLanternOptions()
 	var (
 		outPath    string
 		style      string
@@ -57,8 +57,8 @@ func mlntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 
-		opts := author.MeshLanternOptions{
-			Style:      author.MeshLanternStyle(strings.ToLower(strings.TrimSpace(style))),
+		opts := authormeshlightmap.MeshLanternOptions{
+			Style:      authormeshlightmap.MeshLanternStyle(strings.ToLower(strings.TrimSpace(style))),
 			Height:     height,
 			Lit:        lit,
 			Handle:     handle,
@@ -67,7 +67,7 @@ func mlntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshLanternGLB(outPath, opts)
+		rep, err := authormeshlightmap.WriteMeshLanternGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

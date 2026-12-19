@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshsignCommand = &clikit.Command{
 
 type msgnResult struct {
 	clikit.Result
-	author.MeshSignReport
+	authormeshsplit.MeshSignReport
 }
 
 func msgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSignOptions()
+	defaults := authormeshsplit.DefaultMeshSignOptions()
 	var (
 		outPath    string
 		style      string
@@ -66,7 +67,7 @@ func msgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-boards must be in [1, 6], got %d", boards)
 		}
 
-		opts := author.MeshSignOptions{
+		opts := authormeshsplit.MeshSignOptions{
 			Style:      style,
 			Height:     height,
 			Boards:     boards,
@@ -75,7 +76,7 @@ func msgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshSignGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSignGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

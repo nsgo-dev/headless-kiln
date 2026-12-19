@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type bisectResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.BisectReport
+	authorseamrepair.BisectReport
 }
 
 func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,12 +47,12 @@ func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.StringVar(&planeStr, "plane", string(author.BisectPlaneY), "shorthand cutting plane normal `axis`: x, y, or z")
+	fs.StringVar(&planeStr, "plane", string(authorseamrepair.BisectPlaneY), "shorthand cutting plane normal `axis`: x, y, or z")
 	fs.Float64Var(&offset, "offset", 0, "plane `offset` along the plane normal in metres (used when -point is unset and -ratio < 0)")
 	fs.Float64Var(&ratio, "ratio", -1, "normalized cut position in `[0..1]` along the mesh's projected bounds (< 0 disables and uses -offset)")
 	fs.StringVar(&pointStr, "point", "", "arbitrary 3D `x,y,z` point on the cutting plane in metres")
 	fs.StringVar(&normalStr, "normal", "", "arbitrary 3D `nx,ny,nz` cutting plane normal vector (normalized automatically)")
-	fs.StringVar(&keepStr, "keep", string(author.BisectKeepInner), "kept `side` of the plane: inner (d <= 0), outer (d >= 0), or both")
+	fs.StringVar(&keepStr, "keep", string(authorseamrepair.BisectKeepInner), "kept `side` of the plane: inner (d <= 0), outer (d >= 0), or both")
 	fs.Float64Var(&gap, "gap", 0, "separation `distance` in metres along the plane normal between halves when -keep both")
 	fs.BoolVar(&fill, "fill", true, "cap newly created cross-section boundary loops on the cutting plane")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after slicing and capping")
@@ -64,11 +64,11 @@ func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("bisect takes one model or scene file, got %d arguments", len(args))
 		}
-		plane, err := author.ParseBisectPlane(planeStr)
+		plane, err := authorseamrepair.ParseBisectPlane(planeStr)
 		if err != nil {
 			return usagef("-plane: %v", err)
 		}
-		keep, err := author.ParseBisectKeep(keepStr)
+		keep, err := authorseamrepair.ParseBisectKeep(keepStr)
 		if err != nil {
 			return usagef("-keep: %v", err)
 		}
@@ -81,11 +81,11 @@ func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(gap) || math.IsInf(gap, 0) || gap < 0 {
 			return usagef("-gap must be >= 0, got %v", gap)
 		}
-		point, pointSet, err := author.ParseBisectVec3(pointStr)
+		point, pointSet, err := authorseamrepair.ParseBisectVec3(pointStr)
 		if err != nil {
 			return usagef("-point: %v", err)
 		}
-		normal, normalSet, err := author.ParseBisectVec3(normalStr)
+		normal, normalSet, err := authorseamrepair.ParseBisectVec3(normalStr)
 		if err != nil {
 			return usagef("-normal: %v", err)
 		}
@@ -124,7 +124,7 @@ func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.BisectBuilt(sc.Built, author.BisectOptions{
+		rep, err := authorseamrepair.BisectBuilt(sc.Built, authorseamrepair.BisectOptions{
 			Plane:          plane,
 			Offset:         offset,
 			Ratio:          ratio,

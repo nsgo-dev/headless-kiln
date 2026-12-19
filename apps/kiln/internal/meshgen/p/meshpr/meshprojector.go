@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshprojectorCommand = &clikit.Command{
 
 type mprjResult struct {
 	clikit.Result
-	author.MeshProjectorReport
+	authormeshrocket.MeshProjectorReport
 }
 
 func mprjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshProjectorOptions()
+	defaults := authormeshrocket.DefaultMeshProjectorOptions()
 	var (
 		outPath    string
 		preset     string
@@ -92,7 +92,7 @@ func mprjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshProjectorOptions{
+		opts := authormeshrocket.MeshProjectorOptions{
 			Preset:     preset,
 			Scale:      scale,
 			ReelRadius: reelRadius,
@@ -108,7 +108,7 @@ func mprjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor: lightColor,
 		}
 
-		rep, err := author.WriteMeshProjectorGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshProjectorGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

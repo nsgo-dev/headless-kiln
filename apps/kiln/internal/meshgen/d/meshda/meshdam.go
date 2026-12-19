@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshdamCommand = &clikit.Command{
 
 type mdamResult struct {
 	clikit.Result
-	author.MeshDamReport
+	authormeshdam.MeshDamReport
 }
 
 func mdamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDamOptions()
+	defaults := authormeshdam.DefaultMeshDamOptions()
 	var (
 		outPath       string
 		preset        string
@@ -95,7 +96,7 @@ func mdamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshDamOptions{
+		opts := authormeshdam.MeshDamOptions{
 			Preset:        preset,
 			Width:         width,
 			Height:        height,
@@ -111,7 +112,7 @@ func mdamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FoamColor:     foamColor,
 		}
 
-		rep, err := author.WriteDamGLB(outPath, opts)
+		rep, err := authormeshdam.WriteDamGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -23,7 +23,7 @@ var MatauditCommand = &clikit.Command{
 
 type maudResult struct {
 	clikit.Result
-	author.MatAuditReport
+	authorbuild.MatAuditReport
 }
 
 func maudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -74,7 +74,7 @@ func maudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		rep, err := author.AuditMaterialsGLB(args[0], outPath, author.MatAuditOptions{
+		rep, err := authorbuild.AuditMaterialsGLB(args[0], outPath, authorbuild.MatAuditOptions{
 			MaxMaterials:   maxMaterials,
 			Dedupe:         dedupe,
 			PruneUnused:    pruneUnused,
@@ -102,7 +102,7 @@ func maudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func maudPrintReport(w io.Writer, rep author.MatAuditReport) {
+func maudPrintReport(w io.Writer, rep authorbuild.MatAuditReport) {
 	if len(rep.Materials) > 0 {
 		tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
 		fmt.Fprintln(tw, "INDEX\tNAME\tUSES\tALPHA\t2-SIDED\tMETALLIC\tROUGHNESS\tISSUES")

@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var explodeCommand = &command{
@@ -18,7 +17,7 @@ var explodeCommand = &command{
 
 type mexpResult struct {
 	result
-	author.ExplodeReport
+	authorbuild.ExplodeReport
 }
 
 func mexpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -32,10 +31,10 @@ func mexpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.Float64Var(&factor, "factor", author.DefaultExplodeFactor, "explosion distance `multiplier` (>= 0)")
-	fs.StringVar(&axis, "axis", string(author.ExplodeAxisRadial), "explosion direction `mode`: radial, x, y or z")
-	fs.StringVar(&by, "by", string(author.ExplodeByIslands), "part partitioning `mode`: islands or primitives")
-	fs.Float64Var(&weldTol, "weld-tol", author.DefaultExplodeWeldTol, "spatial weld tolerance in `metres` for island adjacency (> 0)")
+	fs.Float64Var(&factor, "factor", authorbuild.DefaultExplodeFactor, "explosion distance `multiplier` (>= 0)")
+	fs.StringVar(&axis, "axis", string(authorbuild.ExplodeAxisRadial), "explosion direction `mode`: radial, x, y or z")
+	fs.StringVar(&by, "by", string(authorbuild.ExplodeByIslands), "part partitioning `mode`: islands or primitives")
+	fs.Float64Var(&weldTol, "weld-tol", authorbuild.DefaultExplodeWeldTol, "spatial weld tolerance in `metres` for island adjacency (> 0)")
 	fs.BoolVar(&uniform, "uniform", false, "displace every part by a uniform distance (factor * globalDiag * 0.5)")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -54,23 +53,23 @@ func mexpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(weldTol) || math.IsInf(weldTol, 0) || weldTol <= 0 {
 			return usagef("-weld-tol must be > 0, got %v", weldTol)
 		}
-		parsedAxis, err := author.ParseExplodeAxis(axis)
+		parsedAxis, err := authorbuild.ParseExplodeAxis(axis)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
-		parsedBy, err := author.ParseExplodeBy(by)
+		parsedBy, err := authorbuild.ParseExplodeBy(by)
 		if err != nil {
 			return usagef("-by: %v", err)
 		}
 
-		opts := author.DefaultExplodeOptions()
+		opts := authorbuild.DefaultExplodeOptions()
 		opts.Factor = factor
 		opts.Axis = parsedAxis
 		opts.By = parsedBy
 		opts.WeldTol = weldTol
 		opts.Uniform = uniform
 
-		rep, err := author.ExplodeMeshGLB(args[0], outPath, opts)
+		rep, err := authorbuild.ExplodeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

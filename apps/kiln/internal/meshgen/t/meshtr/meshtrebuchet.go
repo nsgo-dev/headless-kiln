@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtrebuchetCommand = &clikit.Command{
 
 type mtrebResult struct {
 	clikit.Result
-	author.MeshTrebuchetReport
+	authormeshuvcopy.MeshTrebuchetReport
 }
 
 func mtrebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTrebuchetOptions()
+	defaults := authormeshuvcopy.DefaultMeshTrebuchetOptions()
 	var (
 		outPath     string
 		preset      string
@@ -90,7 +90,7 @@ func mtrebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshTrebuchetOptions{
+		opts := authormeshuvcopy.MeshTrebuchetOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -105,7 +105,7 @@ func mtrebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RopeColor:   ropeColor,
 		}
 
-		rep, err := author.WriteMeshTrebuchetGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTrebuchetGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

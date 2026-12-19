@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshufoCommand = &clikit.Command{
 
 type mufoResult struct {
 	clikit.Result
-	author.MeshUFOReport
+	authormeshuvcopy.MeshUFOReport
 }
 
 func mufoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshUFOOptions()
+	defaults := authormeshuvcopy.DefaultMeshUFOOptions()
 	var (
 		outPath     string
 		preset      string
@@ -95,7 +96,7 @@ func mufoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshUFOOptions{
+		opts := authormeshuvcopy.MeshUFOOptions{
 			Preset:      preset,
 			Radius:      radius,
 			Height:      height,
@@ -111,7 +112,7 @@ func mufoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshUFOGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshUFOGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

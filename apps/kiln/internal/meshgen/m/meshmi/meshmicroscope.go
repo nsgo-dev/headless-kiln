@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshmicroscopeCommand = &clikit.Command{
 
 type mmcrResult struct {
 	clikit.Result
-	author.MeshMicroscopeReport
+	authormeshobservatory.MeshMicroscopeReport
 }
 
 func mmcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMicroscopeOptions()
+	defaults := authormeshobservatory.DefaultMeshMicroscopeOptions()
 	var (
 		outPath    string
 		preset     string
@@ -89,8 +90,8 @@ func mmcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshMicroscopeOptions{
-			Preset:     author.MeshMicroscopePreset(preset),
+		opts := authormeshobservatory.MeshMicroscopeOptions{
+			Preset:     authormeshobservatory.MeshMicroscopePreset(preset),
 			Scale:      scale,
 			Height:     height,
 			Objectives: objectives,
@@ -105,7 +106,7 @@ func mmcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor: lightColor,
 		}
 
-		rep, err := author.WriteMeshMicroscopeGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMicroscopeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

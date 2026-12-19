@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshwindmillCommand = &clikit.Command{
 
 type mwmlResult struct {
 	clikit.Result
-	author.MeshWindmillReport
+	authorsolidify.MeshWindmillReport
 }
 
 func mwmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWindmillOptions()
+	defaults := authorsolidify.DefaultMeshWindmillOptions()
 	var (
 		outPath     string
 		style       string
@@ -73,8 +74,8 @@ func mwmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
 
-		opts := author.MeshWindmillOptions{
-			Style:       author.MeshWindmillStyle(strings.TrimSpace(style)),
+		opts := authorsolidify.MeshWindmillOptions{
+			Style:       authorsolidify.MeshWindmillStyle(strings.TrimSpace(style)),
 			Height:      height,
 			BladeLength: bladeLength,
 			Blades:      blades,
@@ -85,7 +86,7 @@ func mwmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshWindmillGLB(outPath, opts)
+		rep, err := authorsolidify.WriteMeshWindmillGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

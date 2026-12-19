@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshmechCommand = &clikit.Command{
 
 type mmchResult struct {
 	clikit.Result
-	author.MeshMechReport
+	authormeshobservatory.MeshMechReport
 }
 
 func mmchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMechOptions()
+	defaults := authormeshobservatory.DefaultMeshMechOptions()
 	var (
 		outPath     string
 		preset      string
@@ -95,7 +96,7 @@ func mmchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshMechOptions{
+		opts := authormeshobservatory.MeshMechOptions{
 			Preset:      preset,
 			Height:      height,
 			TorsoWidth:  torsoWidth,
@@ -111,7 +112,7 @@ func mmchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshMechGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMechGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

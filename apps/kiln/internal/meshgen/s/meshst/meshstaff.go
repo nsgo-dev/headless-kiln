@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshstaffCommand = &clikit.Command{
 
 type mstfResult struct {
 	clikit.Result
-	author.MeshStaffReport
+	authormeshtelevision.MeshStaffReport
 }
 
 func mstfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshStaffOptions()
+	defaults := authormeshtelevision.DefaultMeshStaffOptions()
 	var (
 		outPath    string
 		style      string
@@ -57,8 +57,8 @@ func mstfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be finite and >= 0, got %v", length)
 		}
 
-		opts := author.MeshStaffOptions{
-			Style:      author.MeshStaffStyle(strings.TrimSpace(style)),
+		opts := authormeshtelevision.MeshStaffOptions{
+			Style:      authormeshtelevision.MeshStaffStyle(strings.TrimSpace(style)),
 			Length:     length,
 			Glow:       glow,
 			ShaftColor: strings.TrimSpace(shaftColor),
@@ -67,7 +67,7 @@ func mstfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshStaffGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshStaffGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

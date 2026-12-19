@@ -14,8 +14,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/vehicle3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 )
 
 // The generator's wheel radii at scale 1: wheelR in buildVehicleRover and buildVehicleCart.
@@ -66,7 +66,7 @@ func loadDrawables(t *testing.T, path string) map[string]*scenemodel.Drawable {
 }
 
 // checkWheelPivot checks that a wheel node sits at its hub and its mesh is centred on the node: the tread reaches the radius about the local axle and spans the width symmetrically.
-func checkWheelPivot(t *testing.T, d *scenemodel.Drawable, w author.VehicleRigWheel) {
+func checkWheelPivot(t *testing.T, d *scenemodel.Drawable, w authormeshislands.VehicleRigWheel) {
 	t.Helper()
 	pos := d.Node.Local.Pos
 	for k, v := range []float32{pos.X, pos.Y, pos.Z} {
@@ -324,7 +324,7 @@ func TestVehiclerigExplicitWheelsUnity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sockets, err := author.ListSockets(data)
+	sockets, err := authorcrowd.ListSockets(data)
 	if err != nil {
 		t.Fatal(err)
 	}

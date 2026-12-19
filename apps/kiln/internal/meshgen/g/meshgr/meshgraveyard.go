@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshgraveyardCommand = &clikit.Command{
 
 type mgrvyResult struct {
 	clikit.Result
-	author.MeshGraveyardReport
+	authormeshhydrant.MeshGraveyardReport
 }
 
 func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGraveyardOptions()
+	defaults := authormeshhydrant.DefaultMeshGraveyardOptions()
 	var (
 		outPath     string
 		preset      string
@@ -91,7 +91,7 @@ func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 32], got %d", segments)
 		}
 
-		opts := author.MeshGraveyardOptions{
+		opts := authormeshhydrant.MeshGraveyardOptions{
 			Preset:      preset,
 			Width:       width,
 			Depth:       depth,
@@ -108,7 +108,7 @@ func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:   glowColor,
 		}
 
-		rep, err := author.WriteMeshGraveyardGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshGraveyardGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

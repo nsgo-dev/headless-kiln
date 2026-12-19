@@ -11,7 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -29,7 +29,7 @@ type hullCommandResult struct {
 	Output       string `json:"output,omitempty"`
 	ManifestPath string `json:"manifestPath,omitempty"`
 	Bytes        int    `json:"bytes,omitempty"`
-	author.PhysicsHullReport
+	authormeshchest.PhysicsHullReport
 }
 
 func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -44,12 +44,12 @@ func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
 		outPath      string
 		jsonOut      bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.PhysicsHullModeConvex), "collider `mode`: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere)")
-	fs.IntVar(&resolution, "resolution", author.DefaultPhysicsHullResolution, fmt.Sprintf("voxel grid resolution `N` along the longest axis for boxes mode (%d-%d)", author.MinPhysicsHullResolution, author.MaxPhysicsHullResolution))
-	fs.IntVar(&maxBoxes, "max-boxes", author.DefaultPhysicsHullMaxBoxes, fmt.Sprintf("maximum number of axis-aligned boxes `N` for boxes mode (1-%d)", author.MaxPhysicsHullBoxes))
+	fs.StringVar(&modeStr, "mode", string(authormeshchest.PhysicsHullModeConvex), "collider `mode`: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere)")
+	fs.IntVar(&resolution, "resolution", authormeshchest.DefaultPhysicsHullResolution, fmt.Sprintf("voxel grid resolution `N` along the longest axis for boxes mode (%d-%d)", authormeshchest.MinPhysicsHullResolution, authormeshchest.MaxPhysicsHullResolution))
+	fs.IntVar(&maxBoxes, "max-boxes", authormeshchest.DefaultPhysicsHullMaxBoxes, fmt.Sprintf("maximum number of axis-aligned boxes `N` for boxes mode (1-%d)", authormeshchest.MaxPhysicsHullBoxes))
 	fs.Float64Var(&margin, "margin", 0, "physics skin margin in `metres` (>= 0) inflating colliders outward")
 	fs.BoolVar(&perPart, "per-part", false, "generate separate colliders per disconnected mesh part")
-	fs.StringVar(&name, "name", author.DefaultPhysicsHullName, "base `name` for exported glTF collider nodes (e.g. UCX_<name>_00, UBX_<name>_00, UCP_<name>_00, USP_<name>_00)")
+	fs.StringVar(&name, "name", authormeshchest.DefaultPhysicsHullName, "base `name` for exported glTF collider nodes (e.g. UCX_<name>_00, UBX_<name>_00, UCP_<name>_00, USP_<name>_00)")
 	fs.StringVar(&manifestPath, "manifest", "", "optional output engine-ready collider manifest JSON `file` (e.g. colliders.json)")
 	fs.StringVar(&outPath, "o", "", "output multi-node collider `.glb` `file` (default out/<name>-hull.glb)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -58,15 +58,15 @@ func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("hull takes one model file, got %d arguments", len(args))
 		}
-		mode, err := author.ParsePhysicsHullMode(modeStr)
+		mode, err := authormeshchest.ParsePhysicsHullMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		if resolution < author.MinPhysicsHullResolution || resolution > author.MaxPhysicsHullResolution {
-			return usagef("-resolution must be between %d and %d, got %d", author.MinPhysicsHullResolution, author.MaxPhysicsHullResolution, resolution)
+		if resolution < authormeshchest.MinPhysicsHullResolution || resolution > authormeshchest.MaxPhysicsHullResolution {
+			return usagef("-resolution must be between %d and %d, got %d", authormeshchest.MinPhysicsHullResolution, authormeshchest.MaxPhysicsHullResolution, resolution)
 		}
-		if maxBoxes < 1 || maxBoxes > author.MaxPhysicsHullBoxes {
-			return usagef("-max-boxes must be between 1 and %d, got %d", author.MaxPhysicsHullBoxes, maxBoxes)
+		if maxBoxes < 1 || maxBoxes > authormeshchest.MaxPhysicsHullBoxes {
+			return usagef("-max-boxes must be between 1 and %d, got %d", authormeshchest.MaxPhysicsHullBoxes, maxBoxes)
 		}
 		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 {
 			return usagef("-margin must be >= 0, got %v", margin)
@@ -101,7 +101,7 @@ func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		res, err := author.GeneratePhysicsHull(sc, author.PhysicsHullOptions{
+		res, err := authormeshchest.GeneratePhysicsHull(sc, authormeshchest.PhysicsHullOptions{
 			Mode:       mode,
 			Resolution: resolution,
 			MaxBoxes:   maxBoxes,
@@ -113,7 +113,7 @@ func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		glb, err := author.EncodePhysicsHullGLB(res)
+		glb, err := authormeshchest.EncodePhysicsHullGLB(res)
 		if err != nil {
 			return err
 		}

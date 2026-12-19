@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshtelevisionCommand = &clikit.Command{
 
 type mtlvResult struct {
 	clikit.Result
-	author.MeshTelevisionReport
+	authormeshtelevision.MeshTelevisionReport
 }
 
 func mtlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTelevisionOptions()
+	defaults := authormeshtelevision.DefaultMeshTelevisionOptions()
 	var (
 		outPath      string
 		preset       string
@@ -88,7 +88,7 @@ func mtlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshTelevisionOptions{
+		opts := authormeshtelevision.MeshTelevisionOptions{
 			Preset:       preset,
 			Width:        width,
 			Height:       height,
@@ -105,7 +105,7 @@ func mtlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:    glowColor,
 		}
 
-		rep, err := author.WriteMeshTelevisionGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshTelevisionGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

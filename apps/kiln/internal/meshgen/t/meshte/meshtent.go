@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshtentCommand = &clikit.Command{
 
 type mtntResult struct {
 	clikit.Result
-	author.MeshTentReport
+	authormeshuvcopy.MeshTentReport
 }
 
 func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTentOptions()
+	defaults := authormeshuvcopy.DefaultMeshTentOptions()
 	var (
 		style       string
 		width       float64
@@ -42,7 +42,7 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&style, "style", defaults.Style,
-		fmt.Sprintf("shelter `style`: %s", strings.Join(author.MeshTentStyles(), ", ")))
+		fmt.Sprintf("shelter `style`: %s", strings.Join(authormeshuvcopy.MeshTentStyles(), ", ")))
 	fs.Float64Var(&width, "width", defaults.Width, "footprint width along X in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "footprint depth along Z in `metres` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "peak height along +Y in `metres` (> 0)")
@@ -74,7 +74,7 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch styleNorm {
 		case "aframe", "pavilion", "yurt", "stall", "tarp":
 		default:
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(author.MeshTentStyles(), ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(authormeshuvcopy.MeshTentStyles(), ", "), style)
 		}
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
 			return clikit.Usagef("-width must be finite and > 0, got %v", width)
@@ -92,7 +92,7 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [2, 64], got %d", segments)
 		}
 
-		opts := author.MeshTentOptions{
+		opts := authormeshuvcopy.MeshTentOptions{
 			Style:       styleNorm,
 			Width:       width,
 			Depth:       depth,
@@ -107,7 +107,7 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			StripeColor: stripeColor,
 		}
 
-		rep, err := author.BuildMeshTentFile(outPath, opts)
+		rep, err := authormeshuvcopy.BuildMeshTentFile(outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "color") {
 				return clikit.Usagef("%v", err)

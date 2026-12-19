@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 )
 
 func TestMeshAltarCLIJSON(t *testing.T) {
@@ -32,7 +32,7 @@ func TestMeshAltarCLIJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "meshaltar" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected maltResult: %+v", doc)
 	}
-	if doc.Style != author.MeshAltarTemple || doc.Seed != 19 {
+	if doc.Style != authorcore.MeshAltarTemple || doc.Seed != 19 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if !doc.Steps || !doc.Candles || !doc.Glow || !doc.HasEmissive {
@@ -56,7 +56,7 @@ func TestMeshAltarCLIJSON(t *testing.T) {
 
 func TestMeshAltarCLIAllStyles(t *testing.T) {
 	dir := t.TempDir()
-	for _, style := range author.MeshAltarStyles() {
+	for _, style := range authorcore.MeshAltarStyles() {
 		out := filepath.Join(dir, string(style)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -103,7 +103,7 @@ func TestMeshAltarCLITogglesAndColors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Style != author.MeshAltarEnchant || doc.Width != 2.2 || doc.Depth != 1.1 || doc.Height != 1.3 {
+	if doc.Style != authorcore.MeshAltarEnchant || doc.Width != 2.2 || doc.Depth != 1.1 || doc.Height != 1.3 {
 		t.Fatalf("unexpected overrides: %+v", doc)
 	}
 	if doc.Steps || doc.Candles || doc.Glow || doc.HasEmissive {

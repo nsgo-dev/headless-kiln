@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshtrainCommand = &clikit.Command{
 
 type mtrnTrainResult struct {
 	clikit.Result
-	author.MeshTrainReport
+	authormeshbook.MeshTrainReport
 }
 
 func mtrnTrainDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTrainOptions()
+	defaults := authormeshbook.DefaultMeshTrainOptions()
 	var (
 		style      string
 		length     float64
@@ -51,7 +51,7 @@ func mtrnTrainDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshtrain needs -o <output.glb>")
 		}
 
-		opts := author.MeshTrainOptions{
+		opts := authormeshbook.MeshTrainOptions{
 			Style:      style,
 			Length:     length,
 			Lit:        lit,
@@ -60,7 +60,7 @@ func mtrnTrainDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WheelColor: wheelColor,
 		}
 
-		rep, err := author.WriteMeshTrainGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshTrainGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshtrain:") {
 				return clikit.Usagef("%v", err)

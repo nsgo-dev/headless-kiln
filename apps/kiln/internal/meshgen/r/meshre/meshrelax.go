@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshrelaxCommand = &clikit.Command{
 
 type mrlxResult struct {
 	clikit.Result
-	author.MeshRelaxReport
+	authormeshrocket.MeshRelaxReport
 }
 
 func mrlxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRelaxOptions()
+	defaults := authormeshrocket.DefaultMeshRelaxOptions()
 	var (
 		methodStr        string
 		iterations       int
@@ -52,7 +52,7 @@ func mrlxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshrelax needs -o <output.glb>")
 		}
-		method, err := author.ParseMeshRelaxMethod(methodStr)
+		method, err := authormeshrocket.ParseMeshRelaxMethod(methodStr)
 		if err != nil {
 			return clikit.Usagef("-method: %v", err)
 		}
@@ -62,12 +62,12 @@ func mrlxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(factor) || math.IsInf(factor, 0) || factor < 0.01 || factor > 1.0 {
 			return clikit.Usagef("-factor must be finite and in [0.01, 1.0], got %v", factor)
 		}
-		axes, err := author.ParseMeshRelaxAxes(axesStr)
+		axes, err := authormeshrocket.ParseMeshRelaxAxes(axesStr)
 		if err != nil {
 			return clikit.Usagef("-axes: %v", err)
 		}
 
-		opts := author.MeshRelaxOptions{
+		opts := authormeshrocket.MeshRelaxOptions{
 			Method:           method,
 			Iterations:       iterations,
 			Factor:           factor,
@@ -76,7 +76,7 @@ func mrlxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.RelaxMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshrocket.RelaxMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

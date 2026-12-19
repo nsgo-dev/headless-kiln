@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshweldCommand = &clikit.Command{
 
 type mwldmResult struct {
 	clikit.Result
-	author.MeshWeldReport
+	authormeshweld.MeshWeldReport
 }
 
 func mwldmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshWeldOptions()
+	defaults := authormeshweld.DefaultMeshWeldOptions()
 	var (
 		distance         float64
 		respectUVs       bool
@@ -44,7 +45,7 @@ func mwldmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&normalAngle, "normal-angle", defaults.NormalAngleDeg, "normal angle tolerance in degrees [0, 180] when -respect-normals is enabled")
 	fs.BoolVar(&dropDegenerates, "drop-degenerates", defaults.DropDegenerates, "drop triangles whose welded vertex indices collapse")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after welding")
-	fs.StringVar(&mode, "mode", author.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -distance, connected merges only the ends of edges shorter than -distance so touching shells stay apart")
+	fs.StringVar(&mode, "mode", authormeshweld.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -distance, connected merges only the ends of edges shorter than -distance so touching shells stay apart")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -65,11 +66,11 @@ func mwldmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(normalAngle) || math.IsInf(normalAngle, 0) || normalAngle < 0 || normalAngle > 180 {
 			return clikit.Usagef("-normal-angle must be finite and in [0, 180], got %v", normalAngle)
 		}
-		if mode != author.WeldModeAll && mode != author.WeldModeConnected {
+		if mode != authormeshweld.WeldModeAll && mode != authormeshweld.WeldModeConnected {
 			return clikit.Usagef("-mode must be all or connected, got %q", mode)
 		}
 
-		opts := author.MeshWeldOptions{
+		opts := authormeshweld.MeshWeldOptions{
 			Distance:         distance,
 			RespectUVs:       respectUVs,
 			RespectNormals:   respectNormals,
@@ -80,7 +81,7 @@ func mwldmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Mode:             mode,
 		}
 
-		rep, err := author.MeshWeldGLB(args[0], outPath, opts)
+		rep, err := authormeshweld.MeshWeldGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

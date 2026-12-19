@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestGridFillCLI(t *testing.T) {
@@ -28,7 +27,7 @@ func TestGridFillCLI(t *testing.T) {
 	if !doc.OK || doc.Command != "gridfill" || doc.DetectedLoops != 2 || doc.FilledLoops != 2 || doc.AddedQuads != 16 || doc.AddedTriangles != 32 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
-	rep, err := author.AuditManifoldGLB(out, "", author.DefaultManifoldOptions())
+	rep, err := authormeshcolorbake.AuditManifoldGLB(out, "", authormeshcolorbake.DefaultManifoldOptions())
 	if err != nil {
 		t.Fatalf("audit: %v", err)
 	}
@@ -92,7 +91,7 @@ func TestMeshBridgeCLIMerge(t *testing.T) {
 	if !strings.Contains(stdout.String(), "1 pairs merged, 24 vertices moved") {
 		t.Fatalf("unexpected stdout: %q", stdout.String())
 	}
-	rep, err := author.AuditManifoldGLB(out, "", author.DefaultManifoldOptions())
+	rep, err := authormeshcolorbake.AuditManifoldGLB(out, "", authormeshcolorbake.DefaultManifoldOptions())
 	if err != nil {
 		t.Fatalf("audit: %v", err)
 	}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcolumnsCommand = &clikit.Command{
 
 type mclmResult struct {
 	clikit.Result
-	author.MeshColumnsReport
+	authormeshdam.MeshColumnsReport
 }
 
 func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshColumnsOptions()
+	defaults := authormeshdam.DefaultMeshColumnsOptions()
 	var (
 		outPath      string
 		preset       string
@@ -95,7 +95,7 @@ func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshColumnsOptions{
+		opts := authormeshdam.MeshColumnsOptions{
 			Preset:       preset,
 			Count:        count,
 			Spacing:      spacing,
@@ -111,7 +111,7 @@ func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FloorColor:   floorColor,
 		}
 
-		rep, err := author.WriteMeshColumnsGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshColumnsGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

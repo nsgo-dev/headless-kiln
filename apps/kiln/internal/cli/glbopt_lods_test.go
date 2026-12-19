@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -217,7 +217,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := author.OptimizeBuiltGLB(sc.Built, author.DefaultGLBOptOptions()); err != nil {
+	if _, err := authorglb.OptimizeBuiltGLB(sc.Built, authorglb.DefaultGLBOptOptions()); err != nil {
 		t.Fatal(err)
 	}
 	var anims []scenemodel.GLBAnimation

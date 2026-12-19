@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -27,11 +27,11 @@ type text3dResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.Text3DReport
+	authorglb.Text3DReport
 }
 
 func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
-	o := author.DefaultText3DOptions()
+	o := authorglb.DefaultText3DOptions()
 	var (
 		text, fontArg, out string
 		asJSON             bool
@@ -45,8 +45,8 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&o.BevelDepth, "bevel-depth", o.BevelDepth, "`metres` the bevel rounds the edges out and the caps forward")
 	fs.IntVar(&o.BevelResolution, "bevel-resolution", o.BevelResolution, "extra bevel profile `segments`, 0-32; 0 is a straight chamfer")
 	fs.Float64Var(&o.Offset, "offset", o.Offset, "`metres` every outline grows, or shrinks when negative")
-	fs.StringVar(&o.Fill, "fill", o.Fill, "which caps to close: "+strings.Join(author.Text3DFills, ", "))
-	fs.StringVar(&o.Align, "align", o.Align, "horizontal alignment of each line on X = 0: "+strings.Join(author.Text3DAligns, ", ")+"; justify stretches the word gaps of every line but the last to the widest")
+	fs.StringVar(&o.Fill, "fill", o.Fill, "which caps to close: "+strings.Join(authorglb.Text3DFills, ", "))
+	fs.StringVar(&o.Align, "align", o.Align, "horizontal alignment of each line on X = 0: "+strings.Join(authorglb.Text3DAligns, ", ")+"; justify stretches the word gaps of every line but the last to the widest")
 	fs.StringVar(&o.VAlign, "valign", o.VAlign, "vertical alignment on Y = 0: baseline (of the first line), top, center or bottom")
 	fs.Float64Var(&o.LineSpacing, "line-spacing", o.LineSpacing, "line height `factor`")
 	fs.Float64Var(&o.CharSpacing, "char-spacing", o.CharSpacing, "advance `factor` of every character")
@@ -70,7 +70,7 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
-		o.Text = author.UnescapeText3D(text)
+		o.Text = authorglb.UnescapeText3D(text)
 		o.FontName = fontArg
 		if slices.Contains(cadcore.TextFontNames(), fontArg) {
 			o.Font, _ = cadcore.TextFont(fontArg)
@@ -82,7 +82,7 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 			o.Font = data
 		}
 
-		built, rep, err := author.BuildText3D(o)
+		built, rep, err := authorglb.BuildText3D(o)
 		if err != nil {
 			return usagef("%v", err)
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshsliceCommand = &clikit.Command{
 
 type mslcResult struct {
 	clikit.Result
-	author.MeshSliceReport
+	authorcore.MeshSliceReport
 }
 
 func mslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSliceOptions()
+	defaults := authorcore.DefaultMeshSliceOptions()
 	var (
 		axisStr          string
 		normalStr        string
@@ -55,18 +55,18 @@ func mslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshslice needs -o <output.glb>")
 		}
 
-		axis, err := author.ParseMeshSliceAxis(axisStr)
+		axis, err := authorcore.ParseMeshSliceAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
-		keep, err := author.ParseMeshSliceKeep(keepStr)
+		keep, err := authorcore.ParseMeshSliceKeep(keepStr)
 		if err != nil {
 			return clikit.Usagef("-keep: %v", err)
 		}
 
 		var normal [3]float64
 		if strings.TrimSpace(normalStr) != "" {
-			parsed, err := author.ParseMeshSliceNormal(normalStr)
+			parsed, err := authorcore.ParseMeshSliceNormal(normalStr)
 			if err != nil {
 				return clikit.Usagef("-normal: %v", err)
 			}
@@ -83,7 +83,7 @@ func mslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-gap must be finite and >= 0, got %v", gap)
 		}
 
-		opts := author.MeshSliceOptions{
+		opts := authorcore.MeshSliceOptions{
 			Axis:             axis,
 			Normal:           normal,
 			Offset:           offset,
@@ -93,7 +93,7 @@ func mslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.SliceMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.SliceMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

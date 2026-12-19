@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshtunnelCommand = &clikit.Command{
 
 type mtnlResult struct {
 	clikit.Result
-	author.MeshTunnelReport
+	authormeshuvcopy.MeshTunnelReport
 }
 
 func mtnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTunnelOptions()
+	defaults := authormeshuvcopy.DefaultMeshTunnelOptions()
 	var (
 		outPath   string
 		style     string
@@ -78,7 +79,7 @@ func mtnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-ribs must be in [2, 12], got %d", ribs)
 		}
 
-		opts := author.MeshTunnelOptions{
+		opts := authormeshuvcopy.MeshTunnelOptions{
 			Style:     style,
 			Length:    length,
 			Width:     width,
@@ -90,7 +91,7 @@ func mtnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor: glowColor,
 		}
 
-		rep, err := author.WriteMeshTunnelGLB(outPath, opts)
+		rep, err := authormeshuvcopy.WriteMeshTunnelGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

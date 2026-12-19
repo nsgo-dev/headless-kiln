@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -23,7 +24,7 @@ type mstkSnapResult struct {
 	clikit.Result
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	author.StackReport
+	authormeshtelevision.StackReport
 }
 
 func mstkDefineSnap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -39,8 +40,8 @@ func mstkDefineSnap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&layoutStr, "layout", string(author.StackLayoutStackY), "arrangement `layout`: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring)")
-	fs.StringVar(&alignStr, "align", string(author.StackAlignCenter), "cross-axis `alignment`: center, min, or max")
+	fs.StringVar(&layoutStr, "layout", string(authormeshtelevision.StackLayoutStackY), "arrangement `layout`: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring)")
+	fs.StringVar(&alignStr, "align", string(authormeshtelevision.StackAlignCenter), "cross-axis `alignment`: center, min, or max")
 	fs.Float64Var(&gap, "gap", 0, "spacing in `metres` between consecutive bounding boxes (>= 0)")
 	fs.IntVar(&cols, "cols", 0, "grid `columns` for -layout grid (0 = auto ceil(sqrt(N)))")
 	fs.Float64Var(&radius, "radius", 0, "ring `radius` in metres for -layout circle (0 = auto from item width and count)")
@@ -60,11 +61,11 @@ func mstkDefineSnap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
-		layout, err := author.ParseStackLayout(layoutStr)
+		layout, err := authormeshtelevision.ParseStackLayout(layoutStr)
 		if err != nil {
 			return clikit.Usagef("-layout: %v", err)
 		}
-		align, err := author.ParseStackAlign(alignStr)
+		align, err := authormeshtelevision.ParseStackAlign(alignStr)
 		if err != nil {
 			return clikit.Usagef("-align: %v", err)
 		}
@@ -78,7 +79,7 @@ func mstkDefineSnap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-radius must be finite and >= 0, got %v", radius)
 		}
 
-		opts := author.StackOptions{
+		opts := authormeshtelevision.StackOptions{
 			Layout:   layout,
 			Align:    align,
 			Gap:      gap,
@@ -88,7 +89,7 @@ func mstkDefineSnap(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CenterXZ: centerXZ,
 		}
 
-		rep, err := author.StackGLBs(args, out, opts)
+		rep, err := authormeshtelevision.StackGLBs(args, out, opts)
 		if err != nil {
 			return err
 		}

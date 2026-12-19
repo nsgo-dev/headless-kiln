@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -55,10 +55,10 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&style, "style", string(author.DefaultDroneStyle),
-		fmt.Sprintf("drone `style`: %s", strings.Join(author.DroneStyleNames(), ", ")))
-	fs.Float64Var(&span, "span", author.DefaultDroneSpan,
-		fmt.Sprintf("overall wing or rotor-tip span in `metres` (%v..%v)", author.MinDroneSpan, author.MaxDroneSpan))
+	fs.StringVar(&style, "style", string(authormeshfiretruck.DefaultDroneStyle),
+		fmt.Sprintf("drone `style`: %s", strings.Join(authormeshfiretruck.DroneStyleNames(), ", ")))
+	fs.Float64Var(&span, "span", authormeshfiretruck.DefaultDroneSpan,
+		fmt.Sprintf("overall wing or rotor-tip span in `metres` (%v..%v)", authormeshfiretruck.MinDroneSpan, authormeshfiretruck.MaxDroneSpan))
 	fs.Float64Var(&rotorAngle, "rotor-angle", 0,
 		"propeller blade rotation `degrees` for baking spinning frames")
 	fs.BoolVar(&glow, "glow", true,
@@ -69,7 +69,7 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"optional `#RRGGBB` sRGB override for carbon/metal arms, rotors and hardware")
 	fs.StringVar(&glowColor, "glow-color", "",
 		"optional `#RRGGBB` sRGB override for emissive sensor eyes and navigation LEDs")
-	fs.Int64Var(&seed, "seed", author.DefaultDroneSeed,
+	fs.Int64Var(&seed, "seed", authormeshfiretruck.DefaultDroneSeed,
 		"deterministic RNG `seed` for subtle mechanical variation")
 	fs.BoolVar(&asJSON, "json", false,
 		"write one JSON document to stdout, also on failure")
@@ -95,8 +95,8 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-span must be positive, got %v", span)
 		}
 
-		opts := author.DroneOptions{
-			Style:      author.DroneStyle(style),
+		opts := authormeshfiretruck.DroneOptions{
+			Style:      authormeshfiretruck.DroneStyle(style),
 			Span:       span,
 			RotorAngle: rotorAngle,
 			Glow:       glow,
@@ -106,7 +106,7 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshDroneGLB(out, opts)
+		rep, err := authormeshfiretruck.WriteMeshDroneGLB(out, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshdrone:") {
 				return clikit.Usagef("%v", err)

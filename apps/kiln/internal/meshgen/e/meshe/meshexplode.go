@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshexplodeCommand = &clikit.Command{
 
 type mexpModResult struct {
 	clikit.Result
-	author.MeshExplodeReport
+	authorbuild.MeshExplodeReport
 }
 
 func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshExplodeOptions()
+	defaults := authorbuild.DefaultMeshExplodeOptions()
 	var (
 		outPath      string
 		groupStr     string
@@ -52,15 +52,15 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshexplode needs -o <output.glb>")
 		}
-		group, err := author.ParseMeshExplodeGroup(groupStr)
+		group, err := authorbuild.ParseMeshExplodeGroup(groupStr)
 		if err != nil {
 			return clikit.Usagef("-group: %v", err)
 		}
-		mode, err := author.ParseMeshExplodeMode(modeStr)
+		mode, err := authorbuild.ParseMeshExplodeMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseMeshExplodeAxis(axisStr)
+		axis, err := authorbuild.ParseMeshExplodeAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
@@ -68,7 +68,7 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-distance must be finite and >= 0, got %v", distance)
 		}
 
-		opts := author.MeshExplodeOptions{
+		opts := authorbuild.MeshExplodeOptions{
 			Group:        group,
 			Mode:         mode,
 			Axis:         axis,
@@ -77,7 +77,7 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			KeepCenter:   keepCenter,
 		}
 
-		rep, err := author.MeshExplodeGLB(args[0], outPath, opts)
+		rep, err := authorbuild.MeshExplodeGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var MeshpivotCommand = &clikit.Command{
 
 type mpvtResult struct {
 	clikit.Result
-	author.MeshPivotReport
+	authormeshpotion.MeshPivotReport
 }
 
 func mpvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +36,7 @@ func mpvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(author.MeshPivotBottomCenter), "pivot alignment `preset`: bottom-center, center, top-center, min-corner, max-corner, front-bottom, back-bottom or custom")
+	fs.StringVar(&presetStr, "preset", string(authormeshpotion.MeshPivotBottomCenter), "pivot alignment `preset`: bottom-center, center, top-center, min-corner, max-corner, front-bottom, back-bottom or custom")
 	fs.BoolVar(&centroid, "centroid", false, "use vertex centroid instead of bounding-box center when -preset is center")
 	fs.Float64Var(&customX, "x", 0, "custom pivot X coordinate in `metres` when -preset is custom")
 	fs.Float64Var(&customY, "y", 0, "custom pivot Y coordinate in `metres` when -preset is custom")
@@ -55,7 +55,7 @@ func mpvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshpivot needs -o <output.glb>")
 		}
-		preset, err := author.ParseMeshPivotPreset(presetStr)
+		preset, err := authormeshpotion.ParseMeshPivotPreset(presetStr)
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
@@ -75,7 +75,7 @@ func mpvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.DefaultMeshPivotOptions()
+		opts := authormeshpotion.DefaultMeshPivotOptions()
 		opts.Preset = preset
 		opts.Centroid = centroid
 		opts.X = customX
@@ -85,7 +85,7 @@ func mpvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.OffsetY = offsetY
 		opts.OffsetZ = offsetZ
 
-		rep, err := author.AlignMeshPivotGLB(args[0], outPath, opts)
+		rep, err := authormeshpotion.AlignMeshPivotGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

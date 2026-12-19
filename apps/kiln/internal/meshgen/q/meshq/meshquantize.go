@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshquantizeCommand = &clikit.Command{
 
 type mqntResult struct {
 	clikit.Result
-	author.MeshQuantizeReport
+	authormeshrocket.MeshQuantizeReport
 }
 
 func mqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshQuantizeOptions()
+	defaults := authormeshrocket.DefaultMeshQuantizeOptions()
 	var (
 		posBits          int
 		gridStep         float64
@@ -60,7 +60,7 @@ func mqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-uv-bits must be in [0, 16], got %d", uvBits)
 		}
 
-		opts := author.MeshQuantizeOptions{
+		opts := authormeshrocket.MeshQuantizeOptions{
 			PosBits:          posBits,
 			GridStep:         gridStep,
 			UVBits:           uvBits,
@@ -68,7 +68,7 @@ func mqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.QuantizeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshrocket.QuantizeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

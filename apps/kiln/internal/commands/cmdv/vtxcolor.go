@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var VtxcolorCommand = &clikit.Command{
 
 type vtxcolResult struct {
 	clikit.Result
-	author.VtxColorReport
+	authormeshcolorbake.VtxColorReport
 }
 
 func vtxcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,18 +40,18 @@ func vtxcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(author.VtxColorModeHeight), "procedural mask `mode`: height, radial, slope, noise, solid or checker")
-	fs.StringVar(&channelStr, "channel", string(author.VtxColorChannelRGBA), "target COLOR_0 `channel`: rgba, rgb, r, g, b or a")
-	fs.StringVar(&blendStr, "blend", string(author.VtxColorBlendReplace), "blend `mode` against existing COLOR_0: replace, multiply, add or lerp")
-	fs.Float64Var(&opacity, "opacity", author.DefaultVtxColorOpacity, "blend `opacity` in [0, 1]")
-	fs.StringVar(&axisStr, "axis", string(author.VtxColorAxisY), "axis `name` for height, radial and slope modes: x, y or z")
-	fs.StringVar(&colorAStr, "color-a", author.DefaultVtxColorHexA, "hex `color` at mask t=0 (#RGB, #RGBA, #RRGGBB or #RRGGBBAA)")
-	fs.StringVar(&colorBStr, "color-b", author.DefaultVtxColorHexB, "hex `color` at mask t=1 (#RGB, #RGBA, #RRGGBB or #RRGGBBAA)")
-	fs.Float64Var(&scale, "scale", author.DefaultVtxColorScale, "spatial frequency `scale` (> 0) for noise and checker modes")
-	fs.Float64Var(&power, "power", author.DefaultVtxColorPower, "gamma curve `exponent` (> 0) applied to the mask")
-	fs.Float64Var(&contrast, "contrast", author.DefaultVtxColorContrast, "contrast `multiplier` around 0.5 (>= 0)")
+	fs.StringVar(&modeStr, "mode", string(authormeshcolorbake.VtxColorModeHeight), "procedural mask `mode`: height, radial, slope, noise, solid or checker")
+	fs.StringVar(&channelStr, "channel", string(authormeshcolorbake.VtxColorChannelRGBA), "target COLOR_0 `channel`: rgba, rgb, r, g, b or a")
+	fs.StringVar(&blendStr, "blend", string(authormeshcolorbake.VtxColorBlendReplace), "blend `mode` against existing COLOR_0: replace, multiply, add or lerp")
+	fs.Float64Var(&opacity, "opacity", authormeshcolorbake.DefaultVtxColorOpacity, "blend `opacity` in [0, 1]")
+	fs.StringVar(&axisStr, "axis", string(authormeshcolorbake.VtxColorAxisY), "axis `name` for height, radial and slope modes: x, y or z")
+	fs.StringVar(&colorAStr, "color-a", authormeshcolorbake.DefaultVtxColorHexA, "hex `color` at mask t=0 (#RGB, #RGBA, #RRGGBB or #RRGGBBAA)")
+	fs.StringVar(&colorBStr, "color-b", authormeshcolorbake.DefaultVtxColorHexB, "hex `color` at mask t=1 (#RGB, #RGBA, #RRGGBB or #RRGGBBAA)")
+	fs.Float64Var(&scale, "scale", authormeshcolorbake.DefaultVtxColorScale, "spatial frequency `scale` (> 0) for noise and checker modes")
+	fs.Float64Var(&power, "power", authormeshcolorbake.DefaultVtxColorPower, "gamma curve `exponent` (> 0) applied to the mask")
+	fs.Float64Var(&contrast, "contrast", authormeshcolorbake.DefaultVtxColorContrast, "contrast `multiplier` around 0.5 (>= 0)")
 	fs.BoolVar(&invert, "invert", false, "invert mask values (1 - t) before power and contrast")
-	fs.Int64Var(&seed, "seed", author.DefaultVtxColorSeed, "deterministic `seed` for -mode noise")
+	fs.Int64Var(&seed, "seed", authormeshcolorbake.DefaultVtxColorSeed, "deterministic `seed` for -mode noise")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,19 +64,19 @@ func vtxcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("vtxcolor needs -o <output.glb>")
 		}
 
-		mode, err := author.ParseVtxColorMode(modeStr)
+		mode, err := authormeshcolorbake.ParseVtxColorMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		channel, err := author.ParseVtxColorChannel(channelStr)
+		channel, err := authormeshcolorbake.ParseVtxColorChannel(channelStr)
 		if err != nil {
 			return clikit.Usagef("-channel: %v", err)
 		}
-		blend, err := author.ParseVtxColorBlend(blendStr)
+		blend, err := authormeshcolorbake.ParseVtxColorBlend(blendStr)
 		if err != nil {
 			return clikit.Usagef("-blend: %v", err)
 		}
-		axis, err := author.ParseVtxColorAxis(axisStr)
+		axis, err := authormeshcolorbake.ParseVtxColorAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
@@ -93,11 +93,11 @@ func vtxcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-contrast must be >= 0, got %v", contrast)
 		}
 
-		colorA, err := author.ParseVtxColorHex(colorAStr)
+		colorA, err := authormeshcolorbake.ParseVtxColorHex(colorAStr)
 		if err != nil {
 			return clikit.Usagef("-color-a: %v", err)
 		}
-		colorB, err := author.ParseVtxColorHex(colorBStr)
+		colorB, err := authormeshcolorbake.ParseVtxColorHex(colorBStr)
 		if err != nil {
 			return clikit.Usagef("-color-b: %v", err)
 		}
@@ -112,7 +112,7 @@ func vtxcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.DefaultVtxColorOptions()
+		opts := authormeshcolorbake.DefaultVtxColorOptions()
 		opts.Mode = mode
 		opts.Channel = channel
 		opts.Blend = blend
@@ -130,7 +130,7 @@ func vtxcolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Invert = invert
 		opts.Seed = seed
 
-		rep, err := author.PaintVtxColorGLB(args[0], outPath, opts)
+		rep, err := authormeshcolorbake.PaintVtxColorGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

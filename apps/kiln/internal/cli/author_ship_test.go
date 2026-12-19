@@ -8,7 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -39,7 +41,7 @@ func TestLibraryBuildsWhatShips(t *testing.T) {
 	if err != nil || shipped == nil {
 		t.Fatalf("building the shipped .glb: %v", err)
 	}
-	built, err := author.Build(context.Background(), sculpt, author.BuildOptions{})
+	built, err := authorglb.Build(context.Background(), sculpt, authorbuild.BuildOptions{})
 	if err != nil {
 		t.Fatalf("library build: %v", err)
 	}
@@ -55,7 +57,7 @@ func TestLibraryBuildsWhatShips(t *testing.T) {
 		}
 		var cr checkResult
 		decodeOne(t, stdout, &cr)
-		res, err := author.Check(context.Background(), path, author.CheckOptions{Budget: budget})
+		res, err := authorglb.Check(context.Background(), path, authorglb.CheckOptions{Budget: budget})
 		if err != nil {
 			t.Fatalf("%s: library check: %v", path, err)
 		}

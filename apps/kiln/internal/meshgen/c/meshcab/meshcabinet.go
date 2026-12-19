@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcabinetCommand = &clikit.Command{
 
 type mcbnResult struct {
 	clikit.Result
-	author.MeshCabinetReport
+	authormeshcatapult.MeshCabinetReport
 }
 
 func mcbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCabinetOptions()
+	defaults := authormeshcatapult.DefaultMeshCabinetOptions()
 	var (
 		outPath     string
 		style       string
@@ -78,7 +78,7 @@ func mcbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-open-angle must be in [0, 120], got %v", openAngle)
 		}
 
-		opts := author.MeshCabinetOptions{
+		opts := authormeshcatapult.MeshCabinetOptions{
 			Style:       style,
 			Width:       width,
 			Depth:       depth,
@@ -90,7 +90,7 @@ func mcbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshCabinetGLB(outPath, opts)
+		rep, err := authormeshcatapult.WriteMeshCabinetGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

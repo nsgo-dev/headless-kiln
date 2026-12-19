@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MesharrayCommand = &clikit.Command{
 
 type marrModResult struct {
 	clikit.Result
-	author.MeshArrayModReport
+	authornormal.MeshArrayModReport
 }
 
 func marrModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshArrayModOptions()
+	defaults := authornormal.DefaultMeshArrayModOptions()
 	var (
 		modeStr      string
 		count        int
@@ -73,11 +73,11 @@ func marrModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("mesharray needs -o <output.glb>")
 		}
 
-		mode, err := author.ParseMeshArrayModMode(modeStr)
+		mode, err := authornormal.ParseMeshArrayModMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseMeshArrayModAxis(axisStr)
+		axis, err := authornormal.ParseMeshArrayModAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
@@ -115,7 +115,7 @@ func marrModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-jitter must be finite and >= 0, got %v", jitter)
 		}
 
-		opts := author.MeshArrayModOptions{
+		opts := authornormal.MeshArrayModOptions{
 			Mode:         mode,
 			Count:        count,
 			Cols:         cols,
@@ -134,7 +134,7 @@ func marrModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.ArrayMeshGLB(args[0], outPath, opts)
+		rep, err := authornormal.ArrayMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

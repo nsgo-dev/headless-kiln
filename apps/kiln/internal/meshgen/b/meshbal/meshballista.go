@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshballistaCommand = &clikit.Command{
 
 type mblsResult struct {
 	clikit.Result
-	author.MeshBallistaReport
+	authorcrowd.MeshBallistaReport
 }
 
 func mblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBallistaOptions()
+	defaults := authorcrowd.DefaultMeshBallistaOptions()
 	var (
 		outPath    string
 		style      string
@@ -67,7 +67,7 @@ func mblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-elevation must be finite in [-15, 45], got %v", elevation)
 		}
 
-		opts := author.MeshBallistaOptions{
+		opts := authorcrowd.MeshBallistaOptions{
 			Style:      strings.TrimSpace(style),
 			Length:     length,
 			Span:       span,
@@ -79,7 +79,7 @@ func mblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshBallistaGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshBallistaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

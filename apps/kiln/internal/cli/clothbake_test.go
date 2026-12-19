@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -217,7 +217,7 @@ func TestClothBakeCLIVATBundleAndVColorPin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read clothbake.json: %v", err)
 	}
-	var meta author.ClothBakeVATMetadata
+	var meta authormorph.ClothBakeVATMetadata
 	if err := json.Unmarshal(metaBytes, &meta); err != nil {
 		t.Fatalf("decode clothbake.json: %v", err)
 	}

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -24,11 +24,11 @@ type mlodResult struct {
 	clikit.Result
 	OutDir   string `json:"outDir"`
 	Manifest string `json:"manifest,omitempty"`
-	author.MeshLODReport
+	authormeshdecimate.MeshLODReport
 }
 
 func mlodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshLODOptions()
+	defaults := authormeshdecimate.DefaultMeshLODOptions()
 	var (
 		outDir           string
 		ratiosSpec       string
@@ -65,7 +65,7 @@ func mlodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := author.MeshLODOptions{
+		opts := authormeshdecimate.MeshLODOptions{
 			Ratios:           ratios,
 			Prefix:           strings.TrimSpace(prefix),
 			PreserveBorders:  preserveBorders,
@@ -74,7 +74,7 @@ func mlodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ManifestPath:     strings.TrimSpace(manifestPath),
 		}
 
-		rep, err := author.BuildMeshLODs(args[0], outDir, opts)
+		rep, err := authormeshdecimate.BuildMeshLODs(args[0], outDir, opts)
 		if err != nil {
 			return err
 		}

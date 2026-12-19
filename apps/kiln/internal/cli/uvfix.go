@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,7 +28,7 @@ type uvfixResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	author.UVTransformReport
+	authoruv.UVTransformReport
 }
 
 func defineUVFix(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -79,11 +79,11 @@ func defineUVFix(a *app, fs *flag.FlagSet) func(args []string) error {
 		if channel != 0 && channel != 1 {
 			return usagef("-channel must be 0 or 1, got %d", channel)
 		}
-		scale, err := author.ParseUVScale(scaleStr)
+		scale, err := authoruv.ParseUVScale(scaleStr)
 		if err != nil {
 			return usagef("-scale: %v", err)
 		}
-		offset, err := author.ParseUVVec2(offsetStr)
+		offset, err := authoruv.ParseUVVec2(offsetStr)
 		if err != nil {
 			return usagef("-offset: %v", err)
 		}
@@ -93,7 +93,7 @@ func defineUVFix(a *app, fs *flag.FlagSet) func(args []string) error {
 		var pivot [2]float64
 		hasPivot := strings.TrimSpace(pivotStr) != ""
 		if hasPivot {
-			pivot, err = author.ParseUVVec2(pivotStr)
+			pivot, err = authoruv.ParseUVVec2(pivotStr)
 			if err != nil {
 				return usagef("-pivot: %v", err)
 			}
@@ -115,7 +115,7 @@ func defineUVFix(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		opts := author.UVTransformOptions{
+		opts := authoruv.UVTransformOptions{
 			Channel:        channel,
 			FlipV:          flipV,
 			FlipU:          flipU,
@@ -132,7 +132,7 @@ func defineUVFix(a *app, fs *flag.FlagSet) func(args []string) error {
 			CopyToUV2:      copyToUV2,
 			RecalcTangents: recalcTangents,
 		}
-		rep, err := author.TransformBuiltUV(sc.Built, opts)
+		rep, err := authoruv.TransformBuiltUV(sc.Built, opts)
 		if err != nil {
 			return err
 		}

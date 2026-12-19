@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -26,7 +27,7 @@ type extrudeResult struct {
 	clikit.Result
 	File  string `json:"file"`
 	Bytes int    `json:"bytes"`
-	author.Extrude2DReport
+	authorglb.Extrude2DReport
 }
 
 func defineExtrude(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -48,29 +49,29 @@ func defineExtrude(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&preset, "preset", author.DefaultExtrude2DPreset,
-		fmt.Sprintf("built-in 2D emblem/prop `preset` (ignored when -points is set): %s", strings.Join(author.Extrude2DPresets(), ", ")))
+	fs.StringVar(&preset, "preset", authorglb.DefaultExtrude2DPreset,
+		fmt.Sprintf("built-in 2D emblem/prop `preset` (ignored when -points is set): %s", strings.Join(authorglb.Extrude2DPresets(), ", ")))
 	fs.StringVar(&points, "points", "",
 		"custom semicolon-separated closed 2D polygon `x,y` coordinates in metres (e.g. \"0,0;1,0;1,1;0,1\")")
-	fs.Float64Var(&depth, "depth", author.DefaultExtrude2DDepth,
+	fs.Float64Var(&depth, "depth", authorglb.DefaultExtrude2DDepth,
 		"extrusion thickness in `metres` (> 0)")
-	fs.Float64Var(&bevel, "bevel", author.DefaultExtrude2DBevel,
+	fs.Float64Var(&bevel, "bevel", authorglb.DefaultExtrude2DBevel,
 		"front and back chamfer/bevel inset and height in `metres` (>= 0)")
-	fs.IntVar(&bevelSteps, "bevel-steps", author.DefaultExtrude2DBevelSteps,
-		fmt.Sprintf("quarter-circle bevel profile steps `N` when -bevel > 0 (clamped %d-%d)", author.MinExtrude2DBevelSteps, author.MaxExtrude2DBevelSteps))
-	fs.Float64Var(&scale, "scale", author.DefaultExtrude2DScale,
+	fs.IntVar(&bevelSteps, "bevel-steps", authorglb.DefaultExtrude2DBevelSteps,
+		fmt.Sprintf("quarter-circle bevel profile steps `N` when -bevel > 0 (clamped %d-%d)", authorglb.MinExtrude2DBevelSteps, authorglb.MaxExtrude2DBevelSteps))
+	fs.Float64Var(&scale, "scale", authorglb.DefaultExtrude2DScale,
 		"uniform 2D contour scale factor `s` (> 0)")
-	fs.IntVar(&teeth, "teeth", author.DefaultExtrude2DTeeth,
-		fmt.Sprintf("gear tooth count `N` for -preset gear (clamped %d-%d)", author.MinExtrude2DTeeth, author.MaxExtrude2DTeeth))
-	fs.StringVar(&axis, "axis", author.DefaultExtrude2DAxis,
+	fs.IntVar(&teeth, "teeth", authorglb.DefaultExtrude2DTeeth,
+		fmt.Sprintf("gear tooth count `N` for -preset gear (clamped %d-%d)", authorglb.MinExtrude2DTeeth, authorglb.MaxExtrude2DTeeth))
+	fs.StringVar(&axis, "axis", authorglb.DefaultExtrude2DAxis,
 		"extrusion `axis`: z (upright emblem) or y (flat floor tile/coin)")
 	fs.BoolVar(&ground, "ground", true,
 		"snap minimum Y coordinate to y = 0")
-	fs.StringVar(&colorHex, "color", author.DefaultExtrude2DColor,
+	fs.StringVar(&colorHex, "color", authorglb.DefaultExtrude2DColor,
 		"sRGB hex material colour `#RRGGBB`")
-	fs.Float64Var(&metallic, "metallic", author.DefaultExtrude2DMetallic,
+	fs.Float64Var(&metallic, "metallic", authorglb.DefaultExtrude2DMetallic,
 		"PBR metallic factor `f` in [0, 1]")
-	fs.Float64Var(&roughness, "roughness", author.DefaultExtrude2DRoughness,
+	fs.Float64Var(&roughness, "roughness", authorglb.DefaultExtrude2DRoughness,
 		"PBR roughness factor `f` in [0, 1]")
 	fs.StringVar(&emissive, "emissive", "",
 		"optional sRGB hex emissive colour `#RRGGBB`")
@@ -105,17 +106,17 @@ func defineExtrude(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-roughness must be in [0, 1], got %v", roughness)
 		}
 		if colorHex != "" {
-			if _, err := author.ParseExtrude2DColor(colorHex); err != nil {
+			if _, err := authorglb.ParseExtrude2DColor(colorHex); err != nil {
 				return clikit.Usagef("-color %q must be a 6-digit hex colour (#RRGGBB)", colorHex)
 			}
 		}
 		if emissive != "" {
-			if _, err := author.ParseExtrude2DColor(emissive); err != nil {
+			if _, err := authorglb.ParseExtrude2DColor(emissive); err != nil {
 				return clikit.Usagef("-emissive %q must be a 6-digit hex colour (#RRGGBB)", emissive)
 			}
 		}
 
-		opts := author.Extrude2DOptions{
+		opts := authorglb.Extrude2DOptions{
 			Preset:       preset,
 			Points:       points,
 			Depth:        depth,
@@ -135,7 +136,7 @@ func defineExtrude(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Emissive:     emissive,
 		}
 
-		built, rep, err := author.GenerateExtrude2D(opts)
+		built, rep, err := authorglb.GenerateExtrude2D(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}

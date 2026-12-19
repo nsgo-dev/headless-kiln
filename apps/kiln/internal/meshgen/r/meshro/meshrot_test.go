@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -105,7 +105,7 @@ func TestMeshRotCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "meshrot" || doc.Output != outPath ||
-		doc.Preset != author.MeshRotPresetZUpToYUp || doc.Pivot != author.MeshRotPivotOrigin ||
+		doc.Preset != authormeshshrinkwrap.MeshRotPresetZUpToYUp || doc.Pivot != authormeshshrinkwrap.MeshRotPivotOrigin ||
 		doc.Vertices != 24 || doc.Triangles != 12 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}

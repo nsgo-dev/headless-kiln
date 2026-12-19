@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 )
 
 func TestCLICrowdBatchGenerationAndManifest(t *testing.T) {
@@ -55,7 +54,7 @@ func TestCLICrowdBatchGenerationAndManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read crowd.json: %v", err)
 	}
-	var manifest author.CrowdManifest
+	var manifest authorcrowd.CrowdManifest
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		t.Fatalf("parse crowd.json: %v", err)
 	}

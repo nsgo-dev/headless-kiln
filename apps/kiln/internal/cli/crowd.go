@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -24,19 +24,19 @@ var crowdCommand = &command{
 
 type crowdResult struct {
 	result
-	Input              string                      `json:"input"`
-	OutDir             string                      `json:"outDir"`
-	Manifest           string                      `json:"manifest"`
-	Count              int                         `json:"count"`
-	Seed               int64                       `json:"seed"`
-	Palette            string                      `json:"palette,omitempty"`
-	LockMaterials      []string                    `json:"lockMaterials,omitempty"`
-	OptionalNodes      []string                    `json:"optionalNodes,omitempty"`
-	HeightRange        author.CrowdRange           `json:"heightRange"`
-	WidthRange         author.CrowdRange           `json:"widthRange"`
-	SharedSkeletonHash string                      `json:"sharedSkeletonHash,omitempty"`
-	SkeletonBoneCount  int                         `json:"skeletonBoneCount,omitempty"`
-	Variants           []author.CrowdVariantRecord `json:"variants"`
+	Input              string                           `json:"input"`
+	OutDir             string                           `json:"outDir"`
+	Manifest           string                           `json:"manifest"`
+	Count              int                              `json:"count"`
+	Seed               int64                            `json:"seed"`
+	Palette            string                           `json:"palette,omitempty"`
+	LockMaterials      []string                         `json:"lockMaterials,omitempty"`
+	OptionalNodes      []string                         `json:"optionalNodes,omitempty"`
+	HeightRange        authorcrowd.CrowdRange           `json:"heightRange"`
+	WidthRange         authorcrowd.CrowdRange           `json:"widthRange"`
+	SharedSkeletonHash string                           `json:"sharedSkeletonHash,omitempty"`
+	SkeletonBoneCount  int                              `json:"skeletonBoneCount,omitempty"`
+	Variants           []authorcrowd.CrowdVariantRecord `json:"variants"`
 }
 
 func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -57,20 +57,20 @@ func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
 		optionalChance float64
 		asJSON         bool
 	)
-	fs.IntVar(&count, "count", author.DefaultCrowdCount, "number `N` of deterministic variants to generate (>= 1)")
-	fs.Int64Var(&seed, "seed", author.DefaultCrowdSeed, "deterministic PRNG `seed`")
+	fs.IntVar(&count, "count", authorcrowd.DefaultCrowdCount, "number `N` of deterministic variants to generate (>= 1)")
+	fs.Int64Var(&seed, "seed", authorcrowd.DefaultCrowdSeed, "deterministic PRNG `seed`")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for variant_000.glb.. and crowd.json (default out/<name>-crowd)")
-	fs.Float64Var(&hueJitter, "hue-jitter", author.DefaultCrowdHueJitterDeg, "max +/- HSV hue shift in `degrees` (0-180)")
-	fs.Float64Var(&satJitter, "sat-jitter", author.DefaultCrowdSatJitter, "max +/- HSV saturation `delta` (0-1)")
-	fs.Float64Var(&valJitter, "val-jitter", author.DefaultCrowdValJitter, "max +/- HSV value `delta` (0-1)")
-	fs.Float64Var(&roughJitter, "rough-jitter", author.DefaultCrowdRoughJitter, "max +/- PBR roughness `delta` (0-1)")
-	fs.Float64Var(&metalJitter, "metal-jitter", author.DefaultCrowdMetalJitter, "max +/- PBR metallic `delta` (0-1)")
-	fs.StringVar(&paletteStr, "palette", "", "named faction `palette` ("+strings.Join(author.CrowdPalettes, "|")+")")
+	fs.Float64Var(&hueJitter, "hue-jitter", authorcrowd.DefaultCrowdHueJitterDeg, "max +/- HSV hue shift in `degrees` (0-180)")
+	fs.Float64Var(&satJitter, "sat-jitter", authorcrowd.DefaultCrowdSatJitter, "max +/- HSV saturation `delta` (0-1)")
+	fs.Float64Var(&valJitter, "val-jitter", authorcrowd.DefaultCrowdValJitter, "max +/- HSV value `delta` (0-1)")
+	fs.Float64Var(&roughJitter, "rough-jitter", authorcrowd.DefaultCrowdRoughJitter, "max +/- PBR roughness `delta` (0-1)")
+	fs.Float64Var(&metalJitter, "metal-jitter", authorcrowd.DefaultCrowdMetalJitter, "max +/- PBR metallic `delta` (0-1)")
+	fs.StringVar(&paletteStr, "palette", "", "named faction `palette` ("+strings.Join(authorcrowd.CrowdPalettes, "|")+")")
 	fs.StringVar(&lockMaterials, "lock-materials", "", "comma-separated material `names` or globs to keep untouched (such as \"skin,eyes\")")
 	fs.StringVar(&heightRangeStr, "height-range", "0.92,1.08", "uniform height scale `min,max` (feet stay grounded at y=0)")
 	fs.StringVar(&widthRangeStr, "width-range", "0.94,1.06", "width/bulk XZ scale `min,max`")
 	fs.StringVar(&optionalNodes, "optional-nodes", "", "comma-separated optional node `names` or globs to toggle per variant (such as \"hat,cape,backpack\")")
-	fs.Float64Var(&optionalChance, "optional-chance", author.DefaultCrowdOptionalChance, "probability `p` (0-1) that each matched optional node subtree is kept")
+	fs.Float64Var(&optionalChance, "optional-chance", authorcrowd.DefaultCrowdOptionalChance, "probability `p` (0-1) that each matched optional node subtree is kept")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -103,15 +103,15 @@ func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-optional-chance must be in [0, 1], got %v", optionalChance)
 		}
 
-		palette, err := author.ParseCrowdPalette(paletteStr)
+		palette, err := authorcrowd.ParseCrowdPalette(paletteStr)
 		if err != nil {
 			return usagef("-palette: %v", err)
 		}
-		heightRange, err := author.ParseCrowdRange(heightRangeStr)
+		heightRange, err := authorcrowd.ParseCrowdRange(heightRangeStr)
 		if err != nil {
 			return usagef("-height-range: %v", err)
 		}
-		widthRange, err := author.ParseCrowdRange(widthRangeStr)
+		widthRange, err := authorcrowd.ParseCrowdRange(widthRangeStr)
 		if err != nil {
 			return usagef("-width-range: %v", err)
 		}
@@ -126,7 +126,7 @@ func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		manifest, artifacts, err := author.GenerateCrowdVariants(srcGLB, filepath.Base(inPath), author.CrowdOptions{
+		manifest, artifacts, err := authorcrowd.GenerateCrowdVariants(srcGLB, filepath.Base(inPath), authorcrowd.CrowdOptions{
 			Count:             count,
 			Seed:              seed,
 			HueJitterDeg:      hueJitter,
@@ -135,10 +135,10 @@ func defineCrowd(a *app, fs *flag.FlagSet) func(args []string) error {
 			RoughJitter:       roughJitter,
 			MetalJitter:       metalJitter,
 			Palette:           palette,
-			LockMaterials:     author.ParseCrowdList(lockMaterials),
+			LockMaterials:     authorcrowd.ParseCrowdList(lockMaterials),
 			HeightRange:       heightRange,
 			WidthRange:        widthRange,
-			OptionalNodes:     author.ParseCrowdList(optionalNodes),
+			OptionalNodes:     authorcrowd.ParseCrowdList(optionalNodes),
 			OptionalChance:    optionalChance,
 			HasOptionalChance: true,
 		})

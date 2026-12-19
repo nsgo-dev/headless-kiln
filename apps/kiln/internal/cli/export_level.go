@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,14 +28,14 @@ type levelFlags struct {
 func (l *levelFlags) define(fs *flag.FlagSet) {
 	fs.StringVar(&l.engines, "level", "", "write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb with its import settings, placed by comma-separated `engines`: unity (<name>.unity.json and the editor script <name>.unity.cs), unreal (<name>.unreal.json and <name>.unreal.py), godot (<name>.tscn), nsgo (<name>.scene.yaml) or usd (<name>.level.usda referencing a <prototype>.usda layer of each prototype, instanceable where it is placed more than once)")
 	fs.StringVar(&l.outDir, "out-dir", "", "-level: output `directory` (default out/<scene name>-level)")
-	fs.IntVar(&l.threshold, "instance-threshold", author.DefaultLevelInstanceThreshold, "-level unreal: draw a prototype placed more than `N` times from one Hierarchical Instanced Static Mesh component")
+	fs.IntVar(&l.threshold, "instance-threshold", authormeshislands.DefaultLevelInstanceThreshold, "-level unreal: draw a prototype placed more than `N` times from one Hierarchical Instanced Static Mesh component")
 }
 
 type exportLevelResult struct {
 	result
 	Scene string `json:"scene"`
 	Dir   string `json:"dir"`
-	author.LevelReport
+	authormeshislands.LevelReport
 }
 
 // runExportLevel is export -level: the scene's prototypes and each engine's level in l.outDir. set names the flags given, of which -level takes only its own and -json.
@@ -53,15 +53,15 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 	var engines []string
 	for _, e := range splitClipList(l.engines) {
 		e = strings.ToLower(e)
-		if !slices.Contains(author.LevelEngines, e) {
-			return usagef("-level %q: want %s", e, strings.Join(author.LevelEngines, ", "))
+		if !slices.Contains(authormeshislands.LevelEngines, e) {
+			return usagef("-level %q: want %s", e, strings.Join(authormeshislands.LevelEngines, ", "))
 		}
 		if !slices.Contains(engines, e) {
 			engines = append(engines, e)
 		}
 	}
 	if len(engines) == 0 {
-		return usagef("-level needs at least one of %s", strings.Join(author.LevelEngines, ", "))
+		return usagef("-level needs at least one of %s", strings.Join(authormeshislands.LevelEngines, ", "))
 	}
 	usdLayers, err := parseListFlag("-usd-layers", *l.usdLayers)
 	if err != nil {
@@ -71,8 +71,8 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 		return usagef("-usd-layers needs -level usd")
 	}
 	for _, p := range usdLayers {
-		if !slices.Contains(author.LevelUSDLayers, p) {
-			return usagef("-usd-layers %q: want %s", p, strings.Join(author.LevelUSDLayers, ", "))
+		if !slices.Contains(authormeshislands.LevelUSDLayers, p) {
+			return usagef("-usd-layers %q: want %s", p, strings.Join(authormeshislands.LevelUSDLayers, ", "))
 		}
 	}
 	if l.threshold < 0 {
@@ -93,7 +93,7 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 	if diag.HasErrors(ds) || sc.Built == nil {
 		return a.finish(asJSON, &doc, &doc.result)
 	}
-	files, rep, err := author.ExportLevel(sc, author.LevelOptions{Name: sceneBase(scenePath), Engines: engines, InstanceThreshold: l.threshold, USDLayers: usdLayers})
+	files, rep, err := authormeshislands.ExportLevel(sc, authormeshislands.LevelOptions{Name: sceneBase(scenePath), Engines: engines, InstanceThreshold: l.threshold, USDLayers: usdLayers})
 	if err != nil {
 		return fmt.Errorf("export -level: %w", err)
 	}

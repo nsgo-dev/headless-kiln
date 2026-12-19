@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +18,11 @@ var MeshcraneCommand = &clikit.Command{
 
 type mcrnResult struct {
 	clikit.Result
-	author.MeshCraneReport
+	authormeshbook.MeshCraneReport
 }
 
 func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCraneOptions()
+	defaults := authormeshbook.DefaultMeshCraneOptions()
 	var (
 		outPath     string
 		style       string
@@ -71,7 +72,7 @@ func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshcrane: -reach must be > 0, got %v", reach)
 		}
 
-		opts := author.MeshCraneOptions{
+		opts := authormeshbook.MeshCraneOptions{
 			Style:       style,
 			Height:      height,
 			Reach:       reach,
@@ -82,7 +83,7 @@ func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshCraneGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshCraneGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshcrane: ") &&
 				!strings.Contains(err.Error(), "export glb") &&

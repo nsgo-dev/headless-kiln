@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcrystalCommand = &clikit.Command{
 
 type mcryResult struct {
 	clikit.Result
-	author.MeshCrystalReport
+	authormeshdam.MeshCrystalReport
 }
 
 func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCrystalOptions()
+	defaults := authormeshdam.DefaultMeshCrystalOptions()
 	var (
 		outPath      string
 		style        string
@@ -72,7 +72,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-sides must be in [4, 8], got %d", sides)
 		}
 
-		opts := author.MeshCrystalOptions{
+		opts := authormeshdam.MeshCrystalOptions{
 			Style:        style,
 			Height:       height,
 			Shards:       shards,
@@ -84,7 +84,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.GenerateMeshCrystalGLB(outPath, opts)
+		rep, err := authormeshdam.GenerateMeshCrystalGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

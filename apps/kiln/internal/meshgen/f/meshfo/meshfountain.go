@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -22,7 +22,7 @@ var MeshfountainCommand = &clikit.Command{
 
 type mfntResult struct {
 	clikit.Result
-	author.MeshFountainReport
+	authormeshglobe.MeshFountainReport
 }
 
 func mfntDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -42,17 +42,17 @@ func mfntDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&style, "style", string(author.DefaultMeshFountainStyle),
-		fmt.Sprintf("fountain `style`: %s", strings.Join(author.MeshFountainStyleNames(), ", ")))
-	fs.Float64Var(&radius, "radius", author.DefaultMeshFountainRadius, "outer basin radius in `metres`")
-	fs.Float64Var(&height, "height", author.DefaultMeshFountainHeight, "total fountain height in `metres`")
-	fs.IntVar(&tiers, "tiers", author.DefaultMeshFountainTiers, "number of stacked water bowls for tiered/modern styles (`1..4`)")
-	fs.IntVar(&segments, "segments", author.DefaultMeshFountainSegments, "radial `segments` for lathed basins and bowls (6..128)")
+	fs.StringVar(&style, "style", string(authormeshglobe.DefaultMeshFountainStyle),
+		fmt.Sprintf("fountain `style`: %s", strings.Join(authormeshglobe.MeshFountainStyleNames(), ", ")))
+	fs.Float64Var(&radius, "radius", authormeshglobe.DefaultMeshFountainRadius, "outer basin radius in `metres`")
+	fs.Float64Var(&height, "height", authormeshglobe.DefaultMeshFountainHeight, "total fountain height in `metres`")
+	fs.IntVar(&tiers, "tiers", authormeshglobe.DefaultMeshFountainTiers, "number of stacked water bowls for tiered/modern styles (`1..4`)")
+	fs.IntVar(&segments, "segments", authormeshglobe.DefaultMeshFountainSegments, "radial `segments` for lathed basins and bowls (6..128)")
 	fs.BoolVar(&water, "water", true, "include glossy translucent water pool and cascade stream submesh")
-	fs.StringVar(&stoneColor, "stone-color", author.DefaultMeshFountainStoneColor, "stone or concrete PBR base color as `#RRGGBB`")
-	fs.StringVar(&waterColor, "water-color", author.DefaultMeshFountainWaterColor, "water PBR base color as `#RRGGBB`")
-	fs.StringVar(&accentColor, "accent-color", author.DefaultMeshFountainAccentColor, "bronze, trim or bamboo accent PBR base color as `#RRGGBB`")
-	fs.Int64Var(&seed, "seed", author.DefaultMeshFountainSeed, "deterministic RNG `seed` for subtle architectural variations")
+	fs.StringVar(&stoneColor, "stone-color", authormeshglobe.DefaultMeshFountainStoneColor, "stone or concrete PBR base color as `#RRGGBB`")
+	fs.StringVar(&waterColor, "water-color", authormeshglobe.DefaultMeshFountainWaterColor, "water PBR base color as `#RRGGBB`")
+	fs.StringVar(&accentColor, "accent-color", authormeshglobe.DefaultMeshFountainAccentColor, "bronze, trim or bamboo accent PBR base color as `#RRGGBB`")
+	fs.Int64Var(&seed, "seed", authormeshglobe.DefaultMeshFountainSeed, "deterministic RNG `seed` for subtle architectural variations")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -78,8 +78,8 @@ func mfntDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-segments must be in [6, 128], got %d", segments)
 		}
 
-		opts := author.MeshFountainOptions{
-			Style:       author.MeshFountainStyle(style),
+		opts := authormeshglobe.MeshFountainOptions{
+			Style:       authormeshglobe.MeshFountainStyle(style),
 			Radius:      radius,
 			Height:      height,
 			Tiers:       tiers,
@@ -90,7 +90,7 @@ func mfntDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			AccentColor: accentColor,
 			Seed:        seed,
 		}
-		report, err := author.WriteMeshFountainGLB(out, opts)
+		report, err := authormeshglobe.WriteMeshFountainGLB(out, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "unsupported fountain style") ||
 				strings.Contains(err.Error(), "invalid hex color") ||

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshrepairCommand = &clikit.Command{
 
 type mrprResult struct {
 	clikit.Result
-	author.MeshRepairReport
+	authormeshrocket.MeshRepairReport
 }
 
 func mrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRepairOptions()
+	defaults := authormeshrocket.DefaultMeshRepairOptions()
 	var (
 		outPath           string
 		weld              float64
@@ -63,7 +63,7 @@ func mrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-area-eps must be finite and >= 0, got %v", areaEps)
 		}
 
-		opts := author.MeshRepairOptions{
+		opts := authormeshrocket.MeshRepairOptions{
 			WeldEpsilon:       weld,
 			PreserveUVSeams:   preserveUVSeams,
 			DropDegenerate:    dropDegenerate,
@@ -74,7 +74,7 @@ func mrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FixNormals:        fixNormals,
 		}
 
-		rep, err := author.RepairMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshrocket.RepairMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

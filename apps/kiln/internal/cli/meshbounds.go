@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"math"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshboundsCommand = &command{
@@ -19,7 +18,7 @@ var meshboundsCommand = &command{
 
 type mbndResult struct {
 	result
-	author.MeshBoundsReport
+	authorsolidify.MeshBoundsReport
 }
 
 func mbndDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,14 +52,14 @@ func mbndDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-max-radius must be finite and >= 0, got %v", maxRadius)
 		}
 
-		opts := author.DefaultMeshBoundsOptions()
+		opts := authorsolidify.DefaultMeshBoundsOptions()
 		opts.PerPrimitive = perPrimitive
 		opts.GroundTol = groundTol
 		opts.MaxExtent = maxExtent
 		opts.MaxRadius = maxRadius
 		opts.RequireGrounded = requireGrounded
 
-		rep, err := author.AnalyzeMeshBoundsGLB(args[0], opts)
+		rep, err := authorsolidify.AnalyzeMeshBoundsGLB(args[0], opts)
 		if err != nil {
 			return err
 		}
@@ -80,7 +79,7 @@ func mbndDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func mbndPrintReport(a *app, rep author.MeshBoundsReport) {
+func mbndPrintReport(a *app, rep authorsolidify.MeshBoundsReport) {
 	status := "PASS"
 	if !rep.Pass {
 		status = "FAIL"

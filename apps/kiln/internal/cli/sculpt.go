@@ -14,7 +14,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -154,7 +155,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			Vars: vars.sceneVars(),
 		}
 		if err := opts.Validate(); err != nil {
-			if ue, ok := errors.AsType[*author.UsageError](err); ok {
+			if ue, ok := errors.AsType[*authorcore.UsageError](err); ok {
 				return usagef("%s", ue.Msg)
 			}
 			return err
@@ -218,7 +219,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
-			if outBytes, err = author.EncodeSculptGLB(sc); err != nil {
+			if outBytes, err = authorglb.EncodeSculptGLB(sc); err != nil {
 				return err
 			}
 		default:

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsaxophoneCommand = &clikit.Command{
 
 type msaxResult struct {
 	clikit.Result
-	author.MeshSaxophoneReport
+	authormeshshrinkwrap.MeshSaxophoneReport
 }
 
 func msaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSaxophoneOptions()
+	defaults := authormeshshrinkwrap.DefaultMeshSaxophoneOptions()
 	var (
 		outPath         string
 		preset          string
@@ -81,7 +81,7 @@ func msaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSaxophoneOptions{
+		opts := authormeshshrinkwrap.MeshSaxophoneOptions{
 			Preset:          preset,
 			Scale:           scale,
 			BellRadius:      bellRadius,
@@ -96,7 +96,7 @@ func msaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			StandColor:      standColor,
 		}
 
-		rep, err := author.WriteMeshSaxophoneGLB(outPath, opts)
+		rep, err := authormeshshrinkwrap.WriteMeshSaxophoneGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

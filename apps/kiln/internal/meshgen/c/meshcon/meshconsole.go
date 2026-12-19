@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshconsoleCommand = &clikit.Command{
 
 type mcnsResult struct {
 	clikit.Result
-	author.MeshConsoleReport
+	authormeshdam.MeshConsoleReport
 }
 
 func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshConsoleOptions()
+	defaults := authormeshdam.DefaultMeshConsoleOptions()
 	var (
 		outPath      string
 		preset       string
@@ -97,7 +98,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshConsoleOptions{
+		opts := authormeshdam.MeshConsoleOptions{
 			Preset:       preset,
 			Width:        width,
 			Depth:        depth,
@@ -114,7 +115,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LedBColor:    ledBColor,
 		}
 
-		rep, err := author.WriteMeshConsoleGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshConsoleGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

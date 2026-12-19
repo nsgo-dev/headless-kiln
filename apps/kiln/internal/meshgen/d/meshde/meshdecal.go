@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshdecalCommand = &clikit.Command{
 
 type mdclResult struct {
 	clikit.Result
-	author.MeshDecalReport
+	authormeshfiretruck.MeshDecalReport
 }
 
 func mdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDecalOptions()
+	defaults := authormeshfiretruck.DefaultMeshDecalOptions()
 	var (
 		originStr      string
 		dirStr         string
@@ -63,11 +64,11 @@ func mdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshdecal needs -o <output.glb>")
 		}
 
-		origin, err := author.ParseMeshDecalVec3(originStr)
+		origin, err := authormeshfiretruck.ParseMeshDecalVec3(originStr)
 		if err != nil {
 			return clikit.Usagef("-origin: %v", err)
 		}
-		dir, err := author.ParseMeshDecalVec3(dirStr)
+		dir, err := authormeshfiretruck.ParseMeshDecalVec3(dirStr)
 		if err != nil {
 			return clikit.Usagef("-dir: %v", err)
 		}
@@ -92,11 +93,11 @@ func mdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(maxAngle) || math.IsInf(maxAngle, 0) || maxAngle <= 0 || maxAngle > 180 {
 			return clikit.Usagef("-max-angle must be in (0, 180], got %v", maxAngle)
 		}
-		if _, err := author.ParseMeshDecalColor(colorHex); err != nil {
+		if _, err := authormeshfiretruck.ParseMeshDecalColor(colorHex); err != nil {
 			return clikit.Usagef("-color: %v", err)
 		}
 
-		opts := author.MeshDecalOptions{
+		opts := authormeshfiretruck.MeshDecalOptions{
 			Origin:         origin,
 			Direction:      dir,
 			Width:          width,
@@ -110,7 +111,7 @@ func mdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			IncludeSurface: includeSurface,
 		}
 
-		rep, err := author.ProjectMeshDecalGLB(args[0], outPath, opts)
+		rep, err := authormeshfiretruck.ProjectMeshDecalGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

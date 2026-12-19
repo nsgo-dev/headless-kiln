@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshpotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -103,7 +104,7 @@ func TestMeshPivotCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "meshpivot" || doc.Output != outPath ||
-		doc.Preset != author.MeshPivotBottomCenter || doc.Vertices != 24 || doc.Primitives != 1 {
+		doc.Preset != authormeshpotion.MeshPivotBottomCenter || doc.Vertices != 24 || doc.Primitives != 1 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if math.Abs(doc.MinAfter[1]) > 1e-5 || math.Abs(doc.Delta[0]+3) > 1e-5 || math.Abs(doc.Delta[1]+1) > 1e-5 || math.Abs(doc.Delta[2]-2) > 1e-5 {

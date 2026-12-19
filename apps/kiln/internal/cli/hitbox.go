@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -24,12 +24,12 @@ var hitboxCommand = &command{
 
 type hitboxCommandResult struct {
 	result
-	Input    string                 `json:"input"`
-	Preset   author.HitboxPreset    `json:"preset"`
-	Output   string                 `json:"output,omitempty"`
-	Mesh     string                 `json:"mesh,omitempty"`
-	Volumes  int                    `json:"volumes"`
-	Manifest *author.HitboxManifest `json:"manifest,omitempty"`
+	Input    string                          `json:"input"`
+	Preset   authormeshchest.HitboxPreset    `json:"preset"`
+	Output   string                          `json:"output,omitempty"`
+	Mesh     string                          `json:"mesh,omitempty"`
+	Volumes  int                             `json:"volumes"`
+	Manifest *authormeshchest.HitboxManifest `json:"manifest,omitempty"`
 }
 
 func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -40,7 +40,7 @@ func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
 		outPath   string
 		jsonOut   bool
 	)
-	fs.StringVar(&presetStr, "preset", string(author.HitboxPresetHumanoid), "combat volume `preset`: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule)")
+	fs.StringVar(&presetStr, "preset", string(authormeshchest.HitboxPresetHumanoid), "combat volume `preset`: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule)")
 	fs.Float64Var(&padding, "padding", 0, "uniform inflate/deflate margin in `metres`")
 	fs.StringVar(&meshOut, "mesh", "", "optional translucent color-coded debug visualization `.glb` `file` (red=critical/hitbox, green=torso, yellow=limbs)")
 	fs.StringVar(&outPath, "o", "", "output combat hitbox manifest JSON `file` (e.g. hitboxes.json)")
@@ -50,7 +50,7 @@ func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("hitbox takes one model file, got %d arguments", len(args))
 		}
-		preset, err := author.ParseHitboxPreset(presetStr)
+		preset, err := authormeshchest.ParseHitboxPreset(presetStr)
 		if err != nil {
 			return usagef("-preset: %v", err)
 		}
@@ -80,7 +80,7 @@ func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		manifest, err := author.GenerateHitboxes(sc, author.HitboxOptions{
+		manifest, err := authormeshchest.GenerateHitboxes(sc, authormeshchest.HitboxOptions{
 			Preset:  preset,
 			Padding: padding,
 		})
@@ -100,7 +100,7 @@ func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if meshOut != "" {
-			glb, err := author.EncodeHitboxDebugGLB(manifest)
+			glb, err := authormeshchest.EncodeHitboxDebugGLB(manifest)
 			if err != nil {
 				return err
 			}

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshpipeCommand = &clikit.Command{
 
 type mpipResult struct {
 	clikit.Result
-	author.MeshPipeReport
+	authorcore.MeshPipeReport
 }
 
 func mpipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPipeOptions()
+	defaults := authorcore.DefaultMeshPipeOptions()
 	var (
 		outPath    string
 		pointsSpec string
@@ -46,7 +46,7 @@ func mpipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&pointsSpec, "points", "",
 		"semicolon-separated 3D `x,y,z` control points in meters (e.g. \"0,0,0;0,2,0;2,2,0\")")
 	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("built-in 3D path `preset` (ignored when -points is set): %s", strings.Join(author.MeshPipePresets(), ", ")))
+		fmt.Sprintf("built-in 3D path `preset` (ignored when -points is set): %s", strings.Join(authorcore.MeshPipePresets(), ", ")))
 	fs.Float64Var(&radius, "radius", defaults.Radius,
 		"tube cross-section `radius` in meters (> 0)")
 	fs.Float64Var(&endRadius, "end-radius", defaults.EndRadius,
@@ -96,20 +96,20 @@ func mpipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(uvTileV) || math.IsInf(uvTileV, 0) || uvTileV <= 0 {
 			return clikit.Usagef("-uv-tile-v must be finite and > 0, got %v", uvTileV)
 		}
-		if _, err := author.ParseMeshPipeColor(colorHex); err != nil {
+		if _, err := authorcore.ParseMeshPipeColor(colorHex); err != nil {
 			return clikit.Usagef("-color: %v", err)
 		}
 
 		var pts [][3]float64
 		if strings.TrimSpace(pointsSpec) != "" {
 			var err error
-			pts, err = author.ParseMeshPipePoints(pointsSpec)
+			pts, err = authorcore.ParseMeshPipePoints(pointsSpec)
 			if err != nil {
 				return clikit.Usagef("-points: %v", err)
 			}
 		}
 
-		opts := author.MeshPipeOptions{
+		opts := authorcore.MeshPipeOptions{
 			Points:          pts,
 			Preset:          preset,
 			Smooth:          smooth,
@@ -124,7 +124,7 @@ func mpipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaterialName:    material,
 		}
 
-		rep, err := author.WriteMeshPipeGLB(outPath, opts)
+		rep, err := authorcore.WriteMeshPipeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

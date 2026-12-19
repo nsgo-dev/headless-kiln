@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshantennaCommand = &clikit.Command{
 
 type mantResult struct {
 	clikit.Result
-	author.MeshAntennaReport
+	authormeshbathtub.MeshAntennaReport
 }
 
 func mantDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAntennaOptions()
+	defaults := authormeshbathtub.DefaultMeshAntennaOptions()
 	var (
 		outPath    string
 		style      string
@@ -68,7 +69,7 @@ func mantDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-elements must be in [3, 12], got %d", elements)
 		}
 
-		opts := author.MeshAntennaOptions{
+		opts := authormeshbathtub.MeshAntennaOptions{
 			Style:      style,
 			Height:     height,
 			Elements:   elements,
@@ -78,7 +79,7 @@ func mantDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  glowColor,
 		}
 
-		rep, err := author.WriteMeshAntennaGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshAntennaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

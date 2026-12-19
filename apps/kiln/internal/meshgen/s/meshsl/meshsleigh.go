@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshsleighCommand = &clikit.Command{
 
 type mslgResult struct {
 	clikit.Result
-	author.MeshSleighReport
+	authormeshsplit.MeshSleighReport
 }
 
 func mslgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSleighOptions()
+	defaults := authormeshsplit.DefaultMeshSleighOptions()
 	var (
 		outPath     string
 		preset      string
@@ -70,11 +70,11 @@ func mslgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case author.MeshSleighPresetHoliday,
-			author.MeshSleighPresetTroika,
-			author.MeshSleighPresetDogsled,
-			author.MeshSleighPresetBobsled,
-			author.MeshSleighPresetIceQueen:
+		case authormeshsplit.MeshSleighPresetHoliday,
+			authormeshsplit.MeshSleighPresetTroika,
+			authormeshsplit.MeshSleighPresetDogsled,
+			authormeshsplit.MeshSleighPresetBobsled,
+			authormeshsplit.MeshSleighPresetIceQueen:
 		default:
 			return clikit.Usagef("-preset must be holiday, troika, dogsled, bobsled, or icequeen, got %q", preset)
 		}
@@ -95,7 +95,7 @@ func mslgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshSleighOptions{
+		opts := authormeshsplit.MeshSleighOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -112,7 +112,7 @@ func mslgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:  lightColor,
 		}
 
-		rep, err := author.WriteMeshSleighGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSleighGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

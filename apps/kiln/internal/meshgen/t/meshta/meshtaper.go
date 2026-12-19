@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshtaperCommand = &clikit.Command{
 
 type mtprResult struct {
 	clikit.Result
-	author.MeshTaperReport
+	authormeshtelevision.MeshTaperReport
 }
 
 func mtprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTaperOptions()
+	defaults := authormeshtelevision.DefaultMeshTaperOptions()
 	var (
 		axisStr          string
 		factor           float64
@@ -62,20 +62,20 @@ func mtprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-limit-min and -limit-max must satisfy 0 <= limit-min < limit-max <= 1, got [%v, %v]", limitMin, limitMax)
 		}
 
-		axis, err := author.ParseMeshTaperAxis(axisStr)
+		axis, err := authormeshtelevision.ParseMeshTaperAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
-		curve, err := author.ParseMeshTaperCurve(curveStr)
+		curve, err := authormeshtelevision.ParseMeshTaperCurve(curveStr)
 		if err != nil {
 			return clikit.Usagef("-curve: %v", err)
 		}
-		lockAxis, err := author.ParseMeshTaperLockAxis(axis, lockAxisStr)
+		lockAxis, err := authormeshtelevision.ParseMeshTaperLockAxis(axis, lockAxisStr)
 		if err != nil {
 			return clikit.Usagef("-lock-axis: %v", err)
 		}
 
-		opts := author.MeshTaperOptions{
+		opts := authormeshtelevision.MeshTaperOptions{
 			Axis:             axis,
 			Factor:           factor,
 			LimitMin:         limitMin,
@@ -85,7 +85,7 @@ func mtprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.TaperMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshtelevision.TaperMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

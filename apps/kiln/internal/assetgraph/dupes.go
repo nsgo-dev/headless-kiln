@@ -20,7 +20,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/tooling/refs"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -228,7 +229,7 @@ func (g *graph) gltfMaterials(p string, doc *gltfDoc, embedded map[int]string, f
 		var name string
 		_ = json.Unmarshal(m["name"], &name)
 		idx := i
-		sum := sha256.Sum256([]byte("gltf:" + author.MaterialSignature(rewritten)))
+		sum := sha256.Sum256([]byte("gltf:" + authorbuild.MaterialSignature(rewritten)))
 		out = append(out, materialCopy{hex.EncodeToString(sum[:]), MaterialItem{File: p, Material: &idx, Name: name}})
 	}
 	return out

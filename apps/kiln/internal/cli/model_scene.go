@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -133,8 +133,8 @@ func loadModelVariant(path, variant string) (*scene.Scene, []diag.Diagnostic, er
 	if err != nil {
 		return nil, nil, err
 	}
-	sel, err := author.SelectGLBVariant(data, variant)
-	if ve, ok := errors.AsType[*author.VariantError](err); ok {
+	sel, err := authorbuild.SelectGLBVariant(data, variant)
+	if ve, ok := errors.AsType[*authorbuild.VariantError](err); ok {
 		return nil, nil, usagef("-variant: %s: %v", path, ve)
 	}
 	if err != nil {

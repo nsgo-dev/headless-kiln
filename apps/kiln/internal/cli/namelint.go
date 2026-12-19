@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -30,12 +30,12 @@ type namelintResult struct {
 
 // namelintFile is one linted file; with -fix, its findings are those left in Output.
 type namelintFile struct {
-	File     string              `json:"file"`
-	Output   string              `json:"output,omitempty"`
-	OK       bool                `json:"ok"`
-	Errors   int                 `json:"errors"`
-	Warnings int                 `json:"warnings"`
-	Renames  []author.NameRename `json:"renames,omitempty"`
+	File     string                 `json:"file"`
+	Output   string                 `json:"output,omitempty"`
+	OK       bool                   `json:"ok"`
+	Errors   int                    `json:"errors"`
+	Warnings int                    `json:"warnings"`
+	Renames  []authorglb.NameRename `json:"renames,omitempty"`
 }
 
 // namelintInput is a .glb to lint and, with -fix, where its renamed copy goes.
@@ -52,7 +52,7 @@ func defineNamelint(a *app, fs *flag.FlagSet) func(args []string) error {
 		strict bool
 		asJSON bool
 	)
-	fs.StringVar(&engine, "engine", "", "naming `convention`: "+strings.Join(author.NameLintEngines, ", ")+" (required)")
+	fs.StringVar(&engine, "engine", "", "naming `convention`: "+strings.Join(authorglb.NameLintEngines, ", ")+" (required)")
 	fs.StringVar(&rules, "rules", "", "YAML `file` overriding the engine's rules: maxLength, invalidChars, nodeInvalidChars, kinds.<kind>.prefixes, extraPrefixes and case, textureSuffixes.<role>, and remove")
 	fs.BoolVar(&fix, "fix", false, "write a copy of each file with its names fixed to -o; only names (and the uris of images beside the file) change")
 	fs.StringVar(&out, "o", "", "with -fix, the output `.glb` for one input file, else a directory the files keep their paths under (required with -fix)")
@@ -61,18 +61,18 @@ func defineNamelint(a *app, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		engine = strings.ToLower(strings.TrimSpace(engine))
 		if engine == "" {
-			return usagef("-engine is required: %s", strings.Join(author.NameLintEngines, ", "))
+			return usagef("-engine is required: %s", strings.Join(authorglb.NameLintEngines, ", "))
 		}
-		r, err := author.NameRulesFor(engine)
+		r, err := authorglb.NameRulesFor(engine)
 		if err != nil {
-			return usagef("-engine must be one of %s, got %q", strings.Join(author.NameLintEngines, ", "), engine)
+			return usagef("-engine must be one of %s, got %q", strings.Join(authorglb.NameLintEngines, ", "), engine)
 		}
 		if rules != "" {
 			data, err := os.ReadFile(rules)
 			if err != nil {
 				return err
 			}
-			if r, err = author.ApplyNameRulesYAML(r, data); err != nil {
+			if r, err = authorglb.ApplyNameRulesYAML(r, data); err != nil {
 				return usagef("-rules %s: %v", rules, err)
 			}
 		}
@@ -92,7 +92,7 @@ func defineNamelint(a *app, fs *flag.FlagSet) func(args []string) error {
 			fr := namelintFile{File: in.path}
 			linted, file := glb, in.path
 			if fix {
-				fixed, renames, err := author.FixGLBNames(glb, r)
+				fixed, renames, err := authorglb.FixGLBNames(glb, r)
 				if err != nil {
 					return fmt.Errorf("namelint %s: %w", in.path, err)
 				}
@@ -108,7 +108,7 @@ func defineNamelint(a *app, fs *flag.FlagSet) func(args []string) error {
 				fr.Output, fr.Renames = in.out, renames
 				linted, file = fixed, in.out
 			}
-			ds, err := author.LintGLBNames(linted, file, r)
+			ds, err := authorglb.LintGLBNames(linted, file, r)
 			if err != nil {
 				return fmt.Errorf("namelint %s: %w", file, err)
 			}
@@ -217,14 +217,14 @@ func namelintInputs(args []string, out string) ([]namelintInput, error) {
 }
 
 // copyNamelintImages copies the image files fixed references beside in.out from beside in.path, under their new names where -fix renamed them, so the copy keeps its textures.
-func copyNamelintImages(in namelintInput, fixed []byte, renames []author.NameRename) error {
+func copyNamelintImages(in namelintInput, fixed []byte, renames []authorglb.NameRename) error {
 	from := map[string]string{}
 	for _, rn := range renames {
 		if strings.HasSuffix(rn.Field, ".uri") {
 			from[rn.To] = rn.From
 		}
 	}
-	uris, err := author.GLBImageFileURIs(fixed)
+	uris, err := authorglb.GLBImageFileURIs(fixed)
 	if err != nil {
 		return err
 	}

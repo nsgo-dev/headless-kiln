@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MesharchCommand = &clikit.Command{
 
 type marcResult struct {
 	clikit.Result
-	author.MeshArchReport
+	authorcrowd.MeshArchReport
 }
 
 func marcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshArchOptions()
+	defaults := authorcrowd.DefaultMeshArchOptions()
 	var (
 		outPath   string
 		style     string
@@ -76,7 +76,7 @@ func marcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [4, 48], got %d", segments)
 		}
 
-		opts := author.MeshArchOptions{
+		opts := authorcrowd.MeshArchOptions{
 			Style:     style,
 			Span:      span,
 			Height:    height,
@@ -87,7 +87,7 @@ func marcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshArchGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshArchGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

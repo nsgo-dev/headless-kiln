@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbillboardCommand = &clikit.Command{
 
 type mblbResult struct {
 	clikit.Result
-	author.MeshBillboardReport
+	authorseamrepair.MeshBillboardReport
 }
 
 func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBillboardOptions()
+	defaults := authorseamrepair.DefaultMeshBillboardOptions()
 	var (
 		outPath      string
 		layout       string
@@ -113,7 +113,7 @@ func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-normal-mode must be up, radial, or face, got %q", normalMode)
 		}
 
-		opts := author.MeshBillboardOptions{
+		opts := authorseamrepair.MeshBillboardOptions{
 			Layout:       layout,
 			Cards:        cards,
 			Width:        width,
@@ -130,7 +130,7 @@ func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.WriteMeshBillboardGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBillboardGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

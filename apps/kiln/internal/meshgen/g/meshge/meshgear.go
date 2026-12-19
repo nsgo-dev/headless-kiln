@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshgearCommand = &clikit.Command{
 
 type mgerResult struct {
 	clikit.Result
-	author.MeshGearReport
+	authormeshglobe.MeshGearReport
 }
 
 func mgerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGearOptions()
+	defaults := authormeshglobe.DefaultMeshGearOptions()
 	var (
 		outPath   string
 		style     string
@@ -84,7 +85,7 @@ func mgerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-skew must be in [-45, 45], got %v", skew)
 		}
 
-		opts := author.MeshGearOptions{
+		opts := authormeshglobe.MeshGearOptions{
 			Style:     style,
 			Teeth:     teeth,
 			Radius:    radius,
@@ -96,7 +97,7 @@ func mgerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			HubColor:  hubColor,
 		}
 
-		rep, err := author.WriteMeshGearGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshGearGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

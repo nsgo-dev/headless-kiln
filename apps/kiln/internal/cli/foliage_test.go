@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 
@@ -252,7 +252,7 @@ func TestFoliageCLIPivotPainterTextures(t *testing.T) {
 		if p.Y > 2.0001 || (p.Y > 1.9999 && p.X == 0) {
 			want = 1
 		}
-		if got := author.PivotPainterIndex(part.Mesh.UV2s[i], pp.Width, pp.Height); got != want {
+		if got := authorsolidify.PivotPainterIndex(part.Mesh.UV2s[i], pp.Width, pp.Height); got != want {
 			t.Errorf("vertex %v decodes to element %d, want %d", p, got, want)
 		}
 	}

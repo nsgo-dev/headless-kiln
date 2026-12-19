@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshgramophoneCommand = &clikit.Command{
 
 type mgrmResult struct {
 	clikit.Result
-	author.MeshGramophoneReport
+	authormeshhydrant.MeshGramophoneReport
 }
 
 func mgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGramophoneOptions()
+	defaults := authormeshhydrant.DefaultMeshGramophoneOptions()
 	var (
 		outPath    string
 		preset     string
@@ -97,7 +98,7 @@ func mgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshGramophoneOptions{
+		opts := authormeshhydrant.MeshGramophoneOptions{
 			Preset:     preset,
 			BaseWidth:  baseWidth,
 			BaseHeight: baseHeight,
@@ -114,7 +115,7 @@ func mgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LabelColor: labelColor,
 		}
 
-		rep, err := author.WriteMeshGramophoneGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshGramophoneGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

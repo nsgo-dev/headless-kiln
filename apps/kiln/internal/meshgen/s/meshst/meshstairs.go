@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshstairsCommand = &clikit.Command{
 
 type mstrResult struct {
 	clikit.Result
-	author.MeshStairsReport
+	authormeshbook.MeshStairsReport
 }
 
 func mstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshStairsOptions()
+	defaults := authormeshbook.DefaultMeshStairsOptions()
 	var (
 		outPath   string
 		layout    string
@@ -59,7 +59,7 @@ func mstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshstairs needs -o <output.glb>")
 		}
 
-		opts := author.MeshStairsOptions{
+		opts := authormeshbook.MeshStairsOptions{
 			Layout:    layout,
 			Steps:     steps,
 			Width:     width,
@@ -72,7 +72,7 @@ func mstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RailColor: railColor,
 		}
 
-		rep, err := author.WriteMeshStairsGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshStairsGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshstairs: ") &&
 				!strings.Contains(err.Error(), "export glb") &&

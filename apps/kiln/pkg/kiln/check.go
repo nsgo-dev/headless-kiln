@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -82,7 +82,7 @@ type CheckResult struct {
 	Dependencies []string
 }
 
-func toAuthorCheckOptions(opts CheckOptions) (author.CheckOptions, error) {
+func toAuthorCheckOptions(opts CheckOptions) (authorglb.CheckOptions, error) {
 	b := opts.Budget
 	limits := scene.BudgetOptions{
 		MaxTriangles: b.MaxTriangles, MaxMaterials: b.MaxMaterials, MaxBones: b.MaxBones, MaxVertices: b.MaxVertices, MaxDrawCalls: b.MaxDrawCalls,
@@ -90,18 +90,18 @@ func toAuthorCheckOptions(opts CheckOptions) (author.CheckOptions, error) {
 		RequireUV: b.RequireUV, RequireWatertight: b.RequireWatertight, RequireGrounded: b.RequireGrounded, PBRRanges: b.PBRRanges,
 	}
 	if limits.Invalid() {
-		return author.CheckOptions{}, fmt.Errorf("kiln: budget limits must be non-negative")
+		return authorglb.CheckOptions{}, fmt.Errorf("kiln: budget limits must be non-negative")
 	}
 	var bOpts scene.BudgetOptions
 	if p := strings.ToLower(strings.TrimSpace(b.Preset)); p != "" {
 		var err error
 		bOpts, err = scene.BudgetPreset(p)
 		if err != nil {
-			return author.CheckOptions{}, fmt.Errorf("kiln: budget preset: %w", err)
+			return authorglb.CheckOptions{}, fmt.Errorf("kiln: budget preset: %w", err)
 		}
 	}
 	bOpts = bOpts.Merge(limits)
-	return author.CheckOptions{
+	return authorglb.CheckOptions{
 		Camera:            opts.Camera,
 		Width:             opts.Width,
 		Height:            opts.Height,
@@ -131,7 +131,7 @@ func Check(ctx context.Context, path string, opts CheckOptions) (*CheckResult, e
 	if err != nil {
 		return &CheckResult{}, err
 	}
-	res, err := author.Check(ctx, path, aOpts)
+	res, err := authorglb.Check(ctx, path, aOpts)
 	if res == nil {
 		return &CheckResult{}, err
 	}
@@ -148,7 +148,7 @@ func CheckFS(ctx context.Context, fsys fs.FS, name string, opts CheckOptions) (*
 	if err != nil {
 		return &CheckResult{}, err
 	}
-	res, err := author.CheckFS(ctx, fsys, name, aOpts)
+	res, err := authorglb.CheckFS(ctx, fsys, name, aOpts)
 	if res == nil {
 		return &CheckResult{}, err
 	}

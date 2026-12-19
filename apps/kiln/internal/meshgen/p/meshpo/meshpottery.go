@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshpotteryCommand = &clikit.Command{
 
 type mpotResult struct {
 	clikit.Result
-	author.MeshPotteryReport
+	authorcore.MeshPotteryReport
 }
 
 func mpotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPotteryOptions()
+	defaults := authorcore.DefaultMeshPotteryOptions()
 	var (
 		styleStr  string
 		height    float64
@@ -39,7 +39,7 @@ func mpotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&styleStr, "style", defaults.Style,
-		fmt.Sprintf("vessel silhouette `style`: %s", strings.Join(author.MeshPotteryStyles(), ", ")))
+		fmt.Sprintf("vessel silhouette `style`: %s", strings.Join(authorcore.MeshPotteryStyles(), ", ")))
 	fs.Float64Var(&height, "height", defaults.Height,
 		"overall vessel body height in `meters` (> 0)")
 	fs.Float64Var(&radius, "radius", defaults.Radius,
@@ -72,7 +72,7 @@ func mpotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
-		style, err := author.ParseMeshPotteryStyle(styleStr)
+		style, err := authorcore.ParseMeshPotteryStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
@@ -85,10 +85,10 @@ func mpotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if segments < 6 || segments > 128 {
 			return clikit.Usagef("-segments must be in [6, 128], got %d", segments)
 		}
-		if _, err := author.ParseMeshPotteryColor(bodyColor); err != nil {
+		if _, err := authorcore.ParseMeshPotteryColor(bodyColor); err != nil {
 			return clikit.Usagef("-body-color: %v", err)
 		}
-		if _, err := author.ParseMeshPotteryColor(trimColor); err != nil {
+		if _, err := authorcore.ParseMeshPotteryColor(trimColor); err != nil {
 			return clikit.Usagef("-trim-color: %v", err)
 		}
 
@@ -97,7 +97,7 @@ func mpotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			setFlags[f.Name] = true
 		})
 
-		opts := author.MeshPotteryOptions{
+		opts := authorcore.MeshPotteryOptions{
 			Style:           style,
 			Height:          height,
 			Radius:          radius,
@@ -110,7 +110,7 @@ func mpotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:            seed,
 		}
 
-		rep, err := author.MeshPotteryGLB(outPath, opts)
+		rep, err := authorcore.MeshPotteryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

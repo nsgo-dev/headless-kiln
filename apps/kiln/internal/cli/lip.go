@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/sound"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -47,8 +47,8 @@ type lipResult struct {
 	Replaced      []string `json:"replaced,omitempty"`
 	Audio         string   `json:"audio,omitempty"`
 	// AudioReport describes the -audio analysis.
-	AudioReport *author.LipAudioReport `json:"audioReport,omitempty"`
-	CuesFile    string                 `json:"cuesFile,omitempty"`
+	AudioReport *authormorph.LipAudioReport `json:"audioReport,omitempty"`
+	CuesFile    string                      `json:"cuesFile,omitempty"`
 	// JawJoint is the jaw joint the clip turns about its signed local JawAxis, opening at most JawMax degrees.
 	JawJoint string  `json:"jawJoint,omitempty"`
 	JawAxis  string  `json:"jawAxis,omitempty"`
@@ -78,22 +78,22 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	fs.StringVar(&text, "text", "", "English dialogue `text` converted to timed visemes (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it")
-	fs.Float64Var(&wpm, "wpm", author.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text")
+	fs.Float64Var(&wpm, "wpm", authormorph.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text")
 	fs.StringVar(&cuesSpec, "cues", "", "explicit timed viseme `cues` (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes")
 	fs.StringVar(&audioPath, "audio", "", "voice-over `wav` (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order")
-	fs.Float64Var(&smooth, "smooth", author.DefaultLipAudioSmooth, "with -audio, co-articulation window in `seconds`: the shortest a viseme holds and how long each change blends")
+	fs.Float64Var(&smooth, "smooth", authormorph.DefaultLipAudioSmooth, "with -audio, co-articulation window in `seconds`: the shortest a viseme holds and how long each change blends")
 	fs.StringVar(&set, "set", "auto", "morph target `set` to drive: auto (any known naming), visemes (the Oculus viseme_ shapes) or arkit (ARKit blend shapes)")
 	fs.StringVar(&exportCues, "export-cues", "", "also write the timed viseme cues to a JSON `file` that -cues reads back")
-	fs.IntVar(&fps, "fps", author.DefaultLipSyncFPS, fmt.Sprintf("animation sample rate `N` in frames per second (1-%d)", author.MaxLipSyncFPS))
-	fs.Float64Var(&intensity, "intensity", author.DefaultLipSyncIntensity, "viseme morph weight scale `multiplier` (> 0)")
-	fs.StringVar(&clipName, "clip-name", author.DefaultLipSyncClipName, "glTF animation clip `name`")
-	fs.Float64Var(&blinkInterval, "blink-interval", author.DefaultLipSyncBlinkInterval, "seconds between natural periodic eye `blinks`")
+	fs.IntVar(&fps, "fps", authormorph.DefaultLipSyncFPS, fmt.Sprintf("animation sample rate `N` in frames per second (1-%d)", authormorph.MaxLipSyncFPS))
+	fs.Float64Var(&intensity, "intensity", authormorph.DefaultLipSyncIntensity, "viseme morph weight scale `multiplier` (> 0)")
+	fs.StringVar(&clipName, "clip-name", authormorph.DefaultLipSyncClipName, "glTF animation clip `name`")
+	fs.Float64Var(&blinkInterval, "blink-interval", authormorph.DefaultLipSyncBlinkInterval, "seconds between natural periodic eye `blinks`")
 	fs.BoolVar(&noBlinks, "no-blinks", false, "disable periodic eye blink keyframes")
 	fs.BoolVar(&autoMorph, "auto-morph", false, "generate facial morph targets (kiln morph -pack facial) if the mesh has none")
 	fs.StringVar(&out, "o", "", "output animated GLB `file` (default out/<name>-lip.glb)")
 	fs.StringVar(&timelinePath, "timeline", "", "optional output JSON `file` with viseme cues and per-target weight curves")
-	fs.StringVar(&jaw, "jaw", author.LipJawAuto, "turn the rig's jaw joint (Jaw, jaw, FACIAL_C_Jaw or any naming kiln retargetmap maps) with the visemes: `mode` auto (when the rig has one), on (require one) or off")
-	fs.Float64Var(&jawMax, "jaw-max", author.DefaultLipJawMax, fmt.Sprintf("the jaw's widest opening in `degrees`, on an open vowel (at most %g); left unset, it is halved when viseme shapes open the mouth too", author.MaxLipJawMax))
+	fs.StringVar(&jaw, "jaw", authormorph.LipJawAuto, "turn the rig's jaw joint (Jaw, jaw, FACIAL_C_Jaw or any naming kiln retargetmap maps) with the visemes: `mode` auto (when the rig has one), on (require one) or off")
+	fs.Float64Var(&jawMax, "jaw-max", authormorph.DefaultLipJawMax, fmt.Sprintf("the jaw's widest opening in `degrees`, on an open vowel (at most %g); left unset, it is halved when viseme shapes open the mouth too", authormorph.MaxLipJawMax))
 	fs.StringVar(&jawAxis, "jaw-axis", "auto", "the jaw joint's local `axis` to turn about: x, y or z, or auto for the one whose rotation moves the chin down; the direction is always the one that opens the mouth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -117,8 +117,8 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set == "auto" {
 			set = ""
-		} else if !slices.Contains(author.LipSyncSets, set) {
-			return usagef("-set %q: want auto, %s", set, strings.Join(author.LipSyncSets, " or "))
+		} else if !slices.Contains(authormorph.LipSyncSets, set) {
+			return usagef("-set %q: want auto, %s", set, strings.Join(authormorph.LipSyncSets, " or "))
 		}
 		if exportCues != "" && strings.ToLower(filepath.Ext(exportCues)) != ".json" {
 			return usagef("-export-cues %q must end with .json", exportCues)
@@ -126,8 +126,8 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if hasText && (math.IsNaN(wpm) || math.IsInf(wpm, 0) || wpm <= 0) {
 			return usagef("-wpm must be finite and > 0, got %v", wpm)
 		}
-		if fps < 1 || fps > author.MaxLipSyncFPS {
-			return usagef("-fps must be between 1 and %d, got %d", author.MaxLipSyncFPS, fps)
+		if fps < 1 || fps > authormorph.MaxLipSyncFPS {
+			return usagef("-fps must be between 1 and %d, got %d", authormorph.MaxLipSyncFPS, fps)
 		}
 		if math.IsNaN(intensity) || math.IsInf(intensity, 0) || intensity <= 0 {
 			return usagef("-intensity must be finite and > 0, got %v", intensity)
@@ -135,14 +135,14 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(clipName) == "" {
 			return usagef("-clip-name must not be empty")
 		}
-		if !slices.Contains(author.LipJawModes, jaw) {
+		if !slices.Contains(authormorph.LipJawModes, jaw) {
 			return usagef("-jaw %q: want auto, on or off", jaw)
 		}
-		if !slices.Contains(author.LipJawAxes, jawAxis) {
+		if !slices.Contains(authormorph.LipJawAxes, jawAxis) {
 			return usagef("-jaw-axis %q: want auto, x, y or z", jawAxis)
 		}
-		if math.IsNaN(jawMax) || jawMax <= 0 || jawMax > author.MaxLipJawMax {
-			return usagef("-jaw-max must be > 0 and at most %g, got %v", author.MaxLipJawMax, jawMax)
+		if math.IsNaN(jawMax) || jawMax <= 0 || jawMax > authormorph.MaxLipJawMax {
+			return usagef("-jaw-max must be > 0 and at most %g, got %v", authormorph.MaxLipJawMax, jawMax)
 		}
 		jawMaxSet := false
 		fs.Visit(func(f *flag.Flag) { jawMaxSet = jawMaxSet || f.Name == "jaw-max" })
@@ -153,18 +153,18 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-blink-interval must be finite and > 0, got %v", blinkInterval)
 		}
 
-		var parsedCues []author.VisemeCue
+		var parsedCues []authormorph.VisemeCue
 		if hasCues && strings.EqualFold(filepath.Ext(strings.TrimSpace(cuesSpec)), ".json") {
 			data, err := os.ReadFile(strings.TrimSpace(cuesSpec))
 			if err != nil {
 				return err
 			}
-			if parsedCues, err = author.ParseVisemeCuesJSON(data); err != nil {
+			if parsedCues, err = authormorph.ParseVisemeCuesJSON(data); err != nil {
 				return usagef("-cues %s: %v", cuesSpec, err)
 			}
 		} else if hasCues {
 			var err error
-			parsedCues, err = author.ParseVisemeCues(cuesSpec)
+			parsedCues, err = authormorph.ParseVisemeCues(cuesSpec)
 			if err != nil {
 				return usagef("%v", err)
 			}
@@ -195,7 +195,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("-audio %s: %w", audioPath, err)
 			}
-			cues, rep, err := author.LipAudioCues(pcm, author.LipAudioOptions{Text: text, Smooth: smooth})
+			cues, rep, err := authormorph.LipAudioCues(pcm, authormorph.LipAudioOptions{Text: text, Smooth: smooth})
 			if err != nil {
 				return fmt.Errorf("-audio %s: %w", audioPath, err)
 			}
@@ -208,7 +208,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if hasAudio {
 			bakeText = ""
 		}
-		opts := author.LipSyncOptions{
+		opts := authormorph.LipSyncOptions{
 			Text:          bakeText,
 			WPM:           wpm,
 			Cues:          parsedCues,
@@ -224,7 +224,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			res         *author.LipSyncResult
+			res         *authormorph.LipSyncResult
 			autoMorphed bool
 		)
 
@@ -234,10 +234,10 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			res, err = author.BakeLipSyncGLB(raw, opts)
+			res, err = authormorph.BakeLipSyncGLB(raw, opts)
 			// -auto-morph still adds the facial pack to a rig whose jaw alone could talk.
 			if err != nil || (autoMorph && len(res.Timeline.MappedTargets) == 0) {
-				if err != nil && (!errors.Is(err, author.ErrNoFacialMorphTargets) || !autoMorph) {
+				if err != nil && (!errors.Is(err, authormorph.ErrNoFacialMorphTargets) || !autoMorph) {
 					return err
 				}
 				sc, ds, lerr := loadMeshInput(inputPath)
@@ -248,12 +248,12 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 				if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				glbBytes, morphed, merr := author.EnsureFacialMorphTargetsGLB(sc.Built)
+				glbBytes, morphed, merr := authormorph.EnsureFacialMorphTargetsGLB(sc.Built)
 				if merr != nil {
 					return merr
 				}
 				autoMorphed = morphed
-				res, err = author.BakeLipSyncGLB(glbBytes, opts)
+				res, err = authormorph.BakeLipSyncGLB(glbBytes, opts)
 				if err != nil {
 					return err
 				}
@@ -270,7 +270,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			var glbBytes []byte
 			if autoMorph {
 				var merr error
-				glbBytes, autoMorphed, merr = author.EnsureFacialMorphTargetsGLB(sc.Built)
+				glbBytes, autoMorphed, merr = authormorph.EnsureFacialMorphTargetsGLB(sc.Built)
 				if merr != nil {
 					return merr
 				}
@@ -285,7 +285,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
-			res, err = author.BakeLipSyncGLB(glbBytes, opts)
+			res, err = authormorph.BakeLipSyncGLB(glbBytes, opts)
 			if err != nil {
 				return err
 			}

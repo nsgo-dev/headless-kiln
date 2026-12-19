@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshdisplaceCommand = &clikit.Command{
 
 type mdspResult struct {
 	clikit.Result
-	author.MeshDisplaceReport
+	authorcore.MeshDisplaceReport
 }
 
 func mdspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDisplaceOptions()
+	defaults := authorcore.DefaultMeshDisplaceOptions()
 	var (
 		mapPath          string
 		strength         float64
@@ -72,16 +73,16 @@ func mdspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-uv-scale must be finite and > 0, got %v", uvScale)
 		}
 
-		dir, err := author.ParseMeshDisplaceDirection(directionStr)
+		dir, err := authorcore.ParseMeshDisplaceDirection(directionStr)
 		if err != nil {
 			return clikit.Usagef("-direction: %v", err)
 		}
-		ch, err := author.ParseMeshDisplaceChannel(channelStr)
+		ch, err := authorcore.ParseMeshDisplaceChannel(channelStr)
 		if err != nil {
 			return clikit.Usagef("-channel: %v", err)
 		}
 
-		opts := author.MeshDisplaceOptions{
+		opts := authorcore.MeshDisplaceOptions{
 			MapPath:          mapPath,
 			Strength:         strength,
 			Midlevel:         midlevel,
@@ -93,7 +94,7 @@ func mdspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.DisplaceMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.DisplaceMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

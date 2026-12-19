@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshhammerCommand = &clikit.Command{
 
 type mhmrResult struct {
 	clikit.Result
-	author.MeshHammerReport
+	authormeshhydrant.MeshHammerReport
 }
 
 func mhmrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHammerOptions()
+	defaults := authormeshhydrant.DefaultMeshHammerOptions()
 	var (
 		outPath    string
 		style      string
@@ -72,14 +73,14 @@ func mhmrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return clikit.Usagef("-length must be finite and > 0, got %v", length)
 			}
 		} else {
-			length = author.MeshHammerDefaultLength(style)
+			length = authormeshhydrant.MeshHammerDefaultLength(style)
 		}
 
 		if math.IsNaN(headSize) || math.IsInf(headSize, 0) || headSize < 0.5 || headSize > 2.0 {
 			return clikit.Usagef("-head-size must be in [0.5, 2.0], got %v", headSize)
 		}
 
-		opts := author.MeshHammerOptions{
+		opts := authormeshhydrant.MeshHammerOptions{
 			Style:      style,
 			Length:     length,
 			HeadSize:   headSize,
@@ -89,7 +90,7 @@ func mhmrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshHammerGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHammerGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

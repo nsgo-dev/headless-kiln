@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshskinfixCommand = &clikit.Command{
 
 type mskfResult struct {
 	clikit.Result
-	author.MeshSkinFixReport
+	authormeshsplit.MeshSkinFixReport
 }
 
 func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSkinFixOptions()
+	defaults := authormeshsplit.DefaultMeshSkinFixOptions()
 	var (
 		prune         float64
 		maxInfluences int
@@ -58,13 +58,13 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-fallback-joint must be in [0, %d], got %d", math.MaxUint16, fallbackJoint)
 		}
 
-		opts := author.MeshSkinFixOptions{
+		opts := authormeshsplit.MeshSkinFixOptions{
 			PruneThreshold: prune,
 			MaxInfluences:  maxInfluences,
 			FallbackJoint:  fallbackJoint,
 			SortDescending: sortDesc,
 		}
-		rep, err := author.FixMeshSkinGLB(args[0], outPath, opts)
+		rep, err := authormeshsplit.FixMeshSkinGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

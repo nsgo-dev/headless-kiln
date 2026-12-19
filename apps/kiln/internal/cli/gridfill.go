@@ -3,9 +3,8 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var gridfillCommand = &command{
@@ -17,11 +16,11 @@ var gridfillCommand = &command{
 
 type gfillResult struct {
 	result
-	author.GridFillReport
+	authormeshcolorbake.GridFillReport
 }
 
 func gfillDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultGridFillOptions()
+	defaults := authormeshcolorbake.DefaultGridFillOptions()
 	var (
 		span    int
 		offset  int
@@ -50,7 +49,7 @@ func gfillDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-loop must be -1 or a loop index, got %d", loop)
 		}
 
-		rep, err := author.GridFillGLB(args[0], outPath, author.GridFillOptions{Span: span, Offset: offset, Loop: loop})
+		rep, err := authormeshcolorbake.GridFillGLB(args[0], outPath, authormeshcolorbake.GridFillOptions{Span: span, Offset: offset, Loop: loop})
 		if err != nil {
 			return err
 		}

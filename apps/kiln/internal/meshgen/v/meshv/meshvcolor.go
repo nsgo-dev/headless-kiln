@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshvcolorCommand = &clikit.Command{
 
 type mvclResult struct {
 	clikit.Result
-	author.MeshVColorReport
+	authormeshweld.MeshVColorReport
 }
 
 func mvclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshVColorOptions()
+	defaults := authormeshweld.DefaultMeshVColorOptions()
 	var (
 		mode     string
 		blend    string
@@ -86,7 +87,7 @@ func mvclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := author.MeshVColorOptions{
+		opts := authormeshweld.MeshVColorOptions{
 			Mode:     mode,
 			Blend:    blend,
 			Axis:     axis,
@@ -98,7 +99,7 @@ func mvclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Channels: channels,
 		}
 
-		rep, err := author.EditMeshVColorGLB(args[0], outPath, opts)
+		rep, err := authormeshweld.EditMeshVColorGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

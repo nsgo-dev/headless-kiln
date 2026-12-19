@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +17,11 @@ var MeshtruckCommand = &clikit.Command{
 
 type mthkResult struct {
 	clikit.Result
-	author.MeshTruckReport
+	authormeshbook.MeshTruckReport
 }
 
 func mthkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTruckOptions()
+	defaults := authormeshbook.DefaultMeshTruckOptions()
 	var (
 		outPath    string
 		style      string
@@ -53,7 +53,7 @@ func mthkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshtruck needs -o <output.glb>")
 		}
 
-		opts := author.MeshTruckOptions{
+		opts := authormeshbook.MeshTruckOptions{
 			Style:      style,
 			Length:     length,
 			BedAngle:   bedAngle,
@@ -63,7 +63,7 @@ func mthkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WheelColor: wheelColor,
 		}
 
-		rep, err := author.WriteMeshTruckGLB(outPath, opts)
+		rep, err := authormeshbook.WriteMeshTruckGLB(outPath, opts)
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "meshtruck: ") &&
 				!strings.Contains(err.Error(), "export glb") &&

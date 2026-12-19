@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshdrumkitCommand = &clikit.Command{
 
 type mdrmResult struct {
 	clikit.Result
-	author.MeshDrumkitReport
+	authormeshfiretruck.MeshDrumkitReport
 }
 
 func mdrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshDrumkitOptions()
+	defaults := authormeshfiretruck.DefaultMeshDrumkitOptions()
 	var (
 		outPath     string
 		preset      string
@@ -89,7 +89,7 @@ func mdrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshDrumkitOptions{
+		opts := authormeshfiretruck.MeshDrumkitOptions{
 			Preset:      preset,
 			Scale:       scale,
 			BassRadius:  bassRadius,
@@ -105,7 +105,7 @@ func mdrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeatColor:   seatColor,
 		}
 
-		rep, err := author.WriteMeshDrumkitGLB(outPath, opts)
+		rep, err := authormeshfiretruck.WriteMeshDrumkitGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

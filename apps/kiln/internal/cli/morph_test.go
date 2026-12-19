@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -110,15 +110,15 @@ func TestMorphCLIFacialPackListAuditAndReload(t *testing.T) {
 	if !genRes.OK || genRes.File != out || genRes.Bytes <= 0 {
 		t.Fatalf("unexpected morph result: %+v", genRes)
 	}
-	if len(genRes.Generated) != len(author.FacialMorphNames) {
-		t.Fatalf("generated %d targets, want %d", len(genRes.Generated), len(author.FacialMorphNames))
+	if len(genRes.Generated) != len(authormorph.FacialMorphNames) {
+		t.Fatalf("generated %d targets, want %d", len(genRes.Generated), len(authormorph.FacialMorphNames))
 	}
 	if genRes.Audit == nil || !genRes.Audit.Passed {
 		t.Fatalf("expected passing audit, got %+v", genRes.Audit)
 	}
 	// Preexisting target + 8 facial targets = 9 total.
-	if genRes.Audit.TargetCount != len(author.FacialMorphNames)+1 {
-		t.Fatalf("audit target count = %d, want %d", genRes.Audit.TargetCount, len(author.FacialMorphNames)+1)
+	if genRes.Audit.TargetCount != len(authormorph.FacialMorphNames)+1 {
+		t.Fatalf("audit target count = %d, want %d", genRes.Audit.TargetCount, len(authormorph.FacialMorphNames)+1)
 	}
 
 	// Reload saved GLB via -list and -audit.
@@ -133,8 +133,8 @@ func TestMorphCLIFacialPackListAuditAndReload(t *testing.T) {
 	if !listRes.OK || listRes.Audit == nil || !listRes.Audit.Passed {
 		t.Fatalf("reloaded GLB audit failed: %+v", listRes)
 	}
-	if len(listRes.Targets) != len(author.FacialMorphNames)+1 {
-		t.Fatalf("reloaded GLB has %d targets, want %d", len(listRes.Targets), len(author.FacialMorphNames)+1)
+	if len(listRes.Targets) != len(authormorph.FacialMorphNames)+1 {
+		t.Fatalf("reloaded GLB has %d targets, want %d", len(listRes.Targets), len(authormorph.FacialMorphNames)+1)
 	}
 	for _, st := range listRes.Targets {
 		if !st.Finite || st.AffectedVertices == 0 || st.MaxDelta <= 0 {

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcatwalkCommand = &clikit.Command{
 
 type mctwResult struct {
 	clikit.Result
-	author.MeshCatwalkReport
+	authormeshchest.MeshCatwalkReport
 }
 
 func mctwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCatwalkOptions()
+	defaults := authormeshchest.DefaultMeshCatwalkOptions()
 	var (
 		outPath     string
 		preset      string
@@ -94,7 +94,7 @@ func mctwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 32], got %d", segments)
 		}
 
-		opts := author.MeshCatwalkOptions{
+		opts := authormeshchest.MeshCatwalkOptions{
 			Preset:      preset,
 			Length:      length,
 			Width:       width,
@@ -111,7 +111,7 @@ func mctwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshCatwalkGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshCatwalkGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

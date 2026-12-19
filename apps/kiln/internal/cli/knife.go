@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,7 +31,7 @@ type knifeResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.KnifeProjectReport
+	authormorph.KnifeProjectReport
 }
 
 type knifeLoopFlags []string
@@ -117,7 +117,7 @@ func defineKnife(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&circles, "circle", "circular outline `u,v,radius[,segments]` (16 segments by default); repeatable")
 	fs.StringVar(&axis, "axis", "+z", "side the outlines are seen from: +x, -x, +y, -y, +z or -z")
 	fs.BoolVar(&through, "through", false, "cut every face under the outlines, not only the faces turned toward -axis (Blender Cut Through)")
-	fs.StringVar(&keep, "keep", string(author.KnifeKeepAll), "faces to keep: all (just cut), outside (punch holes) or inside (keep the cut piece)")
+	fs.StringVar(&keep, "keep", string(authormorph.KnifeKeepAll), "faces to keep: all (just cut), outside (punch holes) or inside (keep the cut piece)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-knife.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -126,7 +126,7 @@ func defineKnife(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("knife takes one model or scene file, got %d arguments", len(args))
 		}
-		opts := author.KnifeProjectOptions{Axis: axis, Through: through}
+		opts := authormorph.KnifeProjectOptions{Axis: axis, Through: through}
 		for _, s := range outlines {
 			l, err := parseKnifeOutline(s)
 			if err != nil {
@@ -144,7 +144,7 @@ func defineKnife(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(opts.Outlines) == 0 {
 			return usagef("knife needs at least one -outline or -circle")
 		}
-		k, err := author.ParseKnifeKeep(keep)
+		k, err := authormorph.ParseKnifeKeep(keep)
 		if err != nil {
 			return usagef("-keep: %v", err)
 		}
@@ -183,7 +183,7 @@ func defineKnife(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.KnifeProjectBuilt(sc.Built, opts)
+		rep, err := authormorph.KnifeProjectBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

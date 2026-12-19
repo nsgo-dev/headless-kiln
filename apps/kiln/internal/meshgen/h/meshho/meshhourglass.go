@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshhourglassCommand = &clikit.Command{
 
 type mhrgResult struct {
 	clikit.Result
-	author.MeshHourglassReport
+	authormeshhydrant.MeshHourglassReport
 }
 
 func mhrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshHourglassOptions()
+	defaults := authormeshhydrant.DefaultMeshHourglassOptions()
 	var (
 		outPath    string
 		style      string
@@ -80,7 +80,7 @@ func mhrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshHourglassOptions{
+		opts := authormeshhydrant.MeshHourglassOptions{
 			Style:      style,
 			Height:     height,
 			Progress:   progress,
@@ -91,7 +91,7 @@ func mhrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SandColor:  sandColor,
 			GlassColor: glassColor,
 		}
-		rep, err := author.WriteMeshHourglassGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshHourglassGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

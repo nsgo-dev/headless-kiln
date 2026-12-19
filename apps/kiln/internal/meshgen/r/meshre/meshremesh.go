@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshremeshCommand = &clikit.Command{
 
 type mrmshResult struct {
 	clikit.Result
-	author.MeshRemeshReport
+	authormeshchair.MeshRemeshReport
 }
 
 func mrmshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRemeshOptions()
+	defaults := authormeshchair.DefaultMeshRemeshOptions()
 	var (
 		targetEdge       float64
 		iterations       int
@@ -65,7 +65,7 @@ func mrmshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-triangles must be in [100..250000], got %d", maxTriangles)
 		}
 
-		opts := author.MeshRemeshOptions{
+		opts := authormeshchair.MeshRemeshOptions{
 			TargetEdge:       targetEdge,
 			Iterations:       iterations,
 			Smooth:           smooth,
@@ -74,7 +74,7 @@ func mrmshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.RemeshMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchair.RemeshMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

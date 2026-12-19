@@ -3,10 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
 	"math"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var meshspherizeCommand = &command{
@@ -18,11 +18,11 @@ var meshspherizeCommand = &command{
 
 type msphResult struct {
 	result
-	author.MeshSpherizeReport
+	authormeshchair.MeshSpherizeReport
 }
 
 func msphDefine(a *app, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSpherizeOptions()
+	defaults := authormeshchair.DefaultMeshSpherizeOptions()
 	var (
 		shapeStr         string
 		factor           float64
@@ -54,7 +54,7 @@ func msphDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("meshspherize needs -o <output.glb>")
 		}
 
-		shape, err := author.ParseMeshSpherizeShape(shapeStr)
+		shape, err := authormeshchair.ParseMeshSpherizeShape(shapeStr)
 		if err != nil {
 			return usagef("-shape: %v", err)
 		}
@@ -64,20 +64,20 @@ func msphDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
 			return usagef("-radius must be finite and >= 0, got %v", radius)
 		}
-		axis, err := author.ParseMeshSpherizeAxis(axisStr)
+		axis, err := authorcore.ParseMeshSpherizeAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
-		axes, err := author.ParseMeshSpherizeAxes(axesStr)
+		axes, err := authormeshchair.ParseMeshSpherizeAxes(axesStr)
 		if err != nil {
 			return usagef("-axes: %v", err)
 		}
-		center, err := author.ParseMeshSpherizeCenter(centerStr)
+		center, err := authormeshchair.ParseMeshSpherizeCenter(centerStr)
 		if err != nil {
 			return usagef("-center: %v", err)
 		}
 
-		opts := author.MeshSpherizeOptions{
+		opts := authormeshchair.MeshSpherizeOptions{
 			Shape:            shape,
 			Factor:           factor,
 			Radius:           radius,
@@ -87,7 +87,7 @@ func msphDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.SpherizeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchair.SpherizeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdam"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshcraterCommand = &clikit.Command{
 
 type mcrtrResult struct {
 	clikit.Result
-	author.MeshCraterReport
+	authormeshdam.MeshCraterReport
 }
 
 func mcrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshCraterOptions()
+	defaults := authormeshdam.DefaultMeshCraterOptions()
 	var (
 		outPath     string
 		preset      string
@@ -100,7 +100,7 @@ func mcrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-noise must be in [0, 1], got %v", noiseAmp)
 		}
 
-		opts := author.MeshCraterOptions{
+		opts := authormeshdam.MeshCraterOptions{
 			Preset:      preset,
 			Radius:      radius,
 			Depth:       depth,
@@ -117,7 +117,7 @@ func mcrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor: accentColor,
 		}
 
-		rep, err := author.WriteMeshCraterGLB(outPath, opts)
+		rep, err := authormeshdam.WriteMeshCraterGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

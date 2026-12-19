@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +20,7 @@ var TrussCommand = &clikit.Command{
 
 type trssResult struct {
 	clikit.Result
-	author.TrussReport
+	authormeshuvcopy.TrussReport
 }
 
 func trssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -36,15 +37,15 @@ func trssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out          string
 		asJSON       bool
 	)
-	fs.Float64Var(&radius, "radius", author.DefaultTrussRadius, "strut cylinder radius in `metres` (> 0)")
-	fs.IntVar(&sides, "sides", author.DefaultTrussSides, fmt.Sprintf("radial segments `N` per strut (%d-%d)", author.MinTrussSides, author.MaxTrussSides))
-	fs.Float64Var(&featureAngle, "feature-angle", author.DefaultTrussFeatureAngleDeg, "dihedral angle threshold in `degrees` (0-180); when > 0, skips interior edges between faces flatter than this angle")
+	fs.Float64Var(&radius, "radius", authormeshuvcopy.DefaultTrussRadius, "strut cylinder radius in `metres` (> 0)")
+	fs.IntVar(&sides, "sides", authormeshuvcopy.DefaultTrussSides, fmt.Sprintf("radial segments `N` per strut (%d-%d)", authormeshuvcopy.MinTrussSides, authormeshuvcopy.MaxTrussSides))
+	fs.Float64Var(&featureAngle, "feature-angle", authormeshuvcopy.DefaultTrussFeatureAngleDeg, "dihedral angle threshold in `degrees` (0-180); when > 0, skips interior edges between faces flatter than this angle")
 	fs.BoolVar(&nodes, "nodes", true, "place spherical/octahedral joint connector nodes at vertices incident to kept edges")
-	fs.Float64Var(&nodeScale, "node-scale", author.DefaultTrussNodeScale, fmt.Sprintf("joint node radius multiplier `f` relative to -radius (%.1f-%.1f)", author.MinTrussNodeScale, author.MaxTrussNodeScale))
+	fs.Float64Var(&nodeScale, "node-scale", authormeshuvcopy.DefaultTrussNodeScale, fmt.Sprintf("joint node radius multiplier `f` relative to -radius (%.1f-%.1f)", authormeshuvcopy.MinTrussNodeScale, authormeshuvcopy.MaxTrussNodeScale))
 	fs.BoolVar(&keepOriginal, "keep-original", false, "retain the original solid mesh underneath the generated truss frame")
-	fs.StringVar(&colorHex, "color", author.DefaultTrussColor, "strut material sRGB hex colour `#RRGGBB`")
-	fs.Float64Var(&metallic, "metallic", author.DefaultTrussMetallic, "strut material PBR metallic factor `f` in [0, 1]")
-	fs.Float64Var(&roughness, "roughness", author.DefaultTrussRoughness, "strut material PBR roughness factor `f` in [0, 1]")
+	fs.StringVar(&colorHex, "color", authormeshuvcopy.DefaultTrussColor, "strut material sRGB hex colour `#RRGGBB`")
+	fs.Float64Var(&metallic, "metallic", authormeshuvcopy.DefaultTrussMetallic, "strut material PBR metallic factor `f` in [0, 1]")
+	fs.Float64Var(&roughness, "roughness", authormeshuvcopy.DefaultTrussRoughness, "strut material PBR roughness factor `f` in [0, 1]")
 	fs.StringVar(&out, "o", "", "output `.glb` file path (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,14 +59,14 @@ func trssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {
 			return clikit.Usagef("-radius must be > 0, got %v", radius)
 		}
-		if sides < author.MinTrussSides || sides > author.MaxTrussSides {
-			return clikit.Usagef("-sides must be between %d and %d, got %d", author.MinTrussSides, author.MaxTrussSides, sides)
+		if sides < authormeshuvcopy.MinTrussSides || sides > authormeshuvcopy.MaxTrussSides {
+			return clikit.Usagef("-sides must be between %d and %d, got %d", authormeshuvcopy.MinTrussSides, authormeshuvcopy.MaxTrussSides, sides)
 		}
 		if math.IsNaN(featureAngle) || math.IsInf(featureAngle, 0) || featureAngle < 0 || featureAngle > 180 {
 			return clikit.Usagef("-feature-angle must be in [0, 180], got %v", featureAngle)
 		}
-		if math.IsNaN(nodeScale) || math.IsInf(nodeScale, 0) || nodeScale < author.MinTrussNodeScale || nodeScale > author.MaxTrussNodeScale {
-			return clikit.Usagef("-node-scale must be in [%.1f, %.1f], got %v", author.MinTrussNodeScale, author.MaxTrussNodeScale, nodeScale)
+		if math.IsNaN(nodeScale) || math.IsInf(nodeScale, 0) || nodeScale < authormeshuvcopy.MinTrussNodeScale || nodeScale > authormeshuvcopy.MaxTrussNodeScale {
+			return clikit.Usagef("-node-scale must be in [%.1f, %.1f], got %v", authormeshuvcopy.MinTrussNodeScale, authormeshuvcopy.MaxTrussNodeScale, nodeScale)
 		}
 		if math.IsNaN(metallic) || math.IsInf(metallic, 0) || metallic < 0 || metallic > 1 {
 			return clikit.Usagef("-metallic must be in [0, 1], got %v", metallic)
@@ -73,11 +74,11 @@ func trssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(roughness) || math.IsInf(roughness, 0) || roughness < 0 || roughness > 1 {
 			return clikit.Usagef("-roughness must be in [0, 1], got %v", roughness)
 		}
-		if _, err := author.ParseTrussColor(colorHex); err != nil {
+		if _, err := authormeshuvcopy.ParseTrussColor(colorHex); err != nil {
 			return clikit.Usagef("-color %q must be a 6-digit hex colour (#RRGGBB)", colorHex)
 		}
 
-		rep, err := author.BuildTrussGLB(args[0], strings.TrimSpace(out), author.TrussOptions{
+		rep, err := authormeshuvcopy.BuildTrussGLB(args[0], strings.TrimSpace(out), authormeshuvcopy.TrussOptions{
 			Radius:          radius,
 			Sides:           sides,
 			FeatureAngleDeg: featureAngle,

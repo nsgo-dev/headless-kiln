@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshventCommand = &clikit.Command{
 
 type mvntResult struct {
 	clikit.Result
-	author.MeshVentReport
+	authormeshweld.MeshVentReport
 }
 
 func mvntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshVentOptions()
+	defaults := authormeshweld.DefaultMeshVentOptions()
 	var (
 		outPath   string
 		style     string
@@ -76,7 +76,7 @@ func mvntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-fan-angle must be finite, got %v", fanAngle)
 		}
 
-		opts := author.MeshVentOptions{
+		opts := authormeshweld.MeshVentOptions{
 			Style:     style,
 			Width:     width,
 			Height:    height,
@@ -87,7 +87,7 @@ func mvntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TrimColor: trimColor,
 		}
 
-		rep, err := author.WriteMeshVentGLB(outPath, opts)
+		rep, err := authormeshweld.WriteMeshVentGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshuvprojectCommand = &clikit.Command{
 
 type muvpResult struct {
 	clikit.Result
-	author.MeshUVProjectReport
+	authormeshchest.MeshUVProjectReport
 }
 
 func muvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshUVProjectOptions()
+	defaults := authormeshchest.DefaultMeshUVProjectOptions()
 	var (
 		modeStr           string
 		axisStr           string
@@ -50,11 +50,11 @@ func muvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshuvproject needs -o <output.glb>")
 		}
-		mode, err := author.ParseMeshUVProjectMode(modeStr)
+		mode, err := authormeshchest.ParseMeshUVProjectMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseMeshUVProjectAxis(axisStr)
+		axis, err := authormeshchest.ParseMeshUVProjectAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
@@ -62,7 +62,7 @@ func muvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
 
-		opts := author.MeshUVProjectOptions{
+		opts := authormeshchest.MeshUVProjectOptions{
 			Mode:              mode,
 			Axis:              axis,
 			Scale:             scale,
@@ -70,7 +70,7 @@ func muvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeTangents: recomputeTangents,
 		}
 
-		rep, err := author.UVProjectMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshchest.UVProjectMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

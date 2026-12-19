@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -26,22 +26,22 @@ var destructCommand = &command{
 
 type destructResult struct {
 	result
-	Input                  string                        `json:"input"`
-	OutDir                 string                        `json:"outDir"`
-	IntactFile             string                        `json:"intactFile"`
-	FracturedFile          string                        `json:"fracturedFile"`
-	ManifestFile           string                        `json:"manifestFile"`
-	IntactBytes            int                           `json:"intactBytes"`
-	FracturedBytes         int                           `json:"fracturedBytes"`
-	ManifestBytes          int                           `json:"manifestBytes"`
-	MaterialPreset         author.DestructMaterialPreset `json:"materialPreset"`
-	ChunkCount             int                           `json:"chunkCount"`
-	TotalVolume            float64                       `json:"totalVolume"`
-	TotalMassKg            float64                       `json:"totalMassKg"`
-	RecommendedSwapImpulse float64                       `json:"recommendedSwapImpulse"`
-	Watertight             bool                          `json:"watertight"`
-	Manifest               author.DestructManifest       `json:"manifest"`
-	ExportFiles            []string                      `json:"exportFiles,omitempty"`
+	Input                  string                                   `json:"input"`
+	OutDir                 string                                   `json:"outDir"`
+	IntactFile             string                                   `json:"intactFile"`
+	FracturedFile          string                                   `json:"fracturedFile"`
+	ManifestFile           string                                   `json:"manifestFile"`
+	IntactBytes            int                                      `json:"intactBytes"`
+	FracturedBytes         int                                      `json:"fracturedBytes"`
+	ManifestBytes          int                                      `json:"manifestBytes"`
+	MaterialPreset         authormeshislands.DestructMaterialPreset `json:"materialPreset"`
+	ChunkCount             int                                      `json:"chunkCount"`
+	TotalVolume            float64                                  `json:"totalVolume"`
+	TotalMassKg            float64                                  `json:"totalMassKg"`
+	RecommendedSwapImpulse float64                                  `json:"recommendedSwapImpulse"`
+	Watertight             bool                                     `json:"watertight"`
+	Manifest               authormeshislands.DestructManifest       `json:"manifest"`
+	ExportFiles            []string                                 `json:"exportFiles,omitempty"`
 }
 
 func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -64,23 +64,23 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		damage         string
 		export         string
 	)
-	fs.IntVar(&chunks, "chunks", author.DefaultDestructChunks, "number of Voronoi fracture chunks `N` (>= 1)")
-	fs.StringVar(&material, "material", "wood", "material physics `preset`: "+strings.Join(author.DestructMaterialNames, ", "))
+	fs.IntVar(&chunks, "chunks", authormeshislands.DefaultDestructChunks, "number of Voronoi fracture chunks `N` (>= 1)")
+	fs.StringVar(&material, "material", "wood", "material physics `preset`: "+strings.Join(authormeshislands.DestructMaterialNames, ", "))
 	fs.StringVar(&impactStr, "impact", "", "optional impact point `x,y,z` in metres to cluster finer shards and orient explosion directions")
-	fs.Float64Var(&radialBias, "radial-bias", author.DefaultDestructRadialBias, "clustering strength in [0, 1] concentrating finer shards near -impact")
+	fs.Float64Var(&radialBias, "radial-bias", authormeshislands.DefaultDestructRadialBias, "clustering strength in [0, 1] concentrating finer shards near -impact")
 	fs.Float64Var(&explodePreview, "explode-preview", 0, "optional outward exploded-view spacing in `metres` (>= 0) for inspection")
 	fs.StringVar(&innerHex, "inner-color", "", "optional sRGB hex `#rrggbb` color for interior cut faces (defaults to material preset)")
 	fs.Float64Var(&innerRoughness, "inner-roughness", 0, "optional PBR roughness in [0, 1] for interior cut faces (defaults to material preset)")
-	fs.Int64Var(&seed, "seed", author.DefaultDestructSeed, "deterministic RNG `seed` for Voronoi chunk placement")
+	fs.Int64Var(&seed, "seed", authormeshislands.DefaultDestructSeed, "deterministic RNG `seed` for Voronoi chunk placement")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for intact.glb, fractured.glb and destruct.json (default out/<name>-destruct)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("fracture hierarchy depth `N` in [1, %d]: each level fractures every chunk of the level above, recording level and parent per chunk", author.MaxDestructLevels))
-	fs.StringVar(&levelPieces, "level-pieces", "", fmt.Sprintf("Voronoi `pieces` per level n1,n2,... (default -chunks for level 1, %d below it)", author.DefaultDestructLevelPieces))
+	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("fracture hierarchy depth `N` in [1, %d]: each level fractures every chunk of the level above, recording level and parent per chunk", authormeshislands.MaxDestructLevels))
+	fs.StringVar(&levelPieces, "level-pieces", "", fmt.Sprintf("Voronoi `pieces` per level n1,n2,... (default -chunks for level 1, %d below it)", authormeshislands.DefaultDestructLevelPieces))
 	fs.StringVar(&anchor, "anchor", "", "static chunks as `spec`: ground (touching the plane under the prop), y<h (reaching below height h) or node=<name> (overlapping a node of the input); children inherit it")
 	fs.BoolVar(&connectivity, "connectivity", false, "record each chunk's neighbours at its level by shared cut-face area, with the bond's area, centroid and strength")
 	fs.StringVar(&bondStrength, "bond-strength", "auto", "bond break `force`: auto (the preset's breakThreshold x 10 kPa per square metre of shared face) or a fixed force in newtons")
 	fs.StringVar(&damage, "damage-thresholds", "", "per-level damage `thresholds` d1,d2,... for Unreal's Geometry Collection")
-	fs.StringVar(&export, "export", "", "write import files for the `engines` "+strings.Join(author.DestructExportEngines, ", ")+" (comma-separated)")
+	fs.StringVar(&export, "export", "", "write import files for the `engines` "+strings.Join(authormeshislands.DestructExportEngines, ", ")+" (comma-separated)")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -91,7 +91,7 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		if chunks < 1 {
 			return usagef("-chunks must be >= 1, got %d", chunks)
 		}
-		if _, err := author.LookupDestructMaterial(material); err != nil {
+		if _, err := authormeshislands.LookupDestructMaterial(material); err != nil {
 			return usagef("-material: %v", err)
 		}
 		if math.IsNaN(radialBias) || math.IsInf(radialBias, 0) || radialBias < 0 || radialBias > 1 {
@@ -135,9 +135,9 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			impactPt = &v
 		}
 
-		opts := author.DestructKitOptions{Levels: levels, Connectivity: connectivity}
-		if levels < 0 || levels > author.MaxDestructLevels {
-			return usagef("-levels must be in [1, %d], got %d", author.MaxDestructLevels, levels)
+		opts := authormeshislands.DestructKitOptions{Levels: levels, Connectivity: connectivity}
+		if levels < 0 || levels > authormeshislands.MaxDestructLevels {
+			return usagef("-levels must be in [1, %d], got %d", authormeshislands.MaxDestructLevels, levels)
 		}
 		if strings.TrimSpace(levelPieces) != "" {
 			ns, err := parseDestructList("-level-pieces", levelPieces)
@@ -155,7 +155,7 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if strings.TrimSpace(anchor) != "" {
-			a, err := author.ParseDestructAnchor(anchor)
+			a, err := authormeshislands.ParseDestructAnchor(anchor)
 			if err != nil {
 				return usagef("-anchor: %v", err)
 			}
@@ -180,7 +180,7 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.DamageThresholds = ds
 		}
-		exports, err := parseExportEngines(export, author.DestructExportEngines)
+		exports, err := parseExportEngines(export, authormeshislands.DestructExportEngines)
 		if err != nil {
 			return err
 		}
@@ -205,7 +205,7 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.InnerRoughness = innerRoughPtr
 		opts.Seed = seed
 		opts.Repair = true
-		kit, err := author.BuildDestructibleKitFromFile(inPath, opts)
+		kit, err := authormeshislands.BuildDestructibleKitFromFile(inPath, opts)
 		if err != nil {
 			return err
 		}

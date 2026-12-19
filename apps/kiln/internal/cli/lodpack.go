@@ -17,7 +17,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
@@ -158,8 +160,8 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&assetName, "name", "", "logical asset `name` recorded in asset.json and collider node prefixes (default input file stem)")
 	fs.IntVar(&lods, "lods", lodpackDefaultLODs, fmt.Sprintf("number of LOD levels `N` to generate (1-%d); ignored when -ratios is set", lodpackMaxLODs))
 	fs.StringVar(&ratiosSpec, "ratios", "", "explicit comma-separated decreasing triangle `ratios` in (0, 1], such as 1.0,0.5,0.25")
-	fs.StringVar(&colliderStr, "collider", string(author.ProxyModeVHACD), "physics collider `mode`: vhacd, boxes, capsules or none")
-	fs.IntVar(&maxHulls, "max-hulls", lodpackDefaultMaxHulls, fmt.Sprintf("maximum number of compound physics colliders `N` (1-%d)", author.MaxProxyHulls))
+	fs.StringVar(&colliderStr, "collider", string(authormeshchest.ProxyModeVHACD), "physics collider `mode`: vhacd, boxes, capsules or none")
+	fs.IntVar(&maxHulls, "max-hulls", lodpackDefaultMaxHulls, fmt.Sprintf("maximum number of compound physics colliders `N` (1-%d)", authormeshchest.MaxProxyHulls))
 	fs.BoolVar(&repair, "repair", true, "run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation")
 	fs.IntVar(&iconSize, "icon-size", iconDefaultSize, fmt.Sprintf("square icon width and height in `pixels` for icon.png (%d-%d)", iconMinSize, iconMaxSize))
 	fs.BoolVar(&skipIcon, "skip-icon", false, "omit rendering icon.png")
@@ -173,8 +175,8 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 		if lods < 1 || lods > lodpackMaxLODs {
 			return usagef("-lods must be between 1 and %d, got %d", lodpackMaxLODs, lods)
 		}
-		if maxHulls < 1 || maxHulls > author.MaxProxyHulls {
-			return usagef("-max-hulls must be between 1 and %d, got %d", author.MaxProxyHulls, maxHulls)
+		if maxHulls < 1 || maxHulls > authormeshchest.MaxProxyHulls {
+			return usagef("-max-hulls must be between 1 and %d, got %d", authormeshchest.MaxProxyHulls, maxHulls)
 		}
 		if iconSize < iconMinSize || iconSize > iconMaxSize {
 			return usagef("-icon-size must be between %d and %d, got %d", iconMinSize, iconMaxSize, iconSize)
@@ -253,18 +255,18 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Stage 1: Mesh hygiene on LOD0 source geometry.
 		var repairSummary *lodpackRepairSummary
 		if repair {
-			rep, err := author.RepairBuiltSeams(sc.Built, author.SeamRepairOptions{
+			rep, err := authorseamrepair.RepairBuiltSeams(sc.Built, authormeshchair.SeamRepairOptions{
 				Weld:            true,
-				WeldEpsilon:     author.DefaultSeamWeldEpsilon,
+				WeldEpsilon:     authormeshchair.DefaultSeamWeldEpsilon,
 				KeepUVSeams:     true,
 				Clean:           true,
 				FillHoles:       true,
-				MaxHoleEdges:    author.DefaultSeamMaxHoleEdges,
+				MaxHoleEdges:    authormeshchair.DefaultSeamMaxHoleEdges,
 				RecalcNormals:   true,
 				WeightedNormals: true,
-				HardAngleDeg:    author.DefaultSeamHardAngleDeg,
-				WeightMode:      author.SeamWeightArea,
-				WeightPower:     author.DefaultSeamWeightPower,
+				HardAngleDeg:    authormeshchair.DefaultSeamHardAngleDeg,
+				WeightMode:      authormeshchair.SeamWeightArea,
+				WeightPower:     authormeshchair.DefaultSeamWeightPower,
 			})
 			if err != nil {
 				return fmt.Errorf("mesh repair: %w", err)
@@ -335,19 +337,19 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Stage 3: Physics collider proxy.
 		var colliderInfo *lodpackColliderInfo
 		if colliderEnabled {
-			proxyManifest, err := author.BakePhysicsProxy(sc, author.ProxyOptions{
+			proxyManifest, err := authormeshchest.BakePhysicsProxy(sc, authormeshchest.ProxyOptions{
 				Mode:         colliderMode,
 				MaxHulls:     maxHulls,
-				MaxHullVerts: author.DefaultProxyMaxHullVerts,
-				Concavity:    author.DefaultProxyConcavity,
-				Resolution:   author.DefaultProxyResolution,
-				Prefix:       author.DefaultProxyPrefix,
+				MaxHullVerts: authormeshchest.DefaultProxyMaxHullVerts,
+				Concavity:    authormeshchest.DefaultProxyConcavity,
+				Resolution:   authormeshchest.DefaultProxyResolution,
+				Prefix:       authormeshchest.DefaultProxyPrefix,
 				BaseName:     assetName,
 			})
 			if err != nil {
 				return fmt.Errorf("physics collider: %w", err)
 			}
-			colliderGLB, err := author.EncodePhysicsProxyGLB(proxyManifest)
+			colliderGLB, err := authormeshchest.EncodePhysicsProxyGLB(proxyManifest)
 			if err != nil {
 				return fmt.Errorf("encode collider glb: %w", err)
 			}
@@ -475,12 +477,12 @@ func defaultLODPackRatios(n int) []float64 {
 	return ratios
 }
 
-func parseLODPackColliderMode(s string) (author.ProxyMode, bool, error) {
+func parseLODPackColliderMode(s string) (authormeshchest.ProxyMode, bool, error) {
 	norm := strings.ToLower(strings.TrimSpace(s))
 	if norm == "none" {
 		return "", false, nil
 	}
-	mode, err := author.ParseProxyMode(norm)
+	mode, err := authormeshchest.ParseProxyMode(norm)
 	if err != nil {
 		return "", false, usagef("-collider: unknown mode %q (want vhacd, boxes, capsules or none)", s)
 	}

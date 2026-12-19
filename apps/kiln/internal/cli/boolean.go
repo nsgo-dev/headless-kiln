@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type booleanResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.MeshBooleanReport
+	authormeshislands.MeshBooleanReport
 }
 
 func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,16 +48,16 @@ func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&opStr, "op", string(author.MeshBooleanDifference), "boolean `operation`: difference, union or intersect")
+	fs.StringVar(&opStr, "op", string(authormeshislands.MeshBooleanDifference), "boolean `operation`: difference, union or intersect")
 	fs.StringVar(&offsetStr, "offset", "", "cutter translation `x,y,z` in metres before applying the boolean")
 	fs.StringVar(&rotStr, "rot", "", "cutter Euler rotation `rx,ry,rz` in degrees before applying the boolean")
 	fs.StringVar(&scaleStr, "scale", "", "cutter scale `sx,sy,sz` or uniform float `s` before applying the boolean")
 	fs.StringVar(&cutMaterial, "cut-material", "", "material slot `name` assigned to faces originating from the cutter surface")
 	fs.StringVar(&cutColor, "cut-color", "", "sRGB hex color `#RRGGBB` for the cut-face material")
 	fs.BoolVar(&autoUV, "auto-uv", true, "generate world-scale triplanar UVs on cut faces (and faces without UVs)")
-	fs.Float64Var(&uvScale, "uv-scale", author.DefaultBooleanUVScale, "world-scale triplanar UV tiling factor in `units/metre` for -auto-uv")
+	fs.Float64Var(&uvScale, "uv-scale", authormeshislands.DefaultBooleanUVScale, "world-scale triplanar UV tiling factor in `units/metre` for -auto-uv")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute creased outward normals and glTF tangents on the result")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultBooleanHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authormeshislands.DefaultBooleanHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
 	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before boolean")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<base>-<op>.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -70,34 +70,34 @@ func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
 		basePath := args[0]
 		cutterPath := args[1]
 
-		op, err := author.ParseMeshBooleanOp(opStr)
+		op, err := authormeshislands.ParseMeshBooleanOp(opStr)
 		if err != nil {
 			return usagef("-op: %v", err)
 		}
 
 		var offset [3]float64
 		if strings.TrimSpace(offsetStr) != "" {
-			offset, err = author.ParseBooleanVec3(offsetStr)
+			offset, err = authormeshislands.ParseBooleanVec3(offsetStr)
 			if err != nil {
 				return usagef("-offset: %v", err)
 			}
 		}
 		var rotDeg [3]float64
 		if strings.TrimSpace(rotStr) != "" {
-			rotDeg, err = author.ParseBooleanVec3(rotStr)
+			rotDeg, err = authormeshislands.ParseBooleanVec3(rotStr)
 			if err != nil {
 				return usagef("-rot: %v", err)
 			}
 		}
 		scale := [3]float64{1, 1, 1}
 		if strings.TrimSpace(scaleStr) != "" {
-			scale, err = author.ParseBooleanScale(scaleStr)
+			scale, err = authormeshislands.ParseBooleanScale(scaleStr)
 			if err != nil {
 				return usagef("-scale: %v", err)
 			}
 		}
 		if strings.TrimSpace(cutColor) != "" {
-			if _, err := author.ParseBooleanHexColor(cutColor); err != nil {
+			if _, err := authormeshislands.ParseBooleanHexColor(cutColor); err != nil {
 				return usagef("-cut-color: %v", err)
 			}
 		}
@@ -142,7 +142,7 @@ func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		resSc, rep, err := author.ApplyMeshBoolean(baseSc, cutterSc, author.MeshBooleanOptions{
+		resSc, rep, err := authormeshislands.ApplyMeshBoolean(baseSc, cutterSc, authormeshislands.MeshBooleanOptions{
 			Op:            op,
 			Offset:        offset,
 			RotDeg:        rotDeg,

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshalignCommand = &clikit.Command{
 
 type malnResult struct {
 	clikit.Result
-	author.MeshAlignReport
+	authorcore.MeshAlignReport
 }
 
 func malnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshAlignOptions()
+	defaults := authorcore.DefaultMeshAlignOptions()
 	var (
 		grid             float64
 		axesStr          string
@@ -74,16 +75,16 @@ func malnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-grid must be positive unless -uv-grid or -texel-size is set")
 		}
 
-		axes, err := author.ParseMeshAlignAxes(axesStr)
+		axes, err := authorcore.ParseMeshAlignAxes(axesStr)
 		if err != nil {
 			return clikit.Usagef("-axes: %v", err)
 		}
-		mode, err := author.ParseMeshAlignMode(modeStr)
+		mode, err := authorcore.ParseMeshAlignMode(modeStr)
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
 
-		opts := author.MeshAlignOptions{
+		opts := authorcore.MeshAlignOptions{
 			Grid:             grid,
 			Axes:             axes,
 			Mode:             mode,
@@ -92,7 +93,7 @@ func malnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.AlignMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.AlignMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

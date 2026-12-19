@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -17,11 +18,11 @@ var MesharcadeCommand = &clikit.Command{
 
 type macdResult struct {
 	clikit.Result
-	author.MeshArcadeReport
+	authormeshbathtub.MeshArcadeReport
 }
 
 func macdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshArcadeOptions()
+	defaults := authormeshbathtub.DefaultMeshArcadeOptions()
 	var (
 		outPath     string
 		style       string
@@ -64,7 +65,7 @@ func macdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-players must be 1 or 2, got %d", players)
 		}
 
-		opts := author.MeshArcadeOptions{
+		opts := authormeshbathtub.MeshArcadeOptions{
 			Style:       style,
 			Players:     players,
 			Lit:         lit,
@@ -74,7 +75,7 @@ func macdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:        seed,
 		}
 
-		rep, err := author.WriteMeshArcadeGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshArcadeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

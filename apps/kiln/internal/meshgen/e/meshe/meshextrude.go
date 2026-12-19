@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshextrudeCommand = &clikit.Command{
 
 type mextResult struct {
 	clikit.Result
-	author.MeshExtrudeReport
+	authormeshfiretruck.MeshExtrudeReport
 }
 
 func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshExtrudeOptions()
+	defaults := authormeshfiretruck.DefaultMeshExtrudeOptions()
 	var (
 		distance float64
 		inset    float64
@@ -60,7 +60,7 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(inset) || math.IsInf(inset, 0) || inset < 0 || inset > 0.95 {
 			return clikit.Usagef("-inset must be in [0, 0.95], got %v", inset)
 		}
-		sel, err := author.ParseMeshExtrudeSelect(selStr)
+		sel, err := authormeshfiretruck.ParseMeshExtrudeSelect(selStr)
 		if err != nil {
 			return clikit.Usagef("-select: %v", err)
 		}
@@ -74,7 +74,7 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-jitter must be in [0, 1], got %v", jitter)
 		}
 
-		opts := author.MeshExtrudeOptions{
+		opts := authormeshfiretruck.MeshExtrudeOptions{
 			Distance: distance,
 			Inset:    inset,
 			Select:   sel,
@@ -84,7 +84,7 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:     seed,
 		}
 
-		rep, err := author.ExtrudeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshfiretruck.ExtrudeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

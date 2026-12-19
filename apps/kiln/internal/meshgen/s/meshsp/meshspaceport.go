@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshspaceportCommand = &clikit.Command{
 
 type msptResult struct {
 	clikit.Result
-	author.MeshSpaceportReport
+	authormeshsplit.MeshSpaceportReport
 }
 
 func msptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshSpaceportOptions()
+	defaults := authormeshsplit.DefaultMeshSpaceportOptions()
 	var (
 		outPath       string
 		preset        string
@@ -84,7 +85,7 @@ func msptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshSpaceportOptions{
+		opts := authormeshsplit.MeshSpaceportOptions{
 			Preset:        preset,
 			Radius:        radius,
 			PadHeight:     padHeight,
@@ -99,7 +100,7 @@ func msptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:     glowColor,
 		}
 
-		rep, err := author.WriteMeshSpaceportGLB(outPath, opts)
+		rep, err := authormeshsplit.WriteMeshSpaceportGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshapothecaryCommand = &clikit.Command{
 
 type mapoResult struct {
 	clikit.Result
-	author.MeshApothecaryReport
+	authormeshbathtub.MeshApothecaryReport
 }
 
 func mapoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshApothecaryOptions()
+	defaults := authormeshbathtub.DefaultMeshApothecaryOptions()
 	var (
 		outPath    string
 		preset     string
@@ -99,7 +100,7 @@ func mapoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 48], got %d", segments)
 		}
 
-		opts := author.MeshApothecaryOptions{
+		opts := authormeshbathtub.MeshApothecaryOptions{
 			Preset:     preset,
 			Width:      width,
 			Depth:      depth,
@@ -117,7 +118,7 @@ func mapoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GlowColor:  glowColor,
 		}
 
-		rep, err := author.WriteMeshApothecaryGLB(outPath, opts)
+		rep, err := authormeshbathtub.WriteMeshApothecaryGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

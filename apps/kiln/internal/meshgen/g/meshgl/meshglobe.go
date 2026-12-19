@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshglobeCommand = &clikit.Command{
 
 type mglbResult struct {
 	clikit.Result
-	author.MeshGlobeReport
+	authormeshglobe.MeshGlobeReport
 }
 
 func mglbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGlobeOptions()
+	defaults := authormeshglobe.DefaultMeshGlobeOptions()
 	var (
 		outPath    string
 		style      string
@@ -75,7 +75,7 @@ func mglbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshGlobeOptions{
+		opts := authormeshglobe.MeshGlobeOptions{
 			Style:      style,
 			Radius:     radius,
 			Tilt:       tilt,
@@ -85,7 +85,7 @@ func mglbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MetalColor: metalColor,
 			StandColor: standColor,
 		}
-		rep, err := author.WriteMeshGlobeGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshGlobeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

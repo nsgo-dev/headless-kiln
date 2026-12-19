@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshbenchCommand = &clikit.Command{
 
 type mbncResult struct {
 	clikit.Result
-	author.MeshBenchReport
+	authorseamrepair.MeshBenchReport
 }
 
 func mbncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBenchOptions()
+	defaults := authorseamrepair.DefaultMeshBenchOptions()
 	var (
 		outPath    string
 		style      string
@@ -85,7 +85,7 @@ func mbncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshBenchOptions{
+		opts := authorseamrepair.MeshBenchOptions{
 			Style:      style,
 			Length:     length,
 			SeatHeight: seatHeight,
@@ -103,7 +103,7 @@ func mbncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Armrests = &ar
 		}
 
-		rep, err := author.WriteMeshBenchGLB(outPath, opts)
+		rep, err := authorseamrepair.WriteMeshBenchGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

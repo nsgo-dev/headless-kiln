@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -23,26 +24,26 @@ var MeshpyramidCommand = &clikit.Command{
 
 type mpyrResult struct {
 	clikit.Result
-	Style       author.MeshPyramidStyle `json:"style"`
-	Base        float64                 `json:"base"`
-	Height      float64                 `json:"height"`
-	Tiers       int                     `json:"tiers"`
-	Capstone    bool                    `json:"capstone"`
-	Glow        bool                    `json:"glow"`
-	StoneColor  string                  `json:"stoneColor"`
-	TrimColor   string                  `json:"trimColor"`
-	AccentColor string                  `json:"accentColor"`
-	Seed        int64                   `json:"seed"`
-	File        string                  `json:"file"`
-	Bytes       int                     `json:"bytes"`
-	Meshes      int                     `json:"meshes"`
-	Materials   []string                `json:"materials"`
-	Vertices    int                     `json:"vertices"`
-	Triangles   int                     `json:"triangles"`
-	Bounds      scene.Box               `json:"bounds"`
-	HasUVs      bool                    `json:"hasUVs"`
-	HasTangents bool                    `json:"hasTangents"`
-	HasEmissive bool                    `json:"hasEmissive"`
+	Style       authormeshrocket.MeshPyramidStyle `json:"style"`
+	Base        float64                           `json:"base"`
+	Height      float64                           `json:"height"`
+	Tiers       int                               `json:"tiers"`
+	Capstone    bool                              `json:"capstone"`
+	Glow        bool                              `json:"glow"`
+	StoneColor  string                            `json:"stoneColor"`
+	TrimColor   string                            `json:"trimColor"`
+	AccentColor string                            `json:"accentColor"`
+	Seed        int64                             `json:"seed"`
+	File        string                            `json:"file"`
+	Bytes       int                               `json:"bytes"`
+	Meshes      int                               `json:"meshes"`
+	Materials   []string                          `json:"materials"`
+	Vertices    int                               `json:"vertices"`
+	Triangles   int                               `json:"triangles"`
+	Bounds      scene.Box                         `json:"bounds"`
+	HasUVs      bool                              `json:"hasUVs"`
+	HasTangents bool                              `json:"hasTangents"`
+	HasEmissive bool                              `json:"hasEmissive"`
 }
 
 func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -61,18 +62,18 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&style, "style", string(author.DefaultMeshPyramidStyle),
-		fmt.Sprintf("pyramid preset `style`: %s", strings.Join(author.MeshPyramidStyleNames(), ", ")))
-	fs.Float64Var(&base, "base", author.DefaultMeshPyramidBase, "base footprint width in `metres`")
-	fs.Float64Var(&height, "height", author.DefaultMeshPyramidHeight, "overall monument height in `metres`")
-	fs.IntVar(&tiers, "tiers", author.DefaultMeshPyramidTiers,
-		fmt.Sprintf("number of stepped terrace courses (%d..%d)", author.MinMeshPyramidTiers, author.MaxMeshPyramidTiers))
+	fs.StringVar(&style, "style", string(authormeshrocket.DefaultMeshPyramidStyle),
+		fmt.Sprintf("pyramid preset `style`: %s", strings.Join(authormeshrocket.MeshPyramidStyleNames(), ", ")))
+	fs.Float64Var(&base, "base", authormeshrocket.DefaultMeshPyramidBase, "base footprint width in `metres`")
+	fs.Float64Var(&height, "height", authormeshrocket.DefaultMeshPyramidHeight, "overall monument height in `metres`")
+	fs.IntVar(&tiers, "tiers", authormeshrocket.DefaultMeshPyramidTiers,
+		fmt.Sprintf("number of stepped terrace courses (%d..%d)", authormeshrocket.MinMeshPyramidTiers, authormeshrocket.MaxMeshPyramidTiers))
 	fs.BoolVar(&capstone, "capstone", true, "include golden pyramidion or levitating apex capstone")
 	fs.BoolVar(&glow, "glow", false, "illuminate apex capstone and edge energy channels (defaults true for scifi)")
 	fs.StringVar(&stoneColor, "stone-color", "", "primary stone or obsidian hex `color` (#RRGGBB); defaults to style palette")
 	fs.StringVar(&trimColor, "trim-color", "", "trim, balustrade and cornice hex `color` (#RRGGBB); defaults to style palette")
 	fs.StringVar(&accentColor, "accent-color", "", "capstone and emissive accent hex `color` (#RRGGBB); defaults to style palette")
-	fs.Int64Var(&seed, "seed", author.DefaultMeshPyramidSeed, "deterministic RNG `seed` for ruined block wear and rubble")
+	fs.Int64Var(&seed, "seed", authormeshrocket.DefaultMeshPyramidSeed, "deterministic RNG `seed` for ruined block wear and rubble")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -92,8 +93,8 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if height <= 0 {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
-		if tiers < author.MinMeshPyramidTiers || tiers > author.MaxMeshPyramidTiers {
-			return clikit.Usagef("-tiers must be between %d and %d, got %d", author.MinMeshPyramidTiers, author.MaxMeshPyramidTiers, tiers)
+		if tiers < authormeshrocket.MinMeshPyramidTiers || tiers > authormeshrocket.MaxMeshPyramidTiers {
+			return clikit.Usagef("-tiers must be between %d and %d, got %d", authormeshrocket.MinMeshPyramidTiers, authormeshrocket.MaxMeshPyramidTiers, tiers)
 		}
 
 		glowSet := false
@@ -103,8 +104,8 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 
-		opts := author.MeshPyramidOptions{
-			Style:       author.MeshPyramidStyle(style),
+		opts := authormeshrocket.MeshPyramidOptions{
+			Style:       authormeshrocket.MeshPyramidStyle(style),
 			Base:        base,
 			Height:      height,
 			Tiers:       tiers,
@@ -118,7 +119,7 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			opts.Glow = &glow
 		}
 
-		report, nBytes, err := author.WriteMeshPyramidGLB(out, opts)
+		report, nBytes, err := authormeshrocket.WriteMeshPyramidGLB(out, opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}

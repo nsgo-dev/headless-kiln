@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshshearCommand = &clikit.Command{
 
 type mshrResult struct {
 	clikit.Result
-	author.MeshShearReport
+	authorcore.MeshShearReport
 }
 
 func mshrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshShearOptions()
+	defaults := authorcore.DefaultMeshShearOptions()
 	var (
 		axisStr          string
 		shearAxisStr     string
@@ -57,14 +57,14 @@ func mshrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshshear needs -o <output.glb>")
 		}
 
-		axis, err := author.ParseMeshShearAxis(axisStr)
+		axis, err := authorcore.ParseMeshShearAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
 
 		var shearAxis string
 		if strings.TrimSpace(shearAxisStr) != "" {
-			shearAxis, err = author.ParseMeshShearAxis(shearAxisStr)
+			shearAxis, err = authorcore.ParseMeshShearAxis(shearAxisStr)
 			if err != nil {
 				return clikit.Usagef("-shear-axis: %v", err)
 			}
@@ -80,7 +80,7 @@ func mshrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-angle must be finite and within (-85, 85), got %v", angle)
 		}
 
-		pivot, err := author.ParseMeshShearPivot(pivotStr)
+		pivot, err := authorcore.ParseMeshShearPivot(pivotStr)
 		if err != nil {
 			return clikit.Usagef("-pivot: %v", err)
 		}
@@ -91,7 +91,7 @@ func mshrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-limit-min and -limit-max must satisfy 0 <= limit-min < limit-max <= 1, got [%v, %v]", limitMin, limitMax)
 		}
 
-		opts := author.MeshShearOptions{
+		opts := authorcore.MeshShearOptions{
 			Axis:             axis,
 			ShearAxis:        shearAxis,
 			Factor:           factor,
@@ -102,7 +102,7 @@ func mshrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.ShearMeshGLB(args[0], outPath, opts)
+		rep, err := authorcore.ShearMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

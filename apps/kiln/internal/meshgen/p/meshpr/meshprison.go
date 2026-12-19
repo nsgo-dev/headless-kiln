@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshprisonCommand = &clikit.Command{
 
 type mprsResult struct {
 	clikit.Result
-	author.MeshPrisonReport
+	authormeshrocket.MeshPrisonReport
 }
 
 func mprsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshPrisonOptions()
+	defaults := authormeshrocket.DefaultMeshPrisonOptions()
 	var (
 		outPath       string
 		preset        string
@@ -97,7 +98,7 @@ func mprsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshPrisonOptions{
+		opts := authormeshrocket.MeshPrisonOptions{
 			Preset:        preset,
 			Length:        length,
 			Width:         width,
@@ -114,7 +115,7 @@ func mprsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor:    lightColor,
 		}
 
-		rep, err := author.WriteMeshPrisonGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshPrisonGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

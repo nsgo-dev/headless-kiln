@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -26,7 +26,7 @@ type swatchResult struct {
 	File       string `json:"file,omitempty"`
 	PaletteOut string `json:"paletteOut,omitempty"`
 	Bytes      int    `json:"bytes,omitempty"`
-	author.PBRSwatchReport
+	authorsolidify.PBRSwatchReport
 }
 
 func defineSwatch(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -38,7 +38,7 @@ func defineSwatch(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.IntVar(&cellSize, "cell-size", author.DefaultPBRSwatchCellSize, "width and height in `pixels` of each swatch cell in the baked palette (>= 1)")
+	fs.IntVar(&cellSize, "cell-size", authorsolidify.DefaultPBRSwatchCellSize, "width and height in `pixels` of each swatch cell in the baked palette (>= 1)")
 	fs.BoolVar(&packPBR, "pack-pbr", true, "bake a metallicRoughness palette texture (G=roughness, B=metallic) alongside baseColor")
 	fs.StringVar(&paletteOut, "palette-out", "", "optional output PNG `file` for the baked baseColor color-palette texture")
 	fs.StringVar(&out, "o", "", "output single-draw-call GLB `file` (required, must end with .glb)")
@@ -77,11 +77,11 @@ func defineSwatch(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		opts := author.PBRSwatchOptions{
+		opts := authorsolidify.PBRSwatchOptions{
 			CellSize: cellSize,
 			PackPBR:  packPBR,
 		}
-		baked, palettePNG, rep, err := author.BakePBRSwatchBuilt(sc.Built, opts)
+		baked, palettePNG, rep, err := authorsolidify.BakePBRSwatchBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

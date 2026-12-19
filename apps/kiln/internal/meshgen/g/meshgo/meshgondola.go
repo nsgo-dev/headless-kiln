@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshhydrant"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshgondolaCommand = &clikit.Command{
 
 type mgondResult struct {
 	clikit.Result
-	author.MeshGondolaReport
+	authormeshhydrant.MeshGondolaReport
 }
 
 func mgondDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshGondolaOptions()
+	defaults := authormeshhydrant.DefaultMeshGondolaOptions()
 	var (
 		outPath      string
 		preset       string
@@ -103,7 +104,7 @@ func mgondDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshGondolaOptions{
+		opts := authormeshhydrant.MeshGondolaOptions{
 			Preset:       preset,
 			Length:       length,
 			Width:        width,
@@ -120,7 +121,7 @@ func mgondDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AccentColor:  accentColor,
 		}
 
-		rep, err := author.WriteMeshGondolaGLB(outPath, opts)
+		rep, err := authormeshhydrant.WriteMeshGondolaGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

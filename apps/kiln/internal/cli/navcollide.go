@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -26,7 +26,7 @@ var navcollideCommand = &command{
 
 type navcollideResult struct {
 	result
-	author.NavCollideReport
+	authormeshdecimate.NavCollideReport
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	// Scene is the scene file -write-scene rewrote, and Object the id of the collision object in it.
@@ -35,7 +35,7 @@ type navcollideResult struct {
 }
 
 func defineNavcollide(a *app, fs *flag.FlagSet) func(args []string) error {
-	opts := author.DefaultNavCollideOptions()
+	opts := authormeshdecimate.DefaultNavCollideOptions()
 	var (
 		outPath    string
 		writeScene bool
@@ -58,7 +58,7 @@ func defineNavcollide(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("expected one scene or model path, got %d", len(args))
 		}
-		if err := author.NormalizeNavCollideOptions(opts); err != nil {
+		if err := authormeshdecimate.NormalizeNavCollideOptions(opts); err != nil {
 			return usagef("%v", strings.TrimPrefix(err.Error(), "navcollide: "))
 		}
 		inPath := args[0]
@@ -124,12 +124,12 @@ func defineNavcollide(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(jsonOut, &rep, &rep.result, nil)
 		}
 
-		built, err := author.BuildNavCollide(sc, author.NavCollideSkips(sc.Doc), opts)
+		built, err := authormeshdecimate.BuildNavCollide(sc, authormeshdecimate.NavCollideSkips(sc.Doc), opts)
 		if err != nil {
 			return err
 		}
 		rep.NavCollideReport = built
-		data, err := author.EncodeNavCollideGLB(built.Mesh)
+		data, err := authormeshdecimate.EncodeNavCollideGLB(built.Mesh)
 		if err != nil {
 			return err
 		}
@@ -142,7 +142,7 @@ func defineNavcollide(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep.Output = outPath
 
 		if writeScene {
-			id, err := author.ApplyNavCollide(doc, modelRef)
+			id, err := authormeshdecimate.ApplyNavCollide(doc, modelRef)
 			if err != nil {
 				return usagef("%v", strings.TrimPrefix(err.Error(), "navcollide: "))
 			}

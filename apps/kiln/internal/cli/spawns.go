@@ -10,7 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -168,7 +169,7 @@ func defineSpawns(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		existing, err := author.ListSockets(glb)
+		existing, err := authorcrowd.ListSockets(glb)
 		if err != nil {
 			return err
 		}
@@ -182,15 +183,15 @@ func defineSpawns(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if len(stale) > 0 {
-			if glb, _, err = author.RemoveSockets(glb, stale); err != nil {
+			if glb, _, err = authorcrowd.RemoveSockets(glb, stale); err != nil {
 				return err
 			}
 		}
-		specs := make([]author.SocketSpec, len(res.Markers))
+		specs := make([]authormeshislands.SocketSpec, len(res.Markers))
 		for i, m := range res.Markers {
-			specs[i] = author.SocketSpec{Name: m.Name, LocalPosition: m.Position, LocalRotation: m.Rotation, HasQuat: true}
+			specs[i] = authormeshislands.SocketSpec{Name: m.Name, LocalPosition: m.Position, LocalRotation: m.Rotation, HasQuat: true}
 		}
-		if glb, _, err = author.UpsertSockets(glb, specs); err != nil {
+		if glb, _, err = authorcrowd.UpsertSockets(glb, specs); err != nil {
 			return err
 		}
 		if err := mediaexr.WriteFile(outPath, glb); err != nil {

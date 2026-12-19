@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type waveResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.WaveReport
+	authorseamrepair.WaveReport
 }
 
 func defineWave(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -52,20 +52,20 @@ func defineWave(a *app, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.WaveModeRadial), "wave propagation `mode`: radial, linear or gerstner")
-	fs.Float64Var(&amplitude, "amplitude", author.DefaultWaveAmplitude, "peak wave height in `metres`")
-	fs.Float64Var(&wavelength, "wavelength", author.DefaultWaveWavelength, "distance between consecutive crests in `metres` (> 0)")
-	fs.Float64Var(&phase, "phase", author.DefaultWavePhase, "phase offset in `radians` for stepping wave frames")
-	fs.Float64Var(&damping, "damping", author.DefaultWaveDamping, "exponential distance decay `rate` (>= 0, exp(-damping*d))")
-	fs.Float64Var(&falloffRadius, "falloff-radius", author.DefaultWaveFalloffRadius, "smoothstep cutoff `radius` in metres (>= 0, 0 = unlimited)")
-	fs.Float64Var(&steepness, "steepness", author.DefaultWaveSteepness, "horizontal crest-pinching `steepness` in [0, 1] for -mode gerstner")
-	fs.StringVar(&axisStr, "axis", string(author.WaveAxisY), "displacement `axis`: y, x, z or normal")
+	fs.StringVar(&modeStr, "mode", string(authorseamrepair.WaveModeRadial), "wave propagation `mode`: radial, linear or gerstner")
+	fs.Float64Var(&amplitude, "amplitude", authorseamrepair.DefaultWaveAmplitude, "peak wave height in `metres`")
+	fs.Float64Var(&wavelength, "wavelength", authorseamrepair.DefaultWaveWavelength, "distance between consecutive crests in `metres` (> 0)")
+	fs.Float64Var(&phase, "phase", authorseamrepair.DefaultWavePhase, "phase offset in `radians` for stepping wave frames")
+	fs.Float64Var(&damping, "damping", authorseamrepair.DefaultWaveDamping, "exponential distance decay `rate` (>= 0, exp(-damping*d))")
+	fs.Float64Var(&falloffRadius, "falloff-radius", authorseamrepair.DefaultWaveFalloffRadius, "smoothstep cutoff `radius` in metres (>= 0, 0 = unlimited)")
+	fs.Float64Var(&steepness, "steepness", authorseamrepair.DefaultWaveSteepness, "horizontal crest-pinching `steepness` in [0, 1] for -mode gerstner")
+	fs.StringVar(&axisStr, "axis", string(authorseamrepair.WaveAxisY), "displacement `axis`: y, x, z or normal")
 	fs.StringVar(&dirStr, "dir", "+x", "travel `direction` for linear and gerstner modes (+x, -x, z, -z, xz or x,y,z)")
 	fs.Float64Var(&dirAngleDeg, "dir-angle", 0, "travel `angle` in degrees within the plane perpendicular to -axis (overrides -dir)")
 	fs.StringVar(&originStr, "origin", "", "optional wave source `x,y,z` in metres (default mesh bounding-box center)")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep open mesh boundary edges fixed at their original positions")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute unit normals and glTF tangents after deformation")
-	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultWaveHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", authorseamrepair.DefaultWaveHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-wave.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -80,11 +80,11 @@ func defineWave(a *app, fs *flag.FlagSet) func(args []string) error {
 			setFlags[f.Name] = true
 		})
 
-		mode, err := author.ParseWaveMode(modeStr)
+		mode, err := authorseamrepair.ParseWaveMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		axis, err := author.ParseWaveAxis(axisStr)
+		axis, err := authorseamrepair.ParseWaveAxis(axisStr)
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
@@ -110,13 +110,13 @@ func defineWave(a *app, fs *flag.FlagSet) func(args []string) error {
 			if math.IsNaN(dirAngleDeg) || math.IsInf(dirAngleDeg, 0) {
 				return usagef("-dir-angle must be finite, got %v", dirAngleDeg)
 			}
-		} else if _, err := author.ParseWaveDir(dirStr); err != nil {
+		} else if _, err := authorseamrepair.ParseWaveDir(dirStr); err != nil {
 			return usagef("-dir: %v", err)
 		}
 		var origin [3]float64
 		originSet := false
 		if strings.TrimSpace(originStr) != "" {
-			origin, err = author.ParseWaveOrigin(originStr)
+			origin, err = authorseamrepair.ParseWaveOrigin(originStr)
 			if err != nil {
 				return usagef("-origin: %v", err)
 			}
@@ -154,7 +154,7 @@ func defineWave(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.WaveBuilt(sc.Built, author.WaveOptions{
+		rep, err := authorseamrepair.WaveBuilt(sc.Built, authorseamrepair.WaveOptions{
 			Mode:             mode,
 			Amplitude:        amplitude,
 			AmplitudeSet:     true,

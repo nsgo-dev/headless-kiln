@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshtelevision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshtelescopeCommand = &clikit.Command{
 
 type mtlsResult struct {
 	clikit.Result
-	author.MeshTelescopeReport
+	authormeshtelevision.MeshTelescopeReport
 }
 
 func mtlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshTelescopeOptions()
+	defaults := authormeshtelevision.DefaultMeshTelescopeOptions()
 	var (
 		outPath    string
 		style      string
@@ -71,7 +72,7 @@ func mtlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-extend must be in [0, 1], got %v", extend)
 		}
 
-		opts := author.MeshTelescopeOptions{
+		opts := authormeshtelevision.MeshTelescopeOptions{
 			Style:      style,
 			Height:     height,
 			Elevation:  elevation,
@@ -80,7 +81,7 @@ func mtlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			StandColor: standColor,
 			LensColor:  lensColor,
 		}
-		rep, err := author.WriteMeshTelescopeGLB(outPath, opts)
+		rep, err := authormeshtelevision.WriteMeshTelescopeGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

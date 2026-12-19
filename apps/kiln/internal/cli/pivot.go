@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,7 +32,7 @@ type pivotResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.PivotReport
+	authorsolidify.PivotReport
 	OldBounds     *scene.Box `json:"oldBounds,omitempty"`
 	NewBounds     *scene.Box `json:"newBounds,omitempty"`
 	PivotShift    scene.Vec  `json:"pivotShift"`
@@ -55,10 +56,10 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 		out             string
 		asJSON          bool
 	)
-	fs.StringVar(&originStr, "origin", string(author.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor")
+	fs.StringVar(&originStr, "origin", string(authorsolidify.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform scale multiplier `factor` (> 0)")
 	fs.Float64Var(&fitHeight, "fit-height", 0, "scale uniformly so total Y height equals target `metres` (> 0)")
-	fs.StringVar(&unitsStr, "units", string(author.PivotUnitsM), "unit conversion `mode`: m, cm-to-m, mm-to-m, in-to-m or ft-to-m")
+	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsM), "unit conversion `mode`: m, cm-to-m, mm-to-m, in-to-m or ft-to-m")
 	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
 	fs.BoolVar(&zUpToYUp, "z-up-to-y-up", false, "convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
 	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
@@ -75,12 +76,12 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		inPath := args[0]
 
-		origin, err := author.ParsePivotOrigin(originStr)
+		origin, err := authorsolidify.ParsePivotOrigin(originStr)
 		if err != nil {
 			return usagef("-origin: %v", err)
 		}
 
-		units, _, err := author.ParsePivotUnits(unitsStr)
+		units, _, err := authorsolidify.ParsePivotUnits(unitsStr)
 		if err != nil {
 			return usagef("-units: %v", err)
 		}
@@ -105,7 +106,7 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var cursor [3]float64
 		cursorTrim := strings.TrimSpace(cursorStr)
-		if origin == author.PivotOriginCursor {
+		if origin == authorsolidify.PivotOriginCursor {
 			if cursorTrim == "" {
 				return usagef("-origin cursor requires -cursor x,y,z")
 			}
@@ -141,7 +142,7 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			Format: format,
 		}
 
-		rig, err := author.LoadRigInput(inPath)
+		rig, err := authornormal.LoadRigInput(inPath)
 		if err != nil {
 			return err
 		}
@@ -158,7 +159,7 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.PivotBuilt(sc.Built, author.PivotOptions{
+		rep, err := authorsolidify.PivotBuilt(sc.Built, authorsolidify.PivotOptions{
 			Origin:     origin,
 			Scale:      scale,
 			FitHeight:  fitHeight,
@@ -256,7 +257,7 @@ func parsePivotVec3(s string) ([3]float64, error) {
 }
 
 // pivotDroppedRig names the skins or clips that the baking path cannot write, or returns "" when there are none.
-func pivotDroppedRig(rig *author.RigInput, b *scenemodel.Built) string {
+func pivotDroppedRig(rig *authornormal.RigInput, b *scenemodel.Built) string {
 	if rig != nil {
 		return fmt.Sprintf("the input's %s and %s", plural(rig.Skins, "skin"), plural(rig.Animations, "clip"))
 	}

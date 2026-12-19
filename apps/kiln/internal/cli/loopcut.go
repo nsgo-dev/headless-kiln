@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,7 +30,7 @@ type loopcutResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.LoopCutReport
+	authormorph.LoopCutReport
 }
 
 func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -52,11 +52,11 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&nearStr, "near", "", "cut the ring of the quad edge closest to this world `x,y,z` point")
 	fs.StringVar(&axis, "axis", "", "cut every ring with an edge crossing the plane `axis` = -at: x, y or z")
 	fs.Float64Var(&at, "at", 0, "world `coordinate` of the -axis plane")
-	fs.IntVar(&cuts, "cuts", author.DefaultLoopCutCuts, fmt.Sprintf("evenly spaced loops to insert per ring (1-%d)", author.MaxLoopCutCuts))
+	fs.IntVar(&cuts, "cuts", authormorph.DefaultLoopCutCuts, fmt.Sprintf("evenly spaced loops to insert per ring (1-%d)", authormorph.MaxLoopCutCuts))
 	fs.Float64Var(&slide, "slide", 0, "slide the loops along the ring edges in `[-1, 1]`; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near")
 	fs.Float64Var(&smoothness, "smoothness", 0, "bend new vertices off the straight edges along the surface curvature by this `factor` (0 keeps them on the edges)")
 	fs.Float64Var(&offset, "offset-sharp", 0, "instead of picking a ring, insert holding loops this `distance` in world units from every sharp quad edge, on both sides, so subdiv keeps the edges crisp (Blender Offset Edge Loops)")
-	fs.Float64Var(&sharpAngle, "sharp-angle", author.DefaultLoopCutSharpAngleDeg, "with -offset-sharp, dihedral angle in `degrees` (above 0, up to 180) past which an edge is sharp")
+	fs.Float64Var(&sharpAngle, "sharp-angle", authormorph.DefaultLoopCutSharpAngleDeg, "with -offset-sharp, dihedral angle in `degrees` (above 0, up to 180) past which an edge is sharp")
 	fs.BoolVar(&seams, "seams", false, "with -offset-sharp, also hold UV seams and open boundaries, where materials meet")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -67,7 +67,7 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		atSet := set["at"]
-		opts := author.LoopCutOptions{Cuts: cuts, Slide: slide, Smoothness: smoothness}
+		opts := authormorph.LoopCutOptions{Cuts: cuts, Slide: slide, Smoothness: smoothness}
 		switch {
 		case set["offset-sharp"]:
 			for _, name := range []string{"near", "axis", "at", "cuts", "slide"} {
@@ -106,8 +106,8 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			return usagef("loopcut needs -near x,y,z or -axis x|y|z -at value to pick the edge ring, or -offset-sharp distance")
 		}
-		if cuts < 1 || cuts > author.MaxLoopCutCuts {
-			return usagef("-cuts must be in [1, %d], got %d", author.MaxLoopCutCuts, cuts)
+		if cuts < 1 || cuts > authormorph.MaxLoopCutCuts {
+			return usagef("-cuts must be in [1, %d], got %d", authormorph.MaxLoopCutCuts, cuts)
 		}
 		if math.IsNaN(slide) || slide < -1 || slide > 1 {
 			return usagef("-slide must be in [-1, 1], got %v", slide)
@@ -144,7 +144,7 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.LoopCutBuilt(sc.Built, opts)
+		rep, err := authormorph.LoopCutBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}

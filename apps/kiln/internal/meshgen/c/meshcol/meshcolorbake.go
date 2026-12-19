@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshcolorbakeCommand = &clikit.Command{
 
 type mcbkResult struct {
 	clikit.Result
-	author.MeshColorBakeReport
+	authormeshcolorbake.MeshColorBakeReport
 }
 
 func mcbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshColorBakeOptions()
+	defaults := authormeshcolorbake.DefaultMeshColorBakeOptions()
 	var (
 		mode     string
 		samples  int
@@ -74,7 +74,7 @@ func mcbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mix must be in [0.0, 1.0], got %v", mix)
 		}
 
-		opts := author.MeshColorBakeOptions{
+		opts := authormeshcolorbake.MeshColorBakeOptions{
 			Mode:     mode,
 			Samples:  samples,
 			Radius:   radius,
@@ -86,7 +86,7 @@ func mcbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MixSet:   true,
 		}
 
-		rep, err := author.ColorBakeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshcolorbake.ColorBakeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

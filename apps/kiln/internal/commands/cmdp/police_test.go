@@ -3,12 +3,12 @@ package cmdp
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 func TestPoliceCLISingleJSON(t *testing.T) {
@@ -30,7 +30,7 @@ func TestPoliceCLISingleJSON(t *testing.T) {
 	if !doc.OK || doc.Command != "police" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected polcResult: %+v", doc)
 	}
-	if doc.Kind != author.PoliceDetectiveDesk || doc.Seed != 11 {
+	if doc.Kind != authorcore.PoliceDetectiveDesk || doc.Seed != 11 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
 	if doc.Triangles <= 0 || len(doc.Materials) < 4 || !doc.HasUVs || !doc.HasTangents {
@@ -48,7 +48,7 @@ func TestPoliceCLISingleJSON(t *testing.T) {
 
 func TestPoliceCLIAllKinds(t *testing.T) {
 	dir := t.TempDir()
-	for _, kind := range author.PoliceKinds() {
+	for _, kind := range authorcore.PoliceKinds() {
 		out := filepath.Join(dir, kind+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
@@ -85,7 +85,7 @@ func TestPoliceCLIDimensions(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Kind != author.PoliceEvidenceBoard || doc.Bytes <= 0 {
+	if doc.Kind != authorcore.PoliceEvidenceBoard || doc.Bytes <= 0 {
 		t.Fatalf("unexpected result: %+v", doc)
 	}
 }

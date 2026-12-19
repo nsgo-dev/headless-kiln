@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +29,7 @@ type blendshapeResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	author.BlendShapeReport
+	authormorph.BlendShapeReport
 }
 
 type blendshapeAddSpec struct {
@@ -51,7 +51,7 @@ func (f *blendshapeAddFlag) String() string {
 }
 
 func (f *blendshapeAddFlag) Set(val string) error {
-	name, path, err := author.ParseBlendShapeAddSpec(val)
+	name, path, err := authormorph.ParseBlendShapeAddSpec(val)
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&includeNormals, "include-normals", true, "store NORMAL deltas alongside POSITION deltas when packing morph targets")
 	fs.BoolVar(&keepExisting, "keep-existing", true, "preserve morph targets already present on the base model when packing")
 	fs.BoolVar(&stripTargets, "strip-targets", true, "remove morph targets from the output mesh after baking with -bake")
-	fs.Float64Var(&scale, "scale", author.DefaultBlendShapeScale, "delta amplitude `scale` multiplier applied when packing morph targets")
+	fs.Float64Var(&scale, "scale", authormorph.DefaultBlendShapeScale, "delta amplitude `scale` multiplier applied when packing morph targets")
 	fs.StringVar(&out, "o", "", "output GLB `file` ending in .glb (default out/<name>-blendshape.glb or out/<name>-baked.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -113,14 +113,14 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var packSpecs []blendshapeAddSpec
-		var bakeWeights []author.BlendShapeWeight
+		var bakeWeights []authormorph.BlendShapeWeight
 		if packMode {
 			if math.IsNaN(scale) || math.IsInf(scale, 0) {
 				return usagef("-scale must be finite, got %v", scale)
 			}
 			seen := map[string]bool{}
 			for _, p := range posVariants {
-				name := author.BlendShapeNameFromPath(p)
+				name := authormorph.BlendShapeNameFromPath(p)
 				if name == "" {
 					return usagef("cannot derive morph target name from %q; use -add name=%s", p, p)
 				}
@@ -141,7 +141,7 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if bakeMode {
 			var err error
-			bakeWeights, err = author.ParseBlendShapeBakeWeights(bakeSpec)
+			bakeWeights, err = authormorph.ParseBlendShapeBakeWeights(bakeSpec)
 			if err != nil {
 				return usagef("-bake: %v", err)
 			}
@@ -177,14 +177,14 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		switch {
 		case listFlag:
-			rep, err := author.ListBlendShapes(sc.Built)
+			rep, err := authormorph.ListBlendShapes(sc.Built)
 			if err != nil {
 				return err
 			}
 			doc.BlendShapeReport = rep
 
 		case packMode:
-			inputs := make([]author.BlendShapeInput, len(packSpecs))
+			inputs := make([]authormorph.BlendShapeInput, len(packSpecs))
 			for i, spec := range packSpecs {
 				vsc, vds, verr := loadMeshInput(spec.path)
 				if verr != nil && vsc == nil {
@@ -194,12 +194,12 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.Diagnostics = append(doc.Diagnostics, vds...)
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				inputs[i] = author.BlendShapeInput{
+				inputs[i] = authormorph.BlendShapeInput{
 					Name:  spec.name,
 					Built: vsc.Built,
 				}
 			}
-			rep, err := author.PackBlendShapes(sc.Built, inputs, author.BlendShapePackOptions{
+			rep, err := authormorph.PackBlendShapes(sc.Built, inputs, authormorph.BlendShapePackOptions{
 				IncludeNormals:    includeNormals,
 				IncludeNormalsSet: true,
 				KeepExisting:      keepExisting,
@@ -213,7 +213,7 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.BlendShapeReport = rep
 
 		case bakeMode:
-			rep, err := author.BakeBlendShapes(sc.Built, bakeWeights, author.BlendShapeBakeOptions{
+			rep, err := authormorph.BakeBlendShapes(sc.Built, bakeWeights, authormorph.BlendShapeBakeOptions{
 				StripTargets:    stripTargets,
 				StripTargetsSet: true,
 			})
@@ -245,10 +245,10 @@ func defineBlendshape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if !asJSON {
 			switch doc.Mode {
-			case author.BlendShapeModePack:
+			case authormorph.BlendShapeModePack:
 				fmt.Fprintf(a.stdout, "%s (packed %d targets, total %d, %d bytes)\n",
 					out, doc.TargetsAdded, doc.TargetsTotal, doc.Bytes)
-			case author.BlendShapeModeBake:
+			case authormorph.BlendShapeModeBake:
 				fmt.Fprintf(a.stdout, "%s (baked %d targets, remaining %d, %d bytes)\n",
 					out, len(doc.Targets), doc.TargetsTotal, doc.Bytes)
 			}

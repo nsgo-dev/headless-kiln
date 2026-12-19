@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +20,11 @@ var MeshchainCommand = &clikit.Command{
 
 type mchnResult struct {
 	clikit.Result
-	author.MeshChainReport
+	authormeshchest.MeshChainReport
 }
 
 func mchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChainOptions()
+	defaults := authormeshchest.DefaultMeshChainOptions()
 	var (
 		outPath    string
 		style      string
@@ -85,7 +86,7 @@ func mchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-sag must be finite and >= 0, got %v", sag)
 		}
 
-		opts := author.MeshChainOptions{
+		opts := authormeshchest.MeshChainOptions{
 			Style:      style,
 			Length:     length,
 			LinkSize:   linkSize,
@@ -97,7 +98,7 @@ func mchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:       seed,
 		}
 
-		rep, err := author.WriteMeshChainGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshChainGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

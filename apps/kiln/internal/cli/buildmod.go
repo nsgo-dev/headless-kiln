@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
@@ -24,11 +24,11 @@ type buildModResult struct {
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
-	*author.BuildModReport
+	*authorbuild.BuildModReport
 }
 
 func defineBuildMod(a *app, fs *flag.FlagSet) func([]string) error {
-	o := author.DefaultBuildModOptions()
+	o := authorbuild.DefaultBuildModOptions()
 	var (
 		randomize bool
 		fromStr   string
@@ -50,7 +50,7 @@ func defineBuildMod(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&o.Grow, "grow", o.Grow, "how -anim hides an unbuilt piece: `mode` collapse (faces to their centroids), scale (pieces from zero) or drop (pieces raised by -drop-height)")
 	fs.Float64Var(&o.DropHeight, "drop-height", o.DropHeight, "height in `metres` -grow drop slides pieces in from")
 	fs.Float64Var(&o.FPS, "fps", o.FPS, "clip `fps` that converts frames to seconds")
-	fs.IntVar(&o.MaxTargets, "max-targets", o.MaxTargets, fmt.Sprintf("most morph `targets` -anim writes, each a slice of the build order (1-%d)", author.MaxBuildModTargets))
+	fs.IntVar(&o.MaxTargets, "max-targets", o.MaxTargets, fmt.Sprintf("most morph `targets` -anim writes, each a slice of the build order (1-%d)", authorbuild.MaxBuildModTargets))
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-build.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -84,7 +84,7 @@ func defineBuildMod(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		if err := author.NormalizeBuildModOptions(&o); err != nil {
+		if err := authorbuild.NormalizeBuildModOptions(&o); err != nil {
 			return usagef("%v", err)
 		}
 
@@ -114,7 +114,7 @@ func defineBuildMod(a *app, fs *flag.FlagSet) func([]string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		glb, rep, err := author.BuildModGLB(sc.Built, o)
+		glb, rep, err := authorbuild.BuildModGLB(sc.Built, o)
 		if err != nil {
 			return fail(err)
 		}

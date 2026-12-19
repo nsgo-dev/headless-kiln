@@ -3,12 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcolorbake"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 )
 
 var vtxbakeCommand = &command{
@@ -21,7 +20,7 @@ var vtxbakeCommand = &command{
 type vbakResult struct {
 	result
 	Bytes int `json:"bytes,omitempty"`
-	author.VtxBakeReport
+	authormeshcolorbake.VtxBakeReport
 }
 
 func vbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -35,12 +34,12 @@ func vbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&modeStr, "mode", string(author.VtxBakeModeAO), "vertex bake `mode`: ao, curvature, height, slope, island or pack (R=AO G=Curvature B=Height A=Slope)")
-	fs.IntVar(&samples, "samples", author.DefaultVtxBakeSamples, fmt.Sprintf("hemisphere ray `count` per vertex for ao/pack (%d-%d)", author.MinVtxBakeSamples, author.MaxVtxBakeSamples))
+	fs.StringVar(&modeStr, "mode", string(authormeshcolorbake.VtxBakeModeAO), "vertex bake `mode`: ao, curvature, height, slope, island or pack (R=AO G=Curvature B=Height A=Slope)")
+	fs.IntVar(&samples, "samples", authormeshcolorbake.DefaultVtxBakeSamples, fmt.Sprintf("hemisphere ray `count` per vertex for ao/pack (%d-%d)", authormeshcolorbake.MinVtxBakeSamples, authormeshcolorbake.MaxVtxBakeSamples))
 	fs.Float64Var(&radius, "radius", 0, "maximum AO ray `distance` in metres (0 = auto 0.25 * bounding diagonal)")
-	fs.Float64Var(&contrast, "contrast", author.DefaultVtxBakeContrast, fmt.Sprintf("contrast `multiplier` around 0.5 (%.1f-%.1f)", author.MinVtxBakeContrast, author.MaxVtxBakeContrast))
+	fs.Float64Var(&contrast, "contrast", authormeshcolorbake.DefaultVtxBakeContrast, fmt.Sprintf("contrast `multiplier` around 0.5 (%.1f-%.1f)", authormeshcolorbake.MinVtxBakeContrast, authormeshcolorbake.MaxVtxBakeContrast))
 	fs.BoolVar(&invert, "invert", false, "invert baked channel values (1 - v) after contrast")
-	fs.Int64Var(&seed, "seed", author.DefaultVtxBakeSeed, "deterministic `seed` for -mode island colors")
+	fs.Int64Var(&seed, "seed", authormeshcolorbake.DefaultVtxBakeSeed, "deterministic `seed` for -mode island colors")
 	fs.StringVar(&out, "o", "", "required output `.glb` path")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -57,21 +56,21 @@ func vbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		mode, err := author.ParseVtxBakeMode(modeStr)
+		mode, err := authormeshcolorbake.ParseVtxBakeMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
-		if samples < author.MinVtxBakeSamples || samples > author.MaxVtxBakeSamples {
-			return usagef("-samples must be between %d and %d, got %d", author.MinVtxBakeSamples, author.MaxVtxBakeSamples, samples)
+		if samples < authormeshcolorbake.MinVtxBakeSamples || samples > authormeshcolorbake.MaxVtxBakeSamples {
+			return usagef("-samples must be between %d and %d, got %d", authormeshcolorbake.MinVtxBakeSamples, authormeshcolorbake.MaxVtxBakeSamples, samples)
 		}
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
 			return usagef("-radius must be >= 0, got %v", radius)
 		}
-		if math.IsNaN(contrast) || math.IsInf(contrast, 0) || contrast < author.MinVtxBakeContrast || contrast > author.MaxVtxBakeContrast {
-			return usagef("-contrast must be between %.1f and %.1f, got %v", author.MinVtxBakeContrast, author.MaxVtxBakeContrast, contrast)
+		if math.IsNaN(contrast) || math.IsInf(contrast, 0) || contrast < authormeshcolorbake.MinVtxBakeContrast || contrast > authormeshcolorbake.MaxVtxBakeContrast {
+			return usagef("-contrast must be between %.1f and %.1f, got %v", authormeshcolorbake.MinVtxBakeContrast, authormeshcolorbake.MaxVtxBakeContrast, contrast)
 		}
 
-		opts := author.VtxBakeOptions{
+		opts := authormeshcolorbake.VtxBakeOptions{
 			Mode:     mode,
 			Samples:  samples,
 			Radius:   radius,
@@ -84,7 +83,7 @@ func vbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			result: result{Version: jsonVersion, Command: "vtxbake"},
 		}
 
-		rep, err := author.BakeVertexColorsGLB(inPath, out, opts)
+		rep, err := authormeshcolorbake.BakeVertexColorsGLB(inPath, out, opts)
 		if err != nil {
 			return err
 		}

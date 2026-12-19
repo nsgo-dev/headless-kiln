@@ -6,7 +6,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,7 +19,7 @@ var MeshinfoCommand = &clikit.Command{
 
 type minfoResult struct {
 	clikit.Result
-	author.MeshInfoReport
+	authormeshlightmap.MeshInfoReport
 }
 
 func minfoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -52,7 +52,7 @@ func minfoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-max-verts must be >= 0, got %d", maxVerts)
 		}
 
-		opts := author.DefaultMeshInfoOptions()
+		opts := authormeshlightmap.DefaultMeshInfoOptions()
 		opts.MaxTriangles = maxTris
 		opts.MaxVertices = maxVerts
 		opts.RequireWatertight = requireWatertight
@@ -60,7 +60,7 @@ func minfoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.RequireUnitUV = requireUnitUV
 		opts.NoNonManifold = noNonManifold
 
-		rep, err := author.InspectMeshGLB(args[0], opts)
+		rep, err := authormeshlightmap.InspectMeshGLB(args[0], opts)
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func minfoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func minfoPrintReport(a *clikit.IO, rep author.MeshInfoReport) {
+func minfoPrintReport(a *clikit.IO, rep authormeshlightmap.MeshInfoReport) {
 	status := "PASS"
 	if !rep.Pass {
 		status = "FAIL"

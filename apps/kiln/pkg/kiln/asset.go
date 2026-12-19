@@ -2,8 +2,8 @@ package kiln
 
 import (
 	"context"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 )
 
 // AssetKind identifies the source format of an asset loaded by LoadAsset or Build.
@@ -11,15 +11,15 @@ type AssetKind string
 
 const (
 	// AssetScene is a standard NSGo Game scene file (*.scene.yaml or *.scene.yml).
-	AssetScene AssetKind = AssetKind(author.KindScene)
+	AssetScene AssetKind = AssetKind(authorbuild.KindScene)
 	// AssetModel is a standalone 3D model (.glb, .gltf, .obj, or .stl).
-	AssetModel AssetKind = AssetKind(author.KindModel)
+	AssetModel AssetKind = AssetKind(authorbuild.KindModel)
 	// AssetSculpt is a declarative Kiln SDF sculpt (*.sculpt.yaml or *.sculpt.yml).
-	AssetSculpt AssetKind = AssetKind(author.KindSculpt)
+	AssetSculpt AssetKind = AssetKind(authorbuild.KindSculpt)
 	// AssetCAD is a parametric Kiln CAD model (*.cad.yaml or *.cad.yml).
-	AssetCAD AssetKind = AssetKind(author.KindCAD)
+	AssetCAD AssetKind = AssetKind(authorbuild.KindCAD)
 	// AssetAssembly is a hybrid Kiln assembly recipe (*.assembly.yaml or *.assembly.yml).
-	AssetAssembly AssetKind = AssetKind(author.KindAssembly)
+	AssetAssembly AssetKind = AssetKind(authorbuild.KindAssembly)
 )
 
 // AssetOptions configures LoadAsset (and is embedded by BuildOptions) for any
@@ -55,7 +55,7 @@ type AssetOptions struct {
 // DetectAssetKind returns the AssetKind implied by assetPath's extension
 // (case-insensitive) and true when the format is supported by LoadAsset and Build.
 func DetectAssetKind(assetPath string) (AssetKind, bool) {
-	k, ok := author.DetectKind(assetPath)
+	k, ok := authorbuild.DetectKind(assetPath)
 	return AssetKind(k), ok
 }
 

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshforkliftCommand = &clikit.Command{
 
 type mfrkResult struct {
 	clikit.Result
-	author.MeshForkliftReport
+	authormeshglobe.MeshForkliftReport
 }
 
 func mfrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshForkliftOptions()
+	defaults := authormeshglobe.DefaultMeshForkliftOptions()
 	var (
 		outPath    string
 		preset     string
@@ -108,7 +108,7 @@ func mfrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [8, 64], got %d", segments)
 		}
 
-		opts := author.MeshForkliftOptions{
+		opts := authormeshglobe.MeshForkliftOptions{
 			Preset:     preset,
 			Length:     length,
 			Width:      width,
@@ -126,7 +126,7 @@ func mfrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LightColor: lightColor,
 		}
 
-		rep, err := author.WriteMeshForkliftGLB(outPath, opts)
+		rep, err := authormeshglobe.WriteMeshForkliftGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

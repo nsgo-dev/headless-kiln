@@ -1,0 +1,1131 @@
+package authormeshislands
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// MeshBooleanOp identifies a two-mesh Blender-style boolean modifier operation.
+type MeshBooleanOp string
+
+const (
+	MeshBooleanDifference MeshBooleanOp = "difference"
+	MeshBooleanUnion      MeshBooleanOp = "union"
+	MeshBooleanIntersect  MeshBooleanOp = "intersect"
+)
+
+const (
+	// DefaultBooleanHardAngleDeg is the default crease angle threshold in degrees
+	// above which recalculated normals split hard edges.
+	DefaultBooleanHardAngleDeg = 45.0
+	// DefaultBooleanUVScale is the default world-scale triplanar UV tiling factor (UV units per metre).
+	DefaultBooleanUVScale = 1.0
+
+	boolTagBase   = "base"
+	boolTagCutter = "cutter"
+)
+
+func isBooleanCutFaceTag(tag string) bool {
+	return tag == boolTagCutter || tag == "inner"
+}
+
+// ParseMeshBooleanOp validates a boolean operation name. Empty defaults to difference.
+func ParseMeshBooleanOp(s string) (MeshBooleanOp, error) {
+	switch MeshBooleanOp(strings.ToLower(strings.TrimSpace(s))) {
+	case "", MeshBooleanDifference:
+		return MeshBooleanDifference, nil
+	case MeshBooleanUnion:
+		return MeshBooleanUnion, nil
+	case MeshBooleanIntersect:
+		return MeshBooleanIntersect, nil
+	default:
+		return "", fmt.Errorf("unknown boolean op %q (want difference, union or intersect)", s)
+	}
+}
+
+// MeshBooleanOptions configures ApplyMeshBoolean.
+type MeshBooleanOptions struct {
+	Op            MeshBooleanOp
+	Offset        [3]float64 // cutter translation in metres
+	RotDeg        [3]float64 // cutter Euler rotation in degrees (intrinsic Z-Y-X / extrinsic X, Y, Z)
+	Scale         [3]float64 // cutter scale; all-zero defaults to [1, 1, 1]
+	CutMaterial   string     // optional material slot name for triangles originating from cutter
+	CutColor      string     // optional sRGB hex color (#RRGGBB) for cut-face material
+	AutoUV        bool       // generate world-scale triplanar UVs on cut faces (and faces without UVs)
+	UVScale       float64    // world-scale triplanar UV factor in UV units per metre (default 1.0)
+	RecalcNormals bool       // recompute creased outward normals and glTF tangents on the result
+	HardAngleDeg  float64    // dihedral crease angle threshold in degrees (0-180, default 45)
+	RepairInputs  bool       // weld, orient and close non-watertight input meshes before boolean
+	Name          string     // output object name (default "boolean")
+}
+
+// MeshBooleanReport summarizes the inputs, result geometry and cut-face attribution.
+type MeshBooleanReport struct {
+	Op               MeshBooleanOp `json:"op"`
+	BaseVertices     int           `json:"baseVertices"`
+	BaseTriangles    int           `json:"baseTriangles"`
+	CutterVertices   int           `json:"cutterVertices"`
+	CutterTriangles  int           `json:"cutterTriangles"`
+	ResultVertices   int           `json:"resultVertices"`
+	ResultTriangles  int           `json:"resultTriangles"`
+	CutFaceTriangles int           `json:"cutFaceTriangles"`
+	ResultVolume     float64       `json:"resultVolume"`
+	SurfaceArea      float64       `json:"surfaceArea"`
+	Watertight       bool          `json:"watertight"`
+	Materials        []string      `json:"materials,omitempty"`
+	Bounds           *scene.Box    `json:"bounds,omitempty"`
+}
+
+func (o *MeshBooleanOptions) Normalize() error {
+	op, err := ParseMeshBooleanOp(string(o.Op))
+	if err != nil {
+		return err
+	}
+	o.Op = op
+	for i, v := range o.Offset {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("boolean: offset component %d must be finite, got %v", i+1, v)
+		}
+	}
+	for i, v := range o.RotDeg {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("boolean: rot component %d must be finite, got %v", i+1, v)
+		}
+	}
+	if o.Scale == [3]float64{} {
+		o.Scale = [3]float64{1, 1, 1}
+	}
+	for i, v := range o.Scale {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v == 0 {
+			return fmt.Errorf("boolean: scale component %d must be finite and non-zero, got %v", i+1, v)
+		}
+	}
+	o.CutMaterial = strings.TrimSpace(o.CutMaterial)
+	o.CutColor = strings.TrimSpace(o.CutColor)
+	if o.UVScale == 0 {
+		o.UVScale = DefaultBooleanUVScale
+	}
+	if math.IsNaN(o.UVScale) || math.IsInf(o.UVScale, 0) || o.UVScale <= 0 {
+		return fmt.Errorf("boolean: uv-scale must be > 0, got %v", o.UVScale)
+	}
+	if o.HardAngleDeg == 0 && o.RecalcNormals {
+		o.HardAngleDeg = DefaultBooleanHardAngleDeg
+	}
+	if math.IsNaN(o.HardAngleDeg) || math.IsInf(o.HardAngleDeg, 0) || o.HardAngleDeg < 0 || o.HardAngleDeg > 180 {
+		return fmt.Errorf("boolean: hard-angle must be in [0, 180], got %v", o.HardAngleDeg)
+	}
+	if strings.TrimSpace(o.Name) == "" {
+		o.Name = "boolean"
+	}
+	return nil
+}
+
+// ParseBooleanVec3 parses a comma-separated "x,y,z" string into three finite float64 values.
+func ParseBooleanVec3(s string) ([3]float64, error) {
+	return parseVec3(s)
+}
+
+// ParseBooleanScale parses either a single uniform scale float ("0.5") or "sx,sy,sz".
+func ParseBooleanScale(s string) ([3]float64, error) {
+	raw := strings.TrimSpace(s)
+	if raw == "" {
+		return [3]float64{1, 1, 1}, nil
+	}
+	if !strings.Contains(raw, ",") {
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v == 0 {
+			return [3]float64{}, fmt.Errorf("want finite non-zero scale number or sx,sy,sz, got %q", s)
+		}
+		return [3]float64{v, v, v}, nil
+	}
+	out, err := parseVec3(raw)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	for i, v := range out {
+		if v == 0 {
+			return [3]float64{}, fmt.Errorf("scale component %d must be non-zero", i+1)
+		}
+	}
+	return out, nil
+}
+
+// ParseBooleanHexColor parses an sRGB "#RRGGBB" or "#RGB" color string into linear RGBA.
+func ParseBooleanHexColor(s string) (math3d.Vec4, error) {
+	raw := strings.TrimPrefix(strings.TrimSpace(s), "#")
+	if len(raw) == 3 {
+		raw = string([]byte{raw[0], raw[0], raw[1], raw[1], raw[2], raw[2]})
+	}
+	if len(raw) != 6 {
+		return math3d.Vec4{}, fmt.Errorf("color must be sRGB '#RRGGBB', got %q", s)
+	}
+	v, err := strconv.ParseUint(raw, 16, 32)
+	if err != nil {
+		return math3d.Vec4{}, fmt.Errorf("color must be sRGB '#RRGGBB', got %q", s)
+	}
+	return math3d.Vec4{
+		X: booleanSRGBToLinear(uint8(v >> 16)),
+		Y: booleanSRGBToLinear(uint8(v >> 8)),
+		Z: booleanSRGBToLinear(uint8(v)),
+		W: 1,
+	}, nil
+}
+
+func booleanSRGBToLinear(c uint8) float32 {
+	s := float64(c) / 255.0
+	if s <= 0.04045 {
+		return float32(s / 12.92)
+	}
+	return float32(math.Pow((s+0.055)/1.055, 2.4))
+}
+
+// uvSourceTri records one original input triangle's world-space geometry and UVs
+// for barycentric UV preservation across boolean clipping.
+type uvSourceTri struct {
+	p      [3]cadcore.Vec3
+	uv     [3]math3d.Vec2
+	normal cadcore.Vec3
+}
+
+type uvSourceIndex struct {
+	tris []uvSourceTri
+	bvh  *cadcore.TriBVH
+}
+
+func buildUVSourceIndex(tris []uvSourceTri) *uvSourceIndex {
+	if len(tris) == 0 {
+		return nil
+	}
+	btris := make([]cadcore.BVHTri, len(tris))
+	for i, t := range tris {
+		bb := cadcore.EmptyBBox()
+		bb.Expand(t.p[0])
+		bb.Expand(t.p[1])
+		bb.Expand(t.p[2])
+		btris[i] = cadcore.BVHTri{
+			V:      t.p,
+			Normal: t.normal,
+			Bounds: bb,
+			Index:  i,
+		}
+	}
+	return &uvSourceIndex{
+		tris: tris,
+		bvh:  cadcore.NewTriBVH(btris),
+	}
+}
+
+func (idx *uvSourceIndex) project(p, faceNormal cadcore.Vec3, eps float64) (math3d.Vec2, bool) {
+	if idx == nil || idx.bvh == nil {
+		return math3d.Vec2{}, false
+	}
+	cands := idx.bvh.QueryPoint(p, eps, nil)
+	bestDistSq := eps * eps
+	bestFound := false
+	var bestUV math3d.Vec2
+	for _, ci := range cands {
+		st := idx.tris[ci]
+		if st.normal.Dot(faceNormal) < 0.5 {
+			continue
+		}
+		uv, distSq, ok := barycentricUVOnTri(p, st.p[0], st.p[1], st.p[2], st.uv[0], st.uv[1], st.uv[2])
+		if ok && distSq <= bestDistSq {
+			bestDistSq = distSq
+			bestUV = uv
+			bestFound = true
+		}
+	}
+	return bestUV, bestFound
+}
+
+func barycentricUVOnTri(p, a, b, c cadcore.Vec3, uvA, uvB, uvC math3d.Vec2) (math3d.Vec2, float64, bool) {
+	v0 := b.Sub(a)
+	v1 := c.Sub(a)
+	v2 := p.Sub(a)
+	d00 := v0.Dot(v0)
+	d01 := v0.Dot(v1)
+	d11 := v1.Dot(v1)
+	denom := d00*d11 - d01*d01
+	if math.Abs(denom) < 1e-20 {
+		return math3d.Vec2{}, 0, false
+	}
+	d20 := v2.Dot(v0)
+	d21 := v2.Dot(v1)
+	v := (d11*d20 - d01*d21) / denom
+	w := (d00*d21 - d01*d20) / denom
+	u := 1.0 - v - w
+	const baryEps = 1e-3
+	if u < -baryEps || v < -baryEps || w < -baryEps {
+		return math3d.Vec2{}, 0, false
+	}
+	proj := a.Scale(u).Add(b.Scale(v)).Add(c.Scale(w))
+	distSq := p.Sub(proj).LenSq()
+	uv := math3d.Vec2{
+		X: float32(u*float64(uvA.X) + v*float64(uvB.X) + w*float64(uvC.X)),
+		Y: float32(u*float64(uvA.Y) + v*float64(uvB.Y) + w*float64(uvC.Y)),
+	}
+	return uv, distSq, true
+}
+
+type extractedMesh struct {
+	poly      *cadcore.PolyMesh
+	materials map[string]scenemodel.Material
+	uvTris    []uvSourceTri
+	verts     int
+	tris      int
+}
+
+func extractBooleanInput(sc *scene.Scene, tag string, repair bool) (*extractedMesh, error) {
+	if sc == nil || sc.Built == nil {
+		return nil, fmt.Errorf("boolean: %s scene is empty", tag)
+	}
+	var rawVerts [][3]float64
+	var rawTris [][3]int32
+	var rawMats []string
+	var uvTris []uvSourceTri
+	mats := make(map[string]scenemodel.Material)
+
+	for _, d := range sc.Built.Drawables {
+		if d == nil || d.Node == nil {
+			continue
+		}
+		wm := d.Node.WorldMatrix()
+		flip := skinBindMat3Det(wm) < 0
+		for pi := range d.Parts {
+			p := d.Parts[pi]
+			m := p.Mesh
+			if len(m.Positions) == 0 {
+				continue
+			}
+			matName := ""
+			if sc.MaterialNames != nil {
+				matName = strings.TrimSpace(sc.MaterialNames[p.MaterialID])
+			}
+			if matName == "" {
+				matName = strings.TrimSpace(p.Material.Name)
+			}
+			if matName == "" {
+				if p.MaterialID > 0 {
+					matName = fmt.Sprintf("%s_mat_%d", tag, p.MaterialID)
+				} else {
+					matName = cadcompile.DefaultMaterialName
+				}
+			}
+			if _, ok := mats[matName]; !ok {
+				mats[matName] = p.Material
+			}
+
+			baseIdx := int32(len(rawVerts))
+			hasUV := len(m.UVs) == len(m.Positions)
+			for _, pos := range m.Positions {
+				wp := wm.TransformPoint(pos)
+				rawVerts = append(rawVerts, [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)})
+			}
+
+			triCount := len(m.Positions) / 3
+			if len(m.Indices) >= 3 {
+				triCount = len(m.Indices) / 3
+			}
+			for t := range triCount {
+				i0, i1, i2 := t*3, t*3+1, t*3+2
+				if len(m.Indices) >= 3 {
+					i0, i1, i2 = int(m.Indices[t*3]), int(m.Indices[t*3+1]), int(m.Indices[t*3+2])
+				}
+				if i0 >= len(m.Positions) || i1 >= len(m.Positions) || i2 >= len(m.Positions) {
+					continue
+				}
+				if flip {
+					i1, i2 = i2, i1
+				}
+				v0, v1, v2 := baseIdx+int32(i0), baseIdx+int32(i1), baseIdx+int32(i2)
+				rawTris = append(rawTris, [3]int32{v0, v1, v2})
+				rawMats = append(rawMats, matName)
+				if hasUV {
+					p0 := cadcore.Vec3{X: rawVerts[v0][0], Y: rawVerts[v0][1], Z: rawVerts[v0][2]}
+					p1 := cadcore.Vec3{X: rawVerts[v1][0], Y: rawVerts[v1][1], Z: rawVerts[v1][2]}
+					p2 := cadcore.Vec3{X: rawVerts[v2][0], Y: rawVerts[v2][1], Z: rawVerts[v2][2]}
+					n := p1.Sub(p0).Cross(p2.Sub(p0)).Norm()
+					if n.LenSq() > 0 {
+						uvTris = append(uvTris, uvSourceTri{
+							p:      [3]cadcore.Vec3{p0, p1, p2},
+							uv:     [3]math3d.Vec2{m.UVs[i0], m.UVs[i1], m.UVs[i2]},
+							normal: n,
+						})
+					}
+				}
+			}
+		}
+	}
+	if len(rawTris) == 0 {
+		return nil, fmt.Errorf("boolean: %s mesh has no visible triangles", tag)
+	}
+
+	// Snap float32 round-trip noise (matching scene.LoadMeshTriangles) so exact coplanar/flush faces align cleanly.
+	lo, hi := rawVerts[0], rawVerts[0]
+	for _, v := range rawVerts {
+		for k := range 3 {
+			lo[k], hi[k] = min(lo[k], v[k]), max(hi[k], v[k])
+		}
+	}
+	diagLen := math.Sqrt((hi[0]-lo[0])*(hi[0]-lo[0]) + (hi[1]-lo[1])*(hi[1]-lo[1]) + (hi[2]-lo[2])*(hi[2]-lo[2]))
+	if diagLen > 0 {
+		inv := math.Pow(10, -math.Round(math.Log10(1e-6*diagLen)))
+		for i := range rawVerts {
+			for k := range 3 {
+				rawVerts[i][k] = math.Round(rawVerts[i][k]*inv) / inv
+			}
+		}
+	}
+
+	poly := buildTaggedPolyMesh(rawVerts, rawTris, rawMats, tag)
+	topo := poly.CheckTopology()
+	if topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume < 0 {
+		poly.FlipWinding()
+		topo = poly.CheckTopology()
+	}
+	if !(topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume > 0) {
+		if repair {
+			res := meshrepair.Repair(rawVerts, rawTris, meshrepair.Tolerance(diagLen))
+			repTris := make([][3]int32, len(res.Tris))
+			repMats := make([]string, len(res.Tris))
+			for i, t := range res.Tris {
+				repTris[i] = t.V
+				if int(t.Src) >= 0 && int(t.Src) < len(rawMats) {
+					repMats[i] = rawMats[t.Src]
+				} else {
+					repMats[i] = cadcompile.DefaultMaterialName
+				}
+			}
+			poly = buildTaggedPolyMesh(res.Verts, repTris, repMats, tag)
+			topo = poly.CheckTopology()
+		}
+		if !(topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume > 0) {
+			return nil, fmt.Errorf("boolean: %s is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g)",
+				tag, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
+		}
+	}
+
+	return &extractedMesh{
+		poly:      poly,
+		materials: mats,
+		uvTris:    uvTris,
+		verts:     topo.Vertices,
+		tris:      topo.Triangles,
+	}, nil
+}
+
+func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag string) *cadcore.PolyMesh {
+	m := cadcore.NewPolyMesh()
+	for _, v := range verts {
+		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
+	}
+	for i, t := range tris {
+		if t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
+			continue
+		}
+		fi := m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, tag, false)
+		if i < len(mats) {
+			m.Faces[fi].Material = mats[i]
+		}
+	}
+	return m
+}
+
+// ApplyMeshBoolean executes a Blender-style two-mesh boolean modifier (difference, union or intersect)
+// between base and cutter, optionally transforming the cutter in place, transferring or overriding
+// cut-face materials, generating world-scale triplanar UVs on cut faces, and recomputing creased
+// outward normals and glTF tangents.
+func ApplyMeshBoolean(base, cutter *scene.Scene, opts MeshBooleanOptions) (*scene.Scene, MeshBooleanReport, error) {
+	if err := opts.Normalize(); err != nil {
+		return nil, MeshBooleanReport{}, err
+	}
+
+	var cutColorVec math3d.Vec4
+	hasCutColor := false
+	if opts.CutColor != "" {
+		col, err := ParseBooleanHexColor(opts.CutColor)
+		if err != nil {
+			return nil, MeshBooleanReport{}, fmt.Errorf("boolean: -cut-color: %w", err)
+		}
+		cutColorVec = col
+		hasCutColor = true
+	}
+
+	baseExt, err := extractBooleanInput(base, boolTagBase, opts.RepairInputs)
+	if err != nil {
+		return nil, MeshBooleanReport{}, err
+	}
+	cutterExt, err := extractBooleanInput(cutter, boolTagCutter, opts.RepairInputs)
+	if err != nil {
+		return nil, MeshBooleanReport{}, err
+	}
+
+	// Apply cutter TRS placement (scale -> rotate -> translate).
+	cutterMat := cadcore.Mat4Translate(cadcore.Vec3{X: opts.Offset[0], Y: opts.Offset[1], Z: opts.Offset[2]}).
+		Mul(cadcore.Mat4RotateEuler(cadcore.Vec3{
+			X: opts.RotDeg[0] * math.Pi / 180.0,
+			Y: opts.RotDeg[1] * math.Pi / 180.0,
+			Z: opts.RotDeg[2] * math.Pi / 180.0,
+		})).
+		Mul(cadcore.Mat4Scale(cadcore.Vec3{X: opts.Scale[0], Y: opts.Scale[1], Z: opts.Scale[2]}))
+
+	if cutterMat != cadcore.Mat4Identity() {
+		cutterExt.poly.Transform(cutterMat)
+		flip := cutterMat.Det3() < 0
+		for i := range cutterExt.uvTris {
+			t := &cutterExt.uvTris[i]
+			t.p[0] = cutterMat.TransformPoint(t.p[0])
+			t.p[1] = cutterMat.TransformPoint(t.p[1])
+			t.p[2] = cutterMat.TransformPoint(t.p[2])
+			if flip {
+				t.p[1], t.p[2] = t.p[2], t.p[1]
+				t.uv[1], t.uv[2] = t.uv[2], t.uv[1]
+			}
+			t.normal = t.p[1].Sub(t.p[0]).Cross(t.p[2].Sub(t.p[0])).Norm()
+		}
+	}
+
+	// Build unified material table preserving base materials and transferring or overriding cutter materials.
+	matTable := make(map[string]scenemodel.Material, len(baseExt.materials)+len(cutterExt.materials)+1)
+	for name, mat := range baseExt.materials {
+		matTable[name] = mat
+	}
+
+	if opts.CutMaterial != "" || hasCutColor {
+		cutName := opts.CutMaterial
+		if cutName == "" {
+			cutName = "cut"
+		}
+		cutMat := scenemodel.Material{
+			BaseColor: math3d.Vec4{X: 0.72, Y: 0.72, Z: 0.72, W: 1.0},
+			Roughness: 0.65,
+		}
+		if existing, ok := cutterExt.materials[cutName]; ok {
+			cutMat = existing
+		} else if existing, ok := matTable[cutName]; ok {
+			cutMat = existing
+		}
+		if hasCutColor {
+			cutMat.BaseColor = cutColorVec
+		}
+		matTable[cutName] = cutMat
+		for i := range cutterExt.poly.Faces {
+			cutterExt.poly.Faces[i].Material = cutName
+		}
+	} else {
+		// Transfer cutter materials; disambiguate names that collide with a different base material.
+		rename := make(map[string]string, len(cutterExt.materials))
+		for name, mat := range cutterExt.materials {
+			if baseMat, exists := matTable[name]; exists && baseMat != mat {
+				alt := name + "_cutter"
+				for suffix := 2; ; suffix++ {
+					if _, taken := matTable[alt]; !taken {
+						break
+					}
+					alt = fmt.Sprintf("%s_cutter_%d", name, suffix)
+				}
+				rename[name] = alt
+				matTable[alt] = mat
+			} else {
+				matTable[name] = mat
+			}
+		}
+		if len(rename) > 0 {
+			for i := range cutterExt.poly.Faces {
+				if alt, ok := rename[cutterExt.poly.Faces[i].Material]; ok {
+					cutterExt.poly.Faces[i].Material = alt
+				}
+			}
+		}
+	}
+
+	var cadOp cadcore.BooleanOp
+	switch opts.Op {
+	case MeshBooleanDifference:
+		cadOp = cadcore.BoolSubtract
+	case MeshBooleanUnion:
+		cadOp = cadcore.BoolUnion
+	case MeshBooleanIntersect:
+		cadOp = cadcore.BoolIntersect
+	}
+
+	resPoly, err := cadcore.Boolean(baseExt.poly, cutterExt.poly, cadOp)
+	if err != nil {
+		return nil, MeshBooleanReport{}, err
+	}
+	resPoly.EnsureOutwardWinding()
+
+	baseUVIdx := buildUVSourceIndex(baseExt.uvTris)
+	cutterUVIdx := buildUVSourceIndex(cutterExt.uvTris)
+
+	outScene, matNames, resVerts, resTris, cutTris, err := buildBooleanResultScene(
+		opts.Name, resPoly, matTable, baseUVIdx, cutterUVIdx, opts,
+	)
+	if err != nil {
+		return nil, MeshBooleanReport{}, err
+	}
+
+	topo := resPoly.CheckTopology()
+	rep := MeshBooleanReport{
+		Op:               opts.Op,
+		BaseVertices:     baseExt.verts,
+		BaseTriangles:    baseExt.tris,
+		CutterVertices:   cutterExt.verts,
+		CutterTriangles:  cutterExt.tris,
+		ResultVertices:   resVerts,
+		ResultTriangles:  resTris,
+		CutFaceTriangles: cutTris,
+		ResultVolume:     roundSig6(topo.Volume),
+		SurfaceArea:      roundSig6(topo.SurfaceArea),
+		Watertight:       topo.Watertight,
+		Materials:        matNames,
+	}
+	if bb := resPoly.Bounds(); !bb.IsEmpty() {
+		rep.Bounds = &scene.Box{
+			Min: [3]float64{roundSig6(bb.Min.X), roundSig6(bb.Min.Y), roundSig6(bb.Min.Z)},
+			Max: [3]float64{roundSig6(bb.Max.X), roundSig6(bb.Max.Y), roundSig6(bb.Max.Z)},
+		}
+	}
+	return outScene, rep, nil
+}
+
+func roundSig6(v float64) float64 {
+	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	return math.Round(v*1e6) / 1e6
+}
+
+func buildBooleanResultScene(
+	name string,
+	m *cadcore.PolyMesh,
+	matTable map[string]scenemodel.Material,
+	baseUV, cutterUV *uvSourceIndex,
+	opts MeshBooleanOptions,
+) (*scene.Scene, []string, int, int, int, error) {
+	nFaces := len(m.Faces)
+	if nFaces == 0 {
+		return nil, nil, 0, 0, 0, fmt.Errorf("boolean: result mesh has no faces")
+	}
+
+	// Precompute area-weighted face normals, unit normals, and adjacency.
+	faceNormArea := make([]cadcore.Vec3, nFaces)
+	faceUnitNorm := make([]cadcore.Vec3, nFaces)
+	vertFaces := make([][]int, len(m.Verts))
+	edgeFaces := make(map[cadcore.EdgeKey][]int, nFaces*3)
+
+	for fi, f := range m.Faces {
+		fn := polyFaceNormalArea(m, f.Verts)
+		faceNormArea[fi] = fn
+		un := fn.Norm()
+		if un.LenSq() == 0 {
+			un = cadcore.Vec3{Y: 1}
+		}
+		faceUnitNorm[fi] = un
+		n := len(f.Verts)
+		for i := range n {
+			vi := f.Verts[i]
+			vertFaces[vi] = append(vertFaces[vi], fi)
+			ek := cadcore.MakeEdgeKey(vi, f.Verts[(i+1)%n])
+			edgeFaces[ek] = append(edgeFaces[ek], fi)
+		}
+	}
+
+	// Compute corner normals: when RecalcNormals is enabled, smooth across non-sharp edges
+	// whose dihedral angle is <= HardAngleDeg; otherwise use flat outward face normals.
+	cornerNormal := make([]map[int]cadcore.Vec3, nFaces)
+	for fi := range m.Faces {
+		cornerNormal[fi] = make(map[int]cadcore.Vec3, len(m.Faces[fi].Verts))
+	}
+
+	if opts.RecalcNormals {
+		cosThresh := math.Cos(opts.HardAngleDeg * math.Pi / 180.0)
+		for vi, inc := range vertFaces {
+			if len(inc) == 0 {
+				continue
+			}
+			visited := make(map[int]bool, len(inc))
+			for _, startF := range inc {
+				if visited[startF] {
+					continue
+				}
+				queue := []int{startF}
+				visited[startF] = true
+				group := []int{startF}
+				for len(queue) > 0 {
+					cf := queue[0]
+					queue = queue[1:]
+					fv := m.Faces[cf].Verts
+					fn := len(fv)
+					for idx := range fn {
+						if fv[idx] != vi {
+							continue
+						}
+						neighbors := [2]int{fv[(idx+fn-1)%fn], fv[(idx+1)%fn]}
+						for _, nb := range neighbors {
+							if m.IsEdgeSharp(vi, nb) {
+								continue
+							}
+							for _, adjF := range edgeFaces[cadcore.MakeEdgeKey(vi, nb)] {
+								if visited[adjF] {
+									continue
+								}
+								if faceUnitNorm[cf].Dot(faceUnitNorm[adjF]) < cosThresh {
+									continue
+								}
+								visited[adjF] = true
+								queue = append(queue, adjF)
+								group = append(group, adjF)
+							}
+						}
+					}
+				}
+				var sum cadcore.Vec3
+				for _, gf := range group {
+					sum = sum.Add(faceNormArea[gf])
+				}
+				avg := sum.Norm()
+				if avg.LenSq() == 0 {
+					avg = faceUnitNorm[startF]
+				}
+				for _, gf := range group {
+					cornerNormal[gf][vi] = avg
+				}
+			}
+		}
+	} else {
+		for fi, f := range m.Faces {
+			for _, vi := range f.Verts {
+				cornerNormal[fi][vi] = faceUnitNorm[fi]
+			}
+		}
+	}
+
+	bb := m.Bounds()
+	diagLen := bb.Size().Len()
+	uvEps := max(1e-4, diagLen*1e-4)
+
+	type boolCornerKey struct {
+		vi         int
+		nx, ny, nz int32
+		u, v       int32
+		hasUV      bool
+	}
+	makeKey := func(vi int, n cadcore.Vec3, uv math3d.Vec2, hasUV bool) boolCornerKey {
+		k := boolCornerKey{
+			vi:    vi,
+			nx:    int32(math.Round(n.X * 1e4)),
+			ny:    int32(math.Round(n.Y * 1e4)),
+			nz:    int32(math.Round(n.Z * 1e4)),
+			hasUV: hasUV,
+		}
+		if hasUV {
+			k.u = int32(math.Round(float64(uv.X) * 1e4))
+			k.v = int32(math.Round(float64(uv.Y) * 1e4))
+		}
+		return k
+	}
+
+	type matBucket struct {
+		name      string
+		positions []math3d.Vec3
+		normals   []math3d.Vec3
+		uvs       []math3d.Vec2
+		hasUV     bool
+		indices   []uint32
+		dedup     map[boolCornerKey]uint32
+	}
+	var buckets []*matBucket
+	byMat := make(map[string]*matBucket)
+	cutTris := 0
+
+	for fi, f := range m.Faces {
+		matName := f.Material
+		if matName == "" {
+			matName = cadcompile.DefaultMaterialName
+		}
+		b := byMat[matName]
+		if b == nil {
+			b = &matBucket{
+				name:  matName,
+				dedup: make(map[boolCornerKey]uint32),
+			}
+			byMat[matName] = b
+			buckets = append(buckets, b)
+		}
+
+		tris := triangulatePolyFace(m, f.Verts)
+		isCut := isBooleanCutFaceTag(f.Tag)
+		if isCut {
+			cutTris += len(tris)
+		}
+
+		fn := faceUnitNorm[fi]
+		for _, t := range tris {
+			var triUV [3]math3d.Vec2
+			triHasUV := false
+
+			if isCut && opts.AutoUV {
+				// Newly cut / cutter faces receive clean world-scale triplanar UVs.
+				for k := range 3 {
+					triUV[k] = triplanarUV(m.Verts[t[k]], fn, opts.UVScale)
+				}
+				triHasUV = true
+			} else {
+				// Try to preserve original UVs via barycentric projection from source mesh.
+				srcIdx := baseUV
+				if isCut {
+					srcIdx = cutterUV
+				}
+				if srcIdx != nil {
+					allFound := true
+					for k := range 3 {
+						uv, ok := srcIdx.project(m.Verts[t[k]], fn, uvEps)
+						if !ok {
+							allFound = false
+							break
+						}
+						triUV[k] = uv
+					}
+					triHasUV = allFound
+				}
+				if !triHasUV && opts.AutoUV {
+					for k := range 3 {
+						triUV[k] = triplanarUV(m.Verts[t[k]], fn, opts.UVScale)
+					}
+					triHasUV = true
+				}
+			}
+
+			if triHasUV && !b.hasUV {
+				// Backfill zero UVs for any earlier vertices in this bucket if mixed.
+				b.uvs = make([]math3d.Vec2, len(b.positions))
+				b.hasUV = true
+			}
+
+			for k := range 3 {
+				vi := t[k]
+				n := cornerNormal[fi][vi]
+				if n.LenSq() == 0 {
+					n = fn
+				}
+				uv := triUV[k]
+				ck := makeKey(vi, n, uv, b.hasUV)
+				outIdx, ok := b.dedup[ck]
+				if !ok {
+					outIdx = uint32(len(b.positions))
+					b.dedup[ck] = outIdx
+					p := m.Verts[vi]
+					b.positions = append(b.positions, math3d.Vec3{X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z)})
+					b.normals = append(b.normals, math3d.Vec3{X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z)})
+					if b.hasUV {
+						b.uvs = append(b.uvs, uv)
+					}
+				}
+				b.indices = append(b.indices, outIdx)
+			}
+		}
+	}
+
+	root := scene3d.NewNode("main")
+	node := scene3d.NewNode(name)
+	_ = root.AddChild(node)
+
+	defaultMat := scenemodel.Material{
+		BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1.0},
+		Roughness: 0.5,
+	}
+
+	d := &scenemodel.Drawable{
+		Node:   node,
+		Object: name,
+		Parts:  make([]scenemodel.Part, 0, len(buckets)),
+	}
+	matNamesMap := make(map[uint32]string, len(buckets))
+	matNamesList := make([]string, 0, len(buckets))
+	totalVerts := 0
+	totalTris := 0
+
+	for _, b := range buckets {
+		if len(b.indices) == 0 {
+			continue
+		}
+		rm := render3d.Mesh{
+			Positions: b.positions,
+			Normals:   b.normals,
+			Indices:   b.indices,
+		}
+		if b.hasUV {
+			rm.UVs = b.uvs
+		}
+		if opts.RecalcNormals && len(rm.UVs) == len(rm.Positions) {
+			if err := authorcore.GenerateGLTFAwareTangents(&rm); err != nil {
+				return nil, nil, 0, 0, 0, fmt.Errorf("boolean: generate tangents for material %q: %w", b.name, err)
+			}
+		}
+		mat, ok := matTable[b.name]
+		if !ok {
+			mat = defaultMat
+		}
+		mat.Name = b.name
+		matID := uint32(len(d.Parts) + 1)
+		d.Parts = append(d.Parts, scenemodel.Part{
+			Mesh:       rm,
+			MeshID:     matID,
+			Material:   mat,
+			MaterialID: matID,
+		})
+		matNamesMap[matID] = b.name
+		matNamesList = append(matNamesList, b.name)
+		totalVerts += len(rm.Positions)
+		totalTris += len(rm.Indices) / 3
+	}
+
+	built := &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": root},
+		Objects:   map[string]*scene3d.Node{name: node},
+		Drawables: []*scenemodel.Drawable{d},
+		Meshes:    len(d.Parts),
+		Materials: len(d.Parts),
+	}
+	outScene := &scene.Scene{
+		Path:          name + ".glb",
+		Built:         built,
+		MaterialNames: matNamesMap,
+	}
+	return outScene, matNamesList, totalVerts, totalTris, cutTris, nil
+}
+
+// triplanarUV projects world-space point p onto the dominant cardinal plane of face normal n
+// with right-handed UV orientation and uniform world-scale tiling (uvScale UV units per metre).
+func triplanarUV(p, n cadcore.Vec3, uvScale float64) math3d.Vec2 {
+	ax, ay, az := math.Abs(n.X), math.Abs(n.Y), math.Abs(n.Z)
+	var u, v float64
+	switch {
+	case ax >= ay && ax >= az:
+		if n.X >= 0 {
+			u, v = -p.Z, p.Y
+		} else {
+			u, v = p.Z, p.Y
+		}
+	case ay >= ax && ay >= az:
+		if n.Y >= 0 {
+			u, v = p.X, -p.Z
+		} else {
+			u, v = p.X, p.Z
+		}
+	default:
+		if n.Z >= 0 {
+			u, v = p.X, p.Y
+		} else {
+			u, v = -p.X, p.Y
+		}
+	}
+	return math3d.Vec2{X: float32(u * uvScale), Y: float32(v * uvScale)}
+}
+
+func polyFaceNormalArea(m *cadcore.PolyMesh, verts []int) cadcore.Vec3 {
+	n := len(verts)
+	if n < 3 {
+		return cadcore.Vec3{}
+	}
+	if n == 3 {
+		p0, p1, p2 := m.Verts[verts[0]], m.Verts[verts[1]], m.Verts[verts[2]]
+		return p1.Sub(p0).Cross(p2.Sub(p0))
+	}
+	var nx, ny, nz float64
+	for i := range n {
+		c := m.Verts[verts[i]]
+		nxp := m.Verts[verts[(i+1)%n]]
+		nx += (c.Y - nxp.Y) * (c.Z + nxp.Z)
+		ny += (c.Z - nxp.Z) * (c.X + nxp.X)
+		nz += (c.X - nxp.X) * (c.Y + nxp.Y)
+	}
+	return cadcore.Vec3{X: nx, Y: ny, Z: nz}
+}
+
+func triangulatePolyFace(m *cadcore.PolyMesh, verts []int) [][3]int {
+	n := len(verts)
+	if n < 3 {
+		return nil
+	}
+	if n == 3 {
+		return [][3]int{{verts[0], verts[1], verts[2]}}
+	}
+	if n == 4 {
+		p0, p1, p2, p3 := m.Verts[verts[0]], m.Verts[verts[1]], m.Verts[verts[2]], m.Verts[verts[3]]
+		fn := polyFaceNormalArea(m, verts)
+		nA1 := p1.Sub(p0).Cross(p2.Sub(p0)).Dot(fn)
+		nA2 := p2.Sub(p0).Cross(p3.Sub(p0)).Dot(fn)
+		if nA1 >= 0 && nA2 >= 0 {
+			return [][3]int{
+				{verts[0], verts[1], verts[2]},
+				{verts[0], verts[2], verts[3]},
+			}
+		}
+		return [][3]int{
+			{verts[0], verts[1], verts[3]},
+			{verts[1], verts[2], verts[3]},
+		}
+	}
+
+	// Project polygon onto best 2D plane perpendicular to face normal and ear-clip.
+	fn := polyFaceNormalArea(m, verts)
+	ax, ay, az := math.Abs(fn.X), math.Abs(fn.Y), math.Abs(fn.Z)
+	pts2 := make([]cadcore.Vec2, n)
+	for i, vi := range verts {
+		p := m.Verts[vi]
+		switch {
+		case ax >= ay && ax >= az:
+			if fn.X >= 0 {
+				pts2[i] = cadcore.Vec2{X: p.Y, Y: p.Z}
+			} else {
+				pts2[i] = cadcore.Vec2{X: p.Z, Y: p.Y}
+			}
+		case ay >= ax && ay >= az:
+			if fn.Y >= 0 {
+				pts2[i] = cadcore.Vec2{X: p.Z, Y: p.X}
+			} else {
+				pts2[i] = cadcore.Vec2{X: p.X, Y: p.Z}
+			}
+		default:
+			if fn.Z >= 0 {
+				pts2[i] = cadcore.Vec2{X: p.X, Y: p.Y}
+			} else {
+				pts2[i] = cadcore.Vec2{X: p.Y, Y: p.X}
+			}
+		}
+	}
+	localTris := earClip2DBoolean(pts2)
+	if len(localTris) == 0 {
+		out := make([][3]int, 0, n-2)
+		for i := 1; i+1 < n; i++ {
+			out = append(out, [3]int{verts[0], verts[i], verts[i+1]})
+		}
+		return out
+	}
+	out := make([][3]int, len(localTris))
+	for i, t := range localTris {
+		out[i] = [3]int{verts[t[0]], verts[t[1]], verts[t[2]]}
+	}
+	return out
+}
+
+func earClip2DBoolean(pts []cadcore.Vec2) [][3]int {
+	n := len(pts)
+	if n < 3 {
+		return nil
+	}
+	if n == 3 {
+		return [][3]int{{0, 1, 2}}
+	}
+	idx := make([]int, n)
+	for i := range n {
+		idx[i] = i
+	}
+	var area float64
+	for i := range n {
+		a, b := pts[i], pts[(i+1)%n]
+		area += a.X*b.Y - b.X*a.Y
+	}
+	reversed := false
+	if area < 0 {
+		slices.Reverse(idx)
+		reversed = true
+	}
+
+	pointInTri := func(p, a, b, c cadcore.Vec2) bool {
+		const eps = 1e-12
+		c1 := b.Sub(a).Cross(p.Sub(a))
+		c2 := c.Sub(b).Cross(p.Sub(b))
+		c3 := a.Sub(c).Cross(p.Sub(c))
+		return c1 >= -eps && c2 >= -eps && c3 >= -eps
+	}
+
+	tris := make([][3]int, 0, n-2)
+	for len(idx) > 3 {
+		m := len(idx)
+		clipped := false
+		for i := range m {
+			prev := idx[(i+m-1)%m]
+			curr := idx[i]
+			next := idx[(i+1)%m]
+			a, b, c := pts[prev], pts[curr], pts[next]
+			if b.Sub(a).Cross(c.Sub(a)) <= 1e-12 {
+				continue
+			}
+			inside := false
+			for j := range m {
+				v := idx[j]
+				if v == prev || v == curr || v == next {
+					continue
+				}
+				pv := pts[v]
+				if pv.Sub(a).LenSq() < 1e-20 || pv.Sub(b).LenSq() < 1e-20 || pv.Sub(c).LenSq() < 1e-20 {
+					continue
+				}
+				if pointInTri(pv, a, b, c) {
+					inside = true
+					break
+				}
+			}
+			if !inside {
+				if reversed {
+					tris = append(tris, [3]int{prev, next, curr})
+				} else {
+					tris = append(tris, [3]int{prev, curr, next})
+				}
+				idx = slices.Delete(idx, i, i+1)
+				clipped = true
+				break
+			}
+		}
+		if !clipped {
+			bestI := -1
+			bestCross := -math.Inf(1)
+			for i := range m {
+				prev := idx[(i+m-1)%m]
+				curr := idx[i]
+				next := idx[(i+1)%m]
+				cr := pts[curr].Sub(pts[prev]).Cross(pts[next].Sub(pts[prev]))
+				if cr > bestCross {
+					bestCross = cr
+					bestI = i
+				}
+			}
+			if bestI < 0 {
+				break
+			}
+			prev := idx[(bestI+m-1)%m]
+			curr := idx[bestI]
+			next := idx[(bestI+1)%m]
+			if reversed {
+				tris = append(tris, [3]int{prev, next, curr})
+			} else {
+				tris = append(tris, [3]int{prev, curr, next})
+			}
+			idx = slices.Delete(idx, bestI, bestI+1)
+		}
+	}
+	if len(idx) == 3 {
+		if reversed {
+			tris = append(tris, [3]int{idx[0], idx[2], idx[1]})
+		} else {
+			tris = append(tris, [3]int{idx[0], idx[1], idx[2]})
+		}
+	}
+	return tris
+}

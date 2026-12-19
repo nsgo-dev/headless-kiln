@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshserverrackCommand = &clikit.Command{
 
 type msvrResult struct {
 	clikit.Result
-	author.MeshServerrackReport
+	authorcrowd.MeshServerrackReport
 }
 
 func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshServerrackOptions()
+	defaults := authorcrowd.DefaultMeshServerrackOptions()
 	var (
 		outPath      string
 		preset       string
@@ -94,7 +95,7 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-segments must be in [6, 48], got %d", segments)
 		}
 
-		opts := author.MeshServerrackOptions{
+		opts := authorcrowd.MeshServerrackOptions{
 			Preset:       preset,
 			Width:        width,
 			Depth:        depth,
@@ -111,7 +112,7 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			LedBColor:    strings.TrimSpace(ledBColor),
 		}
 
-		rep, err := author.WriteMeshServerrackGLB(outPath, opts)
+		rep, err := authorcrowd.WriteMeshServerrackGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

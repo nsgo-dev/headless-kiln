@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshchestCommand = &clikit.Command{
 
 type mchsResult struct {
 	clikit.Result
-	author.MeshChestReport
+	authormeshchest.MeshChestReport
 }
 
 func mchsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshChestOptions()
+	defaults := authormeshchest.DefaultMeshChestOptions()
 	var (
 		outPath   string
 		style     string
@@ -80,7 +80,7 @@ func mchsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-open-angle must be in [0, 120], got %v", openAngle)
 		}
 
-		opts := author.MeshChestOptions{
+		opts := authormeshchest.MeshChestOptions{
 			Style:     style,
 			Width:     width,
 			Depth:     depth,
@@ -93,7 +93,7 @@ func mchsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:      seed,
 		}
 
-		rep, err := author.WriteMeshChestGLB(outPath, opts)
+		rep, err := authormeshchest.WriteMeshChestGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

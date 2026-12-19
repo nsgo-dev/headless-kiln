@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshoptimizeCommand = &clikit.Command{
 
 type moptResult struct {
 	clikit.Result
-	author.MeshOptimizeReport
+	authormeshdecimate.MeshOptimizeReport
 }
 
 func moptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshOptimizeOptions()
+	defaults := authormeshdecimate.DefaultMeshOptimizeOptions()
 	var (
 		optCache  bool
 		cacheSize int
@@ -33,7 +33,7 @@ func moptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.BoolVar(&optCache, "cache", defaults.OptimizeCache, "reorder triangles with Tom Forsyth linear-speed vertex-cache optimization")
-	fs.IntVar(&cacheSize, "cache-size", defaults.CacheSize, fmt.Sprintf("simulated GPU vertex-cache size `N` (%d-%d)", author.MinMeshOptimizeCacheSize, author.MaxMeshOptimizeCacheSize))
+	fs.IntVar(&cacheSize, "cache-size", defaults.CacheSize, fmt.Sprintf("simulated GPU vertex-cache size `N` (%d-%d)", authormeshdecimate.MinMeshOptimizeCacheSize, authormeshdecimate.MaxMeshOptimizeCacheSize))
 	fs.BoolVar(&optFetch, "fetch", defaults.OptimizeFetch, "reorder vertex buffers by first appearance for sequential GPU vertex-fetch reads")
 	fs.BoolVar(&dedup, "dedup", defaults.DeduplicateVerts, "merge identical-attribute vertices and drop unreferenced vertices before cache optimization")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
@@ -47,19 +47,19 @@ func moptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshoptimize needs -o <output.glb>")
 		}
-		if cacheSize < author.MinMeshOptimizeCacheSize || cacheSize > author.MaxMeshOptimizeCacheSize {
+		if cacheSize < authormeshdecimate.MinMeshOptimizeCacheSize || cacheSize > authormeshdecimate.MaxMeshOptimizeCacheSize {
 			return clikit.Usagef("-cache-size must be in [%d, %d], got %d",
-				author.MinMeshOptimizeCacheSize, author.MaxMeshOptimizeCacheSize, cacheSize)
+				authormeshdecimate.MinMeshOptimizeCacheSize, authormeshdecimate.MaxMeshOptimizeCacheSize, cacheSize)
 		}
 
-		opts := author.MeshOptimizeOptions{
+		opts := authormeshdecimate.MeshOptimizeOptions{
 			OptimizeCache:    optCache,
 			CacheSize:        cacheSize,
 			OptimizeFetch:    optFetch,
 			DeduplicateVerts: dedup,
 		}
 
-		rep, err := author.OptimizeMeshGLB(args[0], outPath, opts)
+		rep, err := authormeshdecimate.OptimizeMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

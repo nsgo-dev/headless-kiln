@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -19,11 +19,11 @@ var MeshbendCommand = &clikit.Command{
 
 type mbndArcResult struct {
 	clikit.Result
-	author.MeshBendReport
+	authorseamrepair.MeshBendReport
 }
 
 func mbndArcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshBendOptions()
+	defaults := authorseamrepair.DefaultMeshBendOptions()
 	var (
 		axisStr          string
 		bendAxisStr      string
@@ -53,13 +53,13 @@ func mbndArcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshbend needs -o <output.glb>")
 		}
 
-		axis, err := author.ParseMeshBendAxis(axisStr)
+		axis, err := authorseamrepair.ParseMeshBendAxis(axisStr)
 		if err != nil {
 			return clikit.Usagef("-axis: %v", err)
 		}
 		var bendAxis string
 		if strings.TrimSpace(bendAxisStr) != "" {
-			bendAxis, err = author.ParseMeshBendAxis(bendAxisStr)
+			bendAxis, err = authorseamrepair.ParseMeshBendAxis(bendAxisStr)
 			if err != nil {
 				return clikit.Usagef("-bend-axis: %v", err)
 			}
@@ -76,7 +76,7 @@ func mbndArcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-limit-min and -limit-max must satisfy 0 <= limit-min < limit-max <= 1, got [%v, %v]", limitMin, limitMax)
 		}
 
-		opts := author.MeshBendOptions{
+		opts := authorseamrepair.MeshBendOptions{
 			Axis:             axis,
 			BendAxis:         bendAxis,
 			Angle:            angle,
@@ -85,7 +85,7 @@ func mbndArcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := author.BendMeshGLB(args[0], outPath, opts)
+		rep, err := authorseamrepair.BendMeshGLB(args[0], outPath, opts)
 		if err != nil {
 			return err
 		}

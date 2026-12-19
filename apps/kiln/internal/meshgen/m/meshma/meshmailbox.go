@@ -6,7 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +19,11 @@ var MeshmailboxCommand = &clikit.Command{
 
 type mmlbResult struct {
 	clikit.Result
-	author.MeshMailboxReport
+	authormeshobservatory.MeshMailboxReport
 }
 
 func mmlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshMailboxOptions()
+	defaults := authormeshobservatory.DefaultMeshMailboxOptions()
 	var (
 		outPath   string
 		style     string
@@ -70,7 +71,7 @@ func mmlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-open-angle must be in [0, 110], got %v", openAngle)
 		}
 
-		opts := author.MeshMailboxOptions{
+		opts := authormeshobservatory.MeshMailboxOptions{
 			Style:     style,
 			Height:    height,
 			FlagUp:    flagUp,
@@ -80,7 +81,7 @@ func mmlbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			FlagColor: flagColor,
 			Seed:      seed,
 		}
-		rep, err := author.WriteMeshMailboxGLB(outPath, opts)
+		rep, err := authormeshobservatory.WriteMeshMailboxGLB(outPath, opts)
 		if err != nil {
 			return err
 		}

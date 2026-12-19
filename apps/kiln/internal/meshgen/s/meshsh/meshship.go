@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -23,7 +23,7 @@ var MeshshipCommand = &clikit.Command{
 
 type mshpResult struct {
 	clikit.Result
-	author.MeshShipReport
+	authormeshshrinkwrap.MeshShipReport
 }
 
 func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
@@ -40,15 +40,15 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&styleStr, "style", string(author.DefaultShipStyle),
-		fmt.Sprintf("ship `style`: %s", strings.Join(author.ShipStyleNames(), ", ")))
+	fs.StringVar(&styleStr, "style", string(authormeshshrinkwrap.DefaultShipStyle),
+		fmt.Sprintf("ship `style`: %s", strings.Join(authormeshshrinkwrap.ShipStyleNames(), ", ")))
 	fs.Float64Var(&length, "length", 0, "overall ship length in `metres` (0 uses style default: 18m galleon/freighter, 12m caravel/patrol, 10m starfighter)")
 	fs.BoolVar(&sails, "sails", true, "include billowing canvas sails on masts (defaults true for galleon/caravel)")
 	fs.BoolVar(&glow, "glow", false, "illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter)")
 	fs.StringVar(&hullColor, "hull-color", "", "hull sRGB `#RRGGBB` colour (empty uses style default)")
 	fs.StringVar(&sailColor, "sail-color", "", "sail or wing accent sRGB `#RRGGBB` colour (empty uses style default)")
 	fs.StringVar(&trimColor, "trim-color", "", "trim, mast or thruster sRGB `#RRGGBB` colour (empty uses style default)")
-	fs.Int64Var(&seed, "seed", author.DefaultShipSeed, "deterministic variation `seed`")
+	fs.Int64Var(&seed, "seed", authormeshshrinkwrap.DefaultShipSeed, "deterministic variation `seed`")
 	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -64,7 +64,7 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
 
-		style, err := author.ParseShipStyle(styleStr)
+		style, err := authormeshshrinkwrap.ParseShipStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
@@ -75,12 +75,12 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		})
 
 		if visited["length"] {
-			if math.IsNaN(length) || math.IsInf(length, 0) || length < author.MinShipLength || length > author.MaxShipLength {
-				return clikit.Usagef("-length must be in [%.1f, %.1f], got %v", author.MinShipLength, author.MaxShipLength, length)
+			if math.IsNaN(length) || math.IsInf(length, 0) || length < authormeshshrinkwrap.MinShipLength || length > authormeshshrinkwrap.MaxShipLength {
+				return clikit.Usagef("-length must be in [%.1f, %.1f], got %v", authormeshshrinkwrap.MinShipLength, authormeshshrinkwrap.MaxShipLength, length)
 			}
 		}
 
-		opts := author.MeshShipOptions{
+		opts := authormeshshrinkwrap.MeshShipOptions{
 			Style:     style,
 			Length:    length,
 			HullColor: hullColor,
@@ -97,7 +97,7 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			opts.Glow = &v
 		}
 
-		report, err := author.WriteMeshShipGLB(outPath, opts)
+		report, err := authormeshshrinkwrap.WriteMeshShipGLB(outPath, opts)
 		if err != nil {
 			if strings.Contains(err.Error(), "must be #RRGGBB") || strings.Contains(err.Error(), "invalid hex") {
 				return clikit.Usagef("%v", err)

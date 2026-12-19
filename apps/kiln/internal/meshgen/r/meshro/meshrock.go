@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -18,11 +18,11 @@ var MeshrockCommand = &clikit.Command{
 
 type mrckResult struct {
 	clikit.Result
-	author.MeshRockReport
+	authormeshrocket.MeshRockReport
 }
 
 func mrckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := author.DefaultMeshRockOptions()
+	defaults := authormeshrocket.DefaultMeshRockOptions()
 	var (
 		outPath   string
 		style     string
@@ -90,7 +90,7 @@ func mrckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		opts := author.MeshRockOptions{
+		opts := authormeshrocket.MeshRockOptions{
 			Style:        style,
 			Radius:       radius,
 			ScaleY:       scaleY,
@@ -105,7 +105,7 @@ func mrckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:         seed,
 		}
 
-		rep, err := author.WriteMeshRockGLB(outPath, opts)
+		rep, err := authormeshrocket.WriteMeshRockGLB(outPath, opts)
 		if err != nil {
 			return err
 		}
