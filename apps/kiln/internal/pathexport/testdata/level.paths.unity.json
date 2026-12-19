@@ -1,0 +1,268 @@
+{
+  "name": "level",
+  "source": "test",
+  "axes": "Unity: left-handed, Y up, metres; glTF X mirrored (glTFast, UnityGLTF)",
+  "splines": [
+    {
+      "name": "rail",
+      "closed": true,
+      "knots": [
+        {
+          "position": [
+            -10,
+            1,
+            0
+          ],
+          "tangentIn": [
+            0,
+            0,
+            -3.333333
+          ],
+          "tangentOut": [
+            0,
+            0,
+            3.333333
+          ],
+          "rotation": [
+            0,
+            0,
+            -0.087156,
+            0.996195
+          ],
+          "mode": "Continuous"
+        },
+        {
+          "position": [
+            0,
+            1,
+            10
+          ],
+          "tangentIn": [
+            0,
+            0,
+            -3.333333
+          ],
+          "tangentOut": [
+            0,
+            0,
+            3.333333
+          ],
+          "rotation": [
+            -0.061628,
+            0.704416,
+            -0.061628,
+            0.704416
+          ],
+          "mode": "Continuous"
+        },
+        {
+          "position": [
+            10,
+            1,
+            0
+          ],
+          "tangentIn": [
+            0,
+            0,
+            -3.333333
+          ],
+          "tangentOut": [
+            0,
+            0,
+            3.333333
+          ],
+          "rotation": [
+            -0.087156,
+            0.996195,
+            0,
+            0
+          ],
+          "mode": "Continuous"
+        },
+        {
+          "position": [
+            0,
+            1,
+            -10
+          ],
+          "tangentIn": [
+            0,
+            0,
+            -3.333333
+          ],
+          "tangentOut": [
+            0,
+            0,
+            3.333333
+          ],
+          "rotation": [
+            0.061628,
+            -0.704416,
+            -0.061628,
+            0.704416
+          ],
+          "mode": "Continuous"
+        }
+      ],
+      "data": [
+        {
+          "key": "width",
+          "values": [
+            3,
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "key": "scale",
+          "values": [
+            1,
+            1.25,
+            1.5,
+            1.75
+          ]
+        },
+        {
+          "key": "checkpoint",
+          "values": [
+            0,
+            1,
+            0,
+            1
+          ]
+        },
+        {
+          "key": "speed",
+          "values": [
+            0.5,
+            0.6,
+            0.7,
+            0.8
+          ]
+        }
+      ],
+      "targets": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "attributes": []
+    },
+    {
+      "name": "route.1",
+      "closed": false,
+      "knots": [
+        {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "tangentIn": [
+            0,
+            0,
+            0
+          ],
+          "tangentOut": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            -0.707107,
+            0,
+            0.707107
+          ],
+          "mode": "Linear"
+        },
+        {
+          "position": [
+            -2,
+            0,
+            0
+          ],
+          "tangentIn": [
+            0,
+            0,
+            0
+          ],
+          "tangentOut": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            -0.15623,
+            -0.377172,
+            -0.064713,
+            0.910574
+          ],
+          "mode": "Linear"
+        },
+        {
+          "position": [
+            -2,
+            1,
+            2
+          ],
+          "tangentIn": [
+            0,
+            0,
+            0
+          ],
+          "tangentOut": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            -0.229753,
+            0,
+            0,
+            0.973249
+          ],
+          "mode": "Linear"
+        }
+      ],
+      "data": [
+        {
+          "key": "scale",
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "key": "wait",
+          "values": [
+            0,
+            1.5,
+            0
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "key": "kind",
+          "value": "patrol"
+        },
+        {
+          "key": "region",
+          "value": "3"
+        }
+      ]
+    }
+  ]
+}

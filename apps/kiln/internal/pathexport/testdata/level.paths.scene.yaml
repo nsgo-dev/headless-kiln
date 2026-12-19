@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=https://nsgo.games/schemas/scene.v4.json
+version: 4
+name: level
+layers:
+  - name: paths
+    objects:
+      - id: rail
+        path3d:
+          closed: true
+          points:
+            - p:
+                - 10
+                - 1
+                - 0
+              in:
+                - 0
+                - 0
+                - -3.333333
+              out:
+                - 0
+                - 0
+                - 3.333333
+              tilt: 10
+            - p:
+                - 0
+                - 1
+                - 10
+              in:
+                - 3.333333
+                - 0
+                - 0
+              out:
+                - -3.333333
+                - 0
+                - 0
+              tilt: 10
+            - p:
+                - -10
+                - 1
+                - 0
+              in:
+                - 0
+                - 0
+                - 3.333333
+              out:
+                - 0
+                - 0
+                - -3.333333
+              tilt: 10
+            - p:
+                - 0
+                - 1
+                - -10
+              in:
+                - -3.333333
+                - 0
+                - 0
+              out:
+                - 3.333333
+                - 0
+                - 0
+              tilt: 10
+        properties:
+          pointData:
+            checkpoint:
+              - 0.0
+              - 1.0
+              - 0.0
+              - 1.0
+            scale:
+              - 1.0
+              - 1.25
+              - 1.5
+              - 1.75
+            speed:
+              - 0.5
+              - 0.6
+              - 0.7
+              - 0.8
+            target:
+              - - 0.0
+                - 0.0
+                - 0.0
+              - - 0.0
+                - 0.0
+                - 0.0
+              - - 0.0
+                - 0.0
+                - 0.0
+              - - 0.0
+                - 0.0
+                - 0.0
+            width:
+              - 3.0
+              - 3.0
+              - 3.0
+              - 3.0
+      - id: route_1
+        path3d:
+          points:
+            - p:
+                - 0
+                - 0
+                - 0
+              in:
+                - 0
+                - 0
+                - 0
+              out:
+                - 0
+                - 0
+                - 0
+            - p:
+                - 2
+                - 0
+                - 0
+              in:
+                - 0
+                - 0
+                - 0
+              out:
+                - 0
+                - 0
+                - 0
+            - p:
+                - 2
+                - 1
+                - 2
+              in:
+                - 0
+                - 0
+                - 0
+              out:
+                - 0
+                - 0
+                - 0
+        properties:
+          kind: patrol
+          pointData:
+            scale:
+              - 1.0
+              - 1.0
+              - 1.0
+            wait:
+              - 0.0
+              - 1.5
+              - 0.0
+          region: "3"

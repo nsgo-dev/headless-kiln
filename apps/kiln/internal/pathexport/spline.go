@@ -82,6 +82,24 @@ func transport(up, a, b [3]float64) [3]float64 {
 	return norm(sub(up, scale(b, dot(up, b))))
 }
 
+// doubleReflection carries up from position x0 with tangent t0 to x1 with tangent t1 by Wang et al.'s double reflection, the rotation-minimizing step NSGo Game's math3d integrates its frames with.
+func doubleReflection(x0, t0, up, x1, t1 [3]float64) [3]float64 {
+	v1 := sub(x1, x0)
+	c1 := dot(v1, v1)
+	if c1 < 1e-18 {
+		return transport(up, t0, t1)
+	}
+	rL := sub(up, scale(v1, 2/c1*dot(v1, up)))
+	tL := sub(t0, scale(v1, 2/c1*dot(v1, t0)))
+	v2 := sub(t1, tL)
+	c2 := dot(v2, v2)
+	if c2 < 1e-18 {
+		return norm(sub(rL, scale(t1, dot(rL, t1))))
+	}
+	u := sub(rL, scale(v2, 2/c2*dot(v2, rL)))
+	return norm(sub(u, scale(t1, dot(u, t1))))
+}
+
 // orthoUp is world up made perpendicular to unit t, as NSGo Game's math3d.orthoUp falls back to Z, or X for a tangent along Z, when t is vertical.
 func orthoUp(t [3]float64) [3]float64 {
 	up := [3]float64{0, 1, 0}
@@ -190,16 +208,18 @@ func nsgoTilts(p *Path) []float64 {
 	for i := range n {
 		if !p.Closed && i == n-1 {
 			p0, p1, p2, p3 := p.Segment(n - 2)
-			fwd := segmentDir(p0, p1, p2, p3, 0)
+			pos, fwd := p0, segmentDir(p0, p1, p2, p3, 0)
 			up := orthoUp(fwd)
-			for k := 1; k <= frameSteps; k++ {
-				u := float64(k) / frameSteps
+			const steps = 4 * frameSteps
+			for k := 1; k <= steps; k++ {
+				u := float64(k) / steps
 				next := norm(bezierDeriv(p0, p1, p2, p3, u))
-				if k == frameSteps {
+				if k == steps {
 					next = segmentDir(p0, p1, p2, p3, 1)
 				}
-				up = transport(up, fwd, next)
-				fwd = next
+				q := bezier(p0, p1, p2, p3, u)
+				up = doubleReflection(pos, fwd, up, q, next)
+				pos, fwd = q, next
 			}
 			tilts[i] = signedAngle(up, p.UpAt(i, fwd), fwd)
 			continue

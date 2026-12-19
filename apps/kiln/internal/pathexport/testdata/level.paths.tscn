@@ -1,0 +1,34 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="Curve3D" id="Curve3D_1"]
+_data = {
+"points": PackedVector3Array(0, 0, -3.333333, 0, 0, 3.333333, 10, 1, 0, 3.333333, 0, 0, -3.333333, 0, 0, 0, 1, 10, 0, 0, 3.333333, 0, 0, -3.333333, -10, 1, 0, -3.333333, 0, 0, 3.333333, 0, 0, 0, 1, -10, 0, 0, -3.333333, 0, 0, 3.333333, 10, 1, 0),
+"tilts": PackedFloat32Array(0.174533, 0.174533, 0.174533, 0.174533, 0.174533)
+}
+point_count = 5
+
+[sub_resource type="Curve3D" id="Curve3D_2"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2),
+"tilts": PackedFloat32Array(0, 0, -0.463648)
+}
+point_count = 3
+
+[node name="level_paths" type="Node3D"]
+
+[node name="rail" type="Path3D" parent="."]
+curve = SubResource("Curve3D_1")
+metadata/closed = true
+metadata/point_width = PackedFloat32Array(3, 3, 3, 3, 3)
+metadata/point_scale = PackedFloat32Array(1, 1.25, 1.5, 1.75, 1)
+metadata/point_target = PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+metadata/point_checkpoint = PackedFloat32Array(0, 1, 0, 1, 0)
+metadata/point_speed = PackedFloat32Array(0.5, 0.6, 0.7, 0.8, 0.5)
+
+[node name="route_1" type="Path3D" parent="."]
+curve = SubResource("Curve3D_2")
+metadata/closed = false
+metadata/kind = "patrol"
+metadata/region = "3"
+metadata/point_scale = PackedFloat32Array(1, 1, 1)
+metadata/point_wait = PackedFloat32Array(0, 1.5, 0)

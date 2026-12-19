@@ -1,0 +1,266 @@
+{
+  "name": "level",
+  "source": "test",
+  "axes": "Unreal: left-handed, Z up, centimetres; glTF Y and Z swapped (Unreal's glTF importer)",
+  "folder": "Kiln/level_paths",
+  "splines": [
+    {
+      "name": "rail",
+      "closed": true,
+      "attributes": {},
+      "points": [
+        {
+          "position": [
+            1000,
+            0,
+            100
+          ],
+          "arriveTangent": [
+            0,
+            1000,
+            0
+          ],
+          "leaveTangent": [
+            0,
+            1000,
+            0
+          ],
+          "up": [
+            -0.173648,
+            0,
+            0.984808
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "type": "curve",
+          "width": 300,
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "position": [
+            0,
+            1000,
+            100
+          ],
+          "arriveTangent": [
+            -1000,
+            0,
+            0
+          ],
+          "leaveTangent": [
+            -1000,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            -0.173648,
+            0.984808
+          ],
+          "scale": [
+            1,
+            1.25,
+            1.25
+          ],
+          "type": "curve",
+          "width": 300,
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "position": [
+            -1000,
+            0,
+            100
+          ],
+          "arriveTangent": [
+            0,
+            -1000,
+            0
+          ],
+          "leaveTangent": [
+            0,
+            -1000,
+            0
+          ],
+          "up": [
+            0.173648,
+            0,
+            0.984808
+          ],
+          "scale": [
+            1,
+            1.5,
+            1.5
+          ],
+          "type": "curve",
+          "width": 300,
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "position": [
+            0,
+            -1000,
+            100
+          ],
+          "arriveTangent": [
+            1000,
+            0,
+            0
+          ],
+          "leaveTangent": [
+            1000,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0.173648,
+            0.984808
+          ],
+          "scale": [
+            1,
+            1.75,
+            1.75
+          ],
+          "type": "curve",
+          "width": 300,
+          "target": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "data": {
+        "checkpoint": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "speed": [
+          0.5,
+          0.6,
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "route.1",
+      "closed": false,
+      "attributes": {
+        "kind": "patrol",
+        "region": "3"
+      },
+      "points": [
+        {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "arriveTangent": [
+            0,
+            0,
+            0
+          ],
+          "leaveTangent": [
+            0,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "type": "linear"
+        },
+        {
+          "position": [
+            200,
+            0,
+            0
+          ],
+          "arriveTangent": [
+            0,
+            0,
+            0
+          ],
+          "leaveTangent": [
+            0,
+            0,
+            0
+          ],
+          "up": [
+            -0.235702,
+            -0.235702,
+            0.942809
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "type": "linear"
+        },
+        {
+          "position": [
+            200,
+            200,
+            100
+          ],
+          "arriveTangent": [
+            0,
+            0,
+            0
+          ],
+          "leaveTangent": [
+            0,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            -0.447214,
+            0.894427
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "type": "linear"
+        }
+      ],
+      "data": {
+        "wait": [
+          0,
+          1.5,
+          0
+        ]
+      }
+    }
+  ]
+}
