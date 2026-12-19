@@ -410,6 +410,51 @@ func SampleCurve(spec CurveMeshSpec) ([]CurveSample, error) {
 	return out, nil
 }
 
+// CurveFrameSample is a sample of a curve with the frame kiln curve turns its profile to there: the unit tangent and up, closure twist, twist and tilt applied, and the profile's scale (the control points' radius factor times the taper).
+type CurveFrameSample struct {
+	Pos     [3]float64
+	Tangent [3]float64
+	Up      [3]float64
+	Scale   float64
+	ArcLen  float64
+}
+
+// CurveFrames samples spec as kiln curve sweeps it, with its frames, so a path exported from a curve rolls as its mesh does. Controls holds the sample index of each control point, and is nil for a NURBS curve, which does not pass through its control points.
+type CurveFrames struct {
+	Spec     CurveMeshSpec
+	Samples  []CurveFrameSample
+	Controls []int
+}
+
+// SampleCurveFrames evaluates spec's spline and its Bishop frames; Spec is spec with its defaults filled in.
+func SampleCurveFrames(spec CurveMeshSpec) (CurveFrames, error) {
+	norm, err := normalizeCurveSpec(spec)
+	if err != nil {
+		return CurveFrames{}, err
+	}
+	samples, err := sampleCurveSpline(norm)
+	if err != nil {
+		return CurveFrames{}, err
+	}
+	total := samples[len(samples)-1].arcLen
+	if total <= 1e-9 || math.IsNaN(total) || math.IsInf(total, 0) {
+		return CurveFrames{}, errors.New("scene: curve has zero arc length")
+	}
+	frames := computeBishopFrames(samples, norm.Closed, norm.TwistDeg, total)
+	scaleAt := curveScaleFunc(norm)
+	out := CurveFrames{Spec: norm, Samples: make([]CurveFrameSample, len(samples))}
+	for i, s := range samples {
+		out.Samples[i] = CurveFrameSample{Pos: s.pos, Tangent: frames[i].tangent, Up: frames[i].up, Scale: s.radius * scaleAt(s.arcLen/total), ArcLen: s.arcLen}
+	}
+	if norm.Spline != CurveSplineNURBS {
+		out.Controls = make([]int, len(norm.Points))
+		for i := range out.Controls {
+			out.Controls[i] = i * norm.Segments
+		}
+	}
+	return out, nil
+}
+
 func pointRadius(p CurveControlPoint) float64 {
 	if p.Radius == nil {
 		return 1.0
@@ -501,6 +546,17 @@ func SampleCurveSpline(spec CurveMeshSpec) ([]InternalCurveSample, error) {
 		samples[i].ArcLen = samples[i-1].ArcLen + scenecore1.CVecDist(samples[i].Pos, samples[i-1].Pos)
 	}
 	return samples, nil
+}
+
+// CurveBezierHandles returns the absolute incoming and outgoing handles of each control point of a bezier curve, as kiln curve resolves them: a point's own handleIn and handleOut, else handles a sixth of the way along its neighbours' chord, and a third of the way to the neighbour at the ends of an open curve.
+func CurveBezierHandles(pts []CurveControlPoint, closed bool) (in, out [][3]float64) {
+	in = make([][3]float64, len(pts))
+	out = make([][3]float64, len(pts))
+	for i := range pts {
+		in[i] = bezierHandleIn(pts, i, closed)
+		out[i] = bezierHandleOut(pts, i, closed)
+	}
+	return in, out
 }
 
 func bezierHandleOut(pts []CurveControlPoint, i int, closed bool) [3]float64 {

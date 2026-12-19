@@ -336,7 +336,7 @@ func TestSoundBakeErrors(t *testing.T) {
 
 func TestNaturalCompare(t *testing.T) {
 	names := []string{"Bar10", "Bar2", "Bar1", "Bar02b", "Bar", "Bar0"}
-	slices.SortFunc(names, naturalCompare)
+	slices.SortFunc(names, NaturalCompare)
 	if !slices.Equal(names, []string{"Bar", "Bar0", "Bar1", "Bar2", "Bar02b", "Bar10"}) {
 		t.Errorf("%v", names)
 	}
