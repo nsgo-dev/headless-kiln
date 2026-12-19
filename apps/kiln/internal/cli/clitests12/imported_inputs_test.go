@@ -293,7 +293,8 @@ func TestGLTFInputsUnchanged(t *testing.T) {
 		}
 		gametest.AssertGoldenTolerant(t, golden, got, clitest1.PixelTolerance)
 	}
-	got := kiln(t, "rigcheck", filepath.Join("testdata", "retarget", "knight.gltf"), "-json")
+	// The report echoes the input path, so it is passed with slashes: filepath.Join would write backslashes into it on Windows and the bytes would no longer match the golden.
+	got := kiln(t, "rigcheck", "testdata/retarget/knight.gltf", "-json")
 	golden := filepath.Join("testdata", "golden", "gltf-rigcheck.json")
 	if *clitest1.Update {
 		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
