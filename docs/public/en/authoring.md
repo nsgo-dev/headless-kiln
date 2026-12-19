@@ -469,6 +469,21 @@ kiln meshdirtskirt camp.scene.yaml -ground hills -uv world -o out/camp-skirt.glb
 - The fade is the `COLOR_0` alpha, which glTF multiplies into the base colour, on an alpha-blended material, so a dirt texture swapped in keeps it. `-uv strip` runs u along the contact line and v across the skirt, both in metres, each closed ring stretched to a whole number of metres so a texture tiling every metre meets itself at the seam; `-uv world` maps world X and Z instead, for materials that should line up with the terrain's own.
 - A `.glb` input comes back with a `dirt_skirt` node added; `-only`, and any scene, writes the skirt alone in world space, to place as an object at the origin.
 
+### Snow, moss and sand cover
+
+`kiln snow` lays a closed shell of snow on what faces the sky, as Blender's Real Snow and Houdini's snow buildup do: a table top gets a rounded cushion hanging a little over its edges, while its legs, the floor under it and a crate under a roof stay bare. `-material` picks snow, moss, sand or ash, each with its own colour, roughness and depth.
+
+```sh
+kiln snow bench.glb -o out/bench-snow.glb
+kiln snow yard.scene.yaml -material moss -coverage 0.7
+```
+
+- A surface receives when its normal is within `-angle` of `-dir` (up by default, `-x` for moss on a north face), nothing lies above it along `-dir`, and at least `-sky` of `-rays` jittered rays in a cone around `-dir` escape; the depth scales with that share, so the cover thins near walls.
+- The shell is sampled every `-edge` metres across `-dir` whatever the source's tessellation, its depth is `-thickness` varied by `-noise`, it falls to nothing at the rim along a rounded profile and reaches `-lip` metres past an edge it lies on. Its bottom sits a little under the surface, so no gap shows. `-coverage` below 1 leaves bare patches. The same input and `-seed` give the same bytes.
+- A model comes back with a `snow` (or `moss`, ...) node added, or the shell alone with `-only`. A scene's objects shade each other; each covered object's shell is written beside a new scene, which draws it as the object's child `<object>_snow`, or its sibling where the object is scaled unevenly. Objects that already have one are skipped.
+- The JSON reports the receiving and facing areas, the share of the facing area hidden from the sky, the shell's triangles and its greatest depth, for the whole input and each scene object.
+- The cover is a height field along `-dir`: it lies on the first surface each column meets, so a ledge under an overhang that the sky still reaches from the side gets none.
+
 ### Terrain from elevation data
 
 `kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln meshgrid`, `kiln meshshrinkwrap` and `kiln splat` read the same `-heightmap` files.
