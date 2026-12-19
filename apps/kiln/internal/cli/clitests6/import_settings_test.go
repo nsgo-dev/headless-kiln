@@ -11,9 +11,11 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/importsettings"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
@@ -78,10 +80,12 @@ func TestClipImportSettingsCLI(t *testing.T) {
 	dir, rig := imstRig(t)
 	r := clitest4.ImstRun(t, rig, "-engine", "unity,unreal,godot,nsgo")
 	stem := strings.TrimSuffix(rig, ".glb") + ".import"
+	ik := strings.TrimSuffix(rig, ".glb") + ".ikrig.unreal"
 	want := []string{stem + ".unity.yaml", stem + ".unreal.json", stem + ".unreal.py", rig + ".import", rig + importsettings.Suffix}
-	if strings.Join(r.Sidecars, ",") != strings.Join(want, ",") {
-		t.Fatalf("sidecars %v, want %v", r.Sidecars, want)
+	if wantAll := []string{want[0], want[1], want[2], ik + ".json", ik + ".py", want[3], want[4]}; strings.Join(r.Sidecars, ",") != strings.Join(wantAll, ",") {
+		t.Fatalf("sidecars %v, want %v", r.Sidecars, wantAll)
 	}
+	want = append(want, ik+".json", ik+".py")
 	if len(r.Import.Clips) != 2 || !r.Import.Clips[0].Loop || r.Import.Clips[1].Loop {
 		t.Fatalf("clips %+v, want walk looping and death not", r.Import.Clips)
 	}
@@ -131,6 +135,8 @@ func TestClipImportSettingsCLI(t *testing.T) {
 		t.Errorf("the unreal script does not set the sequences' properties")
 	}
 
+	imstIKRig(t, r, ik)
+
 	godot, err := os.ReadFile(want[3])
 	if err != nil {
 		t.Fatal(err)
@@ -167,11 +173,58 @@ func TestClipImportSettingsCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	clitest4.ImstRun(t, cp, "-engine", "unity,unreal,godot")
-	for _, p := range want[:4] {
+	for _, p := range append(want[:4:4], want[5:]...) {
 		q := filepath.Join(filepath.Dir(cp), filepath.Base(p))
 		if !bytes.Equal(before[p], clitest1.MustRead(t, q)) {
 			t.Errorf("%s differs from the first model's", q)
 		}
+	}
+}
+
+// imstIKRig checks the IK Rig sidecar written for autorig's humanoid: the mannequin's limb chains on autorig's bones, goals on hands and feet, the hips as retarget root, and the script that reads it.
+func imstIKRig(t *testing.T, r clispatial.ClipResult, ik string) {
+	t.Helper()
+	var doc struct {
+		Profile      string `json:"profile"`
+		RetargetRoot string `json:"retarget_root"`
+		TargetIKRig  string `json:"target_ik_rig"`
+		Chains       []struct{ Name, Start, End, Goal string } `json:"chains"`
+		Goals        []struct{ Name, Bone string }             `json:"goals"`
+		RestPose     struct{ Pose string }                     `json:"rest_pose"`
+	}
+	if err := json.Unmarshal(clitest1.MustRead(t, ik+".json"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, c := range doc.Chains {
+		got[c.Name] = c.Start + ">" + c.End + ">" + c.Goal
+	}
+	for name, want := range map[string]string{"Spine": "Spine>Chest>", "Neck": "Neck>Neck>", "Head": "Head>Head>", "LeftArm": "LeftUpperArm>LeftHand>LeftHandGoal", "RightArm": "RightUpperArm>RightHand>RightHandGoal", "LeftLeg": "LeftUpperLeg>LeftFoot>LeftFootGoal", "RightLeg": "RightUpperLeg>RightFoot>RightFootGoal", "LeftClavicle": "LeftShoulder>LeftShoulder>"} {
+		if got[name] != want {
+			t.Errorf("chain %s %q, want %q", name, got[name], want)
+		}
+	}
+	if len(doc.Chains) != 9 || len(doc.Goals) != 4 || doc.Profile != "humanoid" || doc.RetargetRoot != "Hips" || doc.TargetIKRig != animimport.UnrealMannequinIKRig {
+		t.Errorf("IK Rig sidecar %+v: want nine chains without fingers, four goals and the hips as root, onto the mannequin", doc)
+	}
+	if rep := r.Import.IKRig; rep == nil || rep.Profile != "humanoid" || rep.Chains != 9 || rep.Goals != 4 || rep.RestPose != doc.RestPose.Pose || (rep.RestPose != "a-pose" && rep.RestPose != "t-pose") {
+		t.Errorf("report %+v, rest pose %q", rep, doc.RestPose.Pose)
+	}
+	if !bytes.Equal(clitest1.MustRead(t, ik+".py"), animimport.UnrealIKRigScript()) {
+		t.Error("the IK Rig script is not the one animimport embeds")
+	}
+}
+
+// -ikrig-target names the IK Rig the retargeter maps onto.
+func TestClipImportSettingsIKRigTarget(t *testing.T) {
+	_, rig := imstRig(t)
+	clitest4.ImstRun(t, rig, "-engine", "unreal", "-ikrig-target", "/Game/Rigs/IK_Other")
+	if raw := clitest1.MustRead(t, strings.TrimSuffix(rig, ".glb")+".ikrig.unreal.json"); !bytes.Contains(raw, []byte(`"target_ik_rig": "/Game/Rigs/IK_Other"`)) {
+		t.Fatalf("sidecar does not target the given IK Rig:\n%s", raw)
+	}
+	r := clitest4.ImstRun(t, rig, "-engine", "unity")
+	if r.Import.IKRig != nil || len(r.Sidecars) != 1 {
+		t.Errorf("unity alone wrote %v and reported IK Rig %+v", r.Sidecars, r.Import.IKRig)
 	}
 }
 
@@ -188,6 +241,9 @@ func TestClipImportSettingsGroundRoot(t *testing.T) {
 	seqs := imstUnreal(t, filepath.Join(dir, "x.import.unreal.json"))
 	if !*seqs["walk"].EnableRootMotion || *seqs["death"].EnableRootMotion {
 		t.Fatalf("unreal %+v, want root motion extracted from the walk only", seqs)
+	}
+	if ik := clitest1.MustRead(t, filepath.Join(dir, "x.ikrig.unreal.json")); !bytes.Contains(ik, []byte("{\n      \"name\": \"Root\",\n      \"start\": \"Root\",\n      \"end\": \"Root\"\n    }")) {
+		t.Errorf("the IK Rig has no Root chain for the ground root:\n%s", ik)
 	}
 	gd := clitest1.MustRead(t, filepath.Join(dir, "x.import.gd"))
 	if !bytes.Contains(gd, []byte(`const ROOT_BONE := "Root"`)) || !bytes.Contains(gd, []byte("root_motion_track")) {
@@ -209,6 +265,7 @@ func TestClipImportSettingsUsage(t *testing.T) {
 		{"-engine", ""},
 		{"-engine", "unity", "-o", filepath.Join(dir, "x.yaml")},
 		{"-engine", "unity", "-fps", "24"},
+		{"-engine", "unity,godot", "-ikrig-target", "/Game/IK_X"},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"clip", "import-settings", rig}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want a usage error\n%s", args, code, stderr)
