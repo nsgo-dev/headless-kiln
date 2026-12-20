@@ -459,6 +459,28 @@ func TestTilemapLDtk(t *testing.T) {
 	if markers != doc.Markers {
 		t.Errorf("the project holds %d markers, want %d", markers, doc.Markers)
 	}
+
+	// With -ldtk-rules the tile layers are auto-layers of the collision grid, and NSGo Game draws their baked tiles as the TMX's.
+	rules := filepath.Join(dir, "maps", "rules.ldtk")
+	if code, stdout, stderr := clitest1.RunCapture(t, append(args, "-ldtk", rules, "-ldtk-rules")...); code != clicore.ExitOK {
+		t.Fatalf("tilemap -ldtk-rules failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	data, err = os.ReadFile(rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(data), `"__type": "AutoLayer"`) != 4 || !strings.Contains(string(data), `"autoSourceLayerDefUid"`) || !strings.Contains(string(data), `"outOfBoundsValue": 1`) {
+		t.Errorf("unexpected LDtk project:\n%.600s", data)
+	}
+	if gl, err = gametilemap.LoadLDtk(data, "", nil); err != nil {
+		t.Fatalf("NSGo Game cannot load the project with rules: %v", err)
+	}
+	for _, name := range []string{"ground", "walls"} {
+		ll, lx := gl.Layer(name), gx.Layer(name)
+		if ll == nil || !slices.Equal(ll.Data, lx.Data) {
+			t.Fatalf("NSGo Game reads layer %s differently from the project with rules and the TMX", name)
+		}
+	}
 }
 
 // TestTilemapIsometric renders the slab kit as iso tiles and lays a wave function collapse plan out on a staggered map with occluders: every ground cell has a tile, the Tiled map is staggered, the Godot scene paints with a TileSet of its own laid out as Tiled lays the map out with an occluder per walls tile, NSGo Game renders the Tiled map, and an NSGo Game scene, whose inline grid is orthogonal, is refused.
@@ -576,6 +598,7 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-o", "map.yaml"},
 		{"tilemap", "-tileset", "x.json", "-ldtk", "map.json"},
 		{"tilemap", "-tileset", "x.json", "-ldtk", "map.ldtk", "-flip"},
+		{"tilemap", "-tileset", "x.json", "-ldtk-rules"},
 		{"tilemap", "-tileset", "x.json", "-nav-radius", "4"},
 		{"tilemap", "-tileset", "x.json", "-navmesh-preview", "nav.png"},
 		{"tilemap", "-tileset", "x.json", "-navmesh", "nav.json"},

@@ -7,6 +7,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 )
 
 // LDtkJSONVersion is the LDtk project format LDtk writes, that of LDtk 1.5.3 (https://ldtk.io/json/); NSGo Game's LDtk loader reads it without checking the version.
@@ -101,7 +103,7 @@ type ldtkLayerDef struct {
 	UseAsyncRender         bool               `json:"useAsyncRender"`
 	IntGridValues          []ldtkIntGridValue `json:"intGridValues"`
 	IntGridValuesGroups    []any              `json:"intGridValuesGroups"`
-	AutoRuleGroups         []any              `json:"autoRuleGroups"`
+	AutoRuleGroups         []ldtkRuleGroup    `json:"autoRuleGroups"`
 	AutoSourceLayerDefUID  *int               `json:"autoSourceLayerDefUid"`
 	TilesetDefUID          *int               `json:"tilesetDefUid"`
 	TilePivotX             float64            `json:"tilePivotX"`
@@ -259,6 +261,16 @@ type LDtkLevel struct {
 
 // LDtkWorld writes maps as the levels of one LDtk project in a Free world layout, each at its world position, as LDtk writes the levels of a metroidvania's world view. The levels share the layer and entity definitions, so every map must be built with the same tileset and layers; each level is what LDtk writes for its map alone.
 func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
+	return ldtkWorld(imageRef, levels, false)
+}
+
+// LDtkAutoRules writes the map as LDtk does, but with its tile layers as LDtk auto-layers of the collision IntGrid layer rather than Tiles layers: each holds a rule group named after it with one rule per neighbourhood the tileset draws (ldtkRules), so painting walls in LDtk retiles the map, and the tiles the rules place, as LDtk saves them, so LDtk shows the map before it reruns the rules and NSGo Game's LDtk loader, which reads only those tiles, draws it. Where a rule offers several tiles, a cell keeps the one Build picked. Only a blob or wang-edge tileset has rules, since a wang-corner tileset's terrain lies on its tiles' corners, which an IntGrid of the tiles' own cells cannot hold; and LDtk rules place tiles as the sheet draws them, so the map must have no flipped tile.
+func (m *Map) LDtkAutoRules(imageRef string) ([]byte, error) {
+	return ldtkWorld(imageRef, []LDtkLevel{{Map: m}}, true)
+}
+
+// ldtkWorld writes the LDtk project of the levels, its tile layers auto-layers with rules when rules is set.
+func ldtkWorld(imageRef string, levels []LDtkLevel, rules bool) ([]byte, error) {
 	if len(levels) == 0 {
 		return nil, fmt.Errorf("tilemap: an LDtk project needs at least one level")
 	}
@@ -276,7 +288,13 @@ func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
 			if i := slices.IndexFunc(l.Cells, func(c Cell) bool { return c.FlipD }); i >= 0 {
 				return nil, fmt.Errorf("tilemap: LDtk flips tiles only horizontally and vertically, and layer %s turns the tile of cell %d,%d across its diagonal; build the map without turning tiles", l.Name, i%m.Width, i/m.Width)
 			}
+			if i := slices.IndexFunc(l.Cells, func(c Cell) bool { return c.FlipH || c.FlipV }); rules && i >= 0 {
+				return nil, fmt.Errorf("tilemap: LDtk auto-layer rules place tiles as the sheet draws them, and layer %s flips the tile of cell %d,%d; build the map without flipping tiles", l.Name, i%m.Width, i/m.Width)
+			}
 		}
+	}
+	if rules && ts.Layout != tileset.Blob && ts.Layout != tileset.WangEdge {
+		return nil, fmt.Errorf("tilemap: LDtk auto-layer rules read the IntGrid of the tiles' own cells, and a %s tileset matches terrain at its tiles' corners; use a blob or wang-edge tileset", ts.Layout)
 	}
 	if ts.TileWidth != ts.TileHeight {
 		return nil, fmt.Errorf("tilemap: LDtk grids are square, and %s's tiles are %dx%d", ts.Path, ts.TileWidth, ts.TileHeight)
@@ -313,7 +331,7 @@ func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
 			TypeName: typ, Identifier: name, Type: typ, UID: next(), GridSize: grid,
 			DisplayOpacity: 1, InactiveOpacity: 0.6, HideFieldsWhenInactive: true, CanSelectWhenInactive: true, RenderInWorldView: true, ParallaxScaling: true,
 			RequiredTags: []string{}, ExcludedTags: []string{}, UIFilterTags: []string{},
-			IntGridValues: []ldtkIntGridValue{}, IntGridValuesGroups: []any{}, AutoRuleGroups: []any{},
+			IntGridValues: []ldtkIntGridValue{}, IntGridValuesGroups: []any{}, AutoRuleGroups: []ldtkRuleGroup{},
 		}}
 	}
 
@@ -340,14 +358,26 @@ func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
 		}
 	}
 	for _, tl := range slices.Backward(m0.Layers) {
-		l := newLayer(tl.Name, "Tiles", size)
+		typ := "Tiles"
+		if rules {
+			typ = "AutoLayer"
+		}
+		l := newLayer(tl.Name, typ, size)
 		l.def.TilesetDefUID = &tsUID
 		l.tiles = tl.Name
+		if rules {
+			l.def.AutoRuleGroups = []ldtkRuleGroup{ldtkRules(ts, tl.Name, next)}
+		}
 		layers = append(layers, l)
 	}
 	col := newLayer(LDtkCollision, "IntGrid", colSize)
 	col.def.IntGridValues = []ldtkIntGridValue{{Value: ldtkWallValue, Identifier: LDtkWall, Color: "#808080"}}
 	col.grid = true
+	for i := range layers {
+		if layers[i].def.Type == "AutoLayer" {
+			layers[i].def.AutoSourceLayerDefUID = &col.def.UID
+		}
+	}
 	layers = append(layers, col)
 
 	p := ldtkProject{
@@ -379,6 +409,12 @@ func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
 			Identifier: ldtkIdentifier(lv.Name, fmt.Sprintf("Level_%d", li)), IID: iid("level"), WorldX: lv.X, WorldY: lv.Y, PxWid: m.Width * size, PxHei: m.Height * size,
 			BgColorResolved: "#40465B", UseAutoIdentifier: lv.Name == "", BgPivotX: 0.5, BgPivotY: 0.5, SmartColor: "#ADADB5",
 			FieldInstances: []any{}, Neighbours: []any{},
+		}
+		csv := make([]int, len(m.Solid))
+		for i, s := range m.Solid {
+			if s {
+				csv[i] = ldtkWallValue
+			}
 		}
 		for _, l := range layers {
 			w, h := m.Width, m.Height
@@ -419,13 +455,16 @@ func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
 					}
 					inst.GridTiles = append(inst.GridTiles, t)
 				}
-			default:
-				inst.IntGridCSV = make([]int, len(m.Solid))
-				for i, s := range m.Solid {
-					if s {
-						inst.IntGridCSV[i] = ldtkWallValue
-					}
+			case l.def.Type == "AutoLayer":
+				inst.TilesetDefUID, inst.TilesetRelPath = &tsUID, &imageRef
+				tl := m.Layers[slices.IndexFunc(m.Layers, func(t TileLayer) bool { return t.Name == l.tiles })]
+				tiles, err := ldtkBake(l.def.AutoRuleGroups, csv, m, tl, size)
+				if err != nil {
+					return nil, err
 				}
+				inst.AutoLayerTiles = tiles
+			default:
+				inst.IntGridCSV = csv
 			}
 			level.LayerInstances = append(level.LayerInstances, inst)
 		}
