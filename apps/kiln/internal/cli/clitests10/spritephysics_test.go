@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind/navbake"
+	"github.com/nsgo-dev/nsgo/core"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
@@ -54,6 +57,42 @@ func TestSpritephysicsAtlas(t *testing.T) {
 	}
 }
 
+// TestSpritephysicsNavmesh bakes a top-down level image, open but for a pillar, into a navmesh NSGo Game parses, with one island and no diagnostics.
+func TestSpritephysicsNavmesh(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "level.png")
+	img := image.NewNRGBA(image.Rect(0, 0, 48, 32))
+	for y := 12; y < 20; y++ {
+		for x := 20; x < 28; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{90, 90, 90, 255})
+		}
+	}
+	clitest3.WriteTestNRGBA(t, in, img)
+	nav := filepath.Join(dir, "nav", "level.navmesh.yaml")
+	code, stdout, stderr := clitest1.RunCapture(t, "spritephysics", "-in", in, "-o", filepath.Join(dir, "level.json"), "-navmesh", nav, "-nav-radius", "2", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc clidraw.SpritephysicsResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Navmesh == nil || doc.Navmesh.File != nav || doc.Navmesh.Islands != 1 || doc.Navmesh.Polygons < 4 || len(doc.Diagnostics) != 0 {
+		t.Fatalf("result %s", stdout)
+	}
+	data, err := os.ReadFile(nav)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, err := navbake.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mesh.NavMesh().Contains(core.Point{X: 24, Y: 16}) || !mesh.NavMesh().Contains(core.Point{X: 8, Y: 8}) {
+		t.Error("the pillar is walkable or the open floor is not")
+	}
+}
+
 func TestSpritephysicsUsage(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "s.png")
@@ -67,6 +106,10 @@ func TestSpritephysicsUsage(t *testing.T) {
 		{"-in", in, "-pivot", "1.5,0"},
 		{"-in", in, "-body", "ghost"},
 		{"-in", in, "-ppu", "0"},
+		{"-in", in, "-nav-radius", "2"},
+		{"-in", in, "-navmesh", "nav.json"},
+		{"-in", in, "-navmesh", "nav.yaml", "-atlas", "a.json"},
+		{"-in", in, "-navmesh", "nav.yaml", "-nav-radius", "-1"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"spritephysics"}, args...)...); code != clicore.ExitUsage {
 			t.Fatalf("%v: exit %d, want usage", args, code)

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/navmesh2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritephysics"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
@@ -21,7 +22,7 @@ import (
 
 var SpritephysicsCommand = &cliassemble2.Command{
 	Name:    "spritephysics",
-	Summary: "Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D",
+	Summary: "Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D, and bake a top-down level image's NSGo Game navmesh",
 	Define:  defineSpritephysics,
 }
 
@@ -39,7 +40,8 @@ type SpritephysicsResult struct {
 	Overlay string               `json:"overlay,omitempty"`
 	Frames  []spritephysicsFrame `json:"frames"`
 	// UnityPackage is the .unitypackage -unitypackage wrote.
-	UnityPackage string `json:"unityPackage,omitempty"`
+	UnityPackage string            `json:"unityPackage,omitempty"`
+	Navmesh      *navmesh2d.Report `json:"navmesh,omitempty"`
 }
 
 // parseSpritePivot parses -pivot: auto, or x,y as fractions of the sprite from its top left, y down.
@@ -67,7 +69,8 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 	opts := spritephysics.DefaultOptions()
 	var (
 		in, atlasPath, out, engines, name, pivotArg, body, overlay string
-		ppu                                                        float64
+		navmeshOut                                                 string
+		ppu, navRadius                                             float64
 		convex, asJSON                                             bool
 		unity                                                      clikit.UnityPackage
 	)
@@ -87,6 +90,8 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 	fs.Float64Var(&ppu, "ppu", 100, "pixels per Box2D `metre`")
 	fs.StringVar(&body, "body", spritephysics.BodyDynamic, "body `type` for Godot's root node, Box2D's bodies and Phaser's isStatic: dynamic, static or kinematic")
 	unity.Define(fs, "-engine unity: also pack the Unity shapes and KilnSpritePhysics.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
+	fs.StringVar(&navmeshOut, "navmesh", "", "bake a 2D navigation mesh of a top-down level drawn in -in into an NSGo Game navmesh `file` (.yaml, as navbake.Parse reads): the image's transparent pixels are walkable and its convex pieces walls, shrunk by -nav-radius and cut into convex polygons; not with -atlas")
+	fs.Float64Var(&navRadius, "nav-radius", 0, fmt.Sprintf("agent radius in `pixels` (0-%d) -navmesh keeps paths from the walls and the image's edge", navmesh2d.MaxRadius))
 	fs.StringVar(&overlay, "overlay", "", "write a PNG `file` of the image with the pieces, outlines, holes and pivots drawn over it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,6 +105,20 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 		}
 		if err := opts.Validate(); err != nil {
 			return clicore.Usagef("%v", err)
+		}
+		navSet := false
+		fs.Visit(func(f *flag.Flag) { navSet = navSet || f.Name == "nav-radius" })
+		if navmeshOut == "" && navSet {
+			return clicore.Usagef("-nav-radius goes with -navmesh")
+		}
+		if navmeshOut != "" && !strings.HasSuffix(strings.ToLower(navmeshOut), ".yaml") {
+			return clicore.Usagef("-navmesh %q must end with .yaml", navmeshOut)
+		}
+		if navmeshOut != "" && atlasPath != "" {
+			return clicore.Usagef("-navmesh bakes the level one image draws; leave out -atlas")
+		}
+		if !(navRadius >= 0) || navRadius > navmesh2d.MaxRadius {
+			return clicore.Usagef("-nav-radius must be from 0 to %d pixels, got %v", navmesh2d.MaxRadius, navRadius)
 		}
 		pivot, err := parseSpritePivot(pivotArg)
 		if err != nil {
@@ -217,6 +236,20 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 			}
 			doc.Overlay = overlay
 		}
+		if navmeshOut != "" {
+			r, err := navmesh2d.Bake(spritephysics.NavSource(sheet.Frames[0]), navRadius)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(navmeshOut), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(navmeshOut, r.YAML); err != nil {
+				return err
+			}
+			doc.Navmesh = r.Report(navmeshOut)
+			doc.Diagnostics = append(doc.Diagnostics, navmesh2d.Diagnostics(r, "-nav-radius")...)
+		}
 		var tot spritephysics.FrameShapesStats
 		for _, f := range sheet.Frames {
 			doc.Frames = append(doc.Frames, spritephysicsFrame{Name: f.Name, FrameShapesStats: f.Stats})
@@ -236,6 +269,9 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 			}
 			if doc.UnityPackage != "" {
 				fmt.Fprintln(a.Stdout, doc.UnityPackage)
+			}
+			if n := doc.Navmesh; n != nil {
+				fmt.Fprintf(a.Stdout, "%s (%d polygons, %d island(s), radius %g)\n", n.File, n.Polygons, n.Islands, n.Radius)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

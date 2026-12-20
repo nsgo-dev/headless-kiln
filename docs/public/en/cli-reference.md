@@ -10976,7 +10976,7 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 
 ## kiln spritephysics
 
-Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D.
+Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D, and bake a top-down level image's NSGo Game navmesh.
 
 ```sh
 kiln spritephysics [flags]
@@ -10994,6 +10994,8 @@ kiln spritephysics [flags]
 | `-max-verts vertices` |  | most vertices per outline, outweighing -tolerance (0 no cap) |
 | `-min-area pixels` | `4` | drop islands and holes smaller than this many square pixels |
 | `-name name` |  | name of the Godot scene's body node (default: -in's file name without extension) |
+| `-nav-radius pixels` |  | agent radius in pixels (0-4096) -navmesh keeps paths from the walls and the image's edge |
+| `-navmesh file` |  | bake a 2D navigation mesh of a top-down level drawn in -in into an NSGo Game navmesh file (.yaml, as navbake.Parse reads): the image's transparent pixels are walkable and its convex pieces walls, shrunk by -nav-radius and cut into convex polygons; not with -atlas |
 | `-o file` |  | output shapes JSON file (default out/\<image>-physics.json); engine files go beside it |
 | `-overlay file` |  | write a PNG file of the image with the pieces, outlines, holes and pivots drawn over it |
 | `-piece-verts vertices` | `8` | most vertices per convex piece (3-8, Box2D's limit) |
@@ -11443,7 +11445,7 @@ kiln portrait [flags] <model.glb | scene.yaml | file.sculpt.yaml | file.assembly
 
 ## kiln tilemap
 
-Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene.
+Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene, with an NSGo Game navmesh shrunk by an agent radius.
 
 ```sh
 kiln tilemap [flags]
@@ -11460,6 +11462,9 @@ kiln tilemap [flags]
 | `-ldtk file` |  | write an LDtk project file (.ldtk) of one level: a Tiles layer per tile layer, a collision IntGrid layer marking the solid cells (on half tiles for a wang-corner tileset) in place of the collision shapes, and a decor Entities layer of the markers, naming the sheet by path from the project; orthogonal maps of square tiles without -flip only, since LDtk has no other grids and does not turn tiles, and without occluders, since it has no polygons |
 | `-map file` |  | ASCII map file in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
 | `-nav` |  | add a NavigationRegion2D over the open cells to the Godot scene |
+| `-nav-radius pixels` |  | agent radius in pixels (0-4096) -navmesh keeps paths from the walls and the map's edge |
+| `-navmesh file` |  | bake a 2D navigation mesh of the open cells into an NSGo Game navmesh file (.yaml, as navbake.Parse reads), as Godot's NavigationPolygon bake does: shrunk by -nav-radius and cut into convex polygons, the door markers' cells tagged with area door and flags walk and door; on every grid |
+| `-navmesh-preview file` |  | write a PNG file of the map's cells with the -navmesh polygons and the longest path from the player start (or the first polygon) drawn over them |
 | `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid |
 | `-occluders` |  | give every walls tile a light occluder, the outline of its opaque pixels as kiln spritephysics traces it: an OccluderPolygon2D on the Godot TileSet's occlusion layer (the ground layer casting none) and an "occluders" object group of polygons in the Tiled map; needs the walls layer |
 | `-orientation grid` |  | map grid: orthogonal (square tiles), isometric or staggered (iso tiles) or hexagonal (hex tiles), in Tiled's terms; default the one the tileset's tiles fit, isometric for iso tiles. A staggered or hexagonal map's plan cell is the map cell of the same column and row |

@@ -362,6 +362,10 @@ const (
 	// inventory icons, kiln icon -catalog
 	CodeIconModelMissing = "icon-model-missing"
 	CodeIconCatalogURI   = "icon-catalog-uri"
+
+	// 2D navigation meshes, kiln tilemap and kiln spritephysics -navmesh
+	CodeNavmeshEmpty   = "navmesh-empty"
+	CodeNavmeshIslands = "navmesh-islands"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
