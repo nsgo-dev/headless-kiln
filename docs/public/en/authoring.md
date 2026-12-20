@@ -3845,6 +3845,19 @@ kiln icon -achievement game.achievements.yaml -platform generic -sizes 128,64 -l
 | `playstation` | 240x240 | PNG | `<id>`, `<id>_locked` | Sony publishes trophy requirements only in its partner portal; 240x240 is the size of the icons in PS4 trophy packs. Check the portal and use `-sizes` if it differs |
 | `generic` | 256, 128 and 64 | PNG, or JPG | `<id>_unlocked_<W>x<H>`, `<id>_locked_<W>x<H>` | Kiln's own, for in-game UI |
 
+### Inventory item icons
+
+`kiln icon -catalog` bakes one icon per item of an NSGo Game inventory item catalog (`pkg/inventory`, version 1 or 2). Items name no model, so each item's model is `<id>.glb` in `-models` (the catalog's directory by default), or `.gltf`, `.obj`, `.fbx`, `.vox`, `.sculpt.yaml`, `.cad.yaml`, `.assembly.yaml` or `.scene.yaml`, the first found in that order. `-model-map` names a YAML file of `<id>: <path>` lines, relative to the file, for models named otherwise.
+
+```sh
+kiln icon -catalog items.yaml -models models -out-dir resources -size 128 -outline 2
+kiln icon -catalog items.yaml -model-map items.models.yaml -out-dir resources -rewrite items.yaml
+```
+
+- `-out-dir` is the directory the game's `asset:` URIs name, its resources directory. An item whose `icon` is an `asset:` path to a `.png` gets its icon there; an item without one gets `icons/<id>.png`. Any other icon, such as a URL, keeps its value, warns `icon-catalog-uri` and gets `icons/<id>.png`.
+- An item with no model gets no icon, warns `icon-model-missing` at its line, and is listed under `missing` in `-json`. Items that share an icon path share its model too, which is baked once; two models for one path is an error.
+- `-rewrite` writes the catalog, comments kept, with each baked item's missing `icon` set to its `asset:` URI, and may be the catalog itself. The camera, lighting, outline, shadow and rarity flags apply to every item, and rendering defaults to `-device cpu`, so a catalog gives the same bytes on every run within one `GOARCH`.
+
 ### Visual novel portraits
 
 `kiln portrait` draws a speaking character's expression portraits, as Ren'Py side images or Live2D and VRoid expression exports are used, into one packed atlas and an NSGo Game visual novel cast file whose expressions name its frames.
@@ -4512,5 +4525,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `footprint-door-enclosed` | inspect | warning | `kiln footprint`: a door's cell has covered cells on every side, so no cell lies in front of it. The fix is moving the door node to the building's outer wall. |
 | `spritelight-flat-normals` | bake | info | `kiln texspritelight`: fewer than 2% of the sprite's pixels have a normal leaning more than 10°, so 2D lights shade it almost evenly and it looks unlit. The fix is a larger `-bevel` or `-depth`, `-profile pillow`, `-relief`, or a `-height-mask`. |
 | `spritelight-green-up` | bake | info | `kiln texspritelight -preview` shaded the green-down normals NSGo Game's `lights2d` decodes, but `-engine` wrote the normal map green up, so `lights2d` would light it from the opposite side vertically. The fix is `-engine nsgo` for NSGo Game. |
+| `icon-model-missing` | build | warning | A `kiln icon -catalog` item has no `<id>` model in `-models` and no `-model-map` entry, so it gets no icon. The fix is adding the model or mapping the item to it. |
+| `icon-catalog-uri` | build | warning | A `kiln icon -catalog` item's `icon` is not an `asset:` path to a `.png` file inside the game's resources, so its icon is written to `icons/<id>.png`, which the catalog does not name. The fix is an `asset:` `.png` path, or removing the icon so `-rewrite` sets it. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

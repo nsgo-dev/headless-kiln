@@ -30,8 +30,8 @@ import (
 // iconCommand bakes crisp, tightly-framed 2D RPG/inventory item icons from 3D models or a directory of .glb files.
 var IconCommand = &Command{
 	Name:    "icon",
-	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -achievement <manifest>",
-	Summary: "Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames, or a game's achievement and trophy icons",
+	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -catalog <items.yaml> | -achievement <manifest>",
+	Summary: "Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames, one per item of an NSGo Game inventory catalog, or a game's achievement and trophy icons",
 	Define:  defineIcon,
 }
 
@@ -62,6 +62,7 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 		vars            clicore.ModelVars
 		jsonOut         bool
 		ach             achievementFlags
+		cat             catalogFlags
 	)
 
 	fs.StringVar(&out, "o", "", "output icon PNG `file` for single-file mode (default out/<name>-icon.png)")
@@ -90,8 +91,22 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&vars.NoCache, "no-cache", false, clicore.NoCacheUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 	defineAchievementFlags(fs, &ach)
+	defineCatalogFlags(fs, &cat)
 
 	return func(args []string) error {
+		if cat.catalog != "" {
+			if ach.manifest != "" {
+				return clicore.Usagef("-catalog and -achievement are mutually exclusive")
+			}
+			if len(args) != 0 {
+				return clicore.Usagef("icon -catalog reads its models from -models and -model-map and takes no argument, got %d", len(args))
+			}
+			if out != "" {
+				return clicore.Usagef("-o cannot be used with -catalog; use -out-dir")
+			}
+		} else if err := cat.checkUnused(fs); err != nil {
+			return err
+		}
 		if ach.manifest != "" {
 			if len(args) != 0 {
 				return clicore.Usagef("icon -achievement reads its models from the manifest and takes no argument, got %d", len(args))
@@ -111,7 +126,7 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 		} else if err := ach.checkUnused(fs); err != nil {
 			return err
 		}
-		if ach.manifest == "" && len(args) != 1 {
+		if ach.manifest == "" && cat.catalog == "" && len(args) != 1 {
 			return clicore.Usagef("icon takes one model/scene file or a directory of .glb files, got %d arguments", len(args))
 		}
 		if iconSize < clicore.IconMinSize || iconSize > clicore.IconMaxSize {
@@ -199,6 +214,13 @@ func defineIcon(a *App, fs *flag.FlagSet) func(args []string) error {
 			OutlineColor: outlineCol,
 			DropShadow:   dropShadow,
 			Rarity:       rarity,
+		}
+
+		if cat.catalog != "" {
+			return a.runCatalog(cat, outDir, c, iconSize, rarity, func(src, dst string) (clicore.IconEntry, []diag.Diagnostic, error) {
+				entry, ds, _, err := a.BakeOneIcon(src, dst, c, target, isoIDs, hideIDs, preset, studioRotate, yaw, pitch, roll, fov, iconOpts)
+				return entry, ds, err
+			})
 		}
 
 		inputPath := args[0]

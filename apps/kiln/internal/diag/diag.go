@@ -358,6 +358,10 @@ const (
 	// 2D sprite lighting maps, kiln texspritelight
 	CodeSpritelightFlatNormals = "spritelight-flat-normals"
 	CodeSpritelightGreenUp     = "spritelight-green-up"
+
+	// inventory icons, kiln icon -catalog
+	CodeIconModelMissing = "icon-model-missing"
+	CodeIconCatalogURI   = "icon-catalog-uri"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
