@@ -83,6 +83,7 @@ type Joint struct {
 	Limits     *[2]float64 `json:"limits,omitempty"`
 	Motor      *Motor      `json:"motor,omitempty"`
 	Spring     *Spring     `json:"spring,omitempty"`
+	Break      *Break      `json:"break,omitempty"`
 
 	node, to int
 }
@@ -514,7 +515,7 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 // resolveJoint places spec's joint on node i, whose body is b.
 func resolveJoint(doc *gltf.Document, spec JointSpec, i int, isBody []bool, byName map[string][]int, b Body) (Joint, error) {
 	n := doc.Nodes[i]
-	j := Joint{Name: spec.Name, Type: spec.Type, Node: n.Name, node: i, to: -1, Limits: spec.Limits, Motor: spec.Motor, Spring: spec.Spring}
+	j := Joint{Name: spec.Name, Type: spec.Type, Node: n.Name, node: i, to: -1, Limits: spec.Limits, Motor: spec.Motor, Spring: spec.Spring, Break: spec.Break}
 	if j.Name == "" {
 		j.Name = n.Name + "_" + spec.Type
 	} else if strings.ContainsAny(j.Name, "*?[") {

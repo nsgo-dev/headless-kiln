@@ -7,6 +7,12 @@ var buoyancyManuals = map[string]string{
 	"godot":  "Each floating body's buoyancy.pontoons are probe points: apply at each, in _physics_process, its forceShare of the displaced water's weight scaled by how deep it sits against its radius.",
 }
 
+// breakManuals are the steps that make a joint with breakForce or breakTorque breakable in each engine whose files leave it out.
+var breakManuals = map[string]string{
+	"unreal": "A joint's breakForce and breakTorque (SI) are not applied: tick Linear Breakable and Angular Breakable on its constraint and set the thresholds, which Unreal takes in its own units.",
+	"godot":  "Godot's joints do not break: watch the joint's load in a script and free the joint node past breakForce or breakTorque.",
+}
+
 // manuals are the steps each engine's files cannot take themselves, written into its sidecar.
 var manuals = map[string][]string{
 	"unity": {
@@ -28,7 +34,7 @@ var manuals = map[string][]string{
 	},
 }
 
-// unityScript reads the Unity sidecar and adds Rigidbody (mass, centerOfMass, inertiaTensor, inertiaTensorRotation; https://docs.unity3d.com/ScriptReference/Rigidbody.html), MeshCollider, HingeJoint (limits, motor, spring; https://docs.unity3d.com/ScriptReference/HingeJoint.html), ConfigurableJoint (https://docs.unity3d.com/ScriptReference/ConfigurableJoint.html) and FixedJoint components. ConfigurableJoint's linear limit is symmetric about its connected anchor, so the script moves the connected anchor to the middle of the range; it drives toward the negated targetPosition and targetVelocity, so it negates them.
+// unityScript reads the Unity sidecar and adds Rigidbody (mass, centerOfMass, inertiaTensor, inertiaTensorRotation; https://docs.unity3d.com/ScriptReference/Rigidbody.html), MeshCollider, HingeJoint (limits, motor, spring; https://docs.unity3d.com/ScriptReference/HingeJoint.html), ConfigurableJoint (https://docs.unity3d.com/ScriptReference/ConfigurableJoint.html) and FixedJoint components, with the joints' breakForce and breakTorque. ConfigurableJoint's linear limit is symmetric about its connected anchor, so the script moves the connected anchor to the middle of the range; it drives toward the negated targetPosition and targetVelocity, so it negates them.
 const unityScript = `#if UNITY_EDITOR
 // Applies Kiln physics props (*.physprop.unity.json). Put this file in an Editor folder, select the model's root in the scene and run Tools > Kiln > Apply Physics Props.
 using System;
@@ -83,6 +89,8 @@ public static class KilnPhysPropImporter
         public float half;
         public Drive motor;
         public Drive spring;
+        public float breakForce;
+        public float breakTorque;
     }
 
     static Vector3 V(float[] a) { return new Vector3(a[0], a[1], a[2]); }
@@ -148,9 +156,11 @@ public static class KilnPhysPropImporter
             Vector3 pivot = root.TransformPoint(V(j.pivot));
             Vector3 axis = root.TransformDirection(V(j.axis)).normalized;
             bool limited = j.limits != null && j.limits.Length == 2;
+            UnityEngine.Joint made;
             if (j.type == "hinge")
             {
                 HingeJoint h = Undo.AddComponent<HingeJoint>(t.gameObject);
+                made = h;
                 h.connectedBody = other;
                 h.anchor = t.InverseTransformPoint(pivot);
                 h.axis = t.InverseTransformDirection(axis);
@@ -173,6 +183,7 @@ public static class KilnPhysPropImporter
             else if (j.type == "slider")
             {
                 ConfigurableJoint c = Undo.AddComponent<ConfigurableJoint>(t.gameObject);
+                made = c;
                 c.connectedBody = other;
                 c.anchor = t.InverseTransformPoint(pivot);
                 c.axis = t.InverseTransformDirection(axis);
@@ -203,8 +214,11 @@ public static class KilnPhysPropImporter
             else
             {
                 FixedJoint f = Undo.AddComponent<FixedJoint>(t.gameObject);
+                made = f;
                 f.connectedBody = other;
             }
+            if (j.breakForce > 0) made.breakForce = j.breakForce;
+            if (j.breakTorque > 0) made.breakTorque = j.breakTorque;
         }
         Debug.Log("Kiln physics props: " + sc.bodies.Length + " bodies and " + sc.joints.Length + " joints on " + root.name);
     }

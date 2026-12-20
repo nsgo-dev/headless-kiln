@@ -38,6 +38,12 @@ type Spring struct {
 	Target    float64 `yaml:"target,omitempty" json:"target,omitempty"`
 }
 
+// Break is the reaction a joint breaks past: Force in newtons and Torque in N·m, zero for no limit.
+type Break struct {
+	Force  float64 `yaml:"force,omitempty" json:"force,omitempty"`
+	Torque float64 `yaml:"torque,omitempty" json:"torque,omitempty"`
+}
+
 // Vec is an axis or point that may be "auto".
 type Vec struct {
 	Auto bool
@@ -69,6 +75,7 @@ type JointSpec struct {
 	Limits *[2]float64 `yaml:"limits,omitempty"`
 	Motor  *Motor      `yaml:"motor,omitempty"`
 	Spring *Spring     `yaml:"spring,omitempty"`
+	Break  *Break      `yaml:"break,omitempty"`
 }
 
 func finite(vs ...float64) bool {
@@ -114,10 +121,13 @@ func (s JointSpec) validate() error {
 	if sp := s.Spring; sp != nil && (!finite(sp.Stiffness, sp.Damping, sp.Target) || sp.Stiffness <= 0 || sp.Damping < 0) {
 		return errors.New("spring needs stiffness > 0, damping >= 0 and a finite target")
 	}
+	if b := s.Break; b != nil && (!finite(b.Force, b.Torque) || b.Force < 0 || b.Torque < 0 || b.Force == 0 && b.Torque == 0) {
+		return errors.New("break needs a finite force and torque >= 0, at least one > 0")
+	}
 	return nil
 }
 
-// ParseJointFlag parses one -joint value, type:node[,key=value...] as -field takes its keys, such as 'hinge:Door,axis=auto,limits=0,110,to=Frame': the type, the node glob, then keys name, to, axis (auto or x,y,z), pivot (x,y,z), limits (min,max), motor (velocity,maxForce[,damping]) and spring (stiffness,damping[,target]), a list running on until the next key.
+// ParseJointFlag parses one -joint value, type:node[,key=value...] as -field takes its keys, such as 'hinge:Door,axis=auto,limits=0,110,to=Frame': the type, the node glob, then keys name, to, axis (auto or x,y,z), pivot (x,y,z), limits (min,max), motor (velocity,maxForce[,damping]), spring (stiffness,damping[,target]) and break (force[,torque]), a list running on until the next key.
 func ParseJointFlag(s string) (JointSpec, error) {
 	kind, rest, _ := strings.Cut(strings.TrimSpace(s), ":")
 	toks := strings.Split(rest, ",")
@@ -209,8 +219,17 @@ func ParseJointFlag(s string) (JointSpec, error) {
 			if len(n) == 3 {
 				spec.Spring.Target = n[2]
 			}
+		case "break":
+			n, err := nums(key, v, 1, 2)
+			if err != nil {
+				return spec, err
+			}
+			spec.Break = &Break{Force: n[0]}
+			if len(n) == 2 {
+				spec.Break.Torque = n[1]
+			}
 		default:
-			return spec, fmt.Errorf("unknown key %q (want name, to, axis, pivot, limits, motor or spring)", key)
+			return spec, fmt.Errorf("unknown key %q (want name, to, axis, pivot, limits, motor, spring or break)", key)
 		}
 	}
 	if err := spec.validate(); err != nil {

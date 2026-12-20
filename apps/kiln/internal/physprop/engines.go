@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// Engines lists the engines Write writes files for, in order.
-var Engines = []string{"unity", "unreal", "godot"}
+// Engines lists the engines Write writes files for, in order: nsgo writes an NSGo Game prefab scene and its physics materials, the others a sidecar and a script or scene.
+var Engines = []string{"unity", "unreal", "godot", "nsgo"}
 
 // SidecarVersion is the schema version of the physprop sidecars.
 const SidecarVersion = 1
@@ -84,6 +84,9 @@ type SidecarJoint struct {
 	Half   float64     `json:"half"`
 	Motor  *Motor      `json:"motor,omitempty"`
 	Spring *Spring     `json:"spring,omitempty"`
+	// BreakForce and BreakTorque, newtons and N·m, break the joint past them; zero holds whatever the load.
+	BreakForce  float64 `json:"breakForce,omitempty"`
+	BreakTorque float64 `json:"breakTorque,omitempty"`
 }
 
 // engineAxes maps glTF's right-handed Y-up metres into an engine's frame as its glTF importer does, as author's ragdoll export and interact do: mirror is the axis change, its own inverse, det its determinant and scale the units per metre.
@@ -148,6 +151,12 @@ func sidecar(an *Analysis, model, engine string) Sidecar {
 			sc.Bodies[len(sc.Bodies)-1].Buoyancy = sb
 		}
 	}
+	for _, j := range an.Joints {
+		if j.Break != nil && breakManuals[engine] != "" {
+			sc.Manual = append(slices.Clone(sc.Manual), breakManuals[engine])
+			break
+		}
+	}
 	for _, b := range an.Bodies {
 		if b.Buoyancy != nil && buoyancyManuals[engine] != "" {
 			sc.Manual = append(slices.Clone(sc.Manual), buoyancyManuals[engine])
@@ -156,6 +165,9 @@ func sidecar(an *Analysis, model, engine string) Sidecar {
 	}
 	for _, j := range an.Joints {
 		sj := SidecarJoint{Name: j.Name, Type: j.Type, Node: j.Node, To: j.To, Pivot: e.point(j.Pivot), Motor: j.Motor, Spring: j.Spring}
+		if b := j.Break; b != nil {
+			sj.BreakForce, sj.BreakTorque = b.Force, b.Torque
+		}
 		switch j.Type {
 		case Slider:
 			// A slide direction is a true vector: it mirrors without turning over.

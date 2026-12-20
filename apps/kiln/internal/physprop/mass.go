@@ -1,4 +1,4 @@
-// Package physprop gives `kiln physprop` its runtime physics properties: each body's mass, centre of mass and inertia tensor integrated over its closed triangles (or the convex hull of open ones), the hinge, slider and fixed joints that hold doors, lids, drawbridges and signs to their frames, and the KHR_physics_rigid_bodies glTF extension and Unity, Unreal and Godot files that carry them into an engine.
+// Package physprop gives `kiln physprop` its runtime physics properties: each body's mass, centre of mass and inertia tensor integrated over its closed triangles (or the convex hull of open ones), the hinge, slider and fixed joints that hold doors, lids, drawbridges and signs to their frames, and the KHR_physics_rigid_bodies glTF extension and Unity, Unreal, Godot and NSGo Game files that carry them into an engine.
 package physprop
 
 import (

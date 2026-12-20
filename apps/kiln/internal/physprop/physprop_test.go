@@ -585,6 +585,10 @@ func TestEngineFiles(t *testing.T) {
 	}
 	scs := map[string]Sidecar{}
 	for _, e := range append([]string{""}, Engines...) {
+		if e == "nsgo" {
+			// NSGo Game takes a prefab, not a sidecar.
+			continue
+		}
 		name := "door.physprop." + e + ".json"
 		if e == "" {
 			name = "door.physprop.json"
@@ -651,7 +655,7 @@ func TestEngineFiles(t *testing.T) {
 	if strings.Contains(tscn, "node_b") {
 		t.Error("a static frame is the world to Godot: no node_b")
 	}
-	if len(rep.Written) != 8 {
+	if len(rep.Written) != 10 {
 		t.Errorf("written %v", rep.Written)
 	}
 }

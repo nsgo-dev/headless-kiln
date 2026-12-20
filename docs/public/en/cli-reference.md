@@ -5099,7 +5099,7 @@ kiln surfacetype [flags] <model.glb>
 
 ## kiln physprop
 
-Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints, float bodies on buoyancy pontoons and write them as KHR\_physics\_rigid\_bodies with Unity, Unreal and Godot files.
+Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints, float bodies on buoyancy pontoons and write them as KHR\_physics\_rigid\_bodies with Unity, Unreal, Godot and NSGo Game files.
 
 ```sh
 kiln physprop [flags] <model.glb>
@@ -5110,9 +5110,9 @@ kiln physprop [flags] <model.glb>
 | `-bodies globs` |  | globs on node names, separated by commas, of the dynamic bodies (default: the jointed nodes when there are joints, else every top-most node that draws a mesh) |
 | `-buoyancy` |  | float each body upright in still water: its waterline, draft and freeboard, centre of buoyancy, metacentric heights for roll and pitch and buoyancy pontoons, added under it in the .glb and listed in the sidecars |
 | `-density kg/m³` | `1000` | density in kg/m³ of geometry whose material has no kiln surfacetype tag; tagged materials take their surface's density |
-| `-engine engines` |  | engines, separated by commas, to write \<model>.physprop.\<engine>.json for in their axes and units: unity (with an editor script adding Rigidbody and joint components), unreal (with a script adding mass overrides and PhysicsConstraint actors) or godot (with a .tscn of RigidBody3D and joint nodes) |
+| `-engine engines` |  | engines, separated by commas, to write \<model>.physprop.\<engine>.json for in their axes and units: unity (with an editor script adding Rigidbody and joint components), unreal (with a script adding mass overrides and PhysicsConstraint actors), godot (with a .tscn of RigidBody3D and joint nodes) or nsgo (an NSGo Game prefab \<model>.physprop.scene.yaml of body3d, collider3d, joint3d and, with -buoyancy, trigger3d water, with its .physics.yaml materials, instead of a sidecar) |
 | `-fluid-density kg/m³` | `1000` | water density in kg/m³ for -buoyancy: 1000 fresh, 1025 sea |
-| `-joint spec` |  | repeatable joint spec type:node\[,key=value...\], node a glob, with type hinge, slider or fixed and keys to (the node it holds to; default the world), axis (auto finds a hinge on the node's bounding-box edge, else x,y,z in model space; default 0,1,0 for a hinge and 0,0,1 for a slider), pivot (x,y,z), limits (min,max in degrees or metres), motor (velocity,maxForce\[,damping\]), spring (stiffness,damping\[,target\]) and name |
+| `-joint spec` |  | repeatable joint spec type:node\[,key=value...\], node a glob, with type hinge, slider or fixed and keys to (the node it holds to; default the world), axis (auto finds a hinge on the node's bounding-box edge, else x,y,z in model space; default 0,1,0 for a hinge and 0,0,1 for a slider), pivot (x,y,z), limits (min,max in degrees or metres), motor (velocity,maxForce\[,damping\]), spring (stiffness,damping\[,target\]), break (force\[,torque\] in N and N\*m, past which nsgo and unity break the joint) and name |
 | `-joints file` |  | YAML or JSON file with a joints list of mappings with the -joint keys plus type and node |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mass glob=kg` |  | glob=kg pairs separated by commas, such as 'Door=25,Lid\*=4', that set the total mass of matching bodies, scaling their density |
