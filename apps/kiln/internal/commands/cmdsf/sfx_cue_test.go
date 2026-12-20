@@ -20,7 +20,7 @@ func parseCue(t *testing.T, path string) *resource.Sound {
 	return cue
 }
 
-// cuePicks builds the cue NSGo Game's animclip.Player builds from a sound resource (pkg/animclip/player.go:850-881 in v0.7.0), with the variants' PCM as clips so it renders headless, and plays it n times.
+// cuePicks builds the cue NSGo Game's animclip.Player builds from a sound resource (pkg/animclip/player.go:850-881 in v0.7.0), with the variants' PCM as clips so it renders headless, and plays it n times; NSGo Game exports no loader for it (https://github.com/nsgo-dev/nsgo-game/issues/4243).
 func cuePicks(t *testing.T, root string, res *resource.Sound, seed uint64, n int) ([]sound.CuePick, []sound.PCM) {
 	t.Helper()
 	opts := sound.CueOptions{
