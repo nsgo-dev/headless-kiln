@@ -30,7 +30,7 @@ type FaceLandmarks struct {
 	HalfWidth float64    `json:"halfWidth"`
 	HalfDepth float64    `json:"halfDepth"`
 	Measured  []string   `json:"measured,omitempty"`
-	// Painted is where the vrm preset found the eyes and mouth painted on the face.
+	// Painted is where the eyes and mouth painted on the face are: those the vrm preset moves, or, without it, those the other sets leave painted, moving only the surface under them.
 	Painted *PaintedFace `json:"painted,omitempty"`
 }
 
@@ -269,6 +269,20 @@ func AddFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape,
 		if decal, err = pf.addDecals(b, dec); err != nil {
 			return nil, nil, fmt.Errorf("vrm: %w", err)
 		}
+		if f != nil && !f.eyesOn(pf) {
+			// Hair standing round a face, bangs over its brow and a bob as wide as the shoulders, misleads the silhouette; the painted eyes, where the silhouette puts none, place the face the other sets move under the decal.
+			f.seatOnPainted(pf)
+		}
+	}
+	// painted is the face painted on the surface when only arkit and visemes are given, which the report names so the caller can point to vrm.
+	var painted *paintedFace
+	if pf == nil && f != nil {
+		if p, err := FindPaintedFace(b); err == nil {
+			painted = p
+			if !f.eyesOn(p) {
+				f.seatOnPainted(p)
+			}
+		}
 	}
 	for _, set := range sets {
 		switch set {
@@ -321,8 +335,47 @@ func AddFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape,
 	}
 	if pf != nil {
 		lm.Painted = &pf.report
+	} else if painted != nil {
+		lm.Painted = &painted.report
 	}
 	return reps, lm, nil
+}
+
+// arkitEyeU is how far across the face, in half widths, arkitMoves centres each eye.
+const arkitEyeU = 0.40
+
+// eyesOn reports whether f's eye line runs through the eyes painted on pf.
+func (f *Face) eyesOn(pf *paintedFace) bool {
+	y := f.chin + f.Eyes*f.h
+	for _, e := range pf.Eyes {
+		if math.Abs(y-e.Cy) > e.Hh {
+			return false
+		}
+	}
+	return true
+}
+
+// seatOnPainted places f's features on the eyes and mouth painted on pf, keeping the depth f found: the centre line between the eyes, the half width putting them where arkitMoves moves eyes, and the face's height from the eyes down to the mouth at its usual proportions, the chin below the mouth by that.
+func (f *Face) seatOnPainted(pf *paintedFace) {
+	const eyesV, mouthV, noseV = 0.5, 0.2, 0.33
+	l, r := pf.Eyes[1], pf.Eyes[0]
+	eyeY := (l.Cy + r.Cy) / 2
+	if !(eyeY > pf.Mouth.Cy) || !(l.Cx > r.Cx) {
+		return
+	}
+	f.cx = (l.Cx + r.Cx) / 2
+	f.halfW = (l.Cx - r.Cx) / 2 / arkitEyeU
+	f.h = (eyeY - pf.Mouth.Cy) / (eyesV - mouthV)
+	f.chin = pf.Mouth.Cy - mouthV*f.h
+	f.Eyes, f.Mouth, f.Nose, f.Brows = eyesV, mouthV, noseV, eyesV+0.065
+	measured := []string{"eyes"}
+	if !pf.mouthPlaced {
+		measured = append(measured, "mouth")
+	}
+	if slices.Contains(f.measured, "neck") {
+		measured = append(measured, "neck")
+	}
+	f.measured = measured
 }
 
 // face is the frame AddFaceShapes works in: u across the face in half head widths, positive toward the face's own left; v up from the chin in face heights (chin to crown); w forward from the head's centre in half depths.
@@ -445,7 +498,7 @@ func arkitMoves(f *Face, name string) []faceMove {
 		base, side = strings.TrimSuffix(name, "Right"), -1
 	}
 	e, mo, n, br := f.Eyes, f.Mouth, f.Nose, f.Brows
-	const eyeU, cornerU = 0.40, 0.36
+	const eyeU, cornerU = arkitEyeU, 0.36
 	mv := func(u, v, ru, rv float64, d [3]float64) faceMove {
 		return faceMove{u: u, v: v, ru: ru, rv: rv, d: d}
 	}
@@ -574,6 +627,9 @@ type faceSlices struct {
 
 func (s *faceSlices) Y(i int) float64 { return s.lo + (float64(i)+0.5)*s.step }
 
+// minHeadShare is the least share of the model's height a head found above a neck spans: a figure eight heads tall has one an eighth of it, so anything under a sixteenth that narrows and widens again is a protrusion above the head.
+const minHeadShare = 1.0 / 16
+
 // findFace locates the head in b's visible meshes at rest and the face on it. It slices the model horizontally; from the top down the head widens and then, on a model with a neck, narrows into it before the shoulders widen again. The face side is the one whose central profile has a nose standing out of it (+Z without one), the chin is where that profile falls back toward the neck, the mouth is the deepest notch of the profile between the lips, and eyes and brows sit at a head's usual proportions above the chin.
 func FindFace(b *scenemodel.Built) (*Face, error) {
 	box, ok := scenemesh.RestWorldBounds(b)
@@ -658,6 +714,11 @@ func FindFace(b *scenemodel.Built) (*Face, error) {
 			wmin, neck = w, i
 		}
 		if wmin < 0.8*wmax && w > 1.3*wmin {
+			if sl.Y(top)-sl.Y(neck) < minHeadShare*(hi-lo) {
+				// Too short to be a head: a thin lock standing off the crown, as an ahoge does, or a pompom on a hat. The head starts where the model widens again.
+				top, wmax, widest, neck, wmin = i, w, i, -1, math.Inf(1)
+				continue
+			}
 			neckFound = true
 			break
 		}

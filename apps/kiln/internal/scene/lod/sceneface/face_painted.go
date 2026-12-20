@@ -33,7 +33,7 @@ type FaceFeature struct {
 	Measured bool `json:"measured"`
 }
 
-// PaintedFace is where the vrm preset found the face in the base colour texture: its skin colour, the eyes and the mouth.
+// PaintedFace is where the vrm preset found the face painted in the base colour texture or the vertex colours: its skin colour, the eyes and the mouth.
 type PaintedFace struct {
 	// Skin is the face's base colour as sRGB "#rrggbb", lighting baked in.
 	Skin      string      `json:"skin"`
@@ -148,6 +148,21 @@ func (r *FaceRaster) Draw(m *FaceMesh, lo, hi float64, smooth bool) {
 		bc := p.Material.BaseColor
 		factor := [3]float64{scenecore1.InternalLinearToSRGB(float64(bc.X)), scenecore1.InternalLinearToSRGB(float64(bc.Y)), scenecore1.InternalLinearToSRGB(float64(bc.Z))}
 		mrFactor := [2]float64{float64(p.Material.Roughness), float64(p.Material.Metallic)}
+		// A sculpt paints its face into vertex colours under a white material: the colour drawn is the base colour times the vertex colours (Part.VertexColors, else Mesh.Colors), linear, interpolated across the triangle as a renderer does.
+		var vcol [][3]float64
+		switch {
+		case len(p.VertexColors) == len(w):
+			vcol = make([][3]float64, len(w))
+			for v, c := range p.VertexColors {
+				vcol[v] = [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}
+			}
+		case len(p.Mesh.Colors) == len(w):
+			vcol = make([][3]float64, len(w))
+			for v, c := range p.Mesh.Colors {
+				mc := uint32(c)
+				vcol[v] = [3]float64{float64(scenesculpt.SrgbByteToLinear(uint8(mc >> 24))), float64(scenesculpt.SrgbByteToLinear(uint8(mc >> 16))), float64(scenesculpt.SrgbByteToLinear(uint8(mc >> 8)))}
+			}
+		}
 		texel := func(img image.Image, x, y int) [3]float64 {
 			bd := img.Bounds()
 			x, y = bd.Min.X+((x%bd.Dx())+bd.Dx())%bd.Dx(), bd.Min.Y+((y%bd.Dy())+bd.Dy())%bd.Dy()
@@ -218,7 +233,13 @@ func (r *FaceRaster) Draw(m *FaceMesh, lo, hi float64, smooth bool) {
 							r.nrm[at] = s
 						}
 					}
-					r.col[at], r.mr[at] = factor, mrFactor
+					col := factor
+					if vcol != nil {
+						for ch := range 3 {
+							col[ch] *= scenecore1.InternalLinearToSRGB(max(0, l1*vcol[a][ch]+l2*vcol[bb][ch]+l3*vcol[c][ch]))
+						}
+					}
+					r.col[at], r.mr[at] = col, mrFactor
 					if img == nil && mrImg == nil {
 						continue
 					}
@@ -226,7 +247,7 @@ func (r *FaceRaster) Draw(m *FaceMesh, lo, hi float64, smooth bool) {
 					uv := math3d.Vec2{X: float32(l1)*ua.X + float32(l2)*ub.X + float32(l3)*uc.X, Y: float32(l1)*ua.Y + float32(l2)*ub.Y + float32(l3)*uc.Y}
 					if img != nil {
 						c := sample(img, uv)
-						r.col[at] = [3]float64{c[0] * factor[0], c[1] * factor[1], c[2] * factor[2]}
+						r.col[at] = [3]float64{c[0] * col[0], c[1] * col[1], c[2] * col[2]}
 					}
 					if mrImg != nil {
 						c := sample(mrImg, uv)
@@ -255,10 +276,10 @@ type HeadFrame struct {
 	Cx, Neck, Top float64 `json:"-" yaml:"-" xml:"-"`
 }
 
-// skinJointWorld returns the rest world position of the first skin joint named name.
+// skinJointWorld returns the rest world position of the first skin joint named name, in a glTF skin, as kiln rig writes, or an envelope skin; Built.Skins lists only the envelope ones.
 func SkinJointWorld(b *scenemodel.Built, name string) (math3d.Vec3, bool) {
-	for _, sk := range b.Skins {
-		for _, j := range sk.Joints {
+	for _, sr := range scenecore5.SceneSkins(b) {
+		for _, j := range sr.Skin.Joints {
 			if j != nil && j.Name == name {
 				return j.WorldMatrix().TransformPoint(math3d.Vec3{}), true
 			}
@@ -427,7 +448,7 @@ func (r *FaceRaster) detect() (*paintedFeatures, error) {
 		}
 	}
 	if len(cands) < 20 {
-		return nil, errors.New("no skin-coloured surface on the front of the head; the vrm preset reads a face painted into the base colour texture")
+		return nil, errors.New("no skin-coloured surface on the front of the head; the vrm preset reads a face painted into the base colour texture or the vertex colours")
 	}
 	var skin [3]float64
 	for a := range 3 {
@@ -473,14 +494,20 @@ func (r *FaceRaster) detect() (*paintedFeatures, error) {
 	for j := range r.H {
 		lo[j], hi[j] = r.W, -1
 	}
+	// colLo and colHi are the face's extent down each column: an eye framed by hair at its outer corner lies beyond the face's skin across its rows, yet between the lid's skin above it and the cheek's below.
+	colLo, colHi := make([]int, r.W), make([]int, r.W)
+	for i := range r.W {
+		colLo[i], colHi[i] = r.H, -1
+	}
 	top, bottom := r.H, -1
 	for _, p := range face {
 		inFace[p] = true
 		i, j := p%r.W, p/r.W
 		lo[j], hi[j] = min(lo[j], i), max(hi[j], i)
+		colLo[i], colHi[i] = min(colLo[i], j), max(colHi[i], j)
 		top, bottom = min(top, j), max(bottom, j)
 	}
-	// Marks: pixels across the face's rows, not skin, dark against the skin or far more saturated.
+	// Marks: pixels within the face, across its rows or down its columns, not skin, dark against the skin or far more saturated.
 	satOf := func(c [3]float64) float64 {
 		mx := max(c[0], c[1], c[2])
 		if mx <= 0 {
@@ -491,7 +518,10 @@ func (r *FaceRaster) detect() (*paintedFeatures, error) {
 	ss := satOf(skin)
 	mark := make([]bool, n)
 	for j := top; j <= bottom; j++ {
-		for i := lo[j] + 1; i < hi[j]; i++ {
+		for i := range r.W {
+			if !(i > lo[j] && i < hi[j]) && !(j > colLo[i] && j < colHi[i]) {
+				continue
+			}
 			at := j*r.W + i
 			if isSkin[at] || math.IsInf(r.Depth[at], -1) {
 				continue
@@ -569,9 +599,18 @@ func (r *FaceRaster) detect() (*paintedFeatures, error) {
 		return nil, errors.New("found no pair of painted eyes on the face")
 	}
 	// The eye white in a lid's shadow has the skin's hue; the eye runs to the lit skin around it.
+	// Blush painted on the cheek under an eye, skin turned rosier, is lit skin too, so the lower lid closes on it; it is looked for only across the face's rows, where no hair beside the face is.
 	bright := make([]bool, n)
 	for at := range n {
-		bright[at] = isSkin[at] && luma(r.col[at]) > 0.8*sl
+		c := r.col[at]
+		l := luma(c)
+		if l <= 0.8*sl || l >= 1.6*sl || math.IsInf(r.Depth[at], -1) {
+			continue
+		}
+		k := chroma(c)
+		i, j := at%r.W, at/r.W
+		blush := i > lo[j] && i < hi[j] && k[0] > sc[0] && math.Hypot(k[0]-sc[0], k[1]-sc[1]) < 0.08
+		bright[at] = isSkin[at] || blush
 	}
 	pf.bright = bright
 	// The dark marks are the lashes and the iris's dark rim; the eye is everything off the skin joined to them below, within an eye's usual proportions.
@@ -817,7 +856,7 @@ func FindPaintedFace(b *scenemodel.Built) (*paintedFace, error) {
 	return f, nil
 }
 
-// eyeContour measures eye e's painted top and bottom down each column of a lid: the highest and lowest pixels off the lit skin, the lashes, white and iris, within seen, the part of the eye found unhidden, where lit skin closes them above and below. A column outside it or not closed, where hair hides the eye's corner and e takes the corner from the other eye's mirror, takes the height of the nearest column inside with no extent, so a lid there neither shows nor closes over the hair.
+// eyeContour measures eye e's painted top and bottom down each column of a lid: the highest and lowest pixels off the lit skin, the lashes, white and iris, within seen, the part of the eye found unhidden, where lit skin closes them above and below, or hair standing in front of the face above. A column outside it or not closed, where hair hides the eye's corner and e takes the corner from the other eye's mirror, takes the height of the nearest column inside with no extent, so a lid there neither shows nor closes over the hair.
 func (f *paintedFace) eyeContour(e, seen feature) [contourCols + 1][3]float64 {
 	var out [contourCols + 1][3]float64
 	found := make([]bool, contourCols+1)
@@ -826,24 +865,31 @@ func (f *paintedFace) eyeContour(e, seen feature) [contourCols + 1][3]float64 {
 		if math.Abs(x-seen.Cx) > seen.Hw {
 			continue
 		}
+		// Hair standing off the face in front of the eye, as bangs falling over it do, is not the eye: it hides the eye's top, and the lid closes from under it.
+		inFront := func(at int, y float64) bool { return f.R.Depth[at]-f.faceDepth(x, y) > f.tol }
 		top, bottom, front, n := math.Inf(-1), math.Inf(1), math.Inf(-1), 0
 		for y := e.Cy - e.Hh; y <= e.Cy+e.Hh; y += f.R.Px {
 			at, ok := f.R.At(x, y)
-			if !ok || f.bright[at] || math.IsInf(f.R.Depth[at], -1) {
+			if !ok || f.bright[at] || math.IsInf(f.R.Depth[at], -1) || inFront(at, y) {
 				continue
 			}
 			top, bottom, front, n = max(top, y), min(bottom, y), max(front, f.R.Depth[at]), n+1
 		}
-		// The lit skin of the lids closes an eye's column above and below; hair over a corner, and the shadow beside it, runs on past them.
-		lit := func(from, dir float64) bool {
+		// The lit skin of the lids closes an eye's column above and below, as hair in front of the face does above; hair painted over a corner, and the shadow beside it, runs on past them.
+		closed := func(from, dir float64) bool {
 			for d := f.R.Px; d <= 0.4*e.Hh; d += f.R.Px {
-				if at, ok := f.R.At(x, from+dir*d); ok && f.bright[at] {
+				y := from + dir*d
+				at, ok := f.R.At(x, y)
+				if !ok || math.IsInf(f.R.Depth[at], -1) {
+					continue
+				}
+				if f.bright[at] || dir > 0 && inFront(at, y) {
 					return true
 				}
 			}
 			return false
 		}
-		if n >= 3 && lit(top, 1) && lit(bottom, -1) {
+		if n >= 3 && closed(top, 1) && closed(bottom, -1) {
 			out[c], found[c] = [3]float64{top + f.R.Px/2, bottom - f.R.Px/2, front}, true
 		}
 	}

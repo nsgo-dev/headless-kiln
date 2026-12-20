@@ -699,7 +699,7 @@ func touchesEdge(r *FaceRaster, comp []int) bool {
 	return false
 }
 
-// ownSurface marks the pixels of f.r on the face itself: those of the part drawn between the eyes, of the face's other pixels those level with that part about them, such as brows a toon split gave the hair's material, and the lash-coloured pixels about the eyes of frames, lashes modelled standing out of the face, which a toon split may give the hair's material too; hair standing in front of the face is left out. Without a part between the eyes it is the face's surface.
+// ownSurface marks the pixels of f.r on the face itself: those of the part drawn between the eyes, of the face's other pixels those level with that part about them, such as brows a toon split gave the hair's material, the lash-coloured pixels about the eyes of frames, lashes modelled standing out of the face, which a toon split may give the hair's material too, and the other pixels about the eyes level with the face, a sculpt's iris and highlights; hair standing in front of the face is left out. Without a part between the eyes it is the face's surface.
 func (f *paintedFace) ownSurface(frames [2]eyeFrame) []bool {
 	r := f.R
 	own := make([]bool, len(r.Depth))
@@ -715,6 +715,9 @@ func (f *paintedFace) ownSurface(frames [2]eyeFrame) []bool {
 		case r.Part[at] == fp:
 			own[at] = true
 		case lashLike(r.col[at], 0.75*luma(f.skinColor)) && inEyeBand(frames, r, at):
+			own[at] = true
+		case inEyeBand(frames, r, at) && r.Depth[at]-f.faceDepth(r.World(float64(at%r.W), float64(at/r.W))) < f.tol:
+			// A sculpt gives each painted material a part of its own, an iris and its highlights among them: they lie on the face about the eye, wider than the reach the face's part is looked for in.
 			own[at] = true
 		case f.Surface[at]:
 			i, j := at%r.W, at/r.W
