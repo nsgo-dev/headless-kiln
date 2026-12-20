@@ -10827,7 +10827,7 @@ kiln gsplat [flags] <splats.ply|.splat>
 
 ## kiln framedata
 
-Write combat frame data of attack clips: startup, active and recovery frames, invulnerability, per-frame hitboxes and reach, as Unity, Unreal and Godot tables.
+Write combat frame data of attack clips: startup, active and recovery frames, invulnerability, per-frame hitboxes and reach, as Unity, Unreal, Godot and NSGo Game tables.
 
 ```sh
 kiln framedata [flags] <rig.glb>
@@ -10835,16 +10835,23 @@ kiln framedata [flags] <rig.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-blockstun frames` |  | -engine nsgo: blockstun frames of every hitbox |
 | `-bone node` |  | sweep a sphere of -radius at this bone's or socket's node origin instead of hitbox volumes |
 | `-clip name` |  | the clip name to read (default: every clip with hit\_start/hit\_end, hit or iframe\_start/iframe\_end events) |
+| `-damage N` |  | -engine nsgo: damage N of every hitbox |
 | `-debug .glb` |  | write the swept per-frame hitboxes and each move's reach bounds to this .glb |
-| `-engine engines` |  | comma-separated engines to write tables for: unity (\<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (\<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct) or godot (\<o stem>.tres Resource) |
+| `-engine engines` |  | comma-separated engines to write tables for: unity (\<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (\<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct), godot (\<o stem>.tres Resource) or nsgo (\<o stem less .framedata>.frames.yaml, NSGo Game framedata with side-view hit and hurt boxes) |
+| `-facing axis` | `+z` | -engine nsgo: the glTF axis the rig faces along, +z, -z, +x or -x; boxes are projected across the rig onto it and up, the fighter facing right |
 | `-fps rate` | `60` | frame rate frames are counted at, 1 to 240 |
 | `-hit-active seconds` | `0.05` | seconds a lone hit event, as kiln clip attack writes, stays active in a clip with no hit\_start/hit\_end |
 | `-hitboxes file` |  | kiln hitbox manifest file (hitboxes.json) whose volumes the moves sweep (default: the model's humanoid volumes, as kiln hitbox makes them) |
+| `-hitstun frames` |  | -engine nsgo: hitstun frames of every hitbox |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-knockback-x points` |  | -engine nsgo: knockback of every hitbox away from the attacker in points per frame |
+| `-knockback-y points` |  | -engine nsgo: knockback of every hitbox downward in points per frame (negative lifts) |
 | `-o file` |  | frame data JSON file in glTF axes (default: \<rig>.framedata.json); engine tables are written beside it |
 | `-radius metres` | `0.1` | -bone sphere radius in metres |
+| `-scale points` |  | -engine nsgo: box points per metre (default: the -sprite atlas's fit pixelsPerMetre, else 100) |
 | `-sprite file` |  | kiln sprite atlas file (-atlas-format kiln) whose clips of the same name get each frame's phase and invulnerability and the clip's windows in its frames, rewritten in place |
 | `-volume names` |  | comma-separated hitbox volume names to sweep (default: the hitbox-role volumes, or else the hand, forearm or upper arm on the side the hit event's payload names, right unless left) |
 

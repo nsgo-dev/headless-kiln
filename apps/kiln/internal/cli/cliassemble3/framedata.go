@@ -26,7 +26,7 @@ import (
 var FramedataCommand = &cliassemble2.Command{
 	Name:    "framedata",
 	Args:    "<rig.glb>",
-	Summary: "Write combat frame data of attack clips: startup, active and recovery frames, invulnerability, per-frame hitboxes and reach, as Unity, Unreal and Godot tables",
+	Summary: "Write combat frame data of attack clips: startup, active and recovery frames, invulnerability, per-frame hitboxes and reach, as Unity, Unreal, Godot and NSGo Game tables",
 	Define:  defineFramedata,
 }
 
@@ -42,10 +42,10 @@ type FramedataResult struct {
 
 func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		clip, hitboxes, volumes, bone, out, engines, debug, sprite string
-		fps                                                        int
-		radius, hitActive                                          float64
-		jsonOut                                                    bool
+		clip, hitboxes, volumes, bone, out, engines, debug, sprite, facing string
+		fps, damage, hitstun, blockstun                                    int
+		radius, hitActive, scale, knockbackX, knockbackY                   float64
+		jsonOut                                                            bool
 	)
 	fs.StringVar(&clip, "clip", "", "the clip `name` to read (default: every clip with hit_start/hit_end, hit or iframe_start/iframe_end events)")
 	fs.IntVar(&fps, "fps", 60, "frame `rate` frames are counted at, 1 to 240")
@@ -55,7 +55,14 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.Float64Var(&radius, "radius", 0.1, "-bone sphere radius in `metres`")
 	fs.Float64Var(&hitActive, "hit-active", framedata.DefaultHitActive, "`seconds` a lone hit event, as kiln clip attack writes, stays active in a clip with no hit_start/hit_end")
 	fs.StringVar(&out, "o", "", "frame data JSON `file` in glTF axes (default: <rig>.framedata.json); engine tables are written beside it")
-	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write tables for: unity (<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct) or godot (<o stem>.tres Resource)")
+	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write tables for: unity (<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct), godot (<o stem>.tres Resource) or nsgo (<o stem less .framedata>.frames.yaml, NSGo Game framedata with side-view hit and hurt boxes)")
+	fs.Float64Var(&scale, "scale", 0, "-engine nsgo: box `points` per metre (default: the -sprite atlas's fit pixelsPerMetre, else 100)")
+	fs.StringVar(&facing, "facing", "+z", "-engine nsgo: the glTF `axis` the rig faces along, +z, -z, +x or -x; boxes are projected across the rig onto it and up, the fighter facing right")
+	fs.IntVar(&damage, "damage", 0, "-engine nsgo: damage `N` of every hitbox")
+	fs.IntVar(&hitstun, "hitstun", 0, "-engine nsgo: hitstun `frames` of every hitbox")
+	fs.IntVar(&blockstun, "blockstun", 0, "-engine nsgo: blockstun `frames` of every hitbox")
+	fs.Float64Var(&knockbackX, "knockback-x", 0, "-engine nsgo: knockback of every hitbox away from the attacker in `points` per frame")
+	fs.Float64Var(&knockbackY, "knockback-y", 0, "-engine nsgo: knockback of every hitbox downward in `points` per frame (negative lifts)")
 	fs.StringVar(&debug, "debug", "", "write the swept per-frame hitboxes and each move's reach bounds to this `.glb`")
 	fs.StringVar(&sprite, "sprite", "", "kiln sprite atlas `file` (-atlas-format kiln) whose clips of the same name get each frame's phase and invulnerability and the clip's windows in its frames, rewritten in place")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -89,6 +96,31 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return clicore.Usagef("-engine: unknown engine %q (want %s)", e, strings.Join(framedata.Engines, ", "))
 			}
 		}
+		nsgo := slices.Contains(engineList, "nsgo")
+		if !nsgo {
+			var set []string
+			fs.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "scale", "facing", "damage", "hitstun", "blockstun", "knockback-x", "knockback-y":
+					set = append(set, "-"+f.Name)
+				}
+			})
+			if len(set) > 0 {
+				return clicore.Usagef("%s only apply to -engine nsgo", strings.Join(set, ", "))
+			}
+		}
+		if scale < 0 || math.IsNaN(scale) || math.IsInf(scale, 0) {
+			return clicore.Usagef("-scale must be a positive number of points per metre, got %v", scale)
+		}
+		if !slices.Contains(framedata.Facings, facing) {
+			return clicore.Usagef("-facing: unknown axis %q (want %s)", facing, strings.Join(framedata.Facings, ", "))
+		}
+		if damage < 0 || hitstun < 0 || blockstun < 0 {
+			return clicore.Usagef("-damage, -hitstun and -blockstun must not be negative")
+		}
+		if math.IsNaN(knockbackX) || math.IsInf(knockbackX, 0) || math.IsNaN(knockbackY) || math.IsInf(knockbackY, 0) {
+			return clicore.Usagef("-knockback-x and -knockback-y must be finite")
+		}
 		if out == "" {
 			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".framedata.json"
 		}
@@ -110,7 +142,7 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", in, err))
 		}
-		opts := framedata.Options{FPS: fps, Clip: clip, HitActive: hitActive, Names: clicore.SplitClipList(volumes), Bone: bone, Radius: radius}
+		opts := framedata.Options{FPS: fps, Clip: clip, HitActive: hitActive, Names: clicore.SplitClipList(volumes), Bone: bone, Radius: radius, Hurt: nsgo}
 		if bone == "" {
 			if opts.Manifest, err = framedataHitboxes(in, hitboxes, &rep.JSONResult); err != nil {
 				return fail(err)
@@ -124,6 +156,16 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return fail(err)
 		}
 		rep.Report = report
+		var atlas *spritesheet.Atlas
+		if sprite != "" {
+			raw, err := os.ReadFile(sprite)
+			if err != nil {
+				return fail(err)
+			}
+			if atlas, err = framedata.ReadAtlas(raw); err != nil {
+				return fail(fmt.Errorf("%s: %w", sprite, err))
+			}
+		}
 
 		write := func(path string, data []byte) error {
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -168,6 +210,21 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				if err := write(stem+".tres", framedata.Godot(report)); err != nil {
 					return fail(err)
 				}
+			case "nsgo":
+				no := framedata.NSGoOptions{Scale: scale, Facing: facing, Damage: damage, Hitstun: hitstun, Blockstun: blockstun, KnockbackX: knockbackX, KnockbackY: knockbackY}
+				if atlas != nil {
+					no.Animations = framedata.SpriteAnimations(atlas, report)
+					if no.Scale == 0 && atlas.Fit != nil {
+						no.Scale = atlas.Fit.PixelsPerMetre
+					}
+				}
+				b, err := framedata.NSGo(report, no)
+				if err == nil {
+					err = write(strings.TrimSuffix(stem, ".framedata")+".frames.yaml", b)
+				}
+				if err != nil {
+					return fail(err)
+				}
 			}
 		}
 		if debug != "" {
@@ -179,15 +236,8 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return fail(err)
 			}
 		}
-		if sprite != "" {
-			raw, err := os.ReadFile(sprite)
-			if err != nil {
-				return fail(err)
-			}
-			atlas, err := framedata.ReadAtlas(raw)
-			if err != nil {
-				return fail(fmt.Errorf("%s: %w", sprite, err))
-			}
+		if atlas != nil {
+			var err error
 			if rep.Sprite, err = framedata.AnnotateAtlas(atlas, report); err != nil {
 				return fail(fmt.Errorf("%s: %w", sprite, err))
 			}

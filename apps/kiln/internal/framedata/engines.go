@@ -10,7 +10,7 @@ import (
 )
 
 // Engines are the engines frame data tables are written for.
-var Engines = []string{"unity", "unreal", "godot"}
+var Engines = []string{"unity", "unreal", "godot", "nsgo"}
 
 // UnrealHeader is the file name of the row struct an Unreal DataTable of UnrealCSV's rows is made from.
 const UnrealHeader = "KilnFrameData.h"
