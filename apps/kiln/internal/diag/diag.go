@@ -386,6 +386,10 @@ const (
 
 	// chunked tile maps, kiln tilemap -chunks
 	CodeTilemapChunkEmpty = "tilemap-chunk-empty"
+
+	// runtime quality tiers, kiln budgetfit -quality-config
+	CodeQualityNoPresetFits     = "quality-no-preset-fits"
+	CodeQualityPresetOverBudget = "quality-preset-over-budget"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
