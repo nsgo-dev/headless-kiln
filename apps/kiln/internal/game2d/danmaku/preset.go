@@ -113,7 +113,7 @@ func PresetFields(preset string) []string {
 	return nil
 }
 
-// Generate writes the preset as a pattern file that bullets.Parse accepts. Patterns NSGo Game's three kinds cannot express in one pattern are written as several: a flower as one ring per sample of a petal, each at the speed of the rose curve there, and a wave as one ring per phase of its sweep, each firing every period.
+// Generate writes the preset as a pattern file that bullets.Parse accepts. Patterns NSGo Game's three kinds cannot express in one pattern are written as several: a flower as one ring per sample of a petal, each at the speed of the rose curve there, and a wave as one ring per phase of its sweep, each firing every period: https://github.com/nsgo-dev/nsgo-game/issues/4150
 func Generate(preset string, p Params) (*bullets.File, error) {
 	if !slices.Contains(Presets(), preset) {
 		return nil, fmt.Errorf("unknown preset %q (want %s)", preset, strings.Join(Presets(), ", "))
