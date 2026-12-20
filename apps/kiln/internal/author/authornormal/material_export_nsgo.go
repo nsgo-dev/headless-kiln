@@ -36,11 +36,11 @@ func (x *matxExport) writeNSGo() ([]MatExportAsset, error) {
 		return nil, err
 	}
 	if len(x.materials) > 1 {
-		// importsettings' model.materials, which maps each glTF material name to a material file, is recorded but not applied by NSGo Game v0.7.0 (pkg/importsettings/importsettings.go:608), so a scene object takes one material file for its whole model.
+		// importsettings' model.materials, which maps each glTF material name to a material file, is recorded but not applied by NSGo Game v0.7.0 (pkg/importsettings/importsettings.go:608), so a scene object takes one material file for its whole model (https://github.com/nsgo-dev/nsgo-game/issues/4233).
 		x.note("nsgo: a scene object's material replaces every material of its model, so give each material file to an object placing the mesh that uses it (modelMesh or modelNode), or lay one file's shading over the model's own materials with materialOverlay")
 	}
 	if x.toon != nil {
-		// NSGo Game's toon block has bands, a threshold and a shadow colour but no ramp texture (pkg/resource/material.go:222), and its rim no colour or lookup texture (material.go:317).
+		// NSGo Game's toon block has bands, a threshold and a shadow colour but no ramp texture (pkg/resource/material.go:222), and its rim no colour or lookup texture (material.go:317) (https://github.com/nsgo-dev/nsgo-game/issues/4233).
 		x.note("nsgo: NSGo Game's toon shading has no ramp texture or rim LUT, so the toon materials shade with the pack's bands, threshold, softness, highlight, rim strength and outline, without its band colours")
 	}
 	var assets []MatExportAsset
@@ -184,7 +184,7 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 	return rm, nil
 }
 
-// sampling sets rm's wrap mode and UV transform from its textures' samplers and KHR_texture_transform: a material file samples every map one way (pkg/resource/material.go:483 and :487) from TEXCOORD_0 (pkg/scenemodel/build.go:2335).
+// sampling sets rm's wrap mode and UV transform from its textures' samplers and KHR_texture_transform: a material file samples every map one way (pkg/resource/material.go:483 and :487) from TEXCOORD_0 (pkg/scenemodel/build.go:2335) (https://github.com/nsgo-dev/nsgo-game/issues/4233).
 func (w *nsgoWriter) sampling(rm *resource.Material, texs ...*matxTex) {
 	var used []*matxTex
 	for _, t := range texs {
@@ -300,7 +300,7 @@ func (w *nsgoWriter) emission(rm *resource.Material) error {
 	return nil
 }
 
-// lobes sets the clear coat, transmission, IOR, sheen, anisotropy and subsurface factors. A material file has no map for any of them, no specular lobe and no volume (pkg/resource/material.go:428), so those are left out and noted.
+// lobes sets the clear coat, transmission, IOR, sheen, anisotropy and subsurface factors. A material file has no map for any of them, no specular lobe and no volume (pkg/resource/material.go:428), so those are left out and noted (https://github.com/nsgo-dev/nsgo-game/issues/4233).
 func (w *nsgoWriter) lobes(rm *resource.Material) {
 	m := w.m
 	unit := func(v float64) float32 { return float32(min(max(v, 0), 1)) }
