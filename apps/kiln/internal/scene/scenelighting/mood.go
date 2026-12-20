@@ -65,14 +65,17 @@ type MoodPreset struct {
 	Fog              MoodFogSpec     `json:"fog"`
 	Look             MoodLookSpec    `json:"look"`
 	Lights           []MoodLightSpec `json:"lights"`
+	Post             MoodPostSpec    `json:"post"`
 }
 
-// MoodOptions configures ApplyMood multipliers.
+// MoodOptions configures ApplyMood multipliers and the post-processing profile. Post is a MoodPostNames level: empty or none keeps the scene's post-processing as it is, preset writes the preset's profile and subtle and strong scale it. LUT is the slash-separated path from the project root the scene names for the profile's colour grade; ApplyMood only names it, and the caller writes MoodPostLUT's bytes there.
 type MoodOptions struct {
 	// Intensity multiplies preset light, ambient and IBL intensities. Zero turns lighting off; negative is invalid.
 	Intensity float64
 	// Fog multiplies preset fog strength (density for exp/exp2, inverse distance for linear). Zero disables fog; negative is invalid.
-	Fog float64
+	Fog  float64
+	Post string
+	LUT  string
 }
 
 // DefaultMoodOptions returns neutral 1.0 multipliers for ApplyMood.
@@ -92,6 +95,9 @@ type MoodApplyReport struct {
 	Tonemapping     string   `json:"tonemapping"`
 	Exposure        float32  `json:"exposure"`
 	VersionUpgraded bool     `json:"versionUpgraded,omitempty"`
+	Post            string   `json:"post,omitempty"`
+	PostFields      []string `json:"postFields,omitempty"`
+	LUT             string   `json:"lut,omitempty"`
 }
 
 // moodPresets holds the built-in calibrated game-environment presets in canonical display order.
@@ -539,6 +545,7 @@ func MoodPresets() []MoodPreset {
 	out := make([]MoodPreset, len(moodPresets))
 	for i, p := range moodPresets {
 		p.Lights = append([]MoodLightSpec(nil), p.Lights...)
+		p.Post = moodPostProfiles[p.Name]
 		out[i] = p
 	}
 	return out
@@ -559,6 +566,7 @@ func LookupMoodPreset(name string) (MoodPreset, error) {
 	for _, p := range moodPresets {
 		if p.Name == norm {
 			p.Lights = append([]MoodLightSpec(nil), p.Lights...)
+			p.Post = moodPostProfiles[p.Name]
 			return p, nil
 		}
 	}
@@ -583,6 +591,10 @@ func ApplyMood(doc *sceneformat.SceneDoc, presetName string, opts MoodOptions) (
 	if err != nil {
 		return MoodApplyReport{}, err
 	}
+	postName, postScale, err := lookupMoodPost(opts.Post)
+	if err != nil {
+		return MoodApplyReport{}, err
+	}
 
 	report := MoodApplyReport{
 		Preset:         preset.Name,
@@ -597,7 +609,7 @@ func ApplyMood(doc *sceneformat.SceneDoc, presetName string, opts MoodOptions) (
 		report.VersionUpgraded = true
 	}
 
-	// Update environment while preserving unrelated post-processing settings (SSAO, SSR, Glow, Antialiasing, Lens, ScreenEffects, AutoExposure).
+	// Update environment while preserving unrelated post-processing settings (SSAO, SSR, Glow, Antialiasing, Lens, ScreenEffects, AutoExposure); a post level other than none then writes the fields its profile owns.
 	env := doc.Environment
 	if env == nil {
 		env = &sceneformat.EnvironmentDoc{}
@@ -638,6 +650,16 @@ func ApplyMood(doc *sceneformat.SceneDoc, presetName string, opts MoodOptions) (
 		Saturation:  preset.Look.Saturation,
 		LUT:         prevLUT,
 		LUTStrength: prevLUTStrength,
+	}
+	if postScale > 0 {
+		fields, err := applyMoodPost(env, preset.Name, preset.Post, postScale, opts.LUT)
+		if err != nil {
+			return MoodApplyReport{}, err
+		}
+		report.Post, report.PostFields = postName, fields
+		if preset.Post.Tint > 0 {
+			report.LUT = opts.LUT
+		}
 	}
 
 	// Ensure at least one layer exists.

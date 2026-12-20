@@ -366,6 +366,20 @@ kiln daylight -format nsgo -lat 35 -day-of-year 172 -biome temperate -o assets/d
 - Stops are added where NSGo Game's own interpolation strays furthest from Kiln's curves until it stays within 1 degree of sun direction, 0.01 per sRGB channel of colour and alpha and 1% of the day's peak intensities. They gather around sunrise and sunset and thin out at noon and night, about 55 for the defaults. `-json` reports the stop count, the tolerances and the largest error, sampled every 3.6 seconds, under `gradient`.
 - `-steps` and `-hour` still pick the JSON keyframes and snapshots; the gradient always covers the whole day.
 
+### Atmosphere moods and post-processing
+
+`kiln mood -preset <name>` (`-list` names them) rewrites a scene's sky, ambient and image-based light, fog, tone mapping, exposure and colour look and replaces its standalone directional lights with the preset's key, fill and rim, keeping everything else. `-post` adds the preset's post-processing profile, the look a Unity Volume profile or an Unreal post-process volume pairs with an atmosphere:
+
+```sh
+kiln mood level.scene.yaml -preset horror -post preset -o level-horror.scene.yaml -json
+```
+
+- `none`, the default, leaves the scene's glow, lens and screen effects as they are. `preset` writes the profile as calibrated, and `subtle` and `strong` give it half or one and a half times the effect.
+- A profile sets only some of these: saturation and contrast on top of the preset's look, a split-tone colour grade, glow, a vignette, film grain, chromatic aberration and barrel distortion. `horror` drains the colour and adds a tight vignette, heavy grain, fringing and barrel distortion; `sunset` warms the highlights, turns the shadows violet and adds a soft wide bloom; `cyberpunk` puts cyan highlights over magenta shadows with strong bloom.
+- Anything a profile does not set stays as the scene had it. `-json` lists the fields it wrote under `report.postFields`.
+- The colour grade is a 17-point `.cube` LUT written beside the output scene as `<output name>.grade.cube` and named in `environment.adjustments.lut`, so a profile with a grade needs `-o <file>` rather than `-o -`. `horror` has no grade.
+- The vignette goes in `environment.screenEffects` and replaces any vignette already there, including one in `environment.lens`. Grain, chromatic aberration and distortion go in `environment.lens`, which `kiln render` does not draw: NSGo Game leaves `Environment.LensChain` to the game's render loop. The grade, glow and vignette render.
+
 ### Pivots, joints and scaled leaves
 
 Anything that turns is an **unscaled empty object** at the point it turns about: a pivot. Its geometry hangs below it on **leaf** children that carry the scale. In the scene above, `crank` is a pivot at the axle holding the scaled leaf `crank_arm` and the pivots `pedal_l` and `pedal_r`; `hip` and `knee` are joints, and `thigh` and `shin` are leaves placed halfway along each bone and turned along it.
