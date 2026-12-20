@@ -95,6 +95,11 @@ type LODGenLevelReport struct {
 	MaxError   float64 `json:"maxError"`
 	MeanError  float64 `json:"meanError"`
 	ScreenSize float64 `json:"screenSize"`
+	// DeviationScreenSize is the screen size the surface deviation gave the level (AssignLODScreenSizes), kept when a rendered pixel measurement set ScreenSize instead; PixelScreenSize is the largest measured screen size at which the level pops fewer pixels than the budget against the level before it, PixelErrors the pixels that changed at each measured size, and PixelLimited says the level popped the budget or more even at the smallest measured size.
+	DeviationScreenSize float64          `json:"deviationScreenSize,omitempty"`
+	PixelScreenSize     float64          `json:"pixelScreenSize,omitempty"`
+	PixelErrors         []LODPixelSample `json:"pixelErrors,omitempty"`
+	PixelLimited        bool             `json:"pixelLimited,omitempty"`
 	// Billboard names the card layout (cross, tri or quad) of a far level drawn as a billboard card in place of geometry (LODGenChain.AppendCard).
 	Billboard string `json:"billboard,omitempty"`
 	// Joints counts the joints the level's skins bind and DroppedJoints names those it drops, once ApplyBoneLOD has run.
@@ -108,6 +113,12 @@ type LODGenLevelReport struct {
 	TextureBytes int64        `json:"textureBytes"`
 	AtlasSize    int          `json:"atlasSize,omitempty"`
 	File         string       `json:"file,omitempty"`
+}
+
+// LODPixelSample is the rendered difference between a LOD level and the level before it at one screen size: the most pixels that changed in any view.
+type LODPixelSample struct {
+	ScreenSize float64 `json:"screenSize"`
+	Pixels     int     `json:"pixels"`
 }
 
 // LODGenLevel pairs one LOD level's report with its captured drawable parts and, for drawables whose skin the level binds fewer joints of (ApplyBoneLOD), the skin it draws them with.
