@@ -184,7 +184,7 @@ func Schedule(m *Map, lay *Layout, opt ScheduleOptions) *spawn.Document {
 	return doc
 }
 
-// curves are the endless streams: for survivors one horde beyond the view's edge from the start, unlocking the enemies keyframe by keyframe with a rising live cap and the heaviest enemy budgeted; for td and arena one per entrance from EndlessAt, sharing the rate.
+// curves are the endless streams: for survivors one horde beyond the view's edge from the start, unlocking the enemies keyframe by keyframe with a rising live cap and the heaviest enemy budgeted; for td and arena one per entrance from EndlessAt, sharing the rate. A curve per entrance because NSGo Game spawns each curve from one location: https://github.com/nsgo-dev/nsgo-game/issues/4159.
 func curves(p Preset, opt ScheduleOptions, sources []*spawn.SpawnAt, tile float64) []spawn.Curve {
 	n := len(opt.Enemies)
 	mix := func(unlocked int) map[string]float64 {
