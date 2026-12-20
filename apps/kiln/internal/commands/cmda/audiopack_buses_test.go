@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediabuses"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
@@ -59,8 +60,9 @@ func TestAudiopackBuses(t *testing.T) {
 	if len(b.Duck) != 1 || b.Duck[0] != (audiopackDuck{Bus: "music", By: "voice", Amount: 0.645, AttackMs: 200, ReleaseMs: 800}) {
 		t.Errorf("duck %+v", b.Duck)
 	}
-	if b.Reverb == nil || b.Reverb.Room != "hall" || b.Reverb.Wet != mediabuses.ReverbWet {
-		t.Errorf("reverb %+v", b.Reverb)
+	// The hall and the booth are a large and a small room, so each gets a fully wet reverb bus of its own.
+	if len(b.Reverbs) != 2 || b.Reverbs[0].Name != "reverb_small" || b.Reverbs[1].Name != "reverb_large" || b.Reverbs[1].Fit.Room != "hall" || b.Reverbs[1].Fit.Wet != mediabuses.ReverbWet {
+		t.Errorf("reverbs %+v", b.Reverbs)
 	}
 	want := map[string]string{"theme": "music", "door": "effects", "amb_rain": "effects", "intro": "voice", "whoosh": ""}
 	for name, bus := range want {
@@ -90,7 +92,9 @@ func TestAudiopackBuses(t *testing.T) {
 			busCodes = append(busCodes, d.Code+":"+d.Object)
 		}
 	}
-	if !slices.Equal(busCodes, []string{"audio-bus-unassigned:whoosh"}) {
+	slices.Sort(busCodes)
+	// The booth decays faster than the reverb can.
+	if !slices.Equal(busCodes, []string{"audio-bus-effect-range:reverb_small", "audio-bus-unassigned:whoosh"}) {
 		t.Errorf("bus diagnostics %q", busCodes)
 	}
 
@@ -102,8 +106,15 @@ func TestAudiopackBuses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, data)
 	}
-	if len(f.Audio.Buses) != 3 || *f.Audio.Buses[2].Volume != 1 || len(f.Audio.Buses[1].Effects) != 1 {
+	// The effects bus has no insert reverb; the reverb buses follow the groups'.
+	if len(f.Audio.Buses) != 5 || *f.Audio.Buses[2].Volume != 1 || len(f.Audio.Buses[1].Effects) != 0 {
 		t.Errorf("parsed audio %+v", f.Audio)
+	}
+	for i, r := range b.Reverbs {
+		bus := f.Audio.Buses[3+i]
+		if bus.Name != r.Name || len(bus.Effects) != 1 || *bus.Effects[0].Reverb != (project.Reverb{RoomSize: r.Fit.RoomSize, Damping: r.Fit.Damping, Wet: 1}) {
+			t.Errorf("bus %+v, want %s with its fitted reverb %+v", bus, r.Name, r.Fit)
+		}
 	}
 
 	// A second run writes the same bytes and leaves the bus it set.
@@ -134,7 +145,7 @@ func TestAudiopackBusesDiagnostics(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	if want := []string{"audio-bus-effect-range:effects", "audio-bus-no-duck:voice", "audio-bus-spread:effects"}; !slices.Equal(got, want) {
+	if want := []string{"audio-bus-effect-range:reverb", "audio-bus-no-duck:voice", "audio-bus-spread:effects"}; !slices.Equal(got, want) {
 		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }

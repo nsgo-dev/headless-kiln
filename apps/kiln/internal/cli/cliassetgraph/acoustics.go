@@ -1,6 +1,7 @@
 package cliassetgraph
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -21,17 +22,20 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/acoustics"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediabuses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 var acousticsCommand = &cliassemble2.Command{
 	Name:    "acoustics",
 	Args:    "<level.scene.yaml|model.glb>",
-	Summary: "Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal",
+	Summary: "Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal, and NSGo Game sound zones in the level scene",
 	Define:  defineAcoustics,
 }
 
+// acousticsResult is the report of kiln acoustics. Scene is the scene -engine nsgo added the sound zones to, and SoundZones the zones.
 type acousticsResult struct {
 	clicore.JSONResult
 	*acoustics.Level
@@ -39,7 +43,9 @@ type acousticsResult struct {
 	OutDir string   `json:"outDir"`
 	Files  []string `json:"files"`
 	// UnityPackage is the .unitypackage -unitypackage wrote.
-	UnityPackage string `json:"unityPackage,omitempty"`
+	UnityPackage string                `json:"unityPackage,omitempty"`
+	Scene        string                `json:"scene,omitempty"`
+	SoundZones   *acoustics.SoundZones `json:"soundZones,omitempty"`
 }
 
 func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -53,8 +59,10 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		unity     clikit.UnityPackage
 		irDir     string
 		irOpts    = acoustics.DefaultIROptions()
+		zoneOpts  = acoustics.DefaultZoneOptions()
+		busesPath string
 	)
-	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them) or unreal (ReverbEffect and AudioVolume settings and a script placing them)")
+	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them), unreal (ReverbEffect and AudioVolume settings and a script placing them) or nsgo (an NSGo Game soundZone per room added to the scene, sending to the reverb buses of kiln audiopack -buses -acoustics, and a top-down picture of them)")
 	fs.StringVar(&outDir, "out-dir", "out", "output `directory` for <level>.acoustics.json, the acoustic mesh <level>.acoustics.glb, the debug model <level>.acoustics-debug.glb and the engine files")
 	fs.StringVar(&mapStr, "material-map", "", "`glob=preset` pairs separated by commas, such as 'Wall*=plaster,Rug*=carpet', that give the materials whose names match an acoustic preset ("+strings.Join(acoustics.PresetNames(), ", ")+"), ahead of their surface type")
 	fs.Float64Var(&opts.Mesh.MaxError, "max-error", opts.Mesh.MaxError, "how far in `metres` simplifying the acoustic mesh may move a surface")
@@ -71,6 +79,9 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.IntVar(&irOpts.Bits, "ir-bits", irOpts.Bits, "-ir WAV `bits` per sample, 16 or 24")
 	fs.Float64Var(&irOpts.Seconds, "ir-seconds", 0, fmt.Sprintf("-ir length in `seconds`, up to %d (default 1.5 times the room's longest band RT60, %g to %d s)", acoustics.MaxIRSeconds, acoustics.MinIRSeconds, acoustics.AutoIRSecondsCap))
 	fs.Uint64Var(&irOpts.Seed, "seed", irOpts.Seed, "-ir noise `seed`; the same seed writes the same bytes")
+	fs.Float64Var(&zoneOpts.ListenerSpeed, "listener-speed", zoneOpts.ListenerSpeed, "-engine nsgo: the walking speed in `m/s` a zone's fade is the time to cross its doorway at")
+	fs.Float64Var(&zoneOpts.SendDistance, "send-distance", 0, "-engine nsgo: the source distance in `metres` whose diffuse to direct energy ratio each zone's reverbSend reproduces (default the distance at which the most reverberant room's send reaches 1)")
+	fs.StringVar(&busesPath, "buses", "", "-engine nsgo: check the zones' send buses against this kiln audiopack -buses `file` and level the sends against its reverbs")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -83,8 +94,8 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			if e == "" || slices.Contains(engines, e) {
 				continue
 			}
-			if !slices.Contains(acoustics.Engines, e) {
-				return clicore.Usagef("-engine %q: want %s", e, strings.Join(acoustics.Engines, ", "))
+			if !slices.Contains(acoustics.Engines, e) && e != acoustics.EngineNSGo {
+				return clicore.Usagef("-engine %q: want %s or %s", e, strings.Join(acoustics.Engines, ", "), acoustics.EngineNSGo)
 			}
 			engines = append(engines, e)
 		}
@@ -120,10 +131,55 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		} else if err := irOpts.Validate(); err != nil {
 			return clicore.Usagef("-ir: %v", err)
 		}
+		nsgo := slices.Contains(engines, acoustics.EngineNSGo)
+		if !nsgo {
+			var set []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "listener-speed" || f.Name == "send-distance" || f.Name == "buses" {
+					set = append(set, "-"+f.Name)
+				}
+			})
+			if len(set) > 0 {
+				return clicore.Usagef("%s set without -engine nsgo", strings.Join(set, ", "))
+			}
+		}
+		if !(zoneOpts.ListenerSpeed > 0) || math.IsInf(zoneOpts.ListenerSpeed, 0) {
+			return clicore.Usagef("-listener-speed must be a finite number above 0, got %v", zoneOpts.ListenerSpeed)
+		}
+		if !(zoneOpts.SendDistance >= 0) || math.IsInf(zoneOpts.SendDistance, 0) {
+			return clicore.Usagef("-send-distance must be a finite number of at least 0, got %v", zoneOpts.SendDistance)
+		}
 		inPath := args[0]
 		isModel := clicore.IsMeshModel(inPath)
-		if isModel && assetRoot != "" {
+		switch {
+		case isModel && assetRoot != "":
 			return clicore.Usagef("-asset-root needs a scene")
+		case isModel && nsgo:
+			return clicore.Usagef("-engine nsgo needs a scene, which it adds the sound zones to")
+		}
+		if busesPath != "" {
+			data, err := os.ReadFile(busesPath)
+			if err != nil {
+				return err
+			}
+			f, err := mediabuses.Check(data)
+			if err != nil {
+				return clicore.Usagef("-buses %s: %v", busesPath, err)
+			}
+			zoneOpts.Layout, zoneOpts.LayoutFile = f.Audio, busesPath
+		}
+		var (
+			raw []byte
+			doc *sceneformat.SceneDoc
+		)
+		if nsgo {
+			var err error
+			if raw, err = os.ReadFile(inPath); err != nil {
+				return err
+			}
+			if doc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: inPath}); err != nil {
+				return fmt.Errorf("parse scene %s: %w", inPath, err)
+			}
 		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		stem = strings.TrimSuffix(stem, ".scene")
@@ -191,8 +247,32 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if err := write(acoustics.DebugFile(stem), debug); err != nil {
 			return err
 		}
+		if nsgo {
+			zs, err := acoustics.PlanZones(lv, zoneOpts)
+			if err != nil {
+				return err
+			}
+			if err := writeSoundZones(doc, raw, zs, inPath, assetRoot); err != nil {
+				return err
+			}
+			rep.Scene, rep.SoundZones = inPath, zs
+			for _, d := range zs.Diagnostics {
+				d.File = inPath
+				rep.Diagnostics = append(rep.Diagnostics, d)
+			}
+			img, err := acoustics.ZonesPNG(lv, zs, 768)
+			if err != nil {
+				return err
+			}
+			if err := write(acoustics.ZonesPreviewFile(stem), img); err != nil {
+				return err
+			}
+		}
 		var unityFiles []string
 		for _, e := range engines {
+			if e == acoustics.EngineNSGo {
+				continue
+			}
 			files, err := acoustics.EngineFiles(lv, stem, e)
 			if err != nil {
 				return err
@@ -224,8 +304,21 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 					fmt.Fprintf(w, "    impulse response %s: RT60 %.2f / %.2f / %.2f s measured, %d reflection(s) to %.0f ms\n", r.IR.File, r.IR.RT60[0], r.IR.RT60[1], r.IR.RT60[2], r.IR.Reflections, r.IR.MixingTime*1000)
 				}
 			}
+			if zs := rep.SoundZones; zs != nil {
+				fmt.Fprintf(w, "sound zones on bus %s, sends levelled at %.2f m:\n", zs.Bus, zs.SendDistance)
+				for _, z := range zs.Zones {
+					send := "no send"
+					if z.SendBus != "" {
+						send = fmt.Sprintf("send %g to %s", z.ReverbSend, z.SendBus)
+					}
+					fmt.Fprintf(w, "  %s: %s, fade %g s, priority %d\n", z.ID, send, z.Fade, z.Priority)
+				}
+			}
 			for _, f := range rep.Files {
 				fmt.Fprintf(w, "wrote %s\n", f)
+			}
+			if rep.Scene != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.Scene)
 			}
 			if rep.UnityPackage != "" {
 				fmt.Fprintf(w, "wrote %s\n", rep.UnityPackage)
@@ -266,6 +359,42 @@ func writeRoomIRs(lv *acoustics.Level, stem, outDir, irDir string, o acoustics.I
 		}
 		ir.Info.File = filepath.ToSlash(ref)
 		r.IR = &ir.Info
+	}
+	return nil
+}
+
+// writeSoundZones adds zs to doc, the scene at path whose bytes are raw, and rewrites it; if the rewritten scene does not load, the original comes back.
+func writeSoundZones(doc *sceneformat.SceneDoc, raw []byte, zs *acoustics.SoundZones, path, assetRoot string) error {
+	if _, err := acoustics.ApplyZones(doc, zs); err != nil {
+		return clicore.Usagef("%v", err)
+	}
+	encoded, err := sceneformat.Encode(doc)
+	if err != nil {
+		return fmt.Errorf("encode scene: %w", err)
+	}
+	if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: path}); err != nil {
+		return fmt.Errorf("acoustics: the scene with its sound zones does not validate: %w", err)
+	}
+	if err := mediaexr.WriteFile(path, encoded); err != nil {
+		return err
+	}
+	sc, ds, err := climesh.LoadProjectScene(path, "", assetRoot)
+	if err == nil && diag.HasErrors(ds) {
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				err = errors.New(d.Message)
+				break
+			}
+		}
+	}
+	if err == nil && (sc == nil || sc.Built == nil) {
+		err = errors.New("nothing was built")
+	}
+	if err != nil {
+		if rerr := mediaexr.WriteFile(path, raw); rerr != nil {
+			return fmt.Errorf("acoustics: the scene with its sound zones does not load: %w; restoring the scene failed: %v", err, rerr)
+		}
+		return fmt.Errorf("acoustics: the scene with its sound zones does not load: %w", err)
 	}
 	return nil
 }

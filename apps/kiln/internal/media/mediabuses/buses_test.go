@@ -80,6 +80,9 @@ func TestBuildLevels(t *testing.T) {
 	want := map[string]float32{Music: 0.407, Effects: 0.708, Voice: 1, Ambience: 0.251, UI: 0.501}
 	var names []string
 	for _, b := range l.Audio.Buses {
+		if strings.HasPrefix(b.Name, SendBus) {
+			continue
+		}
 		names = append(names, b.Name)
 		if b.Volume == nil || *b.Volume != want[b.Name] {
 			t.Errorf("bus %s volume %v, want %v", b.Name, b.Volume, want[b.Name])
@@ -98,15 +101,19 @@ func TestBuildLevels(t *testing.T) {
 	if l.Assign["whoosh"] != "" || l.Assign["door"] != Effects || l.Rules["door"] != "folder sfx" {
 		t.Errorf("assign %v rules %v", l.Assign, l.Rules)
 	}
-	if r := l.Reverb; r == nil || r.Room != "hall" || len(r.Clamped) != 0 {
-		t.Fatalf("reverb %+v, want the hall unclamped", r)
+	// The closet and the hall are a small and a large room, so each class gets a reverb bus after the groups', fitted to its room; the closet decays faster than the reverb can.
+	if len(l.Reverbs) != 2 || l.Reverbs[0].Name != "reverb_small" || l.Reverbs[1].Name != "reverb_large" {
+		t.Fatalf("reverbs %+v, want reverb_small and reverb_large", l.Reverbs)
 	}
-	if got := codes(l.Diagnostics); !slices.Equal(got, []string{"audio-bus-unassigned:whoosh"}) {
+	if r := l.Reverbs[1]; r.Fit.Room != "hall" || len(r.Fit.Clamped) != 0 || r.Fit.Wet != 1 || !slices.Equal(r.Rooms, []string{"hall"}) {
+		t.Errorf("large reverb %+v, want the hall unclamped and fully wet", r)
+	}
+	if got := codes(l.Diagnostics); !slices.Equal(got, []string{"audio-bus-effect-range:reverb_small", "audio-bus-unassigned:whoosh"}) {
 		t.Errorf("diagnostics %q", got)
 	}
 }
 
-// TestBusesRoundTrip loads the written section with NSGo Game's game.yaml parser and validator and applies it to a headless sound.Mixer with File.ConfigureMixer, as a game does: each bus's volume, the ducking rules and the reverb land as written.
+// TestBusesRoundTrip loads the written section with NSGo Game's game.yaml parser and validator (project.Parse) and applies it to a headless sound.Mixer with File.ConfigureMixer and to a SoftwareMixer with File.ConfigureSoftwareMixer, as a game does: each bus's volume, the ducking rules and the fitted reverbs land as written, the reverbs only on their send buses.
 func TestBusesRoundTrip(t *testing.T) {
 	l, err := Build(mix(), Options{Acoustics: hall()})
 	if err != nil {
@@ -138,6 +145,9 @@ func TestBusesRoundTrip(t *testing.T) {
 		return core.View{}
 	})
 	for _, b := range l.Audio.Buses {
+		if b.Volume == nil {
+			continue
+		}
 		if got := m.Volume(b.Name); got != *b.Volume {
 			t.Errorf("mixer volume of %s = %v, want %v", b.Name, got, *b.Volume)
 		}
@@ -152,11 +162,32 @@ func TestBusesRoundTrip(t *testing.T) {
 	if got := m.BusDucking(); !reflect.DeepEqual(got, rules) || len(got) != 2 {
 		t.Errorf("mixer ducking %+v, want %+v", got, rules)
 	}
-	chain := m.GroupEffects(Effects)
-	if len(chain) != 1 || chain[0] != sound.Reverb(l.Reverb.RoomSize, l.Reverb.Damping, l.Reverb.Wet) {
-		t.Errorf("effects chain %#v, want the fitted reverb %+v", chain, l.Reverb)
+	for _, r := range l.Reverbs {
+		chain := m.GroupEffects(r.Name)
+		if len(chain) != 1 || chain[0] != sound.Reverb(r.Fit.RoomSize, r.Fit.Damping, 1) {
+			t.Errorf("%s chain %#v, want the fitted reverb %+v", r.Name, chain, r.Fit)
+		}
 	}
-	for _, g := range []string{Music, Voice, Ambience, UI} {
+	// A unit impulse sent from the effects bus comes back as the large bus's reverb alone, with the energy ReverbEnergy gives it.
+	sw := sound.NewSoftwareMixer(sound.SoftwareOptions{SampleRate: MixRate, Channels: 1})
+	f.ConfigureSoftwareMixer(sw)
+	sw.SetBusSend(Effects, "reverb_large", 0.5)
+	fit := l.Reverbs[1].Fit
+	in := make([]float32, MixRate*6)
+	in[0] = 1
+	out := make([]float32, len(in))
+	sw.Mix(out, in, Effects)
+	var e float64
+	for _, v := range out[1:] {
+		e += float64(v) * float64(v)
+	}
+	if out[0] != 1 {
+		t.Errorf("the dry impulse comes back at %v, want 1: the reverb bus passes dry sound", out[0])
+	}
+	if want := 0.25 * ReverbEnergy(fit.RoomSize, fit.Damping, 1, MixRate); math.Abs(e-want) > 1e-3*want {
+		t.Errorf("the send returns energy %v, want %v", e, want)
+	}
+	for _, g := range []string{Effects, Music, Voice, Ambience, UI} {
 		if n := len(m.GroupEffects(g)); n != 0 {
 			t.Errorf("bus %s has %d effects", g, n)
 		}
@@ -207,7 +238,7 @@ func TestBusesDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"audio-bus-effect-range:effects", "audio-bus-no-duck:voice", "audio-bus-spread:effects", "audio-bus-unassigned:noise"}
+	want := []string{"audio-bus-effect-range:reverb", "audio-bus-no-duck:voice", "audio-bus-spread:effects", "audio-bus-unassigned:noise"}
 	if got := codes(l.Diagnostics); !slices.Equal(got, want) {
 		t.Fatalf("diagnostics %q, want %q", got, want)
 	}
@@ -218,7 +249,7 @@ func TestBusesDiagnostics(t *testing.T) {
 				t.Errorf("spread %+v", d)
 			}
 		case diag.CodeAudioBusEffectRange:
-			if d.File != "" || d.Field != "audio.buses[0].effects[0].reverb.roomSize" {
+			if d.File != "" || d.Field != "audio.buses[2].effects[0].reverb.roomSize" {
 				t.Errorf("effect range %+v", d)
 			}
 		}
@@ -230,8 +261,9 @@ func TestBusesDiagnostics(t *testing.T) {
 	if b := l.Buses[0]; b.Name != Effects || b.Clips != 3 || b.LUFS == nil || *b.LUFS != -17 || b.SpreadLU != 14 {
 		t.Errorf("effects report %+v", b)
 	}
-	if r := l.Reverb; r.RoomSize != 0 || len(r.Clamped) != 1 {
-		t.Errorf("closet reverb %+v", r)
+	// -acoustics-room fits one reverb bus for every room to the closet.
+	if len(l.Reverbs) != 1 || l.Reverbs[0].Name != SendBus || l.Reverbs[0].Fit.RoomSize != 0 || len(l.Reverbs[0].Fit.Clamped) != 1 || !slices.Equal(l.Reverbs[0].Rooms, []string{"closet", "hall"}) {
+		t.Errorf("closet reverb %+v", l.Reverbs)
 	}
 	// The clamped layout still loads.
 	data, err := Encode(&l.Audio)
@@ -246,7 +278,7 @@ func TestBusesDiagnostics(t *testing.T) {
 		t.Errorf("unknown room: %v", err)
 	}
 	outdoors := &Acoustics{File: "field.acoustics.json"}
-	if l, err := Build(clips, Options{Acoustics: outdoors}); err != nil || l.Reverb != nil || len(l.Notes) != 1 {
+	if l, err := Build(clips, Options{Acoustics: outdoors}); err != nil || l.Reverbs != nil || len(l.Notes) != 1 {
 		t.Errorf("outdoors: %v, %+v", err, l)
 	}
 }
@@ -330,5 +362,62 @@ func TestReadAcoustics(t *testing.T) {
 	}
 	if _, err := ReadAcoustics("x.json", []byte(`{"rooms": []}`)); err == nil {
 		t.Error("a file with no enclosed field read as a report")
+	}
+}
+
+func TestPlanReverbs(t *testing.T) {
+	rooms := []Room{
+		{Name: "booth", Volume: 9, RT60: [3]float64{0.4, 0.35, 0.3}},
+		{Name: "office", Volume: 60, RT60: [3]float64{0.9, 0.8, 0.6}},
+		{Name: "closet", Volume: 5, RT60: [3]float64{0.3, 0.3, 0.25}},
+		{Name: "nave", Volume: 4000, RT60: [3]float64{3.5, 3, 2}},
+		{Name: "void", Volume: 10},
+	}
+	buses, err := PlanReverbs(rooms, MixRate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type got struct{ name, class, fitted string }
+	var names []got
+	for _, b := range buses {
+		names = append(names, got{b.Name, b.Class, b.Fit.Room})
+	}
+	want := []got{{"reverb_small", "small", "booth"}, {"reverb_medium", "medium", "office"}, {"reverb_large", "large", "nave"}}
+	if !slices.Equal(names, want) {
+		t.Fatalf("buses %+v, want %+v", names, want)
+	}
+	if !slices.Equal(buses[0].Rooms, []string{"booth", "closet"}) || ReverbBusOf(buses, "closet") != "reverb_small" || ReverbBusOf(buses, "void") != "" {
+		t.Errorf("small rooms %v", buses[0].Rooms)
+	}
+	// Rooms of one class share the runtime's default send bus.
+	one, err := PlanReverbs(rooms[:1], MixRate)
+	if err != nil || len(one) != 1 || one[0].Name != sound.DefaultReverbSendBus || one[0].Class != "small" {
+		t.Errorf("one class: %+v, %v", one, err)
+	}
+	if none, err := PlanReverbs(rooms[4:], MixRate); err != nil || len(none) != 0 {
+		t.Errorf("no reverberant room: %+v, %v", none, err)
+	}
+}
+
+// TestReverbEnergy holds ReverbEnergy to the reverb NSGo Game's offline effect renders: a longer room returns more energy, and wet scales it as its square.
+func TestReverbEnergy(t *testing.T) {
+	for _, tc := range []struct{ size, damping float64 }{{0, 0.5}, {0.5, 0.2}, {0.9, 0}} {
+		samples := make([]float64, MixRate*8)
+		samples[0] = 1
+		sound.Reverb(tc.size, tc.damping, 1).ProcessSamples(samples, MixRate, 1)
+		var want float64
+		for _, v := range samples[1:] {
+			want += v * v
+		}
+		got := ReverbEnergy(tc.size, tc.damping, 1, MixRate)
+		if math.Abs(got-want) > 1e-4*want {
+			t.Errorf("roomSize %g damping %g: energy %v, want %v", tc.size, tc.damping, got, want)
+		}
+		if half := ReverbEnergy(tc.size, tc.damping, 0.5, MixRate); math.Abs(half-got/4) > 1e-4*got {
+			t.Errorf("roomSize %g: wet 0.5 returns %v, want a quarter of %v", tc.size, half, got)
+		}
+	}
+	if a, b := ReverbEnergy(0.2, 0.5, 1, MixRate), ReverbEnergy(0.8, 0.5, 1, MixRate); !(b > a) {
+		t.Errorf("a larger room returns %v, not more than %v", b, a)
 	}
 }
