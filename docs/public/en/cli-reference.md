@@ -2133,6 +2133,8 @@ kiln terrain [flags]
 | `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-flatten x,z,radius[,height]` |  | level gameplay pads x,z,radius\[,height\] in metres, separated by ';' (no height = mean elevation inside the pad) |
 | `-flatten-blend metres` | `4` | smoothstep blend ring width in metres (>= 0) around each -flatten pad |
+| `-foliage preset` |  | with -export nsgo, add NSGo Game foliage layers to the terrain file, each with a density map from its splat layers and erosion maps: a preset (temperate, desert, alpine) or a rules file (see kiln spec foliagerules); also writes a scene placing the terrain |
+| `-foliage-budget N` | `100000` | warn when -foliage places more than N instances at full density, counted with NSGo Game's own scatter |
 | `-height metres` | `16` | maximum terrain elevation in metres (> 0) |
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
 | `-heightmap file` |  | external heightmap file: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr (overrides -preset) |
@@ -3767,7 +3769,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|foliagerules|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3777,7 +3779,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|foliagerules|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.

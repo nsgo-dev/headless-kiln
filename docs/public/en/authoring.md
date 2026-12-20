@@ -890,6 +890,23 @@ kiln splat -heightmap out/valley.height.png -maps flow=out/valley.flow.png,depos
 - A splat rule may end in conditions on these maps, `map>t` or `map<t` with 0 < t < 1, softened by the rule's falloff like its altitude and slope bands. `-layer-rules` tests the terrain's own maps without writing them; `kiln splat` reads them back with `-maps`, and the same maps give the same splatmap.
 - `kiln terraintile` does not erode, so it has no erosion maps.
 
+### Terrain foliage
+
+`kiln terrain -export nsgo -foliage` scatters vegetation and rocks over the exported terrain, as Unity Terrain's trees and details and Unreal's Procedural Foliage Spawner do. It writes them as NSGo Game foliage layers in the terrain file, which NSGo Game scatters and draws with the terrain wherever a scene places it.
+
+```sh
+kiln terrain -preset mountains -erode 60000 -export nsgo -out-dir out/valley -foliage alpine -json
+kiln terrain -erode 60000 -export nsgo -out-dir out/valley -foliage valley.foliagerules.yaml -foliage-budget 50000
+kiln render out/valley/terrain.scene.yaml -cam-pos 60,40,60 -o out/valley.png
+```
+
+- `-foliage` takes a preset (`temperate`, `desert` or `alpine`, five layers each) or a rules file whose keys `kiln spec foliagerules` lists. Each layer names its mesh, its density in instances per m² or its spacing, its slope and altitude limits, its scale range and its draw distance.
+- A mesh `tree:<preset>`, `grass:<preset>` or `rock:<preset>` is built with `kiln tree`, `kiln grass` or `kiln rock` and written beside the terrain once, however many layers use it. Any other mesh is a model path from `-out-dir`, the project root that the terrain file's paths are relative to, or an NSGo Game primitive.
+- A layer's density map, `<name>.<layer>.density.png` on the heightmap's grid, is the summed weight of the export layers its `splat` names, times its `maps` conditions on the erosion maps (`flow<0.4`, softened like a `-layer-rules` condition). NSGo Game keeps a candidate where a uniform draw falls below the map, then drops it outside the layer's slope and height limits. Altitude is the fraction of `-height`, which the terrain file holds in metres. Presets name the splat layers of both the terrain's own splatmap and the `-layer-biome` of the same climate.
+- `instances` lists hand-placed landmarks at world X and Z, which stand on the terrain whatever the seed. A layer without `seed` takes one from `-seed` and its name.
+- The export also writes `<name>.scene.yaml`, which places the terrain. With `-json`, `foliage` reports each layer's mesh, density map, mean density and the instances NSGo Game's own scatter places at full density.
+- It warns `foliage-density-empty` for a layer whose density map is 0 everywhere, and `foliage-over-budget` when a layer passes its own `budget` or all of them pass `-foliage-budget` (100000). It fails with `foliage-mesh-unresolved` for a mesh NSGo Game cannot load from `-out-dir`.
+
 ### Planets
 
 `kiln planet` builds a whole planet as Blender's planet add-ons, Houdini's planet HDAs and Unity's or Godot's planetary terrain plugins do: a cube whose six faces are split into quadtree tiles and bent onto a sphere, each tile a chain of LOD meshes, with an ocean shell, biome splatmaps and a scene that places it all.
