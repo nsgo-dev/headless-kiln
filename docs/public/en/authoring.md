@@ -4144,6 +4144,21 @@ kiln uikit -style scifi -palette ff8a00,14161c -widgets button,panel,progress -s
 - Godot gets a Theme (`.theme.tres`) whose expand margins keep the control's rectangle on the widget's body; Unity a sprite `.meta` per atlas for Image type Sliced, keeping the guid of an earlier one; Unreal one PNG per sprite with Slate brush margins and a script that creates SlateBrushAssets; NSGo Game one PNG per sprite with nine-slice import sidecars and a theme naming them from the project root (the directory with `game.yaml`). Godot has no hover pictures for check boxes, slider grabbers or line edits, and NSGo Game themes cannot picture slider, toggle, checkbox or scrollbar parts, which take the palette's colours there.
 - There is no Lottie export: the states are separate sprites with no transitions between them, and their shading (gloss, soft shadows, bevels lit along the outline, inner glow) is drawn from distance fields that Lottie's fills cannot reproduce.
 
+`kiln uiscreens` writes starter NSGo Game screens (`*.screen.yaml`) that draw with a kiln uikit theme: a title menu with a logo slot, a pause menu, a settings menu and a HUD.
+
+```sh
+kiln uiscreens -out-dir assets/ui
+kiln uiscreens -theme assets/ui/scifi.theme.yaml -orientation portrait -screens title,hud -out-dir assets/ui/portrait
+```
+
+- `-theme` names a theme `kiln uikit -engine nsgo` wrote; without it the flat kit's theme and images are written into `-out-dir`. Every screen names the theme by its path from the project root (the directory with `game.yaml`), and BuildScreen loads it through `ScreenBuildOptions.Themes`.
+- The design canvas is 640x360 for `-orientation landscape` and 360x640 for `portrait`; `-design-width` scales it, the height staying 16:9 or 9:16. Controls are anchored to the screen's edges or centre inside the safe area, so a notched phone moves them clear of its notch and home indicator, and every button, slider and toggle is at least 44 points tall with a matching `touchHitSize`.
+- Every control has a `focusOrder`, which BuildScreen chains into the gamepad's up and down: the title's Start, Continue, Settings and Quit; the pause menu's Resume, Settings and Quit to Title; and the settings' Back, master, music and effects volume sliders, fullscreen and vsync switches and a language radio group.
+- Text sits on plates, the theme's panel picture as a nine-slice `image` node with a body filled with the picture's middle colour, so `go tool game check` measures its contrast against the colour it is drawn on. The HUD has health and energy bars, a score, a pause button and a `minimap` slot; the title's `logo` slot holds the game's name until a logo is mounted.
+- `uiscreens.en.strings.yaml` holds every text key in English. `uiscreens.json` lists, per screen, each button's action for `ScreenBuildOptions.OnClick` (`open:<screen>`, `back`, or the game's own, such as `start`), each slider's and toggle's setting for `OnChange` and `OnToggle`, the game values nodes `bind` (`player.health`, `save.available`), the slots and the focus order.
+- The command runs NSGo Game's `gamewidget.CheckScreen` on each screen and lists what it finds under `issues`. `<screen>-preview.png` is drawn by NSGo Game's own widgets and software rasterizer over grey standing in for the game, with the first control focused; its text is a 5x7 bitmap font at every size, so large text sits off centre there but not in the game.
+- NSGo Game themes cannot picture sliders, toggles or checkboxes ([nsgo-game#4105](https://github.com/nsgo-dev/nsgo-game/issues/4105)), so those draw in the theme's colours.
+
 ### Input prompts
 
 `kiln prompts` draws the button prompts a HUD shows, such as "Press [A] to jump", for the keyboard, the mouse and gamepads, all in one style, and packs them into one atlas.
