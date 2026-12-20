@@ -394,6 +394,7 @@ func (s *search) fly(st state, p plan, path [][2]float32) {
 		if p.hold > 0 {
 			p.hold--
 		}
+		// The controller has no drop-through input, so the body is told directly: https://github.com/nsgo-dev/nsgo-game/issues/4149
 		b.OneWayDrop = p.drop > 0
 		if p.drop > 0 {
 			p.drop--
