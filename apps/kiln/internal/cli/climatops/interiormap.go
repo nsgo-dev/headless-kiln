@@ -50,6 +50,7 @@ type InteriormapResult struct {
 	clicore.JSONResult
 	Atlas   *interiormapAtlasDoc  `json:"atlas,omitempty"`
 	Facade  *interiormapFacadeDoc `json:"facade,omitempty"`
+	NSGo    *InteriormapNSGoDoc   `json:"nsgo,omitempty"`
 	Preview string                `json:"preview,omitempty"`
 }
 
@@ -57,6 +58,7 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 	var (
 		atlasOut, variantsRaw, style, device       string
 		facadeIn, out, glassRaw, preview, prevSize string
+		engine                                     string
 		rooms, cell                                int
 		depth, minWindow, litRatio                 float64
 		seed                                       int64
@@ -75,6 +77,7 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 	fs.StringVar(&glassRaw, "glass", interiormap.DefaultGlass, "comma-separated glass material `names` whose outward vertical faces are windows")
 	fs.Float64Var(&minWindow, "min-window", interiormap.DefaultMinWindow, "smallest window width and height in `metres`; smaller glass stays glass")
 	fs.Float64Var(&litRatio, "lit-ratio", interiormap.DefaultLitRatio, "share of windows given a lit variant, `0-1`, for night")
+	fs.StringVar(&engine, "engine", "", "engine `files` to write beside -o, needing -atlas: nsgo (<name>.scene.yaml, an NSGo Game scene of <name>.shell.glb and of <name>.windows.glb drawn through <name>.interior.material.yaml and kiln_interior.wgsl)")
 	fs.StringVar(&preview, "preview", "", "render the tagged facade with its rooms to this `.png` (needs -atlas and -facade)")
 	fs.StringVar(&prevSize, "preview-size", "640x480", "preview `WxH` in pixels")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -97,6 +100,13 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 		}
 		if preview != "" && (atlasOut == "" || facadeIn == "") {
 			return clicore.Usagef("-preview needs both -atlas and -facade")
+		}
+		engine = strings.ToLower(strings.TrimSpace(engine))
+		if engine != "" && engine != "nsgo" {
+			return clicore.Usagef("-engine must be nsgo, got %q", engine)
+		}
+		if engine != "" && (atlasOut == "" || facadeIn == "") {
+			return clicore.Usagef("-engine nsgo needs both -atlas and -facade")
 		}
 		pw, ph, err := parsePreviewSize(prevSize)
 		if err != nil {
@@ -196,6 +206,11 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 				return err
 			}
 			doc.Facade = &interiormapFacadeDoc{Input: facadeIn, File: out, Bytes: len(glb), Seed: seed, LitRatio: litRatio, FacadeReport: fr}
+			if engine == "nsgo" {
+				if doc.NSGo, err = writeInteriormapNSGo(sc.Built, out, atlasOut, atlasRep); err != nil {
+					return err
+				}
+			}
 			if preview != "" {
 				img, err := interiormap.RenderPreview(sc.Built, fr, atlasImg, atlasRep, interiormap.PreviewOptions{W: pw, H: ph, Device: atlasRep.Device})
 				if err != nil {
@@ -216,6 +231,9 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 			}
 			if f := doc.Facade; f != nil {
 				fmt.Fprintf(w, "tagged %d windows (%d lit, rooms %v) -> %s (%d bytes)\n", len(f.Windows), f.Lit, f.RoomUse, f.File, f.Bytes)
+			}
+			if n := doc.NSGo; n != nil {
+				fmt.Fprintf(w, "nsgo -> %s (%s, %s through %s)\n", n.Scene, n.Shell, n.Windows, n.Material)
 			}
 			if doc.Preview != "" {
 				fmt.Fprintf(w, "preview -> %s\n", doc.Preview)

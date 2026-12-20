@@ -2520,6 +2520,7 @@ kiln interiormap [flags]
 | `-cell pixels` | `256` | room image width and height in pixels (16-1024) |
 | `-depth float` | `1` | room depth over its width (0.1-4), which the shader's room depth must match; the back wall fills 1/(1+2\*depth) of a cell |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-engine files` |  | engine files to write beside -o, needing -atlas: nsgo (\<name>.scene.yaml, an NSGo Game scene of \<name>.shell.glb and of \<name>.windows.glb drawn through \<name>.interior.material.yaml and kiln\_interior.wgsl) |
 | `-facade model` |  | building model or scene (such as kiln building output) whose glass faces become interior windows |
 | `-glass names` | `glass,emissive` | comma-separated glass material names whose outward vertical faces are windows |
 | `-json` |  | write one JSON document to stdout, also on failure |
