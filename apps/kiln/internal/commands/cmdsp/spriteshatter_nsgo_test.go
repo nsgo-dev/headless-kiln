@@ -219,7 +219,7 @@ func TestSpriteshatterNSGoLandsOnFloor(t *testing.T) {
 		if float64(rb.Y) <= start[s.Name] {
 			t.Fatalf("%s ends at y %v, not below where it started at %v", s.Name, rb.Y, start[s.Name])
 		}
-		// NSGo Game v0.7.0's continuous collision pins a thin body that lands on a vertex at a few pixels a step: from then on every step's sweep finds it touching the floor and driven into it more than half its thickness, so it puts the body back where the step began (pkg/physics/rigid_ccd.go:454-461) while the impact's impulse (rigid_ccd.go:562) turns its fall into ever faster spin, and its pose never changes again as its velocity grows. Such a shard has landed, hovering at the sweep's target separation, so it is checked for that instead of for rest.
+		// NSGo Game v0.7.0's continuous collision pins a thin body that lands on a vertex at a few pixels a step: from then on every step's sweep finds it touching the floor and driven into it more than half its thickness, so it puts the body back where the step began (pkg/physics/rigid_ccd.go:454-461) while the impact response (resolveImpact) turns its fall into ever faster spin, and its pose never changes again as its velocity grows. Such a shard has landed, hovering at the sweep's target separation, so it is checked for that instead of for rest (https://github.com/nsgo-dev/nsgo-game/issues/4238).
 		if p := held[s.Name]; p == [3]float32{rb.X, rb.Y, rb.Angle} && math.Hypot(float64(rb.VX), float64(rb.VY)) > 2 {
 			ws := rb.WorldShape()
 			low := math.Inf(-1)
