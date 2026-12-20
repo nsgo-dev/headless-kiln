@@ -135,6 +135,7 @@ var (
 	IslandsCommand      = cliassemble2.FromKit(cmdi.IslandsCommand)
 	izakayaCommand      = cliassemble2.FromKit(cmdi.IzakayaCommand)
 	JazzclubCommand     = cliassemble2.FromKit(cmdj.JazzclubCommand)
+	JumpcheckCommand    = cliassemble2.FromKit(cmdj.JumpcheckCommand)
 	jungleCommand       = cliassemble2.FromKit(cmdj.JungleCommand)
 	LabCommand          = cliassemble2.FromKit(cmdl.LabCommand)
 	LaundromatCommand   = cliassemble2.FromKit(cmdl.LaundromatCommand)

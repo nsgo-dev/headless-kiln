@@ -291,6 +291,13 @@ const (
 	CodeWorldDoorBlocked     = "world-door-blocked"
 	CodeWorldKeyUnreachable  = "world-key-unreachable"
 	CodeWorldRoomUnreachable = "world-room-unreachable"
+
+	// platformer reachability, kiln jumpcheck
+	CodeJumpUnreachable  = "jump-unreachable"
+	CodeJumpTrap         = "jump-trap"
+	CodeJumpSoftlock     = "jump-softlock"
+	CodeJumpStartInvalid = "jump-start-invalid"
+	CodeJumpBudget       = "jump-budget-exhausted"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
