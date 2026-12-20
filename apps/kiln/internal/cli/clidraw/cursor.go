@@ -70,7 +70,7 @@ func defineCursor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&scalesStr, "scales", "1,2,3", fmt.Sprintf("comma-separated rising integer `scales`, 1 among them, each at most %d pixels", cursorset.MaxPixels))
 	fs.StringVar(&hotStr, "hotspot", "", "hotspot `x,y` in pixels at 1x (default the shape's point, such as the arrow tip or the crosshair centre, and 0,0 for an image or model); needs a single cursor")
 	fs.StringVar(&name, "name", "", "cursor `name` for an image or model (default the file name)")
-	fs.IntVar(&frames, "frames", cursorset.DefaultFrames, fmt.Sprintf("frames of the animated busy cursor (%d-%d)", cursorset.MinFrames, cursorset.MaxFrames))
+	fs.IntVar(&frames, "frames", cursorset.DefaultFrames, fmt.Sprintf("`frames` of the animated busy cursor (%d-%d)", cursorset.MinFrames, cursorset.MaxFrames))
 	fs.IntVar(&rate, "rate", cursorset.DefaultRate, fmt.Sprintf("time each busy frame shows, in `jiffies` of 1/60 s (1-%d)", cursorset.MaxRate))
 	fs.IntVar(&renderSize, "render-size", 256, "edge in `pixels` of a model's square render, scaled down to every scale (64-1024)")
 	fs.Float64Var(&yaw, "yaw", 35, "model camera azimuth angle in `degrees` around world Y")
@@ -120,7 +120,12 @@ func defineCursor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				opts.Shapes = append(opts.Shapes, s)
 			}
 		}
-		if err := cursorset.Validate(opts); err != nil {
+		// An image or model takes the style and the geometry; its hotspot is checked against its own single cursor below.
+		check := opts
+		if len(args) == 1 {
+			check.Hotspot, check.Shapes = nil, nil
+		}
+		if err := cursorset.Validate(check); err != nil {
 			return clicore.Usagef("%v", err)
 		}
 
