@@ -41,6 +41,7 @@ import (
 )
 
 var (
+	AbilityiconsCommand = cliassemble2.FromKit(cmda.AbilityiconsCommand)
 	airportCommand      = cliassemble2.FromKit(cmda.AirportCommand)
 	alchemistCommand    = cliassemble2.FromKit(cmda.AlchemistCommand)
 	ApiaryCommand       = cliassemble2.FromKit(cmda.ApiaryCommand)

@@ -90,8 +90,11 @@ func (st Style) palette() palette {
 
 // ItemEdge is the side of the square item layer an icon of size with frame holds: the icon's short side, less the room a circle's curve takes.
 func ItemEdge(size Size, frame string) int {
-	if frame == FrameCircle {
+	switch frame {
+	case FrameCircle:
 		return max(1, int(math.Round(float64(size.Edge())*0.82)))
+	case FrameHex:
+		return max(1, int(math.Round(float64(size.Edge())*0.76)))
 	}
 	return size.Edge()
 }
@@ -125,10 +128,28 @@ func (sh shape) sdf(px, py float64) float64 {
 		qx := math.Abs(x) - (sh.w/2 - 0.5 - r)
 		qy := math.Abs(y) - (sh.h/2 - 0.5 - r)
 		return math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - r
+	case FrameHex:
+		// Inigo Quilez's hexagon with its x and y swapped, so a vertex points up; r is the inradius, a side's distance from the centre.
+		r := (edge/2 - 0.5) * math.Sqrt(3) / 2
+		const kx, ky, kz = -0.866025404, 0.5, 0.577350269
+		qx, qy := math.Abs(y), math.Abs(x)
+		d := 2 * math.Min(kx*qx+ky*qy, 0)
+		qx, qy = qx-d*kx, qy-d*ky
+		qx -= math.Max(-kz*r, math.Min(kz*r, qx))
+		qy -= r
+		return math.Copysign(math.Hypot(qx, qy), qy)
 	}
 	// Square and none fill the canvas; the distance to its edge places the square frame's border.
 	return math.Max(math.Abs(x)-sh.w/2, math.Abs(y)-sh.h/2)
 }
+
+// FrameDistance is the signed distance in pixels, negative inside, from the pixel position (px, py) to the outline of an icon of size with frame; square and none are the canvas itself.
+func FrameDistance(size Size, frame string, px, py float64) float64 {
+	return newShape(size, frame).sdf(px, py)
+}
+
+// BorderWidth is the width in pixels of the bevelled border Unlocked draws inside an icon of size with frame, 0 for none.
+func BorderWidth(size Size, frame string) float64 { return newShape(size, frame).border }
 
 // backdrop draws the frame's filled shape in pal: a radial gradient with a soft central glow and a bevelled border.
 func backdrop(size Size, frame string, pal palette) *image.RGBA {
