@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametime"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -177,6 +178,7 @@ func TestDaylightUsageErrors(t *testing.T) {
 		{"daylight", "-scenes-dir", "snaps"},
 		{"daylight", "-scene-in", "in.scene.yaml"},
 		{"daylight", "-o", "-", "-json"},
+		{"daylight", "-format", "unity"},
 		{"daylight", "unexpected-arg"},
 	}
 	for _, args := range cases {
@@ -184,5 +186,64 @@ func TestDaylightUsageErrors(t *testing.T) {
 		if code != clicore.ExitUsage {
 			t.Errorf("kiln %v exited %d, want %d", args, code, clicore.ExitUsage)
 		}
+	}
+}
+
+func TestDaylightFormatNSGoWritesGameGradient(t *testing.T) {
+	dir := t.TempDir()
+	out1 := filepath.Join(dir, "daynight1.yaml")
+	out2 := filepath.Join(dir, "daynight2.yaml")
+
+	code, stdout, stderr := clitest1.RunCapture(t, "daylight", "-format", "nsgo", "-biome", "desert", "-lat", "25", "-o", out1, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("daylight -format nsgo exit %d: %s", code, stderr)
+	}
+	var res clidraw.DaylightResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatalf("unmarshal daylight json: %v\n%s", err, stdout)
+	}
+	if !res.OK || res.Format != "nsgo" || res.Output != out1 || res.Gradient == nil {
+		t.Fatalf("unexpected daylight result: ok=%v format=%q out=%q gradient=%v", res.OK, res.Format, res.Output, res.Gradient)
+	}
+	raw1, err := os.ReadFile(out1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dn, err := gametime.ParseDayNight(raw1)
+	if err != nil {
+		t.Fatalf("NSGo Game refuses the gradient: %v\n%s", err, raw1)
+	}
+	if len(dn.Stops) != res.Gradient.Stops {
+		t.Errorf("gradient has %d stops, report says %d", len(dn.Stops), res.Gradient.Stops)
+	}
+	g := res.Gradient
+	if g.MaxError.SunDirectionDeg > g.Tolerance.SunDirectionDeg || g.MaxError.SunColor > g.Tolerance.SunColor || g.MaxError.Intensity > g.Tolerance.Intensity {
+		t.Errorf("max error %+v over tolerance %+v", g.MaxError, g.Tolerance)
+	}
+	if dn.Sample(0).SunDirection.Y <= 0 || dn.Sample(12).SunDirection.Y >= 0 {
+		t.Errorf("sun rays at midnight %+v and noon %+v, want the sun below the horizon at midnight and above at noon", dn.Sample(0).SunDirection, dn.Sample(12).SunDirection)
+	}
+
+	code, stdout, stderr = clitest1.RunCapture(t, "daylight", "-format", "nsgo", "-biome", "desert", "-lat", "25", "-o", out2)
+	if code != clicore.ExitOK {
+		t.Fatalf("daylight -format nsgo second run exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "stops=") || !strings.Contains(stdout, "max error") {
+		t.Errorf("text output does not report the fit: %q", stdout)
+	}
+	raw2, err := os.ReadFile(out2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw1) != string(raw2) {
+		t.Fatalf("daynight.yaml output is not deterministic")
+	}
+
+	code, stdout, stderr = clitest1.RunCapture(t, "daylight", "-format", "nsgo", "-o", "-")
+	if code != clicore.ExitOK {
+		t.Fatalf("daylight -format nsgo -o - exit %d: %s", code, stderr)
+	}
+	if _, err := gametime.ParseDayNight([]byte(stdout)); err != nil {
+		t.Fatalf("stdout gradient: %v\n%s", err, stdout)
 	}
 }

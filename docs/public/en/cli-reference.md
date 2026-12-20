@@ -5837,11 +5837,12 @@ kiln daylight [flags]
 | --- | --- | --- |
 | `-biome biome` | `temperate` | atmospheric biome: temperate, desert, arctic, tropical, alien |
 | `-day-of-year N` | `172` | ordinal day of the year N (1-365; 172 is summer solstice) |
+| `-format format` | `kiln` | curve file format: kiln (keyframe JSON) or nsgo (NSGo Game daynight.v1 YAML gradient) |
 | `-hour hour` | `12` | single local solar hour (0-24) to evaluate instead of a full cycle |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lat degrees` | `35` | observer latitude in degrees (-90 to 90) |
 | `-list` |  | list available daylight biomes and exit |
-| `-o file` |  | output keyframe curve JSON file (default out/daynight.json when no scene output or -json is set; '-' writes curve JSON to stdout) |
+| `-o file` |  | output curve file (default out/daynight.json, or out/daynight.yaml for -format nsgo, when no scene output or -json is set; '-' writes the curve to stdout) |
 | `-scene-in file` |  | input scene YAML file to stamp with time-of-day sun, moon, sky, fog and exposure |
 | `-scene-out file` |  | output scene YAML file for a single time-of-day snapshot (requires -scene-in) |
 | `-scenes-dir directory` |  | output directory for multi-hour tod\_XXh.scene.yaml snapshots (requires -scene-in) |
