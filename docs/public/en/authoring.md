@@ -3391,6 +3391,34 @@ kiln appicon chest.glb -o assets/icons -bg '#2d6cdf,#163a7a' -outline 10 -shadow
 - The section is printed, or written with `-yaml file` with paths relative to that file's directory, for pasting into `nsgo.yaml`. Every path is a PNG, `.icns` or `.brandassets` folder NSGo reads as it is; Kiln writes no Icon Composer `.icon` or Windows `.ico`, which NSGo builds from the PNGs itself.
 - `-preview` draws a contact sheet: each output, the Android foreground with its viewport and safe circle, and the layers cut by the circle, squircle, rounded square and teardrop masks launchers use.
 
+### Store capsule art
+
+`kiln storeart` renders the marketing images Steam, itch.io and Google Play require from a scene or model and a logo: each asset at its exact size, the subject reframed inside the asset's safe area, the logo where the asset expects it, and `storeart.json` listing every file, its size, the store field it is for, its safe area and where the subject and logo landed.
+
+```sh
+kiln storeart meadow.scene.yaml -target hero -logo logo.png -o store -preview sheet.png
+kiln storeart chest.glb -title "Chest Quest" -bg '#2d6cdf,#163a7a' -stores steam,itch
+```
+
+| Key | Size | Layout and rules |
+| --- | --- | --- |
+| `steam.header_capsule` | 920×430 | Logo left, subject right. No text beyond the game's title. |
+| `steam.small_capsule` | 462×174 | The logo nearly fills it over dimmed art; Steam shows it as small as 120×45. |
+| `steam.main_capsule` | 1232×706 | Logo bottom left, subject right. |
+| `steam.vertical_capsule` | 748×896 | Logo top, subject below. |
+| `steam.page_background` | 1438×810 | Dimmed ambient art, no logo. |
+| `steam.library_capsule` | 600×900 | Subject top, logo bottom; no text but the logo. |
+| `steam.library_hero` | 3840×1240 | No logo and no text at all; the subject stays in Steam's centred 860×380 safe area. |
+| `steam.library_logo` | 1280×720 | The logo alone on transparency, 1280 wide or 720 tall. |
+| `itch.cover` | 630×500 | itch.io's 315:250 cover; subject top, logo bottom. |
+| `play.feature_graphic` | 1024×500 | 24-bit PNG without alpha; logo left, subject right of centre. |
+
+- The sizes and rules come from Steamworks' [store graphical assets](https://partner.steamgames.com/doc/store/assets/standard), [library assets](https://partner.steamgames.com/doc/store/assets/libraryassets) and [graphical asset rules](https://partner.steamgames.com/doc/store/assets/rules), itch.io's [cover image guidance](https://itch.io/docs/creators/getting-started) and Google Play's [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151). Steam names a safe area only for the library hero and Google Play leaves its feature graphic's cutoff zones unmeasured, so elsewhere Kiln keeps content 5% from each edge, and 10% on the feature graphic; the manifest's `safeSource` says whose rule each safe area is.
+- Kiln renders the key art three times, wide, tall and square, each from a camera that frames `-target` (or the whole scene) at `-yaw`, `-pitch` and `-fov`, and cuts every asset from the render of its aspect. `-bg scene` (the default) keeps the scene's environment and lights; a colour, `#top,#bottom` gradient or image puts the subject alone, lit by `-studio-preset`, in front of it. A scene with a ground or sky needs `-target`, since the subject is what each asset fits into its box. `-scale` lowers the render resolution for drafts.
+- `-logo` is a PNG trimmed to its visible pixels; `-title` draws the logo from text with `-font` (Go Bold by default), `-title-color` and `-title-outline`. Logos on art get a soft shadow.
+- Broken store rules are `store-art-rule` warnings, such as a capsule without a logo or a logo image without transparency for the library logo; a logo or subject outside its safe area, or a small capsule logo that does not nearly fill it, is `store-art-safe-area`. Both are in the `-json` diagnostics and the manifest's `warnings`.
+- `-preview` draws every asset on one sheet with its safe area outlined. Output is bit-exact for the same flags with `-device cpu`, the default.
+
 ### 2D skeletal rigs
 
 `kiln rig2d` rigs a 2D character for mesh deformation, as Spine's weighted meshes, Godot's Skeleton2D with Polygon2D, Unity's 2D Animation and NSGo Game's skeletal meshes do: a triangle mesh per part traced from its alpha, a bone hierarchy and per-vertex bone weights, written for each engine on one atlas page.
@@ -3928,3 +3956,5 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `localize-overflow` | build | error or warning | A `kiln localize` box's text does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
 | `localize-missing-string` | build | error | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. |
 | `localize-missing-glyph` | build | error | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. |
+| `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, or alpha on Google Play's feature graphic. The fix is `-logo` or `-title`, or a logo PNG with a transparent background. |
+| `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

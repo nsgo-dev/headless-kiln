@@ -625,6 +625,42 @@ kiln appicon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml |
 | `-yaml file` |  | write the nsgo.yaml icon section to file, with paths relative to its directory, instead of printing it |
 | `-yaw degrees` | `35` | camera azimuth angle in degrees around world Y |
 
+## kiln storeart
+
+Render store capsule art: Steam's header, small, main and vertical capsules, page background, library capsule, hero and logo, itch.io's cover and Google Play's feature graphic, at their exact sizes with the logo inside each safe area, a manifest and store rule warnings.
+
+```sh
+kiln storeart [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bg spec` | `scene` | background spec: scene (the scene's own environment, rendered from each framing camera), a #rrggbb colour, #top,#bottom for a vertical gradient, or a PNG or JPEG image cropped to cover, behind the subject lit by -studio-preset |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-font file` |  | TrueType or OpenType file for -title (default Go Bold) |
+| `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-logo string` |  | the game's logo, a PNG with a transparent background (or a JPEG), trimmed to its visible pixels |
+| `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o directory` |  | output directory (default out/\<name>-storeart) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-pitch degrees` | `12` | camera elevation angle in degrees (-89 to 89) |
+| `-preview sheet` |  | also write a PNG sheet of every asset with its safe area outlined |
+| `-scale fraction` | `1` | key art render resolution as a fraction (0.05-1) of what the largest asset needs; outputs keep their exact sizes |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-stores stores` | `steam,itch,play` | comma-separated stores to render: steam, itch and play |
+| `-studio-preset preset` |  | studio lighting preset (product, 3-point, rembrandt, rim, outdoor, dramatic or flat); default product with a colour or image -bg, and the scene's own lights with -bg scene |
+| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
+| `-target id` |  | object id (and descendants) to frame as the subject instead of the whole scene; a scene with a ground or sky needs it |
+| `-title text` |  | draw the logo from this text when there is no -logo |
+| `-title-color #rrggbb` | `#ffffff` | hex #rrggbb fill of the -title letters |
+| `-title-outline #rrggbb` | `#14181f` | hex #rrggbb edge around the -title letters |
+| `-yaw degrees` | `30` | camera azimuth angle in degrees around world Y |
+
 ## kiln sky
 
 Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png).
