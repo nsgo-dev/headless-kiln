@@ -115,6 +115,7 @@ var (
 	FenceCommand        = cliassemble2.FromKit(cmdf.FenceCommand)
 	firestationCommand  = cliassemble2.FromKit(cmdf.FirestationCommand)
 	FloristryCommand    = cliassemble2.FromKit(cmdf.FloristryCommand)
+	FootprintCommand    = cliassemble2.FromKit(cmdf.FootprintCommand)
 	forgeCommand        = cliassemble2.FromKit(cmdf.ForgeCommand)
 	FortressCommand     = cliassemble2.FromKit(cmdf.FortressCommand)
 	FoundryCommand      = cliassemble2.FromKit(cmdf.FoundryCommand)

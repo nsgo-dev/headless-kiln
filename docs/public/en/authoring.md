@@ -416,6 +416,26 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - Regions connect through `kiln navlink`'s jumps, drops, vaults and climbs, and through the drops and climbs the probes find. A region the player reaches from `-start`, or from the largest region, but cannot return from is `stuck` and warned about; one never reached is `unreachable`.
 - `-write-scene` adds the boxes as one invisible object with a static `body3d` and a `collider3d` of box `shapes`, tagged `kiln-playbounds` and replaced on a rerun. `-glb` copies the level with each box as a `-boxcolonly` collision-only node.
 
+### Grid placement footprints
+
+`kiln footprint` computes the footprints NSGo Game's `pkg/placement` places buildings, props and sprites with, as a city-builder's asset editor or a farm game's grid placement does: the cells each covers, its pivot, the rotations its shape needs and the tags its cells and neighbours must have.
+
+```sh
+kiln footprint barn.glb farmhouse.glb -o footprints.yaml -forbids water -preview footprints.png
+kiln footprint tower.glb -lattice hex -hex flat -cell 2 -height-min 0.5 -rotations all -o hex.yaml
+kiln footprint -sprite -sprite-cell 16 -sprite-base 32 sprites/well.png sprites/shed.png -o farm.yaml -requires soil
+```
+
+- A model or scene is seen from above with X as placement's column (q on the hex lattice) and Z as its row (r), as `gridmapterrain` lays cells, `-cell` apart. A cell is covered when the silhouette covers at least `-coverage` (0.5) of its area. Faces seen edge-on cover nothing but close outlines, and `-fill-holes` (on) covers the inside of walls that stand on no floor. `-height-min` counts only what lies within that height of the model's lowest point, so a roof overhang or a balcony covers no cell.
+- Square cells centre on the model's origin, where placement stands an object, and `-align corner` puts the origin on a corner instead, for a model an even number of cells across. Hex cells are axial, `-hex pointy` (rows along X, a tilemap staggered on y) or `flat`.
+- `-pivot origin` (the default) is the cell under the model's origin; `center` and `bottom-center` (of the front row, largest Z) take a covered cell. A pivot on no covered cell widens the mask to hold it, with `footprint-pivot-outside` info. `-json` gives `originOffset`, where the origin lies from the pivot cell's centre.
+- `-rotations auto` keeps a rotation only when its turned shape and door fronts differ, up to a shift, from every earlier one's: a square needs none, a rectangle 0 and 1, an L all four. `all`, `none` or a list such as `0,2` sets them.
+- `-requires`, `-forbids` and `-adjacent` apply to every footprint; `-tags` adds lists per footprint from YAML such as `barn: {forbids: [water]}`.
+- Nodes `-doors` names (by default `door`, `door_*`, `entrance*` and the `socket_door*` and `socket_entrance*` sockets `kiln socket` adds) are doors: `-json` gives the covered cell nearest each and the free cell next to it nearest the door moved a quarter cell along its +Z, relative to the pivot, and `-door-tag` (`road`) joins `adjacent`. Placement's `adjacent` only asks that some cell around the footprint has the tag, so a game that wants the road at the door checks `front` itself.
+- `-sprite` reads PNGs, where a pixel at least half opaque counts, with cells `-sprite-cell` pixels across from the left edge and rows ending at the bottom; `-sprite-base` counts only the bottom rows of pixels, the base of a side or three-quarter view sprite. Its origin is the bottom centre.
+- `-o` merges into the document already there, keeping other footprints and replacing those of the same names, sorted by name and validated by placement; without `-o` the document is printed. A run with an error writes none. Errors are `footprint-empty` and `footprint-too-large` (over placement's 64 cells across), and a door with no free cell next to it warns `footprint-door-enclosed`.
+- `-preview` draws each footprint's cells in green over the silhouette, overhangs left out by `-height-min` faint, each door's cell outlined and the cell in front filled in orange, and the pivot as a magenta dot.
+
 ### Playtest heatmaps
 
 `kiln heatmap level.glb -events playtest.csv -type death,idle -radius 1.5 -paths -summary out/heat.json -o out/heat.png` draws where players died, idled or picked things up over the level's `kiln minimap`, as Unity Analytics and GameAnalytics heatmaps do. NSGo Game records no gameplay positions yet, so the game writes the log itself ([nsgo-game#4140](https://github.com/nsgo-dev/nsgo-game/issues/4140)).
@@ -4444,5 +4464,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `spriteframes-anchor-drift` | inspect | warning | `kiln spriteframes`: the subject's centre of mass still wanders more than a tenth of the cell's width after `-anchor`, or its bounding box moves that far with `-anchor none`, so it jitters in place. |
 | `palette-confusable` | inspect | error | Two colours of a `kiln palettecheck` distinct set are closer in CIEDE2000 than its minimum under the visions the message names. The fix is the colour it suggests, which `-fix` writes, or a shape or pattern that tells them apart as well. |
 | `palette-low-contrast` | inspect | error | A `kiln palettecheck` contrast pair's WCAG ratio is below its target under the visions the message names. The fix is the foreground it suggests, which `-fix` writes, or another background. |
+| `footprint-empty` | inspect | error | `kiln footprint`: no cell is covered by `-coverage` or more of its area, as for a model with no triangles, one thinner than a cell, or one `-height-min` cuts away. The fix is a smaller `-coverage` or `-cell`, or a larger `-height-min`. |
+| `footprint-too-large` | inspect | error | `kiln footprint`: the mask would be more than 64 cells across, placement's `MaxMaskSize`. The fix is a larger `-cell`, splitting the model, or checking its scale. |
+| `footprint-pivot-outside` | inspect | info | `kiln footprint`: the pivot cell is not covered, so the mask was widened to hold it, as when the model's origin lies off its base. The fix is moving the origin onto the base, or `-pivot center` or `bottom-center`. |
+| `footprint-door-enclosed` | inspect | warning | `kiln footprint`: a door's cell has covered cells on every side, so no cell lies in front of it. The fix is moving the door node to the building's outer wall. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

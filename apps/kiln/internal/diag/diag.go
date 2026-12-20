@@ -339,6 +339,12 @@ const (
 	// gameplay colour sets, kiln palettecheck
 	CodePaletteConfusable  = "palette-confusable"
 	CodePaletteLowContrast = "palette-low-contrast"
+
+	// grid placement footprints, kiln footprint
+	CodeFootprintEmpty        = "footprint-empty"
+	CodeFootprintTooLarge     = "footprint-too-large"
+	CodeFootprintPivotOutside = "footprint-pivot-outside"
+	CodeFootprintDoorEnclosed = "footprint-door-enclosed"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
