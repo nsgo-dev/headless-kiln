@@ -9576,7 +9576,7 @@ kiln soundbake [flags] <input.glb>
 
 ## kiln audiobake
 
-Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them onto node channels, morph weights or emissive strength, with optional beat times as JSON, for speakers, music-reactive props and pulsing VFX.
+Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them onto node channels, morph weights or emissive strength, for speakers, music-reactive props and pulsing VFX; or export the beat times, a rhythm-game tempo map (NSGo Game beat map or osu! timing points), note markers and a click track.
 
 ```sh
 kiln audiobake [flags] [input.glb]
@@ -9585,22 +9585,31 @@ kiln audiobake [flags] [input.glb]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-attack seconds` | `0.01` | envelope and band rise time in seconds to 90% of a step |
+| `-beatmap file` |  | write the tempo map to file: an NSGo Game rhythm beat map (YAML) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the \[TimingPoints\] section of an osu! beatmap |
 | `-beats-out file` |  | write the onsets as JSON to file: {bpm, beats: \[{time, frame, strength}\]}; with no input model, only analyse |
+| `-click file` |  | write the track at half level with a metronome click on every beat, higher on downbeats, to file (.wav), to check the grid by ear |
 | `-clip clip` | `audio` | animation clip to key, rewritten in place when the model has it (keeping its other node channels), else appended |
+| `-format format` | `beatmap` | format of -beatmap: beatmap (NSGo Game pkg/rhythm) or osu |
 | `-fps rate` | `30` | key rate per second (1-240), also the frame numbers in -beats-out |
 | `-gain factor` | `1` | factor on the signal before it is clamped to 0..1 and mapped onto -min..-max |
 | `-high-hz Hz` | `4000` | Hz where the mid band ends and the high band starts |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-low-hz Hz` | `250` | Hz where the low band ends and the mid band starts |
 | `-max value` | `1` | value written where the signal times -gain reaches 1 |
+| `-max-bpm bpm` | `200` | fastest tempo in bpm the beat grid searches for; narrow the range when a track reads at double or half its tempo |
 | `-min value` |  | value written for silence |
+| `-min-bpm bpm` | `60` | slowest tempo in bpm the beat grid searches for |
 | `-min-gap seconds` | `0.08` | shortest time in seconds between two onsets |
+| `-note-strength fraction` | `0.3` | weakest onset, as a fraction of the strongest, that gets a note |
+| `-notes file` |  | write a note marker on every onset at least -note-strength strong to file as JSON: {offsetMs, quantize, notes: \[{time, beat, bar, inBar, strength}\]} |
 | `-o file` |  | output file (.glb), required with an input model |
 | `-onset-threshold fraction` | `0.1` | how far the spectral flux must rise above its local mean to count as an onset, as a fraction of its peak; raise it to keep only strong beats |
+| `-quantize grid` |  | snap -notes to a grid of 1/4, 1/8 or 1/16 notes, a beat being a quarter note |
 | `-release seconds` | `0.15` | envelope and band fall time, and onset pulse length, in seconds to 10% |
 | `-signal signal` | `envelope` | signal to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest |
 | `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
 | `-target target` |  | target keyed from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z, \<node>/morph:\<name>, a node glob such as 'Bar\*' driving every match, or a single-value pointer such as material:\<name>.emissiveStrength or light:\<node>.intensity |
+| `-tempo-changes` |  | measure the tempo in 6 s windows and start a new tempo segment where it changes and holds for two windows; by default the track has one tempo |
 
 ## kiln audiopack
 
