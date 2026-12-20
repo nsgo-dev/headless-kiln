@@ -11638,6 +11638,23 @@ kiln uikit [flags]
 | `-unitypackage file` |  | -engine unity: also pack the atlases with their sprite .meta into this .unitypackage file |
 | `-widgets widgets` |  | comma-separated widgets (default all): button, panel, slider, checkbox, toggle, progress, scrollbar, tab, tooltip, textfield |
 
+## kiln uiscreens
+
+Write starter NSGo Game gameui screens (title, pause, settings and HUD) that draw with a kiln uikit theme, with safe-area anchors, 44-point touch targets, gamepad focus order, an English string table and CPU previews.
+
+```sh
+kiln uiscreens [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-design-width width` |  | design canvas width in points, 240 to 3840; the height is 16:9 or 9:16 of it (default 640 landscape, 360 portrait) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-orientation layout` | `landscape` | layout: landscape or portrait |
+| `-out-dir directory` | `out/uiscreens` | output directory |
+| `-screens screens` |  | comma-separated screens (default all): title, pause, settings, hud |
+| `-theme theme` |  | NSGo Game theme (\*.theme.yaml) kiln uikit wrote, with its images; empty writes kiln uikit's flat kit into -out-dir and uses it |
+
 ## kiln prompts
 
 Draw keyboard, mouse and gamepad input prompt glyphs in one style (flat, outline or 3d) into a packed atlas PNG with a JSON file of each sprite's rectangle and an NSGo Game glyph set naming them by input token.
