@@ -575,7 +575,7 @@ func planFields(line string) ([]string, error) {
 
 // fulfil runs the kiln generator of every planned or placeholder item of the selected batches, or with dryRun lists what it would run, and returns every selected item with what was done, the failures and whether the plan changed.
 //
-// NSGo Game's assets plan records an item's maxRetries and fallbackReason but no count of the attempts made (pkg/project/assets_plan.go, AssetsPlanItem), so the retries are counted within one run: an item gets 1 + maxRetries attempts, and when they all fail its fallbackReason records why and later runs skip it until fallbackReason is cleared.
+// NSGo Game's assets plan records an item's maxRetries and fallbackReason but no count of the attempts made (pkg/project/assets_plan.go, AssetsPlanItem), so the retries are counted within one run: an item gets 1 + maxRetries attempts, and when they all fail its fallbackReason records why and later runs skip it until fallbackReason is cleared. https://github.com/nsgo-dev/nsgo-game/issues/4172
 func (p *planRun) fulfil(dryRun bool) ([]PlanItemResult, []diag.Diagnostic, bool) {
 	out := []PlanItemResult{}
 	var ds []diag.Diagnostic
