@@ -920,7 +920,7 @@ kiln sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
 ```
 
 - A layer is from -16 to 16; higher draws over lower, and an untagged material is 0. Without the flag nothing is written, and the lift (`kiln decal -offset`, default 2 mm) applies either way.
-- NSGo Game v0.7.0 applies the layer in render3d's glTF materials and static batches only. Its scene loader drops it (`scenemodel.Material` has no depth layer), so `kiln render` and NSGo Game scenes that load the model still rely on the lift.
+- NSGo Game v0.7.0 applies the layer in render3d's glTF materials and static batches only. Its scene loader drops it (`scenemodel.Material` has no depth layer, [nsgo-game#4244](https://github.com/nsgo-dev/nsgo-game/issues/4244)), so `kiln render` and NSGo Game scenes that load the model still rely on the lift.
 
 ### Terrain from elevation data
 
