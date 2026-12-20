@@ -6,15 +6,18 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/vectorfield"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/vectorfieldnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 )
 
 // vectorfieldFormats are the outputs -format takes, in the order the help lists them.
-var VectorfieldFormats = []string{"fga", "vf", "slices-png", "raw-half", "raw-float"}
+var VectorfieldFormats = []string{"fga", "vf", "slices-png", "raw-half", "raw-float", "nsgo"}
 
 // vfMeta is field.json: what each output holds and how it maps into its engine.
 type VfMeta struct {
@@ -56,8 +59,8 @@ type VectorfieldResult struct {
 	Triangles    int            `json:"triangles,omitempty"`
 }
 
-// encodeVectorfield writes g in format, converted to the frame of the engine that reads it, and describes the file.
-func EncodeVectorfield(g *vectorfield.Grid, format string, maxMag float64) (VfOutput, []byte, error) {
+// encodeVectorfield writes g in format, converted to the frame of the engine that reads it, and describes the file; tightness is how fast nsgo's particles take up the field's velocity, in 1/s.
+func EncodeVectorfield(g *vectorfield.Grid, format string, maxMag, tightness float64) (VfOutput, []byte, error) {
 	frame := vectorfield.GLTF
 	switch format {
 	case "fga":
@@ -99,6 +102,15 @@ func EncodeVectorfield(g *vectorfield.Grid, format string, maxMag float64) (VfOu
 		o.Atlas = &SdfAtlas{Columns: columns, Rows: rows, TileWidth: eg.Dims[0], TileHeight: eg.Dims[1]}
 		o.Import = "One 16-bit RGB atlas of the Z slices: slice k at tile (k mod columns, k / columns) from the top left, Y up inside a tile; component = value * scale + offset"
 		data, err = vectorfield.EncodeSlicesPNG(eg, columns, maxMag)
+	case "nsgo":
+		o.File = "field.particles3d.yaml"
+		f := vectorfieldnsgo.Field(eg)
+		o.Bounds = scenecore4.Box{Min: sig6v(vectorfield.Vec{float64(f.Min.X), float64(f.Min.Y), float64(f.Min.Z)}), Max: sig6v(vectorfield.Vec{float64(f.Max.X), float64(f.Max.Y), float64(f.Max.Z)})}
+		o.Import = "An NSGo Game particles3d emitter (particles.LoadConfig3DFile, or a scene object's particles3d file) whose vectorField attractor is the field, with nodes at the cell centres, so its bounds are the first and last cell centres; the attractor's strength and the emitter's drag are -tightness"
+		var cfg particles.Emitter3DConfig
+		if cfg, err = vectorfieldnsgo.Emitter(eg, maxMag, tightness); err == nil {
+			data, err = vectorfieldnsgo.Encode(cfg)
+		}
 	}
 	return o, data, err
 }

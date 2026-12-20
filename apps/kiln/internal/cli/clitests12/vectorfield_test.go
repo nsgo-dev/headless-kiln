@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
@@ -126,6 +129,38 @@ func TestVectorfieldCLISourcesAndNormalize(t *testing.T) {
 	}
 }
 
+// TestVectorfieldCLINSGo writes the NSGo Game emitter and reads it back with NSGo Game: its field is the grid on the cell centres and its strength and drag are -tightness.
+func TestVectorfieldCLINSGo(t *testing.T) {
+	out := t.TempDir()
+	res := clitest3.RunVectorfield(t, "-wind", "1,0,0", "-vortex", "0,0,0,0,1,0,1,0.5", "-resolution", "8,4,6", "-bounds", "-1,0,-1,1,1,2", "-format", "nsgo", "-tightness", "2.5", "-preview", "none", "-o", out)
+	if !res.OK || len(res.Files) != 1 || filepath.Base(res.Files[0]) != "field.particles3d.yaml" {
+		t.Fatalf("result = %+v", res)
+	}
+	cfg, err := particles.LoadConfig3DFile(res.Files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Attractors) != 1 || cfg.Attractors[0].Kind != particles.Attractor3DVectorField || cfg.Attractors[0].Strength != 2.5 || cfg.Drag != 2.5 {
+		t.Fatalf("emitter = %+v", cfg)
+	}
+	vf := cfg.Attractors[0].VectorField
+	// Cells are 0.25 x 0.25 x 0.5 m, so the nodes run from the first cell centre to the last.
+	if vf.SizeX != 8 || vf.SizeY != 4 || vf.SizeZ != 6 || vf.Min != (math3d.Vec3{X: -0.875, Y: 0.125, Z: -0.75}) || vf.Max != (math3d.Vec3{X: 0.875, Y: 0.875, Z: 1.75}) {
+		t.Fatalf("field %dx%dx%d over %v-%v", vf.SizeX, vf.SizeY, vf.SizeZ, vf.Min, vf.Max)
+	}
+	var meta clispatial.VfMeta
+	data, err := os.ReadFile(filepath.Join(out, "field.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &meta); err != nil {
+		t.Fatal(err)
+	}
+	if o := meta.Outputs[0]; o.Format != "nsgo" || o.Frame.Name != "gltf" || o.Resolution != [3]int{8, 4, 6} || o.Bounds.Min[0] != -0.875 || o.Bounds.Max[2] != 1.75 {
+		t.Errorf("nsgo output = %+v", o)
+	}
+}
+
 func TestVectorfieldCLIUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{},
@@ -135,6 +170,7 @@ func TestVectorfieldCLIUsage(t *testing.T) {
 		{"-vortex", "0,0,0,0,0,0,1,1"},
 		{"-attractor", "0,0,0,1"},
 		{"-curl", "1", "-preview", "w"},
+		{"-curl", "1", "-format", "nsgo", "-tightness", "0"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(append([]string{"vectorfield", "-o", t.TempDir()}, args...), nil, &stdout, &stderr); code != 2 {

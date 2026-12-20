@@ -2762,7 +2762,7 @@ kiln vfx [flags]
 
 ## kiln vectorfield
 
-Bake a 3D vector field for GPU particles from curl noise, vortices, attractors and wind deflected around a mesh, as Unreal .fga, Unity VFX Graph .vf, raw or slice-atlas volumes.
+Bake a 3D vector field for GPU particles from curl noise, vortices, attractors and wind deflected around a mesh, as Unreal .fga, Unity VFX Graph .vf, an NSGo Game particles3d emitter, raw or slice-atlas volumes.
 
 ```sh
 kiln vectorfield [flags]
@@ -2775,7 +2775,7 @@ kiln vectorfield [flags]
 | `-curl speed` |  | curl noise speed in m/s, divergence-free; 0 leaves it out |
 | `-curl-scale metres` | `0.5` | size in metres of the coarsest curl noise cell |
 | `-falloff metres` |  | distance in metres over which the mesh's deflection fades (default a fifth of the mesh's longest side) |
-| `-format outputs` | `fga,vf,slices-png` | comma-separated outputs: fga, vf, slices-png, raw-half, raw-float |
+| `-format outputs` | `fga,vf,slices-png` | comma-separated outputs: fga, vf, slices-png, raw-half, raw-float, nsgo |
 | `-from-smokesim directory` |  | bake the velocity of a kiln smokesim -volume directory (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mesh file` |  | obstacle file (.glb, .gltf, .obj, .stl or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside |
@@ -2787,6 +2787,7 @@ kiln vectorfield [flags]
 | `-resolution N` | `32` | cells N along the longest side of the box (the others in proportion), or X,Y,Z; at most 256 a side |
 | `-seed seed` | `1` | curl noise seed |
 | `-strength factor` | `1` | factor multiplying the whole field, or with -normalize its largest speed |
+| `-tightness rate` | `4` | rate in 1/s at which the nsgo output's particles take up the field's velocity: its attractor strength and drag |
 | `-vortex cx,cy,cz,ax,ay,az,speed,radius` |  | vortex cx,cy,cz,ax,ay,az,speed,radius: counterclockwise about the axis seen from its tip, speed m/s at radius metres from it; repeatable |
 | `-wind x,y,z` | `0,0,0` | uniform base velocity x,y,z in m/s |
 
