@@ -11255,6 +11255,39 @@ kiln jumpcheck [flags] <level.tmx|.tmj|.ldtk>
 | `-targets x,y;x,y` |  | more pickups to reach, as tiles x,y;x,y |
 | `-zoom tile` |  | -overlay pixels a tile (default the most from 2 to 16 that keeps it within 1024 pixels) |
 
+## kiln spawnwaves
+
+Write a starter enemy wave schedule for a tower defence, survivors-like or arena level as an NSGo Game spawn file (\*.spawn.yaml), as wave editors in tower defence kits do: spawn points at the map's entrances, door objects or open border, paths along its corridors from each entrance to the goal, waves that ramp up and unlock the enemies in turn with clear modes and rewards, and endless difficulty curves, then a headless run of NSGo Game's spawn director reporting spawns per wave and second, peak live enemies against maxLive and unused entrances, with a preview of the map.
+
+```sh
+kiln spawnwaves [flags] <level.tmx|.tmj|.ldtk>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count enemies` |  | enemies in the first wave (default the preset's: td 8, survivors 4, arena 6) |
+| `-enemies names` | `grunt=3,runner=2,brute=1` | comma-separated enemy names, weakest first, each with an optional =weight; later waves unlock later enemies |
+| `-entrance-types names` | `spawn,spawner,enemy_spawn,entrance,door,gate` | comma-separated object names or types that are entrances; with none on the map, each run of walkable border tiles is one |
+| `-goal x,y` |  | the goal tile x,y, columns from the left and rows from the top (default the first goal object; td without one takes the walkable tile nearest the middle) |
+| `-goal-types names` | `goal,base,core` | comma-separated object names or types that are the goal enemies walk to |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level name` |  | the LDtk project's level name to read (default the first) |
+| `-lifetime seconds` | `8` | seconds an enemy off a path lives in the run |
+| `-max-live int` |  | most enemies alive at once, the schedule's maxLive (default the preset's: td 60, survivors 200, arena 40) |
+| `-o file` |  | the spawn schedule file to write (default the level's path with .spawn.yaml) |
+| `-preset kind` | `td` | starter schedule kind: td (waves that wait for the last to clear and walk paths to the goal, then endless curves), survivors (a horde beyond the screen's edge from the start and timed elite waves) or arena (waves out of every door that wait for the room to clear, then endless curves) |
+| `-preview file` |  | write a PNG file of the map with the entrances, the goal, each path and the run's spawns drawn |
+| `-ramp float` | `-1` | share more enemies each wave than the one before, such as 0.25 (default the preset's) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-seed seed` | `1` | random seed for the waves' enemy picks and the simulated director; the same input, flags and seed write the same bytes |
+| `-sim-seconds seconds` | `300` | seconds of the headless run the report comes from |
+| `-solid names` |  | comma-separated names that block enemies, as kiln jumpcheck -solid takes them (default solid, with the solid flags NSGo Game's loaders read) |
+| `-speed tiles` | `2` | tiles a second enemies walk a path in the run; one dies on reaching its end |
+| `-walkable names` |  | comma-separated names of the road enemies walk, as -solid takes them; when none is given and no tile matches path, road, lane or walkable, every tile that is not solid is walkable |
+| `-waves waves` |  | how many waves (default the preset's: td 10, survivors 10, arena 8) |
+| `-zoom tile` |  | -preview pixels a tile (default the most from 2 to 16 that keeps it within 1024 pixels) |
+
 ## kiln uikit
 
 Draw a game UI skin (buttons, panels, sliders, checkboxes, toggles, progress bars, scrollbars, tabs, tooltips and text fields in their states) as 9-slice sprites in one atlas, with Godot, Unity, Unreal and NSGo Game theme files.
