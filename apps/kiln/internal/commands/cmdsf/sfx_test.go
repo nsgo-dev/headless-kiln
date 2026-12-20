@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
@@ -222,5 +223,42 @@ func TestSfxUsageErrors(t *testing.T) {
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil || doc.OK || !strings.Contains(doc.Error, c.want) {
 			t.Errorf("%v: %s, want an error mentioning %q", c.args, out.String(), c.want)
 		}
+	}
+}
+
+func TestSfxImportSidecar(t *testing.T) {
+	out := t.TempDir()
+	sprite := filepath.Join(out, "web", "lasers.wav")
+	doc := runSfx(t, "laser", "-variants", "2", "-lufs", "-16", "-rate", "22050", "-sprite", sprite, "-o", out, "-import-sidecar", "nsgo")
+	wavs := []string{doc.Files[0].WAV, doc.Files[1].WAV, sprite}
+	if len(doc.ImportSidecars) != len(wavs) {
+		t.Fatalf("sidecars %v, want one for each of %v", doc.ImportSidecars, wavs)
+	}
+	for i, w := range wavs {
+		if doc.ImportSidecars[i] != w+importsettings.Suffix {
+			t.Fatalf("sidecar %s, want beside %s", doc.ImportSidecars[i], w)
+		}
+		f, err := importsettings.Parse(read(t, doc.ImportSidecars[i]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		buf, err := audioconv.ReadWAVFile(w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		au := f.Audio
+		if au == nil || au.Format != "" || au.Loop != nil || au.Rate != 22050 || au.Channels != 1 || au.RMSDB != nil || au.PeakDB == nil || math.Abs(*au.PeakDB-buf.PeakDBFS()) > 0.001 {
+			t.Fatalf("%s: audio %+v, peak %g", w, au, buf.PeakDBFS())
+		}
+	}
+
+	// Without -lufs the level is the synthesizer's, which the target's normalization may change.
+	doc = runSfx(t, "jump", "-o", out, "-import-sidecar", "nsgo")
+	f, err := importsettings.Parse(read(t, doc.ImportSidecars[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Audio == nil || f.Audio.PeakDB != nil || f.Audio.Rate != 44100 {
+		t.Fatalf("audio %+v", f.Audio)
 	}
 }

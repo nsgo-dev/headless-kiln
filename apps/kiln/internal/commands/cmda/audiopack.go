@@ -83,10 +83,11 @@ type audiopackSprite struct {
 
 type audiopackResult struct {
 	clikit.Result
-	Clips    []audiopackClip    `json:"clips"`
-	Sprite   *audiopackSprite   `json:"sprite,omitempty"`
-	Captions *audiopackCaptions `json:"captions,omitempty"`
-	Buses    *audiopackBuses    `json:"buses,omitempty"`
+	Clips          []audiopackClip    `json:"clips"`
+	Sprite         *audiopackSprite   `json:"sprite,omitempty"`
+	Captions       *audiopackCaptions `json:"captions,omitempty"`
+	Buses          *audiopackBuses    `json:"buses,omitempty"`
+	ImportSidecars []string           `json:"importSidecars,omitempty"`
 }
 
 // optFloat is a float flag that records whether it was given.
@@ -199,6 +200,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		rate    int
 		sprite  string
 		gap     time.Duration
+		imports string
 		asJSON  bool
 	)
 	fs.StringVar(&outDir, "o", "", "output `dir` for the processed clips, one <name>.wav each; -o or -sprite is required")
@@ -213,6 +215,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.DurationVar(&gap, "gap", 250*time.Millisecond, "`duration` of silence between clips in -sprite")
 	caps := defineCaptionFlags(fs)
 	busf := defineBusFlags(fs)
+	fs.StringVar(&imports, "import-sidecar", "", mediaaudioprep.ImportSidecarUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -233,6 +236,10 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if gap < 0 {
 			return clikit.Usagef("-gap must not be negative, got %v", gap)
+		}
+		nsgo, err := mediaaudioprep.ParseImportSidecar("import-sidecar", imports)
+		if err != nil {
+			return clikit.Usagef("%v", err)
 		}
 		o := mediaaudioprep.Options{Mono: mono, Rate: rate, Preroll: preroll.Seconds()}
 		if trim != "" {
@@ -279,6 +286,21 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		doc := audiopackResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "audiopack", Diagnostics: []diag.Diagnostic{}}, Clips: []audiopackClip{}}
+		// The level is Kiln's when -lufs or -true-peak set it, so only then does the sidecar pin it.
+		write := writeWAV
+		if nsgo {
+			write = func(path string, buf *audioconv.Buffer) error {
+				if err := writeWAV(path, buf); err != nil {
+					return err
+				}
+				p, err := mediaaudioprep.WriteImportSidecar(path, o.Normalize || o.Ceiling)
+				if err != nil {
+					return err
+				}
+				doc.ImportSidecars = append(doc.ImportSidecars, p)
+				return nil
+			}
+		}
 		names := map[string]string{}
 		var spriteIn []mediaaudioprep.SpriteClip
 		var busIn []mediabuses.Clip
@@ -326,7 +348,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				if same, _ := samePath(p, in); same {
 					return clikit.Usagef("-o %s would overwrite the input %s", outDir, in)
 				}
-				if err := writeWAV(p, out); err != nil {
+				if err := write(p, out); err != nil {
 					return err
 				}
 				clip.Output = p
@@ -355,7 +377,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				start := entries[i].StartFrame
 				doc.Clips[i].SpriteStartFrame = &start
 			}
-			files, err := mediaaudioprep.WriteSprite(sprite, buf, gapFrames, entries, writeWAV)
+			files, err := mediaaudioprep.WriteSprite(sprite, buf, gapFrames, entries, write)
 			if err != nil {
 				return err
 			}
@@ -425,6 +447,9 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			if doc.Buses != nil {
 				busesSummary(w, doc.Buses)
+			}
+			for _, p := range doc.ImportSidecars {
+				fmt.Fprintln(w, "wrote", p)
 			}
 		})
 	}

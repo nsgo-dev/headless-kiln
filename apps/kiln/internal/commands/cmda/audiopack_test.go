@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
@@ -237,10 +238,64 @@ func TestAudiopackUsage(t *testing.T) {
 		{filepath.Join(dir, "jump.wav"), "-o", dir + "/out", "-lufs", "3"},
 		{filepath.Join(dir, "jump.wav"), "-o", dir},
 		{filepath.Join(dir, "jump.wav"), filepath.Join(dir, "click.wav"), "-sprite", dir + "/s.wav"},
+		{filepath.Join(dir, "jump.wav"), "-o", dir + "/out", "-import-sidecar", "unity"},
 	} {
 		var out, errBuf bytes.Buffer
 		if code := Run(append([]string{"audiopack"}, args...), bytes.NewReader(nil), &out, &errBuf); code != ExitUsage {
 			t.Errorf("audiopack %v exited %d, want %d: %s", args, code, ExitUsage, errBuf.String())
 		}
 	}
+}
+
+func TestAudiopackImportSidecar(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	if err := os.MkdirAll(in, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	audiopackFixtures(t, in)
+	out := filepath.Join(dir, "out")
+	loop := runAudiopack(t, filepath.Join(in, "hum.wav"), "-loop", "crossfade:50ms", "-lufs", "-20", "-o", out, "-import-sidecar", "nsgo")
+	shot := runAudiopack(t, filepath.Join(in, "click.wav"), "-o", out, "-import-sidecar", "nsgo")
+	if len(loop.ImportSidecars) != 1 || len(shot.ImportSidecars) != 1 {
+		t.Fatalf("sidecars %v %v", loop.ImportSidecars, shot.ImportSidecars)
+	}
+
+	c := loop.Clips[0]
+	au := audioSidecar(t, loop.ImportSidecars[0], c.Output)
+	wav, err := audioconv.ReadWAVFile(c.Output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wav.Loop == nil || c.Loop == nil || au.Loop == nil || au.Loop.Start != wav.Loop.Start || au.Loop.End != wav.Loop.End || au.Loop.Start != c.Loop.StartFrame || au.Loop.End != c.Loop.EndFrame {
+		t.Fatalf("sidecar loop %+v, smpl %+v, report %+v", au.Loop, wav.Loop, c.Loop)
+	}
+	if au.Format != "wav" || au.Rate != 48000 || au.Channels != 2 || au.RMSDB != nil || au.PeakDB == nil || math.Abs(*au.PeakDB-wav.PeakDBFS()) > 0.001 {
+		t.Fatalf("loop sidecar %+v, peak %g", au, wav.PeakDBFS())
+	}
+
+	au = audioSidecar(t, shot.ImportSidecars[0], shot.Clips[0].Output)
+	if au.Format != "" || au.Loop != nil || au.Rate != 44100 || au.Channels != 1 || au.PeakDB != nil || au.RMSDB != nil {
+		t.Fatalf("one-shot sidecar %+v without a level of Kiln's", au)
+	}
+}
+
+// audioSidecar parses the sidecar at path with NSGo Game's importsettings, checking it sits beside wav.
+func audioSidecar(t *testing.T, path, wav string) *importsettings.Audio {
+	t.Helper()
+	if path != wav+importsettings.Suffix {
+		t.Fatalf("sidecar %s, want beside %s", path, wav)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := importsettings.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Audio == nil || len(f.Sections()) != 1 {
+		t.Fatalf("%s holds %v, want audio only:\n%s", path, f.Sections(), data)
+	}
+	return f.Audio
 }
