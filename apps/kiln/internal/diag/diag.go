@@ -337,6 +337,10 @@ const (
 	CodeVCamTriggerTie    = "vcam-trigger-tie"
 	CodeVCamZoneUnreached = "vcam-zone-unreached"
 
+	// projected decal set dressing, kiln decals
+	CodeDecalRuleEmpty       = "decal-rule-empty"
+	CodeDecalImpactNoSurface = "decal-impact-no-surface"
+
 	// gameplay cue sets, kiln cues
 	CodeCueMissingSource = "cue-missing-source"
 	CodeCueUnmappedTag   = "cue-unmapped-tag"
