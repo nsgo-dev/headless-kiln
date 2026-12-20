@@ -109,6 +109,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		seed                                            int64
 		rooms, chunks                                   int
 		flip, nav, occluders, oneWay, events, asJSON    bool
+		ldtkRules                                       bool
 	)
 	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east (\"hex\": \"pointy\") or north (\"flat\"), that border the terrain")
 	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map")
@@ -124,6 +125,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&flip, "flip", false, "also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right")
 	fs.StringVar(&tmxOut, "tmx", "", "write a Tiled map `file` of the map's orientation with tile layers and collision, occluder and decor object groups, as XML (.tmx) or, named .tmj or .json, Tiled's JSON map format; it names a .tsx tileset, else embeds the sheet. A scene's tilemap.source reads .tmx and .tmj")
 	fs.StringVar(&ldtkOut, "ldtk", "", "write an LDtk project `file` (.ldtk) of one level: a Tiles layer per tile layer, a collision IntGrid layer marking the solid cells (on half tiles for a wang-corner tileset) in place of the collision shapes, and a decor Entities layer of the markers, naming the sheet by path from the project; orthogonal maps of square tiles without -flip only, since LDtk has no other grids and does not turn tiles, and without occluders, since it has no polygons")
+	fs.BoolVar(&ldtkRules, "ldtk-rules", false, "write -ldtk's tile layers as LDtk auto-layers of the collision IntGrid layer, each with a rule group of one rule per neighbourhood the tileset draws, so painting walls on the IntGrid in LDtk retiles the map, and with the tiles the rules place baked in, so LDtk shows the map at once and NSGo Game, which reads only baked tiles, draws it; open cells are the IntGrid's empty ones, and a cell past the level's edge counts as the terrain beside it, as kiln tilemap tiles the edge; blob and wang-edge tilesets only, since a wang-corner tileset's terrain is at its tiles' corners")
 	fs.StringVar(&godotOut, "godot", "", "write a Godot 4.3+ scene `file` (.tscn) of TileMapLayer nodes, a StaticBody2D of collision shapes and Marker2D decor")
 	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres")
 	fs.BoolVar(&nav, "nav", false, "add a NavigationRegion2D over the open cells to the Godot scene")
@@ -185,6 +187,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if ldtkOut != "" && !strings.HasSuffix(strings.ToLower(ldtkOut), ".ldtk") {
 			return clicore.Usagef("-ldtk %q must end with .ldtk", ldtkOut)
+		}
+		if ldtkRules && ldtkOut == "" {
+			return clicore.Usagef("-ldtk-rules writes the LDtk project's rules; name it with -ldtk")
 		}
 		if ldtkOut != "" && flip {
 			return clicore.Usagef("-ldtk: LDtk flips tiles only horizontally and vertically, and -flip also turns square tiles across their diagonal; leave out -flip")
@@ -420,7 +425,11 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return err
 			}
-			data, err := m.LDtk(imgRef)
+			write := m.LDtk
+			if ldtkRules {
+				write = m.LDtkAutoRules
+			}
+			data, err := write(imgRef)
 			if err != nil {
 				return fail(err)
 			}
