@@ -55,3 +55,5 @@ kiln navmesh out/house.glb -o out/house-nav.json
 ```
 
 `-footprint` 接受预设 `rect`、`l`、`u` 或 `t`，或任意边与坐标轴平行、角点在 0.5 米网格上的轮廓角点。相同的 `-seed` 生成相同的建筑。模型旁边的 `house.rooms.json` 是房间图：每个房间的楼层、类型、净空多边形、面积，以及其可行走地面上的一个 `anchor` 点；门洞是房间之间的边，入口是通往 `outside` 的边；还有把楼梯间从一层连到下一层的梯段。加上 `-furnish` 时，房间按类型靠墙摆放家具，避开门洞；需要穿过才能到达其他房间的房间会留出一条通道。
+
+`-engine nsgo` 还会写出 `house.scene.yaml`，一个把关卡保留为可编辑 CSG 的 NSGo Game 场景，就像 Godot 的 CSG 白盒那样。每一层和屋顶都是一个带碰撞体的组合节点：墙是 box 图元，门洞和窗洞是 `subtract` 的 box，所以移动一扇门只需改一个 box；楼板和装饰件（窗框与玻璃、入口门框、楼梯栏杆）是在开洞之后并入的 box。图元引用带有模型颜色的 `house.<material>.material.yaml` 文件；楼梯和家具不是 box，来自 `house.props.glb`，每层一个节点。这个场景构建出的包围盒与 `house.glb` 相同，渲染结果也与之一致。

@@ -670,16 +670,44 @@ func buildBuildingParts(norm resolvedBuildingSpec, startID uint32) ([]scenemodel
 
 // addWallWindow adds a framed architectural window along a vertical facade face.
 // face: 0=+Z, 1=-Z, 2=+X, 3=-X. uCenter is horizontal offset along the face.
+// slotBox is one axis-aligned box of a building piece and the material slot it is drawn in: facade, trim, glass, roof or emissive.
+type slotBox struct {
+	slot                   string
+	x0, x1, y0, y1, z0, z1 float64
+}
+
+// builder returns the mesh builder of slot name.
+func (s *buildingSlots) builder(name string) *buildingMeshBuilder {
+	switch name {
+	case "trim":
+		return &s.trim
+	case "glass":
+		return &s.glass
+	case "roof":
+		return &s.roof
+	case "emissive":
+		return &s.emissive
+	}
+	return &s.facade
+}
+
 func addWallWindow(slots *buildingSlots, face int, wallCoord, uCenter, y0, y1, winW, recessD float64, lit bool, addMullion bool) {
+	for _, b := range wallWindowBoxes(face, wallCoord, uCenter, y0, y1, winW, recessD, lit, addMullion) {
+		slots.builder(b.slot).AddBox(b.x0, b.x1, b.y0, b.y1, b.z0, b.z1)
+	}
+}
+
+// wallWindowBoxes returns the boxes addWallWindow draws, in the order it draws them: the pane, the frame, the sill and the mullions.
+func wallWindowBoxes(face int, wallCoord, uCenter, y0, y1, winW, recessD float64, lit bool, addMullion bool) []slotBox {
 	if winW <= 0.12 || y1 <= y0+0.12 {
-		return
+		return nil
 	}
 	frameW := min(0.08, winW*0.12)
 	sillH := min(0.08, (y1-y0)*0.08)
 	sillProj := recessD * 1.4
-	paneB := &slots.glass
+	pane := "glass"
 	if lit {
-		paneB = &slots.emissive
+		pane = "emissive"
 	}
 
 	u0 := uCenter - winW*0.5
@@ -689,34 +717,36 @@ func addWallWindow(slots *buildingSlots, face int, wallCoord, uCenter, y0, y1, w
 	inY0 := y0 + frameW
 	inY1 := y1 - frameW
 
-	emit := func(b *buildingMeshBuilder, a0, a1, by0, by1, d0, d1 float64) {
+	var out []slotBox
+	emit := func(slot string, a0, a1, by0, by1, d0, d1 float64) {
 		switch face {
 		case 0: // +Z
-			b.AddBox(a0, a1, by0, by1, wallCoord+d0, wallCoord+d1)
+			out = append(out, slotBox{slot, a0, a1, by0, by1, wallCoord + d0, wallCoord + d1})
 		case 1: // -Z
-			b.AddBox(a0, a1, by0, by1, wallCoord-d1, wallCoord-d0)
+			out = append(out, slotBox{slot, a0, a1, by0, by1, wallCoord - d1, wallCoord - d0})
 		case 2: // +X
-			b.AddBox(wallCoord+d0, wallCoord+d1, by0, by1, a0, a1)
+			out = append(out, slotBox{slot, wallCoord + d0, wallCoord + d1, by0, by1, a0, a1})
 		case 3: // -X
-			b.AddBox(wallCoord-d1, wallCoord-d0, by0, by1, a0, a1)
+			out = append(out, slotBox{slot, wallCoord - d1, wallCoord - d0, by0, by1, a0, a1})
 		}
 	}
 
 	// Recessed glass/emissive pane slightly protruding past the solid core behind frame.
-	emit(paneB, inU0, inU1, inY0, inY1, 0, recessD*0.35)
+	emit(pane, inU0, inU1, inY0, inY1, 0, recessD*0.35)
 	// Outer window frame (left, right, top) and projecting sill.
-	emit(&slots.trim, u0, inU0, y0, y1, 0, recessD)
-	emit(&slots.trim, inU1, u1, y0, y1, 0, recessD)
-	emit(&slots.trim, inU0, inU1, inY1, y1, 0, recessD)
-	emit(&slots.trim, u0-frameW*0.5, u1+frameW*0.5, y0-sillH*0.5, inY0, 0, sillProj)
+	emit("trim", u0, inU0, y0, y1, 0, recessD)
+	emit("trim", inU1, u1, y0, y1, 0, recessD)
+	emit("trim", inU0, inU1, inY1, y1, 0, recessD)
+	emit("trim", u0-frameW*0.5, u1+frameW*0.5, y0-sillH*0.5, inY0, 0, sillProj)
 
 	if addMullion && inU1-inU0 > 0.25 && inY1-inY0 > 0.25 {
 		mullW := min(0.04, winW*0.04)
 		midU := 0.5 * (inU0 + inU1)
 		midY := 0.5 * (inY0 + inY1)
-		emit(&slots.trim, midU-mullW*0.5, midU+mullW*0.5, inY0, inY1, recessD*0.2, recessD*0.75)
-		emit(&slots.trim, inU0, inU1, midY-mullW*0.5, midY+mullW*0.5, recessD*0.2, recessD*0.75)
+		emit("trim", midU-mullW*0.5, midU+mullW*0.5, inY0, inY1, recessD*0.2, recessD*0.75)
+		emit("trim", inU0, inU1, midY-mullW*0.5, midY+mullW*0.5, recessD*0.2, recessD*0.75)
 	}
+	return out
 }
 
 // buildMedievalBuilding creates a stone-plinth medieval building with overhanging

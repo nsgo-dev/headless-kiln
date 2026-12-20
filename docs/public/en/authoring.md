@@ -397,6 +397,7 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - An object is a CSG node, a `mesh:` primitive or a model, never two of them: the scene format refuses `csg` together with `mesh`, `model`, `gridMap` or `terrain` (`parse`).
 - A polygon must be a simple outline, and one revolved with `mode: spin` needs every point at x ≥ 0; the scene format refuses others with the point's line (`parse`). A clockwise polygon is reversed for you (`polygon-winding`).
 - Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
+- Nest combiners to keep cuts local. `kiln floorplan -engine nsgo` writes each storey as a root combiner with `collision: true` whose first child combines the wall boxes and then subtracts the doorway and window boxes, followed by its slab and trim combiners, so the cuts never reach the floor or the window frames (see [Walkable interiors](interiors.md#walkable-interiors)).
 
 ### Gameplay markers
 

@@ -1,10 +1,15 @@
 package climatops
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,9 +20,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // floorplanCommand generates walkable building interiors from a footprint.
@@ -42,6 +50,15 @@ type FloorplanResult struct {
 	Bounds      scenecore4.Box             `json:"bounds"`
 	HasTangents bool                       `json:"hasTangents"`
 	Graph       scenespline.FloorplanGraph `json:"graph"`
+	NSGo        *FloorplanNSGoResult       `json:"nsgo,omitempty"`
+}
+
+// FloorplanNSGoResult is what -engine nsgo wrote: the scene, the other files it names, and its CSG primitive and opening counts.
+type FloorplanNSGoResult struct {
+	Scene      string   `json:"scene"`
+	Files      []string `json:"files"`
+	Primitives int      `json:"primitives"`
+	Openings   int      `json:"openings"`
 }
 
 // parseFootprint reads -footprint: a preset name, or corners "x,z x,z ..." in metres.
@@ -68,6 +85,7 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		spec      scenespline.FloorplanSpec
 		out       string
 		graphOut  string
+		engine    string
 		asJSON    bool
 	)
 	fs.StringVar(&footprint, "footprint", scenespline.DefaultFloorplanShape, fmt.Sprintf("footprint `shape` (%s) sized by -width and -depth, or corners \"x,z x,z ...\" in metres with axis-aligned edges on a %g m grid", strings.Join(scenespline.FloorplanShapes(), ", "), scenespline.FloorplanGrid))
@@ -85,6 +103,7 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.BoolVar(&spec.Furnish, "furnish", false, "furnish rooms by type: living, bed, kitchen, office and storage")
 	fs.StringVar(&out, "o", "", "output `.glb` file")
 	fs.StringVar(&graphOut, "graph", "", "room graph `JSON` file (empty writes <out>.rooms.json)")
+	fs.StringVar(&engine, "engine", "", "also write the level for this `engine` beside -o: nsgo, an NSGo Game <stem>.scene.yaml that keeps it editable as CSG, each storey and the roof a combiner with a collider whose box primitives are the walls, slabs and trim and whose subtract boxes are the doorways and windows, with its <stem>.<material>.material.yaml files and the stairs and furniture in <stem>.props.glb")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -97,8 +116,13 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o must end in .glb, got %q", out)
 		}
+		engine = strings.ToLower(strings.TrimSpace(engine))
+		if engine != "" && engine != "nsgo" {
+			return clicore.Usagef("-engine must be nsgo, got %q", engine)
+		}
+		stem := strings.TrimSuffix(out, filepath.Ext(out))
 		if graphOut == "" {
-			graphOut = strings.TrimSuffix(out, filepath.Ext(out)) + ".rooms.json"
+			graphOut = stem + ".rooms.json"
 		}
 		shape, poly, err := parseFootprint(footprint)
 		if err != nil {
@@ -106,7 +130,14 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		}
 		spec.Shape, spec.Footprint = shape, poly
 
-		sc, st, err := scenespline.BuildFloorplan(spec)
+		var nsgo *scenespline.FloorplanNSGo
+		var sc *sceneclothedit1.Scene
+		var st scenespline.FloorplanStats
+		if engine == "nsgo" {
+			sc, st, nsgo, err = scenespline.BuildFloorplanNSGo(spec, filepath.Base(stem))
+		} else {
+			sc, st, err = scenespline.BuildFloorplan(spec)
+		}
 		if err != nil {
 			return clicore.Usagef("%v", err)
 		}
@@ -118,10 +149,28 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		if err != nil {
 			return err
 		}
-		for _, f := range []struct {
+		type file struct {
 			path string
 			data []byte
-		}{{out, glb}, {graphOut, append(graph, '\n')}} {
+		}
+		files := []file{{out, glb}, {graphOut, append(graph, '\n')}}
+		var nsgoDoc *FloorplanNSGoResult
+		if nsgo != nil {
+			dir := filepath.Dir(out)
+			nsgoFiles, err := floorplanNSGoFiles(nsgo)
+			if err != nil {
+				return err
+			}
+			nsgoDoc = &FloorplanNSGoResult{Scene: filepath.Join(dir, nsgo.Doc.Name+".scene.yaml"), Files: []string{}, Primitives: nsgo.Primitives, Openings: nsgo.Openings}
+			for _, name := range slices.Sorted(maps.Keys(nsgoFiles)) {
+				path := filepath.Join(dir, name)
+				files = append(files, file{path, nsgoFiles[name]})
+				if path != nsgoDoc.Scene {
+					nsgoDoc.Files = append(nsgoDoc.Files, path)
+				}
+			}
+		}
+		for _, f := range files {
 			if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
 				return err
 			}
@@ -145,10 +194,46 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			Bounds:      st.Bounds,
 			HasTangents: st.HasTangents,
 			Graph:       st.Graph,
+			NSGo:        nsgoDoc,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "generated %d-storey %s floorplan (%d rooms, %d doors, %d stairs, %d windows, %d tris) -> %s (%d bytes), room graph -> %s\n",
 				st.Floors, st.Style, len(st.Graph.Rooms), len(st.Graph.Doors), len(st.Graph.Stairs), len(st.Graph.Windows), st.Triangles, out, len(glb), graphOut)
+			if nsgoDoc != nil {
+				fmt.Fprintf(w, "NSGo Game CSG scene (%d box primitives, %d openings) -> %s\n", nsgoDoc.Primitives, nsgoDoc.Openings, nsgoDoc.Scene)
+			}
 		})
 	}
+}
+
+// floorplanNSGoFiles encodes the files of an -engine nsgo floorplan by name: the scene, its materials, the emission map and the props model.
+func floorplanNSGoFiles(n *scenespline.FloorplanNSGo) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	scene, err := sceneformat.Encode(n.Doc)
+	if err != nil {
+		return nil, err
+	}
+	files[n.Doc.Name+".scene.yaml"] = scene
+	for name, m := range n.Materials {
+		if files[name], err = resource.Encode(m); err != nil {
+			return nil, err
+		}
+	}
+	if n.EmissiveMap != "" {
+		img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+		img.Set(0, 0, color.White)
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, err
+		}
+		files[n.EmissiveMap] = buf.Bytes()
+	}
+	if n.Props != nil {
+		glb, _, err := sceneexportglb.ExportGLB(n.Props, nil)
+		if err != nil {
+			return nil, err
+		}
+		files[n.PropsFile] = glb
+	}
+	return files, nil
 }
