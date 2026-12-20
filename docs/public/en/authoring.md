@@ -1001,7 +1001,7 @@ kiln dismember knight.glb -cuts upperarm_l -preview out/stump.png -focus upperar
 - `-preview` renders the character with the cuts severed (`-sever` picks some), each piece pulled away from its stump by `-spread` of the character's height; `-focus` frames one stump up close with its piece out of the way.
 - A cut whose piece weighs little on its own joints, or that no triangle weighs most on, is `dismember-weak-boundary`; a boundary across edges more than two faces share is `dismember-non-manifold`; one that does not close into a loop is left uncapped as `dismember-cap-open`.
 
-NSGo Game does not read `KHR_node_visibility`, so a scene loading the output shows every cap inside the closed body until it hides the stump and cap nodes itself.
+NSGo Game does not read `KHR_node_visibility` yet ([nsgo-game#4146](https://github.com/nsgo-dev/nsgo-game/issues/4146)), so a scene loading the output shows every cap inside the closed body until it hides the stump and cap nodes itself.
 
 ### Exporting a VRM avatar
 
