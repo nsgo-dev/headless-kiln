@@ -38,7 +38,7 @@ const (
 	Dropped      = "dropped"
 )
 
-// NSGoAnchorRadius is the radius in metres of the sphere collider of the static body a joint to the world or to a static node holds its body to, and NSGoAnchorDrop how far under the pivot the sphere sits. joint3d needs a body on both sides (sceneformat/physics_joint3d.go resolveJoint3DComponent, NSGo Game v0.7.0), and a static node is a triangle mesh with no body; the anchor body stays at the pivot, where the joint takes its anchor from, while its collider sits out of the way of everything else.
+// NSGoAnchorRadius is the radius in metres of the sphere collider of the static body a joint to the world or to a static node holds its body to, and NSGoAnchorDrop how far under the pivot the sphere sits. joint3d needs a body on both sides (sceneformat/physics_joint3d.go resolveJoint3DComponent, NSGo Game v0.7.0), and a static node is a triangle mesh with no body; the anchor body stays at the pivot, where the joint takes its anchor from, while its collider sits out of the way of everything else. https://github.com/nsgo-dev/nsgo-game/issues/4207
 const (
 	NSGoAnchorRadius = 0.001
 	NSGoAnchorDrop   = 1000
