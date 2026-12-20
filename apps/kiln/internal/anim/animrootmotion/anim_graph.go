@@ -549,6 +549,7 @@ func BuildAnimGraph(sources []AnimGraphClipSource, opts AnimGraphOptions) (AnimG
 	// Build state machine, blend spaces, parameters and transitions.
 	params := buildAnimGraphParameters(tmpl)
 	blendSpaces, states, transitions, entry := buildAnimGraphMachine(clips, tmpl)
+	params = declareStateParameters(params, transitions)
 
 	return AnimGraphDocument{
 		Version:     1,
@@ -776,6 +777,20 @@ func buildAnimGraphParameters(tmpl string) []AnimGraphParameter {
 			{Name: "dead", Type: "bool", Default: false},
 		}
 	}
+}
+
+// declareStateParameters adds the parameters only some clip sets need, climbing for a climb state and interact for an interact state, when a transition reads them and the template does not declare them.
+func declareStateParameters(params []AnimGraphParameter, transitions []AnimGraphTransition) []AnimGraphParameter {
+	extra := []AnimGraphParameter{{Name: "climbing", Type: "bool", Default: false}, {Name: "interact", Type: "trigger", Default: false}}
+	for _, p := range extra {
+		if slices.ContainsFunc(params, func(q AnimGraphParameter) bool { return q.Name == p.Name }) {
+			continue
+		}
+		if slices.ContainsFunc(transitions, func(t AnimGraphTransition) bool { return strings.TrimPrefix(t.Condition, "!") == p.Name }) {
+			params = append(params, p)
+		}
+	}
+	return params
 }
 
 func roleAllowedInTemplate(role, tmpl string) bool {
