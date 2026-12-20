@@ -198,7 +198,7 @@ func indent(v any) ([]byte, error) {
 }
 
 // PreviewScale is the whole factor WriteGIF enlarges frames h pixels high by, so a pixel-art flipbook shows at least 128 pixels high.
-func PreviewScale(h int) int { return max(1, 128/max(1, h)) }
+func PreviewScale(h int) int { return max(1, (128+h-1)/max(1, h)) }
 
 // WriteGIF writes res's frames as a GIF with their times, over a grey checkerboard that shows their transparency, enlarged by PreviewScale with nearest-neighbour sampling, looping when loop is set.
 func WriteGIF(path string, res *Result, loop bool) error {
