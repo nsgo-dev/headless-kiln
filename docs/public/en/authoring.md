@@ -707,6 +707,25 @@ kiln render out/planet/planet.scene.yaml -device cpu -o out/planet.png
 - `-atmosphere` records a Nishita sky preset, its atmosphere scaled to the planet, on the scene's `atmosphere` object and in `planet.json`, for renders from the surface (`kiln render -sky-preset`) and for engines. NSGo Game's own physical sky cannot take them: it always draws Earth's atmosphere seen from the ground ([nsgo-game#4123](https://github.com/nsgo-dev/nsgo-game/issues/4123)).
 - Planets are not eroded: droplet erosion runs on one flat grid, and eroding six faces apart would tear their seams.
 
+### Fantasy world maps
+
+`kiln fantasymap` draws an illustrated world map for an RPG or strategy game, as Azgaar's Fantasy Map Generator and Wonderdraft do, and hands the game its kingdoms, settlements and rivers as data.
+
+```sh
+kiln fantasymap -seed 7 -o out/world.png -json
+kiln fantasymap -seed 7 -style atlas -kingdoms 8 -towns 40 -layers out/world-layers -worldmap out/world.worldmap.yaml -o out/atlas.png
+kiln fantasymap -from out/valley.height.png -sea 0.4 -style ink -o out/valley-map.png
+```
+
+- The land comes from `kiln terrain`'s generators: its hills preset for the continents, sinking into the sea along a ragged margin inside the frame, ridged by its mountains preset and worn by its droplet erosion. `-from` draws a heightmap instead, any file `kiln terrain -heightmap` reads, at its own aspect unless `-size` is given. The sea level is set so `-sea` of the map lies under water.
+- Every depression is filled so each land cell drains strictly downhill, and basins the fill raises deeply become lakes that drain through their outlet. Rivers follow the drainage from where enough rain has gathered to the sea, a lake, or the river they join, widening with their flow from a hairline at the source.
+- Biomes come from height, moisture (noise, nearness to water and a wetter west) and temperature (cold in the north and on high ground). Mountain and hill glyphs stand on the highest tenth and the next sixth of the land; forests, taiga, rainforest, swamps and deserts get trees, tufts and dunes, all drawn back to front so nearer glyphs overlap.
+- Each of the `-kingdoms` grows from a capital on habitable land by least cost, slowed by slopes, mountains, rivers and most by the sea, so borders follow ranges and rivers and every land cell, islands included, belongs to one. `-towns` more settlements go on the most habitable land, by rivers and coasts, kept apart; names come from syllables of a culture each kingdom draws from its climate.
+- Labels go where they overlap no other label, settlement, the compass rose or the scale bar: kingdom names first, then capitals, towns and villages, then the open seas. A label with no free place is left out and counted in the notes.
+- `-style parchment` inks sepia on aged paper, `atlas` colours the kingdoms over a blue sea with a graticule, and `ink` draws black pen on white. The same flags and seed write the same bytes.
+- `-json` lists the kingdoms (name, colour, capital, share of the land), the settlements (name, kind, pixel position, kingdom, coastal or riverside, label box), the rivers (points from source to mouth, flow, where they end), the named seas and the biomes, in image pixels with y down. `-layers` writes `land.png`, `biome.png` in the biome colours the JSON lists, `region.png` with each land pixel's kingdom ID plus one in 16 bits, `height.png` and `labels.png`, all aligned with the map.
+- `-worldmap` writes the settlements as an NSGo Game `worldmap` file: a room and a marker of the settlement's kind per settlement in the `world` area, so the game can reveal towns as they are discovered over the drawn map. The format holds only rectangular rooms, so the coasts, borders and rivers stay in the image and the JSON.
+
 ### Streaming budget
 
 `kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
