@@ -139,7 +139,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 	if (s.color.a < KILN_ALPHA_CUTOFF) {
 		discard;
 	}
-	// NSGo Game passes a visibilityRange fade as 1 - fade in 16 bits of pbr_draw.visibility.y, 0 when the card is not fading (render3d/light.go:1474 of v0.7.0), but dithers only in its own shaders (light.go:631) and gives a custom material neither the dither nor its threshold function, so the card dithers itself. The card keeps the pixels NSGo Game's own shaders drop at the same fade, so as the model fades out over the band the card fades in over, the two fill complementary pixels.
+	// NSGo Game passes a visibilityRange fade as 1 - fade in 16 bits of pbr_draw.visibility.y, 0 when the card is not fading (render3d/light.go:1474 of v0.7.0), but dithers only in its own shaders (light.go:631) and gives a custom material neither the dither nor its threshold function, so the card dithers itself. The card keeps the pixels NSGo Game's own shaders drop at the same fade, so as the model fades out over the band the card fades in over, the two fill complementary pixels (https://github.com/nsgo-dev/nsgo-game/issues/4086).
 	let dissolve = pbr_draw.visibility.y & 65535u;
 	if (dissolve > 0u && 1.0 - f32(dissolve) / 65535.0 <= 1.0 - kiln_dither_threshold(in.clip.xy)) {
 		discard;

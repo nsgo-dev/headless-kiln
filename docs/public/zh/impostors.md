@@ -26,7 +26,7 @@ kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader
 
 - `impostor.material.yaml` 用 `kiln_impostor.wgsl` 绘制卡片，把贴图集绑定到它的 `impostor_albedo`、`impostor_normal` 和 `impostor_depth` 贴图，绘制双面，线性过滤、不用 mipmap 并钳制边缘。
 - `model.glb` 是模型（`.glb` 输入原样复制，其他输入导出而来），`card.glb` 是卡片，除非 `-mesh` 指定了其他文件。
-- `impostor.scene.yaml` 把两者都放在原点，并用 `visibilityRange` 按相机距离在两者间切换。模型绘制到 JSON 中的 `lodDistance` 为止，在这个距离上包围球在 1080 像素高、60° 的视野里不高于一个烘焙格子；更远处绘制卡片。两者在这个距离的最后十分之一内抖动过渡，卡片的着色器反转了 NSGo Game 的抖动阈值，使两者填满互补的像素。可以把这两个物体复制到关卡中，或修改它们的距离。
+- `impostor.scene.yaml` 把两者都放在原点，并用 `visibilityRange` 按相机距离在两者间切换。模型绘制到 JSON 中的 `lodDistance` 为止，在这个距离上包围球在 1080 像素高、60° 的视野里不高于一个烘焙格子；更远处绘制卡片。两者在这个距离的最后十分之一内抖动过渡，卡片的着色器反转了 NSGo Game 的抖动阈值，使两者填满互补的像素（[nsgo-game#4086](https://github.com/nsgo-dev/nsgo-game/issues/4086)）。可以把这两个物体复制到关卡中，或修改它们的距离。
 - 所有路径都相对于项目根目录，即 `-o` 所在或其上层最近的含有 `game.yaml` 的目录。`-shader-out` 在其外时，WGSL 会另复制一份到 `<-o>/shaders`；`-mesh` 在其外时，会另在 `-o` 中写出 `card.glb`。
 
 ## 绘制卡片

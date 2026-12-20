@@ -26,7 +26,7 @@ With `wgsl`, `kiln billboard` also writes into `-o` what NSGo Game needs to draw
 
 - `impostor.material.yaml` draws the card through `kiln_impostor.wgsl`, binding the atlases to its `impostor_albedo`, `impostor_normal` and `impostor_depth` textures, on both faces, filtered linearly without mipmaps and clamped.
 - `model.glb` is the model (a `.glb` input as it is, anything else exported), and `card.glb` the card unless `-mesh` names another file.
-- `impostor.scene.yaml` places both at the origin and switches between them by camera distance with `visibilityRange`. The model draws up to the JSON's `lodDistance`, where the bounding sphere is no taller in a 1080-pixel, 60° view than one baked cell, and the card beyond it. The two dither across the last tenth of that distance, and the card's shader inverts NSGo Game's dither so they fill complementary pixels. Copy the two objects into a level, or change their distances.
+- `impostor.scene.yaml` places both at the origin and switches between them by camera distance with `visibilityRange`. The model draws up to the JSON's `lodDistance`, where the bounding sphere is no taller in a 1080-pixel, 60° view than one baked cell, and the card beyond it. The two dither across the last tenth of that distance, and the card's shader inverts NSGo Game's dither so they fill complementary pixels ([nsgo-game#4086](https://github.com/nsgo-dev/nsgo-game/issues/4086)). Copy the two objects into a level, or change their distances.
 - Every path is relative to the project root, the nearest directory at or above `-o` holding `game.yaml`. A `-shader-out` outside it gets a copy of the WGSL in `<-o>/shaders`, and a `-mesh` outside it a `card.glb` in `-o`.
 
 ## Drawing the card
