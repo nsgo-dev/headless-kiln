@@ -29,6 +29,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenebillboardcloud"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelodgen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelodpop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshvisible"
@@ -59,6 +60,8 @@ type LodgenResult struct {
 	FarCloud             *scenebillboardcloud.Report  `json:"farCloud,omitempty"`
 	// Visible reports what -visible-from removed from the model before LOD0.
 	Visible *scenemeshvisible.Report `json:"visible,omitempty"`
+	// PixelPop is what -pixel-pop measured the levels' switch screen sizes with.
+	PixelPop *scenelodpop.Settings `json:"pixelPop,omitempty"`
 }
 
 type LodgenManifest struct {
@@ -79,6 +82,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		maxError   float64
 		cacheSize  int
 		pixelError float64
+		pixelPop   int
+		popViews   int
+		popSteps   int
 		farLOD     string
 		farScreen  float64
 		farSize    int
@@ -101,6 +107,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.Float64Var(&pixelError, "pixel-error", scenelod.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
+	fs.IntVar(&pixelPop, "pixel-pop", 0, "set each level's screenSize from rendered pops instead of surface deviation: render it against the level before it, clay-shaded on the CPU, from -pixel-views turntable views at -pixel-steps screen sizes, and switch at the largest size where fewer than `N` pixels change at 1080p (0 disables)")
+	fs.IntVar(&popViews, "pixel-views", scenelodpop.DefaultViews, fmt.Sprintf("-pixel-pop turntable views `N` (1-%d)", scenelodpop.MaxViews))
+	fs.IntVar(&popSteps, "pixel-steps", scenelodpop.DefaultSteps, fmt.Sprintf("-pixel-pop screen sizes `N` measured, spaced evenly in log scale from 1/64 of the screen height to all of it (2-%d)", scenelodpop.MaxSteps))
 	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads), quad (1 card) or cloud (a billboard cloud of cards fitted to the model's surfaces), with an alpha-cutout material")
 	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
@@ -129,6 +138,27 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if math.IsNaN(pixelError) || math.IsInf(pixelError, 0) || pixelError <= 0 {
 			return clicore.Usagef("-pixel-error must be > 0, got %v", pixelError)
+		}
+
+		if pixelPop < 0 {
+			return clicore.Usagef("-pixel-pop must be at least 0, got %d", pixelPop)
+		}
+		if popViews < 1 || popViews > scenelodpop.MaxViews {
+			return clicore.Usagef("-pixel-views must be between 1 and %d, got %d", scenelodpop.MaxViews, popViews)
+		}
+		if popSteps < 2 || popSteps > scenelodpop.MaxSteps {
+			return clicore.Usagef("-pixel-steps must be between 2 and %d, got %d", scenelodpop.MaxSteps, popSteps)
+		}
+		if pixelPop == 0 {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "pixel-views" || f.Name == "pixel-steps" {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return clicore.Usagef("%s needs -pixel-pop", strings.Join(stray, " and "))
+			}
 		}
 
 		farLOD = strings.ToLower(strings.TrimSpace(farLOD))
@@ -278,6 +308,16 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		})
 		if err != nil {
 			return err
+		}
+		if pixelPop > 0 {
+			popOpts := scenelodpop.Options{Pixels: pixelPop, Views: popViews, Steps: popSteps, ReferenceHeight: scenelod.DefaultLODReferenceHeight}
+			measured, err := scenelodpop.Measure(context.Background(), sc.Built, chain, popOpts)
+			if err != nil {
+				return err
+			}
+			scenelodpop.Apply(chain, measured, scenelodpop.ScreenSizes(popSteps))
+			settings := popOpts.Settings()
+			doc.PixelPop = &settings
 		}
 		if dropJoint != nil || minWeight > 0 {
 			scenelod.ApplyBoneLOD(sc.Built, chain, scenelod.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
@@ -432,8 +472,8 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				if lv.AOMean != nil {
 					aoText = fmt.Sprintf(", ao %.3f", *lv.AOMean)
 				}
-				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s\n",
-					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, aoText, lodMaterialText(lv))
+				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s%s\n",
+					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, lodPopText(lv), aoText, lodMaterialText(lv))
 			}
 			if r := doc.VertexAO; r != nil {
 				how := "written as a VEC4 attribute, COLOR_0 kept"
@@ -521,6 +561,18 @@ func parseBoneLOD(spec string, levels int) (func(level int, name string) bool, e
 		}
 		return false
 	}, nil
+}
+
+// lodPopText is the text report of what -pixel-pop measured for lv against the screen size its surface deviation gives.
+func lodPopText(lv scenelod.LODGenLevelReport) string {
+	if lv.PixelErrors == nil {
+		return ""
+	}
+	s := fmt.Sprintf(" (deviation %.4f, pixel pop %.4f", lv.DeviationScreenSize, lv.PixelScreenSize)
+	if lv.PixelLimited {
+		s += ", over budget at every size"
+	}
+	return s + ")"
 }
 
 // lodMaterialText is the text report of lv's materials and textures.
