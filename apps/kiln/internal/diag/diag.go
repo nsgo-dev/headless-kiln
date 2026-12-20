@@ -372,6 +372,10 @@ const (
 	CodeLevelDataLayerEmpty   = "level-data-layer-empty"
 	CodeLevelDataLayerOverlap = "level-data-layer-overlap"
 
+	// NSGo Game world partition, kiln export -level nsgo -partition and kiln partition -engine nsgo
+	CodeLevelPartitionCellObjects = "level-partition-cell-objects"
+	CodeLevelPartitionCellBudget  = "level-partition-cell-budget"
+
 	// match-3 tile art and levels, kiln matchset
 	CodeMatchsetColorsConfusable = "matchset-colors-confusable"
 	CodeMatchsetLevelTooHard     = "matchset-level-too-hard"
