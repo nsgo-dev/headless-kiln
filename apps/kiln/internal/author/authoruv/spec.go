@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/templatewrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cardface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape/shapespec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/strokes"
@@ -47,7 +48,7 @@ import (
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "achievements", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "scene", "material", "animation", "cutscene", "pattern", "landmarks"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "achievements", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "scene", "material", "animation", "cutscene", "pattern", "landmarks"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -234,6 +235,8 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return shapespec.Format()
 	case "tilemap3d":
 		return mapspec.Format()
+	case "cardface":
+		return cardface.Format()
 	}
 	return nil, fmt.Errorf("no kiln format %q", name)
 }

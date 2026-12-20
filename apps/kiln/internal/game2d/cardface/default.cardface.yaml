@@ -1,0 +1,12 @@
+version: 1
+size: [250, 350]
+frame:
+  by: rarity
+  colors: {starter: '#7d7d7d', common: '#4a7bb7', uncommon: '#3f9e5a', rare: '#c9962b'}
+art: {rect: [18, 56, 214, 136], path: 'art/{id}.png'}
+boxes:
+  - {name: title, text: '{name}', rect: [54, 14, 180, 34], font: bold, size: [10, 20], maxLines: 1}
+  - {name: cost, text: '{cost}', rect: [8, 8, 42, 42], shape: circle, fill: '#1d3557', stroke: frame, color: '#ffffff', font: bold, size: [12, 26]}
+  - {name: type, text: '{type|title}', rect: [80, 182, 90, 22], shape: round, fill: frame, color: '#ffffff', size: [8, 13], maxLines: 1}
+  - {name: rules, text: '{rules}', rect: [22, 212, 206, 120], pad: 4, size: [8, 17]}
+back: {}

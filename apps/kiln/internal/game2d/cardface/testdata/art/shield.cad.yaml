@@ -1,0 +1,29 @@
+version: 1
+name: buckler
+units: mm
+materials:
+  wood:
+    color: "#7a4b2a"
+    roughness: 0.6
+  steel:
+    color: "#c8ccd4"
+    roughness: 0.3
+    metallic: 0.9
+parts:
+  - name: board
+    material: wood
+    primitive: cylinder
+    radius: 40
+    height: 8
+    segments: 40
+    rotDeg: [90, 0, 0]
+    ops:
+      - {op: bevel, edges: top_rim, width: 2, segments: 2}
+  - name: boss
+    material: steel
+    primitive: cylinder
+    radius: 14
+    height: 10
+    segments: 32
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 6]
