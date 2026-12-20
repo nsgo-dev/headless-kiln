@@ -267,6 +267,11 @@ func TestTilesetWangCornerIso(t *testing.T) {
 
 func TestTilesetRejectsBadInput(t *testing.T) {
 	dir := t.TempDir()
+	kit := filepath.Join(t.TempDir(), "kit")
+	if err := os.Mkdir(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTilesetKit(t, kit)
 	for _, tt := range []struct {
 		args []string
 		want string
@@ -275,6 +280,10 @@ func TestTilesetRejectsBadInput(t *testing.T) {
 		{[]string{"-view", "iso", "-size", "30x30", dir}, "divisible by 4"},
 		{[]string{"-layout", "hex", dir}, "unknown layout"},
 		{[]string{dir}, "has no center piece"},
+		{[]string{"-frames", "1", dir}, "-frames must be 0 or between 2"},
+		{[]string{"-weight", "flowers", dir}, "want name=weight"},
+		{[]string{"-weight", "center=-1", dir}, "finite number 0 or more"},
+		{[]string{"-weight", "center=2", kit}, "has none"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"tileset"}, tt.args...)...)
 		if code == clicore.ExitOK || !strings.Contains(stderr, tt.want) {

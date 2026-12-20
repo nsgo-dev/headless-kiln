@@ -6,13 +6,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -32,18 +35,33 @@ type tilesetTile struct {
 	WangID   [8]int  `json:"wangid"`
 	Coverage float64 `json:"coverage"`
 	Pieces   string  `json:"pieces"`
+	Frames   []int   `json:"frames,omitempty"`
 }
 
+// TilesetVariantDoc reports a center variant's tile: its sheet ID and cell, its name (the piece's file stem), its weight in the -nsgo file, its coverage and, when it is animated, its frames' tile IDs from its own.
+type TilesetVariantDoc struct {
+	ID       int     `json:"id"`
+	Col      int     `json:"col"`
+	Row      int     `json:"row"`
+	Name     string  `json:"name"`
+	Weight   float64 `json:"weight"`
+	Coverage float64 `json:"coverage"`
+	Frames   []int   `json:"frames,omitempty"`
+}
+
+// TilesetMeta is the .json beside a sheet: the layout's Tiles, then the center Variants' tiles after them, and FrameMs, how long each frame of an animated tile shows, whose further frames sit after those.
 type TilesetMeta struct {
-	Layout     string        `json:"layout"`
-	View       string        `json:"view"`
-	Image      string        `json:"image"`
-	TileWidth  int           `json:"tileWidth"`
-	TileHeight int           `json:"tileHeight"`
-	Columns    int           `json:"columns"`
-	Rows       int           `json:"rows"`
-	Terrain    string        `json:"terrain"`
-	Tiles      []tilesetTile `json:"tiles"`
+	Layout     string              `json:"layout"`
+	View       string              `json:"view"`
+	Image      string              `json:"image"`
+	TileWidth  int                 `json:"tileWidth"`
+	TileHeight int                 `json:"tileHeight"`
+	Columns    int                 `json:"columns"`
+	Rows       int                 `json:"rows"`
+	Terrain    string              `json:"terrain"`
+	Tiles      []tilesetTile       `json:"tiles"`
+	Variants   []TilesetVariantDoc `json:"variants,omitempty"`
+	FrameMs    int                 `json:"frameMs,omitempty"`
 }
 
 type TilesetResult struct {
@@ -61,13 +79,68 @@ type TilesetResult struct {
 	GOARCH string `json:"goarch"`
 }
 
-// tilesetKit holds the base pieces' geometry with their files' transforms baked in, in kit space, and the box around all of them.
+// tilesetKit holds the base pieces' geometry with their files' transforms baked in, in kit space, its Variants, the kit's center-<name> pieces in file-name order that each render as a tile of their own in place of center, the glTF clips that move pieces and variants, and the box around all of them.
 type TilesetKit struct {
-	Parts  [4][]scenemodel.Part `json:"-" yaml:"-" xml:"-"`
-	bounds math3d.AABB
+	Parts    [4][]scenemodel.Part `json:"-" yaml:"-" xml:"-"`
+	Variants []TilesetVariant     `json:"-" yaml:"-" xml:"-"`
+	clips    [4]*tilesetClip
+	bounds   math3d.AABB
 }
 
-// loadTilesetKit loads center, edge, outer and inner from dir, each from the first model file of that name.
+// TilesetVariant is a center-<name> piece of a kit: Name is its file's stem, such as center-flowers.
+type TilesetVariant struct {
+	Name  string
+	Parts []scenemodel.Part
+	clip  *tilesetClip
+}
+
+// tilesetClip is the first embedded glTF clip of a piece's file, which moves its nodes; frames holds the piece baked at each frame SampleFrames samples.
+type tilesetClip struct {
+	built    *scenemodel.Built
+	name     string
+	duration float64
+	piece    tileset.Piece
+	half     float64
+	frames   [][]scenemodel.Part
+}
+
+// tilesetVariantPrefix starts the file name of a center variant.
+const tilesetVariantPrefix = "center-"
+
+// tilesetPiecePath is the first model file named stem in dir, or "".
+func tilesetPiecePath(dir, stem string) string {
+	for _, ext := range tilesetPieceExts {
+		candidate := filepath.Join(dir, stem+ext)
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return ""
+}
+
+// tilesetVariantStems lists the stems of the center-<name> model files in dir, sorted, each once even when it exists in several formats.
+func tilesetVariantStems(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var stems []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), tilesetVariantPrefix) {
+			continue
+		}
+		for _, ext := range tilesetPieceExts {
+			if stem, ok := strings.CutSuffix(e.Name(), ext); ok && len(stem) > len(tilesetVariantPrefix) && !slices.Contains(stems, stem) {
+				stems = append(stems, stem)
+				break
+			}
+		}
+	}
+	slices.Sort(stems)
+	return stems, nil
+}
+
+// loadTilesetKit loads center, edge, outer and inner from dir, each from the first model file of that name, and every center-<name> variant beside them.
 func LoadTilesetKit(dir string, cellMetres float64) (*TilesetKit, []diag.Diagnostic, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -78,40 +151,163 @@ func LoadTilesetKit(dir string, cellMetres float64) (*TilesetKit, []diag.Diagnos
 	}
 	kit := &TilesetKit{bounds: math3d.AABBEmpty()}
 	var ds []diag.Diagnostic
-	for _, p := range tileset.Pieces {
-		path := ""
-		for _, ext := range tilesetPieceExts {
-			candidate := filepath.Join(dir, p.String()+ext)
-			if _, err := os.Stat(candidate); err == nil {
-				path = candidate
-				break
-			}
-		}
-		if path == "" {
-			return nil, nil, clicore.Usagef("%s has no %s piece: add %s.glb (or .gltf, .cad.yaml, .sculpt.yaml, .obj, .stl)", dir, p, p)
-		}
+	load := func(path string, p tileset.Piece) ([]scenemodel.Part, *tilesetClip, bool, error) {
 		sc, pds, _, err := LoadBakeInput(path)
 		ds = append(ds, pds...)
 		if err != nil {
-			return nil, ds, err
+			return nil, nil, false, err
 		}
 		if diag.HasErrors(pds) {
-			continue
+			return nil, nil, false, nil
 		}
 		if sc == nil || sc.Built == nil {
-			return nil, ds, fmt.Errorf("%s built no scene", path)
+			return nil, nil, false, fmt.Errorf("%s built no scene", path)
 		}
-		kit.Parts[p] = tilesetOpenSides(bakeTilesetParts(sc.Built), p, cellMetres/2)
-		if len(kit.Parts[p]) == 0 {
-			return nil, ds, clicore.Usagef("%s draws no geometry", path)
+		parts := tilesetOpenSides(bakeTilesetParts(sc.Built), p, cellMetres/2)
+		if len(parts) == 0 {
+			return nil, nil, false, clicore.Usagef("%s draws no geometry", path)
 		}
-		for _, part := range kit.Parts[p] {
-			for _, v := range part.Mesh.Positions {
-				kit.bounds = kit.bounds.ExpandPoint(v)
+		kit.expand(parts)
+		var clip *tilesetClip
+		if name, ok := tilesetFirstClip(sc.Built); ok {
+			if d, ok := scenecore5.GLTFClipDuration(sc.Built, name); ok && d > 0 {
+				clip = &tilesetClip{built: sc.Built, name: name, duration: d, piece: p, half: cellMetres / 2}
 			}
+		}
+		return parts, clip, true, nil
+	}
+	for _, p := range tileset.Pieces {
+		path := tilesetPiecePath(dir, p.String())
+		if path == "" {
+			return nil, nil, clicore.Usagef("%s has no %s piece: add %s.glb (or .gltf, .cad.yaml, .sculpt.yaml, .obj, .stl)", dir, p, p)
+		}
+		parts, clip, ok, err := load(path, p)
+		if err != nil {
+			return nil, ds, err
+		}
+		if ok {
+			kit.Parts[p], kit.clips[p] = parts, clip
+		}
+	}
+	stems, err := tilesetVariantStems(dir)
+	if err != nil {
+		return nil, ds, err
+	}
+	for _, stem := range stems {
+		// A variant stands in for the whole center piece, so it drops its faces on every side, as center does.
+		parts, clip, ok, err := load(tilesetPiecePath(dir, stem), tileset.Center)
+		if err != nil {
+			return nil, ds, err
+		}
+		if ok {
+			kit.Variants = append(kit.Variants, TilesetVariant{Name: stem, Parts: parts, clip: clip})
 		}
 	}
 	return kit, ds, nil
+}
+
+func (k *TilesetKit) expand(parts []scenemodel.Part) {
+	for _, part := range parts {
+		for _, v := range part.Mesh.Positions {
+			k.bounds = k.bounds.ExpandPoint(v)
+		}
+	}
+}
+
+// tilesetFirstClip names the first embedded glTF clip of b's models, as FindModelClip names them.
+func tilesetFirstClip(b *scenemodel.Built) (string, bool) {
+	ids := make([]string, 0, len(b.Models))
+	for id := range b.Models {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if m := b.Models[id]; m != nil && m.Doc != nil {
+			if len(m.Doc.Animations) > 0 {
+				if name := m.Doc.Animations[0].Name; name != "" {
+					return name, true
+				}
+				return "animation0", true
+			}
+		}
+	}
+	return "", false
+}
+
+// Animated reports whether any piece or variant of the kit has a glTF clip.
+func (k *TilesetKit) Animated() bool {
+	for _, c := range k.clips {
+		if c != nil {
+			return true
+		}
+	}
+	for _, v := range k.Variants {
+		if v.clip != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// PieceAnimated reports whether piece p has a glTF clip.
+func (k *TilesetKit) PieceAnimated(p tileset.Piece) bool { return k.clips[p] != nil }
+
+// VariantAnimated reports whether variant i has a glTF clip.
+func (k *TilesetKit) VariantAnimated(i int) bool { return k.Variants[i].clip != nil }
+
+// SampleFrames bakes every clip of the kit at n evenly spaced times over the longest of them, each clip looping over its own length, and returns how long each frame shows, rounded to the millisecond. Frame 0 is every clip's start.
+func (k *TilesetKit) SampleFrames(n int) (time.Duration, error) {
+	var clips []*tilesetClip
+	for _, c := range k.clips {
+		if c != nil {
+			clips = append(clips, c)
+		}
+	}
+	for _, v := range k.Variants {
+		if v.clip != nil {
+			clips = append(clips, v.clip)
+		}
+	}
+	loop := 0.0
+	for _, c := range clips {
+		loop = max(loop, c.duration)
+	}
+	for _, c := range clips {
+		restore := scenecore5.SnapshotNodeLocals(c.built)
+		c.frames = make([][]scenemodel.Part, n)
+		for f := range n {
+			if _, err := scenecore5.PoseGLTFClip(c.built, c.name, math.Mod(loop*float64(f)/float64(n), c.duration)); err != nil {
+				restore()
+				return 0, err
+			}
+			c.frames[f] = tilesetOpenSides(bakeTilesetParts(c.built), c.piece, c.half)
+			k.expand(c.frames[f])
+		}
+		restore()
+	}
+	return max(time.Millisecond, (time.Duration(loop*float64(time.Second)) / time.Duration(n)).Round(time.Millisecond)), nil
+}
+
+// Pieces returns the four base pieces as frame shows them: an animated piece baked at that frame of SampleFrames, a still one, or any piece at frame -1, at rest.
+func (k *TilesetKit) Pieces(frame int) [4][]scenemodel.Part {
+	out := k.Parts
+	for p, c := range k.clips {
+		if c != nil && frame >= 0 && frame < len(c.frames) {
+			out[p] = c.frames[frame]
+		}
+	}
+	return out
+}
+
+// VariantPieces returns Pieces(frame) with center replaced by variant i at that frame.
+func (k *TilesetKit) VariantPieces(i, frame int) [4][]scenemodel.Part {
+	out := k.Pieces(frame)
+	v := k.Variants[i]
+	out[tileset.Center] = v.Parts
+	if v.clip != nil && frame >= 0 && frame < len(v.clip.frames) {
+		out[tileset.Center] = v.clip.frames[frame]
+	}
+	return out
 }
 
 // bakeTilesetParts copies every visible part of b with its node's world transform applied, so a piece can be turned and clipped in kit space. Skinned parts keep their rest pose.
@@ -305,16 +501,22 @@ func TilesetTileDoc(l tileset.Layout, i, col, row int, t tileset.Tile, ps []tile
 		Sides: strings.Join(sides, ","), Corners: strings.Join(corners, ","),
 		WangID: tileset.WangID(l, t), Pieces: strings.Join(pieces, " "),
 	}
-	if img != nil {
-		covered := 0
-		for j := 3; j < len(img.Pix); j += 4 {
-			if img.Pix[j] >= 128 {
-				covered++
-			}
-		}
-		doc.Coverage = math.Round(float64(covered)/float64(len(img.Pix)/4)*1e4) / 1e4
-	}
+	doc.Coverage = TilesetCoverage(img)
 	return doc
+}
+
+// TilesetCoverage is the share of img's pixels at least half opaque, to four places, or 0 for no image.
+func TilesetCoverage(img *image.RGBA) float64 {
+	if img == nil {
+		return 0
+	}
+	covered := 0
+	for j := 3; j < len(img.Pix); j += 4 {
+		if img.Pix[j] >= 128 {
+			covered++
+		}
+	}
+	return math.Round(float64(covered)/float64(len(img.Pix)/4)*1e4) / 1e4
 }
 
 // tilesetImageRef is the sheet's path relative to the engine file that references it.
