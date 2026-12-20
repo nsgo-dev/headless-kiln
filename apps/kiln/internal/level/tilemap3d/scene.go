@@ -29,6 +29,8 @@ type Options struct {
 	SceneDir string
 	// Name names the scene and prefixes the directory its models go in.
 	Name string
+	// GridMap places the kit pieces as one NSGo Game grid map, with its mesh library, in the models' directory instead of an object each.
+	GridMap bool
 }
 
 // OutFile is a file the level needs beside its scene, by slash-separated path from the scene's directory.
@@ -61,17 +63,18 @@ type Report struct {
 	Unmapped []Unmapped `json:"unmapped"`
 	Blocks   int        `json:"blocks"`
 	// FlatTiles counts the blocks of no height.
-	FlatTiles      int           `json:"flatTiles"`
-	Ramps          int           `json:"ramps"`
-	Crosses        int           `json:"crosses"`
-	Billboards     int           `json:"billboards"`
-	KitPieces      int           `json:"kitPieces"`
-	AutotileMisses int           `json:"autotileMisses,omitempty"`
-	Chunks         []ChunkReport `json:"chunks"`
-	Triangles      int           `json:"triangles"`
-	Atlases        []AtlasReport `json:"atlases"`
-	Colliders      Colliders     `json:"colliders"`
-	Nodes          Nodes         `json:"nodes"`
+	FlatTiles      int            `json:"flatTiles"`
+	Ramps          int            `json:"ramps"`
+	Crosses        int            `json:"crosses"`
+	Billboards     int            `json:"billboards"`
+	KitPieces      int            `json:"kitPieces"`
+	AutotileMisses int            `json:"autotileMisses,omitempty"`
+	Chunks         []ChunkReport  `json:"chunks"`
+	Triangles      int            `json:"triangles"`
+	Atlases        []AtlasReport  `json:"atlases"`
+	Colliders      Colliders      `json:"colliders"`
+	Nodes          Nodes          `json:"nodes"`
+	GridMap        *GridMapReport `json:"gridMap,omitempty"`
 }
 
 // LayerReport counts one layer's cells.
@@ -237,11 +240,23 @@ func Build(src *Source, f *mapspec.File, o Options) (*Result, error) {
 		rep.Chunks = append(rep.Chunks, c)
 	}
 
-	kitObjs, err := lv.kitObjects(o.SceneDir)
-	if err != nil {
-		return nil, err
+	if o.GridMap {
+		obj, files, gr, err := lv.kitGridMap(dir, o.Name)
+		if err != nil {
+			return nil, err
+		}
+		if obj != nil {
+			objs = append(objs, *obj)
+			res.Files = append(res.Files, files...)
+			rep.GridMap = gr
+		}
+	} else {
+		kitObjs, err := lv.kitObjects(o.SceneDir)
+		if err != nil {
+			return nil, err
+		}
+		objs = append(objs, kitObjs...)
 	}
-	objs = append(objs, kitObjs...)
 	bills, files, err := lv.billboards(dir)
 	if err != nil {
 		return nil, err

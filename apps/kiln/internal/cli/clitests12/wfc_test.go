@@ -15,11 +15,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func runWFC(t *testing.T, args ...string) clitexpack.WfcResult {
@@ -294,4 +298,81 @@ func TestWFCCLITiles(t *testing.T) {
 	if !reflect.DeepEqual(la.Doc.Layers, lb.Doc.Layers) {
 		t.Fatal("the level without tiles differs from the one by -connectors")
 	}
+}
+
+// TestWFCCLIGridMap writes the same castle level as a scene and as a grid map, loads the grid map scene with Kiln's loader, and renders both from the same camera, which must draw the same pixels.
+func TestWFCCLIGridMap(t *testing.T) {
+	dir := t.TempDir()
+	kitDir := filepath.Join(dir, "kit")
+	if code, _, stderr := clitest1.RunCapture(t, "modular", "-theme", "castle", "-out-dir", kitDir); code != clicore.ExitOK {
+		t.Fatalf("modular: exit %d\n%s", code, stderr)
+	}
+	args := []string{"-kit", kitDir, "-size", "6x1x6", "-seed", "7", "-border", "empty", "-rotations", "floor=0"}
+	scene := filepath.Join(dir, "keep.scene.yaml")
+	grid := filepath.Join(dir, "grid", "keep.scene.yaml")
+	a := runWFC(t, append(args, "-o", scene)...)
+	b := runWFC(t, append(args, "-format", "gridmap", "-o", grid)...)
+	if a.Format != "scene" || a.GridMap != nil || b.Format != "gridmap" || b.GridMap == nil || !slices.Equal(a.Pieces, b.Pieces) {
+		t.Fatalf("scene %+v, grid map %+v", a, b)
+	}
+	g := b.GridMap
+	if g.GridMap != filepath.Join(dir, "grid", "keep.gridmap.yaml") || g.MeshLibrary != filepath.Join(dir, "grid", "keep.meshlib.glb") || g.Boxes == 0 || g.Items == 0 {
+		t.Fatalf("grid map %+v", g)
+	}
+	first, err := os.ReadFile(g.GridMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runWFC(t, append(args, "-format", "gridmap", "-o", grid)...)
+	if again, _ := os.ReadFile(g.GridMap); string(again) != string(first) {
+		t.Fatal("the same seed wrote a different grid map")
+	}
+	sc, ds, err := sceneclothedit1.Load(grid, scenecore2.LoadOptions{})
+	if err != nil || len(sc.Built.GridMaps) != 1 {
+		t.Fatalf("load: %v %v", err, ds)
+	}
+	for _, d := range ds {
+		if d.Severity == diag.Error {
+			t.Fatalf("load: %+v", d)
+		}
+	}
+	// A wfc level has no camera or light, so both scenes get the same ones looking down on the grid.
+	raw, err := os.ReadFile(filepath.Join(kitDir, "kit.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kit scenevertex.ModularKitManifest
+	if err := json.Unmarshal(raw, &kit); err != nil {
+		t.Fatal(err)
+	}
+	c := 2.5 * kit.Grid
+	view := []sceneformat.ObjectDoc{
+		{ID: "camera", X: float32(c + 9*kit.Grid*0.55), Y: float32(9 * kit.Grid * 0.8), PosZ: float32(c + 9*kit.Grid*0.75), RotX: -0.86, RotY: float32(math.Atan2(0.55, 0.75)), Camera: &sceneformat.Camera3DDoc{FOV: sceneformat.Float32(40), Current: true}},
+		{ID: "sun", Y: 20, RotX: -0.9, RotY: 0.6, Light: &sceneformat.LightDoc{Kind: sceneformat.LightDirectional, Intensity: sceneformat.Float32(2.4), Shadows: true}},
+	}
+	for _, f := range []string{scene, grid} {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: f})
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc.Layers[0].Objects = append(doc.Layers[0].Objects, view...)
+		if data, err = sceneformat.Encode(doc); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	render := func(scene, png string) {
+		if code, stdout, stderr := clitest1.RunCapture(t, "render", scene, "-size", "64x36", "-device", "cpu", "-o", png); code != clicore.ExitOK {
+			t.Fatalf("render %s: exit %d\n%s%s", scene, code, stdout, stderr)
+		}
+	}
+	render(scene, filepath.Join(dir, "scene.png"))
+	render(grid, filepath.Join(dir, "grid.png"))
+	gametest.AssertGoldenTolerant(t, filepath.Join(dir, "scene.png"), clitest2.DecodePNGFile(t, filepath.Join(dir, "grid.png")), gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
 }
