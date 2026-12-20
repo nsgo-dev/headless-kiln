@@ -10518,11 +10518,14 @@ kiln smokesim [flags]
 | `-emitter-pos x,y,z` |  | emitter centre x,y,z in metres, x and z from the domain's centre, y from its floor (default 0,0.1\*height,0) |
 | `-emitter-size size` |  | emitter size in metres, one value or x,y,z: a sphere's diameter, a box's extent, a plane's width and depth, or a mesh's longest side (default a quarter of the narrower floor side) |
 | `-emitter-vel x,y,z` | `0,0,0` | emitter initial velocity x,y,z in m/s |
+| `-engine engine` |  | also write the gas for an engine beside -o: nsgo (\<stem>.scene.yaml, an NSGo Game scene whose smokeDomain object runs the simulation live, its source rate calibrated by running it, with a report of the settings it carries approximately or not at all) |
 | `-flame-ignition float` | `1.5` | heat at a flame's edge (Blender's Flame Ignition) |
 | `-flame-intensity float` | `5` | flame glow per metre (>= 0) |
 | `-flame-max-temp float` | `3` | heat at a flame's core (Blender's Flame Maximum) |
 | `-flame-rate float` | `1` | fuel a fire emitter sets (Blender's Flame Rate, >= 0) |
 | `-flame-smoke float` | `1` | smoke given off by burning fuel (Blender's Flame Smoke, >= 0) |
+| `-fog-fit` |  | with -engine nsgo, also fit a fogVolume (box, ellipsoid or cylinder, whichever fits best) to the simulated density by least squares and add it to the scene hidden, a static haze for distant or low-end views |
+| `-fog-frame N` | `mean` | density -fog-fit fits: mean (averaged over every frame), last, or a sheet frame N from 0 |
 | `-fps int` | `24` | frame rate; the simulation steps 1/fps/substeps seconds at a time, fps\*substeps at most 240 |
 | `-frames int` | `32` | frames to bake (1-1024) |
 | `-json` |  | write one JSON document to stdout, also on failure |
