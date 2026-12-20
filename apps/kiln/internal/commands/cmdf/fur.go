@@ -432,7 +432,7 @@ func f32(v [3]float64) math3d.Vec3 {
 
 // furScene writes the groom as NSGo Game strand fur: for a model, a new scene of two objects, the model with the fur seen up to lod and the shells beyond it; for a scene object, the input scene with the fur on the object and the shells as its child.
 //
-// NSGo Game has no LOD switch between strand fur and other geometry, and the fur takes its object's visibilityRange (nsgo-game pkg/scenemodel/fur.go buildFur), so the strands cannot be culled apart from the mesh they grow on: the object carrying them ends at lod and the shells, whose base layer stands in for the mesh, begin there, each fading over a tenth of lod.
+// NSGo Game has no LOD switch between strand fur and other geometry, and the fur takes its object's visibilityRange (nsgo-game pkg/scenemodel/fur.go buildFur), so the strands cannot be culled apart from the mesh they grow on: the object carrying them ends at lod and the shells, whose base layer stands in for the mesh, begin there, each fading over a tenth of lod. https://github.com/nsgo-dev/nsgo-game/issues/4174
 func furScene(src *furSource, out string, glb []byte, lod float64, o furshell.Options, worldArea float64, rootColor, tipColor string, masked bool, doc *FurResult) error {
 	fur, want := furshell.FurDoc(o, worldArea, strings.ToLower(rootColor), strings.ToLower(tipColor))
 	doc.FurCount, doc.FurWanted, doc.LODDistance = fur.Count, want, lod
