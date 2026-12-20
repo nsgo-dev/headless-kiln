@@ -14,7 +14,7 @@ import (
 // NodeVisibility is the glTF extension that hides the cap nodes until a limb is severed.
 const NodeVisibility = "KHR_node_visibility"
 
-// Annotate writes the cut into glb, the binary glTF exported from the scene Apply changed: each piece, stump and cap node gets its role under ExtrasKey in its extras, the stumps and caps start hidden through KHR_node_visibility, and the manifest goes into the root's extras. NSGo Game's exporter writes neither node extras nor node visibility, so they are added to the file it wrote.
+// Annotate writes the cut into glb, the binary glTF exported from the scene Apply changed: each piece, stump and cap node gets its role under ExtrasKey in its extras, the stumps and caps start hidden through KHR_node_visibility, and the manifest goes into the root's extras. NSGo Game's exporter writes neither node extras nor node visibility, so they are added to the file it wrote: https://github.com/nsgo-dev/nsgo-game/issues/4146
 func Annotate(glb []byte, res *Result) ([]byte, error) {
 	roles := make(map[string]any, len(res.roles))
 	hidden := map[string]bool{}
