@@ -304,6 +304,14 @@ const (
 	CodeBulletsUndodgeable = "bullets-undodgeable"
 	CodeBulletsOutOfReach  = "bullets-out-of-reach"
 	CodeBulletsOverBudget  = "bullets-over-budget"
+
+	// sound-effect captions, kiln audiopack -captions
+	CodeCaptionMissing      = "caption-missing"
+	CodeCaptionDerived      = "caption-derived"
+	CodeCaptionTooLong      = "caption-too-long"
+	CodeCaptionLoopInterval = "caption-loop-interval"
+	CodeCaptionDuplicateKey = "caption-duplicate-key"
+	CodeCaptionUnused       = "caption-unused"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

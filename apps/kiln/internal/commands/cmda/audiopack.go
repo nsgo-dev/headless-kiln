@@ -38,29 +38,30 @@ type audiopackLoop struct {
 }
 
 type audiopackClip struct {
-	Name               string         `json:"name"`
-	Input              string         `json:"input"`
-	Output             string         `json:"output,omitempty"`
-	InputSampleRate    int            `json:"inputSampleRate"`
-	InputChannels      int            `json:"inputChannels"`
-	InputSeconds       float64        `json:"inputSeconds"`
-	SampleRate         int            `json:"sampleRate"`
-	Channels           int            `json:"channels"`
-	Frames             int            `json:"frames"`
-	Seconds            float64        `json:"seconds"`
-	LUFSBefore         *float64       `json:"lufsBefore"`
-	LUFSAfter          *float64       `json:"lufsAfter"`
-	TruePeakBefore     *float64       `json:"truePeakBefore"`
-	TruePeakAfter      *float64       `json:"truePeakAfter"`
-	GainDB             float64        `json:"gainDB"`
-	Limited            bool           `json:"limited"`
-	LimiterReductionDB float64        `json:"limiterReductionDB,omitempty"`
-	TrimmedStartMs     *float64       `json:"trimmedStartMs,omitempty"`
-	TrimmedEndMs       *float64       `json:"trimmedEndMs,omitempty"`
-	Loop               *audiopackLoop `json:"loop,omitempty"`
-	Dithered           bool           `json:"dithered"`
-	SpriteStartFrame   *int           `json:"spriteStartFrame,omitempty"`
-	Notes              []string       `json:"notes,omitempty"`
+	Name               string            `json:"name"`
+	Input              string            `json:"input"`
+	Output             string            `json:"output,omitempty"`
+	InputSampleRate    int               `json:"inputSampleRate"`
+	InputChannels      int               `json:"inputChannels"`
+	InputSeconds       float64           `json:"inputSeconds"`
+	SampleRate         int               `json:"sampleRate"`
+	Channels           int               `json:"channels"`
+	Frames             int               `json:"frames"`
+	Seconds            float64           `json:"seconds"`
+	LUFSBefore         *float64          `json:"lufsBefore"`
+	LUFSAfter          *float64          `json:"lufsAfter"`
+	TruePeakBefore     *float64          `json:"truePeakBefore"`
+	TruePeakAfter      *float64          `json:"truePeakAfter"`
+	GainDB             float64           `json:"gainDB"`
+	Limited            bool              `json:"limited"`
+	LimiterReductionDB float64           `json:"limiterReductionDB,omitempty"`
+	TrimmedStartMs     *float64          `json:"trimmedStartMs,omitempty"`
+	TrimmedEndMs       *float64          `json:"trimmedEndMs,omitempty"`
+	Loop               *audiopackLoop    `json:"loop,omitempty"`
+	Dithered           bool              `json:"dithered"`
+	SpriteStartFrame   *int              `json:"spriteStartFrame,omitempty"`
+	Notes              []string          `json:"notes,omitempty"`
+	Caption            *audiopackCaption `json:"caption,omitempty"`
 }
 
 type audiopackSprite struct {
@@ -77,8 +78,9 @@ type audiopackSprite struct {
 
 type audiopackResult struct {
 	clikit.Result
-	Clips  []audiopackClip  `json:"clips"`
-	Sprite *audiopackSprite `json:"sprite,omitempty"`
+	Clips    []audiopackClip    `json:"clips"`
+	Sprite   *audiopackSprite   `json:"sprite,omitempty"`
+	Captions *audiopackCaptions `json:"captions,omitempty"`
 }
 
 // optFloat is a float flag that records whether it was given.
@@ -203,6 +205,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&rate, "rate", 0, "resample to this sample `rate` in Hz with a band-limited windowed-sinc filter (0 keeps each clip's)")
 	fs.StringVar(&sprite, "sprite", "", "also concatenate the processed clips into this audio sprite `file` (.wav), with <name>.json, <name>.howler.json and <name>.phaser.json beside it")
 	fs.DurationVar(&gap, "gap", 250*time.Millisecond, "`duration` of silence between clips in -sprite")
+	caps := defineCaptionFlags(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -254,6 +257,10 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return clikit.Usagef("-true-peak must be at most 0 dBTP, got %g", peak.v)
 			}
 			o.Ceiling, o.CeilingDBTP = true, peak.v
+		}
+		cr, err := startCaptions(caps, fs, outDir)
+		if err != nil {
+			return err
 		}
 		files, err := audiopackInputs(args)
 		if err != nil {
@@ -311,6 +318,15 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 					return err
 				}
 				clip.Output = p
+				if cr != nil {
+					f := mediaaudioprep.ClipFacts{Name: name, Input: in, Seconds: clip.Seconds, LUFS: rep.LUFSBefore}
+					if out.Loop != nil {
+						f.Loop, f.LoopSeconds = true, float64(out.Loop.End-out.Loop.Start)/float64(out.SampleRate)
+					}
+					if clip.Caption, err = cr.clip(f, p); err != nil {
+						return err
+					}
+				}
 			}
 			doc.Clips = append(doc.Clips, clip)
 			spriteIn = append(spriteIn, mediaaudioprep.SpriteClip{Name: name, Buf: out})
@@ -332,6 +348,14 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			s := &audiopackSprite{File: files.File, Manifest: files.Manifest, Howler: files.Howler, Phaser: files.Phaser, SampleRate: buf.SampleRate, Channels: buf.Channels, Frames: buf.Frames(), Seconds: float64(buf.Frames()) / float64(buf.SampleRate), GapFrames: gapFrames}
 			doc.Sprite = s
+		}
+		if cr != nil {
+			sum, ds, err := cr.finish()
+			if err != nil {
+				return err
+			}
+			doc.Captions = sum
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
 
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
@@ -357,9 +381,22 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				for _, n := range c.Notes {
 					fmt.Fprintf(w, "%s: %s\n", c.Name, n)
 				}
+				if c.Caption != nil {
+					fmt.Fprintf(w, "%s: %s\n", c.Name, captionSummary(c.Caption))
+				}
 			}
 			if s := doc.Sprite; s != nil {
 				fmt.Fprintf(w, "sprite: %d clips, %.3f s -> %s, %s, %s, %s\n", len(doc.Clips), s.Seconds, s.File, s.Manifest, s.Howler, s.Phaser)
+			}
+			if c := doc.Captions; c != nil {
+				fmt.Fprintf(w, "captions: %d derived for review, %d missing", c.Derived, c.Missing)
+				if c.Strings != "" {
+					fmt.Fprintf(w, " -> %s", c.Strings)
+				}
+				if c.Merged != "" {
+					fmt.Fprintf(w, ", merged into %s", c.Merged)
+				}
+				fmt.Fprintln(w)
 			}
 		})
 	}

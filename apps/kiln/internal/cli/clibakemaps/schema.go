@@ -12,7 +12,7 @@ import (
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
 var FormatNames = authoruv.Formats()
 
-const FormatArgs = "[cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]"
+const FormatArgs = "[cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]"
 
 // formatArg returns the format args name, or def when there is none.
 func FormatArg(cmd string, args []string, def string) (string, error) {

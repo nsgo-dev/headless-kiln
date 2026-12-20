@@ -1,0 +1,6 @@
+# Captions for the sounds of a small level, as a writer keeps them.
+captions:
+  - {sound: footstep_*, text: "[footsteps]", minInterval: 1s}
+  - {sound: door_creak, text: "[door creaks]", key: sfx.door.creak}
+  - {sound: alarm, text: "[alarm blaring]", kind: important}
+  - {sound: amb_*, text: "[wind howling]", minInterval: 4s}
