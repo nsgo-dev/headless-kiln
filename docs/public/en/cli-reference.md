@@ -9912,6 +9912,39 @@ kiln bullets [flags] [patterns.yaml]
 | `-strip PNG` |  | write a PNG strip of frames at -strip-times |
 | `-strip-times seconds` |  | comma-separated seconds of the strip's frames (default four evenly spaced) |
 
+## kiln matchset
+
+Draw the tile art of a match-3 game in NSGo Game's match3 terms, as Candy Crush-style art packs and Match-3 Kit generators do: a piece per colour with its own silhouette, line, area and colour-bomb specials, bring-down items, jelly, ice, chain and crate blockers at each hit-point stage, pop and hint animations, in flat or pixel style, packed into a TexturePacker atlas sprite.LoadAtlas reads with frames named as level layouts name the pieces; check the colours stay apart under protanopia, deuteranopia and tritanopia with NSGo Game's a11y simulation; play-test a level with match3.Simulate for its win rate and moves left against difficulty bounds; and draw a sample board, with JUnit or SARIF reports for CI.
+
+```sh
+kiln matchset [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-colors int` | `6` | piece colours, 3 to 8, taken in order from red, orange, yellow, green, blue, purple, pink, white, each with its own silhouette (default the level's) |
+| `-columns row` |  | frames a row of the sheet (default a square grid) |
+| `-hint-frames frames` | `8` | frames of each piece's hint (selected) pulse, which loops; 0 draws none |
+| `-hint-ms milliseconds` | `70` | milliseconds each hint frame shows |
+| `-hp stages` | `3` | hit-point stages drawn of each blocker kind, 1 to 9, more where the level's blockers start higher |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level file` |  | match3 level YAML file to draw the colours of, play-test and preview |
+| `-max-win rate` | `0.95` | with -level, the highest win rate (0 to 1) before matchset-level-too-easy |
+| `-min-win rate` | `0.2` | with -level, the lowest win rate (0 to 1) before matchset-level-too-hard |
+| `-o dir` | `matchset` | dir to write the sheet matchset.png and its TexturePacker atlas matchset.json to |
+| `-palette colours` |  | comma-separated colours #rrggbb or name=#rrggbb in place of the built-in ones, one per colour, each keeping its colour's silhouette |
+| `-policy string` | `goal` | with -level, how the simulated player picks a swap: best, goal, random (match3's PolicyGoalFirst, PolicyBestScore and PolicyRandom) |
+| `-pop-frames frames` | `6` | frames of each piece's pop (clear) animation, which plays once; 0 draws none |
+| `-pop-ms milliseconds` | `40` | milliseconds each pop frame shows |
+| `-preview PNG` |  | write a PNG of a board drawn with the set, the level's or a sample 8x8 one, with the hint's two pieces mid-pulse |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-seed seed` | `1` | random seed of the play-test and the preview board's fill; the same flags and seed write the same bytes |
+| `-size pixels` | `64` | frame width and height in pixels, 16 to 256 |
+| `-style style` | `flat` | drawing style: flat (antialiased, shaded, glossy) or pixel (hard-edged pixel art on a grid a quarter of -size) |
+| `-threshold float` | `40` | smallest a11y.ColorDistance (sRGB, 0 to 441) two colours may have after a11y.Simulate under normal vision, protanopia, deuteranopia or tritanopia; closer pairs are matchset-colors-confusable |
+| `-trials int` | `100` | with -level, playthroughs to simulate |
+
 ## kiln rumble
 
 Derive controller rumble and haptic patterns from sound effects, as Core Haptics export tools, Nice Vibrations and Wwise motion do: the heavy and light motors follow the sound's low and high band envelopes with pulses at its transients, written as NSGo Game rumble steps (JSON and Go), Apple AHAP or Nice Vibrations .haptic, with a preview plot.

@@ -3919,6 +3919,26 @@ kiln bullets boss.bullets.yaml -pattern ring -near 40 -report sarif -report-out 
 - `-sprites` writes each frame the patterns use, `orb`, `needle` (pointing along +X, for `faceHeading`) or `star`, sized four hit radii, as straight-alpha PNGs fading to clear at the border, bright enough to draw additively, with a TexturePacker atlas `bullets.png` and `bullets.json` that `sprite.LoadAtlas` reads. Previews draw with these sprites in Kiln, since NSGo Game's `Field.Draw` needs a canvas.
 - `-json` reports the patterns with their lines and seeds, the peak count, the tightest gap, the windows and a timeline of each tenth of a second.
 
+### Match-3 tile art
+
+`kiln matchset` draws the tile art of a match-3 game in NSGo Game's own terms (`pkg/match3`), as Candy Crush-style art packs and Match-3 Kit generators do, checks that its colours stay apart for colour-blind players and play-tests a level with match3's own simulator.
+
+```sh
+kiln matchset -colors 6 -style flat -o art -preview board.png
+kiln matchset -level level1.yaml -trials 200 -min-win 0.3 -max-win 0.8 -o art -preview level1.png
+kiln matchset -colors 3 -palette ruby=d01c3a,jade=1fa35b,gold=f2c230 -threshold 50 -report sarif -report-out colors.sarif
+```
+
+- `-colors` (6; 3 to 8) takes red, orange, yellow, green, blue, purple, pink and white in order, each with its own silhouette: circle, square, star, triangle, diamond, hexagon, heart and crescent, so the set reads without colour. With `-level` the colours are the level's, a name of a built-in colour taking its hue and silhouette. `-palette` replaces the hues, one `rrggbb` or `name=rrggbb` a colour (the `#` optional); each keeps its silhouette.
+- Every frame is named as match3 level layouts name the piece, so a game maps board cells to frames 1:1: `<color>`, `<color>:line_h` and `<color>:line_v` (striped), `<color>:area` (wrapped), `special:color` (the colourless colour bomb) and `item` (a bring-down item). Blockers are `<kind>:<hp>`: `jelly` (an underlay, drawn under the piece), `ice` and `chain` (drawn over it) and `crate` (in its place), each at hit points 1 to `-hp` (3), or the level's highest, with that many pips; higher hit points use the last stage.
+- Each piece also has a `<piece>:pop` animation of `-pop-frames` (6) frames of `-pop-ms` (40) that squashes, swells, fades and throws sparkles and plays once, and a looping `<piece>:hint` pulse of `-hint-frames` (8) frames of `-hint-ms` (70) that brightens and haloes it; frames are `<animation>:<n>`.
+- `-style flat` is antialiased and glossy; `pixel` is hard-edged pixel art on a grid a quarter of `-size` (64) with an outline and banded shading. It draws in pure Go, the same bytes for the same flags and seed on one architecture.
+- The frames go to `-o` (`matchset`) as `matchset.png`, a grid `-columns` wide with a 2-pixel gutter, and `matchset.json`, a TexturePacker atlas whose Aseprite frame tags `sprite.LoadAtlas` turns into the animations.
+- The colours are compared pairwise after `a11y.Simulate` under normal vision, protanopia, deuteranopia and tritanopia with `a11y.ColorDistance` (sRGB, 0 to 441). A pair closer than `-threshold` (40) is a `matchset-colors-confusable` warning naming the vision and the silhouettes that still tell them apart. The built-in colours stay at least 46 apart; the first six at least 55.
+- `-level` plays the level `-trials` (100) times with `match3.Simulate` from `-seed`, the player picking swaps by `-policy`: `goal` (the move that advances the goals most), `best` (the highest-scoring move, as `Board.Hint` picks) or `random`. It reports the win rate, the moves left in won trials, the moves used and the mean goal progress; a win rate under `-min-win` (0.2) is `matchset-level-too-hard` and over `-max-win` (0.95) `matchset-level-too-easy`, errors at the level's `moves` line. match3's simulation reports progress over all goals only, not each goal's.
+- `-preview` draws the level's board, or a sample 8x8 board with every special and blocker, filled from `-seed`, with the hint's two pieces mid-pulse. A special match3's default rules do not define, which a layout may still name, has no frame and is left out and listed.
+- `-json` reports the colours with their silhouettes, every still frame with its `match3.Piece` or blocker kind and hit points, the animations, the closest pair under each vision and the play-test.
+
 ## Common mistakes
 
 This scene has five of them:
@@ -4312,5 +4332,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `caption-loop-interval` | inspect | warning | A looping sound's caption has no `minInterval`, so each restart captions it again. The fix is a `minInterval` of at least the loop's length. |
 | `caption-duplicate-key` | inspect | error | Two sounds give one caption key two texts, which one string table cannot hold. The fix is another key for one of them, or the same text. |
 | `caption-unused` | inspect | warning | A `-captions-table` entry matches no packed sound. The fix is the name or glob, or removing the entry. |
+| `matchset-colors-confusable` | inspect | warning | Two `kiln matchset` colours are closer than `-threshold` after NSGo Game's simulation of a colour vision; the message says which vision and whether their silhouettes still tell them apart. The fix is a lighter, darker or bluer colour in `-palette`. |
+| `matchset-level-too-hard` | inspect | error | `kiln matchset -level` won fewer of its simulated playthroughs than `-min-win`. The fix is more moves or time, lower targets, or fewer colours or blockers. |
+| `matchset-level-too-easy` | inspect | error | `kiln matchset -level` won more of its simulated playthroughs than `-max-win`; the message gives the moves the wins had left. The fix is fewer moves or time, higher targets, or more colours or blockers. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |
