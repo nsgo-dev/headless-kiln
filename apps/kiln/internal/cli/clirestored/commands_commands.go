@@ -121,6 +121,7 @@ var (
 	forgeCommand        = cliassemble2.FromKit(cmdf.ForgeCommand)
 	FortressCommand     = cliassemble2.FromKit(cmdf.FortressCommand)
 	FoundryCommand      = cliassemble2.FromKit(cmdf.FoundryCommand)
+	FurCommand          = cliassemble2.FromKit(cmdf.FurCommand)
 	FurnitureCommand    = cliassemble2.FromKit(cmdf.FurnitureCommand)
 	gasstationCommand   = cliassemble2.FromKit(cmdg.GasstationCommand)
 	GlassworksCommand   = cliassemble2.FromKit(cmdg.GlassworksCommand)

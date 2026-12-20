@@ -420,6 +420,11 @@ const (
 	CodePlanGeneratorUnknown   = "plan-generator-unknown"
 	CodePlanGeneratorOutput    = "plan-generator-output"
 	CodePlanFulfilFailed       = "plan-fulfil-failed"
+
+	// game fur, kiln fur
+	CodeFurOverBudget   = "fur-over-budget"
+	CodeFurCountClamped = "fur-count-clamped"
+	CodeFurUnmapped     = "fur-unmapped"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
