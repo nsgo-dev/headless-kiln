@@ -93,3 +93,16 @@ vec3 n = normalize(mat3(m) * normal);
 ```
 
 要在帧之间混合，就把两帧都解码后插值：位置用线性插值，刚体模式下四元数用归一化线性插值（nlerp）；这样做是安全的，因为每个碎块的四元数在相邻帧之间始终位于同一半球。骨骼模式下，混合蒙皮后的位置，或混合两帧的矩阵；对相邻帧来说后者已足够接近。
+
+## NSGo Game
+
+`-nsgo` 会额外写出一个 NSGo Game 播放器。它写出自定义 WGSL 着色器 `nsgo/kiln_vat.wgsl`；写出 `nsgo/<name>.material.yaml`，其中绑定 `pos.png` 和 `norm.png`，并把第一个片段在 `vat.json` 中的常量作为参数；还写出 `nsgo/<name>.glb`。它在 `vat.json` 旁边写出 `<name>.scene.yaml`，用这个材质摆放网格，并配一台相机。NSGo Game 按这些文件相对项目根目录的路径引用它们；项目根目录是 `-out-dir` 本身或其上层中最近一个含有 `game.yaml` 的目录。在项目内渲染时，用 `-asset-root` 把项目根目录传给 `kiln render`。
+
+```sh
+kiln vat knight.glb -clip walk -nsgo -nsgo-time 0.4 -out-dir knight-vat
+kiln render knight-vat/knight.scene.yaml -device cpu -o walk.png
+```
+
+NSGo Game 不给自定义着色器 `TEXCOORD_1`，所以着色器根据顶点索引找到每个顶点的纹素。因此 `<name>.glb` 把静止姿势网格存成一个按纹素顺序排列的图元。NSGo Game 以每通道 8 位读取纹理，也不读取 EXR，所以 `-nsgo` 默认使用 `png8`，并拒绝其他格式。它也拒绝刚体模式和骨骼模式，因为这两种模式需要自定义着色器拿不到的查找属性。
+
+着色器没有时钟，所以游戏要在每帧设置以秒为单位的 `vat_time` 参数。`-nsgo-time` 设置它的初始值，也就是 `kiln render` 显示的姿势。要播放叠放的其他片段，就按 `clips` 表中那个片段的行设置 `vat_start_row`、`vat_frame_count`、`vat_fps` 和 `vat_loop`。自定义着色器拿不到场景灯光，所以着色器自己用一盏朝向 `vat_light_dir` 的平行光照亮 `vat_color`；`vat_ambient` 是每个面都能得到的光照比例，为 1 时以无光照方式绘制该颜色。这个物体不投射阴影，因为 NSGo Game 的阴影通道会画出静止姿势。它的剔除包围盒会扩大到能容纳每一帧。

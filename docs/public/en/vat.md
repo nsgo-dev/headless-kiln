@@ -93,3 +93,16 @@ vec3 n = normalize(mat3(m) * normal);
 ```
 
 To blend between frames, decode both and interpolate: positions linearly, and in rigid mode the quaternions with a normalized lerp, which is safe because each piece's quaternions stay on one hemisphere from frame to frame. In bones mode, blend the skinned positions, or the two frames' matrices, which is close enough for neighbouring frames.
+
+## NSGo Game
+
+`-nsgo` adds a player for NSGo Game. It writes `nsgo/kiln_vat.wgsl`, a custom WGSL shader; `nsgo/<name>.material.yaml`, which binds `pos.png` and `norm.png` and holds the first clip's `vat.json` constants as params; and `nsgo/<name>.glb`. Beside `vat.json` it writes `<name>.scene.yaml`, which places the mesh with that material under a camera. NSGo Game names these files by their paths from the project root, which is the nearest directory at or above `-out-dir` that holds `game.yaml`. Inside a project, pass `kiln render` the project root with `-asset-root`.
+
+```sh
+kiln vat knight.glb -clip walk -nsgo -nsgo-time 0.4 -out-dir knight-vat
+kiln render knight-vat/knight.scene.yaml -device cpu -o walk.png
+```
+
+NSGo Game gives a custom shader no `TEXCOORD_1`, so the shader finds each vertex's texel from its vertex index. That is why `<name>.glb` holds the rest-pose mesh as one primitive in texel order. NSGo Game reads textures at 8 bits per channel and does not read EXR, so `-nsgo` defaults to `png8` and refuses the other formats. It also refuses rigid and bones modes, which need lookup attributes that custom shaders do not get.
+
+A shader has no clock, so the game sets the `vat_time` param, in seconds, each frame. `-nsgo-time` sets its starting value, which is the pose `kiln render` shows. To play another stacked clip, set `vat_start_row`, `vat_frame_count`, `vat_fps` and `vat_loop` from that clip's row in the `clips` table. Custom shaders get no scene lights, so the shader lights `vat_color` itself with one directional light towards `vat_light_dir`; `vat_ambient` is the share of light every side gets, and 1 draws the colour unlit. The object casts no shadow, because NSGo Game's shadow pass would draw the rest pose. Its cull bounds grow until they hold every frame.

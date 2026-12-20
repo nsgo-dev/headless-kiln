@@ -145,7 +145,7 @@ Read the docs at [nsgo.dev/kiln/docs](https://nsgo.dev/kiln/docs/); their source
 - [Command reference](docs/public/en/cli-reference.md): generated reference of every command and flag.
 - [Free 3D assets](docs/public/en/assets.md): search, download and use library assets, their licences and API keys.
 - [Generated assets](docs/public/en/generate.md): concept images, turnarounds and 3D models from generative providers, their cost, cache and provenance.
-- [Vertex animation textures](docs/public/en/vat.md): soft and rigid VAT bundles, stacked clips, PNG and EXR formats, and the shader decoding maths.
+- [Vertex animation textures](docs/public/en/vat.md): soft and rigid VAT bundles, stacked clips, PNG and EXR formats, the shader decoding maths, and an NSGo Game player.
 - [Octahedral impostors](docs/public/en/impostors.md): impostor atlases and the generated Unity, Unreal, Godot and WGSL shaders that draw them, and billboard clouds that need no shader.
 - [Interiors](docs/public/en/interiors.md): furnished room atlases, facade windows tagged with a room each, the interior-mapping shader for Unreal, Unity and Godot, and walkable floorplans with their room graph.
 - [Sprite shapes](docs/public/en/spriteshape.md): 2D spline terrain with a world-tiled fill, edge sprites by normal angle, corner sprites and colliders for NSGo Game, Godot and Unity.

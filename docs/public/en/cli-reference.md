@@ -1066,12 +1066,14 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 | `-clip name` |  | embedded glTF animation clip name to bake (defaults to the first embedded clip) |
 | `-clips names` |  | comma-separated embedded clip names to stack by rows into one texture, listed in vat.json's clip table (excludes -clip) |
 | `-delta` |  | encode per-vertex position deltas (posed - rest) instead of absolute posed positions |
-| `-format format` |  | texture format: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8; bones mode takes exr-half or exr-float, default exr-float) |
+| `-format format` |  | texture format: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8 or -nsgo; bones mode takes exr-half or exr-float, default exr-float) |
 | `-fps fps` | `30` | sampling frame rate in fps (1-240) |
 | `-frames N` |  | explicit sampled frame count N spanning the clip duration (0 derives N from duration \* fps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-width pixels` | `4096` | maximum VAT texture width in pixels before wrapping vertices onto multiple rows per frame (1-16384) |
 | `-mode mode` | `soft` | bake mode: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds |
+| `-nsgo` |  | also write an NSGo Game player into the bundle's nsgo directory: kiln\_vat.wgsl, a \<name>.material.yaml binding the textures and vat.json's constants, \<name>.glb (the rest-pose mesh as one primitive in texel order), and beside vat.json a \<name>.scene.yaml drawing it; soft mode only, and png8, the default with it, since NSGo Game reads textures at 8 bits |
+| `-nsgo-time seconds` |  | playback time in seconds the -nsgo material starts at (its vat\_time param, which a game sets each frame), so kiln render shows that pose |
 | `-object id` |  | optional object id (and descendants) to bake instead of the whole scene |
 | `-out-dir directory` |  | output directory for the textures, mesh.glb and vat.json (default out/\<name>-vat) |
 

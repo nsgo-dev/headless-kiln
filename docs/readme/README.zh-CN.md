@@ -145,7 +145,7 @@ img, stats, err := sess.Render(cam)
 - [命令参考](../../docs/public/en/cli-reference.md)：自动生成的全部命令与参数说明。
 - [免费 3D 素材](../../docs/public/en/assets.md)：搜索、下载和使用素材库中的素材，以及它们的许可证与 API 密钥。
 - [生成式资产](../../docs/public/en/generate.md)：由生成式服务产出的概念图、多视图与 3D 模型，以及它们的费用、缓存与来源记录。
-- [顶点动画贴图](../../docs/public/en/vat.md)：软体与刚体 VAT 资源包、叠放的片段、PNG 与 EXR 格式，以及着色器解码数学。
+- [顶点动画贴图](../../docs/public/en/vat.md)：软体与刚体 VAT 资源包、叠放的片段、PNG 与 EXR 格式、着色器解码数学，以及 NSGo Game 播放器。
 - [八面体替身](../../docs/public/en/impostors.md)：替身贴图集、生成的用于绘制它们的 Unity、Unreal、Godot 和 WGSL 着色器，以及无需着色器的公告板云。
 - [室内](../../docs/public/en/interiors.md)：带家具的房间贴图集、每扇窗标记一个房间的建筑立面、用于 Unreal、Unity 和 Godot 的室内映射着色器，以及带房间图的可行走平面布局。
 - [精灵形状](../../docs/public/en/spriteshape.md)：世界空间平铺的填充、按法线角度挑选的边缘精灵、转角精灵与碰撞体组成的 2D 样条地形，输出到 NSGo Game、Godot 和 Unity。
