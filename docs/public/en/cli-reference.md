@@ -9775,6 +9775,35 @@ kiln enginesound [flags]
 | `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
 | `-steps number` | `8` | number of RPM steps from idle to max, spaced by equal pitch ratios |
 
+## kiln babble
+
+Synthesize non-verbal character voices for dialogue text, as the voice blips and syllable babble of indie and retro dialogue boxes do: a short blip per revealed character or a vowel-formant syllable per vowel group with consonant bursts, the same word always sounding the same, with punctuation pauses and a question's rising end, timed to NSGo Game's typewriter; writes a 16-bit WAV per line or one audio sprite, and a cue JSON per line of each glyph's reveal time and each sound's start and end.
+
+```sh
+kiln babble [flags] [lines.txt | subtitles.srt | subtitles.vtt]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cast file` |  | cast file (YAML) mapping speaker names, given as "Name: text" line prefixes, to voices |
+| `-every n` | `1` | in blip mode, blip on every nth voiced character |
+| `-formant scale` |  | vowel formant scale: above 1 a smaller, brighter head, below 1 a larger, darker one; 0 keeps the voice's |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lufs LUFS` | `-18` | integrated loudness each line is normalized to, in LUFS, under a -1 dBTP ceiling; 0 keeps the synthesized level |
+| `-mode mode` |  | speech mode: blip (a blip per character) or syllable (a vowel-formant syllable per vowel group); empty uses the voice's |
+| `-name prefix` |  | file name prefix; empty uses the input file's name, or babble for -text |
+| `-o dir` | `.` | output dir |
+| `-pauses pauses` | `default` | punctuation pauses: default (NSGo Game's text.DefaultPunctuationPause) or none |
+| `-pitch Hz` |  | fundamental Hz letters vary around; 0 keeps the voice's |
+| `-pitch-var semitones` | `-1` | semitones up or down a letter or syllable moves the pitch; -1 keeps the voice's |
+| `-rate Hz` | `44100` | sample rate in Hz |
+| `-seed seed` | `1` | random seed of the letters' pitches and the noise; the same input, flags and seed write the same bytes |
+| `-speed characters` | `30` | typewriter reveal rate in characters per second |
+| `-sprite` |  | write one audio sprite \<name>.wav with its offsets in \<name>.json, .howler.json and .phaser.json instead of a WAV per line |
+| `-text line` |  | a dialogue line to voice, instead of a file |
+| `-voice preset` | `squeak` | voice preset: squeak, chirp, mumble, robot, deep, whisper |
+| `-wave wave` |  | oscillator wave: sine, square, triangle, saw, noise; empty keeps the voice's |
+
 ## kiln rumble
 
 Derive controller rumble and haptic patterns from sound effects, as Core Haptics export tools, Nice Vibrations and Wwise motion do: the heavy and light motors follow the sound's low and high band envelopes with pulses at its transients, written as NSGo Game rumble steps (JSON and Go), Apple AHAP or Nice Vibrations .haptic, with a preview plot.

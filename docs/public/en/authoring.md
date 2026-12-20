@@ -541,6 +541,35 @@ kiln enginesound -preset inline4 -cylinders 6 -name inline6 -loop-ms 3000 -json 
 - A game plays each loop at rate rpm/<loop rpm>. NSGo's `Playback.SetRate` takes 0.5 to 2, and the command notes any loop whose range needs more; add steps for those. Blend the on- and off-load loops of one RPM by throttle.
 - `-json` reports the manifest's contents and its path.
 
+### Character voice babble
+
+`kiln babble` gives dialogue a voice without voice actors, as the per-character blips and syllable babble of indie and retro dialogue boxes do: it synthesizes non-verbal speech for each line, timed to the reveal of NSGo Game's typewriter, and writes a cue file a game reveals the text by.
+
+```sh
+kiln babble -text "Hello there! Is this thing on?" -voice squeak -o audio/vo
+kiln babble scene.txt -cast cast.yaml -o audio/vo
+kiln babble intro.srt -voice robot -speed 24 -sprite -name intro -o audio/vo
+```
+
+<!-- kiln: cast.yaml -->
+```yaml
+speakers:
+  Aiko: {voice: squeak, pitch: 720}
+  Old Guard: {voice: deep, speed: 20}
+  Unit 7: {voice: robot, mode: syllable, pitchVar: 7}
+```
+
+- The input is `-text`, a text file of one line per non-empty line, or `.srt` or `.vtt` subtitles. Lines may carry NSGo Game rich text markup such as `[b]`, `[pause=0.4]` and `[icon=coin]`.
+- The voices are `squeak` (a high sine blip), `chirp` (a rising triangle chirp), `mumble` (soft syllables), `robot` (a buzzing square on whole semitones), `deep` (a low saw) and `whisper` (noise through vowel formants). `-pitch` (Hz), `-pitch-var` (semitones), `-formant` (a vowel formant scale, above 1 for a smaller head), `-wave` (`sine`, `square`, `triangle`, `saw` or `noise`) and `-mode` override the chosen voice.
+- `-mode blip` plays a short blip per letter, digit or symbol, or on every `-every`-th one. `-mode syllable` splits words into syllables by vowel groups: one consonant between two starts the next syllable (ba-na-na), the first of two or more ends the one before (hel-lo), a final silent e joins its syllable (make), and a kana or hanzi is a syllable of its own. Each syllable sounds the formants of its vowel, after a plosive, sibilant or fricative noise burst for its first consonant.
+- A letter or syllable's pitch and blip vowel come from its text and `-seed` alone, so the same word sounds the same wherever it appears. The last sound before `?` rises, before `!` rises a little louder, and before `.` falls.
+- The typewriter reveals `-speed` (30) characters per second, with the pauses of `text.DefaultPunctuationPause` after `.`, `!`, `?`, `,`, `;` and `:` unless `-pauses none`. A sound starts as its first glyph appears and ends before the next one starts.
+- In a cast file each speaker names a `voice` and may override `wave`, `mode`, `pitch`, `pitchVar`, `formant`, `speed` and `every`. A line starting with a cast speaker's `Name: ` is spoken in that voice without the prefix; other lines use the flags' voice.
+- A subtitle's line reveals from its start, faster than `-speed` when that would not finish by the subtitle's end, and the cue records the subtitle's times.
+- Each line is normalized to `-lufs` (-18, or 0 to keep the synthesized level) under a -1 dBTP ceiling and written as a 16-bit mono WAV at `-rate` (44100), `<name>-001.wav` and on, beside `<name>-001.cue.json`. `-sprite` writes one `<name>.wav` instead with `kiln audiopack`'s sprite offsets in `<name>.json`, `.howler.json` and `.phaser.json`. `-name` defaults to the input file's name, or `babble` for `-text`. The same input, flags and `-seed` write the same bytes.
+- A cue lists the voice, the speed and pauses, the audio (with `spriteStart` in a sprite), every glyph's `index`, `text`, `reveal` time and the `blip` it starts, and every sound's glyphs, `start`, `end`, pitch and vowel, in seconds from the line's start. A `text.Typewriter` at the cue's `speed` with `DefaultPunctuationPause` reveals the same glyphs at the same times, and its `OnReveal` glyph indices are the cue's, so a game can either play the line's audio as the typewriter starts or reveal each glyph at its cue time.
+- `-json` reports each line's files, voice, speed, glyph and sound counts, length and loudness.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.
