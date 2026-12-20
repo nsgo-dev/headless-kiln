@@ -3996,7 +3996,7 @@ kiln texspritelight -in hero.png -engine nsgo -out-dir lit -preview lit/shadow.p
 - The sheet holds the point light at `-preview-frames` positions around the sprite (8 by default, counter-clockwise from the right, labelled in degrees), then `ambient` alone and `dir`, a directional light from the top left. `-preview-gif` animates the orbit at four times as many positions.
 - `-light-color`, `-light-z` (the light's `Height`, 32 by default as for `NewNormalSprite`), `-light-radius` (2.5 times the sprite's longer side by default) and `-ambient` set up the lights; each `-occluder x,y,w,h`, in the sprite's pixels and free to reach past it, is a `lights2d.RectOccluder` every light casts shadows from.
 - With `-atlas` the preview lights the first frame. It shades the green-down normals `lights2d` decodes whatever `-engine` writes, and reports `spritelight-green-up` when the map on disk is green up.
-- `lights2d` shades diffuse by N·L only: the specular, roughness, AO and height maps are for other engines, and the preview leaves them out.
+- `lights2d` shades diffuse by N·L only: the specular, roughness, AO and height maps are for other engines, and the preview leaves them out. It also ignores light textures and shadow tints on normal-mapped sprites ([nsgo-game#4158](https://github.com/nsgo-dev/nsgo-game/issues/4158)).
 - A sprite whose normals barely lean, such as one with a shallow `-depth`, reports `spritelight-flat-normals`, since lights will shade it almost evenly.
 
 Plugging the maps into an engine:
