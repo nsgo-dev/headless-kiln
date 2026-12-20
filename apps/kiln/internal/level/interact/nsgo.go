@@ -20,7 +20,7 @@ var slotTags = map[string]string{
 
 // groundFrame maps a glTF point (right-handed, Y up) into NSGo Game's AI ground frame: x and y on the ground and z the height above it.
 //
-// NSGo Game v0.7.0 reads smart_object slots and cover_point objects in the 2D plane of the objects' x and y, and keeps a 3D height apart (offsetZ, posZ), as cover3d stores a 3D level's X and Z as the ground and its Y as elevation; so glTF X stays X, glTF Z becomes y and glTF Y the height (sceneformat/smart_object.go:236-244, sceneformat/cover.go:83-85, ai/cover3d/cover3d.go:18).
+// NSGo Game v0.7.0 reads smart_object slots and cover_point objects in the 2D plane of the objects' x and y, and keeps a 3D height apart (offsetZ, posZ), as cover3d stores a 3D level's X and Z as the ground and its Y as elevation; so glTF X stays X, glTF Z becomes y and glTF Y the height (sceneformat/smart_object.go:236-244, sceneformat/cover.go:83-85, ai/cover3d/cover3d.go:18; https://github.com/nsgo-dev/nsgo-game/issues/4216).
 func groundFrame(v vec) [3]float64 { return [3]float64{round4(v[0]), round4(v[2]), round4(v[1])} }
 
 // groundFacing is the ground-frame angle in radians (0 = +x, pi/2 = +y) of the horizontal direction fwd in glTF axes.
