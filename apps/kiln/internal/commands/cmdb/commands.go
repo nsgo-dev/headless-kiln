@@ -20,6 +20,7 @@ var Commands = []*clikit.Command{
 	BridgeCommand,
 	BroadcastCommand,
 	BuildingCommand,
+	BulletsCommand,
 	BunkerCommand,
 	BushCommand,
 	ButcherCommand,
