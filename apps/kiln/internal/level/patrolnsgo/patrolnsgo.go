@@ -41,7 +41,7 @@ const (
 
 // Ground maps a glTF point (right-handed, Y up) into NSGo Game's AI ground frame: x and y on the ground and z the height.
 //
-// NSGo Game v0.7.0 reads cover_point objects in the 2D plane of their x and y with posZ as the elevation, path_agent walks BuiltScene.NavMesh2D in that plane, and cover3d stores a 3D level's X and Z as the ground and its Y as elevation; so glTF X stays x, glTF Z becomes y and glTF Y the height (sceneformat/cover.go:83-85 and 186-188, sceneformat/controller_behaviors.go:2170-2190, ai/cover3d/cover3d.go:18). A path3d is a 3D curve in NSGo Game's Y-up world, as `kiln pathexport` writes it, so its points keep glTF's axes and a guard's ground targets are their x and z.
+// NSGo Game v0.7.0 reads cover_point objects in the 2D plane of their x and y with posZ as the elevation, path_agent walks BuiltScene.NavMesh2D in that plane, and cover3d stores a 3D level's X and Z as the ground and its Y as elevation; so glTF X stays x, glTF Z becomes y and glTF Y the height (sceneformat/cover.go:83-85 and 186-188, sceneformat/controller_behaviors.go:2170-2190, ai/cover3d/cover3d.go:18). A path3d is a 3D curve in NSGo Game's Y-up world, as `kiln pathexport` writes it, so its points keep glTF's axes and a guard's ground targets are their x and z (https://github.com/nsgo-dev/nsgo-game/issues/4216).
 func Ground(v [3]float64) [3]float64 { return [3]float64{round4(v[0]), round4(v[2]), round4(v[1])} }
 
 // Scene is the NSGo Game scene of d named name: its cover points, guards and nav region in the ground frame, its path3d loops in glTF axes.
