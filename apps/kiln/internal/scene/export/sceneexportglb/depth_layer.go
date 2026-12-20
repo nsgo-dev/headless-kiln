@@ -23,7 +23,7 @@ func ValidateDepthLayer(layer float64) error {
 
 // SetMaterialDepthLayer writes layer as extras.depthLayer of every material of glb named material, keeping its other extras and the rest of the file as they are, and checks NSGo Game's gltf.Material.DepthLayer reads it back. NSGo Game's render3d glTF materials and static batches draw a material with a higher layer over coplanar surfaces of a lower one (positive pulls toward the camera, 0 is unlayered). An error when no material has that name.
 //
-// NSGo Game v0.7.0's scene loader drops the layer (scenemodel.Material has no depth layer and gltfObject.gltfMaterial in pkg/scenemodel/build.go never reads it), so kiln render and NSGo Game scenes draw the overlay without it; the callers keep their geometric lift for that reason.
+// NSGo Game v0.7.0's scene loader drops the layer (scenemodel.Material has no depth layer and gltfObject.gltfMaterial in pkg/scenemodel/build.go never reads it), so kiln render and NSGo Game scenes draw the overlay without it; the callers keep their geometric lift for that reason (https://github.com/nsgo-dev/nsgo-game/issues/4244).
 func SetMaterialDepthLayer(glb []byte, material string, layer float32) ([]byte, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		return nil, errors.New("depth layer: not a binary glTF with a JSON chunk")
