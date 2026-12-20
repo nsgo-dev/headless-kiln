@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
@@ -278,7 +279,7 @@ func TmipDecodeFile(path string) (image.Image, error) {
 	defer f.Close()
 	img, _, err := image.Decode(f)
 	if err != nil {
-		return nil, fmt.Errorf("media: decode %s: %w", path, err)
+		return nil, lfsguard.Explain(path, fmt.Errorf("media: decode %s: %w", path, err))
 	}
 	return img, nil
 }

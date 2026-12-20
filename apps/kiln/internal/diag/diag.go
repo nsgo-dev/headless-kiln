@@ -59,6 +59,7 @@ const (
 	CodeBuildFailed         = "build-failed"
 	CodeCSGFailed           = "csg-failed"
 	CodeMissingAsset        = "missing-asset"
+	CodeLFSPointer          = "lfs-pointer"
 	CodeObjectSkipped       = "object-skipped"
 	CodeModelDroppedContent = "model-dropped-content"
 	CodeModelConverted      = "model-material-converted"

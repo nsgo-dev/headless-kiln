@@ -91,7 +91,7 @@ func (g *graph) duplicates() ([]TextureGroup, []MaterialGroup) {
 	var copies []textureCopy
 	fileHash := map[string]string{}
 	for _, p := range g.paths {
-		if !imageExts[strings.ToLower(path.Ext(p))] {
+		if _, pointer := g.pointers[p]; pointer || !imageExts[strings.ToLower(path.Ext(p))] {
 			continue
 		}
 		data, err := os.ReadFile(g.osPath(p))
