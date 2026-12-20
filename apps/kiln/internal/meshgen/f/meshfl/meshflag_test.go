@@ -70,6 +70,32 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 	}
 }
 
+func TestMeshFlagCLIEngineNSGo(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "war_banner.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshflag", "-style", "banner", "-engine", "nsgo", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshflag exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc mflgResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	scene := filepath.Join(dir, "war_banner.cloth.scene.yaml")
+	if n := doc.NSGo; n == nil || n.Scene != scene || n.Model != "war_banner.glb" || len(n.Pins) != 1 || n.Pins[0] != "top" || n.Wind[2] <= 0 {
+		t.Fatalf("nsgo report = %+v", doc.NSGo)
+	}
+	data, err := os.ReadFile(scene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"cloth3d:", "model: war_banner.glb", "modelNode: flag_pole", "- top"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("scene lacks %q:\n%s", want, data)
+		}
+	}
+}
+
 func TestMeshFlagCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.glb")
@@ -83,6 +109,7 @@ func TestMeshFlagCLIUsageErrors(t *testing.T) {
 		{"meshflag", "-flag-height", "-0.5", "-o", outPath},
 		{"meshflag", "-wave", "-0.1", "-o", outPath},
 		{"meshflag", "-wave", "1.5", "-o", outPath},
+		{"meshflag", "-engine", "unity", "-o", outPath},
 	}
 
 	for _, args := range cases {

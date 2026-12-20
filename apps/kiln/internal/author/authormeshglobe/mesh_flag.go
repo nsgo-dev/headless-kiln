@@ -96,6 +96,7 @@ type mflgNormalizedOpts struct {
 	windColors bool
 	poleColor  [3]float64
 	clothColor [3]float64
+	clothHex   string
 }
 
 func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
@@ -164,6 +165,7 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 		windColors: opts.WindColors,
 		poleColor:  poleCol,
 		clothColor: clothCol,
+		clothHex:   "#" + strings.ToLower(strings.TrimPrefix(clothHex, "#")),
 	}, nil
 }
 
@@ -173,6 +175,15 @@ type mflgBuilder struct {
 	uvs       []math3d.Vec2
 	colors    []math3d.Vec4
 	indices   []uint32
+	panel     mflgPanel
+}
+
+// mflgPanel is the flat rectangle a style's cloth spans, which -engine nsgo simulates as a cloth3d grid: centred at center in the model's space, in the XY plane, cols by rows quads, pinned along its pin edge ("left", the hoist at the pole, or "top", the rod it hangs from).
+type mflgPanel struct {
+	center        [3]float64
+	width, height float64
+	cols, rows    int
+	pin           string
 }
 
 func (b *mflgBuilder) AddVertex(x, y, z, nx, ny, nz, u, v float64) uint32 {
@@ -419,6 +430,7 @@ func mflgBuildFlagpole(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 		yTop = yBot + cfg.flagHeight
 	}
 	xAttach := rTop + 0.005
+	cloth.panel = mflgPanel{center: [3]float64{xAttach + cfg.flagWidth/2, (yTop + yBot) / 2, 0}, width: cfg.flagWidth, height: yTop - yBot, cols: mflgFlagpoleSubdivX, rows: mflgFlagpoleSubdivY, pin: "left"}
 
 	// Two attachment rings at top and bottom of hoist edge.
 	ringR := rTop * 1.35
@@ -490,6 +502,7 @@ func mflgBuildBanner(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	yTop := yBar - barR
 	yBot := yTop - cfg.flagHeight
 	notchDepth := 0.22 * cfg.flagHeight
+	cloth.panel = mflgPanel{center: [3]float64{0, yTop - cfg.flagHeight/2, 0}, width: cfg.flagWidth, height: cfg.flagHeight, cols: mflgBannerSubdivX, rows: mflgBannerSubdivY, pin: "top"}
 
 	sx, sy := mflgBannerSubdivX, mflgBannerSubdivY
 	stride := uint32(sx + 1)
@@ -543,6 +556,7 @@ func mflgBuildPennant(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	}
 	yMid := 0.5 * (yTop + yBot)
 	xAttach := rTop + 0.005
+	cloth.panel = mflgPanel{center: [3]float64{xAttach + cfg.flagWidth/2, yMid, 0}, width: cfg.flagWidth, height: yTop - yBot, cols: mflgPennantSubdivX, rows: mflgPennantSubdivY, pin: "left"}
 
 	// Attachment rings.
 	ringR := rTop * 1.35
@@ -608,6 +622,7 @@ func mflgBuildTapestry(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	rodR := mflgClamp(cfg.flagWidth*0.028, 0.016, 0.04)
 	yRod := yTop + rodR
 	rodHalf := cfg.flagWidth*0.5 + 0.14
+	cloth.panel = mflgPanel{center: [3]float64{0, (yTop + yBot) / 2, 0}, width: cfg.flagWidth, height: yTop - yBot, cols: mflgTapestrySubdivX, rows: mflgTapestrySubdivY, pin: "top"}
 
 	// Horizontal gilded wall rod with ornate endcap spheres.
 	pole.AddCylinderX(-rodHalf, rodHalf, yRod, 0, rodR, rodR, 14, true, true)
@@ -710,6 +725,7 @@ func mflgBuildStand(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	yTop := yBar - barR
 	yBot := yTop - cfg.flagHeight
 	pointDepth := 0.22 * cfg.flagHeight
+	cloth.panel = mflgPanel{center: [3]float64{0, yTop - cfg.flagHeight/2, 0}, width: cfg.flagWidth, height: cfg.flagHeight, cols: mflgStandSubdivX, rows: mflgStandSubdivY, pin: "top"}
 
 	sx, sy := mflgStandSubdivX, mflgStandSubdivY
 	stride := uint32(sx + 1)
@@ -741,14 +757,8 @@ func mflgBuildStand(cfg mflgNormalizedOpts, pole, cloth *mflgBuilder) {
 	cloth.computeSmoothNormals()
 }
 
-// BuildMeshFlag constructs a deterministic procedural flag, banner, pennant,
-// tapestry, or guild stand scene model according to opts.
-func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, error) {
-	cfg, err := mflgNormalizeOptions(opts)
-	if err != nil {
-		return nil, MeshFlagReport{}, err
-	}
-
+// mflgBuildParts builds the pole and cloth geometry of cfg's style, grounded at Y = 0.
+func mflgBuildParts(cfg mflgNormalizedOpts) (*mflgBuilder, *mflgBuilder) {
 	var pole, cloth mflgBuilder
 	switch cfg.style {
 	case "flagpole":
@@ -764,7 +774,7 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 	}
 
 	// Ensure combined geometry is strictly grounded at Y = 0.
-	bMin, bMax := mflgCombinedBounds(pole.positions, cloth.positions)
+	bMin, _ := mflgCombinedBounds(pole.positions, cloth.positions)
 	if math.Abs(bMin[1]) > 1e-9 {
 		shiftY := float32(-bMin[1])
 		for i := range pole.positions {
@@ -773,8 +783,20 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 		for i := range cloth.positions {
 			cloth.positions[i].Y += shiftY
 		}
-		bMin, bMax = mflgCombinedBounds(pole.positions, cloth.positions)
+		cloth.panel.center[1] += float64(shiftY)
 	}
+	return &pole, &cloth
+}
+
+// BuildMeshFlag constructs a deterministic procedural flag, banner, pennant,
+// tapestry, or guild stand scene model according to opts.
+func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, error) {
+	cfg, err := mflgNormalizeOptions(opts)
+	if err != nil {
+		return nil, MeshFlagReport{}, err
+	}
+	pole, cloth := mflgBuildParts(cfg)
+	bMin, bMax := mflgCombinedBounds(pole.positions, cloth.positions)
 
 	poleMat := scenemodel.Material{
 		Name: "flag_pole",
