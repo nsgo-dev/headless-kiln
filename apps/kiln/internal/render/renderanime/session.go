@@ -702,7 +702,7 @@ func (s *Session) Close() error {
 	return err
 }
 
-// drawsNothing reports whether a frame prepared with stats ps drew no mesh, particle, sprite3d or label3d: the renderer's stats count no billboards, so a scene of only sprites and labels would otherwise read as empty however it fills the frame.
+// drawsNothing reports whether a frame prepared with stats ps drew no mesh, particle, sprite3d, label3d or terrain: the renderer's stats count no billboards, terrain chunks or foliage, so a scene of only sprites, labels or a terrain would otherwise read as empty however it fills the frame; the clear-color check still catches such a frame that draws nothing.
 func (s *Session) drawsNothing(ps render3d.RenderStats) bool {
-	return ps.VisibleItems == 0 && ps.Particles == 0 && len(s.built.Sprites3D) == 0 && len(s.built.Labels3D) == 0
+	return ps.VisibleItems == 0 && ps.Particles == 0 && len(s.built.Sprites3D) == 0 && len(s.built.Labels3D) == 0 && len(s.built.TerrainList) == 0
 }
