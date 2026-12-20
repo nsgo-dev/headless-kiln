@@ -77,6 +77,8 @@ type Room struct {
 	Materials []RoomMaterial `json:"materials"`
 	Portals   []int          `json:"portals"`
 	Neighbors []int          `json:"neighbors"`
+	// IR is the convolution reverb impulse response `kiln acoustics -ir` wrote for the room, if any.
+	IR *RoomIR `json:"ir,omitempty"`
 }
 
 // Portal is a doorway between two rooms: a quad at Center spanning Width along Right and Height along Up, its Normal pointing from RoomA into RoomB.

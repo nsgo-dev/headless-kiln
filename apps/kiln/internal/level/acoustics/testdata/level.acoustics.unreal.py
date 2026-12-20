@@ -2,6 +2,7 @@
 
 Run with Tools > Execute Python Script, with this file beside level.acoustics.unreal.json.
 Each room becomes a ReverbEffect asset with its decay time, high-frequency ratio and delays, and an AudioVolume box applying it, labelled after the room and filed in one World Outliner folder. Effects of the same names are updated rather than duplicated.
+A room with an impulse response from kiln acoustics -ir also gets it imported as a sound wave named IR_<volume>, to make the Impulse Response asset of a Convolution Reverb submix effect from.
 """
 import json
 import os
@@ -30,7 +31,20 @@ def reverb_effect(v):
     return effect
 
 
+def import_impulse_response(v):
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", os.path.join(HERE, v["impulseResponse"]))
+    task.set_editor_property("destination_path", DATA["assets"])
+    task.set_editor_property("destination_name", "IR_" + v["name"])
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", True)
+    TOOLS.import_asset_tasks([task])
+
+
 for v in DATA["volumes"]:
+    if v.get("impulseResponse"):
+        import_impulse_response(v)
     actor = ACTORS.spawn_actor_from_class(unreal.AudioVolume, unreal.Vector(*v["location"]))
     actor.set_actor_scale3d(unreal.Vector(*[max(e, 1.0) / 100.0 for e in v["extent"]]))
     settings = unreal.ReverbSettings()
