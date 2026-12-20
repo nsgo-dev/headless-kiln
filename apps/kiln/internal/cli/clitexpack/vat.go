@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,6 +53,7 @@ type VatResult struct {
 	RotTexture   string                    `json:"rotTexture,omitempty"`
 	BoneTexture  string                    `json:"boneTexture,omitempty"`
 	MeshFile     string                    `json:"meshFile"`
+	NSGo         *VATNSGo                  `json:"nsgo,omitempty"`
 }
 
 func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -67,19 +69,23 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		delta    bool
 		bitDepth int
 		objectID string
+		nsgo     bool
+		nsgoTime float64
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the textures, mesh.glb and vat.json (default out/<name>-vat)")
 	fs.StringVar(&mode, "mode", sceneclothproxy.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds")
 	fs.StringVar(&clipName, "clip", "", "embedded glTF animation clip `name` to bake (defaults to the first embedded clip)")
 	fs.StringVar(&clipList, "clips", "", "comma-separated embedded clip `names` to stack by rows into one texture, listed in vat.json's clip table (excludes -clip)")
-	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8; bones mode takes exr-half or exr-float, default exr-float)")
+	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8 or -nsgo; bones mode takes exr-half or exr-float, default exr-float)")
 	fs.IntVar(&fps, "fps", sceneclothproxy.DefaultVATFPS, "sampling frame rate in `fps` (1-240)")
 	fs.IntVar(&frames, "frames", 0, "explicit sampled frame count `N` spanning the clip duration (0 derives N from duration * fps)")
 	fs.IntVar(&maxWidth, "max-width", sceneclothproxy.DefaultVATMaxWidth, "maximum VAT texture width in `pixels` before wrapping vertices onto multiple rows per frame (1-16384)")
 	fs.BoolVar(&delta, "delta", false, "encode per-vertex position deltas (posed - rest) instead of absolute posed positions")
 	fs.IntVar(&bitDepth, "bit-depth", sceneclothproxy.DefaultVATBitDepth, "VAT PNG channel bit depth `N` (16 for NRGBA64 or 8 for NRGBA)")
 	fs.StringVar(&objectID, "object", "", "optional object `id` (and descendants) to bake instead of the whole scene")
+	fs.BoolVar(&nsgo, "nsgo", false, "also write an NSGo Game player into the bundle's nsgo directory: kiln_vat.wgsl, a <name>.material.yaml binding the textures and vat.json's constants, <name>.glb (the rest-pose mesh as one primitive in texel order), and beside vat.json a <name>.scene.yaml drawing it; soft mode only, and png8, the default with it, since NSGo Game reads textures at 8 bits")
+	fs.Float64Var(&nsgoTime, "nsgo-time", 0, "playback time in `seconds` the -nsgo material starts at (its vat_time param, which a game sets each frame), so kiln render shows that pose")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -120,8 +126,32 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				clips = append(clips, c)
 			}
 		}
-		bitDepthSet := false
-		fs.Visit(func(f *flag.Flag) { bitDepthSet = bitDepthSet || f.Name == "bit-depth" })
+		bitDepthSet, nsgoTimeSet := false, false
+		fs.Visit(func(f *flag.Flag) {
+			bitDepthSet = bitDepthSet || f.Name == "bit-depth"
+			nsgoTimeSet = nsgoTimeSet || f.Name == "nsgo-time"
+		})
+		if nsgoTimeSet && !nsgo {
+			return clicore.Usagef("-nsgo-time needs -nsgo")
+		}
+		if math.IsNaN(nsgoTime) || math.IsInf(nsgoTime, 0) || nsgoTime < 0 {
+			return clicore.Usagef("-nsgo-time must be a finite time >= 0, got %v", nsgoTime)
+		}
+		if nsgo {
+			// NSGo Game uploads every params.texture as RGBA8 (render3d texture.go:163 and :709 of v0.7.0), truncating png16 to 8 bits and reading no EXR, so its player takes png8 bundles only.
+			switch {
+			case mode != sceneclothproxy.VATModeSoft:
+				return clicore.Usagef("-nsgo plays -mode soft bundles only: NSGo Game gives custom shaders no TEXCOORD_1 or JOINTS_0, which rigid and bones modes look up")
+			case format == "" && !bitDepthSet:
+				format = sceneclothproxy.VATFormatPNG8
+			case format != sceneclothproxy.VATFormatPNG8 && (format != "" || bitDepth != 8):
+				got := format
+				if got == "" {
+					got = fmt.Sprintf("-bit-depth %d", bitDepth)
+				}
+				return clicore.Usagef("-nsgo needs png8 textures, since NSGo Game reads textures at 8 bits per channel, got %s", got)
+			}
+		}
 		switch format {
 		case "":
 		case sceneclothproxy.VATFormatPNG8, sceneclothproxy.VATFormatPNG16, sceneclothproxy.VATFormatEXRHalf, sceneclothproxy.VATFormatEXRFloat:
@@ -156,16 +186,17 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 
 		res, err := sceneclothproxy.BakeVAT(sc.Built, sceneclothproxy.VATBakeOptions{
-			Mode:     mode,
-			Clip:     strings.TrimSpace(clipName),
-			Clips:    clips,
-			Format:   format,
-			FPS:      fps,
-			Frames:   frames,
-			MaxWidth: maxWidth,
-			Delta:    delta,
-			BitDepth: bitDepth,
-			ObjectID: strings.TrimSpace(objectID),
+			Mode:       mode,
+			Clip:       strings.TrimSpace(clipName),
+			Clips:      clips,
+			Format:     format,
+			FPS:        fps,
+			Frames:     frames,
+			MaxWidth:   maxWidth,
+			Delta:      delta,
+			BitDepth:   bitDepth,
+			ObjectID:   strings.TrimSpace(objectID),
+			MergedMesh: nsgo,
 		})
 		if err != nil {
 			if asJSON {
@@ -224,6 +255,13 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			return err
 		}
 
+		var nsgoFiles *VATNSGo
+		if nsgo {
+			if nsgoFiles, err = writeVATNSGo(outDir, stem, res, nsgoTime); err != nil {
+				return err
+			}
+		}
+
 		m := res.Metadata
 		if asJSON {
 			return clicore.WriteJSON(a.Stdout, VatResult{
@@ -253,7 +291,11 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				RotTexture:   m.RotTexture,
 				BoneTexture:  m.BoneTexture,
 				MeshFile:     m.MeshFile,
+				NSGo:         nsgoFiles,
 			})
+		}
+		if nsgoFiles != nil {
+			defer fmt.Fprintf(a.Stdout, "wrote NSGo Game player %s (shader %s, mesh %s, scene %s)\n", nsgoFiles.Material, nsgoFiles.Shader, nsgoFiles.Mesh, nsgoFiles.Scene)
 		}
 
 		if m.Mode == sceneclothproxy.VATModeBones {

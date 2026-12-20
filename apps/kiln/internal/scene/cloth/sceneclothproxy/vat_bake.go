@@ -70,6 +70,8 @@ type VATBakeOptions struct {
 	Format string
 	// ObjectID optionally restricts baking to a single object and its descendants.
 	ObjectID string
+	// MergedMesh also writes MergedMeshGLB (soft mode only).
+	MergedMesh bool
 }
 
 // VATClip is one clip's slice of a VAT texture: frame f of the clip lives at rows StartRow + f*RowsPerFrame onward.
@@ -126,6 +128,7 @@ type VATMetadata struct {
 
 // VATBakeResult holds the baked VAT textures, static rest-pose GLB, and shader metadata.
 // PNG formats fill the Image fields and EXR formats the EXR fields; rigid mode leaves the normal texture empty and fills the rotation texture, and bones mode fills only BoneEXR.
+// MergedMeshGLB, written with VATBakeOptions.MergedMesh, is the rest-pose mesh as one primitive in texel order, so vertex i reads column i % texWidth of row i / texWidth, for a renderer whose shaders get no TEXCOORD_1; RestBoundsMin and RestBoundsMax bound it.
 type VATBakeResult struct {
 	Metadata      VATMetadata
 	PositionImage image.Image
@@ -136,6 +139,9 @@ type VATBakeResult struct {
 	RotationEXR   *mediaexr.LinearImage
 	BoneEXR       *mediaexr.LinearImage
 	StaticMeshGLB []byte
+	MergedMeshGLB []byte
+	RestBoundsMin [3]float64
+	RestBoundsMax [3]float64
 }
 
 type vatPartTarget struct {
@@ -192,6 +198,9 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	}
 	if mode != VATModeSoft && opts.Delta {
 		return nil, errors.New("vat bake: delta encoding applies to soft mode only")
+	}
+	if mode != VATModeSoft && opts.MergedMesh {
+		return nil, errors.New("vat bake: the merged mesh applies to soft mode only")
 	}
 	fps := opts.FPS
 	if fps == 0 {
@@ -471,6 +480,11 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	}
 	m.Decode = vatDecodeDoc(mode, format, opts.Delta)
 	res.StaticMeshGLB = staticGLB
+	if opts.MergedMesh {
+		if res.MergedMeshGLB, res.RestBoundsMin, res.RestBoundsMax, err = buildVATMergedGLB(targets, restPositions, restNormals); err != nil {
+			return nil, fmt.Errorf("vat bake: export merged mesh: %w", err)
+		}
+	}
 	return res, nil
 }
 
