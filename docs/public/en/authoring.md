@@ -1353,6 +1353,15 @@ Retargeting, `kiln clip mirror` and body-shape morphs can leave a forearm or han
 
 For Unreal, `kiln retargetmap rig.glb -to unreal -add-ik-bones` also adds the mannequin's IK bones, `ik_foot_root` with `ik_foot_l` and `ik_foot_r`, and `ik_hand_root` with `ik_hand_gun` and its `ik_hand_l` and `ik_hand_r`, as unweighted joints under the skeleton root, which it inserts as `root` above the pelvis when there is none, and bakes tracks into every clip that keep them on the feet and hands, `ik_hand_gun` on the right hand, so Unreal's IK and weapon setups find them.
 
+To retarget in NSGo Game at load time instead of baking a copy, `kiln retargetmap -bonemap` writes a rig's roles as an NSGo Game bone map (`type: boneMap`, profile `humanoid`), read back with NSGo Game's decoder before it is written; with `-to` it names the renamed model's bones. A cutscene clip then plays a clip of another skeleton with `{gltfClip: Walk, gltfSource: knight.gltf, sourceBoneMap: knight.bonemap.yaml, boneMap: human.bonemap.yaml}`:
+
+```sh
+kiln retargetmap knight.gltf -bonemap knight.bonemap.yaml
+kiln retargetmap human.glb -bonemap human.bonemap.yaml
+```
+
+`Chest` is the topmost spine bone the neck and arms hang from (`upper_chest` when the rig has one, as `anim3d.GuessBoneMap` picks it); the shoulders, toes, fingers, jaw and eyes, which the humanoid profile has no role for, become chains (`LeftShoulder`, `LeftToes`, `LeftThumb` to `RightPinky`, `Jaw`, `LeftEye`), which carry over between two maps that both name them. `-json` lists the humanoid roles the map leaves out in `boneMapMissingRoles`; NSGo Game keeps those bones at rest.
+
 ### Generating and editing clips
 
 `kiln clip` writes a walk, run, idle, attack or jump into a humanoid rig as a named glTF animation, or edits one of its clips, so walks and mocap need no hand keying:

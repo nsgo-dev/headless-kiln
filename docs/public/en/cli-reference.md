@@ -4564,6 +4564,7 @@ kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add-ik-bones` |  | with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik\_foot\_root > ik\_foot\_l, ik\_foot\_r; ik\_hand\_root > ik\_hand\_gun > ik\_hand\_l, ik\_hand\_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik\_hand\_gun the right hand, in every clip |
+| `-bonemap file` |  | write the model's humanoid roles as an NSGo Game bone map file (.bonemap.yaml), which a cutscene's sourceBoneMap and boneMap name to retarget a gltfClip between skeletons: the renamed model's with -to, else the input's |
 | `-inspect` |  | detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |
