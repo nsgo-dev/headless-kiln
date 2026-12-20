@@ -197,7 +197,7 @@ func TestCardfitSheetCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "cut.json")
-	for _, engine := range []string{"texturepacker", "unity", "godot", "unreal"} {
+	for _, engine := range []string{"texturepacker", "unity", "godot", "unreal", "nsgo"} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run([]string{"cardfit", "-in", sheet, "-grid", "2x1", "-verts", "8", "-engine", engine, "-o", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("%s: exit %d: %s %s", engine, code, stderr.String(), stdout.String())
