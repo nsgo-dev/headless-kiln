@@ -335,6 +335,10 @@ const (
 	CodeSpriteframesLoopSeam    = "spriteframes-loop-seam"
 	CodeSpriteframesKeyResidue  = "spriteframes-key-residue"
 	CodeSpriteframesAnchorDrift = "spriteframes-anchor-drift"
+
+	// gameplay colour sets, kiln palettecheck
+	CodePaletteConfusable  = "palette-confusable"
+	CodePaletteLowContrast = "palette-low-contrast"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

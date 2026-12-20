@@ -13,13 +13,14 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 )
 
 // Readability thresholds of kiln localize -a11y.
 const (
 	// MinContrast and MinContrastLarge are WCAG 2.x success criterion 1.4.3's minimum contrast ratios for normal and large text.
-	MinContrast      = 4.5
-	MinContrastLarge = 3
+	MinContrast      = colora11y.MinContrast
+	MinContrastLarge = colora11y.MinContrastLarge
 	// LargePx and LargeBoldPx are WCAG's large text, 18 points or 14 points bold, in CSS pixels of 1/96 inch.
 	LargePx     = 24
 	LargeBoldPx = 56.0 / 3
@@ -92,18 +93,7 @@ func newRun(c *Chain, fit Fit, box, text string, rect image.Rectangle, col color
 	return r
 }
 
-func toCore(c color.NRGBA) core.Color {
-	return core.Color(uint32(c.R)<<24 | uint32(c.G)<<16 | uint32(c.B)<<8 | uint32(c.A))
-}
-
-func overBlack(c color.NRGBA) core.Color { return toCore(c).Over(core.Color(0x000000ff)) }
-
-func hexColor(c core.Color) string {
-	if c&0xff == 0xff {
-		return fmt.Sprintf("#%06x", uint32(c)>>8)
-	}
-	return fmt.Sprintf("#%08x", uint32(c))
-}
+func overBlack(c color.NRGBA) core.Color { return colora11y.FromNRGBA(c).Over(core.Color(0x000000ff)) }
 
 // A11yOptions are kiln localize -a11y's settings.
 type A11yOptions struct {
@@ -157,16 +147,9 @@ func (r RunCheck) Checked() float64 {
 // ContrastUnder returns the lowest WCAG contrast ratio of fg over the colours under, after simulating vision (a11y.VisionNormal for none), and the colour it is against; fg's alpha is composited over each.
 func ContrastUnder(fg core.Color, under []core.Color, vision a11y.ColorVision) (float64, core.Color) {
 	worst, at := math.Inf(1), core.Color(0)
+	v, _ := colora11y.ParseVision(vision.String())
 	for _, bg := range under {
-		f := fg
-		if f&0xff < 0xff {
-			f = f.Over(bg)
-		}
-		b := bg
-		if vision != a11y.VisionNormal {
-			f, b = a11y.Simulate(f, vision), a11y.Simulate(b, vision)
-		}
-		if r := a11y.ContrastRatio(f, b); r < worst {
+		if r := colora11y.Contrast(fg, bg, v, 1); r < worst {
 			worst, at = r, bg
 		}
 	}
@@ -177,18 +160,18 @@ func ContrastUnder(fg core.Color, under []core.Color, vision a11y.ColorVision) (
 func CheckRun(run Run, o A11yOptions) RunCheck {
 	size := run.Size * o.Scale
 	large := size >= LargePx || run.Bold && size >= LargeBoldPx
-	rc := RunCheck{Box: run.Box, Size: round2(size), Large: large, Color: hexColor(toCore(run.Color)), MinContrast: MinContrast, MinPx: o.MinPx}
+	rc := RunCheck{Box: run.Box, Size: round2(size), Large: large, Color: colora11y.Hex(colora11y.FromNRGBA(run.Color)), MinContrast: MinContrast, MinPx: o.MinPx}
 	if large {
 		rc.MinContrast = MinContrastLarge
 	}
-	fg := toCore(run.Color)
+	fg := colora11y.FromNRGBA(run.Color)
 	if len(run.Under) > 0 {
 		c, at := ContrastUnder(fg, run.Under, a11y.VisionNormal)
-		rc.Contrast, rc.Background = floor2(c), hexColor(at)
+		rc.Contrast, rc.Background = floor2(c), colora11y.Hex(at)
 		rc.LowContrast = c < rc.MinContrast
 		for _, m := range cvdModes {
 			cc, cat := ContrastUnder(fg, run.Under, m)
-			rc.CVD = append(rc.CVD, CVDContrast{Vision: m.String(), Contrast: floor2(cc), Background: hexColor(cat)})
+			rc.CVD = append(rc.CVD, CVDContrast{Vision: m.String(), Contrast: floor2(cc), Background: colora11y.Hex(cat)})
 			// A run that fails without simulation is reported once, as low contrast.
 			rc.LowContrastCVD = rc.LowContrastCVD || !rc.LowContrast && cc < rc.MinContrast
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/match3art"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/match3"
@@ -189,7 +190,7 @@ func matchsetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-colors: %v", err)
 		}
 		if palette != "" {
-			entries, err := match3art.ParsePalette(palette)
+			entries, err := colora11y.ParsePalette(palette)
 			if err != nil {
 				return clikit.Usagef("-palette: %v", err)
 			}

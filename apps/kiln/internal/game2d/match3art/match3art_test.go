@@ -17,6 +17,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/random"
 	"github.com/nsgo-dev/nsgo-game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 )
 
 func defaultColors(t *testing.T, n int) []Color {
@@ -155,7 +157,7 @@ func TestDistinguish(t *testing.T) {
 	}
 
 	// Brick red and olive green differ to the eye but are nearly one colour to a deuteranope.
-	entries, err := ParsePalette("brick=#b5452f,olive=6f8a2a,#3366cc")
+	entries, err := colora11y.ParsePalette("brick=#b5452f,olive=6f8a2a,#3366cc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +187,7 @@ func TestNamedColors(t *testing.T) {
 	if want := []Shape{ShapeSquare, ShapeDiamond, ShapeCircle, ShapeStar}; !reflect.DeepEqual(got, want) || c[2].Hex != "#d72d2d" || c[3].ID != 4 {
 		t.Errorf("named colours %+v", c)
 	}
-	if _, err := WithPalette(c, []PaletteEntry{{Name: "a:b"}, {}, {}, {}}); err == nil {
+	if _, err := WithPalette(c, []colora11y.PaletteEntry{{Name: "a:b"}, {}, {}, {}}); err == nil {
 		t.Error("a colour name with ':' was accepted")
 	}
 }
@@ -260,7 +262,7 @@ func TestBuildRefuses(t *testing.T) {
 			t.Errorf("Build(%+v) succeeded", o)
 		}
 	}
-	dup, _ := WithPalette(c, []PaletteEntry{{Name: "ice"}, {Name: "ice"}, {}})
+	dup, _ := WithPalette(c, []colora11y.PaletteEntry{{Name: "ice"}, {Name: "ice"}, {}})
 	if dup != nil {
 		t.Error("two colours of one name were accepted")
 	}
