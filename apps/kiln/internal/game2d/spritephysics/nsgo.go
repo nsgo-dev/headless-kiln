@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/physics"
@@ -118,29 +119,44 @@ func NSGoLayout(s *Sheet) (frames []FrameShapes, x, y []float64, width, height f
 	return frames, x, y, cursor, height
 }
 
-// EncodeNSGoScene writes an NSGo Game 2D scene named name with one object per frame that has shapes, laid out as NSGoLayout says: the frame of atlas as its sprite, its origin at the frame's pivot, a body2d of o.Body and a collider2d of shape sprite, which builds a body part per convex piece. NSGo Game gives a dynamic body only the convex hull of its pieces (nsgo-game v0.7.0 pkg/sceneformat/physics.go:1272 and physics_sprite.go:168); static and kinematic bodies collide with every piece (https://github.com/nsgo-dev/nsgo-game/issues/4231).
+// EncodeNSGoScene writes an NSGo Game 2D scene named name with one object per frame that has shapes, laid out as NSGoLayout says, each NSGoObject's with a body2d of o.Body. NSGo Game gives a dynamic body only the convex hull of its pieces (nsgo-game v0.7.0 pkg/sceneformat/physics.go:1272 and physics_sprite.go:168); static and kinematic bodies collide with every piece (https://github.com/nsgo-dev/nsgo-game/issues/4231).
 func EncodeNSGoScene(s *Sheet, name, atlas string, o EngineOptions) ([]byte, error) {
 	kind := o.Body
 	if kind == "" {
 		kind = BodyDynamic
 	}
 	frames, xs, ys, w, h := NSGoLayout(s)
-	layer := sceneformat.LayerDoc{Name: "sprites", Space: sceneformat.SpaceWorld}
+	var objects []sceneformat.ObjectDoc
 	for i, f := range frames {
-		layer.Objects = append(layer.Objects, sceneformat.ObjectDoc{
-			ID: f.Name, X: float32(round4(xs[i])), Y: float32(round4(ys[i])),
-			OriginX: float32(f.Pivot[0]), OriginY: float32(f.Pivot[1]),
-			Sprite: &sceneformat.SpriteRef{Atlas: atlas, Frame: f.Name},
-			Components: map[string]any{
-				sceneformat.Body2DComponentName:     map[string]any{"version": 1, "kind": kind},
-				sceneformat.Collider2DComponentName: map[string]any{"version": 1, "shape": "sprite"},
-			},
-		})
+		objects = append(objects, NSGoObject(f, xs[i], ys[i], atlas, map[string]any{"kind": kind}))
 	}
+	return EncodeNSGoObjects(name, w, h, objects)
+}
+
+// NSGoObject is the scene object of frame f of atlas with its origin, the frame's pivot, at x, y: its sprite and, when body is not nil, a body2d of body's fields and a collider2d of shape sprite, which builds a body part per convex piece.
+func NSGoObject(f FrameShapes, x, y float64, atlas string, body map[string]any) sceneformat.ObjectDoc {
+	obj := sceneformat.ObjectDoc{
+		ID: f.Name, X: float32(round4(x)), Y: float32(round4(y)),
+		OriginX: float32(f.Pivot[0]), OriginY: float32(f.Pivot[1]),
+		Sprite: &sceneformat.SpriteRef{Atlas: atlas, Frame: f.Name},
+	}
+	if body != nil {
+		b := map[string]any{"version": 1}
+		maps.Copy(b, body)
+		obj.Components = map[string]any{
+			sceneformat.Body2DComponentName:     b,
+			sceneformat.Collider2DComponentName: map[string]any{"version": 1, "shape": "sprite"},
+		}
+	}
+	return obj
+}
+
+// EncodeNSGoObjects writes an NSGo Game 2D scene named name, w x h pixels, holding objects on one world layer.
+func EncodeNSGoObjects(name string, w, h float64, objects []sceneformat.ObjectDoc) ([]byte, error) {
 	doc := &sceneformat.SceneDoc{
 		Version: nsgoSceneVersion, Name: name,
 		VirtualWidth: float32(math.Ceil(max(w, 1))), VirtualHeight: float32(math.Ceil(max(h, 1))),
-		Layers: []sceneformat.LayerDoc{layer},
+		Layers: []sceneformat.LayerDoc{{Name: "sprites", Space: sceneformat.SpaceWorld, Objects: objects}},
 	}
 	return sceneformat.Encode(doc)
 }
