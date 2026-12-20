@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "text": "Hello, there?",
+  "voice": {
+    "name": "squeak",
+    "wave": "sine",
+    "mode": "blip",
+    "pitch": 880,
+    "pitchVar": 4,
+    "formant": 1.4,
+    "blip": 0.045,
+    "glide": 1,
+    "vibrato": 0.1,
+    "breath": 0,
+    "lowPass": 0,
+    "steps": false,
+    "buzz": 0
+  },
+  "mode": "blip",
+  "speed": 30,
+  "pauses": {
+    "!": 4,
+    ",": 2,
+    ".": 4,
+    ":": 2,
+    ";": 2,
+    "?": 4
+  },
+  "seed": 1,
+  "audio": "hello-blip.wav",
+  "sampleRate": 44100,
+  "frames": 24623,
+  "seconds": 0.558345,
+  "revealEnd": 0.466667,
+  "glyphs": [
+    {
+      "index": 0,
+      "text": "H",
+      "reveal": 0.033333,
+      "blip": 0
+    },
+    {
+      "index": 1,
+      "text": "e",
+      "reveal": 0.066667,
+      "blip": 1
+    },
+    {
+      "index": 2,
+      "text": "l",
+      "reveal": 0.1,
+      "blip": 2
+    },
+    {
+      "index": 3,
+      "text": "l",
+      "reveal": 0.133333,
+      "blip": 3
+    },
+    {
+      "index": 4,
+      "text": "o",
+      "reveal": 0.166667,
+      "blip": 4
+    },
+    {
+      "index": 5,
+      "text": ",",
+      "reveal": 0.2,
+      "blip": -1
+    },
+    {
+      "index": 6,
+      "text": " ",
+      "reveal": 0.266667,
+      "blip": -1
+    },
+    {
+      "index": 7,
+      "text": "t",
+      "reveal": 0.3,
+      "blip": 5
+    },
+    {
+      "index": 8,
+      "text": "h",
+      "reveal": 0.333333,
+      "blip": 6
+    },
+    {
+      "index": 9,
+      "text": "e",
+      "reveal": 0.366667,
+      "blip": 7
+    },
+    {
+      "index": 10,
+      "text": "r",
+      "reveal": 0.4,
+      "blip": 8
+    },
+    {
+      "index": 11,
+      "text": "e",
+      "reveal": 0.433333,
+      "blip": 9
+    },
+    {
+      "index": 12,
+      "text": "?",
+      "reveal": 0.466667,
+      "blip": -1
+    }
+  ],
+  "blips": [
+    {
+      "glyphs": [
+        0
+      ],
+      "text": "H",
+      "start": 0.033333,
+      "end": 0.063991,
+      "startFrame": 1470,
+      "frames": 1352,
+      "pitch": 774.3,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        1
+      ],
+      "text": "e",
+      "start": 0.066667,
+      "end": 0.097324,
+      "startFrame": 2940,
+      "frames": 1352,
+      "pitch": 774.4,
+      "glide": 1,
+      "vowel": "e"
+    },
+    {
+      "glyphs": [
+        2
+      ],
+      "text": "l",
+      "start": 0.1,
+      "end": 0.130658,
+      "startFrame": 4410,
+      "frames": 1352,
+      "pitch": 774.23,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        3
+      ],
+      "text": "l",
+      "start": 0.133333,
+      "end": 0.163991,
+      "startFrame": 5880,
+      "frames": 1352,
+      "pitch": 774.23,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        4
+      ],
+      "text": "o",
+      "start": 0.166667,
+      "end": 0.211678,
+      "startFrame": 7350,
+      "frames": 1985,
+      "pitch": 774.21,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        7
+      ],
+      "text": "t",
+      "start": 0.3,
+      "end": 0.330658,
+      "startFrame": 13230,
+      "frames": 1352,
+      "pitch": 774.08,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        8
+      ],
+      "text": "h",
+      "start": 0.333333,
+      "end": 0.363991,
+      "startFrame": 14700,
+      "frames": 1352,
+      "pitch": 774.3,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        9
+      ],
+      "text": "e",
+      "start": 0.366667,
+      "end": 0.397324,
+      "startFrame": 16170,
+      "frames": 1352,
+      "pitch": 774.4,
+      "glide": 1,
+      "vowel": "e"
+    },
+    {
+      "glyphs": [
+        10
+      ],
+      "text": "r",
+      "start": 0.4,
+      "end": 0.430658,
+      "startFrame": 17640,
+      "frames": 1352,
+      "pitch": 774.12,
+      "glide": 1,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        11
+      ],
+      "text": "e",
+      "start": 0.433333,
+      "end": 0.478345,
+      "startFrame": 19110,
+      "frames": 1985,
+      "pitch": 774.4,
+      "glide": 6,
+      "vowel": "e",
+      "inflection": "question"
+    }
+  ]
+}
