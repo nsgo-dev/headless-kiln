@@ -35,7 +35,7 @@ Before a `.glb` or `.gltf` leaves for an engine or a store, `kiln gltfcheck mode
 
 ### CI reports
 
-`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck`, `pixellint`, `flashcheck`, `jumpcheck` and `assetgraph` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
+`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck`, `pixellint`, `flashcheck`, `lineup`, `jumpcheck` and `assetgraph` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
 
 - JUnit has one testcase per checked file and rule, named by the code: an error fails it with one `<failure>` listing every error, and warnings and infos go in its `<system-out>`. A file without findings is one passing testcase named after the command.
 - SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material, clip or sprite frame they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1. A `pixellint` finding's region is its first pixel: `startLine` is y + 1 and `startColumn` x + 1. A `jumpcheck` finding names its tile, such as `tiles[3,2]`, as a logical location.
@@ -94,6 +94,24 @@ kiln flashcheck hero.scene.yaml -anim hero-cast.cutscene.yaml -report junit -rep
 - `-json` lists each test's worst second or frame and each run of failing windows with its kind (`general`, `red` or `pattern`), first and last frame (1-based), start and end time, most flashes a second or a pattern's stripe pairs and `stationary` or `changing` motion, and its area. `-report` writes one `general-flash`, `red-flash` or `pattern` finding per run.
 - `-plot` draws a strip with a column per frame: its mean colour, its mean relative luminance as a white line over the flashing area of the second starting there (general orange, red red) and a blue tick at its pattern area, guides at 0.80 and the area limit, and a band green where the frame passes, orange, red or crimson where a failing flash window covers it and blue where only its pattern fails.
 - Results are the same on every run; the analysis is sequential and the JSON is rounded to four decimals.
+
+### Silhouette lineup
+
+`kiln lineup` checks that a cast reads by shape alone, the silhouette test Team Fortress 2 and Overwatch put their heroes through: players must tell characters apart in black at gameplay distance. It renders each character's silhouette on the CPU from one gameplay view at the same on-screen height, aligns them by the feet, measures every pair, and exits 1 when a pair is too alike or, with `-backdrop`, a figure does not stand out from the background by value.
+
+```sh
+kiln lineup scout.glb soldier.glb heavy.glb medic.glb -o out/cast.png
+kiln lineup -view three-quarter -height-px 96 cast/*.sculpt.yaml -json
+kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif -report-out lineup.sarif
+```
+
+- Characters are any model `kiln render` takes, a model file, sculpt, CAD part or assembly, or a scene, which is drawn whole, so pass the character rather than a staged scene with a ground. Each is drawn through the object-ID silhouette `kiln compare` uses, with an orthographic camera facing +Z: `-view front` (the default), `three-quarter` (45 degrees around, 15 down), `side` (from +X) or `iso` (45 around, 35.26 down). `-height-px` (default 128, a character at mid range in a 1080p third-person view) sets how tall the figure is on screen; smaller is harsher, as at a distance.
+- Each silhouette is cropped and scaled to exactly `-height-px` tall, so a character and the same model 2% larger match, and placed with its feet, the mean column of its lowest tenth of rows, on the centre column of one shared canvas.
+- A pair is too alike when the aligned silhouettes' intersection over union reaches `-max-iou` (default 0.85), or when their outlines' radial profiles differ by no more than `-min-distance` (default 0.02). The profile is the distance from the silhouette's centroid to its farthest pixel along 64 directions, clockwise from straight up, in silhouette heights; the distance is the mean difference over the directions. It does not change with size or position, and catches outlines that agree while the IoU is lowered by a thin limb a pixel off.
+- `-backdrop` takes a colour `#rrggbb` or a PNG or JPEG stretched behind each figure. A figure's value is the mean WCAG relative luminance of its unlit colours, the backdrop's the mean behind its silhouette, and a contrast ratio under `-min-contrast` (default 3, WCAG 1.4.11's for graphics) fails.
+- The contact sheet (`-o`, default `out/lineup.png`) shows the aligned silhouettes side by side, numbered, framed red when in a pair too alike and underlined orange when low in contrast, filled with the figure's mean colour over the backdrop with `-backdrop`, and below them the IoU matrix in percent from blue at 0 to red at 1, too-alike cells outlined.
+- `-json` lists each figure's width, area and, with `-backdrop`, its luminance, the backdrop's and the contrast, and each pair's `iou`, `distance` and `tooAlike`. `-report` writes a `silhouette-too-alike` finding on the first character of each pair, naming the second, and a `low-value-contrast` finding per figure. The models' info notes are left out; their warnings and errors stay.
+- Results are the same on every run of one architecture; the JSON is rounded to four decimals.
 
 ## Scene files
 

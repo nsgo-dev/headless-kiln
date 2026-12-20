@@ -3576,6 +3576,27 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 | `-size pixels` | `128` | longest side in pixels (32-512) of the masks the search compares; the reference is downsampled to it |
 | `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: a sculpt field path (primitives\[3\].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts\[0\].height:5); repeatable, at most 64 numbers in all, and at least one unless -auto is given (sculpts) |
 
+## kiln lineup
+
+Check a cast's silhouette readability, as Team Fortress 2 and Overwatch art reviews do: render each character's silhouette from a gameplay view at the same on-screen height on the CPU, align them by the feet, and fail pairs whose silhouette IoU or radial outline distance makes them too alike, and with -backdrop figures whose value contrast against the background is too low, with a contact sheet of the silhouettes and their similarity matrix and JUnit or SARIF reports for CI.
+
+```sh
+kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.sculpt.yaml|.cad.yaml|.assembly.yaml|.scene.yaml>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-backdrop colour` |  | check each figure's value against a background: a colour #rrggbb or a PNG or JPEG image stretched behind the figure |
+| `-height-px pixels` | `128` | pixels tall each figure is on screen, 16-1024; 128 is a character at mid range in a 1080p third-person view |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-iou share` | `0.85` | a pair whose aligned silhouettes' IoU is at least this share is too alike |
+| `-min-contrast ratio` | `3` | with -backdrop, the least WCAG contrast ratio between a figure's mean luminance and the backdrop's behind it; 3 is WCAG 1.4.11's for graphics |
+| `-min-distance distance` | `0.02` | a pair whose radial outline profiles differ by at most this distance, in silhouette heights, is too alike |
+| `-o file` |  | output contact sheet PNG file of the aligned silhouettes and their IoU matrix (default out/lineup.png) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-view view` | `front` | gameplay view the figures are seen from, orthographic, facing +Z: front, three-quarter (45 degrees around and 15 down), side (from +X) or iso (45 around and 35.26 down) |
+
 ## kiln inspect
 
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render.
