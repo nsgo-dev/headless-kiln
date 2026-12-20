@@ -85,10 +85,10 @@ func Build(in Inputs, specs []Spec) ([]Asset, error) {
 	return out, nil
 }
 
-// cut reframes art for sp: the subject, bounded by sb in the render, is scaled to fit sp's subject box and centred in it, and the window of the render that maps onto the asset is resampled to its size.
+// cut reframes art for sp: the subject, bounded by sb in the render, is scaled to fit sp's subject box and centred in it, and the window of the render that maps onto the asset is resampled to its size. The fit leaves a render pixel around sb, which is how far the bilinear filter spreads the subject's edge when the render is enlarged.
 func cut(sp Spec, art *KeyArt, sb image.Rectangle, bg mediaappicon.Background) (*image.RGBA, image.Rectangle) {
 	box := sp.Subject.Px(sp.W, sp.H)
-	k := math.Min(float64(box.Dx())/float64(sb.Dx()), float64(box.Dy())/float64(sb.Dy()))
+	k := math.Min(float64(box.Dx())/float64(sb.Dx()+2), float64(box.Dy())/float64(sb.Dy()+2))
 	scx, scy := float64(sb.Min.X+sb.Max.X)/2, float64(sb.Min.Y+sb.Max.Y)/2
 	bcx, bcy := float64(box.Min.X+box.Max.X)/2, float64(box.Min.Y+box.Max.Y)/2
 	ox, oy := scx-bcx/k, scy-bcy/k
