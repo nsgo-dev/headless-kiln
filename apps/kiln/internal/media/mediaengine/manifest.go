@@ -21,7 +21,7 @@ const (
 // CurveEqualPower is the crossfade curve the manifest recommends: neighbours' gains are cos and sin of the fade position times pi/2, so their summed power stays constant.
 const CurveEqualPower = "equal-power"
 
-// Manifest describes a loop set: the engine, every loop and the RPM ranges a game crossfades neighbouring loops over. NSGo Game has no RPM-layered sound or blend container format, so this is Kiln's own.
+// Manifest describes a loop set: the engine, every loop and the RPM ranges a game crossfades neighbouring loops over. NSGo Game has no RPM-layered sound or blend container format, so this is Kiln's own: https://github.com/nsgo-dev/nsgo-game/issues/4143
 type Manifest struct {
 	Version    int            `yaml:"version" json:"version"`
 	Engine     ManifestEngine `yaml:"engine" json:"engine"`
