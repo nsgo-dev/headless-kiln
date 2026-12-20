@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -182,7 +183,12 @@ func TestLODPixelPopGolden(t *testing.T) {
 		t.Fatalf("frame %v, want 20 px square", lod0.Bounds())
 	}
 	strip := popStrip(t, lod0, lod1)
-	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "lodgen-pixel-pop.png"), strip, gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.01})
+	// Decimating the sphere to a tenth breaks near-ties between collapses on the last bits of a float, so arm64 (fused multiply-adds) and amd64 keep different edges and draw a different coarse silhouette, each the same on every run and system: each architecture has its golden, and -update-golden writes only the one for the architecture it runs on.
+	golden := "lodgen-pixel-pop.png"
+	if runtime.GOARCH == "amd64" {
+		golden = "lodgen-pixel-pop.amd64.png"
+	}
+	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", golden), strip, gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.01})
 }
 
 func runLodgen(t *testing.T, args ...string) (cliuv.LodgenResult, string) {
