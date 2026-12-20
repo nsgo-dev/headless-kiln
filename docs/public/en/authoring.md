@@ -559,7 +559,7 @@ speakers:
   Unit 7: {voice: robot, mode: syllable, pitchVar: 7}
 ```
 
-- The input is `-text`, a text file of one line per non-empty line, or `.srt` or `.vtt` subtitles. Lines may carry NSGo Game rich text markup such as `[b]`, `[pause=0.4]` and `[icon=coin]`.
+- The input is `-text`, a text file of one line per non-empty line, or `.srt` or `.vtt` subtitles. Lines may carry NSGo Game rich text markup such as `[b]`, `[pause=0.4]` and `[icon=coin]`. Yarn dialogue files are not read yet, since NSGo Game cannot list a script's lines without running it ([nsgo-game#4148](https://github.com/nsgo-dev/nsgo-game/issues/4148)).
 - The voices are `squeak` (a high sine blip), `chirp` (a rising triangle chirp), `mumble` (soft syllables), `robot` (a buzzing square on whole semitones), `deep` (a low saw) and `whisper` (noise through vowel formants). `-pitch` (Hz), `-pitch-var` (semitones), `-formant` (a vowel formant scale, above 1 for a smaller head), `-wave` (`sine`, `square`, `triangle`, `saw` or `noise`) and `-mode` override the chosen voice.
 - `-mode blip` plays a short blip per letter, digit or symbol, or on every `-every`-th one. `-mode syllable` splits words into syllables by vowel groups: one consonant between two starts the next syllable (ba-na-na), the first of two or more ends the one before (hel-lo), a final silent e joins its syllable (make), and a kana or hanzi is a syllable of its own. Each syllable sounds the formants of its vowel, after a plosive, sibilant or fricative noise burst for its first consonant.
 - A letter or syllable's pitch and blip vowel come from its text and `-seed` alone, so the same word sounds the same wherever it appears. The last sound before `?` rises, before `!` rises a little louder, and before `.` falls.
