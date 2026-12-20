@@ -9984,7 +9984,7 @@ kiln audiopack [flags] <file.wav|dir>...
 
 ## kiln sfx
 
-Synthesize retro game sound effects as sfxr does (pickup, laser, explosion, powerup, hit, jump, blip, random), with seeded variants, an optional audio sprite and loudness normalization, writing each WAV with a params file that renders it again byte for byte.
+Synthesize retro game sound effects as sfxr does (pickup, laser, explosion, powerup, hit, jump, blip, random), with seeded variants and their NSGo Game sound cue, an optional audio sprite and loudness normalization, writing each WAV with a params file that renders it again byte for byte.
 
 ```sh
 kiln sfx [flags] <preset|params.json> | mutate <params.json>
@@ -9993,6 +9993,7 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bits bits` | `16` | bits per sample, 8 or 16, both dithered with TPDF dither (default the params file's, else 16) |
+| `-cue` | `true` | with -variants above 1, also write \<name>.sound.yaml, an NSGo Game sound cue playing the variants at random without repeats, with the preset's pitch and volume jitter and voice limit, naming them from the project root, the nearest directory at or above -o holding game.yaml |
 | `-gap duration` | `250ms` | duration of silence between sounds in -sprite |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lufs loudness` |  | normalize each sound to this integrated loudness in LUFS under a -1 dBTP true-peak ceiling, as kiln audiopack does (default the params file's, else none) |
@@ -10001,6 +10002,7 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 | `-o dir` | `.` | output dir for \<name>.wav and its \<name>.json params file |
 | `-rate rate` | `44100` | sample rate in Hz; sfxr synthesizes at 44100 and other rates are resampled with a band-limited filter (default the params file's, else 44100) |
 | `-seed seed` | `1` | seed of the preset, random and mutate draws and of the variants; the same seed writes the same bytes |
+| `-spatial near,far` |  | give the -cue a 3D falloff: full volume within the first of these near,far distances, falling inversely to silence at the second |
 | `-sprite file` |  | also pack the sounds into this audio sprite file (.wav), with \<name>.json, \<name>.howler.json and \<name>.phaser.json beside it, as kiln audiopack -sprite does |
 | `-variants N` | `1` | write N sounds, \<name>-1 to \<name>-N with the numbers zero-padded to one width: the first is the sound itself and the rest are seeded mutations of it |
 

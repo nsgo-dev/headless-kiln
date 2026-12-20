@@ -209,6 +209,9 @@ func TestSfxUsageErrors(t *testing.T) {
 		{[]string{"laser", "-name", "a/b"}, "-name"},
 		{[]string{"laser", "-sprite", "x.ogg"}, "-sprite"},
 		{[]string{bad}, "is missing"},
+		{[]string{"laser", "-spatial", "1,25"}, "-spatial needs a cue"},
+		{[]string{"laser", "-variants", "2", "-cue=false", "-spatial", "1,25"}, "-spatial needs a cue"},
+		{[]string{"laser", "-variants", "2", "-spatial", "5,1"}, "near,far"},
 	} {
 		var out, errBuf bytes.Buffer
 		code := Run(append(append([]string{"sfx"}, c.args...), "-o", dir, "-json"), bytes.NewReader(nil), &out, &errBuf)

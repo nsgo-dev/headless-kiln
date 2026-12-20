@@ -23,7 +23,7 @@ import (
 var SfxCommand = &clikit.Command{
 	Name:    "sfx",
 	Args:    "<preset|params.json> | mutate <params.json>",
-	Summary: "Synthesize retro game sound effects as sfxr does (pickup, laser, explosion, powerup, hit, jump, blip, random), with seeded variants, an optional audio sprite and loudness normalization, writing each WAV with a params file that renders it again byte for byte",
+	Summary: "Synthesize retro game sound effects as sfxr does (pickup, laser, explosion, powerup, hit, jump, blip, random), with seeded variants and their NSGo Game sound cue, an optional audio sprite and loudness normalization, writing each WAV with a params file that renders it again byte for byte",
 	Define:  sfxDefine,
 }
 
@@ -66,6 +66,8 @@ type sfxResult struct {
 	clikit.Result
 	Files  []sfxFile  `json:"files"`
 	Sprite *sfxSprite `json:"sprite,omitempty"`
+	Cue    *sfxCue    `json:"cue,omitempty"`
+	Notes  []string   `json:"notes,omitempty"`
 }
 
 // optFloat is a float flag that records whether it was given.
@@ -135,6 +137,8 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		lufs     optFloat
 		sprite   string
 		gap      time.Duration
+		cue      bool
+		spatial  cueSpatial
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "o", ".", "output `dir` for <name>.wav and its <name>.json params file")
@@ -147,6 +151,8 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&lufs, "lufs", "normalize each sound to this integrated `loudness` in LUFS under a -1 dBTP true-peak ceiling, as kiln audiopack does (default the params file's, else none)")
 	fs.StringVar(&sprite, "sprite", "", "also pack the sounds into this audio sprite `file` (.wav), with <name>.json, <name>.howler.json and <name>.phaser.json beside it, as kiln audiopack -sprite does")
 	fs.DurationVar(&gap, "gap", 250*time.Millisecond, "`duration` of silence between sounds in -sprite")
+	fs.BoolVar(&cue, "cue", true, "with -variants above 1, also write <name>.sound.yaml, an NSGo Game sound cue playing the variants at random without repeats, with the preset's pitch and volume jitter and voice limit, naming them from the project root, the nearest directory at or above -o holding game.yaml")
+	fs.Var(&spatial, "spatial", "give the -cue a 3D falloff: full volume within the first of these `near,far` distances, falling inversely to silence at the second")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -211,6 +217,9 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if sprite != "" && !strings.EqualFold(filepath.Ext(sprite), ".wav") {
 			return clikit.Usagef("-sprite must end in .wav, got %q", sprite)
 		}
+		if spatial.set && (!cue || variants < 2) {
+			return clikit.Usagef("-spatial needs a cue: -variants above 1 and -cue")
+		}
 		if gap < 0 {
 			return clikit.Usagef("-gap must not be negative, got %v", gap)
 		}
@@ -221,6 +230,7 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		doc := sfxResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "sfx", Diagnostics: []diag.Diagnostic{}}, Files: []sfxFile{}}
 		width := len(strconv.Itoa(variants))
 		var clips []mediaaudioprep.SpriteClip
+		var wavs []string
 		for i := 1; i <= variants; i++ {
 			s := base
 			s.Params = mediasfx.Variant(base.Params, seed, i, amount)
@@ -255,6 +265,15 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			doc.Files = append(doc.Files, f)
 			clips = append(clips, mediaaudioprep.SpriteClip{Name: n, Buf: r.Buf})
+			wavs = append(wavs, wav)
+		}
+
+		if cue && variants > 1 {
+			c, notes, err := writeSfxCue(outDir, name, base.Preset, wavs, spatial)
+			if err != nil {
+				return err
+			}
+			doc.Cue, doc.Notes = c, notes
 		}
 
 		if sprite != "" {
@@ -283,6 +302,12 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			if s := doc.Sprite; s != nil {
 				fmt.Fprintf(w, "sprite: %d sounds, %.3f s -> %s, %s, %s, %s\n", len(doc.Files), s.Seconds, s.File, s.Manifest, s.Howler, s.Phaser)
+			}
+			if c := doc.Cue; c != nil {
+				fmt.Fprintf(w, "cue: %d variants, pitch %g to %g, volume %g to %g, %d voices each -> %s\n", len(c.Sources), c.Pitch[0], c.Pitch[1], c.Volume[0], c.Volume[1], c.Limit, c.File)
+			}
+			for _, n := range doc.Notes {
+				fmt.Fprintln(w, n)
 			}
 		})
 	}
