@@ -41,6 +41,9 @@ const (
 	signDisplayTextureMinPixels = 96
 )
 
+// SignDisplayMaterial names the material of a sign's display face, the overlay drawn a few millimetres in front of the board or panel behind it.
+const SignDisplayMaterial = "sign_display"
+
 // SignTypes returns all 7 supported procedural signage prop types in canonical order.
 func SignTypes() []string {
 	return []string{
@@ -403,7 +406,7 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 	}
 
 	displayMat := scenemodel.Material{
-		Name:        "sign_display",
+		Name:        SignDisplayMaterial,
 		BaseColor:   math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
 		Roughness:   displayRoughness,
 		Metallic:    0,
@@ -486,7 +489,7 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 			},
 		},
 		{
-			name:    "sign_display",
+			name:    SignDisplayMaterial,
 			builder: &displayB,
 			mat:     displayMat,
 		},

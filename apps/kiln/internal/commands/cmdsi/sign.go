@@ -60,6 +60,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		height   float64
 		seed     int64
 		out      string
+		layer    float64
 		asJSON   bool
 	)
 	fs.StringVar(&signType, "type", sceneprop.SignTypeRoadSign, "sign `type`: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone")
@@ -71,6 +72,7 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&width, "width", 0, "sign display `width` in meters (0 uses sign-type default)")
 	fs.Float64Var(&height, "height", 0, "sign display `height` in meters (0 uses sign-type default)")
 	fs.Int64Var(&seed, "seed", sceneprop.DefaultSignSeed, "deterministic RNG `seed` for procedural variations")
+	fs.Float64Var(&layer, "depth-layer", 0, "write the sign_display material's glTF extras.depthLayer, the coplanar draw `layer` (-16 to 16) NSGo Game draws the display face on over the board's 0, beside its few-millimetre lift (0 writes none)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -83,6 +85,9 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
+		}
+		if err := sceneexportglb.ValidateDepthLayer(layer); err != nil {
+			return clikit.Usagef("-depth-layer %v", err)
 		}
 
 		emissiveExplicit := false
@@ -112,6 +117,11 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
+		}
+		if layer != 0 {
+			if glbBytes, err = sceneexportglb.SetMaterialDepthLayer(glbBytes, sceneprop.SignDisplayMaterial, float32(layer)); err != nil {
+				return err
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err

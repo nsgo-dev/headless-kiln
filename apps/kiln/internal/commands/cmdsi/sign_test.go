@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestCLISignAllTypesAndJSON(t *testing.T) {
@@ -94,6 +95,8 @@ func TestCLISignCustomFlagsAndErrors(t *testing.T) {
 		{"sign", "-type", "unknown", "-o", out, "-json"},
 		{"sign", "-icon", "unknown", "-o", out, "-json"},
 		{"sign", "extra-arg", "-o", out, "-json"},
+		{"sign", "-depth-layer", "NaN", "-o", out, "-json"},
+		{"sign", "-depth-layer", "-20", "-o", out, "-json"},
 	}
 	for i, args := range errCases {
 		stdout.Reset()
@@ -108,6 +111,50 @@ func TestCLISignCustomFlagsAndErrors(t *testing.T) {
 		}
 		if doc.OK {
 			t.Errorf("case %d: expected ok=false", i)
+		}
+	}
+}
+
+// TestCLISignDepthLayer holds -depth-layer to the sign_display material's extras.depthLayer, as NSGo Game's glTF loader reads it, leaving the other materials and the default output unlayered.
+func TestCLISignDepthLayer(t *testing.T) {
+	dir := t.TempDir()
+	layers := func(args ...string) map[string]float32 {
+		t.Helper()
+		out := filepath.Join(dir, "sign.glb")
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"sign", "-o", out}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("kiln sign %v: exit %d: %s", args, code, stderr.String())
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(data, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]float32{}
+		for _, m := range doc.Materials {
+			layer, err := m.DepthLayer()
+			if err != nil {
+				t.Fatalf("material %q: %v", m.Name, err)
+			}
+			got[m.Name] = layer
+		}
+		return got
+	}
+	for name, layer := range layers() {
+		if layer != 0 {
+			t.Errorf("default sign: material %q has depthLayer %v, want 0", name, layer)
+		}
+	}
+	got := layers("-depth-layer", "1.5")
+	if got[sceneprop.SignDisplayMaterial] != 1.5 {
+		t.Errorf("-depth-layer 1.5: %s reads back %v, want 1.5 (materials %v)", sceneprop.SignDisplayMaterial, got[sceneprop.SignDisplayMaterial], got)
+	}
+	for name, layer := range got {
+		if name != sceneprop.SignDisplayMaterial && layer != 0 {
+			t.Errorf("-depth-layer 1.5: material %q has depthLayer %v, want 0", name, layer)
 		}
 	}
 }

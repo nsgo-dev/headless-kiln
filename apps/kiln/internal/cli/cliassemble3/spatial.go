@@ -233,6 +233,7 @@ func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 		doc.Diagnostics = append(doc.Diagnostics, lm.Findings(path, m.Sc, false)...)
 		cds, cr := clicore.ColliderFindings(path, m.Sc, colliderTol)
 		doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
+		doc.Diagnostics = append(doc.Diagnostics, authorglb.CoplanarFindings(path, m.Sc, authorglb.SpatialLocator(m.Loc))...)
 	}
 	pen.Add(&doc)
 	diag.Sort(doc.Diagnostics)

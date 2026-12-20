@@ -61,6 +61,8 @@ type CheckOptions struct {
 	// LightmapRes, when > 0, holds a model's meshes, or a scene's lightmap-static objects, in TEXCOORD_1 to a lightmap of that many texels per side (LightmapUVFindings), with MinGutterPx texels between charts.
 	LightmapRes int
 	MinGutterPx int
+	// Coplanar adds CoplanarFindings to a scene's check; a model's check always has them, while a scene's objects often sink into one another along a shared face plane, as a crate into a table, so its z-fighting is opt-in.
+	Coplanar bool
 }
 
 // CheckResult holds the sorted diagnostics and tracked dependencies from Check or CheckFS.
@@ -291,6 +293,9 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 		cds, cr := authormeshchest.ColliderFindings(entryPath, sc, opts.ColliderTolerance)
 		ds = append(ds, cds...)
 		res.Collision = cr
+		if opts.Coplanar {
+			ds = append(ds, CoplanarFindings(entryPath, sc, func(object string, _ cadcore.Vec3) (string, int, int) { return sc.Locate(object, "") })...)
+		}
 	}
 
 	diag.Sort(ds)
@@ -464,6 +469,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 		cds, cr := authormeshchest.ColliderFindings(entryPath, sc, opts.ColliderTolerance)
 		ds = append(ds, cds...)
 		res.Collision = cr
+		ds = append(ds, CoplanarFindings(entryPath, sc, loc)...)
 	}
 
 	diag.Sort(ds)

@@ -2700,6 +2700,7 @@ kiln decal [flags] <target>
 | `-color #rrggbb` |  | sRGB decal base color #rrggbb or \`#rrggbbaa\` |
 | `-decal-only` |  | export only the conformed decal mesh without the target mesh |
 | `-depth metres` |  | maximum distance in metres from the hit plane before clipping overhang (0 = auto max(w,h)) |
+| `-depth-layer layer` |  | write the decal material's glTF extras.depthLayer, the coplanar draw layer (-16 to 16) NSGo Game draws it on over the target's 0, beside -offset (0 writes none) |
 | `-dir dx,dy,dz` |  | projection direction dx,dy,dz (default: auto-aimed from -pos toward target center) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` | `decal` | node and material name for the decal part |
@@ -3641,6 +3642,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-budget preset` |  | game-asset budget preset: mobile (5k tris, 10k verts, 2 mats, 8 draw calls, 64 bones, 1024 texels, 4 MiB textures), desktop (30k, 60k, 8, 32, 128, 2048, 32 MiB) or hero (100k, 200k, 16, 64, 256, 4096, 128 MiB); each also requires UVs and checks -pbr-ranges |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-collider-tolerance metres` |  | how far, in metres, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side) |
+| `-coplanar` |  | also report coplanar-overlap z-fighting between a scene's objects; a model is always checked |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lightmap-res N` |  | hold a model's meshes, or a scene's lightmap-static objects, to a lightmap of N texels per side (8-4096) in TEXCOORD\_1: gutters, charts sharing texels, charts outside \[0,1\] and charts under a texel (0 disables) |
@@ -4482,6 +4484,7 @@ kiln sign [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bg-color #rrggbb` |  | display background sRGB #rrggbb color (default per sign type) |
+| `-depth-layer layer` |  | write the sign\_display material's glTF extras.depthLayer, the coplanar draw layer (-16 to 16) NSGo Game draws the display face on over the board's 0, beside its few-millimetre lift (0 writes none) |
 | `-emissive strength` |  | emissive strength for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset) |
 | `-fg-color #rrggbb` |  | display foreground/text sRGB #rrggbb color (default per sign type) |
 | `-height height` |  | sign display height in meters (0 uses sign-type default) |
