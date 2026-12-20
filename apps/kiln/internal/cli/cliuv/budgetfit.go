@@ -134,6 +134,7 @@ type budgetfitResult struct {
 	clicore.JSONResult
 	Input    string                   `json:"input"`
 	Profiles []BudgetfitProfileReport `json:"profiles"`
+	Quality  *BudgetfitQuality        `json:"quality,omitempty"`
 }
 
 // budgetfitLimitsDoc is one profile's entry in a -budget file; a field left out keeps the profile's limit.
@@ -146,12 +147,14 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		outDir     string
 		maxPasses  int
 		asJSON     bool
+		qflags     bfQualityFlags
 	)
 	fs.StringVar(&profileStr, "profile", "", "comma-separated platform `profiles` to fit: "+scenepreflight.PlatformProfileNames()+", or a profile the -budget file defines")
 	fs.StringVar(&budgetFile, "budget", "", "YAML `file` mapping profile names to limits (maxTriangles, maxDrawCalls, maxMaterials, maxBones, maxInfluences, maxTextureDim, maxFileMB, maxVramMB) that override a platform profile's, or define a new profile whose other limits are unchecked")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for <stem>.<profile>.glb and its <stem>.<profile>.json report")
 	fs.IntVar(&maxPasses, "max-passes", 4, "most `passes` through the reduction steps per profile")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	qflags.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -191,6 +194,10 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return clicore.Usagef("-profile: %v", err)
 			}
 		}
+		qin, err := prepareBudgetfitQuality(fs, qflags, names, limits)
+		if err != nil {
+			return err
+		}
 
 		doc := budgetfitResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "budgetfit"}, Input: inPath, Profiles: []BudgetfitProfileReport{}}
 		data, err := os.ReadFile(inPath)
@@ -228,11 +235,22 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				failed = append(failed, fmt.Sprintf("%s still over budget (%s)", name, strings.Join(why, "; ")))
 			}
 		}
+		if qin != nil {
+			q, ds, err := writeBudgetfitQuality(qin, doc.Profiles)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if err != nil {
+				return err
+			}
+			doc.Quality = q
+		}
 		if len(failed) > 0 {
 			doc.Error = strings.Join(failed, "; ")
 		}
 		if !asJSON {
 			printBudgetFit(a, doc)
+			if doc.Quality != nil {
+				printBudgetfitQuality(a, doc.Quality)
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
