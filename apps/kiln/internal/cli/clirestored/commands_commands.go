@@ -259,6 +259,7 @@ var (
 	windmillCommand     = cliassemble2.FromKit(cmdw.WindmillCommand)
 	wineryCommand       = cliassemble2.FromKit(cmdw.WineryCommand)
 	WorksiteCommand     = cliassemble2.FromKit(cmdw.WorksiteCommand)
+	WorldCommand        = cliassemble2.FromKit(cmdw.WorldCommand)
 )
 
 // SpriteshatterCommand sits outside the table so its longer name does not realign every row.

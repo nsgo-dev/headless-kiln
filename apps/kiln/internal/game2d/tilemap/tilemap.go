@@ -34,10 +34,10 @@ type TileLayer struct {
 	Cells []Cell
 }
 
-// Marker is a point of interest of the plan, such as a door or the player's start, in pixels from the map's top-left corner.
+// Marker is a point of interest of the plan, such as a door or the player's start, in pixels from the map's top-left corner. Name is an optional name the Tiled map gives its object in place of the kind, such as the room a door leads to.
 type Marker struct {
-	Kind string
-	X, Y float64
+	Kind, Name string
+	X, Y       float64
 }
 
 // Rect is a rectangle of whole collision cells.
@@ -162,7 +162,7 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 		}
 		for _, mk := range plan.Markers {
 			p := m.latticePoint(float64(mk.X), float64(mk.Y))
-			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, X: p[0], Y: p[1]})
+			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, Name: mk.Name, X: p[0], Y: p[1]})
 		}
 	} else {
 		m.SolidWidth, m.SolidHeight = m.Width, m.Height
@@ -172,7 +172,7 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 		}
 		for _, mk := range plan.Markers {
 			p := m.Centre(mk.X, mk.Y)
-			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, X: p[0], Y: p[1]})
+			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, Name: mk.Name, X: p[0], Y: p[1]})
 		}
 	}
 	m.Collision = m.mergeSolid()

@@ -285,6 +285,12 @@ const (
 	CodeFontatlasGlyphCount   = "fontatlas-glyph-count"
 	CodeFontatlasCellOverflow = "fontatlas-cell-overflow"
 	CodeFontatlasSoftAlpha    = "fontatlas-soft-alpha"
+
+	// connected room worlds, kiln world
+	CodeWorldLayoutFailed    = "world-layout-failed"
+	CodeWorldDoorBlocked     = "world-door-blocked"
+	CodeWorldKeyUnreachable  = "world-key-unreachable"
+	CodeWorldRoomUnreachable = "world-room-unreachable"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

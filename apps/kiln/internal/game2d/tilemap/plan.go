@@ -17,10 +17,10 @@ type Plan struct {
 	Markers       []PlanMarker
 }
 
-// PlanMarker is a point of interest at plan cell (X, Y).
+// PlanMarker is a point of interest at plan cell (X, Y), with an optional Name (see Marker).
 type PlanMarker struct {
-	Kind string
-	X, Y int
+	Kind, Name string
+	X, Y       int
 }
 
 // planMarkers names the marker of each ASCII map character that has one, as kiln dungeon reads them.

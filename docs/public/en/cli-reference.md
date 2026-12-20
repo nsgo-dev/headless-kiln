@@ -2414,6 +2414,29 @@ kiln dungeon [flags]
 | `-wall-color #rrggbb` | `#8d867b` | wall material base sRGB #rrggbb color |
 | `-wall-thickness metres` | `0.3` | wall slab and doorway thickness in metres |
 
+## kiln world
+
+Generate a metroidvania or Zelda-like world of connected rooms, as lock-and-key and cyclic dungeon generators (Dormans, Unexplored) do: NSGo Game's progression graph with keys and abilities before their locks and loops within a zone, rooms of one to two by two screens on a grid with doors on their shared walls, each room's tiles planned by kiln tilemap's generators in its zone's theme, and a solver proving every key and room is reachable, written as an NSGo Game room map and minimap, a Tiled world of per-room maps and an LDtk world, with an overview PNG.
+
+```sh
+kiln world [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attempts number` | `16` | number of worlds to try, 1..1000, each from the seed and its attempt number, until one lays out and solves |
+| `-cell WxH` | `20x12` | screen cell WxH in tiles, 8x6..64x64; a room is one to two by two cells |
+| `-items names` |  | comma-separated names of the keys in lock order, which also sets -keys (default double-jump, dash, red-key, ... as many as -keys) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keys number` | `3` | number of locked doors on the critical path, 0..12 and at most -rooms minus 2, each opened by a key or ability found in an earlier zone |
+| `-loops number` | `1` | number of extra doors, 0..8, closing cycles within a zone, so the world is not a tree |
+| `-o dir` | `out/world` | output dir for world.rooms.yaml and world.worldmap.yaml, and with -tileset world.world, rooms/\<room>.tmj and world.ldtk |
+| `-preview file` |  | also write an overview PNG file of the rooms, doors, locks and keys in their colours and the critical path |
+| `-preview-scale pixels` | `4` | overview pixels per tile, 1..64; with -tileset the tiles are drawn sampled down |
+| `-rooms number` | `12` | number of rooms, 2..64: about half on the critical path from the start to the goal, the rest on branches |
+| `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
+| `-tileset file` |  | a tileset file to paint each room with, as kiln tilemap -tileset reads: the .json kiln tileset writes beside its sheet or a Tiled .tsx, of square blob or wang-edge tiles; it adds the Tiled world, a Tiled map per room and the LDtk project |
+
 ## kiln wfc
 
 Lay out a level from a modular kit by wave function collapse: one tile, piece or nothing per grid cell, neighbours meeting only as the kit's tile sockets, its connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes.

@@ -16,4 +16,5 @@ var Commands = []*clikit.Command{
 	WindmillCommand,
 	WineryCommand,
 	WorksiteCommand,
+	WorldCommand,
 }

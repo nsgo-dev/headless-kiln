@@ -247,30 +247,52 @@ var ldtkColors = []string{"#94D9B3", "#FFCC00", "#FF6B6B", "#6BB8FF", "#C38FFF",
 
 // LDtk writes an orthogonal map of square tiles as an LDtk project (.ldtk) of one level, its sheet named by imageRef, the slash-separated path from the project: a Tiles layer per tile layer, painting each cell's tile with its flips; a "collision" IntGrid layer whose value 1, named wall, marks the solid cells, on a grid of half tiles for a wang-corner tileset, whose collision cells are; and, with the decor layer, a "decor" Entities layer holding one tile-sized entity per marker, centred on it, of an entity definition named by its kind. LDtk has no collision or occluder polygons, so the IntGrid layer stands for the collision shapes, which cover exactly its solid cells, and occluders are left out. LDtk lays levels out on square grids only, and flips tiles only horizontally and vertically, so other maps, and a map that turns a tile across its diagonal (-flip on square tiles), are refused.
 func (m *Map) LDtk(imageRef string) ([]byte, error) {
-	ts := m.Tileset
-	if m.Grid.Orientation != Orthogonal {
-		return nil, fmt.Errorf("tilemap: LDtk lays levels out on square grids only, so a %s map cannot be one; write it as a Tiled map", m.Grid.Orientation)
+	return LDtkWorld(imageRef, []LDtkLevel{{Map: m}})
+}
+
+// LDtkLevel places a map as one level of an LDtk world: Name is the level's identifier (Level_<index> when empty) and X, Y its top-left corner in world pixels.
+type LDtkLevel struct {
+	Name string
+	X, Y int
+	Map  *Map
+}
+
+// LDtkWorld writes maps as the levels of one LDtk project in a Free world layout, each at its world position, as LDtk writes the levels of a metroidvania's world view. The levels share the layer and entity definitions, so every map must be built with the same tileset and layers; each level is what LDtk writes for its map alone.
+func LDtkWorld(imageRef string, levels []LDtkLevel) ([]byte, error) {
+	if len(levels) == 0 {
+		return nil, fmt.Errorf("tilemap: an LDtk project needs at least one level")
+	}
+	m0 := levels[0].Map
+	ts := m0.Tileset
+	for _, lv := range levels {
+		m := lv.Map
+		if m.Grid.Orientation != Orthogonal {
+			return nil, fmt.Errorf("tilemap: LDtk lays levels out on square grids only, so a %s map cannot be one; write it as a Tiled map", m.Grid.Orientation)
+		}
+		if m.Tileset != ts || m.Unit != m0.Unit || m.Decor != m0.Decor || !slices.EqualFunc(m.Layers, m0.Layers, func(a, b TileLayer) bool { return a.Name == b.Name }) {
+			return nil, fmt.Errorf("tilemap: the levels of an LDtk project share their definitions, so level %q must be built with the first level's tileset and layers", lv.Name)
+		}
+		for _, l := range m.Layers {
+			if i := slices.IndexFunc(l.Cells, func(c Cell) bool { return c.FlipD }); i >= 0 {
+				return nil, fmt.Errorf("tilemap: LDtk flips tiles only horizontally and vertically, and layer %s turns the tile of cell %d,%d across its diagonal; build the map without turning tiles", l.Name, i%m.Width, i/m.Width)
+			}
+		}
 	}
 	if ts.TileWidth != ts.TileHeight {
 		return nil, fmt.Errorf("tilemap: LDtk grids are square, and %s's tiles are %dx%d", ts.Path, ts.TileWidth, ts.TileHeight)
 	}
 	size := ts.TileWidth
 	colSize := size
-	if m.Unit != 1 {
+	if m0.Unit != 1 {
 		if size%2 != 0 {
 			return nil, fmt.Errorf("tilemap: a wang-corner tileset's collision cells are half a tile, and LDtk's grids are whole pixels, which %s's %d-pixel tiles do not halve into", ts.Path, size)
 		}
 		colSize = size / 2
 	}
-	for _, l := range m.Layers {
-		if i := slices.IndexFunc(l.Cells, func(c Cell) bool { return c.FlipD }); i >= 0 {
-			return nil, fmt.Errorf("tilemap: LDtk flips tiles only horizontally and vertically, and layer %s turns the tile of cell %d,%d across its diagonal; build the map without turning tiles", l.Name, i%m.Width, i/m.Width)
-		}
-	}
 
 	uid := 0
 	next := func() int { uid++; return uid }
-	iid := func(key string) string { return ldtkIID(imageRef, m.Width, m.Height, key) }
+	iid := func(key string) string { return ldtkIID(imageRef, m0.Width, m0.Height, key) }
 	tsUID := next()
 	tsDef := ldtkTilesetDef{
 		CWid: ts.Columns, CHei: ts.ImageHeight / size, Identifier: ldtkIdentifier(ts.Name, "Tileset"), UID: tsUID, RelPath: imageRef,
@@ -280,34 +302,30 @@ func (m *Map) LDtk(imageRef string) ([]byte, error) {
 
 	// LDtk lists layers from the top: decor over the tile layers, drawn in reverse, over the collision grid.
 	type layer struct {
-		def  ldtkLayerDef
-		inst ldtkLayerInstance
+		def ldtkLayerDef
+		// tiles is the map layer a Tiles layer paints, and grid the layer's cells in collision cells rather than tiles.
+		tiles string
+		grid  bool
 	}
 	var layers []layer
-	newLayer := func(name, typ string, grid, w, h int) layer {
-		u := next()
-		return layer{
-			def: ldtkLayerDef{
-				TypeName: typ, Identifier: name, Type: typ, UID: u, GridSize: grid,
-				DisplayOpacity: 1, InactiveOpacity: 0.6, HideFieldsWhenInactive: true, CanSelectWhenInactive: true, RenderInWorldView: true, ParallaxScaling: true,
-				RequiredTags: []string{}, ExcludedTags: []string{}, UIFilterTags: []string{},
-				IntGridValues: []ldtkIntGridValue{}, IntGridValuesGroups: []any{}, AutoRuleGroups: []any{},
-			},
-			inst: ldtkLayerInstance{
-				Identifier: name, Type: typ, CWid: w, CHei: h, GridSize: grid, Opacity: 1,
-				IID: iid("layer/" + name), LayerDefUID: u, Visible: true,
-				OptionalRules: []int{}, IntGridCSV: []int{}, AutoLayerTiles: []ldtkTile{}, GridTiles: []ldtkTile{}, EntityInstances: []ldtkEntityInstance{},
-			},
-		}
+	newLayer := func(name, typ string, grid int) layer {
+		return layer{def: ldtkLayerDef{
+			TypeName: typ, Identifier: name, Type: typ, UID: next(), GridSize: grid,
+			DisplayOpacity: 1, InactiveOpacity: 0.6, HideFieldsWhenInactive: true, CanSelectWhenInactive: true, RenderInWorldView: true, ParallaxScaling: true,
+			RequiredTags: []string{}, ExcludedTags: []string{}, UIFilterTags: []string{},
+			IntGridValues: []ldtkIntGridValue{}, IntGridValuesGroups: []any{}, AutoRuleGroups: []any{},
+		}}
 	}
 
 	var entities []ldtkEntityDef
-	if m.Decor {
-		l := newLayer(Decor, "Entities", size, m.Width, m.Height)
-		var kinds []string
-		for _, mk := range m.Markers {
-			if !slices.Contains(kinds, mk.Kind) {
-				kinds = append(kinds, mk.Kind)
+	var kinds []string
+	if m0.Decor {
+		layers = append(layers, newLayer(Decor, "Entities", size))
+		for _, lv := range levels {
+			for _, mk := range lv.Map.Markers {
+				if !slices.Contains(kinds, mk.Kind) {
+					kinds = append(kinds, mk.Kind)
+				}
 			}
 		}
 		slices.Sort(kinds)
@@ -320,59 +338,24 @@ func (m *Map) LDtk(imageRef string) ([]byte, error) {
 			}
 			entities = append(entities, e)
 		}
-		for i, mk := range m.Markers {
-			e := entities[slices.Index(kinds, mk.Kind)]
-			px := [2]int{int(math.Round(mk.X)), int(math.Round(mk.Y))}
-			l.inst.EntityInstances = append(l.inst.EntityInstances, ldtkEntityInstance{
-				Identifier: e.Identifier, Pivot: [2]float64{0.5, 0.5}, Tags: []string{}, SmartColor: e.Color,
-				Grid:   [2]int{min(max(px[0]/size, 0), m.Width-1), min(max(px[1]/size, 0), m.Height-1)},
-				WorldX: px[0], WorldY: px[1], IID: iid(fmt.Sprintf("entity/%d", i)),
-				Width: size, Height: size, DefUID: e.UID, Px: px, FieldInstances: []any{},
-			})
-		}
-		layers = append(layers, l)
 	}
-	for _, tl := range slices.Backward(m.Layers) {
-		l := newLayer(tl.Name, "Tiles", size, m.Width, m.Height)
+	for _, tl := range slices.Backward(m0.Layers) {
+		l := newLayer(tl.Name, "Tiles", size)
 		l.def.TilesetDefUID = &tsUID
-		l.inst.TilesetDefUID, l.inst.TilesetRelPath = &tsUID, &imageRef
-		for i, c := range tl.Cells {
-			if c.Empty() {
-				continue
-			}
-			col, row := ts.Coords(c.Tile)
-			t := ldtkTile{Px: [2]int{i % m.Width * size, i / m.Width * size}, Src: [2]int{col * size, row * size}, T: c.Tile, D: []int{i}, A: 1}
-			if c.FlipH {
-				t.F |= 1
-			}
-			if c.FlipV {
-				t.F |= 2
-			}
-			l.inst.GridTiles = append(l.inst.GridTiles, t)
-		}
+		l.tiles = tl.Name
 		layers = append(layers, l)
 	}
-	col := newLayer(LDtkCollision, "IntGrid", colSize, m.SolidWidth, m.SolidHeight)
+	col := newLayer(LDtkCollision, "IntGrid", colSize)
 	col.def.IntGridValues = []ldtkIntGridValue{{Value: ldtkWallValue, Identifier: LDtkWall, Color: "#808080"}}
-	col.inst.IntGridCSV = make([]int, len(m.Solid))
-	for i, s := range m.Solid {
-		if s {
-			col.inst.IntGridCSV[i] = ldtkWallValue
-		}
-	}
+	col.grid = true
 	layers = append(layers, col)
 
-	level := ldtkLevel{
-		Identifier: "Level_0", IID: iid("level"), UID: next(), PxWid: m.Width * size, PxHei: m.Height * size,
-		BgColorResolved: "#40465B", UseAutoIdentifier: true, BgPivotX: 0.5, BgPivotY: 0.5, SmartColor: "#ADADB5",
-		FieldInstances: []any{}, Neighbours: []any{},
-	}
 	p := ldtkProject{
 		Header:      ldtkHeader{FileType: "LDtk Project JSON", App: "Kiln", Doc: "https://ldtk.io/json", Schema: "https://ldtk.io/files/JSON_SCHEMA.json", URL: "https://ldtk.io"},
 		IID:         iid("project"),
 		JSONVersion: LDtkJSONVersion, IdentifierStyle: "Free", Toc: []any{},
-		WorldLayout: "Free", WorldGridWidth: level.PxWid, WorldGridHeight: level.PxHei,
-		DefaultLevelWidth: level.PxWid, DefaultLevelHeight: level.PxHei, DefaultGridSize: size, DefaultEntityWidth: size, DefaultEntityHeight: size,
+		WorldLayout: "Free", WorldGridWidth: m0.Width * size, WorldGridHeight: m0.Height * size,
+		DefaultLevelWidth: m0.Width * size, DefaultLevelHeight: m0.Height * size, DefaultGridSize: size, DefaultEntityWidth: size, DefaultEntityHeight: size,
 		BgColor: "#40465B", DefaultLevelBgColor: "#696A79", ImageExportMode: "None", BackupLimit: 10, LevelNamePattern: "Level_%idx",
 		CustomCommands: []any{}, Flags: []string{}, DummyWorldIID: iid("world"),
 		Defs:   ldtkDefs{Entities: entities, Tilesets: []ldtkTilesetDef{tsDef}, Enums: []any{}, ExternalEnums: []any{}, LevelFields: []any{}},
@@ -382,11 +365,76 @@ func (m *Map) LDtk(imageRef string) ([]byte, error) {
 		p.Defs.Entities = []ldtkEntityDef{}
 	}
 	for _, l := range layers {
-		l.inst.LevelID = level.UID
 		p.Defs.Layers = append(p.Defs.Layers, l.def)
-		level.LayerInstances = append(level.LayerInstances, l.inst)
 	}
-	p.Levels = []ldtkLevel{level}
+	for li, lv := range levels {
+		m := lv.Map
+		// A named level keys its instance IDs by its name, so levels of the same size differ; a lone unnamed level keeps the keys of a one-level project.
+		prefix := ""
+		if lv.Name != "" {
+			prefix = lv.Name + "/"
+		}
+		iid := func(key string) string { return ldtkIID(imageRef, m.Width, m.Height, prefix+key) }
+		level := ldtkLevel{
+			Identifier: ldtkIdentifier(lv.Name, fmt.Sprintf("Level_%d", li)), IID: iid("level"), WorldX: lv.X, WorldY: lv.Y, PxWid: m.Width * size, PxHei: m.Height * size,
+			BgColorResolved: "#40465B", UseAutoIdentifier: lv.Name == "", BgPivotX: 0.5, BgPivotY: 0.5, SmartColor: "#ADADB5",
+			FieldInstances: []any{}, Neighbours: []any{},
+		}
+		for _, l := range layers {
+			w, h := m.Width, m.Height
+			if l.grid {
+				w, h = m.SolidWidth, m.SolidHeight
+			}
+			inst := ldtkLayerInstance{
+				Identifier: l.def.Identifier, Type: l.def.Type, CWid: w, CHei: h, GridSize: l.def.GridSize, Opacity: 1,
+				IID: iid("layer/" + l.def.Identifier), LayerDefUID: l.def.UID, Visible: true,
+				OptionalRules: []int{}, IntGridCSV: []int{}, AutoLayerTiles: []ldtkTile{}, GridTiles: []ldtkTile{}, EntityInstances: []ldtkEntityInstance{},
+			}
+			switch {
+			case l.def.Type == "Entities":
+				for i, mk := range m.Markers {
+					e := entities[slices.Index(kinds, mk.Kind)]
+					px := [2]int{int(math.Round(mk.X)), int(math.Round(mk.Y))}
+					inst.EntityInstances = append(inst.EntityInstances, ldtkEntityInstance{
+						Identifier: e.Identifier, Pivot: [2]float64{0.5, 0.5}, Tags: []string{}, SmartColor: e.Color,
+						Grid:   [2]int{min(max(px[0]/size, 0), m.Width-1), min(max(px[1]/size, 0), m.Height-1)},
+						WorldX: lv.X + px[0], WorldY: lv.Y + px[1], IID: iid(fmt.Sprintf("entity/%d", i)),
+						Width: size, Height: size, DefUID: e.UID, Px: px, FieldInstances: []any{},
+					})
+				}
+			case l.def.Type == "Tiles":
+				inst.TilesetDefUID, inst.TilesetRelPath = &tsUID, &imageRef
+				tl := m.Layers[slices.IndexFunc(m.Layers, func(t TileLayer) bool { return t.Name == l.tiles })]
+				for i, c := range tl.Cells {
+					if c.Empty() {
+						continue
+					}
+					col, row := ts.Coords(c.Tile)
+					t := ldtkTile{Px: [2]int{i % m.Width * size, i / m.Width * size}, Src: [2]int{col * size, row * size}, T: c.Tile, D: []int{i}, A: 1}
+					if c.FlipH {
+						t.F |= 1
+					}
+					if c.FlipV {
+						t.F |= 2
+					}
+					inst.GridTiles = append(inst.GridTiles, t)
+				}
+			default:
+				inst.IntGridCSV = make([]int, len(m.Solid))
+				for i, s := range m.Solid {
+					if s {
+						inst.IntGridCSV[i] = ldtkWallValue
+					}
+				}
+			}
+			level.LayerInstances = append(level.LayerInstances, inst)
+		}
+		level.UID = next()
+		for i := range level.LayerInstances {
+			level.LayerInstances[i].LevelID = level.UID
+		}
+		p.Levels = append(p.Levels, level)
+	}
 	p.NextUID = next()
 	out, err := json.MarshalIndent(p, "", "\t")
 	if err != nil {
