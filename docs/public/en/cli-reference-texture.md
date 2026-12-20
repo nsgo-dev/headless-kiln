@@ -180,7 +180,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-alias` |  | store pixel-identical sprites once, every name pointing at the shared rectangle |
 | `-dilate pixels` | `1px` | -polygon: grow the opaque area by this many pixels (0-64, rounded up to whole pixels) before fitting the outline, as kiln cardfit does |
 | `-extrude pixels` | `1` | outer edge bleed extrusion in pixels around each sprite (>= 0) |
-| `-format format` | `json` | metadata format: json, phaser, godot, unity, libgdx, spine, starling or cocos2d |
+| `-format format` | `json` | metadata format: json, phaser, godot, unity, libgdx, spine, starling, cocos2d or nsgo (the JSON NSGo Game's sprite.LoadAtlas loads, one file per -multipack page) |
 | `-groups mode` | `parts` | .psd/.ora inputs: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | .psd/.ora inputs: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -192,7 +192,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-polygon` |  | pack sprites by their outline polygons, which may interlock where their rectangles would overlap, and write each sprite's mesh; keeps the rectangle packing when that is no larger (json, phaser, unity or cocos2d) |
 | `-polygon-verts vertices` | `8` | -polygon: most outline vertices per sprite (4-64); a larger budget keeps more of a concave outline |
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
-| `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot or unity) |
+| `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot, unity or nsgo) |
 | `-scales scales` |  | comma-separated scales, such as 1,0.5: pack each scale of the sprites as its own variant, 1 as \<name> and others as \<name>@\<scale>x |
 | `-threshold fraction` | `0.02` | -polygon: alpha fraction (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it |
 | `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |

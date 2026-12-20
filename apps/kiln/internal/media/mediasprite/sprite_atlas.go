@@ -32,12 +32,13 @@ const (
 	SpriteAtlasFormatSpine    = "spine"
 	SpriteAtlasFormatStarling = "starling"
 	SpriteAtlasFormatCocos2d  = "cocos2d"
+	SpriteAtlasFormatNSGo     = "nsgo"
 )
 
 // SpriteAtlasFormats lists the metadata formats ParseSpriteAtlasFormat accepts.
 var SpriteAtlasFormats = []string{
 	SpriteAtlasFormatJSON, SpriteAtlasFormatPhaser, SpriteAtlasFormatGodot, SpriteAtlasFormatUnity,
-	SpriteAtlasFormatLibGDX, SpriteAtlasFormatSpine, SpriteAtlasFormatStarling, SpriteAtlasFormatCocos2d,
+	SpriteAtlasFormatLibGDX, SpriteAtlasFormatSpine, SpriteAtlasFormatStarling, SpriteAtlasFormatCocos2d, SpriteAtlasFormatNSGo,
 }
 
 // ParseSpriteAtlasFormat validates and normalizes a sprite atlas metadata format name.
@@ -49,7 +50,7 @@ func ParseSpriteAtlasFormat(raw string) (string, error) {
 	if slices.Contains(SpriteAtlasFormats, name) {
 		return name, nil
 	}
-	return "", fmt.Errorf("unknown atlas format %q (want json, phaser, godot, unity, libgdx, spine, starling or cocos2d)", raw)
+	return "", fmt.Errorf("unknown atlas format %q (want json, phaser, godot, unity, libgdx, spine, starling, cocos2d or nsgo)", raw)
 }
 
 // SpriteRotation is the way a packer may turn a sprite by 90 degrees on the sheet; each engine's reader expects one direction.
@@ -64,7 +65,7 @@ const (
 	SpriteRotateCCW
 )
 
-// SpriteAtlasFormatRotation returns the direction format's readers turn rotated sprites back from, or an error when the format cannot describe a rotated sprite (godot's AtlasTexture, unity's sprite rects).
+// SpriteAtlasFormatRotation returns the direction format's readers turn rotated sprites back from, or an error when the format cannot describe a rotated sprite (godot's AtlasTexture, unity's sprite rects, and nsgo, whose sprite.LoadAtlas refuses rotated frames).
 func SpriteAtlasFormatRotation(format string) (SpriteRotation, error) {
 	switch format {
 	case SpriteAtlasFormatJSON, SpriteAtlasFormatPhaser, SpriteAtlasFormatStarling, SpriteAtlasFormatCocos2d:
@@ -1080,6 +1081,10 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 
 	case SpriteAtlasFormatCocos2d:
 		return encodeCocos2dPlist(res, imageFile), ".plist", nil
+
+	case SpriteAtlasFormatNSGo:
+		b, err := encodeNSGoAtlas(res, imageFile)
+		return b, ".json", err
 
 	case SpriteAtlasFormatUnity:
 		sprites := make([]unitySpriteEntry, len(res.Entries))
