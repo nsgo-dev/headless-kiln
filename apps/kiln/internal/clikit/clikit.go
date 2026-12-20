@@ -7,10 +7,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 )
 
 // Exit codes a command run returns.
@@ -112,9 +114,17 @@ func Exec(c *Command, rest []string, streams IO) int {
 		return ExitUsage
 	}
 	if err := exec(positional); err != nil {
+		// An input that is an unfetched Git LFS pointer is what went wrong, whatever error its decoder gave.
+		pointer := lfsguard.Find(err, inputFiles(fs, positional))
 		if errors.Is(err, ErrReported) {
+			if pointer != nil {
+				fmt.Fprintf(streams.Stderr, "kiln %s: %v\n", c.Name, pointer)
+			}
 			failJSON(c, fs, rest, true, out, err)
 			return ExitFailed
+		}
+		if pointer != nil {
+			err = pointer
 		}
 		fmt.Fprintf(streams.Stderr, "kiln %s: %v\n", c.Name, err)
 		failJSON(c, fs, rest, true, out, err)
@@ -125,6 +135,23 @@ func Exec(c *Command, rest []string, streams IO) int {
 		return ExitFailed
 	}
 	return ExitOK
+}
+
+// inputFiles lists what a failed command may have read: its positional arguments and the values of the flags that were set, except outputs (-o and flags whose name ends in out or output), each comma-separated part of a value too. They are only candidates; lfsguard.Find stats each and reads none larger than a pointer.
+func inputFiles(fs *flag.FlagSet, positional []string) []string {
+	out := slices.Clone(positional)
+	fs.Visit(func(f *flag.Flag) {
+		name := strings.ToLower(f.Name)
+		if name == "o" || strings.HasSuffix(name, "out") || strings.HasSuffix(name, "output") {
+			return
+		}
+		v := f.Value.String()
+		out = append(out, v)
+		if strings.Contains(v, ",") {
+			out = append(out, strings.Split(v, ",")...)
+		}
+	})
+	return out
 }
 
 // Run runs the command of cmds that args[0] names with the rest of args, as kiln does, and "help <name>" as kiln help does; the generator packages' tests run their commands through it.

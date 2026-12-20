@@ -11,7 +11,9 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/assetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
@@ -19,7 +21,7 @@ import (
 var assetgraphCommand = &cliassemble2.Command{
 	Name:    "assetgraph",
 	Args:    "[dir]",
-	Summary: "Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT",
+	Summary: "Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, unfetched Git LFS files, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT",
 	Define:  defineAssetgraph,
 }
 
@@ -32,18 +34,23 @@ type AssetgraphResult struct {
 
 func defineAssetgraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		roots           clicore.MultiFlag
-		dotPath         string
-		strict, jsonOut bool
+		roots                     clicore.MultiFlag
+		dotPath                   string
+		strict, lfsCheck, jsonOut bool
 	)
 	fs.Var(&roots, "root", "`file` or path.Match pattern, relative to the directory, that reachability starts from; repeatable (default every scene, cutscene and game.yaml)")
 	fs.StringVar(&dotPath, "dot", "", "also write the graph as Graphviz DOT to `file`")
 	fs.BoolVar(&strict, "strict", false, "fail (exit 1) when a reference names a missing file")
+	fs.BoolVar(&lfsCheck, "lfs", false, "fail (exit 1) when a file something references is a Git LFS pointer whose content was not fetched")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
+	report := clireport.Define(fs)
 
 	return func(args []string) error {
 		if len(args) > 1 {
 			return clicore.Usagef("expected at most one project directory, got %d", len(args))
+		}
+		if err := report.Validate(jsonOut); err != nil {
+			return clicore.Usagef("%v", err)
 		}
 		dir := "."
 		if len(args) == 1 {
@@ -85,6 +92,9 @@ func defineAssetgraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			}
 			doc.Diagnostics = append(doc.Diagnostics, d)
 		}
+		for _, lp := range rep.LFSPointers {
+			doc.Diagnostics = append(doc.Diagnostics, lfsPointerDiag(lp, display(lp.Path), lfsCheck))
+		}
 		if dotPath != "" {
 			var buf bytes.Buffer
 			if err := assetgraph.WriteDOT(&buf, rep); err != nil {
@@ -98,7 +108,29 @@ func defineAssetgraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			}
 			doc.DOT = dotPath
 		}
+		stdout := a.Stdout
+		if err := report.Write(stdout, &clireport.Run{Command: "assetgraph", Findings: clireport.Diagnostics(doc.Diagnostics)}); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		return a.FinishReport(jsonOut, doc, &doc.JSONResult, func(w io.Writer) { writeAssetgraphSummary(w, doc) })
+	}
+}
+
+// lfsPointerDiag reports a file that is an unfetched Git LFS pointer: an error with -lfs when anything references it, otherwise a warning.
+func lfsPointerDiag(lp assetgraph.LFSPointer, file string, failReferenced bool) diag.Diagnostic {
+	sev := diag.Warning
+	if failReferenced && (len(lp.ReferencedBy) > 0 || len(lp.Roots) > 0) {
+		sev = diag.Error
+	}
+	by := "referenced by nothing"
+	if len(lp.ReferencedBy) > 0 {
+		by = "referenced by " + strings.Join(lp.ReferencedBy, ", ")
+	}
+	return diag.Diagnostic{
+		Severity: sev, Code: diag.CodeLFSPointer, Stage: diag.StageInspect, File: file,
+		Message: fmt.Sprintf("Git LFS pointer, content not fetched (oid sha256:%s, %d bytes), %s", lfsguard.ShortOID(lp.OID), lp.Size, by),
+		Fix:     lfsguard.FetchCommand(file),
 	}
 }
 
@@ -128,6 +160,16 @@ func writeAssetgraphSummary(w io.Writer, doc *AssetgraphResult) {
 		fmt.Fprintln(w, "roots:")
 		for _, s := range r.RootSizes {
 			fmt.Fprintf(w, "  %s: %d files, %s\n", s.Path, s.Files, size(s.Bytes))
+		}
+	}
+	if len(r.LFSPointers) > 0 {
+		fmt.Fprintln(w, "git lfs pointers (content not fetched):")
+		for _, lp := range r.LFSPointers {
+			fmt.Fprintf(w, "  %s (oid %s, %s)", lp.Path, lfsguard.ShortOID(lp.OID), size(lp.Size))
+			if len(lp.Roots) > 0 {
+				fmt.Fprintf(w, " needed by %s", strings.Join(lp.Roots, ", "))
+			}
+			fmt.Fprintln(w)
 		}
 	}
 	if len(r.Unused) > 0 {

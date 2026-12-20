@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediarumble"
@@ -277,7 +278,7 @@ func baseName(path string) string {
 func wavClip(path string) (rumbleClip, error) {
 	buf, err := audioconv.ReadWAVFile(path)
 	if err != nil {
-		return rumbleClip{}, clikit.Usagef("%s: %v", path, err)
+		return rumbleClip{}, lfsguard.Explain(path, clikit.Usagef("%s: %v", path, err))
 	}
 	return rumbleClip{name: baseName(path), input: path, buf: buf}, nil
 }
@@ -302,7 +303,7 @@ func spriteClips(manifest string, m mediaaudioprep.SpriteManifest) ([]rumbleClip
 	wav := filepath.Join(filepath.Dir(manifest), filepath.FromSlash(m.File))
 	buf, err := audioconv.ReadWAVFile(wav)
 	if err != nil {
-		return nil, clikit.Usagef("%s: sprite %s: %v", manifest, wav, err)
+		return nil, lfsguard.Explain(wav, clikit.Usagef("%s: sprite %s: %v", manifest, wav, err))
 	}
 	var out []rumbleClip
 	for _, e := range m.Clips {

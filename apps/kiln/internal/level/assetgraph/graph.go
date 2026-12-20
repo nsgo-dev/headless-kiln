@@ -13,10 +13,12 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
+	"github.com/nsgo-dev/nsgo-game/pkg/lfs"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/refs"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
@@ -62,7 +64,22 @@ type Report struct {
 	Folders            []Size            `json:"folders"`
 	RootSizes          []Size            `json:"rootSizes"`
 	TotalBytes         int64             `json:"totalBytes"`
+	LFSPointers        []LFSPointer      `json:"lfsPointers"`
 	Warnings           []diag.Diagnostic `json:"-"`
+}
+
+// LFSPointer is a file that is a Git LFS pointer whose content was not fetched. Build reads none of its content, so its references are only those other files make to it.
+type LFSPointer struct {
+	// Path is the pointer file.
+	Path string `json:"path"`
+	// OID is the SHA-256 object ID the pointer records.
+	OID string `json:"oid"`
+	// Size is the byte length of the content the pointer stands for.
+	Size int64 `json:"size"`
+	// ReferencedBy are the files that reference it, the pipeline file for a step's input among them.
+	ReferencedBy []string `json:"referencedBy"`
+	// Roots are the roots that reach it, such as the scenes that need it.
+	Roots []string `json:"roots"`
 }
 
 // File is one asset file.
@@ -121,6 +138,7 @@ type graph struct {
 	produced map[string]string
 	ds       []diag.Diagnostic
 	glbs     map[string]*gltfDoc
+	pointers map[string]lfs.Pointer
 }
 
 // Build scans dir and reports its asset graph.
@@ -132,12 +150,17 @@ func Build(dir string, opts Options) (*Report, error) {
 	g := &graph{
 		dir: dir, opts: opts, proj: proj, paths: proj.Paths(),
 		exists: map[string]bool{}, sizes: map[string]int64{}, read: map[string]refs.FileKind{},
-		edges: map[Edge]bool{}, adj: map[string][]string{}, produced: map[string]string{}, glbs: map[string]*gltfDoc{},
+		edges: map[Edge]bool{}, adj: map[string][]string{}, produced: map[string]string{}, glbs: map[string]*gltfDoc{}, pointers: map[string]lfs.Pointer{},
 	}
 	for _, p := range g.paths {
 		g.exists[p] = true
 		if info, err := os.Stat(g.osPath(p)); err == nil {
 			g.sizes[p] = info.Size()
+			if info.Size() <= lfs.PointerPrefixSize {
+				if ptr, ok := lfsguard.Sniff(g.osPath(p)); ok {
+					g.pointers[p] = ptr
+				}
+			}
 		}
 	}
 	for _, f := range proj.Files {
@@ -334,6 +357,9 @@ func hasSuffixFold(p string, suffixes ...string) bool {
 // scanKilnFiles reads the kiln formats, the YAML NSGo Game's scanner did not read, OBJ and MTL files and glTF binaries.
 func (g *graph) scanKilnFiles() {
 	for _, p := range g.paths {
+		if _, ok := g.pointers[p]; ok {
+			continue
+		}
 		ext := strings.ToLower(path.Ext(p))
 		switch {
 		case ext == ".glb":
@@ -631,6 +657,7 @@ func (g *graph) report(roots []string) *Report {
 		r.RootSizes = append(r.RootSizes, s)
 	}
 	r.DuplicateTextures, r.DuplicateMaterials = g.duplicates()
+	r.LFSPointers = g.lfsPointers(roots)
 	if r.Unused == nil {
 		r.Unused = []string{}
 	}
@@ -647,6 +674,40 @@ func (g *graph) report(roots []string) *Report {
 		r.RootSizes = []Size{}
 	}
 	return r
+}
+
+// lfsPointers lists the pointer files with the files that reference them and the roots that reach them.
+func (g *graph) lfsPointers(roots []string) []LFSPointer {
+	out := []LFSPointer{}
+	if len(g.pointers) == 0 {
+		return out
+	}
+	reaches := make([]map[string]bool, len(roots))
+	for i, root := range roots {
+		reaches[i] = g.reach(root)
+	}
+	for _, p := range sortedKeys(g.pointers) {
+		ptr := g.pointers[p]
+		lp := LFSPointer{Path: p, OID: ptr.OID, Size: ptr.Size, ReferencedBy: []string{}, Roots: []string{}}
+		for e := range g.edges {
+			if e.To != p || e.From == p {
+				continue
+			}
+			lp.ReferencedBy = append(lp.ReferencedBy, e.From)
+			if e.Field == FieldPipeline && e.File != "" {
+				lp.ReferencedBy = append(lp.ReferencedBy, e.File)
+			}
+		}
+		slices.Sort(lp.ReferencedBy)
+		lp.ReferencedBy = slices.Compact(lp.ReferencedBy)
+		for i, root := range roots {
+			if reaches[i][p] {
+				lp.Roots = append(lp.Roots, root)
+			}
+		}
+		out = append(out, lp)
+	}
+	return out
 }
 
 // folderSizes sums every file under each folder, the directory itself as ".".

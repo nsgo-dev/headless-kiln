@@ -97,6 +97,8 @@ func TestExitCodes(t *testing.T) {
 		{"failure", []string{"probe", "fail"}, clicore.ExitFailed},
 		{"reported failure", []string{"probe", "report"}, clicore.ExitFailed},
 		{"usage error from command", []string{"probe", "what"}, clicore.ExitUsage},
+		{"failure on an unfetched Git LFS input", []string{"probe", "what", "testdata/lfs/step.wav"}, clicore.ExitFailed},
+		{"reported failure on an unfetched Git LFS input", []string{"probe", "report", "testdata/lfs/hero.glb"}, clicore.ExitFailed},
 		{"bad flag value", []string{"probe", "-size", "big", "ok"}, clicore.ExitUsage},
 		{"bad -ss", []string{"probe", "-ss", "4", "ok"}, clicore.ExitUsage},
 		{"-t and -frame", []string{"probe", "-t", "1", "-frame", "2", "-anim", "a.cutscene.yaml", "ok"}, clicore.ExitUsage},

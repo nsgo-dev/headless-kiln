@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
@@ -278,7 +279,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			names[name] = in
 			src, err := audioconv.ReadWAVFile(in)
 			if err != nil {
-				return fmt.Errorf("%s: %w", in, err)
+				return lfsguard.Explain(in, fmt.Errorf("%s: %w", in, err))
 			}
 			co := o
 			co.Name = name
