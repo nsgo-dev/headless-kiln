@@ -10960,7 +10960,7 @@ kiln spriteframes [flags] <frames-dir|frame.png...|'glob'|anim.gif>
 | `-anchor mode` | `bottom-center` | hold the subject's bounding box in place across frames: mode bottom-center (feet planted), center or none |
 | `-aseprite file` |  | write the flipbook as an Aseprite file (.aseprite or .ase) with its times and a tag |
 | `-dedupe` |  | merge identical consecutive frames into one frame shown for their total time |
-| `-despill strength` | `0.75` | strength (0-1) pulling the key's colour out of edge pixels |
+| `-despill strength` | `1` | strength (0-1) taking the key's colour out of the pixels within 2 of the matte's edge, which become the subject's colour nearby and as transparent as their share of the key |
 | `-format format` | `phaser` | atlas metadata format, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling or cocos2d; phaser, godot and json carry the frame times |
 | `-fps rate` |  | frame rate replacing the source's timing (default a GIF's delays, else a manifest.json's fps, else 12) |
 | `-gif GIF` |  | write a preview GIF with the frame times over a checkerboard, enlarged to at least 128 pixels high |
@@ -10974,6 +10974,7 @@ kiln spriteframes [flags] <frames-dir|frame.png...|'glob'|anim.gif>
 | `-name name` | `flipbook` | base name of the atlas files, its frames (\<name>\_000 on) and its animation |
 | `-o directory` |  | output directory for \<name>.png and its metadata (required) |
 | `-pad pixels` | `2` | transparent pixels between packed frames |
+| `-pow2` |  | round the atlas's width and height up to powers of two, for engines or GPUs that need them; by default it is the tightest rectangle that holds the frames |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-scale factor` |  | scale the frames by this factor with nearest-neighbour sampling |

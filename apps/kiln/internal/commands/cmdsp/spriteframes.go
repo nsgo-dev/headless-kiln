@@ -44,14 +44,14 @@ func spriteframesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir, name, key, loop, anchor, format, gifPath, asePath string
 		tolerance, softness, despill, scale, fps                  float64
 		minLoop, maxLoop, height, maxSize, pad                    int
-		trim, dedupe, asJSON                                      bool
+		trim, dedupe, pow2, asJSON                                bool
 	)
 	fs.StringVar(&outDir, "o", "", "output `directory` for <name>.png and its metadata (required)")
 	fs.StringVar(&name, "name", "flipbook", "base `name` of the atlas files, its frames (<name>_000 on) and its animation")
 	fs.StringVar(&key, "key", spriteframes.KeyAuto, "backdrop `color` to key out: auto (median of every frame's border, skipped when it is already transparent), none, green, blue, magenta, black, white or #rrggbb")
 	fs.Float64Var(&tolerance, "tolerance", 0.25, "RGB distance from the key, as a `fraction` (0-1) of 255, at or below which pixels become transparent")
 	fs.Float64Var(&softness, "softness", 0.1, "width of the alpha ramp above -tolerance, as a `fraction` (0-1) of 255")
-	fs.Float64Var(&despill, "despill", 0.75, "`strength` (0-1) pulling the key's colour out of edge pixels")
+	fs.Float64Var(&despill, "despill", 1, "`strength` (0-1) taking the key's colour out of the pixels within 2 of the matte's edge, which become the subject's colour nearby and as transparent as their share of the key")
 	fs.StringVar(&loop, "loop", spriteframes.LoopAuto, "`loop`: auto (the most alike start and end frames), none (every frame, played once) or start:end (frames start to end-1, from 0)")
 	fs.IntVar(&minLoop, "min-loop", 0, "fewest `frames` an automatic loop keeps (default a quarter of the frames, at least 2)")
 	fs.IntVar(&maxLoop, "max-loop", 0, "most `frames` an automatic loop keeps (0 no limit)")
@@ -63,6 +63,7 @@ func spriteframesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&dedupe, "dedupe", false, "merge identical consecutive frames into one frame shown for their total time")
 	fs.StringVar(&format, "format", mediasprite.SpriteAtlasFormatPhaser, "atlas metadata `format`, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling or cocos2d; phaser, godot and json carry the frame times")
 	fs.IntVar(&maxSize, "max-size", mediasprite.DefaultSpriteAtlasMaxSize, "maximum atlas width and height in `pixels`")
+	fs.BoolVar(&pow2, "pow2", false, "round the atlas's width and height up to powers of two, for engines or GPUs that need them; by default it is the tightest rectangle that holds the frames")
 	fs.IntVar(&pad, "pad", 2, "transparent `pixels` between packed frames")
 	fs.StringVar(&gifPath, "gif", "", "write a preview `GIF` with the frame times over a checkerboard, enlarged to at least 128 pixels high")
 	fs.StringVar(&asePath, "aseprite", "", "write the flipbook as an Aseprite `file` (.aseprite or .ase) with its times and a tag")
@@ -122,7 +123,7 @@ func spriteframesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
 		}
-		if doc.Atlas, err = spriteframes.WriteAtlas(res, outDir, spriteframes.AtlasOptions{Format: format, Name: name, MaxSize: maxSize, Pad: pad, Loop: looped}); err != nil {
+		if doc.Atlas, err = spriteframes.WriteAtlas(res, outDir, spriteframes.AtlasOptions{Format: format, Name: name, MaxSize: maxSize, Pad: pad, Pow2: pow2, Loop: looped}); err != nil {
 			return err
 		}
 		if gifPath != "" {
@@ -204,7 +205,7 @@ func spriteframesFindings(res *spriteframes.Result, file string) []diag.Diagnost
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning, Code: diag.CodeSpriteframesKeyResidue, Stage: diag.StageInspect, File: file,
 			Frames:  one(r.Key.ResidueFrames),
-			Message: fmt.Sprintf("up to %g of a frame's edge pixels keep the %s key's tint, which shows as a fringe in game", r.Key.Residue, r.Key.Color),
+			Message: fmt.Sprintf("up to %g of the pixels within 2 of a frame's edge, partly transparent ones included, keep the %s key's tint, which shows as a fringe in game", r.Key.Residue, r.Key.Color),
 			Fix:     "raise -despill, or -tolerance and -softness, or give the exact backdrop with -key #rrggbb",
 		})
 	}
