@@ -8,5 +8,6 @@ var Commands = []*clikit.Command{
 	SpaceCommand,
 	SpaceportCommand,
 	SplineCommand,
+	SpriteframesCommand,
 	SpriteshatterCommand,
 }
