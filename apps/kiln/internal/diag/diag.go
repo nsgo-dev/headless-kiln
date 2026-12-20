@@ -352,6 +352,12 @@ const (
 	CodeCaptionDuplicateKey = "caption-duplicate-key"
 	CodeCaptionUnused       = "caption-unused"
 
+	// mixer bus layouts, kiln audiopack -buses
+	CodeAudioBusUnassigned  = "audio-bus-unassigned"
+	CodeAudioBusSpread      = "audio-bus-spread"
+	CodeAudioBusNoDuck      = "audio-bus-no-duck"
+	CodeAudioBusEffectRange = "audio-bus-effect-range"
+
 	// match-3 tile art and levels, kiln matchset
 	CodeMatchsetColorsConfusable = "matchset-colors-confusable"
 	CodeMatchsetLevelTooHard     = "matchset-level-too-hard"

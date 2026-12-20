@@ -9842,6 +9842,9 @@ kiln audiopack [flags] <file.wav|dir>...
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-acoustics report` |  | with -buses, give the effects bus a reverb whose decay fits a room's RT60 in this kiln acoustics report (\<level>.acoustics.json) |
+| `-acoustics-room room` |  | the room of -acoustics whose RT60 the reverb fits (default the largest by volume) |
+| `-buses file` |  | also write the audio section of an NSGo Game game.yaml to this file (.yaml): a bus per group of clips (music, effects, voice, ambience, ui, from their folder or file name prefix) with a volume that sets the groups at fixed levels from their measured loudness, music and ambience ducked under voice, and the bus of each clip's .sound.yaml in -o |
 | `-captions` |  | write an NSGo Game \<name>.sound.yaml with an accessibility caption beside each clip in -o, updating only the caption of one already there, and the caption text as the string table captions.en.yaml |
 | `-captions-derive` | `true` | derive a caption from the file name for a clip the table and its .sound.yaml do not caption; false leaves it uncaptioned and reported |
 | `-captions-merge file` |  | also add the caption text to this kiln localize string table file (.csv) under the en column, creating it if needed; table captions replace a string, derived ones only fill a missing one |
