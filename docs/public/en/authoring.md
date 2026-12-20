@@ -570,6 +570,26 @@ speakers:
 - A cue lists the voice, the speed and pauses, the audio (with `spriteStart` in a sprite), every glyph's `index`, `text`, `reveal` time and the `blip` it starts, and every sound's glyphs, `start`, `end`, pitch and vowel, in seconds from the line's start. A `text.Typewriter` at the cue's `speed` with `DefaultPunctuationPause` reveals the same glyphs at the same times, and its `OnReveal` glyph indices are the cue's, so a game can either play the line's audio as the typewriter starts or reveal each glyph at its cue time.
 - `-json` reports each line's files, voice, speed, glyph and sound counts, length and loudness.
 
+### Chiptune game music
+
+`kiln music` composes original, seeded, loopable game music in a retro chip style, as BeepBox songs and FamiTracker channel music sound, for jams, prototypes and placeholder tracks. Nothing is sampled or copied from existing songs: every note comes from a small rule set and `-seed`.
+
+```sh
+kiln music -mood heroic -o audio/music
+kiln music -mood dungeon -bars 32 -intro-bars 2 -wave -midi -stems audio/stems -o audio/music
+kiln music -mood boss -key G -scale harmonic-minor -bpm 180 -intro-bars 1 -split -name final -o audio/music
+```
+
+- `-mood` picks the tempo, key, scale, progression style and instrumentation: `heroic` (D major, 144 bpm), `calm` (F major, 92), `tense` (E minor, 152), `dungeon` (A phrygian, 100), `boss` (C harmonic minor, 172) and `title` (C major, 120). `-key` (C, F#, Bb and so on), `-scale` (`major`, `minor`, `dorian`, `phrygian`, `lydian`, `mixolydian` or `harmonic-minor`) and `-bpm` override it.
+- The loop is `-bars` (16) bars of 4/4, a multiple of 4, in four sections A A' B A. The progression is one chord a bar of diatonic triads from a grammar of tonic, predominant and dominant functions weighted by the mood; the A sections share their chords and the last one ends on a dominant that leads back to the loop's tonic start.
+- The lead (pulse 1) plays chord tones on beats 1 and 3 and stepwise passing tones between them, all in the scale. A' repeats A with a new end, B is a new motif higher up, and the last A repeats the first. Pulse 2 arpeggiates the chord, the triangle plays the mood's bass pattern on the roots, the noise channel plays kick, snare and hat hits made by `kiln sfx`'s synthesizer with fills closing B and the loop, and `-wave` adds a wave channel holding the chords' thirds and fifths.
+- `-intro-bars` plays bars of the tonic chord once before the loop, ending on a copy of the loop's last bar. Release tails of the loop's last bar wrap into its start, so the loop's end flows into its start, and the intro into the loop, without a click. Without an intro the very first play starts with those tails.
+- The mix is normalized to `-lufs` (-16, or 0 to keep the synthesized level) under a -1 dBTP ceiling and written as a 16-bit mono WAV at `-rate` (44100), `<name>.wav` with a `smpl` loop from the loop's start to the file's end. NSGo Game's `Music.PlayLooped` takes that start as its `loopStart`, which `-json` reports in seconds. `-split` writes `<name>-intro.wav` and `<name>-loop.wav` for `Music.PlayWithIntro` instead.
+- `-stems dir` writes each channel as `<name>-pulse1.wav`, `-pulse2`, `-triangle`, `-noise` and `-wave`, sample-aligned with the mix and at its gain, so they sum to it.
+- `<name>.beatmap.yaml` is an NSGo Game `pkg/rhythm` beat map of the grid, beat 0 at the file's start, for rhythm games and beat-synced effects. `-midi` writes `<name>.mid`, a type 1 MIDI file with a track per channel, the drums on channel 10 and `loopStart` and `loopEnd` markers, to edit the melody in a DAW.
+- `-name` defaults to the mood's name. The same flags and `-seed` write the same bytes.
+- `-json` reports the key, scale, tempo, chords per bar with their numerals and functions, sections with their sample frames, the loop point, the channels, the loudness and the files.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.

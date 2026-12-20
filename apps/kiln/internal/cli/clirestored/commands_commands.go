@@ -156,6 +156,7 @@ var (
 	ModularCommand      = cliassemble2.FromKit(cmdm.ModularCommand)
 	monasteryCommand    = cliassemble2.FromKit(cmdm.MonasteryCommand)
 	museumCommand       = cliassemble2.FromKit(cmdm.MuseumCommand)
+	MusicCommand        = cliassemble2.FromKit(cmdm.MusicCommand)
 	NewsroomCommand     = cliassemble2.FromKit(cmdn.NewsroomCommand)
 	NewsstandCommand    = cliassemble2.FromKit(cmdn.NewsstandCommand)
 	NormdetailCommand   = cliassemble2.FromKit(cmdn.NormdetailCommand)
