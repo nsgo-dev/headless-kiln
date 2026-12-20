@@ -290,7 +290,7 @@ func applyMoodPost(env *sceneformat.EnvironmentDoc, name string, p MoodPostSpec,
 		if color == "" {
 			color = "#000000"
 		}
-		// The vignette goes in screenEffects rather than lens.vignette: Kiln's renderer and NSGo Game's scenemodel.RenderImage apply screen effects but leave Environment.LensChain to the caller (nsgo-game v0.7.0 pkg/scenemodel/lens.go:128), so only this one shows in a render.
+		// The vignette goes in screenEffects rather than lens.vignette: Kiln's renderer draws both, but NSGo Game's scenemodel.RenderImage applies screen effects and leaves Environment.LensChain to the caller (nsgo-game v0.7.0 pkg/scenemodel/lens.go:128), so only this one shows in every renderer.
 		effect := sceneformat.ScreenEffectDoc{Effect: "vignette", Uniforms: map[string]any{
 			"strength": round4(clamp01(float64(v.Strength) * k)),
 			"radius":   round4(float64(v.Radius)),

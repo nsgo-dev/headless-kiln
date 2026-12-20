@@ -35,6 +35,7 @@ type Session struct {
 	restoreClay  func()
 	restoreColor func()
 	depthFormat  gpu.TextureFormat
+	lensFrame    int
 	closed       bool
 }
 
@@ -439,6 +440,11 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 	}
 	empty := s.drawsNothing(ps) || rendercore.Uniform(raw, rendercore.Rgba8(checkBg))
 	img := rendercore.Downsample(raw, s.opts.SS)
+	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.HasLens {
+		if img, err = s.applyLens(img); err != nil {
+			return nil, renderlookdev.Stats{}, fmt.Errorf("render: lens: %w", err)
+		}
+	}
 	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
 		if img == raw {
 			cp := image.NewRGBA(raw.Bounds())
