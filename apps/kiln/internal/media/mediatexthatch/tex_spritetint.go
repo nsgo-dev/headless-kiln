@@ -87,6 +87,12 @@ type tsptResolved struct {
 	metallicSheen float64
 }
 
+// TexSpriteTintPresetColor returns the #rrggbb tint colour of the kiln texspritetint preset name, which kiln cues gives a flash of the same name.
+func TexSpriteTintPresetColor(name string) (string, bool) {
+	p, ok := tsptPresets[name]
+	return p.colorHex, ok
+}
+
 var tsptPresets = map[string]tsptPresetSpec{
 	"custom": {
 		blend:         "tint",
