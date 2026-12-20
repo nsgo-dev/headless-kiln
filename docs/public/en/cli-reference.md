@@ -288,6 +288,35 @@ kiln frames [flags] <scene.yaml>
 | `-wireframe-quads` |  | hide paired interior diagonals of coplanar/low-dihedral quads in -wireframe overlay (like Blender Optimal Display; needs -wireframe) |
 | `-workers N` |  | frames rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8, for frames of at most 500000 supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (smoke domains), -renderer pathtrace, -fast and -panorama render one after another |
 
+## kiln storyboard
+
+Render a storyboard of -anim, a timeline cutscene: one captioned panel per shot, split at its camera cuts or, under a single camera, into even beats, laid out in a grid PNG, with an optional GIF animatic holding each panel for its shot and the shot list in -json.
+
+```sh
+kiln storyboard [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-animatic file` |  | also write a GIF animatic to file, holding each panel for its shot's length |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-beats N` | `6` | when one camera holds the whole cutscene, split it into N even panels |
+| `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-cols N` | `3` | panels in each row of the sheet, N |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
+| `-every N` |  | when one camera holds the whole cutscene, a panel every N frames instead of -beats |
+| `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
+| `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
+| `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
+| `-o file` |  | storyboard sheet PNG file (default out/\<scene name>-storyboard.png) |
+| `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
+| `-size WxH` | `480x270` | size WxH of each panel |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
+
 ## kiln views
 
 Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
