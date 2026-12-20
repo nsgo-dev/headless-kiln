@@ -268,8 +268,9 @@ var (
 	WorldCommand        = cliassemble2.FromKit(cmdw.WorldCommand)
 )
 
-// SpriteshatterCommand and SpriteframesCommand sit outside the table so their longer names do not realign every row.
+// SpriteshatterCommand, SpriteframesCommand and SpawnwavesCommand sit outside the table so their longer names do not realign every row.
 var (
 	SpriteshatterCommand = cliassemble2.FromKit(cmdsp.SpriteshatterCommand)
 	SpriteframesCommand  = cliassemble2.FromKit(cmdsp.SpriteframesCommand)
+	SpawnwavesCommand    = cliassemble2.FromKit(cmdsp.SpawnwavesCommand)
 )
