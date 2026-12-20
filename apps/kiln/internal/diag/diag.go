@@ -372,6 +372,9 @@ const (
 	// 2D navigation meshes, kiln tilemap and kiln spritephysics -navmesh
 	CodeNavmeshEmpty   = "navmesh-empty"
 	CodeNavmeshIslands = "navmesh-islands"
+
+	// chunked tile maps, kiln tilemap -chunks
+	CodeTilemapChunkEmpty = "tilemap-chunk-empty"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

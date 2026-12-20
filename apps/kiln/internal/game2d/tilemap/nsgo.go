@@ -48,22 +48,35 @@ func (m *Map) NSGoRow(l TileLayer, y int) string {
 
 // NSGo writes an orthogonal map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it), a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind. A scene's inline tile grid has no orientation, so other maps reach NSGo Game as Tiled maps, which its tilemap loader lays out in every orientation.
 func (m *Map) NSGo(name, tilesetFile string) ([]byte, error) {
+	return m.nsgoScene(name, tilesetFile)
+}
+
+// NSGoChunked writes the scene NSGo does without its "map" layer, for a map whose tiles NSGo Game streams from the chunk files StreamChunks writes: the collision and decor layers still cover the whole map, since the chunk stream carries tiles only.
+func (m *Map) NSGoChunked(name string) ([]byte, error) {
+	return m.nsgoScene(name, "")
+}
+
+// nsgoScene writes the scene, with the "map" layer of the tileset at tilesetFile unless it is empty.
+func (m *Map) nsgoScene(name, tilesetFile string) ([]byte, error) {
 	if m.Grid.Orientation != Orthogonal {
 		return nil, fmt.Errorf("tilemap: an NSGo Game scene's inline tile grid is orthogonal, so a %s map cannot be one; write it as a Tiled map, which NSGo Game's tilemap loader reads", m.Grid.Orientation)
 	}
 	ts := m.Tileset
-	grid := &sceneformat.TilemapDoc{
-		TileWidth: ts.TileWidth, TileHeight: ts.TileHeight, Width: m.Width, Height: m.Height,
-		TilesetFile: tilesetFile,
-	}
-	for _, l := range m.Layers {
-		tl := sceneformat.TileLayerDoc{Name: l.Name, Rows: make([]string, m.Height)}
-		for y := range m.Height {
-			tl.Rows[y] = m.NSGoRow(l, y)
+	var layers []sceneformat.LayerDoc
+	if tilesetFile != "" {
+		grid := &sceneformat.TilemapDoc{
+			TileWidth: ts.TileWidth, TileHeight: ts.TileHeight, Width: m.Width, Height: m.Height,
+			TilesetFile: tilesetFile,
 		}
-		grid.TileLayers = append(grid.TileLayers, tl)
+		for _, l := range m.Layers {
+			tl := sceneformat.TileLayerDoc{Name: l.Name, Rows: make([]string, m.Height)}
+			for y := range m.Height {
+				tl.Rows[y] = m.NSGoRow(l, y)
+			}
+			grid.TileLayers = append(grid.TileLayers, tl)
+		}
+		layers = append(layers, sceneformat.LayerDoc{Name: "map", Space: sceneformat.SpaceWorld, Tilemap: grid})
 	}
-	layers := []sceneformat.LayerDoc{{Name: "map", Space: sceneformat.SpaceWorld, Tilemap: grid}}
 	col := sceneformat.LayerDoc{Name: "collision", Space: sceneformat.SpaceWorld, Order: 1}
 	for i, r := range m.Collision {
 		x, y, w, h := m.rectPixels(r)

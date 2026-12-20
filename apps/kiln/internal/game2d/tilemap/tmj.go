@@ -79,7 +79,11 @@ type tmjPoint struct {
 
 // TMJ writes the map as TMX does in Tiled's JSON map format (.tmj): the same header, tileset, tile layers, with each layer's GIDs as an array, and object groups.
 func (m *Map) TMJ(tilesetRef, imageRef string) ([]byte, error) {
-	d := m.tiledDoc(tilesetRef, imageRef)
+	return encodeTMJ(m.tiledDoc(tilesetRef, imageRef))
+}
+
+// encodeTMJ writes d, the map in TMX's terms, in Tiled's JSON map format.
+func encodeTMJ(d tmxMap) ([]byte, error) {
 	doc := tmjMap{
 		Type: "map", Version: d.Version, Orientation: d.Orientation, RenderOrder: d.RenderOrder,
 		Width: d.Width, Height: d.Height, TileWidth: d.TileWidth, TileHeight: d.TileHeight,
