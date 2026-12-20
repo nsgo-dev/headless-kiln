@@ -15,7 +15,7 @@ var nsgoRoleSlots = map[string]string{
 	"RightUpperLeg": "upper_leg_r", "RightLowerLeg": "lower_leg_r", "RightFoot": "foot_r",
 }
 
-// nsgoChains names the anim3d chain each group of canonical slots without a humanoid role becomes, its slots from base to tip. Chains work around NSGo Game v0.7.0's humanoid profile having no shoulder, toe, finger, jaw or eye roles (pkg/anim3d/bonemap.go:22), which would leave those bones at rest; a one-bone chain carries its source bone's model-space turn without a rest correction (pkg/anim3d/retarget.go:283).
+// nsgoChains names the anim3d chain each group of canonical slots without a humanoid role becomes, its slots from base to tip. Chains work around NSGo Game v0.7.0's humanoid profile having no shoulder, toe, finger, jaw or eye roles (pkg/anim3d/bonemap.go:22), which would leave those bones at rest; a one-bone chain carries its source bone's model-space turn without a rest correction (pkg/anim3d/retarget.go:283) (https://github.com/nsgo-dev/nsgo-game/issues/4236).
 var nsgoChains = []struct {
 	name  string
 	slots []string

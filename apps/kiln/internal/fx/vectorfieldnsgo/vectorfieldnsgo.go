@@ -32,7 +32,7 @@ func Field(g *vectorfield.Grid) *particles.VectorField3D {
 
 // Emitter is a small default emitter that shows g: particles spawn at rest throughout the field's box, live about as long as the fastest flow takes to cross it (1 to 10 s), and fade in and out as stretched billboards.
 //
-// NSGo Game's vector-field attractor adds its sample times Strength as an acceleration (features3d.go:1156), and it has no tightness that pulls a particle's velocity toward the field as Unreal's and VFX Graph's do. Strength and Drag both set to tightness stand in for it: with exponential drag k (emitter3d.go:1276-1277, 1582-1586) a particle's velocity relaxes toward the field's at rate k, so tightness is the inverse of that time constant, and at 60 steps a second it settles about tightness/120 slower than the field (3% at the default 4).
+// NSGo Game's vector-field attractor adds its sample times Strength as an acceleration (features3d.go:1156), and it has no tightness that pulls a particle's velocity toward the field as Unreal's and VFX Graph's do. Strength and Drag both set to tightness stand in for it: with exponential drag k (emitter3d.go:1276-1277, 1582-1586) a particle's velocity relaxes toward the field's at rate k, so tightness is the inverse of that time constant, and at 60 steps a second it settles about tightness/120 slower than the field (3% at the default 4) (https://github.com/nsgo-dev/nsgo-game/issues/4235).
 func Emitter(g *vectorfield.Grid, maxMag, tightness float64) (particles.Emitter3DConfig, error) {
 	if g.Dims[0] < 2 || g.Dims[1] < 2 || g.Dims[2] < 2 {
 		return particles.Emitter3DConfig{}, fmt.Errorf("vectorfieldnsgo: NSGo Game needs at least 2 cells a side, got %dx%dx%d", g.Dims[0], g.Dims[1], g.Dims[2])
@@ -48,7 +48,7 @@ func Emitter(g *vectorfield.Grid, maxMag, tightness float64) (particles.Emitter3
 	if maxMag > 0 {
 		life = min(10, max(1, float64(longest)/maxMag))
 	}
-	// With Direction +Y the spawn box's width, height and depth run along X, Y and Z (emitterBasis, emitter3d.go:3052). The attractor's Size is the field's box, so moving or rotating the attractor carries the field with it: without a Size, NSGo Game samples the unrotated world position but still rotates the sample (features3d.go:1123-1150, where only the Size branch moves the sample point into the attractor's frame).
+	// With Direction +Y the spawn box's width, height and depth run along X, Y and Z (emitterBasis, emitter3d.go:3052). The attractor's Size is the field's box, so moving or rotating the attractor carries the field with it: without a Size, NSGo Game samples the unrotated world position but still rotates the sample (features3d.go:1123-1150, where only the Size branch moves the sample point into the attractor's frame) (https://github.com/nsgo-dev/nsgo-game/issues/4235).
 	return particles.Emitter3DConfig{
 		Simulation:   "cpu",
 		Position:     centre,
