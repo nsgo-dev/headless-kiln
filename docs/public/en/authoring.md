@@ -293,6 +293,27 @@ The commands that take a model file read a USD stage (`.usda`, or a `.usdz` pack
 - A grid longer than 256 voxels along an axis is split into models of at most 256, each placed by its own transform so they line up as one.
 - `meshvoxel` keeps each source material's base colour, and emissive, transmissive and metallic materials become emissive, glass and metal `MATL` entries, quantised apart from the plain colours. `voxelize` samples colours only, as its mesh does, and fills interior voxels with the colour of the nearest surface.
 
+### NSGo Game voxel worlds
+
+`kiln voxelize model.glb -o world.voxel.yaml` writes the voxels as an NSGo Game voxel world, the version 1 `pkg/voxel` document that `voxel.LoadYAML` reads, and `kiln voxelize crate.vox -o crate.voxel.yaml` writes a MagicaVoxel model voxel for voxel without voxelizing a mesh. `-json` reports the world under `world`: its size in blocks, chunks, runs and block types.
+
+- Kiln's axes are NSGo Game's, right-handed with Y up, and a `.vox` is turned from Z up as `kiln convert` turns it, so MagicaVoxel's -Y faces +Z. The grid's minimum corner is block (0, 0, 0).
+- `-chunk-size` sets the chunk edge (16 by default) and `-voxel-size` a block's edge in world units: a mesh's voxel cell by default, so the world keeps the model's size, and 1 for a `.vox`.
+- Every colour a voxel uses is one block type, numbered in palette order and named by its `MATL` `_name` or `color_<rrggbb>`. Glass is `transparent`, with a `lightOpacity` of 15 × (1 − `_trans`), an emitter's `_emit` × (1 + `_flux`) sets its `emissive` light level out of 15, and `-nonsolid '#rrggbb,...'` takes blocks of those colours out of collision.
+- Each block has its own `materialId` by default; `-material-by kind` gives one per MagicaVoxel material type: diffuse 1, metal 2, glass 3 and emit 4.
+
+A world's blocks carry no colour, so each `materialId` gets an NSGo resource material file, `<world>.materials/<materialId>.material.yaml` beside the world (`-materials` picks another directory), with the block's colour and its metal, glass or emission settings; by kind, the colour is the mean of the kind's voxels. A game draws each submesh of a chunk mesh with the material file its `materialId` names:
+
+```go
+world, _, err := voxel.LoadYAML(data) // the .voxel.yaml file
+materials := resource.NewLibrary(os.DirFS("crate.materials"))
+mesh := voxel.NewMesher().MeshChunk(world, voxel.ChunkCoord{}, voxel.MeshOptions{})
+for _, sm := range mesh.SubMeshes {
+	mat, err := resource.LoadAs[*resource.Material](materials, fmt.Sprintf("%d.material.yaml", sm.MaterialID))
+	// Draw mesh.Mesh.Indices[sm.FirstIndex:sm.FirstIndex+sm.IndexCount] in mat.Color(), lit by mat.EmissiveColor().
+}
+```
+
 ### PLY meshes and Gaussian splats
 
 The commands that take a model file read a Stanford `.ply` mesh, ASCII or binary, as they read an `.fbx`, and `kiln convert scan.ply -o scan.glb` writes the `.glb`. Faces are fanned into triangles, and normals, vertex colours (as sRGB) and `s`/`t` or `u`/`v` coordinates are kept; a file without normals is smooth-shaded with a 60 degree crease. Coordinates are read as metres with Y up, so `kiln import` takes `-unit` and `-up` for scans in other frames. A `.ply` without faces is a point cloud and is refused.
