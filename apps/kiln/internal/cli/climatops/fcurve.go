@@ -15,14 +15,15 @@ import (
 
 var FcurveCommand = &cliassemble2.Command{
 	Name:    "fcurve",
-	Args:    "<input.glb>",
-	Summary: "Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them",
+	Args:    "<input.glb> | -export nsgo -key <curve>...",
+	Summary: "Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them, or write keyed curves as NSGo Game curve resources",
 	Define:  fcurveDefine,
 }
 
 type fcurveResult struct {
 	clicore.JSONResult
 	*animrootmotion.FCurveStackReport
+	Curves []animrootmotion.NSGoCurveReport `json:"curves,omitempty"`
 }
 
 // fcurveMods collects repeatable -mod flags in order.
@@ -45,6 +46,8 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		end    float64
 		seed   int64
 		out    string
+		export string
+		keys   fcurveMods
 		asJSON bool
 	)
 	fs.Var(&mods, "mod", "modifier `spec` kind[:key=value,...], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat|offset|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout=")
@@ -54,10 +57,15 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&fps, "fps", 0, "bake `rate` in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30)")
 	fs.Float64Var(&end, "end", 0, "extend the bake to this time in `seconds` so cycles repeat past the clip's end")
 	fs.Int64Var(&seed, "seed", 0, "noise `seed`")
-	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), or with -export the directory the curve files go in, required")
+	fs.StringVar(&export, "export", "", "write the -key curves for this `engine` instead of editing a .glb: nsgo, an NSGo Game curve resource <name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps")
+	fs.Var(&keys, "key", "with -export, a keyed scalar `curve` (repeatable): '<name> = <t>:<value>[@<ease>]; ... [| <modifier>]...', as matanim's -key with a file name for the target, e.g. 'jump = 0:0; 0.3:1@bezier; 1:0 | cycles'; -mod modifiers follow each curve's own")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if export != "" || len(keys) > 0 {
+			return fcurveExport(a, fs, args, export, keys, mods, fps, end, seed, out, asJSON)
+		}
 		if len(args) != 1 {
 			return clicore.Usagef("fcurve takes one .glb file, got %d argument(s)", len(args))
 		}
@@ -118,4 +126,68 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// fcurveExport is kiln fcurve -export nsgo: each -key curve written as an NSGo Game curve resource.
+func fcurveExport(a *cliassemble2.App, fs *flag.FlagSet, args []string, export string, keys, mods fcurveMods, fps, end float64, seed int64, out string, asJSON bool) error {
+	if !strings.EqualFold(strings.TrimSpace(export), "nsgo") {
+		return clicore.Usagef("-export must be nsgo, got %q", export)
+	}
+	if len(keys) == 0 {
+		return clicore.Usagef("-export nsgo needs at least one -key curve, e.g. -key 'jump = 0:0; 0.3:1@bezier; 1:0'")
+	}
+	if len(args) != 0 {
+		return clicore.Usagef("fcurve -export takes its curves from -key, not %q", args[0])
+	}
+	var glbOnly []string
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "clip" || f.Name == "node" || f.Name == "path" {
+			glbOnly = append(glbOnly, "-"+f.Name)
+		}
+	})
+	if len(glbOnly) > 0 {
+		return clicore.Usagef("%s select glTF channels and do not apply to -export", strings.Join(glbOnly, ", "))
+	}
+	if strings.TrimSpace(out) == "" {
+		return clicore.Usagef("fcurve -export needs -o <directory>")
+	}
+	if fps != 0 && (math.IsNaN(fps) || fps < 1 || fps > 240) {
+		return clicore.Usagef("-fps must be 0 or between 1 and 240, got %v", fps)
+	}
+	if math.IsNaN(end) || math.IsInf(end, 0) || end < 0 {
+		return clicore.Usagef("-end must be a time >= 0, got %v", end)
+	}
+	opts := animrootmotion.NSGoCurveOptions{FPS: fps, End: end, Seed: seed}
+	for _, spec := range mods {
+		m, err := animrootmotion.ParseFCurveModifier(spec)
+		if err != nil {
+			return clicore.Usagef("-mod: %v", err)
+		}
+		opts.Modifiers = append(opts.Modifiers, m)
+	}
+	curves := make([]animrootmotion.MatAnimCurve, 0, len(keys))
+	for _, rule := range keys {
+		c, err := animrootmotion.ParseCurveKey(rule)
+		if err != nil {
+			return clicore.Usagef("-key: %v", err)
+		}
+		curves = append(curves, c)
+	}
+	doc := fcurveResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "fcurve"}}
+	reps, err := animrootmotion.WriteNSGoCurves(out, curves, opts)
+	doc.Curves = reps
+	if err != nil {
+		doc.Error = err.Error()
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+	if !asJSON {
+		for _, r := range reps {
+			how := "exact"
+			if !r.Exact {
+				how = "baked: " + strings.Join(r.Baked, "; ")
+			}
+			fmt.Fprintf(a.Stdout, "%s: keys=%d extrapolate=%s max error %.3g over %g-%gs (%s)\n", r.File, r.Keys, r.Extrapolate, r.MaxError, r.SampleStart, r.SampleEnd, how)
+		}
+	}
+	return a.Finish(asJSON, &doc, &doc.JSONResult)
 }

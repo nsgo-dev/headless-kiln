@@ -5536,6 +5536,8 @@ kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 | `-grid CxR` |  | with -image, split the sheet into CxR columns and rows of cells |
 | `-image PNG` |  | build a bitmap font from this hand-drawn glyph sheet PNG instead of a font file, copying its pixels |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-label-color colour` | `#ffffff` | with -label-style, the text colour (CSS) |
+| `-label-style file` |  | also write an NSGo Game label style file \<name>.labelstyle.yaml naming the atlas's font family at its baked size, checked by loading the font back through NSGo Game |
 | `-letter-spacing pixels` | `1` | with -image, pixels added to each glyph's width for its advance |
 | `-margin pixels` |  | with -grid or -cell, pixels around the cells |
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
@@ -9435,21 +9437,23 @@ kiln quadify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln fcurve
 
-Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them.
+Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them, or write keyed curves as NSGo Game curve resources.
 
 ```sh
-kiln fcurve [flags] <input.glb>
+kiln fcurve [flags] <input.glb> | -export nsgo -key <curve>...
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-clip name` |  | animation clip name to modify (all clips when omitted) |
 | `-end seconds` |  | extend the bake to this time in seconds so cycles repeat past the clip's end |
+| `-export engine` |  | write the -key curves for this engine instead of editing a .glb: nsgo, an NSGo Game curve resource \<name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps |
 | `-fps rate` |  | bake rate in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-key curve` |  | with -export, a keyed scalar curve (repeatable): '\<name> = \<t>:\<value>\[@\<ease>\]; ... \[\| \<modifier>\]...', as matanim's -key with a file name for the target, e.g. 'jump = 0:0; 0.3:1@bezier; 1:0 \| cycles'; -mod modifiers follow each curve's own |
 | `-mod spec` |  | modifier spec kind\[:key=value,...\], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat\|offset\|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout= |
 | `-node glob` | `*` | node name glob selecting the channels to modify |
-| `-o file` |  | output file (.glb), required |
+| `-o file` |  | output file (.glb), or with -export the directory the curve files go in, required |
 | `-path paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
 | `-seed seed` |  | noise seed |
 

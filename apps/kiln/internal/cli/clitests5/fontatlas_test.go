@@ -76,3 +76,30 @@ func TestFontAtlasRejectsBadFlags(t *testing.T) {
 		}
 	}
 }
+
+// TestFontAtlasLabelStyle writes a label style beside a distance field atlas of a font file: it names the font's family at the baked em size, and NSGo Game loads the font from the .fnt and lays out the preview text with it.
+func TestFontAtlasLabelStyle(t *testing.T) {
+	dir := t.TempDir()
+	fontPath := filepath.Join(dir, "goregular.ttf")
+	if err := os.WriteFile(fontPath, goregular.TTF, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	style := filepath.Join(dir, "body.labelstyle.yaml")
+	var stdout, stderr bytes.Buffer
+	code := cliassetgraph.Run([]string{"fontatlas", "-out-dir", filepath.Join(dir, "out"), "-em-size", "24", "-preview", "Kiln", "-label-style", style, "-json", fontPath}, strings.NewReader(""), &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln fontatlas exited %d: %s %s", code, stderr.String(), stdout.String())
+	}
+	var doc climatops.FontatlasResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	r := doc.LabelStyle
+	if r == nil || r.Font != "Go" || r.Size != 24 || r.Color != "#ffffff" || r.SampleText != "Kiln" || r.SampleWidth <= 0 || r.LineHeight <= r.Base {
+		t.Fatalf("label style %+v", r)
+	}
+	data, err := os.ReadFile(style)
+	if err != nil || !strings.Contains(string(data), "type: labelStyle") || !strings.Contains(string(data), "font: Go") {
+		t.Errorf("label style file (%v):\n%s", err, data)
+	}
+}

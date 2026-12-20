@@ -122,3 +122,28 @@ func TestTexRampCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestTexRampCLIGradient writes the ramp beside its PNG as an NSGo Game gradient resource and reports how it was written.
+func TestTexRampCLIGradient(t *testing.T) {
+	dir := t.TempDir()
+	grad := filepath.Join(dir, "fire.gradient.yaml")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"texramp", "-width", "8", "-height", "8", "-stops", "#000000,#ff4000:0.5,#ffffff", "-gradient", grad, "-o", filepath.Join(dir, "fire.png"), "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("texramp -gradient exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc trmpResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Gradient == nil || doc.Gradient.File != grad || !doc.Gradient.Exact || doc.Gradient.Stops != 3 || doc.Gradient.MaxError > 1 {
+		t.Fatalf("gradient report %+v", doc.Gradient)
+	}
+	for _, args := range [][]string{{"-gradient", filepath.Join(dir, "fire.yaml")}, {"-type", "checker", "-gradient", grad}} {
+		stderr.Reset()
+		code := Run(append([]string{"texramp", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr)
+		if code != ExitUsage || !strings.Contains(stderr.String(), "-gradient") {
+			t.Errorf("texramp %v: exit %d, stderr=%s", args, code, stderr.String())
+		}
+	}
+}
