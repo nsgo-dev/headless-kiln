@@ -508,7 +508,7 @@ func (lv *level) nsgo(dl *levelDataLayers) ([]DestructExportFile, []string, erro
 		if n.doc != nil {
 			o.Groups = n.doc.Groups
 		}
-		// Only sceneformat.BuiltScene switches data layers: NSGo Game's 3D builder, scenemodel.BuildWith, builds every object whatever its layers, so a 3D game shows and hides the nodes of the layers it switches itself.
+		// Only sceneformat.BuiltScene switches data layers: NSGo Game's 3D builder, scenemodel.BuildWith, builds every object whatever its layers, so a 3D game shows and hides the nodes of the layers it switches itself. https://github.com/nsgo-dev/nsgo-game/issues/4171
 		o.DataLayers = dl.members[i]
 		if n.light != nil {
 			l := *n.light
