@@ -1,19 +1,24 @@
 package authornormal
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/toonshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
@@ -24,7 +29,7 @@ import (
 //
 // The nsgo target writes each material as an NSGo Game material resource (pkg/resource/material.go of v0.7.0), encoded with resource.Encode and parsed back with resource.ParseAs before it is written. Its texture paths are slash-separated from the project root, as NSGo Game resolves a material file's textures (scenemodel.ImageResolver): the nearest directory at or above OutDir holding game.yaml, else OutDir. A scene draws a model with one of the files through the object's material, which replaces every material of the model, or with materialOverlay lays the file's shading, toon, outline and rim over the model's own materials (sceneformat ObjectDoc.Material, format.go:1244).
 //
-// The fields map as NSGo Game's own glTF loader maps them (scenemodel gltfMaterial, build.go:2792), so a material file draws what the model draws: the base colour, metalness, roughness, emission, alpha mode and cutoff, double-sidedness, unlit, clear coat, transmission, IOR, sheen, anisotropy and diffuse transmission as subsurface scattering, and the base colour, normal, occlusion-roughness-metallic and emission maps. A material with a toon look in its extras (kiln mesh -toon) shades as Kiln draws it (scenefbx.ToonLook.Apply): shading toon with the look's bands, threshold, softness, shadow colour, rim, highlight, face shadow map and outline. In the toon mode every other material takes the toon pack's bands, threshold, softness, highlight and outline, with NSGo Game's rim at the strength nsgoPackRim fits to the pack's rim LUT.
+// The fields map as NSGo Game's own glTF loader maps them (scenemodel gltfMaterial, build.go:2792), so a material file draws what the model draws: the base colour, metalness, roughness, emission, alpha mode and cutoff, double-sidedness, unlit, clear coat, transmission, IOR, sheen, anisotropy and diffuse transmission as subsurface scattering, and the base colour, normal, occlusion-roughness-metallic and emission maps, with the parallax height map MaterialExportOptions.HeightMap gives a lit material, since glTF has no height slot. A material with a toon look in its extras (kiln mesh -toon) shades as Kiln draws it (scenefbx.ToonLook.Apply): shading toon with the look's bands, threshold, softness, shadow colour, rim, highlight, face shadow map and outline. In the toon mode every other material takes the toon pack's bands, threshold, softness, highlight and outline, with NSGo Game's rim at the strength nsgoPackRim fits to the pack's rim LUT.
 
 // nsgoMaterialExt is the extension of the material files.
 const nsgoMaterialExt = ".material.yaml"
@@ -157,6 +162,9 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 		rm.Texture = p
 	}
 	if m.unlit {
+		if m.height != nil {
+			w.note("NSGo Game draws no height map on unlit shading (pkg/scenemodel/build.go:191), so the height map is left out")
+		}
 		return rm, nil
 	}
 	rm.Metallic = float32(min(max(m.metallic, 0), 1))
@@ -181,6 +189,9 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 	}
 	w.lobes(rm)
 	w.characterShading(rm)
+	if err := w.height(rm, hasLook || w.x.toon != nil); err != nil {
+		return nil, err
+	}
 	switch {
 	case hasLook:
 		if err := w.look(rm, look); err != nil {
@@ -190,6 +201,187 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 		nsgoPackToon(rm, w.x.toon.params, w.packRim)
 	}
 	return rm, nil
+}
+
+// DefaultHeightDepth is the relief depth in metres, black to white, of the height maps MaterialExportOptions.HeightMap gives materials when HeightDepth is 0: two centimetres, the mortar of a brick wall or the gaps between cobbles.
+const DefaultHeightDepth = 0.02
+
+// HeightMapRule gives the materials whose names match Glob the height map in the image File: a PNG or JPEG, its red channel white at the surface and black at the deepest, as kiln's tex* commands write their height maps.
+type HeightMapRule struct {
+	Glob string `json:"glob"`
+	File string `json:"file"`
+}
+
+// ParseHeightMap parses glob=file pairs separated by commas, such as 'Brick*=bricks_height.png,Floor=cobble_height.png'. Globs follow path.Match and ignore case; the first that matches a material wins.
+func ParseHeightMap(s string) ([]HeightMapRule, error) {
+	var out []HeightMapRule
+	for part := range strings.SplitSeq(s, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		glob, file, ok := strings.Cut(part, "=")
+		glob, file = strings.TrimSpace(glob), strings.TrimSpace(file)
+		if !ok || glob == "" || file == "" {
+			return nil, fmt.Errorf("%q: want glob=file", part)
+		}
+		if _, err := path.Match(strings.ToLower(glob), ""); err != nil {
+			return nil, fmt.Errorf("%q: %w", glob, err)
+		}
+		out = append(out, HeightMapRule{Glob: glob, File: file})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no glob=file pairs in %q", s)
+	}
+	return out, nil
+}
+
+// matxHeight is a material's height map: the copy in the texture directory, its larger side in texels, and the metres of the model's surface one unit of the material's TEXCOORD_0 spans, 0 when no textured triangle draws the material.
+type matxHeight struct {
+	file        string
+	size        int
+	metresPerUV float64
+}
+
+// resolveHeights gives each material the first of rules matching its name, copying the map into the texture directory and measuring the material's texel scale on the model.
+func (x *matxExport) resolveHeights(model string, targets []string, rules []HeightMapRule, depth float64) error {
+	if !slices.Contains(targets, MatExportNSGo) {
+		return fmt.Errorf("material export: height maps are written for %s, which is not among the targets", MatExportNSGo)
+	}
+	switch {
+	case depth == 0:
+		depth = DefaultHeightDepth
+	case !(depth > 0) || math.IsInf(depth, 0):
+		return fmt.Errorf("material export: height depth %g must be a positive number of metres", depth)
+	}
+	x.heightDepth = depth
+	if len(targets) > 1 {
+		x.note("height maps are written for %s only; the other targets' materials go without them", MatExportNSGo)
+	}
+	glb, err := os.ReadFile(model)
+	if err != nil {
+		return err
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		return fmt.Errorf("material export: %s: %w", model, err)
+	}
+	used := make([]bool, len(rules))
+	copied := map[string]*matxHeight{}
+	for _, m := range x.materials {
+		lower := strings.ToLower(m.name)
+		ri := slices.IndexFunc(rules, func(r HeightMapRule) bool {
+			ok, _ := path.Match(strings.ToLower(r.Glob), lower)
+			return ok
+		})
+		if ri < 0 {
+			continue
+		}
+		used[ri] = true
+		h, ok := copied[rules[ri].File]
+		if !ok {
+			if h, err = x.copyHeight(rules[ri].File); err != nil {
+				return err
+			}
+			copied[rules[ri].File] = h
+		}
+		hm := *h
+		hm.metresPerUV = nsgoMetresPerUV(doc, m.index)
+		m.height = &hm
+	}
+	for i, r := range rules {
+		if !used[i] {
+			x.note("height map %s=%s matches no material", r.Glob, r.File)
+		}
+	}
+	return nil
+}
+
+// copyHeight copies the height map file into the texture directory, as height_<name> beside the model's own textures.
+func (x *matxExport) copyHeight(file string) (*matxHeight, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("material export: height map: %w", err)
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || format != "png" && format != "jpeg" {
+		return nil, fmt.Errorf("material export: height map %s: want a PNG or JPEG image", file)
+	}
+	base := filepath.Base(file)
+	dst := filepath.Join(x.texDir, "height_"+authorglb.GtexSanitizeName(strings.TrimSuffix(base, filepath.Ext(base)))+strings.ToLower(filepath.Ext(base)))
+	if err := mediaexr.WriteFile(dst, data); err != nil {
+		return nil, err
+	}
+	x.written = append(x.written, dst)
+	return &matxHeight{file: dst, size: max(cfg.Width, cfg.Height)}, nil
+}
+
+// nsgoMetresPerUV is the metres of the model's surface one unit of TEXCOORD_0 spans on the triangles drawing material mat, in the default scene's world space: the square root of their world area over their UV area, so a stretched or non-square chart counts by its mean. It is 0 when no textured triangle draws mat.
+func nsgoMetresPerUV(doc *gltf.Document, mat int) float64 {
+	var world, uv float64
+	for _, ni := range doc.DrawableNodes() {
+		n := doc.Nodes[ni]
+		for _, p := range doc.Meshes[n.Mesh].Primitives {
+			if p.Material != mat || p.Mode != gltf.ModeTriangles || len(p.TexCoords0) != len(p.Positions) {
+				continue
+			}
+			idx := p.Indices
+			if idx == nil {
+				idx = make([]uint32, len(p.Positions))
+				for i := range idx {
+					idx[i] = uint32(i)
+				}
+			}
+			for t := 0; t+2 < len(idx); t += 3 {
+				a, b, c := int(idx[t]), int(idx[t+1]), int(idx[t+2])
+				if a >= len(p.Positions) || b >= len(p.Positions) || c >= len(p.Positions) {
+					continue
+				}
+				pa, pb, pc := n.WorldMatrix.TransformPoint(p.Positions[a]), n.WorldMatrix.TransformPoint(p.Positions[b]), n.WorldMatrix.TransformPoint(p.Positions[c])
+				world += float64(pb.Sub(pa).Cross(pc.Sub(pa)).Len()) / 2
+				ua, ub, uc := p.TexCoords0[a], p.TexCoords0[b], p.TexCoords0[c]
+				uv += math.Abs(float64((ub.X-ua.X)*(uc.Y-ua.Y)-(uc.X-ua.X)*(ub.Y-ua.Y))) / 2
+			}
+		}
+	}
+	if !(world > 0) || !(uv > 0) || math.IsInf(world/uv, 0) {
+		return 0
+	}
+	return math.Sqrt(world / uv)
+}
+
+// height sets rm's parallax height map. NSGo Game's heightMap.scale is the relief depth in repeats of the textures it shifts, after uv.scale (pkg/resource/material.go:56): the parallax march offsets the transformed UVs by scale times the view ray's tangent-space slope (render3d.ParallaxOcclusionWGSL), so a repeat is the unit of depth. One repeat spans metresPerUV over uv.scale metres of the surface, so the depth of HeightDepth metres is HeightDepth times uv.scale over metresPerUV repeats, uv.scale taken as the geometric mean of its two axes since the depth has one. The march takes one layer per texel of relief depth, so a ray at 45° steps about a texel at a time, at least NSGo Game's defaults and a quarter of that head on. Toon, unlit and transmissive shading draw no height map (pkg/scenemodel/build.go:191), so those materials go without it.
+func (w *nsgoWriter) height(rm *resource.Material, toon bool) error {
+	h := w.m.height
+	if h == nil {
+		return nil
+	}
+	switch {
+	case toon:
+		w.note("NSGo Game draws no height map on toon shading (pkg/scenemodel/build.go:191), so the height map is left out")
+		return nil
+	case rm.Transmission > 0:
+		w.note("NSGo Game draws no height map on transmissive shading (pkg/scenemodel/build.go:191), so the height map is left out")
+		return nil
+	}
+	p, err := w.path("heightMap", h.file)
+	if err != nil {
+		return err
+	}
+	rm.HeightMap = &resource.HeightMap{Texture: p}
+	if h.metresPerUV <= 0 {
+		w.note("no textured triangle draws the material, so its height map carves NSGo Game's default depth, %s texture repeats", matxFloat(float64(resource.DefaultHeightScale)))
+		return nil
+	}
+	uvScale := rm.UV.Scale
+	if uvScale == ([2]float32{}) {
+		uvScale = [2]float32{1, 1}
+	}
+	scale := float32(w.x.heightDepth * math.Sqrt(math.Abs(float64(uvScale[0])*float64(uvScale[1]))) / h.metresPerUV)
+	rm.HeightMap.Scale = &scale
+	maxLayers := min(max(int(math.Ceil(float64(scale)*float64(h.size))), resource.DefaultHeightMaxLayers), resource.MaxHeightLayers)
+	rm.HeightMap.MinLayers, rm.HeightMap.MaxLayers = min(max(maxLayers/4, resource.DefaultHeightMinLayers), maxLayers), maxLayers
+	return nil
 }
 
 // sampling sets rm's wrap mode and UV transform from its textures' samplers and KHR_texture_transform: a material file samples every map one way (pkg/resource/material.go:483 and :487) from TEXCOORD_0 (pkg/scenemodel/build.go:2335) (https://github.com/nsgo-dev/nsgo-game/issues/4233).

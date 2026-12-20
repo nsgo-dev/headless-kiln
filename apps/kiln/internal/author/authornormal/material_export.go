@@ -48,6 +48,10 @@ type MaterialExportOptions struct {
 	ShadingMap []ShadingMapRule
 	// Toon, when set, exports every material as a toon material of kiln's engine toon shaders instead of the engine's lit material; the targets must be ToonExportTargets.
 	Toon *ToonExportOptions
+	// HeightMap gives materials, by name, the parallax height map the nsgo target writes as heightMap: glTF has no height slot, so a model carries none of its own. It needs nsgo among the targets.
+	HeightMap []HeightMapRule
+	// HeightDepth is the relief depth of HeightMap's maps in metres, black to white; 0 is DefaultHeightDepth.
+	HeightDepth float64
 }
 
 // MaterialExportReport is the summary ExportMaterials writes to materials.json; the paths of assets and textures in it are relative to OutDir.
@@ -159,6 +163,8 @@ type matxMaterial struct {
 	extras json.RawMessage
 	// diffuse is the KHR_materials_diffuse_transmission, nil for none.
 	diffuse *matxDiffuseTransmission
+	// height is the parallax height map MaterialExportOptions.HeightMap gives the material, nil for none.
+	height *matxHeight
 }
 
 func (m *matxMaterial) features() []string {
@@ -197,6 +203,8 @@ type matxExport struct {
 	profiles   map[string]string
 	// toon is the toon mode's state, nil outside it.
 	toon *matxToon
+	// heightDepth is MaterialExportOptions.HeightDepth, its default filled in.
+	heightDepth float64
 }
 
 // ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material, and an NSGo Game material file (.material.yaml) per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture. A material with a character shading role, from ShadingMap, extras.kiln_shading, a role word in its name or, for skin, diffuse transmission through a volume, takes each engine's skin, eye or hair shading instead of its standard lit model.
@@ -240,6 +248,11 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	}
 	if err := x.load(model); err != nil {
 		return MaterialExportReport{}, err
+	}
+	if len(opts.HeightMap) > 0 {
+		if err := x.resolveHeights(model, targets, opts.HeightMap, opts.HeightDepth); err != nil {
+			return MaterialExportReport{}, err
+		}
 	}
 	rep := MaterialExportReport{Model: model, OutDir: opts.OutDir, Targets: targets, Materials: []MatExportMaterial{}}
 	if opts.Toon != nil {
