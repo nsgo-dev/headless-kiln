@@ -61,7 +61,7 @@ Blocks, ramps and sprites are merged per tileset into chunks of `chunk` cells, e
 | `<name>_chunks/sprite_*.png` | Each billboard's tile. |
 | `<name>_chunks/kit.gridmap.yaml`, `kit.meshlib.glb` | With `-format gridmap`, the kit pieces as one NSGo Game grid map, placed by the `kit_gridmap` object in place of an object each, and its mesh library. |
 
-`collision: boxes`, the default, merges cells whose solid spans match into the fewest boxes, gives each ramp a tilted box and each flat tile a box `floor` thick. `mesh` gives each chunk a triangle mesh collider and `none` writes no colliders. Kit pieces get static bodies; in a grid map, a game makes them from each item's bounds with `world3d.GridMap.AddCollidersToWorld`.
+`collision: boxes`, the default, merges cells whose solid spans match into the fewest boxes, gives each ramp a tilted box and each flat tile a box `floor` thick. `mesh` gives each chunk a triangle mesh collider and `none` writes no colliders. Kit pieces get static bodies; in a grid map, a game makes them from each item's bounds with `world3d.GridMap.AddCollidersToWorld` ([nsgo-game#4165](https://github.com/nsgo-dev/nsgo-game/issues/4165)).
 
 Objects become nodes by the first `objects` rule whose `layer`, `type` and `name` match, and join the group named by the rule's `kind`: a `trigger` gets a trigger box over the object's rectangle, at least a cell wide, a `light` gets a point light, and `spawn` and `marker` nodes are positions; an object no rule matches is a marker. Each node keeps the object's custom fields, its type and its layer as properties.
 
@@ -69,7 +69,7 @@ With `-json`, the report counts tiles, blocks, ramps, sprites and kit pieces, an
 
 ## Grid maps
 
-`-format gridmap` places the kit pieces as Godot's GridMap places MeshLibrary items. A cell is `tileSize` along X and Z, and as tall as the largest step every piece's height is a whole number of from the lowest, so each piece stands where the object would. The mesh library holds every piece of each kit, scaled to `tileSize`, and a mirrored copy of each piece a cell's flips mirror, since the grid map's 24 orientations only turn. A cell holds one item, so two kit pieces in one cell at one height are an error.
+`-format gridmap` places the kit pieces as Godot's GridMap places MeshLibrary items. A cell is `tileSize` along X and Z, and as tall as the largest step every piece's height is a whole number of from the lowest, so each piece stands where the object would. The mesh library holds every piece of each kit, scaled to `tileSize`, and a mirrored copy of each piece a cell's flips mirror, since the grid map's 24 orientations only turn ([nsgo-game#4165](https://github.com/nsgo-dev/nsgo-game/issues/4165)). A cell holds one item, so two kit pieces in one cell at one height are an error.
 
 ## Limits
 

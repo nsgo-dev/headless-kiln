@@ -61,7 +61,7 @@ objects:
 | `<名称>_chunks/sprite_*.png` | 每个公告板的瓦片。 |
 | `<名称>_chunks/kit.gridmap.yaml`、`kit.meshlib.glb` | 使用 `-format gridmap` 时，所有套件构件合成的一个 NSGo Game 网格地图（由 `kit_gridmap` 对象放置，取代逐个构件的对象）及其网格库。 |
 
-默认的 `collision: boxes` 把实心区间相同的格子合并成尽可能少的盒子，给每段坡道一个倾斜的盒子，给每块平瓦片一个 `floor` 厚的盒子。`mesh` 给每个分块一个三角网格碰撞体，`none` 不写碰撞体。套件构件带静态刚体；放进网格地图时，由游戏用 `world3d.GridMap.AddCollidersToWorld` 按每个条目的包围盒生成。
+默认的 `collision: boxes` 把实心区间相同的格子合并成尽可能少的盒子，给每段坡道一个倾斜的盒子，给每块平瓦片一个 `floor` 厚的盒子。`mesh` 给每个分块一个三角网格碰撞体，`none` 不写碰撞体。套件构件带静态刚体；放进网格地图时，由游戏用 `world3d.GridMap.AddCollidersToWorld` 按每个条目的包围盒生成([nsgo-game#4165](https://github.com/nsgo-dev/nsgo-game/issues/4165))。
 
 对象按第一条 `layer`、`type` 和 `name` 都匹配的 `objects` 规则变成节点，并加入以规则 `kind` 命名的组：`trigger` 在对象的矩形上方得到一个至少一格宽的触发盒，`light` 得到一个点光源，`spawn` 和 `marker` 节点只是位置；没有规则匹配的对象成为 marker。每个节点把对象的自定义字段、类型和所在图层保存为属性。
 
@@ -69,7 +69,7 @@ objects:
 
 ## 网格地图
 
-`-format gridmap` 像 Godot 的 GridMap 放置 MeshLibrary 条目那样放置套件构件。一格在 X 和 Z 方向上为 `tileSize`，高度取所有构件高度相对最低者都是其整数倍的最大步长，所以每个构件都立在对象方式下的同一位置。网格库包含每个套件的全部构件（缩放到 `tileSize`），并为格子翻转标志镜像过的构件各加一份镜像副本，因为网格地图的 24 种朝向只能旋转。一格只能放一个条目，所以同一格同一高度上的两个套件构件会报错。
+`-format gridmap` 像 Godot 的 GridMap 放置 MeshLibrary 条目那样放置套件构件。一格在 X 和 Z 方向上为 `tileSize`，高度取所有构件高度相对最低者都是其整数倍的最大步长，所以每个构件都立在对象方式下的同一位置。网格库包含每个套件的全部构件（缩放到 `tileSize`），并为格子翻转标志镜像过的构件各加一份镜像副本，因为网格地图的 24 种朝向只能旋转（[nsgo-game#4165](https://github.com/nsgo-dev/nsgo-game/issues/4165)）。一格只能放一个条目，所以同一格同一高度上的两个套件构件会报错。
 
 ## 限制
 
