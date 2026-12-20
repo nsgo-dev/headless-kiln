@@ -87,3 +87,30 @@ type AchievementResult struct {
 	mediaachieve.Output
 	DeviceDoc
 }
+
+// IconCatalogEntry is one item of kiln icon -catalog: its model, the asset: URI its icon has and the file written there; SharedWith names the earlier item whose icon it shares, which was baked once.
+type IconCatalogEntry struct {
+	ID         string  `json:"id"`
+	Model      string  `json:"model"`
+	Icon       string  `json:"icon"`
+	Output     string  `json:"output"`
+	SharedWith string  `json:"sharedWith,omitempty"`
+	FillRatio  float64 `json:"fillRatio,omitempty"`
+	PixelHash  string  `json:"pixelHash,omitempty"`
+}
+
+// IconCatalogResult is the -json document of kiln icon -catalog: every baked item, the ids of items without a model, and the rewritten catalog.
+type IconCatalogResult struct {
+	JSONResult
+	Catalog   string             `json:"catalog"`
+	OutDir    string             `json:"outDir"`
+	Size      int                `json:"size"`
+	Rarity    string             `json:"rarity"`
+	Count     int                `json:"count"`
+	Items     []IconCatalogEntry `json:"items"`
+	Missing   []string           `json:"missing"`
+	Rewrite   string             `json:"rewrite,omitempty"`
+	Rewritten int                `json:"rewritten,omitempty"`
+	DeviceDoc
+	GOARCH string `json:"goarch"`
+}
