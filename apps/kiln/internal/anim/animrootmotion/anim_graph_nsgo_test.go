@@ -1,0 +1,272 @@
+package animrootmotion
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+)
+
+// knightPath is NSGo Game's CC0 knight, a 12-bone humanoid with Idle, Walk, Run, Jump, Attack, AttackHeavy, Block, Dodge, Hit, Death, Defeat and Victory clips.
+var knightPath = filepath.Join("..", "..", "cli", "testdata", "retarget", "knight.gltf")
+
+func loadKnight(t *testing.T) *gltf.Document {
+	t.Helper()
+	doc, err := gltf.LoadModelFS(os.DirFS(filepath.Dir(knightPath)), filepath.Base(knightPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// knightNSGoGraph builds tmpl from the knight's own clips and writes it as an NSGo Game graph, failing on any error.
+func knightNSGoGraph(t *testing.T, rig *gltf.Document, tmpl string) (NSGoAnimGraph, []byte) {
+	t.Helper()
+	doc, err := BuildAnimGraph([]AnimGraphClipSource{{Path: knightPath, Document: rig}}, AnimGraphOptions{Template: tmpl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := BuildNSGoAnimGraph(doc, rig, "knight.gltf")
+	if g.ErrorCount != 0 || g.Graph == nil {
+		t.Fatalf("%s: %d errors: %+v", tmpl, g.ErrorCount, g.Issues)
+	}
+	data, err := resource.Encode(g.Graph)
+	if err != nil {
+		t.Fatalf("%s: encode: %v", tmpl, err)
+	}
+	return g, data
+}
+
+func issueCodes(issues []AnimGraphIssue) []string {
+	var codes []string
+	for _, iss := range issues {
+		codes = append(codes, iss.Severity+" "+iss.Code+" "+iss.Clip)
+	}
+	return codes
+}
+
+// TestNSGoAnimGraphTemplates round-trips every template through NSGo Game's parser and validator, loads it with anim3d.LoadGraph against the knight, and checks that a rebuild writes the same bytes.
+func TestNSGoAnimGraphTemplates(t *testing.T) {
+	rig := loadKnight(t)
+	want := map[string]struct {
+		layers, states []string
+		issues         []string
+	}{
+		AnimGraphTemplateFull: {
+			layers: []string{"base", "block", "attack", "dodge", "hit"},
+			states: []string{"locomotion", "jump", "death"},
+			issues: []string{"warning unread-param ", "warning unread-param ", "warning unwired-clip AttackHeavy", "warning unwired-clip Defeat", "warning unwired-clip Victory"},
+		},
+		AnimGraphTemplateLocomotion: {
+			layers: []string{"base"},
+			states: []string{"locomotion", "jump"},
+			issues: []string{"warning unread-param ", "warning unread-param ", "warning unwired-clip Attack", "warning unwired-clip AttackHeavy", "warning unwired-clip Block", "warning unwired-clip Death", "warning unwired-clip Defeat", "warning unwired-clip Dodge", "warning unwired-clip Hit", "warning unwired-clip Victory"},
+		},
+		AnimGraphTemplateCombat: {
+			layers: []string{"base", "block", "attack", "dodge", "hit"},
+			states: []string{"idle", "death"},
+			issues: []string{"warning unread-param ", "warning unwired-clip AttackHeavy", "warning unwired-clip Defeat", "warning unwired-clip Jump", "warning unwired-clip Run", "warning unwired-clip Victory", "warning unwired-clip Walk"},
+		},
+	}
+	for tmpl, w := range want {
+		t.Run(tmpl, func(t *testing.T) {
+			g, data := knightNSGoGraph(t, rig, tmpl)
+			if !slices.Equal(g.Layers, w.layers) || !slices.Equal(g.States, w.states) {
+				t.Fatalf("layers %v states %v, want %v and %v", g.Layers, g.States, w.layers, w.states)
+			}
+			if got := issueCodes(g.Issues); !slices.Equal(got, w.issues) {
+				t.Fatalf("issues %q, want %q\n%+v", got, w.issues, g.Issues)
+			}
+			parsed, err := resource.ParseAs[*resource.AnimGraph](data)
+			if err != nil {
+				t.Fatalf("parse:\n%s\n%v", data, err)
+			}
+			if err := parsed.Validate(); err != nil {
+				t.Fatal(err)
+			}
+			again, err := resource.Encode(parsed)
+			if err != nil || !bytes.Equal(again, data) {
+				t.Fatalf("re-encoding the parsed graph changed it (%v):\n%s\nvs\n%s", err, again, data)
+			}
+			lib := resource.NewLibrary(fstest.MapFS{"hero.animgraph.yaml": {Data: data}})
+			if _, err := anim3d.LoadGraph(lib, "hero.animgraph.yaml", rig); err != nil {
+				t.Fatalf("anim3d.LoadGraph: %v\n%s", err, data)
+			}
+			_, data2 := knightNSGoGraph(t, rig, tmpl)
+			if !bytes.Equal(data, data2) {
+				t.Fatalf("a rebuild wrote different bytes:\n%s\nvs\n%s", data, data2)
+			}
+		})
+	}
+}
+
+func poseClose(a, b anim3d.Pose) bool {
+	if len(a.Joints) != len(b.Joints) {
+		return false
+	}
+	for i := range a.Joints {
+		x, y := a.Joints[i], b.Joints[i]
+		if x.Pos.Sub(y.Pos).Len() > 1e-4 || abs32(x.Rot.Dot(y.Rot)) < 1-1e-5 {
+			return false
+		}
+	}
+	return true
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// clipPose is the pose of the knight's clip at time 0 as a base layer plays it.
+func clipPose(t *testing.T, rig *gltf.Document, clip string) anim3d.Pose {
+	t.Helper()
+	g, err := anim3d.BuildGraph(&resource.AnimGraph{Header: resource.Header{Type: resource.KindAnimGraph, Version: resource.CurrentVersion}, Model: "knight.gltf", Root: resource.AnimGraphRoot{Layers: []resource.AnimGraphLayer{{Name: "base", Clip: clip}}}}, rig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g.Update(0)
+}
+
+// TestNSGoAnimGraphDrive plays the full template on the knight headless through NSGo Game's evaluator: the locomotion blend follows speed from idle through walk to run, airborne enters and leaves jump, the attack trigger plays the attack one-shot once and returns, and dead ends in death for good.
+func TestNSGoAnimGraphDrive(t *testing.T) {
+	rig := loadKnight(t)
+	g, data := knightNSGoGraph(t, rig, AnimGraphTemplateFull)
+	graph, err := anim3d.ParseGraph(data, rig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loco := g.Graph.Root.Layers[0].Machine.States[0].Blend1D
+	if loco == nil || loco.Param != "speed" || len(loco.Samples) != 3 {
+		t.Fatalf("locomotion blend %+v, want idle, walk and run by speed", loco)
+	}
+	var names []string
+	for _, s := range loco.Samples {
+		names = append(names, s.Clip)
+	}
+	if !slices.Equal(names, []string{"Idle", "Walk", "Run"}) {
+		t.Fatalf("blend samples %v, want Idle, Walk, Run", names)
+	}
+
+	// At time 0 every sample is at its first frame, so the blend is the poses of its clips at their weights.
+	idle, walk, run := clipPose(t, rig, "Idle"), clipPose(t, rig, "Walk"), clipPose(t, rig, "Run")
+	if poseClose(idle, walk) || poseClose(walk, run) {
+		t.Fatal("the knight's Idle, Walk and Run start in the same pose, so the blend cannot be told apart")
+	}
+	at := func(speed float32) anim3d.Pose {
+		graph.SetFloat("speed", speed)
+		return graph.Update(0)
+	}
+	walkAt, runAt := loco.Samples[1].At, loco.Samples[2].At
+	for _, c := range []struct {
+		name  string
+		speed float32
+		want  anim3d.Pose
+	}{
+		{"idle", 0, idle},
+		{"halfway to walk", walkAt / 2, anim3d.BlendPoses(idle, walk, 0.5)},
+		{"walk", walkAt, walk},
+		{"a quarter from walk to run", walkAt + (runAt-walkAt)/4, anim3d.BlendPoses(walk, run, 0.25)},
+		{"run", runAt, run},
+		{"past run", runAt * 2, run},
+	} {
+		if got := at(c.speed); !poseClose(got, c.want) {
+			t.Errorf("speed %v (%s): the pose is not the blend the template intends", c.speed, c.name)
+		}
+		if s := graph.LayerState("base"); s != "locomotion" {
+			t.Errorf("speed %v: state %s, want locomotion", c.speed, s)
+		}
+	}
+
+	step := func(seconds float64) {
+		for range int(seconds * 60) {
+			graph.Update(time.Second / 60)
+		}
+	}
+	graph.SetFloat("speed", walkAt)
+	graph.SetBool(NSGoParamAirborne, true)
+	step(0.05)
+	if s := graph.LayerState("base"); s != "jump" {
+		t.Fatalf("airborne: state %s, want jump", s)
+	}
+	graph.SetBool(NSGoParamAirborne, false)
+	step(0.05)
+	if s := graph.LayerState("base"); s != "locomotion" {
+		t.Fatalf("landed: state %s, want locomotion", s)
+	}
+
+	shot := graph.LayerStack().Layer("attack").Sampler.(*anim3d.OneShot)
+	if shot.Active() {
+		t.Fatal("the attack one-shot plays before its trigger")
+	}
+	graph.Trigger("attack")
+	step(0.2)
+	if !shot.Active() || shot.Weight() != 1 {
+		t.Fatalf("0.2 s after the attack trigger the one-shot is active=%v at weight %v, want playing at full weight", shot.Active(), shot.Weight())
+	}
+	step(shot.Clip.Duration.Seconds())
+	if shot.Active() || graph.LayerState("base") != "locomotion" {
+		t.Fatalf("after the attack clip the one-shot is active=%v and the base is in %s, want back to locomotion", shot.Active(), graph.LayerState("base"))
+	}
+
+	graph.SetBool("dead", true)
+	step(0.05)
+	graph.SetBool("dead", false)
+	graph.SetBool(NSGoParamAirborne, true)
+	step(0.5)
+	if s := graph.LayerState("base"); s != "death" {
+		t.Fatalf("after dead: state %s, want death for good", s)
+	}
+}
+
+// TestCheckNSGoAnimGraph holds each finding of CheckNSGoAnimGraph to a graph that has it, and a terminal state to none.
+func TestCheckNSGoAnimGraph(t *testing.T) {
+	rig := loadKnight(t)
+	ag, err := resource.ParseAs[*resource.AnimGraph]([]byte(`type: animgraph
+version: 1
+model: knight.gltf
+params:
+  - {name: speed, type: float}
+  - {name: unused, type: bool}
+  - {name: dead, type: bool}
+root:
+  layers:
+    - name: base
+      machine:
+        entry: idle
+        states:
+          - {name: idle, clip: Idle}
+          - {name: walk, clip: Walk}
+          - {name: swim, clip: Swim}
+          - {name: death, clip: Death}
+        transitions:
+          - {from: idle, to: walk, when: speed > 0.5}
+          - {from: walk, to: idle, when: tired}
+          - {from: idle, to: swim, when: speed > 9}
+          - {from: "*", to: death, when: dead}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues := CheckNSGoAnimGraph(ag, rig, NSGoTerminalStates)
+	got := issueCodes(issues)
+	want := []string{"error missing-clip Swim", "error undefined-param ", "warning dead-end-state Swim", "warning unread-param "}
+	if !slices.Equal(got, want) {
+		t.Fatalf("issues %q, want %q\n%+v", got, want, issues)
+	}
+	for i, frag := range []string{`"Swim"`, "tired", "swim", "unused"} {
+		if !strings.Contains(issues[i].Message, frag) {
+			t.Errorf("issue %d %q does not name %s", i, issues[i].Message, frag)
+		}
+	}
+}

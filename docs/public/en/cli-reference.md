@@ -4761,18 +4761,20 @@ kiln skybox [flags]
 
 ## kiln animgraph
 
-Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine JSON and optional Mermaid state diagram.
+Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine as Kiln JSON or an NSGo Game animgraph, with an optional Mermaid state diagram.
 
 ```sh
-kiln animgraph [flags] <clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> [clip2.glb ...]
+kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> ...]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-format format` | `json` | output format: json (Kiln's engine-neutral state machine) or nsgo (an NSGo Game animgraph resource over -rig) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop-tol rad/m` | `0.05` | maximum allowed start-vs-end pose delta (rad/m) for cyclic clips |
 | `-mermaid file` |  | optional output file (.mmd) for a Mermaid stateDiagram-v2 visualization |
-| `-o file` |  | optional output file (.json) for the exported animation state machine |
+| `-o file` |  | output file for the exported animation state machine: .json, or for -format nsgo .animgraph.yaml (default \<rig>.animgraph.yaml beside the rig) |
+| `-rig file` |  | the rigged model file whose clips an -format nsgo graph plays, by name; without clip inputs its own clips are the clip set |
 | `-strict` |  | exit non-zero if validation errors exist |
 | `-template template` | `full` | state machine template: full, locomotion or combat |
 

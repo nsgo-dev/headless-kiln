@@ -13,6 +13,8 @@ type AnimgraphResult struct {
 	Output      string   `json:"output,omitempty"`
 	MermaidFile string   `json:"mermaidFile,omitempty"`
 	Strict      bool     `json:"strict,omitempty"`
+	// NSGo is the NSGo Game graph -format nsgo wrote, or would have written but for its errors.
+	NSGo *animrootmotion.NSGoAnimGraph `json:"nsgo,omitempty"`
 	*animrootmotion.AnimGraphDocument
 }
 
