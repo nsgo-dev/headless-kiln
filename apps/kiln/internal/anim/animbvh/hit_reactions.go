@@ -29,7 +29,7 @@ const (
 )
 
 // lieHeight and lieFaceHeight are how high the hips lie above the ground on the back and on the face, in leg lengths, the pelvis's front holding them higher; lieBack and lieFace how far ahead of where they stand at rest the hips and the feet lie on the back and on the face, in leg lengths.
-const lieHeight, lieFaceHeight = 0.12, 0.18
+const lieHeight, lieFaceHeight = 0.12, 0.16
 
 var (
 	lieBack = [2]float64{-0.38, 0.22}
@@ -39,7 +39,7 @@ var (
 // lyingBack and lyingFace are the poses a knockdown ends in and a getup starts from, on the back and on the face; their drop is the share of the way from standing to lying.
 var (
 	lyingBack = actionKey{flex: -10, abd: 46, elbow: 20, wrist: 4, yaw: 4, hipsYaw: 2, hipsPitch: -84, lean: -86, drop: 1, shift: lieBack[0], headPitch: -6, hand: -0.1, jaw: 2, blink: 0.6}
-	lyingFace = actionKey{flex: 30, abd: 75, elbow: 70, wrist: 10, yaw: -4, hipsYaw: -2, hipsPitch: 78, lean: 84, drop: 1, shift: lieFace[0], headYaw: 25, headPitch: 20, hand: -0.1, jaw: 2, blink: 0.6}
+	lyingFace = actionKey{flex: -10, abd: 30, elbow: 10, wrist: 10, yaw: -4, hipsYaw: -2, hipsPitch: 78, lean: 84, drop: 1, shift: lieFace[0], headYaw: 25, headPitch: 20, hand: -0.1, jaw: 2, blink: 0.6}
 )
 
 // isHitReaction reports whether kind is a stagger, knockdown, getup or stun.
@@ -200,8 +200,8 @@ func newHitReaction(a *action, p *animcore.GaitParams, o animcore.GaitOptions, S
 				{t: 0.08, flex: -30, abd: 20, elbow: 30, wrist: 10, hipsPitch: 6, lean: 22, drop: 0.04, shift: 0.08, headPitch: -10, hand: -0.3, jaw: 6, blink: 1, easeIn: true},
 				{t: 0.22, flex: 40, abd: 24, elbow: 30, wrist: -6, hipsPitch: 14, lean: 32, drop: 0.12, shift: 0.14, headPitch: 6, hand: -0.4, jaw: 5, blink: 0.6, flow: true},
 				{t: 0.40, flex: 90, abd: 30, elbow: 20, wrist: -20, hipsPitch: 45, lean: 55, drop: 0.55, shift: 0.30, headPitch: 14, hand: -0.45, jaw: 5, blink: 0.8, flow: true},
-				{t: 0.56, flex: 40, abd: 75, elbow: 70, wrist: 10, yaw: -4, hipsYaw: -2, hipsPitch: 80, lean: 86, drop: 1, shift: 0.43, headYaw: 20, headPitch: 16, hand: -0.2, jaw: 4, blink: 1, easeIn: true},
-				{t: 0.66, flex: 32, abd: 76, elbow: 68, wrist: 10, yaw: -4, hipsYaw: -2, hipsPitch: 76, lean: 82, drop: 0.97, shift: 0.42, headYaw: 24, headPitch: 22, hand: -0.15, jaw: 3, blink: 0.8, flow: true},
+				{t: 0.56, flex: -5, abd: 35, elbow: 15, wrist: 10, yaw: -4, hipsYaw: -2, hipsPitch: 80, lean: 86, drop: 1, shift: 0.43, headYaw: 20, headPitch: 16, hand: -0.2, jaw: 4, blink: 1, easeIn: true},
+				{t: 0.66, flex: -8, abd: 32, elbow: 12, wrist: 10, yaw: -4, hipsYaw: -2, hipsPitch: 76, lean: 82, drop: 0.97, shift: 0.42, headYaw: 24, headPitch: 22, hand: -0.15, jaw: 3, blink: 0.8, flow: true},
 				{t: 0.80},
 				{t: 1},
 			}
@@ -252,9 +252,10 @@ func newHitReaction(a *action, p *animcore.GaitParams, o animcore.GaitOptions, S
 			a.from = [2][2]float64{{0, lieFace[1]}, {0, lieFace[1]}}
 			a.keys = []actionKey{
 				lyingFace,
+				{t: 0.08, flex: -5, abd: 30, elbow: 12, wrist: 6, yaw: -2, hipsYaw: -1, hipsPitch: 70, lean: 70, drop: 0.95, shift: 0.41, headYaw: 10, headPitch: 22, hand: -0.2, jaw: 2, blink: 0.5, flow: true},
 				{t: 0.16, flex: 85, abd: 25, elbow: 15, wrist: -20, hipsPitch: 50, lean: 58, drop: 0.8, shift: 0.36, headPitch: 15, hand: -0.4, jaw: 3, blink: 0.4, flow: true},
-				{t: 0.32, flex: 75, abd: 20, elbow: 10, wrist: -24, hipsPitch: 35, lean: 50, drop: 0.6, shift: 0.22, headPitch: 10, hand: -0.4, jaw: 2, blink: 0.2},
-				{t: 0.52, flex: 35, abd: 14, elbow: 25, wrist: -8, hipsPitch: 25, lean: 45, drop: 0.55, shift: 0.06, headPitch: 5, hand: -0.1, jaw: 2, flow: true},
+				{t: 0.32, flex: 75, abd: 20, elbow: 10, wrist: -24, hipsPitch: 35, lean: 50, drop: 0.5, shift: 0.22, headPitch: 10, hand: -0.4, jaw: 2, blink: 0.2},
+				{t: 0.52, flex: 35, abd: 14, elbow: 25, wrist: -8, hipsPitch: 25, lean: 45, drop: 0.47, shift: 0.06, headPitch: 5, hand: -0.1, jaw: 2, flow: true},
 				{t: 0.72, flex: 14, abd: 8, elbow: 18, hipsPitch: 10, lean: 25, drop: 0.3, shift: 0.02, headPitch: 2, hand: 0.1},
 				{t: 0.88, flex: 4, abd: 3, elbow: 12, hipsPitch: 2, lean: 8, drop: 0.08, flow: true},
 				{t: 1, elbow: restElbow},
@@ -305,11 +306,6 @@ func (a *action) poseHitReaction(g *gaitPose, t, drop float64) (animcore.BodyPos
 	hips0 := g.rp.RestG[g.hips].Pos
 	for i, l := range g.legs {
 		feet[i] = a.stepFoot(l, t)
-		if p := a.toePitch(l, t); p != 0 {
-			down := feet[i].Down
-			feet[i].Ankle, feet[i].Contact, feet[i].Pivot = l.Rolled(p, feet[i].Ankle.Sub(l.Ankle))
-			feet[i].Down, feet[i].Pitch = down, p
-		}
 	}
 	b.HipsRot = animcore.RotY(k.hipsYaw).Mul(animcore.RotX(k.hipsPitch)).Mul(animcore.RotZ(k.roll))
 	if a.kind == GaitStagger {
@@ -345,7 +341,47 @@ func (a *action) poseHitReaction(g *gaitPose, t, drop float64) (animcore.BodyPos
 		travel = a.distance * animcore.Ease(min(1, max(0, (t-t0)/(t1-t0))))
 	}
 	b.HipsPos = math3d.Vec3{X: hips0.X + float32(k.sway+travel*a.ux), Y: float32(y), Z: hips0.Z + float32(k.shift+travel*a.uz)}
+	for i, l := range g.legs {
+		a.proneLeg(g, &b, l, &feet[i], floorY, share, t)
+	}
 	return b, feet
+}
+
+// Face down the knees rest on the ground kneeHeight leg lengths up, the joint inside the skin, with the shins rising shinRise radians toward the feet and the feet pointed back along them, faceToes radians from standing flat.
+const (
+	kneeHeight = 0.06
+	shinRise   = 20 * math.Pi / 180
+	faceToes   = -150 * math.Pi / 180
+)
+
+// proneLeg points leg l's knee up off the ground as the hips sink by share toward lying, rather than along the hips' forward as standing, which tips toward the ground as the pelvis does. Face down it then lays the knee on the ground behind the hips, or kneels on it on all fours, the shin rising behind it with the foot off the ground: it moves the ankle there and points the knee at the ground, by the share proneShare gives, from where the steps put the foot.
+func (a *action) proneLeg(g *gaitPose, b *animcore.BodyPose, l animcore.GaitLeg, f *animcore.FootPose, floorY, share, t float64) {
+	fwd := b.HipsRot.RotateVec3(math3d.Vec3{Z: 1})
+	if share > 0 {
+		fwd = fwd.Add(math3d.Vec3{Y: float32(share)}).Norm()
+		f.Knee = fwd
+	}
+	w := a.proneShare(l, t)
+	if w == 0 {
+		return
+	}
+	rg := g.rp.RestG
+	thigh := float64(rg[l.Lower].Pos.Sub(rg[l.Upper].Pos).Len())
+	shin := float64(rg[l.Foot].Pos.Sub(rg[l.Lower].Pos).Len())
+	hip := b.HipsPos.Add(b.HipsRot.RotateVec3(rg[l.Upper].Pos.Sub(rg[g.hips].Pos)))
+	ky := floorY + kneeHeight*g.S
+	kz := float64(hip.Z)
+	if dy := float64(hip.Y) - ky; dy < thigh {
+		kz -= math.Sqrt(thigh*thigh - dy*dy)
+	} else {
+		ky = float64(hip.Y) - thigh
+	}
+	prone := math3d.Vec3{X: f.Ankle.X, Y: float32(ky + shin*math.Sin(shinRise)), Z: float32(kz - shin*math.Cos(shinRise))}
+	f.Ankle = f.Ankle.Add(prone.Sub(f.Ankle).Scale(float32(w)))
+	// The knee turns down only as the leg settles, so a foot drawn in under the hips kneels forward rather than through the ground.
+	f.Knee = fwd.Scale(float32(1 - w*w)).Add(math3d.Vec3{Y: -float32(w * w)}).Norm()
+	f.Pitch = faceToes * w
+	f.Down = false
 }
 
 // tilt bends q over toward the rig's right by z radians, leaving it untouched when z is 0.
@@ -356,11 +392,8 @@ func tilt(q math3d.Quat, z float64) math3d.Quat {
 	return q.Mul(animcore.RotZ(z))
 }
 
-// faceToes is how far in radians a foot lying face down pitches onto its toes, its heel up, which lifts the ankle so the nearly straight leg's knee stays above the ground.
-const faceToes = -60 * math.Pi / 180
-
-// toePitch is the pitch of leg l's foot at t: onto its toes as a knockdown from behind slides it out to lie face down, and back to flat as the getup from the face draws it in, over that foot's slide.
-func (a *action) toePitch(l animcore.GaitLeg, t float64) float64 {
+// proneShare is how far leg l is laid face down at t, from 0 to 1: as a knockdown from behind slides the foot out to lie on its face, and back as the getup from the face draws it in, over that foot's slide.
+func (a *action) proneShare(l animcore.GaitLeg, t float64) float64 {
 	if a.dirName != "back" || (a.kind != GaitKnockdown && a.kind != GaitGetup) {
 		return 0
 	}
@@ -375,5 +408,5 @@ func (a *action) toePitch(l animcore.GaitLeg, t float64) float64 {
 	if a.kind == GaitGetup {
 		x = 1 - x
 	}
-	return faceToes * x
+	return x
 }

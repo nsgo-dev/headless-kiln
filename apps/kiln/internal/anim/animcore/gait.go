@@ -244,6 +244,9 @@ type FootPose struct {
 	Down    bool
 	Contact math3d.Vec3
 	Pivot   math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+
+	// Knee is the model-space direction the knee bends toward, the leg IK's pole; zero bends it toward the hips' forward, as standing.
+	Knee math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 }
 
 // bodyPose is the pose of everything above the legs: the hips' model-space position and turn, the absolute turns of the spine to the head, each arm's turn and elbow bend, and what sets the detail layer. upperChest turns the UpperChest of a rig that has one, which otherwise follows the chest; the zero quaternion leaves it following the chest.
