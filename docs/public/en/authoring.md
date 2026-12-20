@@ -35,7 +35,7 @@ Before a `.glb` or `.gltf` leaves for an engine or a store, `kiln gltfcheck mode
 
 ### CI reports
 
-`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck` and `pixellint` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
+`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck`, `pixellint` and `flashcheck` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
 
 - JUnit has one testcase per checked file and rule, named by the code: an error fails it with one `<failure>` listing every error, and warnings and infos go in its `<system-out>`. A file without findings is one passing testcase named after the command.
 - SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material, clip or sprite frame they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1. A `pixellint` finding's region is its first pixel: `startLine` is y + 1 and `startColumn` x + 1.
@@ -69,6 +69,25 @@ jobs:
           sarif_file: gltfcheck.sarif
           category: kiln-gltfcheck
 ```
+
+### Flash safety check
+
+`kiln flashcheck` checks animation for flashing that can trigger photosensitive seizures, as the Harding FPA and the Trace Center's PEAT do for broadcast and the Xbox Accessibility Guidelines (XAG 118). It runs the general flash and red flash tests of WCAG 2.2 [success criterion 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html), with the thresholds of its [glossary](https://www.w3.org/TR/WCAG22/#dfn-general-flash-and-red-flash-thresholds), and exits 1 when any second fails.
+
+```sh
+kiln flashcheck out/hero-cast/ -plot hero-cast-flash.png
+kiln flashcheck muzzle.png -grid 4x4 -fps 30 -loop -viewing desktop
+kiln flashcheck hud-alert.gif -json
+kiln flashcheck hero.scene.yaml -anim hero-cast.cutscene.yaml -report junit -report-out flash.xml
+```
+
+- Inputs are a directory of PNG frames, such as `kiln frames`' output (its `manifest.json` gives the frame rate and loop), PNG files or a quoted glob, a GIF with its own delays (under 2/100 s plays as 1/10 s, as browsers play it) and loop setting, a flipbook sheet read with `-grid CxR` (`-frames N` uses the first N cells), or a scene with `-anim`, rendered at `-size` (default 320x180) exactly as `kiln frames` renders it. PNG frames and sheets play at `-fps` (default 30). Transparent pixels show over `-bg` (default black).
+- Frames are box-averaged in linear light to at most 160 cells across; a cell's relative luminance follows WCAG's sRGB definition. Its luminance over time is split into transitions between adjacent peaks and valleys at least 0.1 apart, and a transition counts as half a general flash when its darker state is below 0.80. A cell's colour moving more than 0.2 in CIE 1976 u'v' to or from a saturated red (R/(R+G+B) of 0.8 or more, on linear values) counts as half a red flash; black takes the white point's chromaticity.
+- Every one-second window from each frame on fails when the cells with seven transitions or more (more than three flashes) cover more than `-area` (default 0.25): of the whole frame with `-viewing tv`, the default, as ITU-R BT.1702 measures a screen, or of any 10 degree field with `-viewing desktop`, a third of the frame across and down, WCAG's 341x256 pixels of 1024x768. Fine patterns that even out within a cell, such as a pixel checkerboard, do not flash.
+- `-loop` plays the frames again after the last, so flashes across the seam count; windows are then reported within one play.
+- `-json` lists each test's worst second and each run of failing windows with its kind (`general` or `red`), first and last frame (1-based), start and end time, most flashes a second and flashing area. `-report` writes one `general-flash` or `red-flash` finding per run.
+- `-plot` draws a strip with a column per frame: its mean colour, its mean relative luminance as a white line over the flashing area of the second starting there (general orange, red red), guides at 0.80 and the area limit, and a band green where the frame passes and orange, red or crimson where a failing window covers it.
+- Results are the same on every run; the analysis is sequential and the JSON is rounded to four decimals.
 
 ## Scene files
 
