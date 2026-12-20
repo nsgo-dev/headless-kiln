@@ -352,6 +352,20 @@ Kiln reads and writes the brush `.map` files of TrenchBroom, the Quake compilers
 
 A scene renders through its `current: true` camera, or the first camera in document order when none is current. `-camera <id>` on `render`, `frames`, `inspect` and `check`, and `camera` in a `kiln batch` job, pick another one by id. Besides the scene's camera objects, a model's glTF camera nodes are cameras too, named `<object>/<node name>`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/` or is shared by another camera node of the model. A model camera follows its node, so `frames -camera rig/shot -anim take.cutscene.yaml` with an animation track that plays a `gltfClip` on `rig` renders each frame from where that clip has moved the camera. `render -all-cameras` renders every camera, model cameras included, and an unknown id is a `camera-unknown` error that lists the ids there are.
 
+### Day-night cycles
+
+`kiln daylight` works out the sun's path for a latitude and day of the year and the sky, fog, ambient and exposure that go with it, as 24-hour keyframe curves (`out/daynight.json`) or as time-of-day scene snapshots (`-scene-in` with `-scene-out` or `-scenes-dir`). `-format nsgo` writes the curves as NSGo Game's day-night gradient instead, a `daynight.v1` file that `gametime.ParseDayNight` loads and `DayNight.SampleClock` plays:
+
+```sh
+kiln daylight -format nsgo -lat 35 -day-of-year 172 -biome temperate -o assets/daynight.yaml -json
+```
+
+- `sunDirection` is the way the sun's rays travel in NSGo Game's world axes, +X east, +Y up and -Z north, so it points up while the sun is below the horizon. `sunColor` and `intensity` are the sun's colour and strength, zero once it is 2 degrees below the horizon. The gradient holds one directional light, so the moon is left out.
+- `ambient` is the sky's ambient colour, the zenith blended toward the horizon as the snapshots' `ambientColor` is, with an alpha for the darkness overlay of `lights2d`' default `Overlay` mode: 0 once the ambient fill reaches the biome's daytime level, about 0.8 at night for `temperate`. `ambientIntensity` is the 3D ambient fill.
+- The gradient has no exposure, so `intensity` and `ambientIntensity` carry the exposure multiplier the snapshots set, for a scene rendered at exposure 1. Fog, stars and the sky's zenith, horizon and ground colours stay in the JSON curves and snapshots.
+- Stops are added where NSGo Game's own interpolation strays furthest from Kiln's curves until it stays within 1 degree of sun direction, 0.01 per sRGB channel of colour and alpha and 1% of the day's peak intensities. They gather around sunrise and sunset and thin out at noon and night, about 55 for the defaults. `-json` reports the stop count, the tolerances and the largest error, sampled every 3.6 seconds, under `gradient`.
+- `-steps` and `-hour` still pick the JSON keyframes and snapshots; the gradient always covers the whole day.
+
 ### Pivots, joints and scaled leaves
 
 Anything that turns is an **unscaled empty object** at the point it turns about: a pivot. Its geometry hangs below it on **leaf** children that carry the scale. In the scene above, `crank` is a pivot at the axle holding the scaled leaf `crank_arm` and the pivots `pedal_l` and `pedal_r`; `hip` and `knee` are joints, and `thigh` and `shin` are leaves placed halfway along each bone and turned along it.

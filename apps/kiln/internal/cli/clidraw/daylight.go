@@ -14,7 +14,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametime"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+)
+
+// Curve file formats written by kiln daylight.
+const (
+	daylightFormatKiln = "kiln"
+	daylightFormatNSGo = "nsgo"
 )
 
 // daylightCommand generates 24-hour solar ephemeris, lighting and sky keyframe curves and optional scene snapshots.
@@ -37,13 +44,15 @@ type daylightSnapshotEntry struct {
 
 type DaylightResult struct {
 	clicore.JSONResult
-	Output       string                             `json:"output,omitempty"`
-	SceneIn      string                             `json:"sceneIn,omitempty"`
-	SceneOut     string                             `json:"sceneOut,omitempty"`
-	ScenesDir    string                             `json:"scenesDir,omitempty"`
-	SceneReport  *scenelighting.DaylightSceneReport `json:"sceneReport,omitempty"`
-	Snapshots    []daylightSnapshotEntry            `json:"snapshots,omitempty"`
-	DaylightData scenelighting.DaylightCycle        `json:"daylight"`
+	Output       string                                `json:"output,omitempty"`
+	Format       string                                `json:"format"`
+	Gradient     *scenelighting.DaylightGradientReport `json:"gradient,omitempty"`
+	SceneIn      string                                `json:"sceneIn,omitempty"`
+	SceneOut     string                                `json:"sceneOut,omitempty"`
+	ScenesDir    string                                `json:"scenesDir,omitempty"`
+	SceneReport  *scenelighting.DaylightSceneReport    `json:"sceneReport,omitempty"`
+	Snapshots    []daylightSnapshotEntry               `json:"snapshots,omitempty"`
+	DaylightData scenelighting.DaylightCycle           `json:"daylight"`
 }
 
 func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -54,6 +63,7 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		steps     = scenelighting.DefaultDaylightSteps
 		hour      = 12.0
 		out       string
+		format    = daylightFormatKiln
 		sceneIn   string
 		sceneOut  string
 		scenesDir string
@@ -67,7 +77,8 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&biome, "biome", scenelighting.DaylightBiomeTemperate, "atmospheric `biome`: "+biomeNames)
 	fs.IntVar(&steps, "steps", scenelighting.DefaultDaylightSteps, fmt.Sprintf("number of evenly spaced keyframes `N` across 0-24h (1-%d)", scenelighting.MaxDaylightSteps))
 	fs.Float64Var(&hour, "hour", 12.0, "single local solar `hour` (0-24) to evaluate instead of a full cycle")
-	fs.StringVar(&out, "o", "", "output keyframe curve JSON `file` (default out/daynight.json when no scene output or -json is set; '-' writes curve JSON to stdout)")
+	fs.StringVar(&out, "o", "", "output curve `file` (default out/daynight.json, or out/daynight.yaml for -format nsgo, when no scene output or -json is set; '-' writes the curve to stdout)")
+	fs.StringVar(&format, "format", daylightFormatKiln, "curve file `format`: kiln (keyframe JSON) or nsgo (NSGo Game daynight.v1 YAML gradient)")
 	fs.StringVar(&sceneIn, "scene-in", "", "input scene YAML `file` to stamp with time-of-day sun, moon, sky, fog and exposure")
 	fs.StringVar(&sceneOut, "scene-out", "", "output scene YAML `file` for a single time-of-day snapshot (requires -scene-in)")
 	fs.StringVar(&scenesDir, "scenes-dir", "", "output `directory` for multi-hour tod_XXh.scene.yaml snapshots (requires -scene-in)")
@@ -122,6 +133,10 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-hour must be finite and between 0 and 24, got %v", hour)
 		}
 
+		format = strings.ToLower(strings.TrimSpace(format))
+		if format != daylightFormatKiln && format != daylightFormatNSGo {
+			return clicore.Usagef("-format must be kiln or nsgo, got %q", format)
+		}
 		out = strings.TrimSpace(out)
 		sceneIn = strings.TrimSpace(sceneIn)
 		sceneOut = strings.TrimSpace(sceneOut)
@@ -158,14 +173,30 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		curvePath := out
 		if writeCurve && curvePath == "" {
 			curvePath = filepath.Join("out", "daynight.json")
+			if format == daylightFormatNSGo {
+				curvePath = filepath.Join("out", "daynight.yaml")
+			}
 		}
 
+		var gradient *scenelighting.DaylightGradientReport
 		if writeCurve {
-			encodedCurve, err := json.MarshalIndent(cycle, "", "  ")
-			if err != nil {
-				return fmt.Errorf("encode daylight curve: %w", err)
+			var encodedCurve []byte
+			if format == daylightFormatNSGo {
+				dn, report, err := scenelighting.GenerateDaylightGradient(opts)
+				if err != nil {
+					return err
+				}
+				if encodedCurve, err = gametime.EncodeDayNight(dn); err != nil {
+					return fmt.Errorf("encode daylight gradient: %w", err)
+				}
+				gradient = &report
+			} else {
+				encodedCurve, err = json.MarshalIndent(cycle, "", "  ")
+				if err != nil {
+					return fmt.Errorf("encode daylight curve: %w", err)
+				}
+				encodedCurve = append(encodedCurve, '\n')
 			}
-			encodedCurve = append(encodedCurve, '\n')
 			if curvePath == "-" {
 				_, err := a.Stdout.Write(encodedCurve)
 				return err
@@ -183,6 +214,8 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			SceneIn:      sceneIn,
 			SceneOut:     sceneOut,
 			ScenesDir:    scenesDir,
+			Format:       format,
+			Gradient:     gradient,
 			DaylightData: cycle,
 		}
 		if writeCurve {
@@ -271,6 +304,9 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			var parts []string
 			if res.Output != "" {
 				parts = append(parts, res.Output)
+			}
+			if g := res.Gradient; g != nil {
+				parts = append(parts, fmt.Sprintf("stops=%d, max error: sun %.2f deg, sun colour %.4f, ambient %.4f, alpha %.4f, intensity %.4f, ambient intensity %.4f", g.Stops, g.MaxError.SunDirectionDeg, g.MaxError.SunColor, g.MaxError.Ambient, g.MaxError.AmbientAlpha, g.MaxError.Intensity, g.MaxError.AmbientIntensity))
 			}
 			if res.SceneOut != "" {
 				parts = append(parts, "scene="+res.SceneOut)

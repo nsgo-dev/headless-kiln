@@ -517,14 +517,7 @@ func evaluateDaylightKeyframe(hour, latDeg, declDeg float64, prof daylightBiomeP
 
 	phase := classifyDaylightPhase(hour, elevDeg)
 
-	// Sun correlated color temperature (Kelvin): warms near the horizon via Rayleigh air mass.
-	elevFactor := clampFloat64(elevDeg/60.0, 0.0, 1.0)
-	kelvinT := math.Pow(elevFactor, 0.55)
-	sunKelvin := prof.sunMinKelvin + (prof.sunMaxKelvin-prof.sunMinKelvin)*kelvinT
-	sunLin := KelvinToLinearRGB(sunKelvin)
-	if prof.sunTintWeight > 0 && prof.sunTintHex != "" {
-		sunLin = daylightLerpLinearRGB(sunLin, HexToLinearRGB(prof.sunTintHex), prof.sunTintWeight*elevFactor)
-	}
+	sunKelvin, sunLin := daylightSunColor(elevDeg, prof)
 	sunColorHex := LinearRGBToHex(sunLin)
 
 	// Sun intensity smoothly ramps above horizon (-2°..+4°) and scales with solar altitude.
@@ -615,28 +608,43 @@ func classifyDaylightPhase(hour, elevDeg float64) DaylightPhase {
 	return PhaseAfternoon
 }
 
+// daylightSunColor returns the sun's correlated color temperature (Kelvin), which warms near the horizon via Rayleigh air mass, and its linear RGB colour.
+func daylightSunColor(elevDeg float64, prof daylightBiomeProfile) (float64, [3]float64) {
+	elevFactor := clampFloat64(elevDeg/60.0, 0.0, 1.0)
+	kelvinT := math.Pow(elevFactor, 0.55)
+	sunKelvin := prof.sunMinKelvin + (prof.sunMaxKelvin-prof.sunMinKelvin)*kelvinT
+	sunLin := KelvinToLinearRGB(sunKelvin)
+	if prof.sunTintWeight > 0 && prof.sunTintHex != "" {
+		sunLin = daylightLerpLinearRGB(sunLin, HexToLinearRGB(prof.sunTintHex), prof.sunTintWeight*elevFactor)
+	}
+	return sunKelvin, sunLin
+}
+
 func evaluateAtmosphereColors(elevDeg float64, prof daylightBiomeProfile) (zenith, horizon, ground, fog string) {
-	var a, b skyStopColors
-	var t float64
-	switch {
-	case elevDeg <= -10.0:
-		return prof.night.zenith, prof.night.horizon, prof.night.ground, prof.night.fog
-	case elevDeg < -2.0:
-		a, b = prof.night, prof.twilight
-		t = daylightSmoothstep(-10.0, -2.0, elevDeg)
-	case elevDeg < 10.0:
-		a, b = prof.twilight, prof.golden
-		t = daylightSmoothstep(-2.0, 10.0, elevDeg)
-	case elevDeg < 45.0:
-		a, b = prof.golden, prof.day
-		t = daylightSmoothstep(10.0, 45.0, elevDeg)
-	default:
-		return prof.day.zenith, prof.day.horizon, prof.day.ground, prof.day.fog
+	a, b, t, blend := daylightAtmosphereStops(elevDeg, prof)
+	if !blend {
+		return a.zenith, a.horizon, a.ground, a.fog
 	}
 	return daylightBlendHexLinear(a.zenith, b.zenith, t),
 		daylightBlendHexLinear(a.horizon, b.horizon, t),
 		daylightBlendHexLinear(a.ground, b.ground, t),
 		daylightBlendHexLinear(a.fog, b.fog, t)
+}
+
+// daylightAtmosphereStops returns the two sky stops bracketing elevDeg and the blend between them; blend is false when elevDeg is past the first or last stop, which then applies alone.
+func daylightAtmosphereStops(elevDeg float64, prof daylightBiomeProfile) (a, b skyStopColors, t float64, blend bool) {
+	switch {
+	case elevDeg <= -10.0:
+		return prof.night, prof.night, 0, false
+	case elevDeg < -2.0:
+		return prof.night, prof.twilight, daylightSmoothstep(-10.0, -2.0, elevDeg), true
+	case elevDeg < 10.0:
+		return prof.twilight, prof.golden, daylightSmoothstep(-2.0, 10.0, elevDeg), true
+	case elevDeg < 45.0:
+		return prof.golden, prof.day, daylightSmoothstep(10.0, 45.0, elevDeg), true
+	default:
+		return prof.day, prof.day, 0, false
+	}
 }
 
 // StampDaylightScene stamps a DaylightKeyframe's sun, moon, sky, fog and exposure onto doc in place,
@@ -671,7 +679,7 @@ func StampDaylightScene(doc *sceneformat.SceneDoc, kf DaylightKeyframe) (Dayligh
 	}
 
 	// Blend zenith and horizon for hemisphere ambient tint.
-	env.AmbientColor = daylightBlendHexLinear(kf.SkyZenithHex, kf.SkyHorizonHex, 0.55)
+	env.AmbientColor = daylightBlendHexLinear(kf.SkyZenithHex, kf.SkyHorizonHex, daylightAmbientHorizonWeight)
 	ambInt := roundFloat32(kf.AmbientIntensity)
 	env.AmbientIntensity = &ambInt
 	iblInt := roundFloat32(clampFloat64(kf.AmbientIntensity*1.45, 0.10, 0.95))
@@ -689,9 +697,7 @@ func StampDaylightScene(doc *sceneformat.SceneDoc, kf DaylightKeyframe) (Dayligh
 		env.Fog = &sceneformat.FogDoc{Mode: sceneformat.FogOff}
 	}
 
-	// Map physical EV100 (~0.5..15.5) into a calibrated ACES linear exposure multiplier (~0.74..1.12).
-	evNorm := clampFloat64((kf.ExposureEV-0.5)/15.0, 0.0, 1.0)
-	expMult := roundFloat32(0.74 + 0.38*evNorm)
+	expMult := roundFloat32(daylightExposureMultiplier(kf.ExposureEV))
 	env.Tonemapping = sceneformat.TonemapACES
 	env.Exposure = &expMult
 	report.Exposure = expMult
@@ -802,6 +808,15 @@ func StampDaylightScene(doc *sceneformat.SceneDoc, kf DaylightKeyframe) (Dayligh
 		return DaylightSceneReport{}, fmt.Errorf("validate daylight scene: %w", err)
 	}
 	return report, nil
+}
+
+// daylightAmbientHorizonWeight is how far the hemisphere ambient tint sits from the sky's zenith colour toward its horizon colour.
+const daylightAmbientHorizonWeight = 0.55
+
+// daylightExposureMultiplier maps physical EV100 (~0.5..15.5) into a calibrated ACES linear exposure multiplier (~0.74..1.12).
+func daylightExposureMultiplier(ev float64) float64 {
+	evNorm := clampFloat64((ev-0.5)/15.0, 0.0, 1.0)
+	return 0.74 + 0.38*evNorm
 }
 
 // directionalTransformFromSourceDir returns an object position at dir*dist and Euler rotation
