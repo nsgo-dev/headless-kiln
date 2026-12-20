@@ -3,6 +3,7 @@ package cliassemble3
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 )
 
 var RetargetmapCommand = &cliassemble2.Command{
@@ -27,6 +29,7 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		out     string
 		target  string
 		mapFile string
+		boneMap string
 		ikBones bool
 		asJSON  bool
 	)
@@ -36,6 +39,7 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&target, "target", "", "target rigged model `file` (.glb, .gltf, .fbx, .usda, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios")
 	fs.BoolVar(&ikBones, "add-ik-bones", false, "with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik_foot_root > ik_foot_l, ik_foot_r; ik_hand_root > ik_hand_gun > ik_hand_l, ik_hand_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik_hand_gun the right hand, in every clip")
 	fs.StringVar(&mapFile, "map", "", "write the canonical bone map or source-to-target pair map JSON to `file`")
+	fs.StringVar(&boneMap, "bonemap", "", "write the model's humanoid roles as an NSGo Game bone map `file` (.bonemap.yaml), which a cutscene's sourceBoneMap and boneMap name to retarget a gltfClip between skeletons: the renamed model's with -to, else the input's")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -72,6 +76,11 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		if ikBones && normConv != animcore.RigConventionUnreal {
 			return clicore.Usagef("-add-ik-bones requires -to unreal")
 		}
+		if boneMap != "" {
+			if ext := strings.ToLower(filepath.Ext(boneMap)); ext != ".yaml" && ext != ".yml" {
+				return clicore.Usagef("-bonemap %q must end with .yaml, such as hero.bonemap.yaml", boneMap)
+			}
+		}
 		if target != "" {
 			if !clicore.IsMeshModel(target) {
 				return clicore.Usagef("-target %q must be a model file (%s)", target, clicore.ModelArgExts)
@@ -97,6 +106,20 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		fail := func(err error) error {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		writeBoneMap := func(slots map[string]string) error {
+			if boneMap == "" {
+				return nil
+			}
+			missing, err := climesh.WriteNSGoBoneMap(boneMap, slots)
+			if err != nil {
+				return err
+			}
+			doc.BoneMapFile, doc.BoneMapMissing = boneMap, missing
+			if !asJSON {
+				fmt.Fprintf(a.Stdout, "wrote %s (%d/%d NSGo Game humanoid roles)\n", boneMap, len(anim3d.HumanoidBones)-len(missing), len(anim3d.HumanoidBones))
+			}
+			return nil
 		}
 
 		switch mode {
@@ -135,6 +158,14 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 					fmt.Fprintf(a.Stdout, "added %d IK bones under %s, baked into %d clips\n", len(doc.IKBones.Bones), doc.IKBones.Root, doc.IKBones.Clips)
 				}
 			}
+			// The renamed model is the one a cutscene plays, so its map names the bones -to gave the mapped slots.
+			slots := maps.Clone(rep.BoneMap.Bones)
+			for _, r := range rep.Renames {
+				slots[r.Slot] = r.To
+			}
+			if err := writeBoneMap(slots); err != nil {
+				return fail(err)
+			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 
 		case "pair":
@@ -166,6 +197,13 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 					fmt.Fprintf(a.Stdout, "wrote %s\n", mapFile)
 				}
 			}
+			srcMap, err := animcore.DetectRigBoneMap(srcDoc)
+			if err == nil {
+				err = writeBoneMap(srcMap.Bones)
+			}
+			if err != nil {
+				return fail(err)
+			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 
 		default:
@@ -194,6 +232,9 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 				if mapFile != "" {
 					fmt.Fprintf(a.Stdout, "wrote %s\n", mapFile)
 				}
+			}
+			if err := writeBoneMap(bm.Bones); err != nil {
+				return fail(err)
 			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
