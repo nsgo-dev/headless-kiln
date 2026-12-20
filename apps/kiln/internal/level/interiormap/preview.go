@@ -45,20 +45,7 @@ func RenderPreview(b *scenemodel.Built, rep FacadeReport, atlas image.Image, ar 
 	if opts.W < 1 || opts.H < 1 {
 		return nil, fmt.Errorf("preview size must be positive, got %dx%d", opts.W, opts.H)
 	}
-	bounds := math3d.AABB{Min: math3d.Vec3{X: float32(math.Inf(1)), Y: float32(math.Inf(1)), Z: float32(math.Inf(1))}, Max: math3d.Vec3{X: float32(math.Inf(-1)), Y: float32(math.Inf(-1)), Z: float32(math.Inf(-1))}}
-	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !chainVisible(d) {
-			continue
-		}
-		m := d.Node.WorldMatrix()
-		for _, p := range d.Parts {
-			for _, pos := range p.Mesh.Positions {
-				w := m.TransformPoint(pos)
-				bounds.Min = math3d.Vec3{X: min(bounds.Min.X, w.X), Y: min(bounds.Min.Y, w.Y), Z: min(bounds.Min.Z, w.Z)}
-				bounds.Max = math3d.Vec3{X: max(bounds.Max.X, w.X), Y: max(bounds.Max.Y, w.Y), Z: max(bounds.Max.Z, w.Z)}
-			}
-		}
-	}
+	bounds := worldBounds(b)
 	aspect := float32(opts.W) / float32(opts.H)
 	cam := scenecore7.OrbitCamera(bounds, 32, 6, 0, 35, aspect)
 
