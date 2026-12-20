@@ -9981,6 +9981,7 @@ kiln audiopack [flags] <file.wav|dir>...
 | `-captions-table file` |  | caption text, kind, minInterval and key by clip name or glob, from this file (.csv, .yaml or .json; kiln spec captions); other clips get captions derived from their names |
 | `-captions-wpm words` | `160` | reading rate in words per minute for the caption-too-long check (BBC Subtitle Guidelines: 160 to 180) |
 | `-gap duration` | `250ms` | duration of silence between clips in -sprite |
+| `-import-sidecar engines` |  | comma-separated engines to write import settings for beside each WAV written: nsgo (\<file>.wav.import.yaml, NSGo Game's audio section with the file's rate, channels and smpl loop, wav as the format of a looping file so its target keeps the loop, and the measured sample peak as peakDB when the command set the level) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop spec` |  | make each clip loop by spec: crossfade:\<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope |
 | `-lufs loudness` |  | normalize to this integrated loudness in LUFS (ITU-R BS.1770-4, EBU R128), such as -16 for mobile or -23 for broadcast |
@@ -10005,6 +10006,7 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 | `-bits bits` | `16` | bits per sample, 8 or 16, both dithered with TPDF dither (default the params file's, else 16) |
 | `-cue` | `true` | with -variants above 1, also write \<name>.sound.yaml, an NSGo Game sound cue playing the variants at random without repeats, with the preset's pitch and volume jitter and voice limit, naming them from the project root, the nearest directory at or above -o holding game.yaml |
 | `-gap duration` | `250ms` | duration of silence between sounds in -sprite |
+| `-import-sidecar engines` |  | comma-separated engines to write import settings for beside each WAV written: nsgo (\<file>.wav.import.yaml, NSGo Game's audio section with the file's rate, channels and smpl loop, wav as the format of a looping file so its target keeps the loop, and the measured sample peak as peakDB when the command set the level); the level is set with -lufs or a params file's lufs |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lufs loudness` |  | normalize each sound to this integrated loudness in LUFS under a -1 dBTP true-peak ceiling, as kiln audiopack does (default the params file's, else none) |
 | `-mutate amount` | `0.05` | how far a mutation moves each parameter it changes, up to this amount either way (sfxr's 0.05), for mutate and -variants |
@@ -10083,6 +10085,7 @@ kiln music [flags]
 | `-asset-dir path` |  | -adaptive: the slash-separated path of -o under the game's project root, which the music resource's clip paths start with; empty when -o is the root |
 | `-bars bars` | `16` | bars of 4/4 in the loop, a multiple of 4 for its A A' B A sections |
 | `-bpm bpm` |  | tempo in bpm, 40..300; 0 uses the mood's |
+| `-import-sidecar engines` |  | comma-separated engines to write import settings for beside each WAV written: nsgo (\<file>.wav.import.yaml, NSGo Game's audio section with the file's rate, channels and smpl loop, wav as the format of a looping file so its target keeps the loop, and the measured sample peak as peakDB when the command set the level); the level is set unless -lufs is 0 |
 | `-intro-bars bars` |  | bars of intro played once before the loop; its last bar leads into the loop as the loop's last bar does |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key note` |  | tonic note, such as C, F# or Bb; empty uses the mood's |

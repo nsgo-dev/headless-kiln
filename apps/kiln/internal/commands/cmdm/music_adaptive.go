@@ -25,7 +25,7 @@ type musicAdaptiveArgs struct {
 	levels, sync, assetDir, outDir string
 	name                           string
 	lufs                           float64
-	midi, asJSON                   bool
+	midi, nsgo, asJSON             bool
 }
 
 // adaptiveLevel is a level as -json reports it: its stems as the music resource names them, and the channels they play.
@@ -125,7 +125,11 @@ func musicAdaptive(a *clikit.IO, p musicAdaptiveArgs) error {
 		if err := audioconv.EncodeWAV(&wav, buf); err != nil {
 			return err
 		}
-		return mediaexr.WriteFile(filepath.Join(p.outDir, file), wav.Bytes())
+		f := filepath.Join(p.outDir, file)
+		if err := mediaexr.WriteFile(f, wav.Bytes()); err != nil {
+			return err
+		}
+		return doc.writeImportSidecar(p.nsgo, f, p.lufs != 0)
 	}
 	asset := func(file string) string { return path.Join(p.assetDir, file) }
 	stemFile := func(owner, ch int) string {
@@ -201,6 +205,9 @@ func musicAdaptive(a *clikit.IO, p musicAdaptiveArgs) error {
 		fmt.Fprintln(w, "wrote", doc.Files.Music)
 		fmt.Fprintln(w, "wrote", doc.Files.BeatMap)
 		fmt.Fprintf(w, "wrote %d stems and %d stingers to %s\n", len(doc.Files.Stems), len(ar.Stingers), p.outDir)
+		if len(doc.ImportSidecars) > 0 {
+			fmt.Fprintf(w, "wrote %d import sidecars beside them\n", len(doc.ImportSidecars))
+		}
 		for _, n := range doc.Notes {
 			fmt.Fprintln(w, "note:", n)
 		}

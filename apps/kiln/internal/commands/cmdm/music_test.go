@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/rhythm"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
@@ -297,4 +298,61 @@ func TestMusicAdaptive(t *testing.T) {
 			t.Errorf("%s differs between runs", e.Name())
 		}
 	}
+}
+
+func TestMusicImportSidecar(t *testing.T) {
+	dir := t.TempDir()
+	wav := filepath.Join(dir, "crypt.wav")
+	// A sidecar already there keeps what Kiln does not write: the credit and the bitrate.
+	old, err := importsettings.Encode(&importsettings.File{Version: importsettings.MinVersion, Audio: &importsettings.Audio{Format: "mp3", Bitrate: 160}, Credit: &importsettings.Credit{Author: "Crypt Band", License: "CC-BY-4.0", Notice: "Music by Crypt Band"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wav+importsettings.Suffix, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc := runMusic(t, "-mood", "dungeon", "-bars", "4", "-intro-bars", "1", "-name", "crypt", "-o", dir, "-import-sidecar", "nsgo")
+	if len(doc.ImportSidecars) != 1 || doc.ImportSidecars[0] != wav+importsettings.Suffix {
+		t.Fatalf("sidecars %v", doc.ImportSidecars)
+	}
+	f, err := importsettings.Parse(readFile(t, doc.ImportSidecars[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := readWAV(t, wav)
+	au := f.Audio
+	if au == nil || au.Loop == nil || buf.Loop == nil || *au.Loop != (importsettings.Loop{Start: buf.Loop.Start, End: buf.Loop.End}) || au.Loop.Start != doc.Loop.StartFrame || au.Loop.End != doc.Loop.EndFrame {
+		t.Fatalf("sidecar loop %+v, smpl %+v, report %+v", au, buf.Loop, doc.Loop)
+	}
+	if au.Format != "wav" || au.Rate != 44100 || au.Channels != 1 || au.Bitrate != 160 || au.RMSDB != nil || au.PeakDB == nil || math.Abs(*au.PeakDB-buf.PeakDBFS()) > 0.001 {
+		t.Fatalf("audio %+v, peak %g", au, buf.PeakDBFS())
+	}
+	if f.Credit == nil || f.Credit.Author != "Crypt Band" || f.Credit.Notice != "Music by Crypt Band" {
+		t.Fatalf("credit %+v", f.Credit)
+	}
+
+	// -adaptive gives every level stem a whole-file loop and the stingers none.
+	ad := runMusic(t, "-adaptive", "-mood", "calm", "-bars", "4", "-levels", "low,high", "-name", "town", "-o", dir, "-import-sidecar", "nsgo")
+	if len(ad.ImportSidecars) != len(ad.Files.Stems)+len(ad.Adaptive.Stingers) {
+		t.Fatalf("%d sidecars for %d stems and %d stingers", len(ad.ImportSidecars), len(ad.Files.Stems), len(ad.Adaptive.Stingers))
+	}
+	for _, p := range ad.ImportSidecars {
+		f, err := importsettings.Parse(readFile(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		buf := readWAV(t, strings.TrimSuffix(p, importsettings.Suffix))
+		if (buf.Loop == nil) != (f.Audio.Loop == nil) || (buf.Loop != nil && (f.Audio.Loop.Start != 0 || f.Audio.Loop.End != buf.Frames() || f.Audio.Format != "wav")) {
+			t.Fatalf("%s: audio %+v, smpl %+v of %d frames", p, f.Audio, buf.Loop, buf.Frames())
+		}
+	}
+}
+
+func readFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }

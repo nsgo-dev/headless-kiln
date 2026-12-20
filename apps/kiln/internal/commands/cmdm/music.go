@@ -41,18 +41,20 @@ type musicFiles struct {
 type musicResult struct {
 	clikit.Result
 	mediamusic.Summary
-	Seed     uint64       `json:"seed"`
-	Files    musicFiles   `json:"files"`
-	LUFS     *float64     `json:"lufs,omitempty"`
-	TruePeak *float64     `json:"truePeak,omitempty"`
-	Notes    []string     `json:"notes,omitempty"`
-	Adaptive *adaptiveDoc `json:"adaptive,omitempty"`
+	Seed           uint64       `json:"seed"`
+	Files          musicFiles   `json:"files"`
+	LUFS           *float64     `json:"lufs,omitempty"`
+	TruePeak       *float64     `json:"truePeak,omitempty"`
+	Notes          []string     `json:"notes,omitempty"`
+	Adaptive       *adaptiveDoc `json:"adaptive,omitempty"`
+	ImportSidecars []string     `json:"importSidecars,omitempty"`
 }
 
 func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		outDir, name, stems       string
 		levels, sync, assetDir    string
+		imports                   string
 		lufs                      float64
 		split, midi, asJSON, adpt bool
 		o                         = mediamusic.DefaultOptions()
@@ -76,6 +78,7 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&assetDir, "asset-dir", "", "-adaptive: the slash-separated `path` of -o under the game's project root, which the music resource's clip paths start with; empty when -o is the root")
 	fs.StringVar(&outDir, "o", ".", "output `dir`")
 	fs.StringVar(&name, "name", "", "file name `prefix`; empty uses the mood's name")
+	fs.StringVar(&imports, "import-sidecar", "", mediaaudioprep.ImportSidecarUsage+"; the level is set unless -lufs is 0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -107,6 +110,10 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if split && o.IntroBars == 0 {
 			return clikit.Usagef("-split needs an intro to split from the loop; set -intro-bars")
 		}
+		nsgo, err := mediaaudioprep.ParseImportSidecar("import-sidecar", imports)
+		if err != nil {
+			return clikit.Usagef("%v", err)
+		}
 		if name == "" {
 			name = o.Mood
 		}
@@ -114,7 +121,7 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-name must be a plain file name, got %q", name)
 		}
 		if adpt {
-			return musicAdaptive(a, musicAdaptiveArgs{o: o, levels: levels, sync: sync, assetDir: assetDir, outDir: outDir, name: name, lufs: lufs, midi: midi, asJSON: asJSON})
+			return musicAdaptive(a, musicAdaptiveArgs{o: o, levels: levels, sync: sync, assetDir: assetDir, outDir: outDir, name: name, lufs: lufs, midi: midi, nsgo: nsgo, asJSON: asJSON})
 		}
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
@@ -151,7 +158,10 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err := audioconv.EncodeWAV(&wav, buf); err != nil {
 				return err
 			}
-			return mediaexr.WriteFile(path, wav.Bytes())
+			if err := mediaexr.WriteFile(path, wav.Bytes()); err != nil {
+				return err
+			}
+			return doc.writeImportSidecar(nsgo, path, lufs != 0)
 		}
 		if split {
 			ls := song.LoopStart
@@ -224,9 +234,25 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 					fmt.Fprintln(w, "wrote", p)
 				}
 			}
+			for _, p := range doc.ImportSidecars {
+				fmt.Fprintln(w, "wrote", p)
+			}
 			for _, n := range doc.Notes {
 				fmt.Fprintln(w, "note:", n)
 			}
 		})
 	}
+}
+
+// writeImportSidecar writes the NSGo Game import sidecar of the WAV at path when nsgo is set, with the level when leveled is, and lists it in doc.
+func (doc *musicResult) writeImportSidecar(nsgo bool, path string, leveled bool) error {
+	if !nsgo {
+		return nil
+	}
+	p, err := mediaaudioprep.WriteImportSidecar(path, leveled)
+	if err != nil {
+		return err
+	}
+	doc.ImportSidecars = append(doc.ImportSidecars, p)
+	return nil
 }

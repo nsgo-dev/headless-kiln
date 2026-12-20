@@ -64,10 +64,11 @@ type sfxSprite struct {
 
 type sfxResult struct {
 	clikit.Result
-	Files  []sfxFile  `json:"files"`
-	Sprite *sfxSprite `json:"sprite,omitempty"`
-	Cue    *sfxCue    `json:"cue,omitempty"`
-	Notes  []string   `json:"notes,omitempty"`
+	Files          []sfxFile  `json:"files"`
+	Sprite         *sfxSprite `json:"sprite,omitempty"`
+	Cue            *sfxCue    `json:"cue,omitempty"`
+	Notes          []string   `json:"notes,omitempty"`
+	ImportSidecars []string   `json:"importSidecars,omitempty"`
 }
 
 // optFloat is a float flag that records whether it was given.
@@ -139,6 +140,7 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		gap      time.Duration
 		cue      bool
 		spatial  cueSpatial
+		imports  string
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "o", ".", "output `dir` for <name>.wav and its <name>.json params file")
@@ -153,6 +155,7 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.DurationVar(&gap, "gap", 250*time.Millisecond, "`duration` of silence between sounds in -sprite")
 	fs.BoolVar(&cue, "cue", true, "with -variants above 1, also write <name>.sound.yaml, an NSGo Game sound cue playing the variants at random without repeats, with the preset's pitch and volume jitter and voice limit, naming them from the project root, the nearest directory at or above -o holding game.yaml")
 	fs.Var(&spatial, "spatial", "give the -cue a 3D falloff: full volume within the first of these `near,far` distances, falling inversely to silence at the second")
+	fs.StringVar(&imports, "import-sidecar", "", mediaaudioprep.ImportSidecarUsage+"; the level is set with -lufs or a params file's lufs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -226,11 +229,32 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := base.Validate(); err != nil {
 			return clikit.Usagef("%v", err)
 		}
+		nsgo, err := mediaaudioprep.ParseImportSidecar("import-sidecar", imports)
+		if err != nil {
+			return clikit.Usagef("%v", err)
+		}
 
 		doc := sfxResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "sfx", Diagnostics: []diag.Diagnostic{}}, Files: []sfxFile{}}
 		width := len(strconv.Itoa(variants))
 		var clips []mediaaudioprep.SpriteClip
 		var wavs []string
+		write := func(bits int) func(string, *audioconv.Buffer) error {
+			w := writeWAV(bits)
+			if !nsgo {
+				return w
+			}
+			return func(path string, buf *audioconv.Buffer) error {
+				if err := w(path, buf); err != nil {
+					return err
+				}
+				p, err := mediaaudioprep.WriteImportSidecar(path, base.LUFS != nil)
+				if err != nil {
+					return err
+				}
+				doc.ImportSidecars = append(doc.ImportSidecars, p)
+				return nil
+			}
+		}
 		for i := 1; i <= variants; i++ {
 			s := base
 			s.Params = mediasfx.Variant(base.Params, seed, i, amount)
@@ -247,7 +271,7 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			wav, js := filepath.Join(outDir, n+".wav"), filepath.Join(outDir, n+".json")
-			if err := writeWAV(s.Bits)(wav, r.Buf); err != nil {
+			if err := write(s.Bits)(wav, r.Buf); err != nil {
 				return err
 			}
 			if err := mediaexr.WriteFile(js, params); err != nil {
@@ -282,7 +306,7 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			files, err := mediaaudioprep.WriteSprite(sprite, buf, gapFrames, entries, writeWAV(base.Bits))
+			files, err := mediaaudioprep.WriteSprite(sprite, buf, gapFrames, entries, write(base.Bits))
 			if err != nil {
 				return err
 			}
@@ -308,6 +332,9 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			for _, n := range doc.Notes {
 				fmt.Fprintln(w, n)
+			}
+			for _, p := range doc.ImportSidecars {
+				fmt.Fprintln(w, "wrote", p)
 			}
 		})
 	}
