@@ -270,3 +270,20 @@ root:
 		}
 	}
 }
+
+// TestDeclareStateParameters declares climbing and interact when a transition reads them, and only then, so the Kiln JSON graph names every parameter its conditions use.
+func TestDeclareStateParameters(t *testing.T) {
+	base := []AnimGraphParameter{{Name: "speed", Type: "float"}}
+	tr := []AnimGraphTransition{{From: "locomotion", To: "climb", Condition: "climbing"}, {From: "climb", To: "locomotion", Condition: "!climbing"}, {From: "locomotion", To: "interact", Condition: "interact"}}
+	got := declareStateParameters(slices.Clone(base), tr)
+	var names []string
+	for _, p := range got {
+		names = append(names, p.Name+":"+p.Type)
+	}
+	if want := []string{"speed:float", "climbing:bool", "interact:trigger"}; !slices.Equal(names, want) {
+		t.Fatalf("parameters %v, want %v", names, want)
+	}
+	if got := declareStateParameters(slices.Clone(base), tr[:0]); len(got) != 1 {
+		t.Fatalf("declared %v with no transition reading them", got)
+	}
+}

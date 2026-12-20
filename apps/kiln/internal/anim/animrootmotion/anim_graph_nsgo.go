@@ -15,7 +15,7 @@ import (
 
 // NSGo Game's animgraph transitions have no exit time: a machine leaves a state only when a transition's when condition holds, and transitions without one are skipped by Update (nsgo-game v0.7.0 pkg/resource/animgraph.go AnimGraphTransition, pkg/anim3d/statemachine.go StateMachine.Update). So the template's states that return by exit time, the actions fired by a trigger, are written as one-shot layers, which play their clip once and return by themselves, and the ones that only make sense with an exit time (idle_alt after an idle cycle, the attack1 to attack2 combo window) are left out with a warning.
 
-// Parameters of the NSGo Game graph that the Kiln JSON template does not declare or declares differently. NSGo Game has no parameter defaults (bools start false), so the template's grounded, which defaults to true, is airborne here; blocking is the float weight of the upper-body block layer, which the game eases between 0 and 1.
+// Parameters of the NSGo Game graph that the Kiln JSON template declares only when their states exist, or declares differently. NSGo Game has no parameter defaults (bools start false), so the template's grounded, which defaults to true, is airborne here; blocking is the float weight of the upper-body block layer, which the game eases between 0 and 1.
 const (
 	NSGoParamAirborne = "airborne"
 	NSGoParamBlocking = "blocking"
