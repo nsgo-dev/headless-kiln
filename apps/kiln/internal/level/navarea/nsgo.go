@@ -206,7 +206,7 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 	files := []File{{Name: stem + ".navmesh.yaml", Data: data}}
 
 	if len(areas) > 0 {
-		// navbake3d's Polygon has no area or flags (navbake3d/format.go:72 in NSGo Game v0.7.0) and Mesh.NavMesh builds every polygon with the default area (format.go:318), and no scene field holds a NavFilter, so the areas and their costs go beside the mesh.
+		// navbake3d's Polygon has no area or flags (navbake3d/format.go:72 in NSGo Game v0.7.0) and Mesh.NavMesh builds every polygon with the default area (format.go:318), and no scene field holds a NavFilter, so the areas and their costs go beside the mesh (https://github.com/nsgo-dev/nsgo-game/issues/4227).
 		data, err := encodeJSON(NSGoAreas{NavMesh: stem + ".navmesh.yaml", Agent: NSGoAgent, Areas: areas, PolygonAreas: polyAreas})
 		if err != nil {
 			return nil, nil, err
@@ -227,7 +227,7 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 	return files, ds, nil
 }
 
-// nsgoAgentType is agent as the navbake3d agent type NSGoAgent, with the field path and message of each value it records in place of one navbake3d refuses: navbake3d requires every agent value to be positive (navbake3d/config.go:177 in NSGo Game v0.7.0), where kiln reads 0 as no erosion, no headroom check, no steps or flat ground only. Height and MaxClimb set the runtime mesh's VerticalTolerance, so a missing height takes navbake3d's default rather than a sliver.
+// nsgoAgentType is agent as the navbake3d agent type NSGoAgent, with the field path and message of each value it records in place of one navbake3d refuses: navbake3d requires every agent value to be positive (navbake3d/config.go:177 in NSGo Game v0.7.0), where kiln reads 0 as no erosion, no headroom check, no steps or flat ground only. Height and MaxClimb set the runtime mesh's VerticalTolerance, so a missing height takes navbake3d's default rather than a sliver (https://github.com/nsgo-dev/nsgo-game/issues/4227).
 func nsgoAgentType(agent Agent) (navbake3d.AgentType, [][2]string) {
 	var notes [][2]string
 	val := func(field string, v float64, placeholder float32) float32 {
