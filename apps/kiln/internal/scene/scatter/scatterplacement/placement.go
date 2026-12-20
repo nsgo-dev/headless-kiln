@@ -251,6 +251,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 		layerNear := 0
 		for j, z := range l.Near {
 			if z.Layer == "" {
+				// NSGo Game v0.7.0 has no filter that keeps points inside shapes, only subtract (pkg/procgen/placement.go:44).
 				note(l.Name, fmt.Sprintf("near[%d]", j), Dropped, "NSGo Game's placement filters keep points only outside shapes (subtract) or near other steps' points (distanceTo), so a near zone that is not a layer is not written")
 				continue
 			}
@@ -272,6 +273,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 
 		switch {
 		case l.DensityAttr != "":
+			// Workaround: NSGo Game v0.7.0 resolves densityMap only from PlacementInput.DensityMaps or terrain foliage layers (pkg/procgen/placement_surface.go:248), and sceneformat.ExtractPlacementInput loads no density map files (pkg/sceneformat/placement.go:125), so the map is written beside the placement for the game to pass in.
 			so, err := l.ScatterOptions(load)
 			if err != nil {
 				return nil, fmt.Errorf("placement: layer %q: %w", l.Name, err)
@@ -326,7 +328,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 		}
 	}
 
-	// Size each layer in order, since later layers' distanceTo filters read the earlier ones.
+	// Size each layer in order, since later layers' distanceTo filters read the earlier ones. Workaround: a surface step's count applies before the filters after it (pkg/procgen/placement_surface.go:177) and per streamed cell, so a layer is sized by density instead.
 	var steps []procgen.PlacementStep
 	for li, p := range plans {
 		P := kiln[li].Stats.PlacedCount
