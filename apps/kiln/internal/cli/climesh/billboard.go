@@ -38,6 +38,10 @@ type BillboardResult struct {
 	Depth       string                          `json:"depth,omitempty"`
 	Manifest    string                          `json:"manifest,omitempty"`
 	Shaders     []string                        `json:"shaders,omitempty"`
+	Material    string                          `json:"material,omitempty"`
+	Scene       string                          `json:"scene,omitempty"`
+	Model       string                          `json:"model,omitempty"`
+	LODDistance float64                         `json:"lodDistance,omitempty"`
 	Mesh        string                          `json:"mesh,omitempty"`
 	Grid        int                             `json:"grid,omitempty"`
 	Hemisphere  bool                            `json:"hemisphere,omitempty"`

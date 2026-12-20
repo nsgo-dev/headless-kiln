@@ -1,6 +1,7 @@
 package cliassemble2
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -74,13 +75,13 @@ func defineBillboard(a *App, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&mode, "mode", climesh.BillboardModeOctahedral, "far-LOD bake `mode`: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris), quad (1 card = 2 tris) or cloud (a billboard cloud: cards fitted to the model's surfaces, one quad each)")
 	fs.StringVar(&out, "o", "", "output `directory` for -mode octahedral (default out/<name>-impostor) or output `.glb` file for -mode cross|tri|quad|cloud (default out/<name>-billboard.glb)")
-	fs.StringVar(&meshOut, "mesh", "", "optional single-quad impostor card `.glb` file to write in -mode octahedral, sized to the bounding sphere")
+	fs.StringVar(&meshOut, "mesh", "", "optional single-quad impostor card `.glb` file to write in -mode octahedral, sized to the bounding sphere; -shader wgsl writes <-o>/card.glb when this is unset or outside the NSGo Game project")
 	fs.IntVar(&grid, "grid", mediatexdelight.ImpostorDefaultGrid, fmt.Sprintf("octahedral grid resolution `N` (%d-%d, produces NxN views) for -mode octahedral", mediatexdelight.ImpostorMinGrid, mediatexdelight.ImpostorMaxGrid))
 	fs.BoolVar(&hemi, "hemi", true, "bake upper-hemisphere octahedral directions (ground-based props/trees); set -hemi=false for full-sphere assets")
 	fs.IntVar(&atlasSize, "atlas-size", mediatexdelight.ImpostorDefaultAtlasSize, fmt.Sprintf("target atlas width in `pixels` (%d-%d); for -mode cloud the largest atlas edge", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
 	fs.BoolVar(&normals, "normals", true, "bake a pixel-aligned normal atlas (normal.png in octahedral mode, or <stem>_normal.png + embedded NormalTexture in the card modes)")
 	fs.StringVar(&normalSpace, "normal-space", mediatexdelight.ImpostorNormalSpaceTangent, "normal atlas coordinate `space` for -mode octahedral: tangent (camera/tangent space) or world (world space)")
-	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime impostor shader `targets` to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader)")
+	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime impostor shader `targets` to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader, with the impostor.material.yaml drawing the card through it and an impostor.scene.yaml switching from the model to the card with distance)")
 	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
 	fs.BoolVar(&depth, "depth", true, "bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral")
 	fs.IntVar(&cloudPlanes, "cloud-planes", scenebillboardcloud.DefaultMaxPlanes, fmt.Sprintf("most cards `N` of -mode cloud (1-%d); triangles no card takes within the budget are left out and counted in the JSON", scenebillboardcloud.MaxPlanesLimit))
@@ -245,7 +246,13 @@ func defineBillboard(a *App, fs *flag.FlagSet) func(args []string) error {
 			if len(shaderTargets) > 0 && shaderOut == "" {
 				shaderOut = filepath.Join(out, "shaders")
 			}
-			err = a.runOctahedralImpostor(in.Sc.Built, target, bounds, stem, out, meshOut, grid, hemi, atlasSize, normals, normalSpace, depth, alphaCutoff, unlit, shaderTargets, shaderOut, c, &doc)
+			var model []byte
+			if slices.Contains(shaderTargets, impostorshader.TargetWGSL) {
+				if model, err = climesh.ImpostorModelGLB(inputPath, in.Sc.Built, len(isoIDs) > 0 || len(hideIDs) > 0); err != nil {
+					return err
+				}
+			}
+			err = a.runOctahedralImpostor(in.Sc.Built, target, bounds, stem, out, meshOut, grid, hemi, atlasSize, normals, normalSpace, depth, alphaCutoff, unlit, shaderTargets, shaderOut, model, c, &doc)
 		} else if mode == climesh.BillboardModeCloud {
 			if out == "" {
 				out = filepath.Join("out", stem+"-billboard.glb")
@@ -285,6 +292,7 @@ func (a *App) runOctahedralImpostor(
 	unlit bool,
 	shaderTargets []string,
 	shaderOut string,
+	model []byte,
 	c *clicore.Common,
 	doc *climesh.BillboardResult,
 ) error {
@@ -396,7 +404,12 @@ func (a *App) runOctahedralImpostor(
 		}
 	}
 
-	if meshOut != "" {
+	// The NSGo Game far-LOD scene draws the card from inside its project, so -shader wgsl writes one into outDir unless -mesh writes it there.
+	cardOut := meshOut
+	if model != nil && (meshOut == "" || !climesh.InNSGoProject(outDir, meshOut)) {
+		cardOut = filepath.Join(outDir, climesh.ImpostorCardFile)
+	}
+	if cardOut != "" {
 		meshSpec := scenevfx.BillboardSpec{
 			Mode:        scenevfx.BillboardModeImpostor,
 			Name:        stem + "_impostor",
@@ -420,13 +433,18 @@ func (a *App) runOctahedralImpostor(
 		if err != nil {
 			return err
 		}
-		if err := os.MkdirAll(filepath.Dir(meshOut), 0o755); err != nil {
-			return err
+		for _, p := range []string{meshOut, cardOut} {
+			if p == "" {
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(p, glbBytes); err != nil {
+				return err
+			}
 		}
-		if err := mediaexr.WriteFile(meshOut, glbBytes); err != nil {
-			return err
-		}
-		doc.Mesh = meshOut
+		doc.Mesh = cmp.Or(meshOut, cardOut)
 		doc.MeshStats = &stats
 		doc.Bytes = len(glbBytes)
 	}
@@ -480,8 +498,15 @@ func (a *App) runOctahedralImpostor(
 		return err
 	}
 	if len(shaderTargets) > 0 {
-		if doc.Shaders, err = climesh.WriteImpostorShaders(shaderOut, shaderTargets, impostorshader.ParamsFromManifest(manifest, alphaCutoff)); err != nil {
+		params := impostorshader.ParamsFromManifest(manifest, alphaCutoff)
+		if doc.Shaders, err = climesh.WriteImpostorShaders(shaderOut, shaderTargets, params); err != nil {
 			return err
+		}
+		if model != nil {
+			n := climesh.ImpostorNSGo{Dir: outDir, Shader: filepath.Join(shaderOut, impostorshader.WGSLFile), Card: cardOut, Model: model, Name: stem + " far LOD", P: params, Cell: cellSize}
+			if err := climesh.WriteImpostorNSGo(n, doc); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -511,11 +536,14 @@ func (a *App) runOctahedralImpostor(
 		if depthPath != "" {
 			fmt.Fprintln(a.Stdout, depthPath)
 		}
-		if meshOut != "" {
-			fmt.Fprintln(a.Stdout, meshOut)
+		if doc.Mesh != "" {
+			fmt.Fprintln(a.Stdout, doc.Mesh)
 		}
 		for _, p := range doc.Shaders {
 			fmt.Fprintln(a.Stdout, p)
+		}
+		if doc.Scene != "" {
+			fmt.Fprintf(a.Stdout, "%s\n%s\n%s (impostor beyond %g m)\n", doc.Material, doc.Model, doc.Scene, doc.LODDistance)
 		}
 	}
 	return nil

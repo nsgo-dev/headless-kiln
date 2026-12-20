@@ -194,11 +194,12 @@ type treeImpostor struct {
 	impostor, direct *sceneclothedit1.Scene
 	center           math3d.Vec3
 	radius           float32
+	out              string
 	// views are four baked views low enough that a raised camera looks across the canopy, and next each one's neighbour in the grid.
 	views, next []math3d.Vec3
 }
 
-// bakeTreeImpostor bakes kiln tree's default tree into an 8x8 hemisphere impostor on the CPU and loads it and the tree as NSGo Game scenes.
+// bakeTreeImpostor bakes kiln tree's default tree into an 8x8 hemisphere impostor on the CPU and loads it, drawn through the material kiln billboard writes, and the tree as NSGo Game scenes.
 func bakeTreeImpostor(t *testing.T) treeImpostor {
 	t.Helper()
 	dir := t.TempDir()
@@ -218,16 +219,13 @@ func bakeTreeImpostor(t *testing.T) treeImpostor {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		t.Fatal(err)
 	}
-	material := "type: material\nversion: 1\nname: Billboard impostor\nshader: shaders/kiln_impostor.wgsl\ndoubleSided: true\nfilter: linear\nrepeat: false\nparams:\n  texture:\n    impostor_albedo: albedo.png\n    impostor_depth: depth.png\n    impostor_normal: normal.png\n"
-	if err := os.WriteFile(filepath.Join(out, "impostor.material.yaml"), []byte(material), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	c := m.BoundingSphere.Center
 	tr := treeImpostor{
-		impostor: loadBillboardScene(t, filepath.Join(out, "impostor.scene.yaml"), billboardSceneYAML("card.glb", "impostor.material.yaml", 2*m.BoundingSphere.Radius)),
+		impostor: loadBillboardScene(t, filepath.Join(out, "card-only.scene.yaml"), billboardSceneYAML("card.glb", climesh.ImpostorMaterialFile, 2*m.BoundingSphere.Radius)),
 		direct:   loadBillboardScene(t, filepath.Join(dir, "tree.scene.yaml"), billboardSceneYAML("tree.glb", "", 0)),
 		center:   math3d.Vec3{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2])},
 		radius:   float32(m.BoundingSphere.Radius),
+		out:      out,
 	}
 	vec := func(d [3]float64) math3d.Vec3 {
 		return math3d.Vec3{X: float32(d[0]), Y: float32(d[1]), Z: float32(d[2])}
@@ -256,7 +254,7 @@ func bakeTreeImpostor(t *testing.T) treeImpostor {
 	return tr
 }
 
-// TestBillboardShaderSceneRaised draws a tree's octahedral impostor in NSGo Game through the -shader wgsl material on the CPU and holds its silhouette to a direct render of the tree: from four baked views, and from cameras raised 15 and 30 degrees off them and off the directions halfway to their neighbours, where the shader's ray-march through each blended frame's depth must keep the trunk and branches without drawing where the tree is not.
+// TestBillboardShaderSceneRaised draws a tree's octahedral impostor in NSGo Game through the material -shader wgsl writes, on the CPU, and holds its silhouette to a direct render of the tree: from four baked views, and from cameras raised 15 and 30 degrees off them and off the directions halfway to their neighbours, where the shader's ray-march through each blended frame's depth must keep the trunk and branches without drawing where the tree is not.
 func TestBillboardShaderSceneRaised(t *testing.T) {
 	tr := bakeTreeImpostor(t)
 	const size = 128
