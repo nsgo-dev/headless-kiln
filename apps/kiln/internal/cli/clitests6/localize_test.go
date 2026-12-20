@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/l10n"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
@@ -347,6 +349,141 @@ func TestCLILocalizePseudo(t *testing.T) {
 	} {
 		if code, _, _ := runLocalize(t, append([]string{recipe, "-o", filepath.Join(dir, "bad")}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}
+
+func TestCLILocalizeAssetManifest(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"shop.csv": localizeStrings,
+		"shop.localize.yaml": `version: 1
+strings: [shop.csv]
+locales: [en, ru]
+texture:
+  width: 96
+  height: 32
+  background: '#203040'
+  boxes:
+    - {name: title, key: shop.name, rect: [2, 2, 92, 28], size: [6, 20], align: center}
+`,
+		"vo/en/intro.wav": "en", "vo/ru/intro.wav": "ru", "vo/en/menu.wav": "en", "vo/ru/bonus.wav": "ru",
+		// A hand-written manifest: Kiln keeps its click sound and group.
+		"assets.yaml": "version: 1\nbase_locale: en\nassets:\n  sfx/click.wav:\n    en: sfx/click.wav\ngroups:\n  shared:\n    - sfx/click.wav\n",
+	}
+	for name, data := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recipe, out, manifest := filepath.Join(dir, "shop.localize.yaml"), filepath.Join(dir, "loc"), filepath.Join(dir, "assets.yaml")
+	code, doc, stderr := runLocalize(t, recipe, "-o", out, "-manifest="+manifest, "-manifest-dir", filepath.Join(dir, "vo"))
+	if code != clicore.ExitOK || !doc.OK {
+		t.Fatalf("exit %d: %s %+v", code, stderr, doc.Diagnostics)
+	}
+	data, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `version: 1
+base_locale: en
+assets:
+  loc/shop.png:
+    en: loc/en/shop.png
+    ru: loc/ru/shop.png
+  sfx/click.wav:
+    en: sfx/click.wav
+  vo/bonus.wav:
+    ru: vo/ru/bonus.wav
+  vo/intro.wav:
+    en: vo/en/intro.wav
+    ru: vo/ru/intro.wav
+  vo/menu.wav:
+    en: vo/en/menu.wav
+groups:
+  shared:
+    - sfx/click.wav
+  shop:
+    - loc/shop.png
+  vo:
+    - vo/bonus.wav
+    - vo/intro.wav
+    - vo/menu.wav
+`
+	if string(data) != want {
+		t.Errorf("asset manifest =\n%s\nwant\n%s", data, want)
+	}
+	r := doc.AssetManifest
+	if r == nil || r.Path != manifest || r.BaseLocale != "en" || !reflect.DeepEqual(r.Locales, []string{"en", "ru"}) || r.Assets != 5 || r.Kept != 1 || len(r.Updated) != 4 {
+		t.Fatalf("assetManifest = %+v", r)
+	}
+	var got []string
+	for _, d := range doc.Diagnostics {
+		got = append(got, d.Severity+" "+d.Code+" "+d.Field)
+		if d.File != manifest {
+			t.Errorf("diagnostic file %q", d.File)
+		}
+	}
+	if wantDiags := []string{diag.Warning + " " + diag.CodeLocalizeAssetMissing + " assets.vo/menu.wav", diag.Info + " " + diag.CodeLocalizeAssetOrphan + " assets.vo/bonus.wav"}; !reflect.DeepEqual(got, wantDiags) {
+		t.Errorf("diagnostics %q, want %q", got, wantDiags)
+	}
+
+	// NSGo Game loads the manifest and reads each locale's file from the root, falling back to the base locale.
+	cat := l10n.NewAssetCatalog("")
+	if err := cat.LoadAssetManifestYAML(data); err != nil {
+		t.Fatal(err)
+	}
+	fsys := os.DirFS(dir)
+	png, res, err := cat.Read(fsys, "loc/shop.png", "ru-RU")
+	if err != nil || res.ResolvedLocale != "ru" || !res.IsFallback || !bytes.HasPrefix(png, []byte("\x89PNG")) {
+		t.Errorf("Read(loc/shop.png, ru-RU) = %+v, %v", res, err)
+	}
+	if wav, res, err := cat.Read(fsys, "vo/menu.wav", "ru"); err != nil || res.ResolvedLocale != "en" || string(wav) != "en" {
+		t.Errorf("Read(vo/menu.wav, ru) = %+v, %v", res, err)
+	}
+
+	// A rerun writes the same bytes, and a deleted voice line leaves the manifest.
+	if err := os.Remove(filepath.Join(dir, "vo", "ru", "bonus.wav")); err != nil {
+		t.Fatal(err)
+	}
+	_, doc, _ = runLocalize(t, recipe, "-o", out, "-manifest="+manifest, "-manifest-dir", filepath.Join(dir, "vo"))
+	again, _ := os.ReadFile(manifest)
+	if wantAgain := strings.Replace(strings.Replace(want, "  vo/bonus.wav:\n    ru: vo/ru/bonus.wav\n", "", 1), "    - vo/bonus.wav\n", "", 1); string(again) != wantAgain {
+		t.Errorf("rerun manifest =\n%s", again)
+	}
+	if r := doc.AssetManifest; r == nil || !reflect.DeepEqual(r.Dropped, []string{"vo/bonus.wav"}) || len(r.Orphans) != 0 {
+		t.Errorf("rerun assetManifest = %+v", r)
+	}
+	_, _, _ = runLocalize(t, recipe, "-o", out, "-manifest="+manifest, "-manifest-dir", filepath.Join(dir, "vo"))
+	if third, _ := os.ReadFile(manifest); !bytes.Equal(third, again) {
+		t.Error("an unchanged rerun rewrote the manifest differently")
+	}
+
+	// -manifest alone writes assets.yaml in -o, relative to it; the pseudo locale stays out of it.
+	code, doc, stderr = runLocalize(t, recipe, "-o", out, "-manifest", "-manifest-base", "ru", "-pseudo", "accented", "-locales", "en,ru")
+	if code != clicore.ExitOK {
+		t.Fatalf("-manifest alone: exit %d %s %+v", code, stderr, doc.Diagnostics)
+	}
+	local, err := os.ReadFile(filepath.Join(out, "assets.yaml"))
+	if err != nil || string(local) != "version: 1\nbase_locale: ru\nassets:\n  shop.png:\n    en: en/shop.png\n    ru: ru/shop.png\ngroups:\n  shop:\n    - shop.png\n" {
+		t.Errorf("default manifest = %q, %v", local, err)
+	}
+
+	for _, args := range [][]string{
+		{"-manifest-dir", filepath.Join(dir, "vo")},
+		{"-manifest-root", dir},
+		{"-manifest", "-manifest-dir", filepath.Join(dir, "vo")}, // vo is outside the default root, -o
+		{"-manifest", "-manifest-dir", filepath.Join(dir, "missing")},
+		{"-manifest", "-manifest-base", "sr@latin"},
+		{"-manifest=" + recipe}, // not an asset manifest
+	} {
+		var o, e bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"localize", recipe, "-o", out}, args...), nil, &o, &e); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage: %s", args, code, e.String())
 		}
 	}
 }

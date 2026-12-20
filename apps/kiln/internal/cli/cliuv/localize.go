@@ -41,6 +41,8 @@ type LocalizeResult struct {
 	GOARCH   string                  `json:"goarch"`
 	Fonts    []string                `json:"fonts"`
 	Locales  []localize.LocaleReport `json:"locales"`
+	// AssetManifest is how -manifest left NSGo Game's localized asset manifest.
+	AssetManifest *localize.AssetManifestReport `json:"assetManifest,omitempty"`
 }
 
 // Limits of -a11y-scale and -a11y-min-px.
@@ -61,6 +63,9 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		spec, asJSON                     bool
 		a11yOn, a11yHeatmap              bool
 		a11yScale, a11yMinPx             float64
+		manifest                         manifestFlag
+		manifestDirs                     clicore.MultiFlag
+		manifestRoot, manifestBase       string
 	)
 	fs.StringVar(&out, "o", "", "output `directory`: <locale>/<name>.png (and .glb for a sign) and localize.json (required)")
 	fs.Var(&tables, "strings", "string table `file` (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable")
@@ -76,6 +81,10 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&a11yScale, "a11y-scale", 1, "with -a11y, display `pixels` one texture pixel covers where the text is seen, for the size and large-text measures")
 	fs.Float64Var(&a11yMinPx, "a11y-min-px", localize.DefaultMinTextPx, "with -a11y, smallest x-height or cap height in display `pixels`; the default is half of Xbox Accessibility Guideline 101's 18 px text body height at 1080p on PC")
 	fs.BoolVar(&a11yHeatmap, "a11y-heatmap", false, "with -a11y, also write <locale>/<name>.a11y.png: the texture in grey with each run red for low contrast, orange for low contrast under a colour vision deficiency, purple when too small and green when readable")
+	fs.Var(&manifest, "manifest", "also write NSGo Game's localized asset manifest, <dir>/"+localize.DefaultAssetManifest+" or the file -manifest=<file> names: each baked texture and model under its logical name, its path without the locale folder, mapped to its file per locale, plus a reload group named after the recipe; an existing file is merged, keeping what Kiln did not write")
+	fs.Var(&manifestDirs, "manifest-dir", "with -manifest, also list the files under `directory` that sit in a folder named after a locale, such as vo/<locale>/intro.wav as vo/intro.wav, in a reload group named after the directory; repeatable")
+	fs.StringVar(&manifestRoot, "manifest-root", "", "with -manifest, `directory` the manifest's names and paths are relative to, the root of the files the game reads (default the manifest's directory)")
+	fs.StringVar(&manifestBase, "manifest-base", "", "with -manifest, base `locale` the others fall back to (default the manifest's base_locale, else the first locale baked)")
 	report := clireport.Define(fs)
 	fs.BoolVar(&spec, "spec", false, "print the *.localize.yaml language reference and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -117,6 +126,17 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			})
 			if len(stray) > 0 {
 				return clicore.Usagef("%s need -a11y", strings.Join(stray, ", "))
+			}
+		}
+		if !manifest.on {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, "manifest-") {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return clicore.Usagef("%s need -manifest", strings.Join(stray, ", "))
 			}
 		}
 		if pseudo == "" {
@@ -269,6 +289,27 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 		}
 
+		var assets *assetManifestPlan
+		if manifest.on {
+			// The pseudo locale checks layout and glyphs; it is not a locale the game ships.
+			var expect []string
+			for _, l := range want {
+				if pseudo == "" || l != pseudoLocale {
+					expect = append(expect, l)
+				}
+			}
+			if len(expect) == 0 {
+				for _, l := range table.Locales {
+					if pseudo == "" || l != pseudoLocale {
+						expect = append(expect, l)
+					}
+				}
+			}
+			if assets, err = planAssetManifest(manifest, out, manifestRoot, manifestBase, manifestDirs, expect); err != nil {
+				return err
+			}
+		}
+
 		var baseImg image.Image
 		if rec.Texture != nil && rec.Texture.Image != "" {
 			f, err := os.Open(rel(rec.Texture.Image))
@@ -352,6 +393,9 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				if err := mediaexr.WriteFile(filepath.Join(out, lr.Model), glb); err != nil {
 					return err
 				}
+				if assets != nil {
+					assets.bake(loc, lr.Model)
+				}
 				tex, lr.Boxes = base, []localize.BoxReport{rep}
 				if run != nil {
 					runs = []localize.Run{*run}
@@ -359,6 +403,9 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 			if err := mediaexr.WritePNG(filepath.Join(out, lr.Texture), tex); err != nil {
 				return err
+			}
+			if assets != nil {
+				assets.bake(loc, lr.Texture)
 			}
 			lr.OK = true
 			for _, r := range lr.Boxes {
@@ -388,6 +435,14 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 			}
 			doc.Locales = append(doc.Locales, lr)
+		}
+		if assets != nil {
+			rep, err := assets.write(name)
+			if err != nil {
+				return err
+			}
+			doc.AssetManifest = &rep
+			doc.Diagnostics = append(doc.Diagnostics, rep.Diagnostics()...)
 		}
 		m := localize.Manifest{Version: 1, Recipe: filepath.Base(recipePath), GOARCH: doc.GOARCH, Fonts: doc.Fonts, Locales: doc.Locales}
 		data, err := json.MarshalIndent(m, "", "  ")
@@ -428,6 +483,13 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 			}
 			fmt.Fprintf(w, "manifest -> %s\n", manifestPath)
+			if r := doc.AssetManifest; r != nil {
+				fmt.Fprintf(w, "asset manifest -> %s: %d assets, %d written, %d kept", r.Path, r.Assets, len(r.Updated), r.Kept)
+				if len(r.Dropped) > 0 {
+					fmt.Fprintf(w, ", %d dropped", len(r.Dropped))
+				}
+				fmt.Fprintln(w)
+			}
 		})
 	}
 }

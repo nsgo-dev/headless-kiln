@@ -268,6 +268,9 @@ const (
 	CodeLocalizeLowContrast    = "localize-low-contrast"
 	CodeLocalizeLowContrastCVD = "localize-low-contrast-cvd"
 	CodeLocalizeTextTooSmall   = "localize-text-too-small"
+	// kiln localize -manifest
+	CodeLocalizeAssetMissing = "localize-asset-missing"
+	CodeLocalizeAssetOrphan  = "localize-asset-orphan"
 
 	// store art
 	CodeStoreArtRule     = "store-art-rule"
