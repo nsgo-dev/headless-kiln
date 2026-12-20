@@ -34,6 +34,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cardface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape/shapespec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritestates"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/soundscape/soundscaperules"
@@ -214,6 +215,10 @@ var kilnFormats = []struct {
 	}},
 	{"captions", ".captions.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := mediaaudioprep.ParseCaptionTable(f, d)
+		return errDiag(f, err)
+	}},
+	{"statesmap", ".statesmap.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := spritestates.ParseMap(f, d)
 		return errDiag(f, err)
 	}},
 	{"portrait", ".portrait.yaml", func(f string, d []byte) []diag.Diagnostic {
@@ -464,7 +469,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "pattern", "landmarks":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "pattern", "landmarks":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {

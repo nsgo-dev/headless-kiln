@@ -3655,7 +3655,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3665,7 +3665,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -11023,6 +11023,9 @@ kiln aseprite [flags] import <file.aseprite> | export <atlas.json>
 | `-pot` |  | import: round the sheet's sides up to powers of two |
 | `-sheet file` |  | import: sheet PNG file to write (default \<atlas>.png); export: sheet to read (default the image the atlas names) |
 | `-split-layers` |  | import: pack each drawn layer's frames on their own, named \<file>\_\<layer>\_\<NNNN>, instead of one composite per frame |
+| `-states file` |  | import: also write an NSGo Game 2D animation state machine file (\<name>.states.yaml) with one state per tag, mapped by its name to a role such as idle, walk, run, jump, fall, land, attack, hurt, die, crouch, dash or climb, and gameplay transitions between them, and each tag's clip as \<name>\_\<tag>.animation.yaml beside it |
+| `-states-map file` |  | import: a \*.statesmap.yaml file overriding -states' tag roles, entry, loops and speed thresholds (kiln spec statesmap) |
+| `-states-sim` |  | import: play a scripted run of walking, running, jumping, attacking, damage, crouching, dashing, climbing and death through the -states machine headless, and report the states it visits and any it cannot leave |
 | `-trim` | `true` | import: crop each frame to its opaque pixels and pack the frames, keeping their place in the canvas |
 
 ## kiln psd

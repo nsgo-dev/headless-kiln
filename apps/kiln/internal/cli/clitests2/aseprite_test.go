@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,6 +16,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/aseprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/nsgo-game/pkg/animclip"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/tooling/assetcheck"
 )
 
 const asepriteFixture = "../formats/aseprite/testdata/rgba.aseprite"
@@ -169,4 +173,144 @@ func TestAsepriteErrors(t *testing.T) {
 			t.Errorf("%v: exit %d, want %d: %s", args, code, clicore.ExitFailed, stderr)
 		}
 	}
+}
+
+// statesAseprite writes an Aseprite file of 4x4 frames 100 ms long, a frame per tag unless the tag gives its length, with the tags of a platformer hero and one tag no role matches.
+func statesAseprite(t *testing.T, path string) {
+	t.Helper()
+	type tag struct {
+		name   string
+		frames int
+		repeat int
+		dir    aseprite.Direction
+	}
+	tags := []tag{{"Idle", 2, 0, aseprite.PingPong}, {"walk", 2, 0, 0}, {"run", 2, 0, 0}, {"Jump Start", 1, 0, 0}, {"fall", 1, 0, 0}, {"land", 1, 0, 0}, {"attack1", 2, 1, 0}, {"attack2", 2, 1, aseprite.Reverse}, {"hit", 1, 1, 0}, {"death", 2, 1, 0}, {"crouch", 1, 0, 0}, {"dash", 1, 1, 0}, {"climb", 2, 0, 0}, {"Taunt", 1, 0, 0}}
+	f := &aseprite.File{Width: 4, Height: 4, Mode: aseprite.ModeRGBA, Flags: aseprite.FlagLayerOpacity, Layers: []aseprite.Layer{{Name: "body", Flags: aseprite.LayerEditable | aseprite.LayerVisible, Opacity: 255}}}
+	for _, tg := range tags {
+		at := len(f.Frames)
+		for range tg.frames {
+			n := len(f.Frames)
+			pix := make([]byte, 4*4*4)
+			for i := 0; i < len(pix); i += 4 {
+				pix[i], pix[i+1], pix[i+2], pix[i+3] = byte(10*n), byte(255-10*n), byte(i), 255
+			}
+			f.Frames = append(f.Frames, aseprite.Frame{Duration: 100, Cels: []aseprite.Cel{{Layer: 0, Opacity: 255, Link: -1, W: 4, H: 4, Pix: pix}}})
+		}
+		f.Tags = append(f.Tags, aseprite.Tag{Name: tg.name, From: at, To: len(f.Frames) - 1, Dir: tg.dir, Repeat: tg.repeat})
+	}
+	data, err := aseprite.Encode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAsepriteStates writes a state machine and a clip per tag from an Aseprite file's tags, which NSGo Game's parser and game check accept, plays the scripted run through every mapped state, and writes the same bytes again.
+func TestAsepriteStates(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "hero.aseprite")
+	statesAseprite(t, in)
+	game := filepath.Join(dir, "game")
+	states := filepath.Join(game, "hero.states.yaml")
+	base := []string{"aseprite", "import", in, "-o", filepath.Join(dir, "sprites", "hero.json"), "-states", states}
+	code, stdout, stderr := clitest1.RunCapture(t, append(slices.Clone(base), "-states-sim", "-json")...)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc clidraw.AsepriteImportResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	st := doc.States
+	if st == nil || st.Entry != "Idle" || len(st.States) != 14 || len(st.Clips) != 14 || !reflect.DeepEqual(st.Unmapped, []string{"Taunt"}) {
+		t.Fatalf("states %+v", st)
+	}
+	if st.States[3].Role != "jump" || st.States[3].Clip != "hero_jump_start.animation.yaml" || st.States[8].Role != "hurt" || st.States[9].Role != "die" {
+		t.Errorf("states %+v", st.States)
+	}
+	// The one-shot attack keeps Aseprite's repeat count, land loops in Aseprite but must end, Idle loops.
+	if st.States[6].Loop || st.States[5].Loop || !st.States[0].Loop {
+		t.Errorf("loops attack1 %v land %v idle %v", st.States[6].Loop, st.States[5].Loop, st.States[0].Loop)
+	}
+	var got []string
+	for _, d := range doc.Diagnostics {
+		got = append(got, d.Code+" "+d.Field)
+	}
+	if want := []string{"aseprite-states-one-shot tags.land", "aseprite-states-unmapped-tag tags.Taunt"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("diagnostics %v, want %v", got, want)
+	}
+	wantTrace := []string{"Idle", "walk", "run", "Jump Start", "fall", "land", "run", "Idle", "attack1", "attack2", "Idle", "hit", "Idle", "crouch", "Idle", "dash", "Idle", "climb", "Idle", "death"}
+	if st.Sim == nil || !reflect.DeepEqual(st.Sim.Trace, wantTrace) {
+		t.Errorf("trace %v", st.Sim)
+	}
+
+	data, err := os.ReadFile(states)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sm, err := animclip.ParseStateMachine(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sm.Entry != "Idle" || len(sm.States) != 14 || sm.State("Idle").Clip != "hero_idle.animation.yaml" {
+		t.Errorf("parsed %+v", sm)
+	}
+	clip, err := resource.ParseAs[*resource.Animation](mustRead(t, filepath.Join(game, "hero_attack2.animation.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// attack2 plays its two frames in reverse, once.
+	if clip.Loop || len(clip.Tracks) != 1 || len(clip.Tracks[0].Frames) != 2 || clip.Tracks[0].Frames[0].Frame != "hero_0013" || clip.Length != 0.2 {
+		t.Errorf("attack2 clip %+v", clip)
+	}
+	rep, err := assetcheck.Check(os.DirFS(game))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.OK() || rep.States != 1 {
+		t.Errorf("game check: %d states, problems %+v", rep.States, rep.Problems)
+	}
+
+	// The map renames roles and thresholds; a second run writes the same bytes.
+	smap := filepath.Join(dir, "hero.statesmap.yaml")
+	if err := os.WriteFile(smap, []byte("roles: {Taunt: idle, Idle: none}\nrun: 0.8\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, append(slices.Clone(base), "-states-map", smap, "-json")...); code != clicore.ExitOK {
+		t.Fatalf("-states-map: exit %d: %s %s", code, stdout, stderr)
+	} else {
+		var mapped clidraw.AsepriteImportResult
+		if err := json.Unmarshal([]byte(stdout), &mapped); err != nil || mapped.States.Entry != "Taunt" || mapped.States.Run != 0.8 || !reflect.DeepEqual(mapped.States.Unmapped, []string{"Idle"}) {
+			t.Errorf("-states-map: %+v (%v)", mapped.States, err)
+		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, base...); code != clicore.ExitOK {
+		t.Fatalf("second run: exit %d: %s", code, stderr)
+	}
+	if again := mustRead(t, states); !bytes.Equal(again, data) {
+		t.Error("a second run wrote different bytes")
+	}
+
+	for _, bad := range [][]string{
+		{"aseprite", "import", in, "-states", filepath.Join(dir, "hero.yaml")},
+		{"aseprite", "import", in, "-states", states, "-split-layers"},
+		{"aseprite", "import", in, "-states-sim"},
+		{"aseprite", "import", in, "-states-map", smap},
+		{"aseprite", "export", "a.json", "-states", states},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, bad...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s", bad, code, clicore.ExitUsage, stderr)
+		}
+	}
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
