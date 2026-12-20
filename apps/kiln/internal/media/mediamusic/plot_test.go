@@ -7,8 +7,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -146,5 +148,198 @@ func TestPlotPianoRoll(t *testing.T) {
 		if err := mediaexr.WritePNG(filepath.Join(dir, "music-"+c.mood+".png"), img); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestPlotAdaptiveTimeline plays an adaptive piece through NSGo Game's InteractiveMusic as a game would, calm, tense when a threat appears, combat through the danger stinger, victory and back to calm, each switch asked for mid-bar, and draws each clip's waveform where the runtime scheduled it, faded by the resource's rules, on the shared bar grid, with their sum and the request and landing of each switch. Set KILN_MUSIC_PLOTS to a directory to write it.
+func TestPlotAdaptiveTimeline(t *testing.T) {
+	dir := os.Getenv("KILN_MUSIC_PLOTS")
+	if dir == "" {
+		t.Skip("set KILN_MUSIC_PLOTS to a directory to render the plots")
+	}
+	a := composeAdaptive(t, SyncBar, nil)
+	h := startAdaptive(t, a)
+	b := a.Base
+	spb := 60 / float64(h.piece.BPM)
+	sample := time.Duration(math.Ceil(1e9 / float64(b.Rate)))
+	beatAt := func(from time.Time, n float64) time.Time { return from.Add(time.Duration(math.Round(n * spb * 1e9))) }
+	t0 := h.app.Clock.Now()
+	if err := h.im.Play("calm"); err != nil {
+		t.Fatal(err)
+	}
+	h.app.Settle()
+	type event struct {
+		at, land time.Time
+		to       string
+	}
+	var events []event
+	type segment struct {
+		clip       string
+		start, end time.Time
+	}
+	segs := []segment{{clip: "calm", start: t0}}
+	// switch asks for to at beat req of the clip playing since from, and returns when the runtime started each clip it scheduled: to, or a stinger and then to.
+	switchTo := func(from time.Time, req float64, to string, expect ...string) []time.Time {
+		at := beatAt(from, req)
+		h.app.Advance(at.Sub(h.app.Clock.Now()))
+		if err := h.im.SwitchTo(to); err != nil {
+			t.Fatal(err)
+		}
+		h.app.Settle()
+		var out []time.Time
+		guess := at
+		for _, clip := range expect {
+			var found time.Time
+			for n := 0.0; n <= 3*BeatsPerBar && found.IsZero(); n++ {
+				if got, ok := h.landed(clip, beatAt(from, math.Ceil(req)+n), sample); ok && got.After(guess.Add(-sample)) {
+					found = got
+				}
+			}
+			if found.IsZero() {
+				t.Fatalf("%s does not start after %v", clip, guess)
+			}
+			out = append(out, found)
+			// A stinger arms the clip after it once it starts playing.
+			h.app.Advance(found.Sub(h.app.Clock.Now()) + time.Millisecond)
+			guess = found
+			from = found
+			req = 0
+		}
+		events = append(events, event{at: at, land: out[0], to: to})
+		return out
+	}
+	tense := switchTo(t0, 2*BeatsPerBar+2.5, "tense", "tense")
+	segs[0].end = tense[0]
+	segs = append(segs, segment{clip: "tense", start: tense[0]})
+	combat := switchTo(tense[0], 5.25, "combat", Danger, "combat")
+	segs[1].end = combat[0]
+	segs = append(segs, segment{Danger, combat[0], combat[1]}, segment{clip: "combat", start: combat[1]})
+	victory := switchTo(combat[1], 9.6, Victory, Victory, "calm")
+	segs[3].end = victory[0]
+	segs = append(segs, segment{Victory, victory[0], victory[1]}, segment{"calm", victory[1], beatAt(victory[1], 2*BeatsPerBar)})
+	end := segs[len(segs)-1].end
+	h.im.Close()
+
+	// rule finds the transition the runtime takes from one clip to another: exact first, then from *.
+	rule := func(from, to string) (fadeOut, fadeIn float64) {
+		for _, any := range []bool{false, true} {
+			for _, tr := range h.piece.Transitions {
+				if tr.To == to && (tr.From == from || any && tr.From == "*") {
+					return float64(tr.FadeOut), float64(tr.FadeIn)
+				}
+			}
+		}
+		return 0, 0
+	}
+	frameOf := func(at time.Time) int { return int(math.Round(at.Sub(t0).Seconds() * float64(b.Rate))) }
+	total := frameOf(end)
+	mixes := map[string][]float64{}
+	lanes := []string{}
+	for _, lv := range a.Levels {
+		mixes[lv.Name] = render(t, lv.Song).Mix
+		lanes = append(lanes, lv.Name)
+	}
+	for _, st := range a.Stingers {
+		mixes[st.Name] = render(t, st.Song).Mix
+	}
+	lanes = append(lanes, Danger, Victory)
+	laneAudio := map[string][]float64{}
+	played := make([]float64, total)
+	for i, sg := range segs {
+		x := mixes[sg.clip]
+		loop := !slices.Contains(StingerNames, sg.clip)
+		var fadeOut, fadeIn float64
+		if i+1 < len(segs) && sg.clip != Danger && sg.clip != Victory {
+			fadeOut, _ = rule(sg.clip, segs[i+1].clip)
+			if segs[i+1].clip == Danger {
+				fadeOut, _ = rule(sg.clip, "combat")
+			}
+		}
+		if i > 0 && segs[i-1].clip != Danger && segs[i-1].clip != Victory {
+			_, fadeIn = rule(segs[i-1].clip, sg.clip)
+		}
+		f0, f1 := frameOf(sg.start), frameOf(sg.end)
+		out, in := int(fadeOut*float64(b.Rate)), int(fadeIn*float64(b.Rate))
+		if laneAudio[sg.clip] == nil {
+			laneAudio[sg.clip] = make([]float64, total)
+		}
+		for f := f0; f < min(total, f1+out); f++ {
+			k := f - f0
+			if !loop && k >= len(x) {
+				break
+			}
+			g := 1.0
+			if in > 0 && k < in {
+				g = float64(k) / float64(in)
+			}
+			if f >= f1 {
+				g *= 1 - float64(f-f1)/float64(out)
+			}
+			v := x[k%len(x)] * g
+			laneAudio[sg.clip][f] += v
+			played[f] += v
+		}
+	}
+	var peak float64
+	for _, v := range played {
+		peak = max(peak, math.Abs(v))
+	}
+
+	const (
+		w, left, right = 1800, 130, 20
+		top            = 70
+		laneH, gap     = 84, 8
+	)
+	rows := append(slices.Clone(lanes), "played")
+	h0 := top + len(rows)*(laneH+gap) + 40
+	img := image.NewRGBA(image.Rect(0, 0, w, h0))
+	fillRect(img, img.Bounds(), plotBG)
+	xAt := func(f int) int { return left + int(math.Round(float64(f)/float64(total)*float64(w-left-right))) }
+	bottom := top + len(rows)*(laneH+gap)
+	laneColor := map[string]color.RGBA{"calm": plotColors[Bass], "tense": plotColors[Arp], "combat": plotColors[Lead], Danger: plotLoop, Victory: plotColors[Harmony], "played": plotWave}
+	for r, name := range rows {
+		y0 := top + r*(laneH+gap)
+		fillRect(img, image.Rect(left, y0, w-right, y0+laneH), plotLane)
+		mediacore.DrawLabel(img, image.Pt(8, y0+laneH/2-6), strings.ToUpper(name), 2, laneColor[name], plotPill)
+	}
+	barFrames := b.FrameAt(StepsPerBar)
+	for bar, f := 0, 0; f <= total; bar, f = bar+1, b.FrameAt((bar+1)*StepsPerBar) {
+		fillRect(img, image.Rect(xAt(f), top-8, xAt(f)+1, bottom), plotBar)
+		if bar%2 == 0 {
+			mediacore.DrawLabel(img, image.Pt(xAt(f)+3, top-24), fmt.Sprint(bar+1), 1, plotLabel, plotPill)
+		}
+	}
+	for r, name := range rows {
+		y0 := top + r*(laneH+gap)
+		mid := y0 + laneH/2
+		x := played
+		if name != "played" {
+			x = laneAudio[name]
+		}
+		for px := left; px < w-right; px++ {
+			f0 := int(float64(px-left) / float64(w-left-right) * float64(total))
+			f1 := min(total, int(float64(px-left+1)/float64(w-left-right)*float64(total)))
+			lo, hi := 0.0, 0.0
+			for _, v := range x[f0:f1] {
+				lo, hi = min(lo, v), max(hi, v)
+			}
+			if hi-lo > 0 {
+				fillRect(img, image.Rect(px, mid-int(hi/peak*laneH/2), px+1, mid-int(lo/peak*laneH/2)+1), laneColor[name])
+			}
+		}
+	}
+	for _, e := range events {
+		xr, xl := xAt(frameOf(e.at)), xAt(frameOf(e.land))
+		for y := top - 8; y < bottom; y += 6 {
+			fillRect(img, image.Rect(xr, y, xr+1, y+3), plotLabel)
+		}
+		fillRect(img, image.Rect(xl-1, top-8, xl+2, bottom), plotLoop)
+		mediacore.DrawLabel(img, image.Pt(xr+4, bottom+6), "ASK "+strings.ToUpper(e.to), 1, plotLabel, plotPill)
+		mediacore.DrawLabel(img, image.Pt(xl+4, bottom+20), "LANDS", 1, plotLoop, plotPill)
+	}
+	title := fmt.Sprintf("%s  %s %s  %g BPM  %d BARS A LEVEL  BAR %d FRAMES  SWITCHES ON THE BAR", b.Mood.Name, b.Key, b.Scale.Name, b.BPM, b.Bars, barFrames)
+	mediacore.DrawLabel(img, image.Pt(8, 6), strings.ToUpper(title), 2, plotLabel, plotPill)
+	if err := mediaexr.WritePNG(filepath.Join(dir, "music-adaptive.png"), img); err != nil {
+		t.Fatal(err)
 	}
 }

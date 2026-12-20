@@ -121,7 +121,7 @@ type Section struct {
 	Loop       bool `json:"loop"`
 }
 
-// Song is a composed song.
+// Song is a composed song. oneShot marks an adaptive piece's stinger, which does not loop: tails past Frames are dropped, not wrapped to the loop's start.
 type Song struct {
 	Mood     Mood
 	Key      string
@@ -137,6 +137,7 @@ type Song struct {
 	Channels [NumChannels][]Note
 	// Frames is the length in sample frames; the loop runs from LoopStart to Frames.
 	Frames, LoopStart int
+	oneShot           bool
 }
 
 // rngStream is the PCG stream of the composer.

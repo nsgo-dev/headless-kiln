@@ -9946,7 +9946,7 @@ kiln babble [flags] [lines.txt | subtitles.srt | subtitles.vtt]
 
 ## kiln music
 
-Compose and render original, seeded, loopable game music in a retro chip style for jams, prototypes and placeholder tracks, as BeepBox and FamiTracker channel music does: a chord progression from a functional grammar per mood, a bass line on the roots, a lead melody of chord and passing tones in an A A' B A form, an arpeggio and drums, on two pulse channels, a triangle, a noise channel and an optional wave channel; writes a 16-bit WAV whose smpl loop starts after an optional intro with release tails wrapped into the loop's start, or split intro and loop files, per-channel stems, an NSGo Game beat map of the grid and a MIDI file.
+Compose and render original, seeded, loopable game music in a retro chip style for jams, prototypes and placeholder tracks, as BeepBox and FamiTracker channel music does: a chord progression from a functional grammar per mood, a bass line on the roots, a lead melody of chord and passing tones in an A A' B A form, an arpeggio and drums, on two pulse channels, a triangle, a noise channel and an optional wave channel; writes a 16-bit WAV whose smpl loop starts after an optional intro with release tails wrapped into the loop's start, or split intro and loop files, per-channel stems, an NSGo Game beat map of the grid and a MIDI file; -adaptive writes intensity levels of one piece as layered looping stems, victory, danger and discovery stingers in its key and an NSGo Game music resource switching between them on the bar or beat, as FMOD and Wwise interactive music does.
 
 ```sh
 kiln music [flags]
@@ -9954,13 +9954,16 @@ kiln music [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-adaptive` |  | write intensity levels of one piece sharing its key, tempo, chords and bar grid, each a looping clip of layered stems, the victory, danger and discovery stingers in its key, and \<name>.music.yaml, an NSGo Game music resource switching between them on the grid; no intro |
+| `-asset-dir path` |  | -adaptive: the slash-separated path of -o under the game's project root, which the music resource's clip paths start with; empty when -o is the root |
 | `-bars bars` | `16` | bars of 4/4 in the loop, a multiple of 4 for its A A' B A sections |
 | `-bpm bpm` |  | tempo in bpm, 40..300; 0 uses the mood's |
 | `-intro-bars bars` |  | bars of intro played once before the loop; its last bar leads into the loop as the loop's last bar does |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key note` |  | tonic note, such as C, F# or Bb; empty uses the mood's |
+| `-levels names` | `calm,tense,combat` | -adaptive: comma-separated level names, 2 to 6, lowest intensity first; the last plays the full arrangement |
 | `-lufs LUFS` | `-16` | integrated loudness of the mix in LUFS, -60..-5, under a -1 dBTP ceiling; 0 keeps the synthesized level |
-| `-midi` |  | also write the notes as a type 1 MIDI file \<name>.mid |
+| `-midi` |  | also write the notes as a type 1 MIDI file \<name>.mid, or with -adaptive one per level, \<name>-\<level>.mid |
 | `-mood mood` | `heroic` | mood preset picking the tempo, key, scale, progression style and instrumentation: heroic, calm, tense, dungeon, boss, title |
 | `-name prefix` |  | file name prefix; empty uses the mood's name |
 | `-o dir` | `.` | output dir |
@@ -9969,6 +9972,7 @@ kiln music [flags]
 | `-seed seed` | `1` | random seed of the progression, melody and variations; the same flags and seed write the same bytes |
 | `-split` |  | write the intro and the loop as \<name>-intro.wav and \<name>-loop.wav instead of one WAV looping after the intro |
 | `-stems dir` |  | also write each channel's stem to dir as \<name>-\<channel>.wav, sample-aligned with the mix and at its gain |
+| `-sync point` | `bar` | -adaptive: the point a level transition waits for, bar or beat |
 | `-wave` |  | add a wave channel playing the chords' thirds and fifths |
 
 ## kiln bullets
