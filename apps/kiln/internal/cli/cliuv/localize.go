@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/localize"
@@ -42,6 +43,12 @@ type LocalizeResult struct {
 	Locales  []localize.LocaleReport `json:"locales"`
 }
 
+// Limits of -a11y-scale and -a11y-min-px.
+const (
+	maxA11yScale = 64
+	maxA11yMinPx = 1024
+)
+
 // localeName is what a locale may be called, since it names a directory.
 var localeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_@.-]*$`)
 
@@ -52,6 +59,8 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		pseudoExpand                     float64
 		tables, fallbacks                clicore.MultiFlag
 		spec, asJSON                     bool
+		a11yOn, a11yHeatmap              bool
+		a11yScale, a11yMinPx             float64
 	)
 	fs.StringVar(&out, "o", "", "output `directory`: <locale>/<name>.png (and .glb for a sign) and localize.json (required)")
 	fs.Var(&tables, "strings", "string table `file` (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable")
@@ -63,6 +72,11 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&pseudoExpand, "pseudo-expand", localize.DefaultPseudoExpand, "`ratio` a long -pseudo string grows by before its brackets; strings of 70 runes or fewer grow more, up to 3 times it at 10 or fewer; 0 adds only the brackets")
 	fs.StringVar(&pseudoLocale, "pseudo-locale", "", "`locale` of the -pseudo strings (default qps-ploc, or qps-plocm for rtl)")
 	fs.StringVar(&pseudoFrom, "pseudo-from", "", "source `locale` -pseudo rewrites (default the first locale of the string tables)")
+	fs.BoolVar(&a11yOn, "a11y", false, fmt.Sprintf("check each baked variant's text for readability: WCAG 1.4.3 contrast against the pixels under the glyphs (%g:1, or %g:1 for large text), the same contrast under simulated protanopia, deuteranopia and tritanopia, and the x-height (cap height without lowercase) against -a11y-min-px; findings are errors", localize.MinContrast, float64(localize.MinContrastLarge)))
+	fs.Float64Var(&a11yScale, "a11y-scale", 1, "with -a11y, display `pixels` one texture pixel covers where the text is seen, for the size and large-text measures")
+	fs.Float64Var(&a11yMinPx, "a11y-min-px", localize.DefaultMinTextPx, "with -a11y, smallest x-height or cap height in display `pixels`; the default is half of Xbox Accessibility Guideline 101's 18 px text body height at 1080p on PC")
+	fs.BoolVar(&a11yHeatmap, "a11y-heatmap", false, "with -a11y, also write <locale>/<name>.a11y.png: the texture in grey with each run red for low contrast, orange for low contrast under a colour vision deficiency, purple when too small and green when readable")
+	report := clireport.Define(fs)
 	fs.BoolVar(&spec, "spec", false, "print the *.localize.yaml language reference and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -75,6 +89,9 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			_, err = io.WriteString(a.Stdout, formspec.Spec(f))
 			return err
 		}
+		if err := report.Validate(asJSON); err != nil {
+			return clicore.Usagef("%v", err)
+		}
 		switch {
 		case len(args) != 1:
 			return clicore.Usagef("localize takes one <file.localize.yaml>, got %d arguments", len(args))
@@ -86,6 +103,21 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			return clicore.Usagef("-pseudo must be %s, got %q", strings.Join(localize.PseudoModes, " or "), pseudo)
 		case !(pseudoExpand >= 0 && pseudoExpand <= localize.MaxPseudoExpand):
 			return clicore.Usagef("-pseudo-expand must be within 0 to %d, got %g", localize.MaxPseudoExpand, pseudoExpand)
+		case !(a11yScale > 0 && a11yScale <= maxA11yScale):
+			return clicore.Usagef("-a11y-scale must lie in (0, %d], got %g", maxA11yScale, a11yScale)
+		case !(a11yMinPx >= 0 && a11yMinPx <= maxA11yMinPx):
+			return clicore.Usagef("-a11y-min-px must lie in [0, %d], got %g", maxA11yMinPx, a11yMinPx)
+		}
+		if !a11yOn {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, "a11y-") {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return clicore.Usagef("%s need -a11y", strings.Join(stray, ", "))
+			}
 		}
 		if pseudo == "" {
 			var stray []string
@@ -276,16 +308,18 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				return err
 			}
 			var tex *image.NRGBA
+			var runs []localize.Run
 			if rec.Texture != nil {
-				img, reps, err := localize.BakeTexture(chain, table, loc, rec.Texture, baseImg)
+				img, reps, rs, err := localize.BakeTexture(chain, table, loc, rec.Texture, baseImg)
 				if err != nil {
 					return clicore.Usagef("%s: %v", loc, err)
 				}
-				tex, lr.Boxes = img, reps
+				tex, lr.Boxes, runs = img, reps, rs
 			} else {
 				var rep localize.BoxReport
+				var run *localize.Run
 				var paintErr error
-				painter := localize.SignPainter(chain, table, loc, rec.Sign.Text, &rep, &paintErr)
+				painter := localize.SignPainter(chain, table, loc, rec.Sign.Text, &rep, &run, &paintErr)
 				var base *image.NRGBA
 				s := rec.Sign
 				text, _ := table.Lookup(loc, s.Text.Key)
@@ -319,6 +353,9 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 					return err
 				}
 				tex, lr.Boxes = base, []localize.BoxReport{rep}
+				if run != nil {
+					runs = []localize.Run{*run}
+				}
 			}
 			if err := mediaexr.WritePNG(filepath.Join(out, lr.Texture), tex); err != nil {
 				return err
@@ -334,6 +371,22 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: sev, Code: r.Code(), Stage: diag.StageBuild, File: recipePath, Field: r.Name, Message: r.Message(loc)})
 			}
+			if a11yOn {
+				lr.A11y = localize.CheckRuns(runs, localize.A11yOptions{Scale: a11yScale, MinPx: a11yMinPx})
+				for _, c := range lr.A11y {
+					for _, d := range c.Diagnostics(loc, lr.Texture, a11yScale) {
+						d.File = recipePath
+						doc.Diagnostics = append(doc.Diagnostics, d)
+						lr.OK = false
+					}
+				}
+				if a11yHeatmap {
+					lr.A11yHeatmap = filepath.ToSlash(filepath.Join(loc, name+".a11y.png"))
+					if err := mediaexr.WritePNG(filepath.Join(out, lr.A11yHeatmap), localize.Heatmap(tex, runs, lr.A11y)); err != nil {
+						return err
+					}
+				}
+			}
 			doc.Locales = append(doc.Locales, lr)
 		}
 		m := localize.Manifest{Version: 1, Recipe: filepath.Base(recipePath), GOARCH: doc.GOARCH, Fonts: doc.Fonts, Locales: doc.Locales}
@@ -344,6 +397,12 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		if err := mediaexr.WriteFile(manifestPath, append(data, '\n')); err != nil {
 			return err
 		}
+		run := &clireport.Run{Command: "localize", Inputs: []string{recipePath}, Findings: clireport.Diagnostics(doc.Diagnostics)}
+		stdout := a.Stdout
+		if err := report.Write(stdout, run); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			for _, l := range doc.Locales {
 				fmt.Fprintf(w, "%s: %s", l.Locale, l.Texture)
@@ -357,6 +416,16 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 					fmt.Fprintf(w, "; %s %s %gpx", b.Name, b.Status, b.Size)
 				}
 				fmt.Fprintln(w)
+				for _, c := range l.A11y {
+					fmt.Fprintf(w, "  a11y %s: contrast %g:1 (min %g:1)", c.Box, c.Contrast, c.MinContrast)
+					for _, v := range c.CVD {
+						fmt.Fprintf(w, ", %s %g:1", v.Vision, v.Contrast)
+					}
+					fmt.Fprintf(w, ", %s %gpx (min %gpx)\n", c.Height, c.Checked(), c.MinPx)
+				}
+				if l.A11yHeatmap != "" {
+					fmt.Fprintf(w, "  a11y heatmap -> %s\n", filepath.Join(out, l.A11yHeatmap))
+				}
 			}
 			fmt.Fprintf(w, "manifest -> %s\n", manifestPath)
 		})

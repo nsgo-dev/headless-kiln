@@ -4348,6 +4348,10 @@ kiln localize [flags] <file.localize.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-a11y` |  | check each baked variant's text for readability: WCAG 1.4.3 contrast against the pixels under the glyphs (4.5:1, or 3:1 for large text), the same contrast under simulated protanopia, deuteranopia and tritanopia, and the x-height (cap height without lowercase) against -a11y-min-px; findings are errors |
+| `-a11y-heatmap` |  | with -a11y, also write \<locale>/\<name>.a11y.png: the texture in grey with each run red for low contrast, orange for low contrast under a colour vision deficiency, purple when too small and green when readable |
+| `-a11y-min-px pixels` | `9` | with -a11y, smallest x-height or cap height in display pixels; the default is half of Xbox Accessibility Guideline 101's 18 px text body height at 1080p on PC |
+| `-a11y-scale pixels` | `1` | with -a11y, display pixels one texture pixel covers where the text is seen, for the size and large-text measures |
 | `-font file` |  | primary font file, or an embedded Go font (regular, bold, italic, bolditalic, mono, monobold), replacing the recipe's |
 | `-font-fallback file` |  | fallback font file for runes the fonts before it lack, after the recipe's; repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -4358,6 +4362,8 @@ kiln localize [flags] <file.localize.yaml>
 | `-pseudo-expand ratio` | `0.35` | ratio a long -pseudo string grows by before its brackets; strings of 70 runes or fewer grow more, up to 3 times it at 10 or fewer; 0 adds only the brackets |
 | `-pseudo-from locale` |  | source locale -pseudo rewrites (default the first locale of the string tables) |
 | `-pseudo-locale locale` |  | locale of the -pseudo strings (default qps-ploc, or qps-plocm for rtl) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-spec` |  | print the \*.localize.yaml language reference and exit |
 | `-strings file` |  | string table file (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable |
 

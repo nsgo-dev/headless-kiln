@@ -166,6 +166,98 @@ sign:
 	if len(en) == 0 || bytes.Equal(en, ru) {
 		t.Error("en and ru sign textures should both exist and differ")
 	}
+
+	// -a11y measures the sign's one text run against the sign face and its drop shadow.
+	_, doc, stderr = runLocalize(t, recipe, "-o", filepath.Join(dir, "a11y"), "-a11y")
+	for _, l := range doc.Locales {
+		if len(l.A11y) != 1 || l.A11y[0].Box != "text" || l.A11y[0].Contrast < 1 || len(l.A11y[0].CVD) != 3 || l.A11y[0].XHeight <= 0 {
+			t.Errorf("%s a11y: %+v (%s)", l.Locale, l.A11y, stderr)
+		}
+	}
+}
+
+func TestCLILocalizeA11y(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "shop.csv"), []byte("key,en,de\nshop.name,Bakery,Bäckerei\nshop.hours,Open daily,Täglich offen\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	recipe := filepath.Join(dir, "shop.localize.yaml")
+	// The title is dark on a light panel; the hours are grey on white, 4.47:1, and their 12 px em leaves a 6.4 px x-height.
+	if err := os.WriteFile(recipe, []byte(`version: 1
+strings: [shop.csv]
+texture:
+  width: 160
+  height: 64
+  background: '#ffffff'
+  boxes:
+    - {name: title, key: shop.name, rect: [4, 4, 152, 32], size: [20, 20], color: '#1a1a1a'}
+    - {name: hours, key: shop.hours, rect: [4, 40, 152, 20], size: [12, 12], color: '#777777'}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	code, doc, stderr := runLocalize(t, recipe, "-o", out)
+	if code != clicore.ExitOK || len(doc.Locales[0].A11y) != 0 {
+		t.Fatalf("without -a11y: exit %d %s %+v", code, stderr, doc.Locales)
+	}
+
+	code, doc, _ = runLocalize(t, recipe, "-o", out, "-a11y", "-a11y-heatmap")
+	if code != clicore.ExitFailed || doc.OK {
+		t.Fatalf("-a11y: exit %d ok %v", code, doc.OK)
+	}
+	var got []string
+	for _, d := range doc.Diagnostics {
+		got = append(got, d.Code+" "+d.Field)
+		if d.Severity != diag.Error || d.File != recipe || !strings.Contains(d.Message, "/shop.png: run hours: ") {
+			t.Errorf("diagnostic %+v", d)
+		}
+	}
+	want := []string{
+		diag.CodeLocalizeLowContrast + " hours", diag.CodeLocalizeTextTooSmall + " hours",
+		diag.CodeLocalizeLowContrast + " hours", diag.CodeLocalizeTextTooSmall + " hours",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("diagnostics %q, want %q", got, want)
+	}
+	for _, l := range doc.Locales {
+		if l.OK || len(l.A11y) != 2 || l.A11y[0].LowContrast || l.A11y[0].TooSmall || !l.A11y[1].LowContrast || l.A11y[1].Contrast != 4.47 || l.A11yHeatmap != l.Locale+"/shop.a11y.png" {
+			t.Errorf("%s: %+v", l.Locale, l)
+		}
+		if _, err := os.Stat(filepath.Join(out, l.A11yHeatmap)); err != nil {
+			t.Error(err)
+		}
+	}
+
+	// Seen at twice the size, the hours are big enough, and at a 24 px em they are large text, which needs only 3:1.
+	code, doc, _ = runLocalize(t, recipe, "-o", out, "-a11y", "-a11y-scale", "2", "-locales", "de")
+	if code != clicore.ExitOK || len(doc.Diagnostics) != 0 || !doc.Locales[0].A11y[1].Large {
+		t.Errorf("scale 2: exit %d %+v", code, doc.Diagnostics)
+	}
+	// A lower minimum passes the size check too.
+	_, doc, _ = runLocalize(t, recipe, "-o", out, "-a11y", "-a11y-min-px", "6", "-locales", "de")
+	if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeLocalizeLowContrast {
+		t.Errorf("min 6px: %+v", doc.Diagnostics)
+	}
+
+	// -report junit names each finding's rule.
+	var stdout, stderrBuf bytes.Buffer
+	code = cliassetgraph.Run([]string{"localize", recipe, "-o", out, "-a11y", "-locales", "en", "-report", "junit"}, nil, &stdout, &stderrBuf)
+	if code != clicore.ExitFailed || !strings.Contains(stdout.String(), `name="localize-low-contrast"`) || !strings.Contains(stdout.String(), `name="localize-text-too-small"`) || !strings.Contains(stderrBuf.String(), "a11y hours: contrast 4.47:1") {
+		t.Errorf("junit: exit %d\n%s\nstderr: %s", code, stdout.String(), stderrBuf.String())
+	}
+
+	for _, args := range [][]string{
+		{"-a11y-scale", "2"},
+		{"-a11y-heatmap"},
+		{"-a11y", "-a11y-scale", "0"},
+		{"-a11y", "-a11y-min-px", "-1"},
+		{"-report", "xml"},
+	} {
+		var o, e bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"localize", recipe, "-o", out}, args...), nil, &o, &e); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage: %s", args, code, e.String())
+		}
+	}
 }
 
 func TestCLILocalizeSpec(t *testing.T) {

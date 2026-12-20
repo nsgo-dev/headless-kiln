@@ -3,6 +3,7 @@ package localize
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"unicode"
 
 	"golang.org/x/image/font"
@@ -19,6 +20,8 @@ type Font struct {
 	f                          *sfnt.Font
 	upem                       float64
 	ascent, descent, lineSpace float64
+	xHeight, capHeight         float64 // ems, from OS/2 or measured from x and H
+	bold                       bool    // the subfamily names a bold or heavier weight
 }
 
 // ParseFont parses TrueType or OpenType data (the first font of a collection).
@@ -34,14 +37,28 @@ func ParseFont(name string, data []byte) (*Font, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: metrics: %w", name, err)
 	}
-	ft := &Font{Name: name, f: f, upem: upem, ascent: float64(m.Ascent) / upem, descent: float64(m.Descent) / upem, lineSpace: float64(m.Height) / upem}
+	ft := &Font{Name: name, f: f, upem: upem, ascent: float64(m.Ascent) / upem, descent: float64(m.Descent) / upem, lineSpace: float64(m.Height) / upem, xHeight: float64(m.XHeight) / upem, capHeight: float64(m.CapHeight) / upem}
 	if fam, err := f.Name(&b, sfnt.NameIDFamily); err == nil {
 		ft.Family = fam
+	}
+	if sub, err := f.Name(&b, sfnt.NameIDSubfamily); err == nil {
+		ft.bold = boldName(sub)
 	}
 	if ft.lineSpace <= 0 {
 		ft.lineSpace = ft.ascent + ft.descent
 	}
 	return ft, nil
+}
+
+// boldName reports whether a font subfamily such as "Bold Italic" or "Black" names a weight of bold or heavier, which WCAG 1.4.3 counts as large text from 14 points.
+func boldName(sub string) bool {
+	s := strings.ToLower(sub)
+	for _, w := range []string{"bold", "black", "heavy"} {
+		if strings.Contains(s, w) {
+			return !strings.Contains(s, "semibold") && !strings.Contains(s, "demibold")
+		}
+	}
+	return false
 }
 
 // glyph is a rune resolved to the font of the chain that has it.

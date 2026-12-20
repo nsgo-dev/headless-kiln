@@ -264,6 +264,10 @@ const (
 	CodeLocalizeOverflow      = "localize-overflow"
 	CodeLocalizeMissingString = "localize-missing-string"
 	CodeLocalizeMissingGlyph  = "localize-missing-glyph"
+	// kiln localize -a11y
+	CodeLocalizeLowContrast    = "localize-low-contrast"
+	CodeLocalizeLowContrastCVD = "localize-low-contrast-cvd"
+	CodeLocalizeTextTooSmall   = "localize-text-too-small"
 
 	// store art
 	CodeStoreArtRule     = "store-art-rule"
