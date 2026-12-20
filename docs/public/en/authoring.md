@@ -2776,6 +2776,42 @@ kiln assetgraph mygame -groups-check mygame/groups.yaml -platform wechat
 
 `-groups-check <file>` reads a manifest instead, resolves its globs against the asset files and reports the same findings, which is how hand-edited groups are kept honest: a file no group holds (`asset-ungrouped`, an error when a root loads it, a warning when nothing reaches it), a file two groups select (`asset-in-two-groups`) and, with `-group-max`, a group past the limit (`group-too-large`). `-platform wechat` or `-platform douyin` also lays `resources/` out as `game release` does for that mini game target: NSGo Game's delivery groups are the top-level folders of `resources/`, filtered by and placed with the first `minigame` export preset of `game.yaml` that builds the target, and the packages must stay within the preset's `delivery.caps` and the limits `nsgo build` checks (WeChat: main package 4 MiB, all packages 30 MiB; Douyin: main 4 MiB, each subpackage and the whole game 20 MiB), or the run fails with `subpackage-too-large`; a delivery NSGo Game or NSGo would refuse is `subpackage-invalid`. The packages count resources alone, and the game's code adds to the main and total sizes.
 
+### Asset work plans
+
+NSGo Game's `assets.plan.yaml` at a project's root is its queue of asset work: batches, each under one spend approval, of items naming a `kind` (`image`, `texture`, `sound`, `music`, `model`, `animation` or `tileset`), a project-relative `target`, a `priority`, an optional `placeholder`, a `status` (`planned` when absent, then `placeholder`, `generating`, `picked` or `imported`) and a `generator`, the command line that makes the target. `kiln plan -check` reads it with NSGo Game's own parser and checks it against the project's files; `kiln plan -fulfil` runs the generators that are kiln command lines.
+
+<!-- kiln: assets.plan.yaml -->
+```yaml
+version: 1
+batches:
+  - id: audio
+    approval: approved-by-ana
+    assets:
+      - id: coin
+        kind: sound
+        target: sfx/pickup.wav
+        priority: high
+        generator: kiln sfx pickup -o sfx
+      - id: crate
+        kind: texture
+        target: tex/crate.png
+        priority: normal
+        placeholder: tex/crate-placeholder.png
+        status: placeholder
+        generator: kiln texwood -pattern planks
+        maxRetries: 1
+```
+
+```sh
+kiln plan -check mygame
+kiln plan -fulfil mygame -dry-run
+kiln plan -fulfil mygame -batch audio -json
+```
+
+`-check` reports a `picked` or `imported` item whose target is missing (`plan-target-missing`), a placeholder that is missing (`plan-placeholder-missing`), a target whose name does not end as its kind's files do or whose content starts with another format's signature than its extension's (`plan-kind-mismatch`), a target two items share (`plan-duplicate-target`), an `imported` target no scene, cutscene, `game.yaml` or embedding Go file reaches as `kiln assetgraph` maps them (`plan-target-unused`, a warning), and a kiln generator line naming a command kiln lacks, one that cannot run on its own, a flag the command lacks or shell syntax (`plan-generator-unknown`) or writing somewhere other than the target (`plan-generator-output`).
+
+`-fulfil` takes the `planned` and `placeholder` items of every batch, or of `-batch`'s, whose generator starts with `kiln`, runs each in turn from the project's directory, adding `-o <target>` when the command's `-o` names a file and the line sets none, and marks an item whose target it wrote `picked`; a command whose `-o` names a folder, such as `kiln sfx`, must write into the target's folder. It then writes the plan back with NSGo Game's `EncodeAssetsPlan`, whose canonical form keeps no comments. It never runs a generator that is not a kiln command, nor `kiln gen`, `kiln tripo`, `kiln character` or `kiln assets`, which reach paid or network services: their batch's approval is for a person to act on. An item gets `1 + maxRetries` attempts; when they all fail, `fallbackReason` records why, the run fails with `plan-fulfil-failed`, and later runs skip the item until `fallbackReason` is cleared. `-dry-run` lists the commands that would run.
+
 ## CAD files
 
 A CAD file (`*.cad.yaml`) declares a parametric, watertight polyhedral hard-surface assembly compiled by `kiln cad` into multi-part `.glb`, `.obj`, `.stl`, `.3mf`, `.step`, `.usda` or `.usdz` (use `kiln init -template cad` for a starter). Unlike voxel SDF sculpts, CAD solids keep exact double-precision polygonal faces, sharp crease edges, and deterministic manifold topology.
@@ -4715,5 +4751,13 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `tilemap-chunk-empty` | export | info | `kiln tilemap -chunks`: chunks with no tile on any layer were not written and are left out of the Tiled world, since NSGo Game's chunk stream loads a missing chunk as an empty one; the message counts them and names the first eight. Nothing needs fixing when the area is meant to be empty. |
 | `quality-no-preset-fits` | inspect | warning | `kiln budgetfit -quality-config`: a `-profile` platform's fitted model, atlases and emitters exceed its budget even under the low preset, so its device rules start it at low over budget. The fix is fitting the low preset to that profile with `-quality-tiers`, or cutting what no preset scales: the model's draw calls and triangles, or emitters that play at low. |
 | `quality-preset-over-budget` | inspect | warning | `kiln budgetfit -quality-config`: a preset exceeds the budget of the profile it was fitted to even at its smallest atlas variant, particle scale and without shadows; the message names the budgets. The fix is a smaller atlas variant, fewer emitters at that level, a smaller model, or a looser profile for the tier. |
+| `plan-target-missing` | lint | error | A `kiln plan` item is `picked` or `imported` but its `target` does not exist. The fix is to write the file, or set `status` back to `planned` and run `kiln plan -fulfil`. |
+| `plan-placeholder-missing` | lint | error | A `kiln plan` item's `placeholder` does not exist. The fix is to write the placeholder or remove `placeholder`. |
+| `plan-kind-mismatch` | lint | error | A `kiln plan` item's `target` does not end as files of its `kind` do, such as a `model` ending in `.png`, or its content starts with another format's signature than its extension's. The fix is the right extension or `kind`, or regenerating the file. |
+| `plan-target-unused` | lint | warning | A `kiln plan` item is `imported` but no root `kiln assetgraph` finds reaches its `target`. The fix is to reference it from a scene or resource, or keep it `picked` until one does. |
+| `plan-duplicate-target` | lint | error | Two `kiln plan` items share a `target`; the message names the first. The fix is a target of each item's own. |
+| `plan-generator-unknown` | lint | error | A `kiln plan` item's `generator` starts with `kiln` but names no command, one that cannot run on its own, a flag the command lacks, or uses shell syntax such as a pipe. The fix is a line `kiln help` accepts. |
+| `plan-generator-output` | lint | error or warning | A `kiln plan` item's kiln `generator` sets `-o` to a file other than its `target`, or to a folder other than the target's; a warning when the command has no `-o` and the line does not name the target. The fix is `-o` naming the target, or dropping `-o` so `kiln plan -fulfil` adds it. |
+| `plan-fulfil-failed` | build | error | `kiln plan -fulfil` ran an item's generator `1 + maxRetries` times and it failed or did not write the target; its `fallbackReason` now says why and later runs skip it. The fix is the generator line or its inputs, then clearing `fallbackReason`. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

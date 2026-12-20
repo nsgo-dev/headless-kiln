@@ -938,6 +938,24 @@ kiln pipeline [flags] build <file.pipeline.yaml> | graph <file.pipeline.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-only steps` |  | build: run only these comma-separated steps and the steps they depend on |
 
+## kiln plan
+
+Check a project's NSGo Game asset work plan (assets.plan.yaml) against its files, reporting picked or imported targets that are missing, missing placeholders, targets whose extension or content is not of the item's kind, duplicate targets, imported targets no scene reaches and kiln generator lines naming a command or flag kiln lacks; or fulfil it, running each planned or placeholder item's kiln generator line to write its target and marking it picked, and never running a generator that is not kiln's or a kiln command that reaches a paid or network service.
+
+```sh
+kiln plan [flags] [dir | assets.plan.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-batch id` |  | check or fulfil only the batch with this id |
+| `-check` |  | check the plan against the project's files |
+| `-dry-run` |  | with -fulfil, list the kiln commands that would run, running none and leaving the plan as it is |
+| `-fulfil` |  | run the kiln generator line of every planned or placeholder item, mark the items whose target it wrote picked and write the plan back |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+
 ## kiln bake
 
 Bake global illumination (lightmaps and light probes) for static objects into a \*.lightmaps.yaml sidecar beside the scene.
