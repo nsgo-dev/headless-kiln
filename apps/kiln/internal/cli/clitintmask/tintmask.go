@@ -32,7 +32,7 @@ import (
 var TintmaskCommand = &cliassemble2.Command{
 	Name:    "tintmask",
 	Args:    "<model>",
-	Summary: "Bake channel-packed RGBA tint masks for runtime recolouring (team colours, dyes, customization) from material slots, named parts, vertex colour IDs or an ID map, with a greyscale tintable base, a palette preset file and Unity, Unreal and Godot material snippets",
+	Summary: "Bake channel-packed RGBA tint masks for runtime recolouring (team colours, dyes, customization) from material slots, named parts, vertex colour IDs or an ID map, with a greyscale tintable base, a palette preset file, Unity, Unreal and Godot material snippets and NSGo Game WGSL materials",
 	Define:  defineTintmask,
 }
 
@@ -107,8 +107,8 @@ func defineTintmask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&size, "size", 1024, "mask and base texture size `N` (power of two in 64..4096)")
 	fs.IntVar(&margin, "margin", 4, "how many `texels` (0..64) the regions grow into the UV padding, so mips do not bleed across seams")
 	fs.Var(&presets, "preset", "named `palette` name=#rrggbb,... giving the r, g, b and a colours in order (an empty entry keeps the default); repeatable")
-	// NSGo Game's PBR material has no tint mask yet: https://github.com/nsgo-dev/nsgo-game/issues/4100
-	fs.BoolVar(&variants, "variants", false, "also write each palette's recoloured base colour, <model>_<preset>_basecolor.png, for materials without a tint mask such as NSGo Game's")
+	// NSGo Game's built-in PBR material has no tint mask yet, so the nsgo materials light the tint with a WGSL shader of their own: https://github.com/nsgo-dev/nsgo-game/issues/4100
+	fs.BoolVar(&variants, "variants", false, "also write each palette's recoloured base colour, <model>_<preset>_basecolor.png, for materials without a tint mask such as NSGo Game's built-in PBR one")
 	fs.StringVar(&preview, "preview", "", "optional PNG `file` showing the original model, then the tinted model with the default palette and each preset, side by side, rendered on the CPU")
 	fs.StringVar(&out, "o", "", "output `directory` (default out/<model>-tint)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -270,7 +270,7 @@ func defineTintmask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if err := write(stem+".palette.json", append(data, '\n')); err != nil {
 			return err
 		}
-		engineFiles, err := tintEngineFiles(stem, maskFile, baseFile, palettes)
+		engineFiles, err := tintEngineFiles(out, stem, maskFile, baseFile, palettes)
 		if err != nil {
 			return err
 		}

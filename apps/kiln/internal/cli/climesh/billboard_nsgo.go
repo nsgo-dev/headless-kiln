@@ -54,7 +54,7 @@ type ImpostorNSGo struct {
 
 // WriteImpostorNSGo writes the NSGo Game material drawing the impostor through its WGSL shader (ImpostorMaterialFile), the model (ImpostorModelFile) and the far-LOD scene switching from one to the other at ImpostorLODDistance (ImpostorSceneFile) into n.Dir, and records them in doc. NSGo Game resolves the files' paths from the project root, the nearest directory at or above n.Dir holding game.yaml, else n.Dir, so the card must lie inside it, and a shader outside it is copied into n.Dir's shaders directory.
 func WriteImpostorNSGo(n ImpostorNSGo, doc *BillboardResult) error {
-	root, err := nsgoProjectRoot(n.Dir)
+	root, err := NSGoProjectRoot(n.Dir)
 	if err != nil {
 		return err
 	}
@@ -147,9 +147,9 @@ func WriteImpostorNSGo(n ImpostorNSGo, doc *BillboardResult) error {
 	return nil
 }
 
-// InNSGoProject reports whether path lies inside the NSGo Game project of dir (see nsgoProjectRoot), where a material or scene written into dir can name it.
+// InNSGoProject reports whether path lies inside the NSGo Game project of dir (see NSGoProjectRoot), where a material or scene written into dir can name it.
 func InNSGoProject(dir, path string) bool {
-	root, err := nsgoProjectRoot(dir)
+	root, err := NSGoProjectRoot(dir)
 	if err != nil {
 		return false
 	}
@@ -161,8 +161,8 @@ func InNSGoProject(dir, path string) bool {
 	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
 
-// nsgoProjectRoot is the NSGo Game project dir belongs to: the nearest directory at or above dir holding game.yaml, else dir itself, absolute.
-func nsgoProjectRoot(dir string) (string, error) {
+// NSGoProjectRoot is the NSGo Game project dir belongs to: the nearest directory at or above dir holding game.yaml, else dir itself, absolute.
+func NSGoProjectRoot(dir string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err

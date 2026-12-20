@@ -150,7 +150,7 @@ func TestTintmaskCLI(t *testing.T) {
 		}
 	}
 	// Every parameter the palette lists is declared by its engine's material file.
-	for engine, file := range map[string]string{"unity": "unity/KilnTint.hlsl", "unreal": "unreal/panel_tint.py", "godot": "godot/kiln_tint.gdshader"} {
+	for engine, file := range map[string]string{"unity": "unity/KilnTint.hlsl", "unreal": "unreal/panel_tint.py", "godot": "godot/kiln_tint.gdshader", "nsgo": "nsgo/kiln_tint.wgsl"} {
 		text := tintReadFile(t, filepath.Join(out, file))
 		for role, p := range params[engine] {
 			if !strings.Contains(text, p) {

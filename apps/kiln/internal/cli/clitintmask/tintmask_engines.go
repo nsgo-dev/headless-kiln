@@ -19,6 +19,7 @@ var tintRoleParams = map[string][6]string{
 	"unity":  {"_TintBase", "_TintMask", "_TintPrimary", "_TintSecondary", "_TintAccent", "_TintDetail"},
 	"unreal": {"TintBase", "TintMask", "TintPrimary", "TintSecondary", "TintAccent", "TintDetail"},
 	"godot":  {"tint_base", "tint_mask", "tint_primary", "tint_secondary", "tint_accent", "tint_detail"},
+	"nsgo":   {"tint_base", "tint_mask", "tint_primary", "tint_secondary", "tint_accent", "tint_detail"},
 }
 
 // tintParameters is the palette file's parameters table: per engine, base, mask and each role's parameter name.
@@ -36,8 +37,8 @@ func tintParameters() map[string]map[string]string {
 
 type tintFile struct{ name, text string }
 
-// tintEngineFiles writes the Unity, Unreal and Godot material snippets for the palettes, paths relative to the output directory.
-func tintEngineFiles(stem, maskFile, baseFile string, palettes []tintPreset) ([]tintFile, error) {
+// tintEngineFiles writes the Unity, Unreal, Godot and NSGo Game material files for the palettes into out, paths relative to it.
+func tintEngineFiles(out, stem, maskFile, baseFile string, palettes []tintPreset) ([]tintFile, error) {
 	godot, err := tintGodot(stem, maskFile, baseFile, palettes)
 	if err != nil {
 		return nil, err
@@ -46,7 +47,11 @@ func tintEngineFiles(stem, maskFile, baseFile string, palettes []tintPreset) ([]
 	if err != nil {
 		return nil, err
 	}
-	return append([]tintFile{{"unity/KilnTint.hlsl", tintUnityHLSL()}, unreal}, godot...), nil
+	nsgo, err := tintNSGo(out, stem, maskFile, baseFile, palettes)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]tintFile{{"unity/KilnTint.hlsl", tintUnityHLSL()}, unreal}, godot...), nsgo...), nil
 }
 
 func tintUnityHLSL() string {
