@@ -193,7 +193,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-polygon-verts vertices` | `8` | -polygon: most outline vertices per sprite (4-64); a larger budget keeps more of a concave outline |
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
 | `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot or unity) |
-| `-scales scales` |  | comma-separated scales, such as 1,0.5: pack each scale of the sprites as its own \<name>@\<scale>x variant |
+| `-scales scales` |  | comma-separated scales, such as 1,0.5: pack each scale of the sprites as its own variant, 1 as \<name> and others as \<name>@\<scale>x |
 | `-threshold fraction` | `0.02` | -polygon: alpha fraction (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it |
 | `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |
 

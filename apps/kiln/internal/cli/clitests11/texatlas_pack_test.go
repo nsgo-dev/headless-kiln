@@ -182,7 +182,7 @@ func TestTexAtlasMultipackWritesPagesPerFormat(t *testing.T) {
 func TestTexAtlasScalesKeepRectsConsistent(t *testing.T) {
 	in := writeTexAtlasFixture(t)
 	out, doc := runTexAtlas(t, in, "-format", "phaser", "-scales", "1,0.5")
-	for _, f := range []string{"hud@1x.png", "hud@1x.json", "hud@0.5x.png", "hud@0.5x.json"} {
+	for _, f := range []string{"hud.png", "hud.json", "hud@0.5x.png", "hud@0.5x.json"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
 			t.Fatal(err)
 		}

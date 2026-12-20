@@ -106,7 +106,7 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.BoolVar(&rotate, "rotate", false, "let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot or unity)")
 	fs.BoolVar(&multipack, "multipack", false, "start a new page <name>-<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file")
 	fs.BoolVar(&alias, "alias", false, "store pixel-identical sprites once, every name pointing at the shared rectangle")
-	fs.StringVar(&scales, "scales", "", "comma-separated `scales`, such as 1,0.5: pack each scale of the sprites as its own <name>@<scale>x variant")
+	fs.StringVar(&scales, "scales", "", "comma-separated `scales`, such as 1,0.5: pack each scale of the sprites as its own variant, 1 as <name> and others as <name>@<scale>x")
 	fs.BoolVar(&polygon, "polygon", false, "pack sprites by their outline polygons, which may interlock where their rectangles would overlap, and write each sprite's mesh; keeps the rectangle packing when that is no larger (json, phaser, unity or cocos2d)")
 	fs.IntVar(&polyVerts, "polygon-verts", mediasprite.DefaultSpritePolygonVerts, fmt.Sprintf("-polygon: most outline `vertices` per sprite (%d-%d); a larger budget keeps more of a concave outline", mediasprite.MinSpritePolygonVerts, mediasprite.MaxSpritePolygonVerts))
 	fs.Float64Var(&threshold, "threshold", mediasprite.DefaultCardfitThreshold, "-polygon: alpha `fraction` (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it")
@@ -230,8 +230,9 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			v := variant{scale: s}
 			ins := inputs
 			if s != 0 {
-				v.suffix = "@" + strconv.FormatFloat(s, 'f', -1, 64) + "x"
+				// Scale 1 keeps the plain name: NSGo Game's assets.WithAtlasScale finds <name>@<scale>x variants only beside an atlas whose name carries no scale, and TexturePacker and Phaser name the base resolution the same way.
 				if s != 1 {
+					v.suffix = "@" + strconv.FormatFloat(s, 'f', -1, 64) + "x"
 					ins = make([]mediasprite.SpriteAtlasInput, len(inputs))
 					for i, in := range inputs {
 						ins[i] = mediasprite.SpriteAtlasInput{Name: in.Name, Image: mediasprite.ScaleSpriteImage(in.Image, s)}
