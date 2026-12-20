@@ -5,6 +5,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/a11y"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 )
 
 // Visions are the colour visions the colours are checked under: normal, then a11y's three dichromacies at full severity.
@@ -33,9 +35,7 @@ type Confusion struct {
 	ShapesDiffer bool `json:"shapesDiffer"`
 }
 
-func coreColor(c Color) core.Color {
-	return core.RGB(uint32(c.RGB.R)<<16 | uint32(c.RGB.G)<<8 | uint32(c.RGB.B))
-}
+func coreColor(c Color) core.Color { return colora11y.FromNRGBA(c.RGB) }
 
 // Distinguish measures every pair of colours under each of Visions with NSGo Game's own simulation (a11y.Simulate) and distance (a11y.ColorDistance), and returns the closest pair under each and every pair closer than threshold, rounded to 0.01.
 func Distinguish(colors []Color, threshold float64) ([]VisionReport, []Confusion) {

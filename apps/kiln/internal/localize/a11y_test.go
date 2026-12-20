@@ -15,6 +15,7 @@ import (
 	"golang.org/x/image/font/gofont/gobold"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 )
 
 func TestContrastUnderKnownPairs(t *testing.T) {
@@ -32,7 +33,7 @@ func TestContrastUnderKnownPairs(t *testing.T) {
 	} {
 		got, at := ContrastUnder(c.fg, []core.Color{c.bg}, a11y.VisionNormal)
 		if math.Abs(got-c.want) > 0.01 || at != c.bg {
-			t.Errorf("%s on %s: %.4f against %s, want %.2f", hexColor(c.fg), hexColor(c.bg), got, hexColor(at), c.want)
+			t.Errorf("%s on %s: %.4f against %s, want %.2f", colora11y.Hex(c.fg), colora11y.Hex(c.bg), got, colora11y.Hex(at), c.want)
 		}
 	}
 	// A half-transparent colour is composited over the background first: black at 0x80 over white is #7f7f7f.
@@ -43,7 +44,7 @@ func TestContrastUnderKnownPairs(t *testing.T) {
 	// The worst background wins, not the mean.
 	got, at := ContrastUnder(black, []core.Color{white, 0x606060ff, 0xc0c0c0ff}, a11y.VisionNormal)
 	if want := a11y.ContrastRatio(black, 0x606060ff); at != 0x606060ff || got != want || math.Abs(got-3.34) > 0.01 {
-		t.Errorf("worst of three: %.4f against %s", got, hexColor(at))
+		t.Errorf("worst of three: %.4f against %s", got, colora11y.Hex(at))
 	}
 }
 

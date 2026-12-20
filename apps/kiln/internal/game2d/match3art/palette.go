@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"image/color"
 	"slices"
-	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 )
 
 // Color is one piece colour: its 1-based match3 colour ID, its name (a match3 level's colors entry), its RGB and the silhouette that tells it apart without colour.
@@ -96,34 +97,8 @@ func NamedColors(names []string) ([]Color, error) {
 	return out, nil
 }
 
-// PaletteEntry is one -palette entry: an optional name and an RGB.
-type PaletteEntry struct {
-	Name string
-	RGB  color.NRGBA
-}
-
-// ParsePalette reads comma-separated entries, each #rrggbb or name=#rrggbb (the # optional).
-func ParsePalette(s string) ([]PaletteEntry, error) {
-	var out []PaletteEntry
-	for f := range strings.SplitSeq(s, ",") {
-		f = strings.TrimSpace(f)
-		name, hex, ok := strings.Cut(f, "=")
-		if !ok {
-			name, hex = "", f
-		}
-		name = strings.TrimSpace(name)
-		hex = strings.TrimPrefix(strings.TrimSpace(hex), "#")
-		v, err := strconv.ParseUint(hex, 16, 32)
-		if len(hex) != 6 || err != nil {
-			return nil, fmt.Errorf("want #rrggbb or name=#rrggbb, got %q", f)
-		}
-		out = append(out, PaletteEntry{Name: name, RGB: rgbOf(uint32(v))})
-	}
-	return out, nil
-}
-
 // WithPalette returns colours with the entries' RGB in place of the built-in ones, each keeping its silhouette, and an entry's name in place of the colour's when it has one.
-func WithPalette(colors []Color, entries []PaletteEntry) ([]Color, error) {
+func WithPalette(colors []Color, entries []colora11y.PaletteEntry) ([]Color, error) {
 	if len(entries) != len(colors) {
 		return nil, fmt.Errorf("-palette has %d entries for %d colours", len(entries), len(colors))
 	}
