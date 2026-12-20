@@ -22,12 +22,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 var SpawnsCommand = &cliassemble2.Command{
 	Name:    "spawns",
 	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	Summary: "Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report and Godot, Unity and Unreal sidecars",
+	Summary: "Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report, Godot, Unity and Unreal sidecars and an NSGo Game scene of grouped marker objects and trigger3d pickup and objective volumes",
 	Define:  defineSpawns,
 }
 
@@ -45,19 +46,26 @@ type SpawnsResult struct {
 	Spawns   *spawns.Result `json:"spawns,omitempty"`
 	// UnityPackage is the .unitypackage -unitypackage wrote.
 	UnityPackage string `json:"unityPackage,omitempty"`
+	// Scene is the NSGo Game scene -engine nsgo wrote, SceneReplaced the objects of an earlier run it replaced there, and NSGoNotes the kinds without a dedicated NSGo Game counterpart.
+	Scene         string   `json:"scene,omitempty"`
+	SceneReplaced int      `json:"sceneReplaced,omitempty"`
+	NSGoNotes     []string `json:"nsgoNotes,omitempty"`
+	Preview       string   `json:"preview,omitempty"`
 }
 
 func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	d := spawns.DefaultOptions()
 	o := d
 	var (
-		outPath, reportPath, engines, assetRoot string
-		jsonOut                                 bool
-		unity                                   clikit.UnityPackage
+		outPath, reportPath, engines, assetRoot, previewPath string
+		jsonOut, writeScene                                  bool
+		unity                                                clikit.UnityPackage
 	)
 	fs.StringVar(&outPath, "o", "", "output `.glb` with the markers as socket empty nodes (default out/<name>-spawns.glb)")
 	fs.StringVar(&reportPath, "report", "", "placement report JSON `file` (default <-o stem>.spawns.json)")
-	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write marker files for beside -o: godot (<stem>.spawns.tscn of Marker3D nodes), unity (<stem>.spawns.unity.json and .cs placing GameObjects) or unreal (<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors)")
+	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write marker files for beside -o: godot (<stem>.spawns.tscn of Marker3D nodes), unity (<stem>.spawns.unity.json and .cs placing GameObjects), unreal (<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (<input>.spawns.scene.yaml beside the input: the input scene, or a new scene of the model, with a grouped object per marker and trigger3d cylinders on pickups and objectives)")
+	fs.BoolVar(&writeScene, "write-scene", false, "-engine nsgo: add the markers to the input scene itself, replacing the ones an earlier run added (implies -engine nsgo)")
+	fs.StringVar(&previewPath, "preview", "", "write a top-down PNG `file` of the walkable floor with spawns and respawns in team colours, pickups and objectives")
 	unity.Define(fs, "-engine unity: also pack the Unity markers and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.IntVar(&o.Teams, "teams", d.Teams, fmt.Sprintf("number of `teams` (1-%d)", spawns.MaxTeams))
 	fs.IntVar(&o.SpawnsPerTeam, "spawns", d.SpawnsPerTeam, "initial spawn points per team `N`")
@@ -117,15 +125,40 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 		var engineList []string
+		nsgo := writeScene
 		for _, e := range clicore.SplitClipList(engines) {
+			if e == "nsgo" {
+				nsgo = true
+				continue
+			}
 			if !slices.Contains(spawns.Engines, e) {
-				return clicore.Usagef("-engine %q: want %s", e, strings.Join(spawns.Engines, ", "))
+				return clicore.Usagef("-engine %q: want %s, nsgo", e, strings.Join(spawns.Engines, ", "))
 			}
 			if !slices.Contains(engineList, e) {
 				engineList = append(engineList, e)
 			}
 		}
 		inPath := args[0]
+		isScene := !clispatial.IsModelFile(inPath)
+		if writeScene && !isScene {
+			return clicore.Usagef("-write-scene needs a scene")
+		}
+		if previewPath != "" && !strings.EqualFold(filepath.Ext(previewPath), ".png") {
+			return clicore.Usagef("-preview must end in .png, got %q", previewPath)
+		}
+		var nsgoDoc *sceneformat.SceneDoc
+		if nsgo && isScene {
+			raw, err := os.ReadFile(inPath)
+			if err != nil {
+				return err
+			}
+			if nsgoDoc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: inPath}); err != nil {
+				return fmt.Errorf("parse scene %s: %w", inPath, err)
+			}
+			if !nsgoDoc.Has3D() {
+				return clicore.Usagef("%s is a 2D scene; -engine nsgo writes Y-up 3D markers", inPath)
+			}
+		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		stem = strings.TrimSuffix(stem, ".scene")
 		if outPath == "" {
@@ -150,7 +183,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			ds  []diag.Diagnostic
 			err error
 		)
-		if clispatial.IsModelFile(inPath) {
+		if !isScene {
 			sc, ds, _, err = clispatial.LoadModelFile(inPath, clicore.ModelVars{})
 		} else {
 			sc, ds, err = climesh.LoadProjectScene(inPath, "", assetRoot)
@@ -241,6 +274,47 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			rep.UnityPackage = unity.File
 		}
 
+		if nsgo {
+			scenePath := inPath
+			if !writeScene {
+				scenePath = strings.TrimSuffix(strings.TrimSuffix(inPath, filepath.Ext(inPath)), ".scene") + ".spawns.scene.yaml"
+			}
+			if nsgoDoc == nil {
+				// NSGo Game loads glTF, so an OBJ or STL level is referenced through the .glb written above.
+				model := inPath
+				if e := strings.ToLower(filepath.Ext(inPath)); e != ".glb" && e != ".gltf" {
+					model = outPath
+				}
+				nsgoDoc = spawns.NewNSGoScene(stem, sceneRelative(scenePath, model))
+			}
+			n, err := spawns.ApplyNSGo(nsgoDoc, res)
+			if err != nil {
+				return clicore.Usagef("%v", strings.TrimPrefix(err.Error(), "spawns: "))
+			}
+			encoded, err := sceneformat.Encode(nsgoDoc)
+			if err != nil {
+				return fmt.Errorf("encode scene: %w", err)
+			}
+			if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: scenePath}); err != nil {
+				return fmt.Errorf("spawns: the written scene does not parse: %w", err)
+			}
+			if err := mediaexr.WriteFile(scenePath, encoded); err != nil {
+				return err
+			}
+			rep.Scene, rep.SceneReplaced, rep.NSGoNotes = scenePath, n, spawns.NSGoNotes
+		}
+		if previewPath != "" {
+			if dir := filepath.Dir(previewPath); dir != "." {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					return err
+				}
+			}
+			if err := mediaexr.WritePNG(previewPath, spawns.Preview(res, 0)); err != nil {
+				return err
+			}
+			rep.Preview = previewPath
+		}
+
 		rep.Output, rep.Report, rep.Replaced, rep.Markers, rep.Spawns = outPath, reportPath, stale, len(res.Markers), res
 		return a.FinishReport(jsonOut, &rep, &rep.JSONResult, func(w io.Writer) {
 			c := res.Checks
@@ -256,6 +330,27 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if rep.UnityPackage != "" {
 				fmt.Fprintf(w, "wrote %s\n", rep.UnityPackage)
 			}
+			if rep.Scene != "" {
+				fmt.Fprintf(w, "wrote %s (%d NSGo Game objects, %d replaced)\n", rep.Scene, len(res.Markers), rep.SceneReplaced)
+				for _, n := range rep.NSGoNotes {
+					fmt.Fprintf(w, "nsgo: %s\n", n)
+				}
+			}
+			if rep.Preview != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.Preview)
+			}
 		})
 	}
+}
+
+// sceneRelative is the slash-separated path to target from the directory of the scene at scene.
+func sceneRelative(scene, target string) string {
+	sd, err1 := filepath.Abs(filepath.Dir(scene))
+	at, err2 := filepath.Abs(target)
+	if err1 == nil && err2 == nil {
+		if rel, err := filepath.Rel(sd, at); err == nil {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.ToSlash(filepath.Base(target))
 }

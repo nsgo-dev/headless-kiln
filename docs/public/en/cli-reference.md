@@ -4959,7 +4959,7 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 
 ## kiln spawns
 
-Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report and Godot, Unity and Unreal sidecars.
+Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report, Godot, Unity and Unreal sidecars and an NSGo Game scene of grouped marker objects and trigger3d pickup and objective volumes.
 
 ```sh
 kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -4971,7 +4971,7 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-candidate-spacing metres` | `2` | spacing of the candidate positions on the walkable graph in metres |
 | `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
-| `-engine engines` |  | comma-separated engines to write marker files for beside -o: godot (\<stem>.spawns.tscn of Marker3D nodes), unity (\<stem>.spawns.unity.json and .cs placing GameObjects) or unreal (\<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) |
+| `-engine engines` |  | comma-separated engines to write marker files for beside -o: godot (\<stem>.spawns.tscn of Marker3D nodes), unity (\<stem>.spawns.unity.json and .cs placing GameObjects), unreal (\<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (\<input>.spawns.scene.yaml beside the input: the input scene, or a new scene of the model, with a grouped object per marker and trigger3d cylinders on pickups and objectives) |
 | `-eye-height metres` | `1.6` | height above the floor of the sightlines between enemy spawns, in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope from +Y in degrees (0-89.9) |
@@ -4980,6 +4980,7 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-o .glb` |  | output .glb with the markers as socket empty nodes (default out/\<name>-spawns.glb) |
 | `-objectives N` | `1` | objective markers N, the first at the level's walkable centre |
 | `-pickups N` | `6` | pickup slots N along the main routes |
+| `-preview file` |  | write a top-down PNG file of the walkable floor with spawns and respawns in team colours, pickups and objectives |
 | `-report file` |  | placement report JSON file (default \<-o stem>.spawns.json) |
 | `-respawns N` | `2` | respawn points per team N, nearer the objectives than the spawns |
 | `-seed seed` | `1` | placement seed; the same level, flags and seed give the same markers |
@@ -4988,6 +4989,7 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-tolerance fraction` | `0.1` | largest accepted spread of the teams' mean spawn path distance to the objectives, as a fraction of the largest |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity markers and their editor script into this .unitypackage file |
+| `-write-scene` |  | -engine nsgo: add the markers to the input scene itself, replacing the ones an earlier run added (implies -engine nsgo) |
 
 ## kiln bush
 
