@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/vectorfield"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/vectorfieldnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -24,7 +25,7 @@ import (
 
 var VectorfieldCommand = &cliassemble2.Command{
 	Name:    "vectorfield",
-	Summary: "Bake a 3D vector field for GPU particles from curl noise, vortices, attractors and wind deflected around a mesh, as Unreal .fga, Unity VFX Graph .vf, raw or slice-atlas volumes",
+	Summary: "Bake a 3D vector field for GPU particles from curl noise, vortices, attractors and wind deflected around a mesh, as Unreal .fga, Unity VFX Graph .vf, an NSGo Game particles3d emitter, raw or slice-atlas volumes",
 	Define:  defineVectorfield,
 }
 
@@ -34,7 +35,7 @@ func defineVectorfield(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		fromSmoke                                                         string
 		vortices, attractors, repulsors                                   clicore.MultiFlag
 		curl                                                              vectorfield.Curl
-		falloff, strength                                                 float64
+		falloff, strength, tightness                                      float64
 		normalize, asJSON                                                 bool
 	)
 	fs.StringVar(&resStr, "resolution", "32", "cells `N` along the longest side of the box (the others in proportion), or X,Y,Z; at most 256 a side")
@@ -52,6 +53,7 @@ func defineVectorfield(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&fromSmoke, "from-smokesim", "", "bake the velocity of a kiln smokesim -volume `directory` (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources")
 	fs.Float64Var(&strength, "strength", 1, "`factor` multiplying the whole field, or with -normalize its largest speed")
 	fs.BoolVar(&normalize, "normalize", false, "scale the field so its largest speed is -strength")
+	fs.Float64Var(&tightness, "tightness", vectorfieldnsgo.DefaultTightness, "`rate` in 1/s at which the nsgo output's particles take up the field's velocity: its attractor strength and drag")
 	fs.StringVar(&formatStr, "format", "fga,vf,slices-png", "comma-separated `outputs`: "+strings.Join(clispatial.VectorfieldFormats, ", "))
 	fs.StringVar(&previewAxis, "preview", "y", "middle slice drawn to preview.png with speed and arrows, across `axis` x, y or z, or none")
 	fs.StringVar(&out, "o", "", "output `directory` (default out/vectorfield, or out/<mesh>-vectorfield)")
@@ -100,6 +102,9 @@ func defineVectorfield(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		}
 		if !(strength > 0) || math.IsInf(strength, 0) {
 			return clicore.Usagef("-strength must be positive, got %v", strength)
+		}
+		if !(tightness > 0) || math.IsInf(tightness, 0) {
+			return clicore.Usagef("-tightness must be positive, got %v", tightness)
 		}
 		if math.IsNaN(falloff) || math.IsInf(falloff, 0) || falloff < 0 {
 			return clicore.Usagef("-falloff must be non-negative, got %v", falloff)
@@ -221,7 +226,7 @@ func defineVectorfield(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return nil
 		}
 		for _, format := range formats {
-			o, data, err := clispatial.EncodeVectorfield(g, format, maxMag)
+			o, data, err := clispatial.EncodeVectorfield(g, format, maxMag, tightness)
 			if err != nil {
 				return err
 			}
