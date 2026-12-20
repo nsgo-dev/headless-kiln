@@ -2492,6 +2492,7 @@ kiln floorplan [flags]
 | `-depth metres` |  | preset footprint depth along Z in metres (0 uses 8 for rect, 14 otherwise) |
 | `-door-height metres` | `2.1` | doorway height in metres |
 | `-door-width metres` | `0.9` | doorway width in metres |
+| `-engine engine` |  | also write the level for this engine beside -o: nsgo, an NSGo Game \<stem>.scene.yaml that keeps it editable as CSG, each storey and the roof a combiner with a collider whose box primitives are the walls, slabs and trim and whose subtract boxes are the doorways and windows, with its \<stem>.\<material>.material.yaml files and the stairs and furniture in \<stem>.props.glb |
 | `-floor-height metres` | `3.2` | floor-to-floor height in metres |
 | `-floors N` | `2` | number of storeys N (1-12) |
 | `-footprint shape` | `rect` | footprint shape (rect, l, u, t) sized by -width and -depth, or corners "x,z x,z ..." in metres with axis-aligned edges on a 0.5 m grid |

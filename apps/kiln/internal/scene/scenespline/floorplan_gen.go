@@ -514,9 +514,11 @@ type fpCore struct {
 }
 
 type fpFloor struct {
-	nodes   []int
-	owner   []int
-	walls   []scenecore2.FpRect
+	nodes []int
+	owner []int
+	walls []scenecore2.FpRect
+	// runs are the interior walls before the doorways are cut out of them, the solids of the NSGo Game CSG scene.
+	runs    []scenecore2.FpRect
 	doors   []int
 	windows []fpWindow
 	core    int
@@ -1205,6 +1207,13 @@ func (p *fpPlan) buildInteriorWalls(f int) {
 		}
 		s0 -= ext(b0)
 		s1 += ext(b1)
+		if s1-s0 > 1e-6 {
+			if alongX {
+				fl.runs = append(fl.runs, scenecore2.FpRect{X0: s0, Z0: line - half, X1: s1, Z1: line + half})
+			} else {
+				fl.runs = append(fl.runs, scenecore2.FpRect{X0: line - half, Z0: s0, X1: line + half, Z1: s1})
+			}
+		}
 		var cuts [][2]float64
 		for _, di := range fl.doors {
 			d := p.doors[di]
@@ -1567,22 +1576,28 @@ func (p *fpPlan) windowZones(i int) []scenecore2.FpRect {
 
 // BuildFloorplan generates a walkable multi-storey building interior from a footprint: rooms and corridors split per floor, doorways joining every room, a U-shaped stair core stacked through the floors with openings in the slabs, interior walls, exterior windows that each light one room, optional furniture by room type, and the room graph. Each storey is a node of its own, floor0 up, under the building node, with the roof in roof.
 func BuildFloorplan(spec FloorplanSpec) (*sceneclothedit1.Scene, FloorplanStats, error) {
+	_, sc, stats, err := buildFloorplan(spec)
+	return sc, stats, err
+}
+
+// buildFloorplan is BuildFloorplan that also returns the plan the model was built from.
+func buildFloorplan(spec FloorplanSpec) (*fpPlan, *sceneclothedit1.Scene, FloorplanStats, error) {
 	norm, err := resolveFloorplanSpec(spec)
 	if err != nil {
-		return nil, FloorplanStats{}, err
+		return nil, nil, FloorplanStats{}, err
 	}
 	p, err := planFloorplan(norm)
 	if err != nil {
-		return nil, FloorplanStats{}, err
+		return nil, nil, FloorplanStats{}, err
 	}
 	if p.core != nil {
 		if err := p.buildStairs(); err != nil {
-			return nil, FloorplanStats{}, err
+			return nil, nil, FloorplanStats{}, err
 		}
 	}
 	groups, stats, err := p.BuildParts()
 	if err != nil {
-		return nil, FloorplanStats{}, err
+		return nil, nil, FloorplanStats{}, err
 	}
 	stats.Graph = p.graph()
 
@@ -1590,7 +1605,7 @@ func BuildFloorplan(spec FloorplanSpec) (*sceneclothedit1.Scene, FloorplanStats,
 	root := scene3d.NewNode("main")
 	building := scene3d.NewNode(nodeName)
 	if err := root.AddChild(building); err != nil {
-		return nil, FloorplanStats{}, err
+		return nil, nil, FloorplanStats{}, err
 	}
 	built := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -1604,7 +1619,7 @@ func BuildFloorplan(spec FloorplanSpec) (*sceneclothedit1.Scene, FloorplanStats,
 		name := p.groupName(gi)
 		node := scene3d.NewNode(name)
 		if err := building.AddChild(node); err != nil {
-			return nil, FloorplanStats{}, err
+			return nil, nil, FloorplanStats{}, err
 		}
 		built.Objects[name] = node
 		built.Drawables = append(built.Drawables, &scenemodel.Drawable{Node: node, Object: name, Parts: parts})
@@ -1614,7 +1629,7 @@ func BuildFloorplan(spec FloorplanSpec) (*sceneclothedit1.Scene, FloorplanStats,
 			matNames[pt.MaterialID] = pt.Material.Name
 		}
 	}
-	return &sceneclothedit1.Scene{Path: nodeName + ".glb", Built: built, MaterialNames: matNames}, stats, nil
+	return p, &sceneclothedit1.Scene{Path: nodeName + ".glb", Built: built, MaterialNames: matNames}, stats, nil
 }
 
 func (p *fpPlan) buildStairs() error {
@@ -1877,22 +1892,11 @@ func (p *fpPlan) BuildParts() ([][]scenemodel.Part, FloorplanStats, error) {
 				at = max(at, c[1])
 			}
 		}
-		face := 0
-		switch {
-		case e.alongX && e.out > 0:
-			face = 0
-		case e.alongX:
-			face = 1
-		case e.out > 0:
-			face = 2
-		default:
-			face = 3
-		}
-		const recess = 0.12
+		face := fpEdgeFace(e)
 		for f := range p.floors {
 			for _, w := range p.floors[f].windows {
 				if w.edge == ei {
-					addWallWindow(&groups[f].slots, face, e.line-e.out*recess, (w.u0+w.u1)/2, w.y0, w.y1, w.u1-w.u0, recess, w.lit, true)
+					addWallWindow(&groups[f].slots, face, e.line-e.out*fpWindowRecess, (w.u0+w.u1)/2, w.y0, w.y1, w.u1-w.u0, fpWindowRecess, w.lit, true)
 				}
 			}
 		}
@@ -1923,21 +1927,14 @@ func (p *fpPlan) BuildParts() ([][]scenemodel.Part, FloorplanStats, error) {
 		}
 	}
 
-	pal := norm.palette
-	col := func(hex string) math3d.Vec4 {
-		c, _ := scenescatter.ParseCurveColor(hex)
-		return c
-	}
-	emissive := col(pal.emissiveColor)
-	baseMats := []scenemodel.Material{
-		{Name: "facade", BaseColor: col(pal.facadeColor), Roughness: pal.facadeRoughness, Metallic: pal.facadeMetallic},
-		{Name: "trim", BaseColor: col(pal.trimColor), Roughness: pal.trimRoughness, Metallic: pal.trimMetallic},
-		{Name: "glass", BaseColor: col(pal.glassColor), Roughness: buildingGlassRoughness, Metallic: buildingGlassMetallic},
-		{Name: "emissive", BaseColor: emissive, Roughness: buildingEmissiveRoughness, Emissive: math3d.Vec3{X: emissive.X * buildingEmissiveStrength, Y: emissive.Y * buildingEmissiveStrength, Z: emissive.Z * buildingEmissiveStrength}},
-		{Name: "roof", BaseColor: col(pal.roofColor), Roughness: pal.roofRoughness, Metallic: pal.roofMetallic},
-		{Name: "floor", BaseColor: col("#a2825f"), Roughness: 0.7},
-		{Name: "wall", BaseColor: col("#e4ded3"), Roughness: 0.9},
-		{Name: "ceiling", BaseColor: col("#efebe4"), Roughness: 0.92},
+	var baseMats []scenemodel.Material
+	for _, m := range p.materials() {
+		c, _ := scenescatter.ParseCurveColor(m.color)
+		mat := scenemodel.Material{Name: m.name, BaseColor: c, Roughness: m.roughness, Metallic: m.metallic}
+		if m.emissive > 0 {
+			mat.Emissive = math3d.Vec3{X: c.X * m.emissive, Y: c.Y * m.emissive, Z: c.Z * m.emissive}
+		}
+		baseMats = append(baseMats, mat)
 	}
 
 	stats := FloorplanStats{Style: norm.style, Floors: norm.floors, HasTangents: true, Bounds: scenecore4.Box{
@@ -1987,19 +1984,50 @@ func (p *fpPlan) BuildParts() ([][]scenemodel.Part, FloorplanStats, error) {
 
 // addEntranceFrame frames the entrance on the outside face of its wall.
 func (p *fpPlan) addEntranceFrame(slots *buildingSlots, e fpEdge, d fpDoor) {
+	for _, b := range p.entranceFrameBoxes(e, d) {
+		slots.builder(b.slot).AddBox(b.x0, b.x1, b.y0, b.y1, b.z0, b.z1)
+	}
+}
+
+// entranceFrameBoxes returns the trim boxes addEntranceFrame draws: the two jambs and the head.
+func (p *fpPlan) entranceFrameBoxes(e fpEdge, d fpDoor) []slotBox {
 	const fw, depth = 0.08, 0.06
 	h := p.norm.doorHeight
 	d0, d1 := e.line, e.line+e.out*depth
 	if d0 > d1 {
 		d0, d1 = d1, d0
 	}
-	boxes := [][4]float64{{d.u0 - fw, d.u0, 0, h + fw}, {d.u1, d.u1 + fw, 0, h + fw}, {d.u0, d.u1, h, h + fw}}
-	for _, b := range boxes {
+	var out []slotBox
+	for _, b := range [][4]float64{{d.u0 - fw, d.u0, 0, h + fw}, {d.u1, d.u1 + fw, 0, h + fw}, {d.u0, d.u1, h, h + fw}} {
 		if e.alongX {
-			slots.trim.AddBox(b[0], b[1], b[2], b[3], d0, d1)
+			out = append(out, slotBox{"trim", b[0], b[1], b[2], b[3], d0, d1})
 		} else {
-			slots.trim.AddBox(d0, d1, b[2], b[3], b[0], b[1])
+			out = append(out, slotBox{"trim", d0, d1, b[2], b[3], b[0], b[1]})
 		}
+	}
+	return out
+}
+
+// fpMaterial is one of a floorplan's own materials: its sRGB colour, and its emission as a multiple of that colour.
+type fpMaterial struct {
+	name                string
+	color               string
+	roughness, metallic float32
+	emissive            float32
+}
+
+// materials returns the floorplan's materials in the order of its parts: the building slots, then the floor, wall and ceiling.
+func (p *fpPlan) materials() []fpMaterial {
+	pal := p.norm.palette
+	return []fpMaterial{
+		{name: "facade", color: pal.facadeColor, roughness: pal.facadeRoughness, metallic: pal.facadeMetallic},
+		{name: "trim", color: pal.trimColor, roughness: pal.trimRoughness, metallic: pal.trimMetallic},
+		{name: "glass", color: pal.glassColor, roughness: buildingGlassRoughness, metallic: buildingGlassMetallic},
+		{name: "emissive", color: pal.emissiveColor, roughness: buildingEmissiveRoughness, emissive: buildingEmissiveStrength},
+		{name: "roof", color: pal.roofColor, roughness: pal.roofRoughness, metallic: pal.roofMetallic},
+		{name: "floor", color: "#a2825f", roughness: 0.7},
+		{name: "wall", color: "#e4ded3", roughness: 0.9},
+		{name: "ceiling", color: "#efebe4", roughness: 0.92},
 	}
 }
 
