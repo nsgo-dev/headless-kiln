@@ -410,6 +410,16 @@ const (
 	// runtime quality tiers, kiln budgetfit -quality-config
 	CodeQualityNoPresetFits     = "quality-no-preset-fits"
 	CodeQualityPresetOverBudget = "quality-preset-over-budget"
+
+	// NSGo Game asset work plans, kiln plan
+	CodePlanTargetMissing      = "plan-target-missing"
+	CodePlanPlaceholderMissing = "plan-placeholder-missing"
+	CodePlanKindMismatch       = "plan-kind-mismatch"
+	CodePlanTargetUnused       = "plan-target-unused"
+	CodePlanDuplicateTarget    = "plan-duplicate-target"
+	CodePlanGeneratorUnknown   = "plan-generator-unknown"
+	CodePlanGeneratorOutput    = "plan-generator-output"
+	CodePlanFulfilFailed       = "plan-fulfil-failed"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
