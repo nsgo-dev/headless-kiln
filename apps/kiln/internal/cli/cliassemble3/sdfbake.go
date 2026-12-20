@@ -37,7 +37,7 @@ func defineSDFBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.IntVar(&resolution, "resolution", sceneperf.SDFBakeDefaultResolution, fmt.Sprintf("voxel count `N` along the longest axis, padding included (%d-%d); voxels are cubes", sceneperf.SDFBakeMinResolution, sceneperf.SDFBakeMaxResolution))
 	fs.IntVar(&padding, "padding", sceneperf.SDFBakeDefaultPadding, "margin in `voxels` between the mesh bounds and each face of the volume")
 	fs.Float64Var(&narrowBand, "narrow-band", 0, "clamp distances to ±`metres` around the surface and spend the 16-bit range on that band (0 keeps the full distance)")
-	fs.StringVar(&format, "format", "slices-png", "volume `encoding`: "+strings.Join(clispatial.SdfbakeFormats, ", ")+"; slices-png is one 16-bit grayscale atlas of the Z slices")
+	fs.StringVar(&format, "format", "slices-png", "volume `encoding`: "+strings.Join(clispatial.SdfbakeFormats, ", ")+"; slices-png is one 16-bit grayscale atlas of the Z slices, nsgo an NSGo Game particles3d emitter with the volume as its sdf collider")
 	fs.StringVar(&out, "o", "", "output `directory` for the volume and sdf.json (default out/<name>-sdf)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -61,6 +61,8 @@ func defineSDFBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			ext = ".png"
 		case "raw16", "raw-float":
 			ext = ".raw"
+		case "nsgo":
+			ext = ".particles3d.yaml"
 		default:
 			return clicore.Usagef("-format must be one of %s, got %q", strings.Join(clispatial.SdfbakeFormats, ", "), format)
 		}

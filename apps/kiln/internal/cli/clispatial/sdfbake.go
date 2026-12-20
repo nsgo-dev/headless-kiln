@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/sdfnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -15,7 +16,7 @@ import (
 )
 
 // sdfbakeFormats are the volume encodings -format takes, in the order the help lists them.
-var SdfbakeFormats = []string{"slices-png", "raw16", "raw-float"}
+var SdfbakeFormats = []string{"slices-png", "raw16", "raw-float", "nsgo"}
 
 // sdfMeta is sdf.json, everything an importer needs to rebuild the volume from its file.
 type SdfMeta struct {
@@ -86,6 +87,16 @@ func EncodeSDFVolume(vol *sceneperf.SDFVolume, format string, band float64) ([]b
 		AxisOrder:  []string{"x", "y", "z"},
 		Sign:       "generalized-winding-number",
 		Inside:     "negative",
+	}
+	if format == "nsgo" {
+		// NSGo Game's grid sits on the voxel centres; Bounds stays the volume's box, half a voxel outside them.
+		meta.Encoding = SdfEncoding{Type: "float32", Scale: 1}
+		cfg, err := sdfnsgo.Emitter(&sdfnsgo.Volume{Dims: vol.Dims, Min: vol.Min, Max: vol.Max, MeshMin: vol.MeshMin, MeshMax: vol.MeshMax, Distances: vol.Distances})
+		if err != nil {
+			return nil, meta, err
+		}
+		data, err := sdfnsgo.Encode(cfg)
+		return data, meta, err
 	}
 	if format == "raw-float" {
 		meta.Encoding = SdfEncoding{Type: "float32", Endian: "little", Scale: 1}
