@@ -11,7 +11,7 @@ import (
 // nsgoSceneVersion is the NSGo Game scene format version the scene is written in.
 const nsgoSceneVersion = 3
 
-// nsgoMaxStops is the most widthCurve or gradient stops NSGo Game's sprite.Line draws: it draws nothing for a line with more (pkg/sprite/mesh_common.go:23 and pkg/sprite/line.go:218 in v0.7.0), so a longer stroke's stops are resampled to this many.
+// nsgoMaxStops is the most widthCurve or gradient stops NSGo Game's sprite.Line draws: it draws nothing for a line with more (pkg/sprite/mesh_common.go:23 and pkg/sprite/line.go:218 in v0.7.0), so a longer stroke's stops are resampled to this many (https://github.com/nsgo-dev/nsgo-game/issues/4245).
 const nsgoMaxStops = 1024
 
 // nsgoDotSides is the vertex count of the polygon a stroke of one distinct point becomes, since a line2d needs two.
@@ -49,7 +49,7 @@ func (f *Frame) NSGo(name string) ([]byte, []string, error) {
 		for si := range l.strokes {
 			e := &l.strokes[si]
 			id := fmt.Sprintf("l%d-s%d", li, si)
-			// NSGo Game v0.7.0 does not apply a layer's opacity to its line2d and polygon2d objects: drawObjectsWithCullFiltered draws them through drawMesh2DObject with only the object's own alpha (pkg/sceneformat/modulate.go:774-785), so the layer's opacity goes into each object's colours instead of LayerDoc.Opacity.
+			// NSGo Game v0.7.0 does not apply a layer's opacity to its line2d and polygon2d objects: drawObjectsWithCullFiltered draws them through drawMesh2DObject with only the object's own alpha (pkg/sceneformat/modulate.go:774-785), so the layer's opacity goes into each object's colours instead of LayerDoc.Opacity (https://github.com/nsgo-dev/nsgo-game/issues/4245).
 			if e.filled && len(e.pts) >= 3 && e.fill.A > 0 {
 				ld.Objects = append(ld.Objects, nsgoObject(id+"-fill", sceneformat.Polygon2DComponentName, map[string]any{"version": 1, "points": nsgoPoints(e.pts), "color": nsgoColor(e.fill, e.fill.A*l.opacity)}))
 			}
@@ -208,7 +208,7 @@ func nsgoPoints(pts []vpoint) [][2]float64 {
 func nsgoColor(c RGBA, a float64) string {
 	q := func(v float64) int { return int(math.Round(math.Max(0, math.Min(1, v)) * 255)) }
 	r, g, b, al := q(c.R), q(c.G), q(c.B), q(a)
-	// NSGo Game v0.7.0 reads a packed colour of 0, transparent black, as opaque white on line2d and polygon2d meshes (normalizeVertexColor in pkg/sprite/mesh_common.go:237-242, and drawVerticesMesh in pkg/softraster/ops.go:726), so transparent black is written as the nearest colour that is not 0.
+	// NSGo Game v0.7.0 reads a packed colour of 0, transparent black, as opaque white on line2d and polygon2d meshes (normalizeVertexColor in pkg/sprite/mesh_common.go:237-242, and drawVerticesMesh in pkg/softraster/ops.go:726), so transparent black is written as the nearest colour that is not 0 (https://github.com/nsgo-dev/nsgo-game/issues/4245).
 	if r == 0 && g == 0 && b == 0 && al == 0 {
 		r, g, b = 1, 1, 1
 	}
