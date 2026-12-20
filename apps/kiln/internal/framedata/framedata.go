@@ -95,6 +95,9 @@ type Move struct {
 
 	// hits and iframes are the windows in seconds, which a sprite sheet at another fps classifies its frames by.
 	hits, iframes []span
+	// hurt are the Options.Hurt volumes posed on every frame that is not invulnerable, and origin the root's ground point at frame 0 that NSGo measures boxes from.
+	hurt   []Box
+	origin [3]float64
 }
 
 // Report is the frame data of a model's moves at FPS; Root is the node reach is measured from.
@@ -118,6 +121,8 @@ type Options struct {
 	// Bone, used instead of Manifest, sweeps a sphere of Radius metres at a bone's or socket's origin.
 	Bone   string
 	Radius float64
+	// Hurt also poses the Manifest's hurtbox-role volumes on every frame of every move that is not invulnerable, for NSGo, whose moves carry their hurtboxes.
+	Hurt bool
 }
 
 // span is a window in seconds, from start to before end, with the payload of the event that opened it.
@@ -154,6 +159,20 @@ func Analyze(doc *gltf.Document, o Options) (*Report, error) {
 
 	rep := &Report{FPS: o.FPS, Moves: []Move{}}
 	rootNode := -1
+	var hurtVols []Volume
+	var hurtNodes []int
+	if o.Hurt && o.Manifest != nil {
+		for _, v := range o.Manifest.Volumes {
+			if v.Role != authormeshchest.HitboxRoleHurtbox {
+				continue
+			}
+			n := nodeIndex(doc, v.ParentBone)
+			if n < 0 {
+				return nil, fmt.Errorf("framedata: hurtbox %q follows %q, which names no node of the model", v.Name, v.ParentBone)
+			}
+			hurtVols, hurtNodes = append(hurtVols, FromManifest(v)), append(hurtNodes, n)
+		}
+	}
 	for ai, an := range doc.Animations {
 		if o.Clip != "" && an.Name != o.Clip {
 			continue
@@ -229,6 +248,28 @@ func Analyze(doc *gltf.Document, o Options) (*Report, error) {
 			player.Seek(0)
 			origin := mat64(player.WorldTransform(rootNode)).point([3]float64{})
 			m.Reach = reach(m.Boxes, [3]float64{origin[0], 0, origin[2]})
+			m.origin = m.Reach.Origin
+		}
+		if o.Hurt {
+			if m.Reach == nil && len(hurtNodes) > 0 {
+				root := rootNode
+				if root < 0 {
+					root = topAncestor(doc, hurtNodes[0])
+				}
+				player.Seek(0)
+				origin := mat64(player.WorldTransform(root)).point([3]float64{})
+				m.origin = r6v([3]float64{origin[0], 0, origin[2]})
+			}
+			inv := frameSet(iframes, m.Frames, o.FPS)
+			for k := 0; k < m.Frames && len(hurtVols) > 0; k++ {
+				if inv[k] {
+					continue
+				}
+				player.Seek(frameTime(k, o.FPS))
+				for i, v := range hurtVols {
+					m.hurt = append(m.hurt, pose(v, mat64(player.WorldTransform(hurtNodes[i])), k))
+				}
+			}
 		}
 		if m.ActiveWindows == nil {
 			m.ActiveWindows = []Window{}

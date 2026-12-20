@@ -3,9 +3,11 @@ package clitests5
 import (
 	"bytes"
 	"encoding/csv"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/framedata"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
+	nsfd "github.com/nsgo-dev/nsgo-game/pkg/framedata"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -370,5 +373,124 @@ func checkTres(t *testing.T, s string, boxes int) {
 	}
 	if got := strings.Count(body, "Quaternion("); got != boxes {
 		t.Fatalf("tres has %d hitbox frames, want %d", got, boxes)
+	}
+}
+
+func TestFramedataNSGo(t *testing.T) {
+	dir, rig := framedataRig(t)
+	out := filepath.Join(dir, "fd", "attack.framedata.json")
+	base := runFramedata(t, rig, "-clip", "attack", "-o", out, "-engine", "unity,unreal,godot")
+	before := map[string][]byte{}
+	for _, p := range base.Written {
+		before[p], _ = os.ReadFile(p)
+	}
+	r := runFramedata(t, rig, "-clip", "attack", "-o", out, "-engine", "unity,unreal,godot,nsgo", "-damage", "30", "-hitstun", "14", "-blockstun", "9")
+	// Adding nsgo leaves the report and the other engines' tables as they were.
+	for p, b := range before {
+		if again, _ := os.ReadFile(p); !bytes.Equal(again, b) {
+			t.Fatalf("%s changed when nsgo was added", p)
+		}
+	}
+	yamlPath := filepath.Join(dir, "fd", "attack.frames.yaml")
+	if !slices.Contains(r.Written, yamlPath) {
+		t.Fatalf("wrote %v, want %s", r.Written, yamlPath)
+	}
+	data, err := os.ReadFile(yamlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := nsfd.Parse(data)
+	if err != nil {
+		t.Fatalf("NSGo's Parse refuses the document: %v", err)
+	}
+	m := r.Report.Moves[0]
+	mv, ok := doc.Move("attack")
+	if !ok || mv.Length != m.Frames || mv.Loop {
+		t.Fatalf("moves %+v, want attack of %d frames", doc.Moves, m.Frames)
+	}
+	fd, ok := mv.FrameData()
+	if !ok || fd.Startup != m.Startup+1 || fd.Active != m.Active || fd.Recovery != m.Recovery {
+		t.Fatalf("NSGo frame data %+v, Kiln startup %d active %d recovery %d", fd, m.Startup, m.Active, m.Recovery)
+	}
+	inv := map[int]bool{}
+	for _, w := range m.Invulnerable {
+		for k := w.First; k <= w.Last; k++ {
+			inv[k+1] = true
+		}
+	}
+	for f := 1; f <= mv.Length; f++ {
+		var hit, hurt int
+		for _, b := range mv.Boxes {
+			if b.Active(f) && b.Kind == nsfd.KindHit {
+				hit++
+			} else if b.Active(f) {
+				hurt++
+			}
+		}
+		if active := f > m.Startup && f <= m.Startup+m.Active; (hit > 0) != active || (hurt > 0) == inv[f] {
+			t.Fatalf("frame %d: %d hitboxes and %d hurtboxes; active %v, invulnerable %v", f, hit, hurt, active, inv[f])
+		}
+	}
+	for _, b := range mv.Boxes {
+		if b.Kind == nsfd.KindHit && (b.Damage != 30 || b.Hitstun != 14 || b.Blockstun != 9 || b.Group != 0) {
+			t.Fatalf("hitbox %+v", b)
+		}
+		// The hurtboxes span the body standing on the ground at 100 points per metre: no part is below it or two metres above it.
+		if b.Y+b.Height > 10 || b.Y < -200 {
+			t.Fatalf("box %+v is not on a standing body", b)
+		}
+	}
+
+	// In NSGo's runtime the move strikes a fighter standing over the attacker on its first active frame.
+	victim := &nsfd.Doc{Version: 1, Moves: []nsfd.Move{{Name: "stand", Length: 1, Loop: true, Boxes: []nsfd.Box{{Kind: nsfd.KindHurt, Start: 1, End: 1, X: -500, Y: -500, Width: 1000, Height: 1000}}}}}
+	a := &nsfd.Fighter{Moves: doc}
+	w := &nsfd.World{Fighters: []*nsfd.Fighter{a, {Moves: victim, Neutral: "stand"}}}
+	if err := a.Force("attack"); err != nil {
+		t.Fatal(err)
+	}
+	var hits []int
+	for range mv.Length {
+		for _, h := range w.Step() {
+			if h.Attacker == a {
+				hits = append(hits, h.Frame)
+			}
+		}
+	}
+	if len(hits) != 1 || hits[0] != fd.Startup {
+		t.Fatalf("hits on frames %v, want one on %d", hits, fd.Startup)
+	}
+
+	// A kiln sprite atlas sets the scale and names the animation.
+	a2 := spritesheet.Atlas{Version: 1, Image: "attack.png", FPS: 60, Directions: 1, FramesPerDir: 60, Fit: &spritesheet.FitInfo{Margin: 1, PixelsPerMetre: 50}, Clips: []spritesheet.ClipInfo{{Name: "attack", Frames: 60}}}
+	for n := 1; n <= 60; n++ {
+		a2.Frames = append(a2.Frames, spritesheet.Frame{Name: fmt.Sprintf("attack_front_%04d", n), Clip: "attack", Direction: "front", Frame: n, W: 8, H: 8})
+	}
+	atlasData, err := spritesheet.Encode(&a2, spritesheet.FormatKiln)
+	if err != nil {
+		t.Fatal(err)
+	}
+	atlasPath := clitest1.WriteTestFile(t, filepath.Join(dir, "attack.json"), string(atlasData))
+	runFramedata(t, rig, "-clip", "attack", "-o", out, "-engine", "nsgo", "-sprite", atlasPath)
+	half, err := os.ReadFile(yamlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hdoc, err := nsfd.Parse(half)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hm := hdoc.Moves[0]
+	if hm.Animation != "attack_front" || len(hm.Boxes) == 0 {
+		t.Fatalf("sprite move %q with %d boxes, full scale %d", hm.Animation, len(hm.Boxes), len(mv.Boxes))
+	}
+	for i, b := range mv.Boxes[:1] {
+		if hb := hm.Boxes[i]; math.Abs(float64(hb.X-b.X/2)) > 0.02 || math.Abs(float64(hb.Height-b.Height/2)) > 0.02 {
+			t.Fatalf("box at 50 points per metre %+v, at 100 %+v", hb, b)
+		}
+	}
+
+	// The NSGo flags need -engine nsgo.
+	if code, stdout, _ := clitest1.RunCapture(t, "framedata", rig, "-clip", "attack", "-damage", "5", "-json", "-o", out); code != clicore.ExitUsage || !strings.Contains(stdout, "-engine nsgo") {
+		t.Fatalf("-damage without nsgo: exit %d\n%s", code, stdout)
 	}
 }
