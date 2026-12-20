@@ -346,6 +346,10 @@ const (
 	CodeFootprintTooLarge     = "footprint-too-large"
 	CodeFootprintPivotOutside = "footprint-pivot-outside"
 	CodeFootprintDoorEnclosed = "footprint-door-enclosed"
+
+	// 2D sprite lighting maps, kiln texspritelight
+	CodeSpritelightFlatNormals = "spritelight-flat-normals"
+	CodeSpritelightGreenUp     = "spritelight-green-up"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

@@ -3984,7 +3984,20 @@ kiln texspritelight -in crate.png -height-mask crate-planks.png -engine unreal -
 - `-relief` adds the drawing's own detail: luminance finer than `-relief-radius`, so flat colour stays flat and only strokes and texture emboss. `-height-mask` adds a painted height on top (negative `-mask-strength` carves), for seams and panels the colours do not show.
 - With `-atlas` (kiln sprite's or kiln texatlas's JSON, or TexturePacker's, without rotated frames), every frame is processed alone and its border counts as the sprite's edge, so no frame's height, blur or occlusion reaches its neighbours. Rotated frames are refused.
 - Occlusion is measured above each pixel's tangent plane, so a convex bevel stays unoccluded and only creases darken; specular follows brightness and dims in creases, where roughness rises. The maps are deterministic.
-- Normals are OpenGL (green up), which Unity and Godot read; `-engine unreal` or `-flip-y` writes DirectX (green down) for Unreal.
+- Normals are OpenGL (green up), which Unity and Godot read; `-engine unreal` or `-flip-y` writes DirectX (green down) for Unreal, and `-engine nsgo` green down for NSGo Game, whose `lights2d` takes y down the screen.
+
+`-preview` shows the sprite lit as NSGo Game shades it at run time, as SpriteIlluminator, Laigter and SpriteLamp show theirs: each frame is `lights2d.ShadeNormalMap`'s output, the CPU path `NormalSprite` draws whenever shadows are cast or shaders are missing, and the lighting model its GPU shader computes otherwise.
+
+```sh
+kiln texspritelight -in hero.png -engine nsgo -out-dir lit -preview lit/hero_preview.png -preview-gif lit/hero_orbit.gif
+kiln texspritelight -in hero.png -engine nsgo -out-dir lit -preview lit/shadow.png -light-z 24 -ambient '#202030' -occluder -14,8,6,20
+```
+
+- The sheet holds the point light at `-preview-frames` positions around the sprite (8 by default, counter-clockwise from the right, labelled in degrees), then `ambient` alone and `dir`, a directional light from the top left. `-preview-gif` animates the orbit at four times as many positions.
+- `-light-color`, `-light-z` (the light's `Height`, 32 by default as for `NewNormalSprite`), `-light-radius` (2.5 times the sprite's longer side by default) and `-ambient` set up the lights; each `-occluder x,y,w,h`, in the sprite's pixels and free to reach past it, is a `lights2d.RectOccluder` every light casts shadows from.
+- With `-atlas` the preview lights the first frame. It shades the green-down normals `lights2d` decodes whatever `-engine` writes, and reports `spritelight-green-up` when the map on disk is green up.
+- `lights2d` shades diffuse by N·L only: the specular, roughness, AO and height maps are for other engines, and the preview leaves them out.
+- A sprite whose normals barely lean, such as one with a shallow `-depth`, reports `spritelight-flat-normals`, since lights will shade it almost evenly.
 
 Plugging the maps into an engine:
 
@@ -4474,5 +4487,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `footprint-too-large` | inspect | error | `kiln footprint`: the mask would be more than 64 cells across, placement's `MaxMaskSize`. The fix is a larger `-cell`, splitting the model, or checking its scale. |
 | `footprint-pivot-outside` | inspect | info | `kiln footprint`: the pivot cell is not covered, so the mask was widened to hold it, as when the model's origin lies off its base. The fix is moving the origin onto the base, or `-pivot center` or `bottom-center`. |
 | `footprint-door-enclosed` | inspect | warning | `kiln footprint`: a door's cell has covered cells on every side, so no cell lies in front of it. The fix is moving the door node to the building's outer wall. |
+| `spritelight-flat-normals` | bake | info | `kiln texspritelight`: fewer than 2% of the sprite's pixels have a normal leaning more than 10°, so 2D lights shade it almost evenly and it looks unlit. The fix is a larger `-bevel` or `-depth`, `-profile pillow`, `-relief`, or a `-height-mask`. |
+| `spritelight-green-up` | bake | info | `kiln texspritelight -preview` shaded the green-down normals NSGo Game's `lights2d` decodes, but `-engine` wrote the normal map green up, so `lights2d` would light it from the opposite side vertically. The fix is `-engine nsgo` for NSGo Game. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

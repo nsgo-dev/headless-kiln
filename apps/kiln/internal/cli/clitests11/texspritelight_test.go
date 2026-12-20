@@ -1,9 +1,11 @@
 package clitests11
 
 import (
+	"bytes"
 	"encoding/json"
 	"image"
 	"image/color"
+	"image/gif"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
@@ -110,4 +113,93 @@ func TestTexSpriteLightCLI(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &fail); code == clicore.ExitOK || err != nil || fail["ok"] != false {
 		t.Fatalf("bad -profile: exit %d, stdout=%s", code, stdout)
 	}
+}
+
+func tslHasDiag(doc clitintmask.TslResult, code string) bool {
+	for _, d := range doc.Diagnostics {
+		if d.Code == code {
+			return d.Severity == diag.Info
+		}
+	}
+	return false
+}
+
+func TestTexSpriteLightPreviewCLI(t *testing.T) {
+	dir := t.TempDir()
+	png, atlas := tslSheet(t, dir)
+	out := filepath.Join(dir, "maps")
+	sheet, anim := filepath.Join(dir, "preview.png"), filepath.Join(dir, "orbit.gif")
+	args := []string{"texspritelight", "-in", png, "-atlas", atlas, "-out-dir", out, "-maps", "normal", "-bevel", "4", "-engine", "nsgo",
+		"-preview", sheet, "-preview-gif", anim, "-preview-frames", "4", "-light-color", "#ffe0b0", "-light-z", "12", "-ambient", "#202030", "-occluder", "-3,0,2,16", "-json"}
+	code, stdout, stderr := clitest1.RunCapture(t, args...)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr)
+	}
+	var doc clitintmask.TslResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	p := doc.Preview
+	if !doc.FlipY || p == nil || p.Sheet != sheet || p.GIF != anim || p.GIFFrames != 16 || len(p.Frames) != 6 || p.Frame == nil || *p.Frame != [4]int{0, 0, 32, 32} || len(p.Occluders) != 1 || p.LightZ != 12 {
+		t.Fatalf("unexpected preview: %+v", p)
+	}
+	if tslHasDiag(doc, diag.CodeSpritelightGreenUp) || tslHasDiag(doc, diag.CodeSpritelightFlatNormals) {
+		t.Fatalf("unexpected diagnostics: %+v", doc.Diagnostics)
+	}
+	// -engine nsgo writes the green-down normals lights2d decodes: the top of the disc faces up, so its green is low.
+	if g := clitest3.ReadTestNRGBA(t, doc.Outputs["normal"]).NRGBAAt(15, 3).G; g > 75 {
+		t.Fatalf("-engine nsgo top rim green %d, want green down", g)
+	}
+	img := clitest3.ReadTestNRGBA(t, sheet)
+	if b := img.Bounds(); b.Dx() < 3*32 || b.Dy() < 2*32 {
+		t.Fatalf("sheet is %v", b)
+	}
+	f, err := os.Open(anim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gif.DecodeAll(f)
+	f.Close()
+	if err != nil || len(g.Image) != 16 {
+		t.Fatalf("gif: %v, %d frames", err, len(g.Image))
+	}
+
+	// The same run writes the same bytes.
+	first := [][]byte{tslRead(t, sheet), tslRead(t, anim)}
+	if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+		t.Fatalf("second run exit %d, stderr=%s", code, stderr)
+	}
+	if !bytes.Equal(first[0], tslRead(t, sheet)) || !bytes.Equal(first[1], tslRead(t, anim)) {
+		t.Fatal("the preview is not deterministic")
+	}
+
+	// A green-up map previews as lights2d would need it and says so; a shallow bevel is nearly flat.
+	code, stdout, stderr = clitest1.RunCapture(t, "texspritelight", "-in", png, "-out-dir", out, "-maps", "normal", "-depth", "0.02", "-preview", sheet, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("green-up exit %d, stderr=%s", code, stderr)
+	}
+	doc = clitintmask.TslResult{}
+	clitest1.DecodeOne(t, stdout, &doc)
+	if !tslHasDiag(doc, diag.CodeSpritelightGreenUp) || !tslHasDiag(doc, diag.CodeSpritelightFlatNormals) || doc.Preview.Frame != nil || doc.Preview.GIF != "" {
+		t.Fatalf("diagnostics %+v, preview %+v", doc.Diagnostics, doc.Preview)
+	}
+
+	for _, bad := range [][]string{
+		{"-preview", sheet, "-preview-frames", "0"},
+		{"-preview", sheet, "-light-color", "nocolor"},
+		{"-preview", sheet, "-ambient", "#12"},
+		{"-preview", sheet, "-occluder", "1,2,3"},
+		{"-preview", sheet, "-occluder", "1,2,0,4"},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"texspritelight", "-in", png, "-out-dir", out}, bad...)...); code != clicore.ExitUsage {
+			t.Fatalf("%v: exit %d, want usage", bad, code)
+		}
+	}
+}
+
+func tslRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
