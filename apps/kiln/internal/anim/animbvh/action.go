@@ -33,6 +33,8 @@ type action struct {
 
 	// trav is a traversal's plan against its obstacle, nil for any other action.
 	Trav *Traversal `json:"-" yaml:"-" xml:"-"`
+	// Move is a swim's, tread's, crawl's or prone crawl's plan, nil for any other action.
+	Move *moveCycle `json:"-" yaml:"-" xml:"-"`
 
 	// dirName is the side a hit reaction's blow comes from, and ux and uz the way it pushes the body, a unit vector along X and Z.
 	dirName string
@@ -309,6 +311,9 @@ func newAction(o animcore.GaitOptions, S float64, arms []animcore.GaitArm, legs 
 // quantize puts the action's events on frames of fps, fixes its timeline in seconds and returns its length. A jump keeps whole frames in the air, so its height becomes that of the flight that lasts them.
 func (a *action) quantize(fps float64) float64 {
 	snap := func(t float64) float64 { return math.Round(t*fps) / fps }
+	if a.Move != nil {
+		return a.Move.quantize(a, fps)
+	}
 	if a.kind != animcore.GaitJump {
 		a.duration = max(4, math.Round(a.duration*fps)) / fps
 		for i := range a.keys {
@@ -380,6 +385,10 @@ func (a *action) Report(rep *animcore.GaitReport) {
 	rep.Events = a.events
 	if a.Trav != nil {
 		a.Trav.Report(a, rep)
+		return
+	}
+	if a.Move != nil {
+		a.Move.report(rep)
 		return
 	}
 	if a.kind != animcore.GaitJump {
@@ -575,6 +584,9 @@ func (a *action) Pose(g *gaitPose, t, drop float64) (animcore.BodyPose, [2]animc
 	}
 	if a.Trav != nil {
 		return a.poseTraversal(g, t, drop)
+	}
+	if a.Move != nil {
+		return a.Move.pose(g, t)
 	}
 	k := a.At(t)
 	b, feet := a.poseKeyedBody(g, t)
