@@ -1,4 +1,4 @@
-// Package assetgraph is kiln assetgraph: the files of a project directory and the references between them, read by NSGo Game's reference scanner for its own formats and by kiln's for its sidecars, glTF binaries and pipelines, with the files no root reaches, the references that name no file, the textures and materials stored more than once, and how much each folder and root weighs.
+// Package assetgraph is kiln assetgraph: the files of a project directory and the references between them, read by NSGo Game's reference scanner for its own formats and by kiln's for its sidecars, glTF binaries and pipelines, with the files no root reaches, the references that name no file, the textures and materials stored more than once, and how much each folder and root weighs, and the NSGo Game asset groups manifest planned from it, checked against it and laid out in mini game packages.
 package assetgraph
 
 import (
@@ -66,6 +66,9 @@ type Report struct {
 	TotalBytes         int64             `json:"totalBytes"`
 	LFSPointers        []LFSPointer      `json:"lfsPointers"`
 	Warnings           []diag.Diagnostic `json:"-"`
+
+	// g is the graph Build read, which Groups and CheckGroups follow.
+	g *graph
 }
 
 // LFSPointer is a file that is a Git LFS pointer whose content was not fetched. Build reads none of its content, so its references are only those other files make to it.
@@ -605,7 +608,7 @@ func (g *graph) reach(from ...string) map[string]bool {
 }
 
 func (g *graph) report(roots []string) *Report {
-	r := &Report{Roots: roots, Warnings: g.ds}
+	r := &Report{Roots: roots, Warnings: g.ds, g: g}
 	if r.Roots == nil {
 		r.Roots = []string{}
 	}

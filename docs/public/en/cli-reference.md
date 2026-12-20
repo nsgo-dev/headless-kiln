@@ -3660,7 +3660,7 @@ kiln flashcheck [flags] <frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>
 
 ## kiln assetgraph
 
-Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, unfetched Git LFS files, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT.
+Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, unfetched Git LFS files, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT, or write and check NSGo Game's asset groups manifest.
 
 ```sh
 kiln assetgraph [flags] [dir]
@@ -3669,8 +3669,13 @@ kiln assetgraph [flags] [dir]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-dot file` |  | also write the graph as Graphviz DOT to file |
+| `-group-label label=pattern` |  | with -groups, label every group holding a file label=pattern matches: kind:\<kind>, a folder ending in /, or a path.Match pattern; repeatable |
+| `-group-max size` |  | with -groups or -groups-check, fail when a group holds more than size bytes, such as 2MiB |
+| `-groups file` |  | write NSGo Game's asset groups manifest (assets-groups.v1) to file: a group per root, a shared group per set of roots sharing files, each labelled with the roots that load it; paths are relative to the directory |
+| `-groups-check file` |  | check the asset groups manifest file against the graph instead of writing one |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lfs` |  | fail (exit 1) when a file something references is a Git LFS pointer whose content was not fetched |
+| `-platform platform` |  | with -groups or -groups-check, lay out resources/ in packages as game release does for the mini game platform (wechat or douyin) and fail on its package limits and the export preset's caps |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-root file` |  | file or path.Match pattern, relative to the directory, that reachability starts from; repeatable (default every scene, cutscene and game.yaml) |
