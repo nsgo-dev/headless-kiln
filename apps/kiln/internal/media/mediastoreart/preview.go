@@ -28,7 +28,7 @@ var (
 	labelBG   = color.RGBA{R: 18, G: 20, B: 25, A: 255}
 )
 
-// PreviewSheet draws every asset, scaled down and labelled with its store and field over its size, with its safe area outlined; a transparent asset shows over a checkerboard. Assets fill rows in order, and one wider than the sheet gets a row of its own.
+// PreviewSheet draws every asset, scaled to the row height and labelled with its store and field over its size and format, with its safe area outlined; a transparent asset shows over a checkerboard, and one at least twice enlarged is enlarged by a whole factor with its pixels kept square, so a small icon's legibility shows. Assets fill rows in order, each tile as wide as its image or its label, and one wider than the sheet gets a row of its own.
 func PreviewSheet(assets []Asset) *image.RGBA {
 	type tile struct {
 		img  *image.RGBA
@@ -39,8 +39,13 @@ func PreviewSheet(assets []Asset) *image.RGBA {
 	for _, as := range assets {
 		w, h := as.Img.Rect.Dx(), as.Img.Rect.Dy()
 		s := math.Min(float64(sheetRow)/float64(h), float64(sheetWidth-2*sheetGap)/float64(w))
+		if s >= 2 {
+			s = math.Floor(s)
+		}
 		img := thumb(as, max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s))))
-		tw, th := img.Rect.Dx(), img.Rect.Dy()+labelH
+		l1, l2 := labels(as.Spec)
+		tw := min(max(img.Rect.Dx(), mediacore.LabelWidth(l1, labelScale), mediacore.LabelWidth(l2, labelScale)), sheetWidth-2*sheetGap)
+		th := img.Rect.Dy() + labelH
 		if x > sheetGap && x+tw > sheetWidth-sheetGap {
 			x, y, rowH = sheetGap, y+rowH+sheetGap, 0
 		}
@@ -53,9 +58,9 @@ func PreviewSheet(assets []Asset) *image.RGBA {
 		out.Pix[i], out.Pix[i+1], out.Pix[i+2], out.Pix[i+3] = sheetBack.R, sheetBack.G, sheetBack.B, 255
 	}
 	for i, t := range tiles {
-		sp := assets[i].Spec
-		mediacore.DrawLabel(out, image.Pt(t.x, t.y), strings.ToUpper(storeTitle(sp.Store)+" "+sp.Field), labelScale, labelFG, labelBG)
-		mediacore.DrawLabel(out, image.Pt(t.x, t.y+labelLine), fmt.Sprintf("%dx%d", sp.W, sp.H), labelScale, labelFG, labelBG)
+		l1, l2 := labels(assets[i].Spec)
+		mediacore.DrawLabel(out, image.Pt(t.x, t.y), l1, labelScale, labelFG, labelBG)
+		mediacore.DrawLabel(out, image.Pt(t.x, t.y+labelLine), l2, labelScale, labelFG, labelBG)
 		r := t.img.Rect.Add(image.Pt(t.x, t.y+labelH))
 		for yy := range t.img.Rect.Dy() {
 			copy(out.Pix[out.PixOffset(r.Min.X, r.Min.Y+yy):out.PixOffset(r.Max.X, r.Min.Y+yy)], t.img.Pix[t.img.PixOffset(0, yy):t.img.PixOffset(t.img.Rect.Dx(), yy)])
@@ -64,7 +69,12 @@ func PreviewSheet(assets []Asset) *image.RGBA {
 	return out
 }
 
-// thumb is as scaled to w×h over a checkerboard, with its safe area outlined.
+// labels are an asset's two label lines: its store and field, and its size and format.
+func labels(sp Spec) (string, string) {
+	return strings.ToUpper(storeTitle(sp.Store) + " " + sp.Field), strings.ToUpper(fmt.Sprintf("%dx%d %s", sp.W, sp.H, sp.format()))
+}
+
+// thumb is as scaled to w×h over a checkerboard, with its safe area outlined; a whole-factor enlargement keeps pixels square.
 func thumb(as Asset, w, h int) *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	for yy := range h {
@@ -78,7 +88,16 @@ func thumb(as Asset, w, h int) *image.RGBA {
 		}
 	}
 	layer := image.NewRGBA(out.Rect)
-	mediatexdelight.ResampleRGBA(layer, layer.Rect, as.Img, as.Img.Rect)
+	if sw := as.Img.Rect.Dx(); w%sw == 0 && w/sw >= 2 && h == as.Img.Rect.Dy()*(w/sw) {
+		k := w / sw
+		for yy := range h {
+			for xx := range w {
+				copy(layer.Pix[layer.PixOffset(xx, yy):layer.PixOffset(xx, yy)+4], as.Img.Pix[as.Img.PixOffset(xx/k, yy/k):as.Img.PixOffset(xx/k, yy/k)+4])
+			}
+		}
+	} else {
+		mediatexdelight.ResampleRGBA(layer, layer.Rect, as.Img, as.Img.Rect)
+	}
 	mediatexdelight.CompositeOver(out, layer)
 	sp := as.Spec
 	if sp.Safe != (Rect{0, 0, 1, 1}) {

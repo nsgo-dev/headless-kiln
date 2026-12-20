@@ -101,6 +101,14 @@ var upperGlyphs = map[byte][glyphH]uint8{
 	' ': {0b000, 0b000, 0b000, 0b000, 0b000},
 }
 
+// LabelWidth is the width in pixels DrawLabel gives s at scale, backing pill included.
+func LabelWidth(s string, scale int) int {
+	if len(s) == 0 || scale <= 0 {
+		return 0
+	}
+	return (len(s)*glyphW+(len(s)-1)*glyphGap)*scale + 2*max(2, scale*2)
+}
+
 // DrawLabel draws an uppercase ASCII label s with a dark backing pill at at onto dst.
 func DrawLabel(dst *image.RGBA, at image.Point, s string, scale int, fg, bg color.RGBA) {
 	if len(s) == 0 || scale <= 0 {

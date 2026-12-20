@@ -3487,11 +3487,12 @@ kiln appicon chest.glb -o assets/icons -bg '#2d6cdf,#163a7a' -outline 10 -shadow
 
 ### Store capsule art
 
-`kiln storeart` renders the marketing images Steam, itch.io and Google Play require from a scene or model and a logo: each asset at its exact size, the subject reframed inside the asset's safe area, the logo where the asset expects it, and `storeart.json` listing every file, its size, the store field it is for, its safe area and where the subject and logo landed.
+`kiln storeart` renders the marketing images Steam, itch.io and Google Play require, and with `-stores steam-community` Steam's Community items and client icons, from a scene or model and a logo: each asset at its exact size, the subject reframed inside the asset's safe area, the logo where the asset expects it, and `storeart.json` listing every file, its size, the store field it is for, its safe area and where the subject and logo landed.
 
 ```sh
 kiln storeart meadow.scene.yaml -target hero -logo logo.png -o store -preview sheet.png
 kiln storeart chest.glb -title "Chest Quest" -bg '#2d6cdf,#163a7a' -stores steam,itch
+kiln storeart chest.glb -title "Chest Quest" -bg '#1d2638,#0b0e14' -stores steam-community -cards 8
 ```
 
 | Key | Size | Layout and rules |
@@ -3506,12 +3507,21 @@ kiln storeart chest.glb -title "Chest Quest" -bg '#2d6cdf,#163a7a' -stores steam
 | `steam.library_logo` | 1280×720 | The logo alone on transparency, 1280 wide or 720 tall. |
 | `itch.cover` | 630×500 | itch.io's 315:250 cover; subject top, logo bottom. |
 | `play.feature_graphic` | 1024×500 | 24-bit PNG without alpha; logo left, subject right of centre. |
+| `steam-community.app_icon` | 184×184 | JPG, the subject on the background; Steam's compact library and chat icon. |
+| `steam-community.shortcut_icon` | 256×256 | `.ico` holding 256, 48, 32 and 16, the subject on transparency. |
+| `steam-community.card_logo` | 206×44 | The logo alone on transparency, legible on black and on white. |
+| `steam-community.card_NN_small` | 206×184 | PNG card art; the subject stays clear of the title and frame Steam overlays. |
+| `steam-community.card_NN_large` | 1920×1080 | JPG under 350 KB, from the same camera as the small card. |
+| `steam-community.profile_background_N` | 1920×1080 | Three JPGs under 350 KB, dimmed, no logo, sides and bottom faded to black. |
+| `steam-community.emoticon_N_small`, `_large` | 18×18, 54×54 | Five emoticons, the subject cropped tight on transparency. |
+| `steam-community.badge_level_N`, `badge_foil` | 80×80 | Levels 1 to 5 in bronze, silver, gold, platinum and diamond frames with a pip per level, and a rainbow foil frame with sparkles. |
 
-- The sizes and rules come from Steamworks' [store graphical assets](https://partner.steamgames.com/doc/store/assets/standard), [library assets](https://partner.steamgames.com/doc/store/assets/libraryassets) and [graphical asset rules](https://partner.steamgames.com/doc/store/assets/rules), itch.io's [cover image guidance](https://itch.io/docs/creators/getting-started) and Google Play's [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151). Steam names a safe area only for the library hero and Google Play leaves its feature graphic's cutoff zones unmeasured, so elsewhere Kiln keeps content 5% from each edge, and 10% on the feature graphic; the manifest's `safeSource` says whose rule each safe area is.
+- The sizes and rules come from Steamworks' [store graphical assets](https://partner.steamgames.com/doc/store/assets/standard), [library assets](https://partner.steamgames.com/doc/store/assets/libraryassets), [graphical asset rules](https://partner.steamgames.com/doc/store/assets/rules), [Community items](https://partner.steamgames.com/doc/marketing/tradingcards) and [community and client icons](https://partner.steamgames.com/doc/store/assets/community), itch.io's [cover image guidance](https://itch.io/docs/creators/getting-started) and Google Play's [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151). Steam names a safe area only for the library hero and Google Play leaves its feature graphic's cutoff zones unmeasured, so elsewhere Kiln keeps content 5% from each edge, 10% on the feature graphic, and off the top 20% and bottom 16% of a small card where Steam draws the title and frame; the manifest's `safeSource` says whose rule each safe area is.
 - Kiln renders the key art three times, wide, tall and square, each from a camera that frames `-target` (or the whole scene) at `-yaw`, `-pitch` and `-fov`, and cuts every asset from the render of its aspect. `-bg scene` (the default) keeps the scene's environment and lights; a colour, `#top,#bottom` gradient or image puts the subject alone, lit by `-studio-preset`, in front of it. A scene with a ground or sky needs `-target`, since the subject is what each asset fits into its box. `-scale` lowers the render resolution for drafts.
+- `-cards` (5 to 15, default 5) sets the number of trading cards. Card N, emoticon N and profile background N share a camera turned (N-1)/`-cards` of a full circle from `-yaw`, with the lights turning along, so each card shows another side of the subject; the icons and badges use `-yaw`'s camera.
 - `-logo` is a PNG trimmed to its visible pixels; `-title` draws the logo from text with `-font` (Go Bold by default), `-title-color` and `-title-outline`. Logos on art get a soft shadow.
-- Broken store rules are `store-art-rule` warnings, such as a capsule without a logo or a logo image without transparency for the library logo; a logo or subject outside its safe area, or a small capsule logo that does not nearly fill it, is `store-art-safe-area`. Both are in the `-json` diagnostics and the manifest's `warnings`.
-- `-preview` draws every asset on one sheet with its safe area outlined. Output is bit-exact for the same flags with `-device cpu`, the default.
+- Broken store rules are `store-art-rule` warnings, such as a capsule without a logo, a logo image without transparency for the library logo, an 18×18 emoticon whose subject covers under 20% of it or blends into Steam's #1B1B1B backdrop, a card logo that fades into black or white, a JPG over 350 KB, a bright or unfaded profile background, or two badge levels that look the same; a logo or subject outside its safe area, or a small capsule logo that does not nearly fill it, is `store-art-safe-area`. Both are in the `-json` diagnostics and the manifest's `warnings`.
+- `-preview` draws every asset on one sheet with its safe area outlined, enlarging small icons by whole factors so their pixels show as Steam shows them. Output is bit-exact for the same flags with `-device cpu`, the default.
 
 ### 2D skeletal rigs
 
@@ -4112,5 +4122,5 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `dismember-weak-boundary` | mesh | error or warning | A `kiln dismember` cut has no clear weight boundary: no triangle weighs most on the joint and the joints under it (an error, and the cut has no piece), the piece weighs less than 0.75 on its joints on average, so the cut line is a guess, or the piece touches no other part of the skin. The fix is a joint the skin is weighted to, or sharper weights around it. |
 | `dismember-non-manifold` | mesh | warning | A `kiln dismember` cut crosses edges or vertices where more than two faces meet, which its boundary loop leaves out. The fix is `kiln mesh -repair` before cutting. |
 | `dismember-cap-open` | mesh | warning | A `kiln dismember` boundary does not close into a loop, as along a hole or an open edge, or closes around no area, and is left uncapped; or a cap folds over itself. The fix is closing the holes along the cut or cutting at another joint. |
-| `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, or alpha on Google Play's feature graphic. The fix is `-logo` or `-title`, or a logo PNG with a transparent background. |
+| `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

@@ -1,4 +1,4 @@
-// Package mediastoreart lays rendered key art and a logo out as the marketing images stores require: Steam's capsules, page background and library assets, itch.io's cover image and Google Play's feature graphic. It plans one key art render per aspect, reframes it for every asset, checks each asset against its store's rules and writes the files, a manifest and a preview sheet. It backs kiln storeart.
+// Package mediastoreart lays rendered key art and a logo out as the marketing images stores require: Steam's capsules, page background and library assets, Steam's Community items (trading cards, profile backgrounds, emoticons and badges) and client icons, itch.io's cover image and Google Play's feature graphic. It plans one key art render per aspect, reframes it for every asset, checks each asset against its store's rules and writes the files, a manifest and a preview sheet. It backs kiln storeart.
 package mediastoreart
 
 import (
@@ -17,7 +17,17 @@ const (
 )
 
 // StoreNames lists the stores in the order assets are written.
-var StoreNames = []string{Steam, Itch, Play}
+var StoreNames = []string{Steam, SteamCommunity, Itch, Play}
+
+// DefaultStores is -stores' default: every store but Steam's Community items, which a release adds once it has trading cards.
+const DefaultStores = Steam + "," + Itch + "," + Play
+
+// File formats a spec is written in.
+const (
+	FormatPNG = "png"
+	FormatJPG = "jpg"
+	FormatICO = "ico"
+)
 
 // Aspect is the key art render an asset is cut from.
 type Aspect string
@@ -97,6 +107,17 @@ type Spec struct {
 	Dim float64
 	// MinLogoFill is the fraction of the safe area's width or height the logo must reach, 0 for no minimum.
 	MinLogoFill float64
+	// View is the camera view the key art is rendered from: 0 is -yaw's, and further views turn evenly around the subject (ViewYaw).
+	View int
+	// Format is the file format, FormatPNG when empty; MaxBytes caps the encoded file, 0 for no cap.
+	Format   string
+	MaxBytes int
+	// Fade darkens the sides and bottom to black, as Steam's profile backgrounds must.
+	Fade bool
+	// Badge draws the subject inside a badge frame: levels 1 to BadgeLevels, BadgeFoil for the foil badge; 0 for none.
+	Badge int
+	// Legible assets must read at their size on Steam's emoticon backdrop; LogoOnDarkAndLight logos must read on black and on white.
+	Legible, LogoOnDarkAndLight bool
 	// Doc is the store's documentation the size and rules come from.
 	Doc string
 }
@@ -122,7 +143,7 @@ var kilnSafe = Rect{0, 0, 1, 1}.inset(0.05)
 // heroSafe is Steam's centred 860x380 safe area of the 3840x1240 library hero.
 var heroSafe = pxRect((3840-860)/2, (1240-380)/2, 860, 380, 3840, 1240)
 
-// Specs lists every asset in the order it is written.
+// Specs lists every asset of Steam's store pages, itch.io and Google Play in the order it is written; CommunitySpecs lists Steam's Community items.
 var Specs = []Spec{
 	{Key: "steam.header_capsule", File: "steam/header_capsule.png", Store: Steam, Field: "Header Capsule", W: 920, H: 430, Aspect: Wide,
 		Safe: kilnSafe, SafeSource: SafeKiln, Logo: Rect{0.06, 0.18, 0.48, 0.82}, Subject: Rect{0.52, 0.07, 0.94, 0.93}, LogoRule: LogoRequired, Dim: 1, Doc: DocSteamStore},
@@ -146,8 +167,8 @@ var Specs = []Spec{
 		Safe: Rect{0.1, 0.1, 0.9, 0.9}, SafeSource: SafeKiln, Logo: Rect{0.12, 0.3, 0.47, 0.7}, Subject: Rect{0.53, 0.12, 0.88, 0.88}, LogoRule: LogoOptional, Opaque: true, Dim: 1, Doc: DocPlay},
 }
 
-// ParseStores reads -stores, a comma-separated list of steam, itch and play, and returns their specs in the order Specs lists them.
-func ParseStores(spec string) ([]Spec, error) {
+// ParseStores reads -stores, a comma-separated list of steam, steam-community, itch and play, and returns their specs in the order StoreNames lists the stores; steam-community has cards trading cards.
+func ParseStores(spec string, cards int) ([]Spec, error) {
 	want := map[string]bool{}
 	for _, s := range strings.Split(spec, ",") {
 		s = strings.ToLower(strings.TrimSpace(s))
@@ -163,9 +184,22 @@ func ParseStores(spec string) ([]Spec, error) {
 		return nil, fmt.Errorf("no store named: want %s", strings.Join(StoreNames, ", "))
 	}
 	var out []Spec
-	for _, sp := range Specs {
-		if want[sp.Store] {
-			out = append(out, sp)
+	for _, store := range StoreNames {
+		if !want[store] {
+			continue
+		}
+		if store == SteamCommunity {
+			cs, err := CommunitySpecs(cards)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, cs...)
+			continue
+		}
+		for _, sp := range Specs {
+			if sp.Store == store {
+				out = append(out, sp)
+			}
 		}
 	}
 	return out, nil

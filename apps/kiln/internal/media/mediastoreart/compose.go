@@ -13,7 +13,7 @@ import (
 // subjectThreshold is the alpha above which a pixel counts as the subject's.
 const subjectThreshold = 8
 
-// KeyArt is one aspect's render.
+// KeyArt is one view and aspect's render.
 type KeyArt struct {
 	Plan Plan
 	// Subject is the subject alone on transparency, from the plan's camera; it locates the subject and, without Scene, is what assets show.
@@ -24,8 +24,8 @@ type KeyArt struct {
 
 // Inputs is what Build lays out.
 type Inputs struct {
-	// Art holds a render for every aspect the specs use.
-	Art map[Aspect]*KeyArt
+	// Art holds a render for every view and aspect the specs use.
+	Art map[ArtKey]*KeyArt
 	// Background fills assets when the key art has no Scene.
 	Background mediaappicon.Background
 	// Logo is the trimmed logo, premultiplied, or nil for none.
@@ -40,6 +40,8 @@ type Asset struct {
 	Img  *image.RGBA
 	// SubjectRect and LogoRect bound the visible subject and logo pixels; empty when the asset shows neither.
 	SubjectRect, LogoRect image.Rectangle
+	// Data is the encoded file once Encode has run.
+	Data []byte
 }
 
 // ErrEmpty is returned when a key art render shows no subject.
@@ -54,16 +56,16 @@ func Build(in Inputs, specs []Spec) ([]Asset, error) {
 			}
 		}
 	}
-	bounds := map[Aspect]image.Rectangle{}
-	for asp, a := range in.Art {
+	bounds := map[ArtKey]image.Rectangle{}
+	for k, a := range in.Art {
 		b := mediatexdelight.AlphaBounds(a.Subject, subjectThreshold)
 		if b.Empty() {
-			return nil, fmt.Errorf("%s key art: %w", asp, ErrEmpty)
+			return nil, fmt.Errorf("view %d %s key art: %w", k.View, k.Aspect, ErrEmpty)
 		}
 		if a.Scene != nil && a.Scene.Rect != a.Subject.Rect {
-			return nil, fmt.Errorf("storeart: %s scene and subject renders differ in size", asp)
+			return nil, fmt.Errorf("storeart: view %d %s scene and subject renders differ in size", k.View, k.Aspect)
 		}
-		bounds[asp] = b
+		bounds[k] = b
 	}
 	out := make([]Asset, 0, len(specs))
 	for _, sp := range specs {
@@ -71,11 +73,12 @@ func Build(in Inputs, specs []Spec) ([]Asset, error) {
 		if sp.Aspect == "" {
 			as.Img = image.NewRGBA(image.Rect(0, 0, sp.W, sp.H))
 		} else {
-			art, ok := in.Art[sp.Aspect]
+			k := ArtKey{View: sp.View, Aspect: sp.Aspect}
+			art, ok := in.Art[k]
 			if !ok {
-				return nil, fmt.Errorf("storeart: no %s key art for %s", sp.Aspect, sp.Key)
+				return nil, fmt.Errorf("storeart: no view %d %s key art for %s", sp.View, sp.Aspect, sp.Key)
 			}
-			as.Img, as.SubjectRect = cut(sp, art, bounds[sp.Aspect], in.Background)
+			as.Img, as.SubjectRect = cut(sp, art, bounds[k], in.Background)
 		}
 		if in.Logo != nil && !sp.Logo.Empty() {
 			as.LogoRect = placeLogo(as.Img, sp.Logo.Px(sp.W, sp.H), in.Logo, in.LogoShadow && sp.Aspect != "", sp.LogoRule == LogoOnly)
@@ -85,7 +88,7 @@ func Build(in Inputs, specs []Spec) ([]Asset, error) {
 	return out, nil
 }
 
-// cut reframes art for sp: the subject, bounded by sb in the render, is scaled to fit sp's subject box and centred in it, and the window of the render that maps onto the asset is resampled to its size. The fit leaves a render pixel around sb, which is how far the bilinear filter spreads the subject's edge when the render is enlarged.
+// cut reframes art for sp: the subject, bounded by sb in the render, is scaled to fit sp's subject box and centred in it, and the window of the render that maps onto the asset is resampled to its size. A transparent asset shows the subject alone, inside its badge frame for a badge. The fit leaves a render pixel around sb, which is how far the bilinear filter spreads the subject's edge when the render is enlarged.
 func cut(sp Spec, art *KeyArt, sb image.Rectangle, bg mediaappicon.Background) (*image.RGBA, image.Rectangle) {
 	box := sp.Subject.Px(sp.W, sp.H)
 	k := math.Min(float64(box.Dx())/float64(sb.Dx()+2), float64(box.Dy())/float64(sb.Dy()+2))
@@ -97,15 +100,24 @@ func cut(sp Spec, art *KeyArt, sb image.Rectangle, bg mediaappicon.Background) (
 	subject := image.NewRGBA(image.Rect(0, 0, sp.W, sp.H))
 	mediatexdelight.ResampleRGBA(subject, subject.Rect, window(art.Subject, win, false), image.Rect(0, 0, win.Dx(), win.Dy()))
 	var img *image.RGBA
-	if art.Scene != nil {
+	switch {
+	case sp.Badge > 0:
+		img = badgeFrame(sp.W, sp.H, sp.Badge)
+		mediatexdelight.CompositeOver(img, subject)
+	case sp.Transparent:
+		img = subject
+	case art.Scene != nil:
 		img = image.NewRGBA(subject.Rect)
 		mediatexdelight.ResampleRGBA(img, img.Rect, window(art.Scene, win, true), image.Rect(0, 0, win.Dx(), win.Dy()))
-	} else {
+	default:
 		img = bg.Opaque(sp.W, sp.H)
 		mediatexdelight.CompositeOver(img, subject)
 	}
 	if sp.Dim > 0 && sp.Dim < 1 {
 		dim(img, sp.Dim)
+	}
+	if sp.Fade {
+		fadeEdges(img)
 	}
 	return img, mediatexdelight.AlphaBounds(subject, subjectThreshold)
 }
