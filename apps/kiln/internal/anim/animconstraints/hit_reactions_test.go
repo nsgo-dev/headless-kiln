@@ -306,3 +306,40 @@ func TestStun(t *testing.T) {
 		}
 	}
 }
+
+// TestHitReactionsAboveGround keeps every leg joint, the head and the hands of each hit reaction, in every direction, travelling and in place, above the ground on every frame, within groundSlack of the joint sitting inside the skin that touches it.
+func TestHitReactionsAboveGround(t *testing.T) {
+	const groundSlack = 0.02
+	joints := []string{"Head", "LeftHand", "RightHand"}
+	for _, side := range []string{"Left", "Right"} {
+		joints = append(joints, side+"UpperLeg", side+"LowerLeg", side+"Foot", side+"Toes")
+	}
+	for _, kind := range []string{animcore.GaitHit, animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animbvh.GaitStun} {
+		for _, dir := range animbvh.HitDirs {
+			for _, inPlace := range []bool{false, true} {
+				if inPlace && kind != animbvh.GaitStagger && kind != animbvh.GaitKnockdown {
+					continue
+				}
+				c := genHit(t, animcore.GaitOptions{Kind: kind, Dir: dir, InPlace: inPlace})
+				for _, name := range joints {
+					j := boneOf(t, c.rp, name)
+					low, at := float32(math.Inf(1)), 0
+					for f, fr := range c.frames {
+						if y := c.rp.Globals(fr)[j].Pos.Y; y < low {
+							low, at = y, f
+						}
+					}
+					if low < -groundSlack {
+						t.Errorf("%s -dir %s in place %v: %s %.3f m below the ground at frame %d", kind, dir, inPlace, name, -low, at)
+					}
+				}
+				if kind == animbvh.GaitStun {
+					break
+				}
+			}
+			if kind == animbvh.GaitStun {
+				break
+			}
+		}
+	}
+}

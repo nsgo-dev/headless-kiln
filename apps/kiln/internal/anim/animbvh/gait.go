@@ -692,6 +692,9 @@ func (g *gaitPose) SolveLegs(local []math3d.Transform, feet [2]animcore.FootPose
 		gl := rp.Globals(local)
 		hipsRot := gl[g.hips].Rot.Mul(rp.RestG[g.hips].Rot.Inverse())
 		fwd := hipsRot.RotateVec3(math3d.Vec3{Z: 1})
+		if feet[i].Knee != (math3d.Vec3{}) {
+			fwd = feet[i].Knee
+		}
 		u, k, f := gl[l.Upper].Pos, gl[l.Lower].Pos, gl[l.Foot].Pos
 		pole := k.Add(fwd.Scale(float32(g.S)))
 		_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, feet[i].Ankle, pole)
