@@ -684,6 +684,7 @@ speakers:
 kiln music -mood heroic -o audio/music
 kiln music -mood dungeon -bars 32 -intro-bars 2 -wave -midi -stems audio/stems -o audio/music
 kiln music -mood boss -key G -scale harmonic-minor -bpm 180 -intro-bars 1 -split -name final -o audio/music
+kiln music -adaptive -mood dungeon -levels explore,alert,fight -sync beat -asset-dir audio/music -o audio/music
 ```
 
 - `-mood` picks the tempo, key, scale, progression style and instrumentation: `heroic` (D major, 144 bpm), `calm` (F major, 92), `tense` (E minor, 152), `dungeon` (A phrygian, 100), `boss` (C harmonic minor, 172) and `title` (C major, 120). `-key` (C, F#, Bb and so on), `-scale` (`major`, `minor`, `dorian`, `phrygian`, `lydian`, `mixolydian` or `harmonic-minor`) and `-bpm` override it.
@@ -695,6 +696,16 @@ kiln music -mood boss -key G -scale harmonic-minor -bpm 180 -intro-bars 1 -split
 - `<name>.beatmap.yaml` is an NSGo Game `pkg/rhythm` beat map of the grid, beat 0 at the file's start, for rhythm games and beat-synced effects. `-midi` writes `<name>.mid`, a type 1 MIDI file with a track per channel, the drums on channel 10 and `loopStart` and `loopEnd` markers, to edit the melody in a DAW.
 - `-name` defaults to the mood's name. The same flags and `-seed` write the same bytes.
 - `-json` reports the key, scale, tempo, chords per bar with their numerals and functions, sections with their sample frames, the loop point, the channels, the loudness and the files.
+
+`-adaptive` writes intensity levels of one piece and stingers, with an NSGo Game music resource that switches between them, as FMOD and Wwise interactive music does:
+
+- `-levels` (`calm,tense,combat`) names 2 to 6 levels, lowest first. Every level plays the same chords and melody in the same key, tempo and bar grid, and the highest is the song `-wave` writes. Lower levels play fewer channels, less densely: the wave pad plays at every level; below the middle the bass plays half notes and the lead only its notes on the beat; the arpeggio enters a quarter of the way up at half its rate; the drums go from a kick on each downbeat to the mood's groove without fills, then the full kit.
+- Each level is `-bars` bars with no intro, written as stems `<name>-<level>-<channel>.wav`. A stem two levels play alike is written once, under the lower level's name, and both levels list it.
+- The stingers are `<name>-victory.wav` (two bars landing on the tonic), `<name>-danger.wav` (one bar over the dominant) and `<name>-discovery.wav` (a bar's tonic arpeggio), in the piece's key and tempo, whole bars long and silent by their end.
+- `<name>.music.yaml` is a `type: music` resource. Its clips are the levels, looping and listing their stems, and the stingers, each with the level `next` plays after it: the lowest after victory and discovery, the highest after danger. Its transitions are the rules `InteractiveMusic.SwitchTo` looks up: up a level on the next `-sync` point (`bar` or `beat`) with a beat's fade out, to the highest level through `via: danger` so it starts the bar after the stinger; down a level on the next point with a bar's fade out and a beat's fade in; from any clip to a level on the next point; from any clip to a stinger on the next beat. NSGo Game starts a clip from its first bar, so with `-sync beat` the new level's bars start on that beat. Clip paths are file names under `-asset-dir`, the path of `-o` from the project root.
+- NSGo Game loops a clip's whole file and reads no loop point from the resource or the WAV ([nsgo-game#4151](https://github.com/nsgo-dev/nsgo-game/issues/4151)), so each level file is exactly its loop, with a `smpl` loop over the whole file and its last bar's release tails wrapped into its start. `-intro-bars`, `-split` and `-stems` do not combine with `-adaptive`.
+- `InteractiveMusic` starts stems and transitions on their exact sample only when each file fits `audio.SoundLimits`, 5 seconds by default; otherwise it falls back to `audio.Player` on the nearest engine frame. Raise `MaxDuration` above a level's length, which `-json` reports as `seconds`, and `MaxDecodedBytes` to hold every file.
+- One gain puts the highest level at `-lufs` and applies to every file, so the levels keep their relative loudness; it is lowered when a level or stinger would pass -1 dBTP, and no limiter touches the files. The tempo is rounded to the `float32` the resource stores, so the files' bars are the runtime's. `-midi` writes `<name>-<level>.mid` per level, and `-json` adds the levels, their stems, the stingers and the frames in a bar.
 
 ### Scattering by rules
 

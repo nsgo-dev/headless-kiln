@@ -6,10 +6,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/rhythm"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
@@ -186,6 +188,14 @@ func TestMusicFlagErrors(t *testing.T) {
 		{[]string{"-lufs", "-2"}, "-lufs must be"},
 		{[]string{"-split"}, "-split needs an intro"},
 		{[]string{"-name", "a/b"}, "-name must be a plain file name"},
+		{[]string{"-levels", "a,b"}, "-levels needs -adaptive"},
+		{[]string{"-sync", "beat"}, "-sync needs -adaptive"},
+		{[]string{"-adaptive", "-intro-bars", "1"}, "-intro-bars does not combine with -adaptive"},
+		{[]string{"-adaptive", "-stems", "x"}, "-stems does not combine with -adaptive"},
+		{[]string{"-adaptive", "-levels", "calm"}, "-levels must name 2 to 6 levels"},
+		{[]string{"-adaptive", "-levels", "calm,victory"}, "stinger's name"},
+		{[]string{"-adaptive", "-sync", "half"}, "-sync must be bar or beat"},
+		{[]string{"-adaptive", "-asset-dir", "../music"}, "-asset-dir must be"},
 	} {
 		var out, errBuf bytes.Buffer
 		code := Run(append([]string{"music", "-o", t.TempDir(), "-json"}, c.args...), bytes.NewReader(nil), &out, &errBuf)
@@ -196,6 +206,95 @@ func TestMusicFlagErrors(t *testing.T) {
 		var doc musicResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil || doc.OK || !strings.Contains(doc.Error, c.want) {
 			t.Errorf("%v: error %q (%v), want %q", c.args, doc.Error, err, c.want)
+		}
+	}
+}
+
+func TestMusicAdaptive(t *testing.T) {
+	dir := t.TempDir()
+	doc := runMusic(t, "-adaptive", "-mood", "tense", "-bars", "8", "-levels", "explore,alert,fight,boss", "-sync", "beat", "-asset-dir", "audio/music", "-midi", "-name", "cave", "-o", dir)
+	ad := doc.Adaptive
+	if ad == nil || ad.Sync != "beat" || len(ad.Levels) != 4 || len(ad.Stingers) != 3 || doc.IntroBars != 0 || doc.Loop.StartFrame != 0 {
+		t.Fatalf("report %+v %+v", doc.Summary, ad)
+	}
+	bar := int(math.Round(4 * 60 / 152.0 * 44100))
+	frames := int(math.Round(8 * 4 * 60 / 152.0 * 44100))
+	if ad.BarFrames != bar || doc.Frames != frames || doc.Loop.EndFrame != frames {
+		t.Fatalf("bar %d frames %d loop %+v, want %d and %d", ad.BarFrames, doc.Frames, doc.Loop, bar, frames)
+	}
+	if doc.LUFS == nil || *doc.LUFS > -15.7 || doc.TruePeak == nil || *doc.TruePeak > -1 {
+		t.Errorf("lufs %v true peak %v", doc.LUFS, doc.TruePeak)
+	}
+	data, err := os.ReadFile(doc.Files.Music)
+	if err != nil || doc.Files.Music != filepath.Join(dir, "cave.music.yaml") {
+		t.Fatalf("%s: %v", doc.Files.Music, err)
+	}
+	m, err := resource.ParseAs[*resource.Music](data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if m.Name != "cave" || m.BPM != 152 || m.BeatsPerBar != 4 || len(m.Clips) != 7 {
+		t.Fatalf("resource %+v", m)
+	}
+	// Every file the resource names is written under -o, at the path below -asset-dir, and every level's stem is one loop of the same length with a whole-file smpl loop.
+	read := func(p string) *audioconv.Buffer {
+		rel, ok := strings.CutPrefix(p, "audio/music/")
+		if !ok {
+			t.Fatalf("%s is not under -asset-dir", p)
+		}
+		return readWAV(t, filepath.Join(dir, rel))
+	}
+	written := map[string]bool{}
+	for i, c := range m.Clips {
+		if i < 4 {
+			if c.Name != ad.Levels[i].Name || !c.Loop || !slices.Equal(c.Stems, ad.Levels[i].Stems) {
+				t.Fatalf("clip %+v, level %+v", c, ad.Levels[i])
+			}
+			sum := make([]float64, frames)
+			for _, p := range c.Stems {
+				b := read(p)
+				written[p] = true
+				if b.Frames() != frames || b.SampleRate != 44100 || b.Loop == nil || b.Loop.Start != 0 || b.Loop.End != frames {
+					t.Fatalf("%s: %d frames, loop %+v", p, b.Frames(), b.Loop)
+				}
+				for j, v := range b.Samples {
+					sum[j] += v
+				}
+			}
+			// No click where the level loops: the stems' sum steps over its seam no more than within.
+			if s := mediaaudioprep.Seam(&audioconv.Buffer{SampleRate: 44100, Channels: 1, Samples: sum}, 0, frames); s.Seam > 20*s.Typical {
+				t.Errorf("%s: seam %g against a typical %g", c.Name, s.Seam, s.Typical)
+			}
+			if midi, err := os.ReadFile(ad.Levels[i].MIDI); err != nil || !bytes.HasPrefix(midi, []byte("MThd")) {
+				t.Errorf("%s midi: %v", c.Name, err)
+			}
+			continue
+		}
+		st := ad.Stingers[i-4]
+		b := read(c.Source)
+		if c.Name != st.Name || c.Loop || c.Source != st.Source || b.Loop != nil || b.Frames() != int(math.Round(float64(st.Bars*4)*60/152.0*44100)) || st.Frames != b.Frames() {
+			t.Fatalf("stinger clip %+v, report %+v, %d frames, loop %v", c, st, b.Frames(), b.Loop)
+		}
+	}
+	if len(written) != len(doc.Files.Stems) {
+		t.Errorf("%d stems named, %d written", len(written), len(doc.Files.Stems))
+	}
+	if ad.Levels[0].Stems[len(ad.Levels[0].Stems)-1] != "audio/music/cave-explore-wave.wav" || ad.Levels[3].Stems[len(ad.Levels[3].Stems)-1] != "audio/music/cave-explore-wave.wav" {
+		t.Errorf("the wave stem is not shared: %v %v", ad.Levels[0].Stems, ad.Levels[3].Stems)
+	}
+
+	// The same flags write the same bytes.
+	again := t.TempDir()
+	runMusic(t, "-adaptive", "-mood", "tense", "-bars", "8", "-levels", "explore,alert,fight,boss", "-sync", "beat", "-asset-dir", "audio/music", "-midi", "-name", "cave", "-o", again)
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != len(doc.Files.Stems)+3+1+1+4 {
+		t.Errorf("%d files written", len(entries))
+	}
+	for _, e := range entries {
+		a, _ := os.ReadFile(filepath.Join(dir, e.Name()))
+		b, _ := os.ReadFile(filepath.Join(again, e.Name()))
+		if len(a) == 0 || !bytes.Equal(a, b) {
+			t.Errorf("%s differs between runs", e.Name())
 		}
 	}
 }

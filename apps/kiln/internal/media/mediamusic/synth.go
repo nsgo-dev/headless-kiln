@@ -216,7 +216,7 @@ func (s *Song) drumHits() (map[int][]float64, error) {
 	return out, nil
 }
 
-// renderChannel renders channel ch. With passes 0 it is the song file: intro notes stop at the loop start and loop notes' tails past the end wrap to the loop start. With passes above 0 it plays the intro and then the loop passes times with every tail ringing on, as the file plays looped, for checking the seams.
+// renderChannel renders channel ch. With passes 0 it is the song file: intro notes stop at the loop start and loop notes' tails past the end wrap to the loop start, or, in a stinger, stop at its end. With passes above 0 it plays the intro and then the loop passes times with every tail ringing on, as the file plays looped, for checking the seams.
 func (s *Song) renderChannel(ch int, passes int, hits map[int][]float64) []float64 {
 	loopLen := s.Frames - s.LoopStart
 	size := s.Frames
@@ -252,13 +252,20 @@ func (s *Song) renderChannel(ch int, passes int, hits map[int][]float64) []float
 		}
 		for k, v := range x {
 			i := n.frame + k
-			if !inLoop && i >= s.LoopStart {
+			if (!inLoop && i >= s.LoopStart) || (s.oneShot && i >= s.Frames) {
 				break
 			}
 			if i >= s.Frames {
 				i = s.LoopStart + (i-s.Frames)%loopLen
 			}
 			out[i] += v
+		}
+	}
+	if s.oneShot && passes == 0 {
+		// A stinger fades out over its last 5 ms, so whatever still rings at its end stops without a click.
+		fade := min(len(out), s.Rate/200)
+		for i := range fade {
+			out[len(out)-1-i] *= float64(i) / float64(fade)
 		}
 	}
 	return out

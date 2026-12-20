@@ -21,7 +21,7 @@ import (
 // MusicCommand composes and renders original, seeded, loopable chiptune game music.
 var MusicCommand = &clikit.Command{
 	Name:    "music",
-	Summary: "Compose and render original, seeded, loopable game music in a retro chip style for jams, prototypes and placeholder tracks, as BeepBox and FamiTracker channel music does: a chord progression from a functional grammar per mood, a bass line on the roots, a lead melody of chord and passing tones in an A A' B A form, an arpeggio and drums, on two pulse channels, a triangle, a noise channel and an optional wave channel; writes a 16-bit WAV whose smpl loop starts after an optional intro with release tails wrapped into the loop's start, or split intro and loop files, per-channel stems, an NSGo Game beat map of the grid and a MIDI file",
+	Summary: "Compose and render original, seeded, loopable game music in a retro chip style for jams, prototypes and placeholder tracks, as BeepBox and FamiTracker channel music does: a chord progression from a functional grammar per mood, a bass line on the roots, a lead melody of chord and passing tones in an A A' B A form, an arpeggio and drums, on two pulse channels, a triangle, a noise channel and an optional wave channel; writes a 16-bit WAV whose smpl loop starts after an optional intro with release tails wrapped into the loop's start, or split intro and loop files, per-channel stems, an NSGo Game beat map of the grid and a MIDI file; -adaptive writes intensity levels of one piece as layered looping stems, victory, danger and discovery stingers in its key and an NSGo Game music resource switching between them on the bar or beat, as FMOD and Wwise interactive music does",
 	Define:  musicDefine,
 }
 
@@ -35,24 +35,27 @@ type musicFiles struct {
 	BeatMap string            `json:"beatmap"`
 	MIDI    string            `json:"midi,omitempty"`
 	Stems   map[string]string `json:"stems,omitempty"`
+	Music   string            `json:"music,omitempty"`
 }
 
 type musicResult struct {
 	clikit.Result
 	mediamusic.Summary
-	Seed     uint64     `json:"seed"`
-	Files    musicFiles `json:"files"`
-	LUFS     *float64   `json:"lufs,omitempty"`
-	TruePeak *float64   `json:"truePeak,omitempty"`
-	Notes    []string   `json:"notes,omitempty"`
+	Seed     uint64       `json:"seed"`
+	Files    musicFiles   `json:"files"`
+	LUFS     *float64     `json:"lufs,omitempty"`
+	TruePeak *float64     `json:"truePeak,omitempty"`
+	Notes    []string     `json:"notes,omitempty"`
+	Adaptive *adaptiveDoc `json:"adaptive,omitempty"`
 }
 
 func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
-		outDir, name, stems string
-		lufs                float64
-		split, midi, asJSON bool
-		o                   = mediamusic.DefaultOptions()
+		outDir, name, stems       string
+		levels, sync, assetDir    string
+		lufs                      float64
+		split, midi, asJSON, adpt bool
+		o                         = mediamusic.DefaultOptions()
 	)
 	fs.StringVar(&o.Mood, "mood", o.Mood, "`mood` preset picking the tempo, key, scale, progression style and instrumentation: "+strings.Join(mediamusic.MoodNames(), ", "))
 	fs.StringVar(&o.Key, "key", "", "tonic `note`, such as C, F# or Bb; empty uses the mood's")
@@ -66,7 +69,11 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&lufs, "lufs", -16, fmt.Sprintf("integrated loudness of the mix in `LUFS`, -60..-5, under a %g dBTP ceiling; 0 keeps the synthesized level", musicCeilingDBTP))
 	fs.BoolVar(&split, "split", false, "write the intro and the loop as <name>-intro.wav and <name>-loop.wav instead of one WAV looping after the intro")
 	fs.StringVar(&stems, "stems", "", "also write each channel's stem to `dir` as <name>-<channel>.wav, sample-aligned with the mix and at its gain")
-	fs.BoolVar(&midi, "midi", false, "also write the notes as a type 1 MIDI file <name>.mid")
+	fs.BoolVar(&midi, "midi", false, "also write the notes as a type 1 MIDI file <name>.mid, or with -adaptive one per level, <name>-<level>.mid")
+	fs.BoolVar(&adpt, "adaptive", false, "write intensity levels of one piece sharing its key, tempo, chords and bar grid, each a looping clip of layered stems, the victory, danger and discovery stingers in its key, and <name>.music.yaml, an NSGo Game music resource switching between them on the grid; no intro")
+	fs.StringVar(&levels, "levels", strings.Join(mediamusic.DefaultLevels, ","), fmt.Sprintf("-adaptive: comma-separated level `names`, %d to %d, lowest intensity first; the last plays the full arrangement", mediamusic.MinLevels, mediamusic.MaxLevels))
+	fs.StringVar(&sync, "sync", mediamusic.SyncBar, "-adaptive: the `point` a level transition waits for, bar or beat")
+	fs.StringVar(&assetDir, "asset-dir", "", "-adaptive: the slash-separated `path` of -o under the game's project root, which the music resource's clip paths start with; empty when -o is the root")
 	fs.StringVar(&outDir, "o", ".", "output `dir`")
 	fs.StringVar(&name, "name", "", "file name `prefix`; empty uses the mood's name")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -77,6 +84,22 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if err := o.Validate(); err != nil {
 			return clikit.Usagef("-%v", err)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if !adpt {
+			for _, f := range []string{"levels", "sync", "asset-dir"} {
+				if set[f] {
+					return clikit.Usagef("-%s needs -adaptive", f)
+				}
+			}
+		} else {
+			// NSGo Game's music clips loop whole files, so an adaptive level cannot loop after an intro: https://github.com/nsgo-dev/nsgo-game/issues/4151
+			for _, f := range []string{"intro-bars", "split", "stems"} {
+				if set[f] {
+					return clikit.Usagef("-%s does not combine with -adaptive, whose levels loop whole files and always write their stems", f)
+				}
+			}
 		}
 		if lufs != 0 && (lufs > -5 || lufs < -60) {
 			return clikit.Usagef("-lufs must be -60..-5, or 0 to keep the level, got %g", lufs)
@@ -89,6 +112,9 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if name != filepath.Base(name) || strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
 			return clikit.Usagef("-name must be a plain file name, got %q", name)
+		}
+		if adpt {
+			return musicAdaptive(a, musicAdaptiveArgs{o: o, levels: levels, sync: sync, assetDir: assetDir, outDir: outDir, name: name, lufs: lufs, midi: midi, asJSON: asJSON})
 		}
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
