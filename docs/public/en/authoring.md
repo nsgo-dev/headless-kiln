@@ -72,7 +72,7 @@ jobs:
 
 ### Unfetched Git LFS files
 
-A checkout without `git lfs pull` (an `actions/checkout` without `lfs: true`, say) holds a small pointer text file in place of each model, image or sound Git LFS tracks. Every command that reads one names it instead of failing to decode it, and exits 1: `kiln render: assets/hero.glb is a Git LFS pointer, content not fetched (oid sha256:4d7a214614ab, 482113 bytes); fix: git lfs pull --include assets/hero.glb`. The path after `--include` is from the root of the work tree. `kiln assetgraph -lfs` checks a whole project before anything renders: it lists every pointer with the files and roots that reference it and fails on the referenced ones (`lfs-pointer`; see [Project asset graph](#project-asset-graph)).
+A checkout without `git lfs pull` (an `actions/checkout` without `lfs: true`, say) holds a small pointer text file in place of each model, image or sound Git LFS tracks. Every command that reads one names it instead of failing to decode it, and exits 1: `kiln render: assets/hero.glb is a Git LFS pointer, content not fetched (oid sha256:4d7a214614ab, 482113 bytes); fix: git lfs pull --include assets/hero.glb`. The path after `--include` is from the root of the work tree. `kiln assetgraph -lfs` checks a whole project before anything renders: it lists every pointer with the files and roots that reference it and fails on the referenced ones (`lfs-pointer`; see [Project asset graph](#project-asset-graph)). Kiln does this itself because NSGo Game's own pointer errors do not name the file and its audio and image decoders do not check for pointers ([nsgo-game#4157](https://github.com/nsgo-dev/nsgo-game/issues/4157)).
 
 ### Flash safety check
 
