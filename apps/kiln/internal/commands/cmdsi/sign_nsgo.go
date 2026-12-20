@@ -134,7 +134,7 @@ func writeSignNSGo(n signNSGo) (float64, error) {
 // signInk is a label's ink box at an em size of 1, in its node's XY plane: its centre (CX, CY) from the node and its size W x H.
 type signInk struct{ CX, CY, W, H float64 }
 
-// signMeasureLabel returns the ink box of s drawn as NSGo Game draws a label3d in font (a project-relative path, empty for Go Regular): it builds the label with scenemodel and lays out its glyph quads with render3d, then takes their union, each quad inset by the half distance-field band it is padded with.
+// signMeasureLabel returns the ink box of s drawn as NSGo Game draws a label3d in font (a project-relative path, empty for Go Regular): it builds the label with scenemodel and lays out its glyph quads with render3d, then takes their union, each quad inset by the half distance-field band it is padded with. A label3d has no wrap width or fit-to-box (https://github.com/nsgo-dev/nsgo-game/issues/4250), so its size is chosen here to fit the text it is given.
 func signMeasureLabel(root, s, font string) (signInk, error) {
 	o := sceneformat.ObjectDoc{ID: "measure", Label3D: &sceneformat.Label3DDoc{Text: s, Font: font, Size: 1}}
 	built, err := scenemodel.BuildObject(&o, scene3d.NewNode(""), scenemodel.NewAssets(os.DirFS(root)))
