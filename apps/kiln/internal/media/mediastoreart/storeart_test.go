@@ -57,7 +57,7 @@ func TestSpecSizes(t *testing.T) {
 }
 
 func TestParseStores(t *testing.T) {
-	specs, err := ParseStores(" play , steam")
+	specs, err := ParseStores(" play , steam", DefaultCards)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,16 +65,30 @@ func TestParseStores(t *testing.T) {
 		t.Errorf("got %d specs from %q to %q", len(specs), specs[0].Key, specs[len(specs)-1].Key)
 	}
 	for _, bad := range []string{"", "steam,epic", ","} {
-		if _, err := ParseStores(bad); err == nil {
+		if _, err := ParseStores(bad, DefaultCards); err == nil {
 			t.Errorf("ParseStores(%q) accepted", bad)
 		}
+	}
+	all, err := ParseStores("play,itch,steam-community,steam", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, _ := CommunitySpecs(7)
+	if len(all) != len(Specs)+len(cs) || all[8].Store != SteamCommunity || all[len(all)-1].Key != "play.feature_graphic" {
+		t.Errorf("all stores: %d specs, the ninth from %q", len(all), all[8].Store)
+	}
+	if _, err := ParseStores("steam-community", MaxCards+1); err == nil {
+		t.Error("16 cards accepted")
+	}
+	if _, err := ParseStores("steam", MaxCards+1); err != nil {
+		t.Errorf("the card count matters only with steam-community: %v", err)
 	}
 }
 
 // TestPlanRenders sizes one render per aspect, shaped like its widest-reaching asset and within the pixel budget.
 func TestPlanRenders(t *testing.T) {
 	plans := PlanRenders(Specs, 1, DefaultMaxPixels)
-	if len(plans) != 3 || plans[0].Aspect != Wide || plans[1].Aspect != Tall || plans[2].Aspect != Square {
+	if len(plans) != 3 || plans[0].View != 0 || plans[0].Aspect != Wide || plans[1].Aspect != Tall || plans[2].Aspect != Square {
 		t.Fatalf("plans %+v", plans)
 	}
 	for _, p := range plans {
@@ -91,9 +105,9 @@ func TestPlanRenders(t *testing.T) {
 	}
 }
 
-// testArt is key art of a disc the size of the plan's bounding sphere's inscribed square, over a gradient scene when scene is set.
-func testArt(specs []Spec, scene bool) map[Aspect]*KeyArt {
-	art := map[Aspect]*KeyArt{}
+// testArt is key art of a disc the size of the plan's bounding sphere's inscribed square, over a gradient scene when scene is set; each view shades the disc a little differently.
+func testArt(specs []Spec, scene bool) map[ArtKey]*KeyArt {
+	art := map[ArtKey]*KeyArt{}
 	for _, p := range PlanRenders(specs, 0.25, DefaultMaxPixels) {
 		ka := &KeyArt{Plan: p, Subject: image.NewRGBA(image.Rect(0, 0, p.W, p.H))}
 		if scene {
@@ -109,7 +123,7 @@ func testArt(specs []Spec, scene bool) map[Aspect]*KeyArt {
 				}
 				dx, dy := float64(x)+0.5-cx, float64(y)+0.5-cy
 				if math.Abs(dx) <= r*0.6 && math.Abs(dy) <= r {
-					c := []uint8{220, uint8(80 + int(60*dy/r)), 40, 255}
+					c := []uint8{220, uint8(80 + int(60*dy/r)), uint8(40 + 20*p.View), 255}
 					copy(ka.Subject.Pix[o:o+4], c)
 					if scene {
 						copy(ka.Scene.Pix[o:o+4], c)
@@ -117,7 +131,7 @@ func testArt(specs []Spec, scene bool) map[Aspect]*KeyArt {
 				}
 			}
 		}
-		art[p.Aspect] = ka
+		art[p.Key()] = ka
 	}
 	return art
 }

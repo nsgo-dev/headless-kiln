@@ -15,23 +15,43 @@ func CUR(imgs []*image.NRGBA, hots []image.Point) ([]byte, error) {
 	if len(imgs) == 0 || len(imgs) != len(hots) {
 		return nil, errors.New("cur: want one hotspot per image")
 	}
+	for i, img := range imgs {
+		if hot := hots[i]; !hot.In(image.Rect(0, 0, img.Rect.Dx(), img.Rect.Dy())) {
+			return nil, fmt.Errorf("cur: hotspot %v lies outside image %d's %dx%d", hot, i, img.Rect.Dx(), img.Rect.Dy())
+		}
+	}
+	return container("cur", resCursor, imgs, func(i int) [2]uint16 { return [2]uint16{uint16(hots[i].X), uint16(hots[i].Y)} })
+}
+
+// ICO encodes images as a Windows .ico, the same container as CUR with resource type 1 and each directory entry's planes (1) and bit count (32) where a cursor keeps its hotspot. Entries are the same 32-bit BGRA bitmaps with an AND mask, which every Windows version and icon editor reads.
+func ICO(imgs []*image.NRGBA) ([]byte, error) {
+	if len(imgs) == 0 {
+		return nil, errors.New("ico: no image")
+	}
+	return container("ico", resIcon, imgs, func(int) [2]uint16 { return [2]uint16{1, 32} })
+}
+
+// Resource types in an ICONDIR.
+const (
+	resIcon   = 1
+	resCursor = 2
+)
+
+// container writes an ICONDIR of resource type kind, one entry per image with fields after its size bytes, and each image's bitmap.
+func container(name string, kind uint16, imgs []*image.NRGBA, fields func(i int) [2]uint16) ([]byte, error) {
 	var dir, body bytes.Buffer
 	le := binary.LittleEndian
-	_ = binary.Write(&dir, le, [3]uint16{0, 2, uint16(len(imgs))})
+	_ = binary.Write(&dir, le, [3]uint16{0, kind, uint16(len(imgs))})
 	offset := 6 + 16*len(imgs)
 	for i, img := range imgs {
 		w, h := img.Rect.Dx(), img.Rect.Dy()
 		if w < 1 || h < 1 || w > MaxPixels || h > MaxPixels {
-			return nil, fmt.Errorf("cur: image %d is %dx%d, outside 1 to %d pixels", i, w, h, MaxPixels)
-		}
-		hot := hots[i]
-		if !hot.In(image.Rect(0, 0, w, h)) {
-			return nil, fmt.Errorf("cur: hotspot %v lies outside image %d's %dx%d", hot, i, w, h)
+			return nil, fmt.Errorf("%s: image %d is %dx%d, outside 1 to %d pixels", name, i, w, h, MaxPixels)
 		}
 		dib := bitmap(img)
 		// A width or height of 256 is stored as 0.
 		dir.Write([]byte{byte(w), byte(h), 0, 0})
-		_ = binary.Write(&dir, le, [2]uint16{uint16(hot.X), uint16(hot.Y)})
+		_ = binary.Write(&dir, le, fields(i))
 		_ = binary.Write(&dir, le, [2]uint32{uint32(len(dib)), uint32(offset + body.Len())})
 		body.Write(dib)
 	}
@@ -83,14 +103,19 @@ type CurEntry struct {
 }
 
 // ParseCUR reads a .cur that CUR wrote.
-func ParseCUR(data []byte) ([]CurEntry, error) {
+func ParseCUR(data []byte) ([]CurEntry, error) { return parse("cur", resCursor, data) }
+
+// ParseICO reads an .ico that ICO wrote; an entry's Hotspot holds its planes and bit count.
+func ParseICO(data []byte) ([]CurEntry, error) { return parse("ico", resIcon, data) }
+
+func parse(name string, kind uint16, data []byte) ([]CurEntry, error) {
 	le := binary.LittleEndian
-	if len(data) < 6 || le.Uint16(data) != 0 || le.Uint16(data[2:]) != 2 {
-		return nil, errors.New("cur: not a cursor file")
+	if len(data) < 6 || le.Uint16(data) != 0 || le.Uint16(data[2:]) != kind {
+		return nil, fmt.Errorf("%s: not a %s file", name, name)
 	}
 	n := int(le.Uint16(data[4:]))
 	if len(data) < 6+16*n {
-		return nil, errors.New("cur: truncated directory")
+		return nil, fmt.Errorf("%s: truncated directory", name)
 	}
 	out := make([]CurEntry, n)
 	for i := range n {
@@ -104,15 +129,15 @@ func ParseCUR(data []byte) ([]CurEntry, error) {
 		}
 		size, off := int(le.Uint32(e[8:])), int(le.Uint32(e[12:]))
 		if off+size > len(data) || size < 40 {
-			return nil, fmt.Errorf("cur: entry %d runs past the file", i)
+			return nil, fmt.Errorf("%s: entry %d runs past the file", name, i)
 		}
 		dib := data[off : off+size]
 		if le.Uint32(dib) != 40 || int(int32(le.Uint32(dib[4:]))) != w || int(int32(le.Uint32(dib[8:]))) != 2*h || le.Uint16(dib[14:]) != 32 || le.Uint32(dib[16:]) != 0 {
-			return nil, fmt.Errorf("cur: entry %d is not a %dx%d 32-bit BI_RGB bitmap", i, w, h)
+			return nil, fmt.Errorf("%s: entry %d is not a %dx%d 32-bit BI_RGB bitmap", name, i, w, h)
 		}
 		ms := maskStride(w)
 		if len(dib) != 40+w*h*4+ms*h {
-			return nil, fmt.Errorf("cur: entry %d is %d bytes, want %d", i, len(dib), 40+w*h*4+ms*h)
+			return nil, fmt.Errorf("%s: entry %d is %d bytes, want %d", name, i, len(dib), 40+w*h*4+ms*h)
 		}
 		img := image.NewNRGBA(image.Rect(0, 0, w, h))
 		px, mask := dib[40:40+w*h*4], dib[40+w*h*4:]

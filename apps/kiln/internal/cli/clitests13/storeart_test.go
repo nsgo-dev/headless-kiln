@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cursorset"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediastoreart"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
@@ -149,11 +151,112 @@ func TestStoreartWarnings(t *testing.T) {
 
 // TestStoreartUsage refuses flags that cannot make store art.
 func TestStoreartUsage(t *testing.T) {
-	for _, extra := range [][]string{{"-bg", "none"}, {"-bg", "#12"}, {"-stores", "epic"}, {"-scale", "2"}, {"-logo", "a.png", "-title", "A"}, {"-pitch", "95"}} {
+	for _, extra := range [][]string{{"-bg", "none"}, {"-bg", "#12"}, {"-stores", "epic"}, {"-scale", "2"}, {"-logo", "a.png", "-title", "A"}, {"-pitch", "95"}, {"-stores", "steam-community", "-cards", "4"}, {"-cards", "16"}} {
 		args := append([]string{"storeart", "missing.glb", "-json"}, extra...)
 		code, _, _ := clitest1.RunCapture(t, args...)
 		if code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage", extra, code)
+		}
+	}
+}
+
+// TestStoreartSteamCommunity renders a cube's Steam Community items through kiln itself: every file has Steamworks' size and format, the manifest lists each with its view, the cards turn around the cube, emoticons and badges are transparent, nothing warns, a second run writes the same bytes, and the preview sheet shows them all.
+func TestStoreartSteamCommunity(t *testing.T) {
+	root := t.TempDir()
+	cube := filepath.Join(root, "cube.glb")
+	clitest3.WriteTestGLB(t, cube, "block", clitest1.MakeCLISharpCube(1), nil)
+	out := filepath.Join(root, "art")
+	sheet := filepath.Join(root, "sheet.png")
+	flags := []string{"-stores", "steam-community", "-cards", "6", "-title", "Cube Quest", "-bg", "#203040,#101820", "-scale", "0.05"}
+	args := append([]string{"storeart", cube, "-o", out, "-preview", sheet, "-json"}, flags...)
+	code, stdout, stderr := clitest1.RunCapture(t, args...)
+	var doc clidraw.StoreartResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	if code != clicore.ExitOK || !doc.OK {
+		t.Fatalf("kiln %s: exit %d %+v\n%s", strings.Join(args, " "), code, doc, stderr)
+	}
+	specs, err := mediastoreart.CommunitySpecs(6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Device != "cpu" || len(doc.Assets) != len(specs) || len(doc.Renders) != 12 || len(doc.Diagnostics) != 0 {
+		t.Fatalf("report: %d assets, %d renders, device %s, %v", len(doc.Assets), len(doc.Renders), doc.Device, doc.Diagnostics)
+	}
+	data, err := os.ReadFile(doc.Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m mediastoreart.Manifest
+	if err := json.Unmarshal(data, &m); err != nil || len(m.Assets) != len(specs) || len(m.Warnings) != 0 {
+		t.Fatalf("manifest %v: %s", err, data)
+	}
+	cards := 0
+	for i, e := range m.Assets {
+		sp := specs[i]
+		if e.Key != sp.Key || e.Path != sp.File || e.Width != sp.W || e.Height != sp.H || e.View != sp.View || e.PixelHash == "" || e.Bytes == 0 {
+			t.Errorf("entry %+v for %s", e, sp.Key)
+		}
+		file, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(e.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(file) != e.Bytes || (e.MaxBytes > 0 && len(file) > e.MaxBytes) {
+			t.Errorf("%s is %d bytes, manifest %d, cap %d", e.Path, len(file), e.Bytes, e.MaxBytes)
+		}
+		var b image.Rectangle
+		var corner uint32
+		switch e.Format {
+		case mediastoreart.FormatPNG:
+			img := decodePNG(t, filepath.Join(out, filepath.FromSlash(e.Path)))
+			b = img.Bounds()
+			_, _, _, corner = img.At(0, 0).RGBA()
+		case mediastoreart.FormatJPG:
+			img, err := jpeg.Decode(bytes.NewReader(file))
+			if err != nil {
+				t.Fatalf("%s: %v", e.Path, err)
+			}
+			b, corner = img.Bounds(), 0xffff
+		case mediastoreart.FormatICO:
+			entries, err := cursorset.ParseICO(file)
+			if err != nil || len(entries) != len(mediastoreart.ICOSizes) {
+				t.Fatalf("%s: %d entries, %v", e.Path, len(entries), err)
+			}
+			b, corner = image.Rect(0, 0, entries[0].Width, entries[0].Height), uint32(entries[0].Image.NRGBAAt(0, 0).A)
+		default:
+			t.Fatalf("%s: format %q", e.Path, e.Format)
+		}
+		if b != image.Rect(0, 0, sp.W, sp.H) {
+			t.Errorf("%s is %v, want %dx%d", e.Path, b, sp.W, sp.H)
+		}
+		if e.Transparent != (corner == 0) {
+			t.Errorf("%s: corner alpha %d", e.Key, corner)
+		}
+		if strings.HasSuffix(e.Key, "_small") && strings.Contains(e.Key, ".card_") {
+			cards++
+		}
+	}
+	if cards != 6 || m.Assets[3].PixelHash == m.Assets[5].PixelHash {
+		t.Errorf("%d cards; cards 1 and 2 hash %s and %s", cards, m.Assets[3].PixelHash, m.Assets[5].PixelHash)
+	}
+	if b := decodePNG(t, sheet).Bounds(); b.Dx() != 1800 || b.Dy() < 1200 {
+		t.Errorf("sheet is %v", b)
+	}
+
+	again := filepath.Join(root, "again")
+	if code, _, stderr := clitest1.RunCapture(t, append([]string{"storeart", cube, "-o", again}, flags...)...); code != clicore.ExitOK {
+		t.Fatalf("second run: exit %d\n%s", code, stderr)
+	}
+	for _, sp := range specs {
+		first, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(sp.File)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := os.ReadFile(filepath.Join(again, filepath.FromSlash(sp.File)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(first, second) {
+			t.Errorf("the same flags wrote a different %s", sp.File)
 		}
 	}
 }

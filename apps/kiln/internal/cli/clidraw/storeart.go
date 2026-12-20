@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -32,11 +33,11 @@ import (
 	"golang.org/x/image/font/gofont/gobold"
 )
 
-// StoreartCommand renders the store capsule art Steam, itch.io and Google Play require from a scene or model and a logo.
+// StoreartCommand renders the store capsule art Steam, itch.io and Google Play require, and Steam's Community items, from a scene or model and a logo.
 var StoreartCommand = &cliassemble2.Command{
 	Name:    "storeart",
 	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
-	Summary: "Render store capsule art: Steam's header, small, main and vertical capsules, page background, library capsule, hero and logo, itch.io's cover and Google Play's feature graphic, at their exact sizes with the logo inside each safe area, a manifest and store rule warnings",
+	Summary: "Render store capsule art: Steam's header, small, main and vertical capsules, page background, library capsule, hero and logo, Steam Community trading cards, profile backgrounds, emoticons, badges and icons, itch.io's cover and Google Play's feature graphic, at their exact sizes with the logo inside each safe area, a manifest and store rule warnings",
 	Define:  defineStoreart,
 }
 
@@ -68,6 +69,7 @@ func defineStoreart(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		preview      string
 		bgSpec       string
 		stores       string
+		cards        int
 		scale        float64
 		yaw          float64
 		pitch        float64
@@ -92,7 +94,8 @@ func defineStoreart(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&titleOutline, "title-outline", "#14181f", "hex `#rrggbb` edge around the -title letters")
 	fs.StringVar(&preview, "preview", "", "also write a PNG `sheet` of every asset with its safe area outlined")
 	fs.StringVar(&bgSpec, "bg", storeartScene, "background `spec`: scene (the scene's own environment, rendered from each framing camera), a #rrggbb colour, #top,#bottom for a vertical gradient, or a PNG or JPEG image cropped to cover, behind the subject lit by -studio-preset")
-	fs.StringVar(&stores, "stores", strings.Join(mediastoreart.StoreNames, ","), "comma-separated `stores` to render: steam, itch and play")
+	fs.StringVar(&stores, "stores", mediastoreart.DefaultStores, "comma-separated `stores` to render: steam, steam-community (Steam's trading cards, profile backgrounds, emoticons, badges and app and shortcut icons), itch and play")
+	fs.IntVar(&cards, "cards", mediastoreart.DefaultCards, fmt.Sprintf("trading cards `N` (%d-%d) for -stores steam-community, each from a camera turned further around the subject", mediastoreart.MinCards, mediastoreart.MaxCards))
 	fs.Float64Var(&scale, "scale", 1, "key art render resolution as a `fraction` (0.05-1) of what the largest asset needs; outputs keep their exact sizes")
 	fs.Float64Var(&yaw, "yaw", 30, "camera azimuth angle in `degrees` around world Y")
 	fs.Float64Var(&pitch, "pitch", 12, "camera elevation angle in `degrees` (-89 to 89)")
@@ -129,7 +132,10 @@ func defineStoreart(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if msaa != 0 && msaa != 1 && msaa != 4 {
 			return clicore.Usagef("-msaa must be 0, 1 or 4, got %d", msaa)
 		}
-		specs, err := mediastoreart.ParseStores(stores)
+		if cards < mediastoreart.MinCards || cards > mediastoreart.MaxCards {
+			return clicore.Usagef("-cards must be between %d and %d, as Steam requires, got %d", mediastoreart.MinCards, mediastoreart.MaxCards, cards)
+		}
+		specs, err := mediastoreart.ParseStores(stores, cards)
 		if err != nil {
 			return clicore.Usagef("-stores: %v", err)
 		}
@@ -219,11 +225,11 @@ func defineStoreart(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		for _, p := range plans {
 			if p.W*ss > clicore.MaxEdge || p.H*ss > clicore.MaxEdge {
-				return clicore.Usagef("the %s key art renders at %dx%d with -ss %d, larger than %dx%d: lower -ss or -scale", p.Aspect, p.W*ss, p.H*ss, ss, clicore.MaxEdge, clicore.MaxEdge)
+				return clicore.Usagef("the view %d %s key art renders at %dx%d with -ss %d, larger than %dx%d: lower -ss or -scale", p.View, p.Aspect, p.W*ss, p.H*ss, ss, clicore.MaxEdge, clicore.MaxEdge)
 			}
 		}
 
-		art, ds, err := renderStoreart(a, inputPath, c, plans, storeartView{target: target, iso: isoIDs, hide: hideIDs, preset: preset, studioRotate: studioRotate, yaw: yaw, pitch: pitch, fov: fov, scene: sceneBG})
+		art, ds, err := renderStoreart(a, inputPath, c, plans, storeartView{target: target, iso: isoIDs, hide: hideIDs, preset: preset, studioRotate: studioRotate, yaw: yaw, pitch: pitch, fov: fov, scene: sceneBG, views: mediastoreart.Views(specs)})
 		if err != nil {
 			return err
 		}
@@ -237,6 +243,9 @@ func defineStoreart(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return finish()
 		}
 		if err != nil {
+			return err
+		}
+		if err := mediastoreart.Encode(assets); err != nil {
 			return err
 		}
 		warnings := mediastoreart.Validate(assets)
@@ -316,10 +325,12 @@ type storeartView struct {
 	yaw, pitch, fov float64
 	// scene renders the whole scene behind the subject.
 	scene bool
+	// views is how many camera views turn evenly around the subject from yaw.
+	views int
 }
 
-// renderStoreart renders each plan's key art: the subject alone on transparency, and with -bg scene the whole scene, both from a camera that frames the subject's bounding sphere at the plan's diameter in the middle of the frame.
-func renderStoreart(a *cliassemble2.App, srcPath string, c *clicore.Common, plans []mediastoreart.Plan, v storeartView) (map[mediastoreart.Aspect]*mediastoreart.KeyArt, []diag.Diagnostic, error) {
+// renderStoreart renders each plan's key art: the subject alone on transparency, and with -bg scene the whole scene, both from the plan's view's camera, which frames the subject's bounding sphere at the plan's diameter in the middle of the frame.
+func renderStoreart(a *cliassemble2.App, srcPath string, c *clicore.Common, plans []mediastoreart.Plan, v storeartView) (map[mediastoreart.ArtKey]*mediastoreart.KeyArt, []diag.Diagnostic, error) {
 	in, err := cliassemble2.LoadRenderInputs(srcPath, c)
 	if err != nil {
 		return nil, nil, err
@@ -344,12 +355,19 @@ func renderStoreart(a *cliassemble2.App, srcPath string, c *clicore.Common, plan
 		return nil, append(in.Ds, climesh.EmptyRenderDiag(srcPath, nil, renderlookdev.Stats{})), nil
 	}
 	radius := float64(scenecore5.FrameRadius(bounds.Size()))
+	// Further views turn the lights with the camera, so every card shows its side of the subject lit as the first shows the front.
+	turnLights := func(float32) {}
+	if v.views > 1 {
+		var restoreLights func()
+		turnLights, restoreLights = scenecore2.OrbitLights(b, bounds.Center())
+		defer restoreLights()
+	}
 
 	frame := func(p mediastoreart.Plan, transparent bool) (*image.RGBA, error) {
 		// The sphere of the subject's bounds spans p.Diameter of the frame's p.H pixels.
 		tanA := p.Diameter / float64(p.H) * math.Tan(fov2rad(v.fov)/2)
 		dist := radius / math.Sin(math.Atan(tanA))
-		cam := scenecore7.OrbitCamera(bounds, float32(v.yaw), float32(v.pitch), float32(dist), float32(v.fov), float32(p.W)/float32(p.H))
+		cam := scenecore7.OrbitCamera(bounds, float32(mediastoreart.ViewYaw(v.yaw, p.View, v.views)), float32(v.pitch), float32(dist), float32(v.fov), float32(p.W)/float32(p.H))
 		opts := c.RenderOptions()
 		opts.W, opts.H = p.W, p.H
 		opts.Shading = rendercore.ShadingLit
@@ -376,8 +394,9 @@ func renderStoreart(a *cliassemble2.App, srcPath string, c *clicore.Common, plan
 		return img, nil
 	}
 
-	art := map[mediastoreart.Aspect]*mediastoreart.KeyArt{}
+	art := map[mediastoreart.ArtKey]*mediastoreart.KeyArt{}
 	for _, p := range plans {
+		turnLights(float32(fov2rad(mediastoreart.ViewYaw(v.yaw, p.View, v.views) - v.yaw)))
 		ka := &mediastoreart.KeyArt{Plan: p}
 		if v.scene {
 			if ka.Scene, err = frame(p, false); err != nil {
@@ -397,7 +416,7 @@ func renderStoreart(a *cliassemble2.App, srcPath string, c *clicore.Common, plan
 		if err != nil {
 			return nil, nil, err
 		}
-		art[p.Aspect] = ka
+		art[p.Key()] = ka
 	}
 	return art, in.Ds, nil
 }
