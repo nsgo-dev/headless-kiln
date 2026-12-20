@@ -3546,6 +3546,25 @@ groups:
 - An existing manifest is merged: Kiln replaces the paths of the variants it writes and adds the group members, keeps every other asset, variant and group, and drops a variant under `-o`'s locale folders or a `-manifest-dir` whose file is gone, with the asset when it has no variant left. The file is checked with `l10n.ValidateAssetManifest` and written in NSGo Game's canonical form, so a rerun with the same files leaves it byte for byte.
 - An asset Kiln wrote that has a base-locale variant but none for some locales is `localize-asset-missing`, a warning, since those locales fall back to the base; one with no base-locale variant is `localize-asset-orphan`, a note. `-json` gives the manifest's path, root, base locale, locales, counts of assets written and kept, and the dropped, missing and orphan assets under `assetManifest`.
 
+### Font import sidecar
+
+`kiln localize -font-sidecar <font>` sets up the game's own runtime font, the `.ttf` or `.otf` an NSGo Game font target bakes into a bitmap font, so the build bakes only the glyphs the string tables use. That matters most for Chinese, Japanese and Korean, where a full font holds tens of thousands of glyphs and the game shows a few hundred:
+
+```sh
+kiln localize shop.localize.yaml -o game/loc/shop -font-sidecar game/fonts/NotoSansSC.otf=zh-Hans -font-sidecar game/fonts/Inter.ttf=en,de
+```
+
+<!-- kiln: game/fonts/NotoSansSC.otf.import.yaml -->
+```yaml
+version: 1
+font:
+  charsFile: fonts/NotoSansSC.otf.chars.txt
+```
+
+- Kiln writes `<font>.chars.txt` beside the font: every character of every string the tables hold in the locales after `=`, by default the locales baked without the pseudo locale, plus `-font-chars` (the space and digits, which a game formats into placeholders; `-font-chars ""` adds none). Each string loses its `{placeholders}`, rich-text markup and control characters first, as NSGo Game's `charsFrom` collection does.
+- It points the font block of `<font>.import.yaml` at that file with `charsFile`, a path from the project root, the nearest directory above the font holding `game.yaml`. The tables are not named in `charsFrom`, since NSGo Game collects characters only from its own YAML or JSON string tables, data tables and scenes, not from `.csv`, `.po` or XLIFF. `-font-size` and `-font-padding` replace the sidecar's size and padding; every other key, such as `chars` or a `credit`, is kept, and NSGo Game merges `chars` with the file.
+- Characters the font has no glyph for, which NSGo Game leaves out of the baked font, are one `localize-missing-glyph` warning per font. `-json` gives each font's sidecar, characters file, locales, character count and missing glyphs under `fontSidecars`.
+
 ### Hybrid organic and hard-surface assembly
 
 `kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
@@ -4874,7 +4893,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `lip-unread-text` | anim | warning | `kiln lip -lang ja` or `ko` met characters it has no reading for, kanji, hanja or another script, and left them out of the visemes. The fix is a reading in braces after them, such as `漢字{かんじ}`. |
 | `localize-overflow` | build | error or warning | A `kiln localize` box's text does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
 | `localize-missing-string` | build | error | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. |
-| `localize-missing-glyph` | build | error | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. |
+| `localize-missing-glyph` | build | error or warning | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. It is a warning for a `-font-sidecar` font lacking characters its strings use, which NSGo Game leaves out of the baked font; the fix is a font that covers them. |
 | `localize-low-contrast` | build | error | `kiln localize -a11y`: a run's colour against the worst pixel under its glyphs is below WCAG's 4.5:1, or 3:1 for large text. The fix is a darker or lighter text colour or background, or an outline. |
 | `localize-low-contrast-cvd` | build | error | `kiln localize -a11y`: a run's contrast passes for normal vision but falls below the minimum under simulated protanopia, deuteranopia or tritanopia. The fix is to separate text and background by lightness, not only by hue. |
 | `localize-text-too-small` | build | error | `kiln localize -a11y`: a run's x-height, or cap height without lowercase letters, is below `-a11y-min-px` display pixels at `-a11y-scale`. The fix is a larger minimum size or box, or a shorter translation. |

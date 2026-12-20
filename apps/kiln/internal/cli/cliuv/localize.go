@@ -43,6 +43,7 @@ type LocalizeResult struct {
 	Locales  []localize.LocaleReport `json:"locales"`
 	// AssetManifest is how -manifest left NSGo Game's localized asset manifest.
 	AssetManifest *localize.AssetManifestReport `json:"assetManifest,omitempty"`
+	FontSidecars  []FontSidecarReport           `json:"fontSidecars,omitempty"` // the fonts -font-sidecar pointed at the characters their strings use
 }
 
 // Limits of -a11y-scale and -a11y-min-px.
@@ -66,6 +67,9 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		manifest                         manifestFlag
 		manifestDirs                     clicore.MultiFlag
 		manifestRoot, manifestBase       string
+		fontSidecars                     clicore.MultiFlag
+		fontChars                        string
+		fontSize, fontPadding            int
 	)
 	fs.StringVar(&out, "o", "", "output `directory`: <locale>/<name>.png (and .glb for a sign) and localize.json (required)")
 	fs.Var(&tables, "strings", "string table `file` (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable")
@@ -85,6 +89,10 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Var(&manifestDirs, "manifest-dir", "with -manifest, also list the files under `directory` that sit in a folder named after a locale, such as vo/<locale>/intro.wav as vo/intro.wav, in a reload group named after the directory; repeatable")
 	fs.StringVar(&manifestRoot, "manifest-root", "", "with -manifest, `directory` the manifest's names and paths are relative to, the root of the files the game reads (default the manifest's directory)")
 	fs.StringVar(&manifestBase, "manifest-base", "", "with -manifest, base `locale` the others fall back to (default the manifest's base_locale, else the first locale baked)")
+	fs.Var(&fontSidecars, "font-sidecar", "point the NSGo Game import sidecar of the game's .ttf or .otf `font` (<font>.import.yaml) at <font>"+CharsFileSuffix+", written beside it with every character the string tables use in the locales baked, or in the comma-separated locales after <font>=, so the game's build bakes only those glyphs; the sidecar keeps its other keys; repeatable")
+	fs.StringVar(&fontChars, "font-chars", defaultFontChars, "with -font-sidecar, `characters` added to the strings' own, such as digits a game formats into placeholders")
+	fs.IntVar(&fontSize, "font-size", 0, "with -font-sidecar, glyph size in `pixels` to write into the sidecar, 1 to 2048 (default keep the sidecar's or the font target's)")
+	fs.IntVar(&fontPadding, "font-padding", 0, "with -font-sidecar, transparent gap in `pixels` around each glyph to write into the sidecar (default keep the sidecar's or the font target's)")
 	report := clireport.Define(fs)
 	fs.BoolVar(&spec, "spec", false, "print the *.localize.yaml language reference and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -137,6 +145,38 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			})
 			if len(stray) > 0 {
 				return clicore.Usagef("%s need -manifest", strings.Join(stray, ", "))
+			}
+		}
+		var fontPlans []fontSidecarPlan
+		var fontPad *int
+		if len(fontSidecars) == 0 {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "font-chars" || f.Name == "font-size" || f.Name == "font-padding" {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return clicore.Usagef("%s need -font-sidecar", strings.Join(stray, ", "))
+			}
+		} else {
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "font-padding" {
+					fontPad = &fontPadding
+				}
+			})
+			switch {
+			case !(fontSize >= 0 && fontSize <= 2048):
+				return clicore.Usagef("-font-size must lie in [0, 2048], got %d", fontSize)
+			case !(fontPadding >= 0 && fontPadding <= maxFontPadding):
+				return clicore.Usagef("-font-padding must lie in [0, %d], got %d", maxFontPadding, fontPadding)
+			}
+			if err := checkFontChars(fontChars); err != nil {
+				return err
+			}
+			var err error
+			if fontPlans, err = parseFontSidecars(fontSidecars); err != nil {
+				return err
 			}
 		}
 		if pseudo == "" {
@@ -289,23 +329,23 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 		}
 
+		// The pseudo locale checks layout and glyphs; it is not a locale the game ships.
+		var shipped []string
+		for _, l := range want {
+			if pseudo == "" || l != pseudoLocale {
+				shipped = append(shipped, l)
+			}
+		}
+		if len(shipped) == 0 {
+			for _, l := range table.Locales {
+				if pseudo == "" || l != pseudoLocale {
+					shipped = append(shipped, l)
+				}
+			}
+		}
 		var assets *assetManifestPlan
 		if manifest.on {
-			// The pseudo locale checks layout and glyphs; it is not a locale the game ships.
-			var expect []string
-			for _, l := range want {
-				if pseudo == "" || l != pseudoLocale {
-					expect = append(expect, l)
-				}
-			}
-			if len(expect) == 0 {
-				for _, l := range table.Locales {
-					if pseudo == "" || l != pseudoLocale {
-						expect = append(expect, l)
-					}
-				}
-			}
-			if assets, err = planAssetManifest(manifest, out, manifestRoot, manifestBase, manifestDirs, expect); err != nil {
+			if assets, err = planAssetManifest(manifest, out, manifestRoot, manifestBase, manifestDirs, shipped); err != nil {
 				return err
 			}
 		}
@@ -444,6 +484,14 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			doc.AssetManifest = &rep
 			doc.Diagnostics = append(doc.Diagnostics, rep.Diagnostics()...)
 		}
+		if len(fontPlans) > 0 {
+			reps, diags, err := writeFontSidecars(fontPlans, table, shipped, fontChars, fontSize, fontPad)
+			if err != nil {
+				return err
+			}
+			doc.FontSidecars = reps
+			doc.Diagnostics = append(doc.Diagnostics, diags...)
+		}
 		m := localize.Manifest{Version: 1, Recipe: filepath.Base(recipePath), GOARCH: doc.GOARCH, Fonts: doc.Fonts, Locales: doc.Locales}
 		data, err := json.MarshalIndent(m, "", "  ")
 		if err != nil {
@@ -487,6 +535,13 @@ func defineLocalize(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				fmt.Fprintf(w, "asset manifest -> %s: %d assets, %d written, %d kept", r.Path, r.Assets, len(r.Updated), r.Kept)
 				if len(r.Dropped) > 0 {
 					fmt.Fprintf(w, ", %d dropped", len(r.Dropped))
+				}
+				fmt.Fprintln(w)
+			}
+			for _, r := range doc.FontSidecars {
+				fmt.Fprintf(w, "font sidecar -> %s: %d characters of %s in %s", r.Sidecar, r.Chars, strings.Join(r.Locales, ", "), r.CharsFile)
+				if len(r.MissingGlyphs) > 0 {
+					fmt.Fprintf(w, ", %d without a glyph", len(r.MissingGlyphs))
 				}
 				fmt.Fprintln(w)
 			}
