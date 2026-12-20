@@ -234,9 +234,12 @@ func (a *art) pixelSize(s float64, l look) (int, int) {
 // render draws the art in the look at s pixels per unit, the font faces coming from face.
 func (a *art) render(s float64, l look, face func(px float64) font.Face) *image.NRGBA {
 	w, h := a.pixelSize(s, l)
-	m := math.Ceil(margin * s)
 	// The art sits centred across the sprite, whose width is rounded up to whole pixels.
-	ox := (float64(w) - a.w*s) / 2
+	return a.paint(w, h, s, (float64(w)-a.w*s)/2, math.Ceil(margin*s), l, face)
+}
+
+// paint draws the art in the look into a w x h image at s pixels per unit, the art's top left corner at pixel ox, m.
+func (a *art) paint(w, h int, s, ox, m float64, l look, face func(px float64) font.Face) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	px := 1 / s
 
