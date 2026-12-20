@@ -36,6 +36,26 @@ func EncodeGIF(w io.Writer, frames []*image.RGBA, fps int, loop bool, keep ...co
 	if fps <= 0 {
 		return fmt.Errorf("media: gif fps %d must be positive", fps)
 	}
+	delays := make([]int, len(frames))
+	for i := range delays {
+		delays[i] = (100 + fps/2) / fps
+	}
+	return EncodeGIFDelays(w, frames, delays, loop, keep...)
+}
+
+// EncodeGIFDelays is EncodeGIF with a delay of its own for each frame, in hundredths of a second, such as an animatic that holds each panel for its shot.
+func EncodeGIFDelays(w io.Writer, frames []*image.RGBA, delays []int, loop bool, keep ...color.RGBA) error {
+	if len(frames) == 0 {
+		return errors.New("media: gif needs at least one frame")
+	}
+	if len(delays) != len(frames) {
+		return fmt.Errorf("media: gif has %d frames but %d delays", len(frames), len(delays))
+	}
+	for i, d := range delays {
+		if d < 0 {
+			return fmt.Errorf("media: gif frame %d delay %d is negative", i+1, d)
+		}
+	}
 	b := frames[0].Bounds()
 	if b.Empty() {
 		return errors.New("media: gif frames are empty")
@@ -76,12 +96,11 @@ func EncodeGIF(w io.Writer, frames []*image.RGBA, fps int, loop bool, keep ...co
 	if loop {
 		g.LoopCount = 0
 	}
-	delay := (100 + fps/2) / fps
 	var prev []uint8
-	for _, f := range frames {
+	for i, f := range frames {
 		cur := m.indices(f)
 		g.Image = append(g.Image, deltaFrame(cur, prev, w0, h0, pal, transparent))
-		g.Delay = append(g.Delay, delay)
+		g.Delay = append(g.Delay, delays[i])
 		g.Disposal = append(g.Disposal, gif.DisposalNone)
 		prev = cur
 	}
@@ -91,6 +110,11 @@ func EncodeGIF(w io.Writer, frames []*image.RGBA, fps int, loop bool, keep ...co
 // WriteGIF writes frames to path with EncodeGIF, replacing path only once the whole file is written.
 func WriteGIF(path string, frames []*image.RGBA, fps int, loop bool, keep ...color.RGBA) error {
 	return mediaexr.WriteFileAtomic(path, func(w io.Writer) error { return EncodeGIF(w, frames, fps, loop, keep...) })
+}
+
+// WriteGIFDelays writes frames to path with EncodeGIFDelays, replacing path only once the whole file is written.
+func WriteGIFDelays(path string, frames []*image.RGBA, delays []int, loop bool, keep ...color.RGBA) error {
+	return mediaexr.WriteFileAtomic(path, func(w io.Writer) error { return EncodeGIFDelays(w, frames, delays, loop, keep...) })
 }
 
 // deltaFrame returns the GIF frame that turns the displayed image prev into cur: the bounding rectangle of changed pixels, with pixels that did not change set to the transparent index. With no previous frame it is all of cur; with no change it is one transparent pixel, since a GIF frame cannot be empty.
