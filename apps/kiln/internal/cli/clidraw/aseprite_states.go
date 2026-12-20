@@ -3,6 +3,7 @@ package clidraw
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -58,11 +59,7 @@ func checkStatesFlags(states, statesMap string, sim, split bool) (*spritestates.
 
 // writeAsepriteStates writes one <states>_<tag>.animation.yaml clip per tag of the atlas, as NSGo Game's animclip.FromAsepriteTag plays it, and the state machine naming them, then plays -states-sim's script through it.
 func writeAsepriteStates(in, states string, at *spritesheet.Atlas, m *spritestates.Map, sim bool) (*AsepriteStatesResult, error) {
-	tp, err := spritesheet.Encode(at, spritesheet.FormatTexturePacker)
-	if err != nil {
-		return nil, err
-	}
-	atlas, err := sprite.LoadAtlas(core.ImageSource{}, tp)
+	atlas, err := nsgoAtlas(at)
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +144,123 @@ func writeAsepriteStates(in, states string, at *spritesheet.Atlas, m *spritestat
 		diag.Sort(built.Diagnostics)
 	}
 	return res, nil
+}
+
+// nsgoAtlas reads at as NSGo Game's sprite.LoadAtlas reads its TexturePacker JSON, without its image.
+func nsgoAtlas(at *spritesheet.Atlas) (*sprite.Atlas, error) {
+	tp, err := spritesheet.Encode(at, spritesheet.FormatTexturePacker)
+	if err != nil {
+		return nil, err
+	}
+	return sprite.LoadAtlas(core.ImageSource{}, tp)
+}
+
+// AsepriteSceneResult is what aseprite import -scene wrote: the scene, its one object, the atlas name and frame its sprite shows, and the state machine its animator plays, as the scene names them.
+type AsepriteSceneResult struct {
+	File   string `json:"file"`
+	Object string `json:"object"`
+	Atlas  string `json:"atlas"`
+	Frame  string `json:"frame"`
+	States string `json:"states"`
+}
+
+// checkSceneFlag refuses a -scene that NSGo Game could not play, before anything is written: one without -states, an atlas it cannot read, or a scene, atlas and state machine that are not all in one project, which is where the scene's references are resolved from.
+func checkSceneFlag(scene, states, atlas, atlasFormat string) error {
+	if scene == "" {
+		return nil
+	}
+	if states == "" {
+		return clicore.Usagef("-scene needs -states, the state machine its animator plays")
+	}
+	if l := strings.ToLower(scene); !strings.HasSuffix(l, ".scene.yaml") && !strings.HasSuffix(l, ".scene.yml") {
+		return clicore.Usagef("-scene %s: name the scene <name>.scene.yaml, as NSGo Game's game check finds it", scene)
+	}
+	if atlasFormat != spritesheet.FormatTexturePacker {
+		return clicore.Usagef("-scene needs -atlas-format texturepacker, the atlas JSON NSGo Game reads")
+	}
+	if !strings.EqualFold(filepath.Ext(atlas), ".json") {
+		return clicore.Usagef("-scene: the atlas %s must end in .json for NSGo Game to find it", atlas)
+	}
+	root, err := projectRoot(filepath.Dir(states))
+	if err != nil {
+		return err
+	}
+	var ref string
+	for _, p := range []string{scene, atlas} {
+		if ref, err = projectRef(root, p); err != nil {
+			return err
+		}
+		r, err := projectRoot(filepath.Dir(p))
+		if err != nil {
+			return err
+		}
+		if ref == ".." || strings.HasPrefix(ref, "../") || r != root && isProjectDir(r) {
+			return clicore.Usagef("-scene: %s is not in the project %s of the state machine %s; write the scene, the atlas (-o) and the state machine into one project", p, root, states)
+		}
+	}
+	// NSGo Game's project walk for atlases skips these directories (nsgo-game v0.7.0 pkg/project/resolver.go:27).
+	for _, part := range strings.Split(path.Dir(ref), "/") {
+		if part != "." && (strings.HasPrefix(part, ".") || strings.HasPrefix(part, "_") || part == "testdata") {
+			return clicore.Usagef("-scene: NSGo Game does not look for atlases in %s, so it would not find %s; write the atlas (-o) elsewhere in the project", part, atlas)
+		}
+	}
+	return nil
+}
+
+// writeAsepriteScene writes the -scene file, named name after the Aseprite file: one object of that name, as a file name, whose sprite shows the first frame of the machine's entry state from the atlas at atlasPath, named by its path from the project root, and whose animator plays the state machine st wrote.
+func writeAsepriteScene(scene, atlasPath, name string, at *spritesheet.Atlas, st *AsepriteStatesResult) (*AsepriteSceneResult, error) {
+	atlas, err := nsgoAtlas(at)
+	if err != nil {
+		return nil, err
+	}
+	// Every state is named after its tag, so the entry's first frame is its tag's.
+	anim, ok := atlas.Animations[st.Entry]
+	if !ok || len(anim.Frames) == 0 {
+		return nil, fmt.Errorf("the entry state %q has no tag in the atlas", st.Entry)
+	}
+	atlasRef, err := projectRef(st.Root, atlasPath)
+	if err != nil {
+		return nil, err
+	}
+	statesRef, err := projectRef(st.Root, st.File)
+	if err != nil {
+		return nil, err
+	}
+	res := &AsepriteSceneResult{File: scene, Object: fileSlug(name), Atlas: strings.TrimSuffix(atlasRef, path.Ext(atlasRef)), Frame: anim.Frames[0].Frame.Name, States: statesRef}
+	data, err := spritestates.EncodeScene(name, res.Object, res.Atlas, anim.Frames[0].Frame, res.States)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(scene), 0o755); err != nil {
+		return nil, err
+	}
+	if err := mediaexr.WriteFile(scene, data); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// projectRef returns file's slash-separated path from the project directory root.
+func projectRef(root, file string) (string, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(rel), nil
+}
+
+// isProjectDir reports whether dir holds a game.yaml, nsgo.yaml or go.mod, which makes it a project of its own.
+func isProjectDir(dir string) bool {
+	for _, f := range []string{project.FileName, project.NSGoFileName, "go.mod"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // projectRoot returns the nearest directory from dir up holding a game.yaml, nsgo.yaml or go.mod, which NSGo Game resolves clip references from, else dir itself, absolute.

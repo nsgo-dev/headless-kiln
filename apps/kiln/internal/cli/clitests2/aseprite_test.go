@@ -3,6 +3,7 @@ package clitests2
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,7 +18,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/aseprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/nsgo-game/pkg/animclip"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/assetcheck"
 )
 
@@ -313,4 +316,196 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// sceneTag is one tag of sceneAseprite: its frames' durations in milliseconds, its direction and repeat count, and the frames, numbered in the file, it plays in Aseprite's order.
+type sceneTag struct {
+	name   string
+	ms     []int
+	dir    aseprite.Direction
+	repeat int
+	order  []int
+}
+
+// sceneTags are an idle that ping-pongs over three frames of different lengths, an attack played once in reverse, and an unmapped taunt that ping-pongs in reverse.
+var sceneTags = []sceneTag{
+	{"Idle", []int{100, 200, 150}, aseprite.PingPong, 0, []int{0, 1, 2, 1}},
+	{"attack", []int{50, 120}, aseprite.Reverse, 1, []int{4, 3}},
+	{"Taunt", []int{80, 60, 40}, aseprite.PingPongReverse, 0, []int{7, 6, 5, 6}},
+}
+
+// sceneAseprite writes an 8x8 Aseprite file of sceneTags whose frames are a column of a colour per tag, as tall as the frame's place in its tag, on a clear canvas, so imported frames are trimmed.
+func sceneAseprite(t *testing.T, path string) {
+	t.Helper()
+	f := &aseprite.File{Width: 8, Height: 8, Mode: aseprite.ModeRGBA, Flags: aseprite.FlagLayerOpacity, Layers: []aseprite.Layer{{Name: "body", Flags: aseprite.LayerEditable | aseprite.LayerVisible, Opacity: 255}}}
+	colours := [][3]byte{{230, 180, 40}, {220, 60, 60}, {70, 130, 230}}
+	for ti, tg := range sceneTags {
+		at := len(f.Frames)
+		for k, ms := range tg.ms {
+			h := 2 * (k + 2)
+			pix := make([]byte, 4*h)
+			for i := 0; i < len(pix); i += 4 {
+				c := colours[ti]
+				pix[i], pix[i+1], pix[i+2], pix[i+3] = c[0], c[1], c[2], 255
+			}
+			f.Frames = append(f.Frames, aseprite.Frame{Duration: ms, Cels: []aseprite.Cel{{Layer: 0, X: 3 + k%2, Y: 8 - h, Opacity: 255, Link: -1, W: 1, H: h, Pix: pix}}})
+		}
+		f.Tags = append(f.Tags, aseprite.Tag{Name: tg.name, From: at, To: len(f.Frames) - 1, Dir: tg.dir, Repeat: tg.repeat})
+	}
+	data, err := aseprite.Encode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// frameAt is the frame, numbered in the file, Aseprite shows ms milliseconds into tag: past the end of a tag that plays once, its last.
+func frameAt(tg sceneTag, ms int) int {
+	durs := make([]int, len(tg.order))
+	total := 0
+	for i, n := range tg.order {
+		durs[i] = tg.ms[n-tg.order0()]
+		total += durs[i]
+	}
+	if tg.repeat == 0 {
+		ms %= total
+	}
+	for i, d := range durs {
+		if ms < d {
+			return tg.order[i]
+		}
+		ms -= d
+	}
+	return tg.order[len(tg.order)-1]
+}
+
+// order0 is the first frame of tg in the file.
+func (tg sceneTag) order0() int { return slices.Min(tg.order) }
+
+// TestAsepriteScene writes a scene with -scene, which NSGo Game parses strictly against its animator component and game check accepts, then builds it with NSGo Game's project resolver, plays it on 10 ms fixed steps through animclip.NewAnimator, fires the attack trigger and a state change through the animator's own trigger and setState handlers, and checks the frame the object shows at every step against the Aseprite tags' frames, directions and durations.
+func TestAsepriteScene(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "hero.aseprite")
+	sceneAseprite(t, in)
+	game := filepath.Join(dir, "game")
+	scenePath := filepath.Join(game, "hero.scene.yaml")
+	base := []string{"aseprite", "import", in, "-o", filepath.Join(game, "sprites", "hero.json"), "-states", filepath.Join(game, "anim", "hero.states.yaml")}
+	// With no game.yaml, nsgo.yaml or go.mod up the tree, the project is the state machine's directory, which holds neither the scene nor the atlas.
+	if code, _, stderr := clitest1.RunCapture(t, append(slices.Clone(base), "-scene", scenePath)...); code != clicore.ExitUsage {
+		t.Fatalf("a scene outside the state machine's project: exit %d, want %d: %s", code, clicore.ExitUsage, stderr)
+	}
+	if _, err := os.Stat(game); !os.IsNotExist(err) {
+		t.Fatalf("a refused -scene wrote files: %v", err)
+	}
+	if err := os.MkdirAll(game, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(game, "game.yaml"), []byte("version: 1\nid: dev.example.hero\nname: Hero\nappVersion: 0.1.0\nwindow: {width: 320, height: 180}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := clitest1.RunCapture(t, append(slices.Clone(base), "-scene", scenePath, "-json")...)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc clidraw.AsepriteImportResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	want := &clidraw.AsepriteSceneResult{File: scenePath, Object: "hero", Atlas: "sprites/hero", Frame: "hero_0001", States: "anim/hero.states.yaml"}
+	if !reflect.DeepEqual(doc.Scene, want) || doc.States.Entry != "Idle" {
+		t.Fatalf("scene %+v, entry %q", doc.Scene, doc.States.Entry)
+	}
+	data := mustRead(t, scenePath)
+
+	rep, err := assetcheck.Check(os.DirFS(game))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.OK() || rep.Scenes != 1 || rep.Atlases != 1 || rep.States != 1 {
+		t.Fatalf("game check: %d scenes, %d atlases, %d states, problems %+v", rep.Scenes, rep.Atlases, rep.States, rep.Problems)
+	}
+	reg := sceneformat.AnimatorComponentRegistry()
+	sd, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: "hero.scene.yaml", Components: reg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The game's own wiring: a custom scene event per input, connected to the animator's handlers.
+	sd.Connections = []sceneformat.ConnectionDoc{
+		{From: "hero", Event: "scene.attack", To: "hero", Handler: "animator.trigger", Args: map[string]any{"name": "attack"}},
+		{From: "hero", Event: "scene.taunt", To: "hero", Handler: "animator.setState", Args: map[string]any{"state": "Taunt"}},
+	}
+	fsys := os.DirFS(game)
+	built, err := sceneformat.Build(sd, project.NewResolver(fsys).ForScene("hero.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sm, err := animclip.NewAnimator(built, "hero", animclip.FSStates{FS: fsys}, resource.NewLibrary(fsys), reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := sceneformat.Connect(built.Doc, reg, built)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hero := built.Object("hero")
+	if hero.Sprite.OriginX != 4 || hero.Sprite.OriginY != 8 || hero.Sprite.Frame.Width != 8 {
+		t.Fatalf("sprite origin %v,%v in a frame %v wide, want the pivot 4,8 of the 8x8 canvas", hero.Sprite.OriginX, hero.Sprite.OriginY, hero.Sprite.Frame.Width)
+	}
+
+	const step = 10
+	shown := func() string { return hero.Sprite.Frame.Name }
+	// Aseprite numbers exported frames from 1.
+	name := func(n int) string { return fmt.Sprintf("hero_%04d", n+1) }
+	check := func(state string, tg sceneTag, ms int) {
+		t.Helper()
+		if sm.State() != state || shown() != name(frameAt(tg, ms)) {
+			t.Fatalf("%d ms into %s: state %s showing %s, want %s showing %s", ms, tg.name, sm.State(), shown(), state, name(frameAt(tg, ms)))
+		}
+	}
+	idle, attack, taunt := sceneTags[0], sceneTags[1], sceneTags[2]
+	check("Idle", idle, 0)
+	// Past one ping-pong round of 650 ms.
+	for ms := step; ms <= 700; ms += step {
+		sm.Update(step * time.Millisecond)
+		check("Idle", idle, ms)
+	}
+	if err := sig.Emit("hero", "scene.attack", nil); err != nil {
+		t.Fatal(err)
+	}
+	// The trigger is taken on the next step, which plays the attack's first 10 ms; when its 170 ms end, it returns to Idle's first frame.
+	for ms := step; ms < 170; ms += step {
+		sm.Update(step * time.Millisecond)
+		check("attack", attack, ms)
+	}
+	sm.Update(step * time.Millisecond)
+	check("Idle", idle, 0)
+	if err := sig.Emit("hero", "scene.taunt", nil); err != nil {
+		t.Fatal(err)
+	}
+	// setState switches at once and poses the first frame; Taunt has no way out, so it loops.
+	check("Taunt", taunt, 0)
+	for ms := step; ms <= 500; ms += step {
+		sm.Update(step * time.Millisecond)
+		check("Taunt", taunt, ms)
+	}
+
+	if code, _, stderr := clitest1.RunCapture(t, append(slices.Clone(base), "-scene", scenePath)...); code != clicore.ExitOK {
+		t.Fatalf("second run: exit %d: %s", code, stderr)
+	}
+	if again := mustRead(t, scenePath); !bytes.Equal(again, data) {
+		t.Error("a second run wrote a different scene")
+	}
+	for _, bad := range [][]string{
+		{"aseprite", "import", in, "-scene", scenePath},
+		append(slices.Clone(base), "-scene", filepath.Join(game, "hero.yaml")),
+		append(slices.Clone(base), "-scene", scenePath, "-atlas-format", "kiln"),
+		append(slices.Clone(base), "-scene", filepath.Join(dir, "hero.scene.yaml")),
+		{"aseprite", "import", in, "-o", filepath.Join(game, "_build", "hero.json"), "-states", filepath.Join(game, "hero.states.yaml"), "-scene", scenePath},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, bad...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s", bad, code, clicore.ExitUsage, stderr)
+		}
+	}
 }
