@@ -90,6 +90,14 @@ func roomReverb(r *Room) reverbParams {
 	return p
 }
 
+// irFile is the room's impulse response file, or "" without one.
+func irFile(r *Room) string {
+	if r.IR == nil {
+		return ""
+	}
+	return r.IR.File
+}
+
 func boxCenterHalf(r *Room) ([3]float64, [3]float64) {
 	var c, h [3]float64
 	for k := range 3 {
@@ -201,6 +209,8 @@ type wwiseRoom struct {
 	TransmissionLoss float64    `json:"transmissionLoss"`
 	RT60             Bands      `json:"rt60"`
 	Volume           float64    `json:"volume"`
+	// ImpulseResponse is the room's -ir WAV, relative to this file, to import as the impulse response of a Wwise Convolution Reverb on the room's aux bus.
+	ImpulseResponse string `json:"impulseResponse,omitempty"`
 }
 
 type wwisePortal struct {
@@ -255,7 +265,7 @@ func wwiseFiles(lv *Level, stem string) ([]File, error) {
 		doc.Rooms = append(doc.Rooms, wwiseRoom{
 			Name: r.Name, Center: round3v(c), Extent: round3v(h), AuxBus: wwiseAuxFor(r.RT60[1]),
 			DecayTime: p.DecayTime, HFRatio: p.DecayHFRatio, ReverbLevel: 1,
-			TransmissionLoss: round6(clamp(1-r.Transmission[1], 0, 1)), RT60: r.RT60, Volume: r.Volume,
+			TransmissionLoss: round6(clamp(1-r.Transmission[1], 0, 1)), RT60: r.RT60, Volume: r.Volume, ImpulseResponse: irFile(r),
 		})
 	}
 	for _, p := range lv.Portals {
@@ -316,6 +326,10 @@ func godotFiles(lv *Level, stem string) []File {
 		fmt.Fprintf(&s, "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %s, %s, %s)\n", fnum(c[0]), fnum(c[1]), fnum(c[2]))
 		fmt.Fprintf(&s, "reverb_bus_enabled = true\nreverb_bus_name = &%q\nreverb_bus_amount = 1.0\n", bus)
 		fmt.Fprintf(&s, "metadata/kiln_rt60 = [%s, %s, %s]\nmetadata/kiln_volume = %s\n", fnum(r.RT60[0]), fnum(r.RT60[1]), fnum(r.RT60[2]), fnum(r.Volume))
+		if f := irFile(r); f != "" {
+			// Godot has no convolution reverb, so the impulse response is only noted for one added to the room's bus.
+			fmt.Fprintf(&s, "metadata/kiln_impulse_response = %q\n", f)
+		}
 		fmt.Fprintf(&s, "\n[node name=\"CollisionShape3D\" type=\"CollisionShape3D\" parent=%q]\nshape = SubResource(\"BoxShape3D_%s\")\n", safeName(r.Name), safeName(r.Name))
 		n := i + 1
 		fmt.Fprintf(&b, "bus/%d/name = &%q\nbus/%d/solo = false\nbus/%d/mute = false\nbus/%d/bypass_fx = false\nbus/%d/volume_db = 0.0\nbus/%d/send = &\"Master\"\nbus/%d/effect/0/effect = SubResource(\"AudioEffectReverb_%s\")\nbus/%d/effect/0/enabled = true\n",
@@ -337,6 +351,8 @@ type unityZone struct {
 	MaxDistance float64 `json:"maxDistance"`
 	reverbParams
 	RT60 Bands `json:"rt60"`
+	// ImpulseResponse is the room's -ir WAV, relative to this file, for a convolution reverb plugin: AudioReverbZone takes none.
+	ImpulseResponse string `json:"impulseResponse,omitempty"`
 }
 
 type unityDoc struct {
@@ -355,7 +371,7 @@ func unityFiles(lv *Level, stem string) ([]File, error) {
 			Name: r.Name, Position: round3v([3]float64{-c[0], c[1], c[2]}),
 			MinDistance:  round6(math.Min(h[0], h[2])),
 			MaxDistance:  round6(math.Sqrt(h[0]*h[0] + h[1]*h[1] + h[2]*h[2])),
-			reverbParams: roomReverb(r), RT60: r.RT60,
+			reverbParams: roomReverb(r), RT60: r.RT60, ImpulseResponse: irFile(r),
 		})
 	}
 	data, err := encodeJSON(doc)
@@ -371,6 +387,7 @@ func unityFiles(lv *Level, stem string) ([]File, error) {
 const unityScript = `#if UNITY_EDITOR
 // Adds the Kiln reverb zones of __LEVEL__ from __JSON__ beside this file: Tools > Kiln > Add Reverb Zones > __LEVEL__.
 // Positions assume the level model was imported with a glTF importer that mirrors X (glTFast, UnityGLTF). The file must sit under Assets.
+// AudioReverbZone has no impulse response input: a zone's impulseResponse in __JSON__, written by kiln acoustics -ir, is for a convolution reverb plugin.
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -445,6 +462,8 @@ type unrealVolume struct {
 	Extent [3]float64 `json:"extent"`
 	reverbParams
 	RT60 Bands `json:"rt60"`
+	// ImpulseResponse is the room's -ir WAV, relative to this file, which the script imports as a sound wave to make the Impulse Response of a Convolution Reverb submix effect from.
+	ImpulseResponse string `json:"impulseResponse,omitempty"`
 }
 
 type unrealDoc struct {
@@ -468,7 +487,7 @@ func unrealFiles(lv *Level, stem string) ([]File, error) {
 			Name:         safeName(stem) + "_" + safeName(r.Name),
 			Location:     round3v([3]float64{c[0] * 100, c[2] * 100, c[1] * 100}),
 			Extent:       round3v([3]float64{h[0] * 100, h[2] * 100, h[1] * 100}),
-			reverbParams: roomReverb(r), RT60: r.RT60,
+			reverbParams: roomReverb(r), RT60: r.RT60, ImpulseResponse: irFile(r),
 		})
 	}
 	data, err := encodeJSON(doc)
@@ -485,6 +504,7 @@ const unrealScript = `"""Place the Kiln reverb volumes of __LEVEL__ in the open 
 
 Run with Tools > Execute Python Script, with this file beside __JSON__.
 Each room becomes a ReverbEffect asset with its decay time, high-frequency ratio and delays, and an AudioVolume box applying it, labelled after the room and filed in one World Outliner folder. Effects of the same names are updated rather than duplicated.
+A room with an impulse response from kiln acoustics -ir also gets it imported as a sound wave named IR_<volume>, to make the Impulse Response asset of a Convolution Reverb submix effect from.
 """
 import json
 import os
@@ -513,7 +533,20 @@ def reverb_effect(v):
     return effect
 
 
+def import_impulse_response(v):
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", os.path.join(HERE, v["impulseResponse"]))
+    task.set_editor_property("destination_path", DATA["assets"])
+    task.set_editor_property("destination_name", "IR_" + v["name"])
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", True)
+    TOOLS.import_asset_tasks([task])
+
+
 for v in DATA["volumes"]:
+    if v.get("impulseResponse"):
+        import_impulse_response(v)
     actor = ACTORS.spawn_actor_from_class(unreal.AudioVolume, unreal.Vector(*v["location"]))
     actor.set_actor_scale3d(unreal.Vector(*[max(e, 1.0) / 100.0 for e in v["extent"]]))
     settings = unreal.ReverbSettings()

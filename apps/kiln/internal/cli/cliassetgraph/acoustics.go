@@ -51,6 +51,8 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		assetRoot string
 		jsonOut   bool
 		unity     clikit.UnityPackage
+		irDir     string
+		irOpts    = acoustics.DefaultIROptions()
 	)
 	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them) or unreal (ReverbEffect and AudioVolume settings and a script placing them)")
 	fs.StringVar(&outDir, "out-dir", "out", "output `directory` for <level>.acoustics.json, the acoustic mesh <level>.acoustics.glb, the debug model <level>.acoustics-debug.glb and the engine files")
@@ -62,6 +64,13 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.Float64Var(&opts.Portal.MaxPortalWidth, "max-portal-width", opts.Portal.MaxPortalWidth, "widest doorway in `metres`; a wider opening joins two spaces into one room")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	unity.Define(fs, "-engine unity: also pack the Unity reverb zones and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<level name>)")
+	fs.StringVar(&irDir, "ir", "", "also write a convolution reverb impulse response WAV per room, <level>.<room>.ir.wav, to this `directory`: the direct sound, image-source early reflections off the room's walls and a late tail decaying at the room's RT60 in each band; the engine files and the JSON name them")
+	fs.IntVar(&irOpts.Order, "ir-order", irOpts.Order, fmt.Sprintf("highest reflection `order` of -ir's image sources, 0 to %d", acoustics.MaxIROrder))
+	fs.IntVar(&irOpts.Channels, "ir-channels", irOpts.Channels, "-ir `channels`: 1 for mono or 2 for stereo with decorrelated tails")
+	fs.IntVar(&irOpts.SampleRate, "ir-rate", irOpts.SampleRate, fmt.Sprintf("-ir sample `rate` in Hz, %d to %d", acoustics.MinIRRate, acoustics.MaxIRRate))
+	fs.IntVar(&irOpts.Bits, "ir-bits", irOpts.Bits, "-ir WAV `bits` per sample, 16 or 24")
+	fs.Float64Var(&irOpts.Seconds, "ir-seconds", 0, fmt.Sprintf("-ir length in `seconds`, up to %d (default 1.5 times the room's longest band RT60, %g to %d s)", acoustics.MaxIRSeconds, acoustics.MinIRSeconds, acoustics.AutoIRSecondsCap))
+	fs.Uint64Var(&irOpts.Seed, "seed", irOpts.Seed, "-ir noise `seed`; the same seed writes the same bytes")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -97,6 +106,19 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if math.IsNaN(opts.Portal.MaxPortalWidth) || math.IsInf(opts.Portal.MaxPortalWidth, 0) || opts.Portal.MaxPortalWidth < opts.Portal.MinPortalWidth {
 			return clicore.Usagef("-max-portal-width (%v) must be >= -min-portal-width (%v)", opts.Portal.MaxPortalWidth, opts.Portal.MinPortalWidth)
+		}
+		if irDir == "" {
+			var set []string
+			fs.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, "ir-") || f.Name == "seed" {
+					set = append(set, "-"+f.Name)
+				}
+			})
+			if len(set) > 0 {
+				return clicore.Usagef("%s set without -ir", strings.Join(set, ", "))
+			}
+		} else if err := irOpts.Validate(); err != nil {
+			return clicore.Usagef("-ir: %v", err)
 		}
 		inPath := args[0]
 		isModel := clicore.IsMeshModel(inPath)
@@ -144,6 +166,11 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
+		}
+		if irDir != "" {
+			if err := writeRoomIRs(lv, stem, outDir, irDir, irOpts, &rep.Files); err != nil {
+				return err
+			}
 		}
 		levelPath := filepath.Join(outDir, stem+".acoustics.json")
 		if err := climesh.WriteJSONFile(levelPath, lv); err != nil {
@@ -193,6 +220,9 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			for _, r := range lv.Rooms {
 				fmt.Fprintf(w, "  %s: %.1f m³, %.1f m², RT60 %.2f / %.2f / %.2f s (%s)\n", r.Name, r.Volume, r.SurfaceArea, r.RT60[0], r.RT60[1], r.RT60[2], r.Formula)
+				if r.IR != nil {
+					fmt.Fprintf(w, "    impulse response %s: RT60 %.2f / %.2f / %.2f s measured, %d reflection(s) to %.0f ms\n", r.IR.File, r.IR.RT60[0], r.IR.RT60[1], r.IR.RT60[2], r.IR.Reflections, r.IR.MixingTime*1000)
+				}
 			}
 			for _, f := range rep.Files {
 				fmt.Fprintf(w, "wrote %s\n", f)
@@ -202,4 +232,40 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 		})
 	}
+}
+
+// writeRoomIRs writes the impulse response of every room with a reverberation time to irDir, notes each on its room with its path relative to outDir, where the engine files that name it are, and appends it to files.
+func writeRoomIRs(lv *acoustics.Level, stem, outDir, irDir string, o acoustics.IROptions, files *[]string) error {
+	if err := os.MkdirAll(irDir, 0o755); err != nil {
+		return err
+	}
+	for i := range lv.Rooms {
+		r := &lv.Rooms[i]
+		if r.Formula == "none" {
+			continue
+		}
+		ir, err := acoustics.RoomImpulseResponse(lv, i, o)
+		if err != nil {
+			return err
+		}
+		data, err := ir.WAV()
+		if err != nil {
+			return fmt.Errorf("acoustics: %s: %w", r.Name, err)
+		}
+		p := filepath.Join(irDir, acoustics.IRFile(stem, r))
+		if err := mediaexr.WriteFile(p, data); err != nil {
+			return err
+		}
+		*files = append(*files, p)
+		ref := p
+		if abs, err := filepath.Abs(p); err == nil {
+			ref = abs
+		}
+		if rel, err := filepath.Rel(outDir, p); err == nil {
+			ref = rel
+		}
+		ir.Info.File = filepath.ToSlash(ref)
+		r.IR = &ir.Info
+	}
+	return nil
 }

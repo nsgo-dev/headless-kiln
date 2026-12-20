@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 // Adds the Kiln reverb zones of level from level.acoustics.unity.json beside this file: Tools > Kiln > Add Reverb Zones > level.
 // Positions assume the level model was imported with a glTF importer that mirrors X (glTFast, UnityGLTF). The file must sit under Assets.
+// AudioReverbZone has no impulse response input: a zone's impulseResponse in level.acoustics.unity.json, written by kiln acoustics -ir, is for a convolution reverb plugin.
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
