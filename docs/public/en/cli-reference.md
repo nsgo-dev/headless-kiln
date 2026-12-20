@@ -2870,7 +2870,7 @@ kiln cardfit [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-dilate pixels` | `1px` | grow the opaque area by this many pixels (0-64) before fitting, so filtering and mipmaps keep their edge texels |
-| `-engine sidecar` |  | sheet only: also write an engine sidecar beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D) or texturepacker (polygon JSON Hash) |
+| `-engine sidecar` |  | sheet only: also write an engine sidecar beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D), texturepacker (polygon JSON Hash) or nsgo (an NSGo Game .scene.yaml of polygon2d cards in a grid, with the sheet copied beside it) |
 | `-frames file` |  | sprite atlas JSON file listing the frames: TexturePacker JSON Hash or Array, as kiln sprite writes, or Kiln's atlas format |
 | `-grid CxR` |  | sheet grid CxR of equal frames, named \<image>\_\<index> row by row as Unity's grid slicing names them (default the whole image as one frame) |
 | `-in PNG` |  | input sprite sheet or flipbook PNG, or a model \`.glb\`/\`.gltf\` of quad cards (required) |

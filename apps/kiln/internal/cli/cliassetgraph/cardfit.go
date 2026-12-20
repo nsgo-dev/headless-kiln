@@ -62,7 +62,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&perFrame, "per-frame", false, "fit one polygon per frame (the default)")
 	fs.BoolVar(&union, "union", false, "fit one polygon around the opaque pixels of every frame, for engines that use one shape for a whole sheet")
 	fs.StringVar(&out, "o", "", "output cutout `file`: JSON for a sheet (default out/<image>-cutout.json), GLB for a model (default out/<model>-cardfit.glb)")
-	fs.StringVar(&engine, "engine", "", "sheet only: also write an engine `sidecar` beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D) or texturepacker (polygon JSON Hash)")
+	fs.StringVar(&engine, "engine", "", "sheet only: also write an engine `sidecar` beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D), texturepacker (polygon JSON Hash) or nsgo (an NSGo Game .scene.yaml of polygon2d cards in a grid, with the sheet copied beside it)")
 	unity.Define(fs, "-engine unity: also pack the Unity cutout and KilnCardfit.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -200,6 +200,17 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err := write(base+".tscn", mediasprite.EncodeCardfitGodot(sheet)); err != nil {
 				return err
 			}
+		case mediasprite.CardfitEngineNSGo:
+			data, err := mediasprite.EncodeCardfitNSGo(sheet, filepath.Base(base))
+			if err == nil {
+				err = write(base+".scene.yaml", data)
+			}
+			if err == nil {
+				err = copyCardfitSheet(in, filepath.Join(filepath.Dir(out), sheet.Image), write)
+			}
+			if err != nil {
+				return err
+			}
 		case mediasprite.CardfitEngineUnreal:
 			data, err := mediasprite.EncodeCardfitUnreal(sheet, cols, rows)
 			if err == nil {
@@ -231,6 +242,20 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// copyCardfitSheet copies the sheet at in to dst with write, so the NSGo Game scene finds its texture beside it at the project root; it writes nothing when dst is in itself.
+func copyCardfitSheet(in, dst string, write func(string, []byte) error) error {
+	if a, err := os.Stat(in); err == nil {
+		if b, err := os.Stat(dst); err == nil && os.SameFile(a, b) {
+			return nil
+		}
+	}
+	data, err := os.ReadFile(in)
+	if err != nil {
+		return err
+	}
+	return write(dst, data)
 }
 
 func marshalCardfit(s *mediasprite.CardfitSheet) ([]byte, error) {

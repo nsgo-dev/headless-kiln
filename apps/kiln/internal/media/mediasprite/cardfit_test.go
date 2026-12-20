@@ -8,6 +8,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // cardfitTestSheet draws a cols x rows sheet of cw x ch frames, each a different blob of ellipses with soft edges.
@@ -247,5 +249,74 @@ func TestParseCardfitFramesKeepsOrderAndTrim(t *testing.T) {
 	kiln, err := ParseCardfitFrames([]byte(`{"trimmed": true, "cellWidth": 32, "cellHeight": 32, "frames": [{"name": "S_0001", "x": 4, "y": 0, "w": 12, "h": 20, "trim": [5, 6, 12, 20]}]}`))
 	if err != nil || len(kiln) != 1 || kiln[0].Name != "S_0001" || kiln[0].X != 4 || kiln[0].OffsetY != 6 || kiln[0].SourceH != 32 {
 		t.Fatalf("kiln frames %+v, %v", kiln, err)
+	}
+}
+
+// TestCardfitNSGoScene encodes a trimmed frame, an empty frame and two frames of one name as an NSGo Game scene and reads the polygon2d cards back with NSGo Game: each card's points are its fitted pixels moved by the trim offset about the untrimmed frame's centre, its uv the same pixels on the sheet, and the empty frame keeps its grid cell without an object.
+func TestCardfitNSGoScene(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 40, 20))
+	for y := 2; y < 8; y++ {
+		for x := 22; x < 28; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{200, 80, 40, 255})
+		}
+	}
+	for y := 4; y < 16; y++ {
+		for x := 3; x < 9; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{40, 80, 200, 255})
+		}
+	}
+	frames := []CardfitFrame{
+		{Name: "a", X: 0, Y: 0, W: 10, H: 20, SourceW: 10, SourceH: 20},
+		{Name: "b", X: 20, Y: 0, W: 10, H: 10, OffsetX: 3, OffsetY: 5, SourceW: 16, SourceH: 20},
+		{Name: "a", X: 0, Y: 0, W: 10, H: 20, SourceW: 10, SourceH: 20},
+		{Name: "blank", X: 30, Y: 10, W: 10, H: 10, SourceW: 10, SourceH: 10},
+	}
+	s, err := FitCardfitSheet(img, "fx.png", frames, CardfitOptions{Verts: 8, Threshold: 0.02, Dilate: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := EncodeCardfitNSGo(s, "fx-cutout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if doc.VirtualWidth != 32 || doc.VirtualHeight != 40 || len(doc.Layers) != 1 {
+		t.Fatalf("scene %vx%v, %d layers; want a 2x2 grid of 16x20 cells", doc.VirtualWidth, doc.VirtualHeight, len(doc.Layers))
+	}
+	objs := doc.Layers[0].Objects
+	if len(objs) != 3 || objs[0].ID != "a" || objs[1].ID != "b" || objs[2].ID != "a_2" {
+		t.Fatalf("objects %+v", objs)
+	}
+	// Cell i of 16x20 puts a frame of sw x sh with its top left at ((i%2)*16 + (16-sw)/2, (i/2)*20 + (20-sh)/2) and its origin at that plus half its size.
+	wantPos := [][2]float32{{8, 10}, {24, 10}, {8, 30}}
+	for i, o := range objs {
+		f := s.Frames[i]
+		if o.X != wantPos[i][0] || o.Y != wantPos[i][1] {
+			t.Errorf("%s at %v, %v; want %v", o.ID, o.X, o.Y, wantPos[i])
+		}
+		poly, ok, err := sceneformat.ExtractPolygon2D(&o, nil)
+		if err != nil || !ok {
+			t.Fatalf("%s: polygon2d %v, %v", o.ID, ok, err)
+		}
+		if poly.Texture.URI != "fx.png" || len(poly.Points) != f.Vertices || len(poly.UV) != f.Vertices || f.Vertices < 4 {
+			t.Fatalf("%s: texture %q, %d points, %d uv, want %d", o.ID, poly.Texture.URI, len(poly.Points), len(poly.UV), f.Vertices)
+		}
+		for j, p := range f.Pixels {
+			px := p[0] + float64(f.OffsetX) - float64(f.SourceW)/2
+			py := p[1] + float64(f.OffsetY) - float64(f.SourceH)/2
+			if math.Abs(float64(poly.Points[j].X)-px) > 1e-4 || math.Abs(float64(poly.Points[j].Y)-py) > 1e-4 {
+				t.Errorf("%s point %d = %v, want %v, %v", o.ID, j, poly.Points[j], px, py)
+			}
+			if math.Abs(float64(poly.UV[j].X)-(p[0]+float64(f.X))) > 1e-4 || math.Abs(float64(poly.UV[j].Y)-(p[1]+float64(f.Y))) > 1e-4 {
+				t.Errorf("%s uv %d = %v, want %v on the sheet", o.ID, j, poly.UV[j], p)
+			}
+		}
+	}
+	again, _ := EncodeCardfitNSGo(s, "fx-cutout")
+	if !bytes.Equal(data, again) {
+		t.Fatal("two encodings differ")
 	}
 }

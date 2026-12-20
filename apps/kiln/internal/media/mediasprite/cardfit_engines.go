@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // Engines kiln cardfit writes sidecars for.
@@ -14,11 +17,12 @@ const (
 	CardfitEngineUnity         = "unity"
 	CardfitEngineGodot         = "godot"
 	CardfitEngineTexturePacker = "texturepacker"
+	CardfitEngineNSGo          = "nsgo"
 )
 
 // CardfitEngines lists the -engine values.
 func CardfitEngines() []string {
-	return []string{CardfitEngineUnreal, CardfitEngineUnity, CardfitEngineGodot, CardfitEngineTexturePacker}
+	return []string{CardfitEngineUnreal, CardfitEngineUnity, CardfitEngineGodot, CardfitEngineTexturePacker, CardfitEngineNSGo}
 }
 
 // EncodeCardfitTexturePacker writes the sheet as TexturePacker's JSON Hash with its polygon fields, as PixiJS and Phaser read polygon-packed sheets: vertices in pixels of the untrimmed source sprite, verticesUV in pixels of the sheet, and triangles indexing them.
@@ -182,6 +186,58 @@ func EncodeCardfitGodot(s *CardfitSheet) []byte {
 		fmt.Fprintf(&buf, "uv = %s\n", vec(f.Pixels, float64(f.X), float64(f.Y)))
 	}
 	return buf.Bytes()
+}
+
+// cardfitNSGoSceneVersion is the NSGo Game scene format version EncodeCardfitNSGo writes.
+const cardfitNSGoSceneVersion = 3
+
+// EncodeCardfitNSGo writes an NSGo Game 2D scene named name with one polygon2d object per fitted frame, laid out in a grid of ceil(sqrt(frames)) columns whose cells are the largest untrimmed frame, each frame's top left on a whole pixel so the cards draw texel for texel. A card's points are in pixels about its object's origin, the centre of the untrimmed source frame (as a sprite with originX, originY at half its source size is pivoted), and its uv are the same corners in pixels of the sheet, since polygon2d takes a plain texture path rather than an atlas frame and reads explicit uv in image points (nsgo-game v0.7.0 pkg/sceneformat/mesh2d.go:89). It expects the sheet beside the scene at the project root, at <image>. Empty frames get no object but keep their cell.
+func EncodeCardfitNSGo(s *CardfitSheet, name string) ([]byte, error) {
+	n := len(s.Frames)
+	cols := max(int(math.Ceil(math.Sqrt(float64(n)))), 1)
+	rows := max((n+cols-1)/cols, 1)
+	cw, ch := 1, 1
+	for _, f := range s.Frames {
+		cw, ch = max(cw, f.SourceW), max(ch, f.SourceH)
+	}
+	layer := sceneformat.LayerDoc{Name: "cards", Space: sceneformat.SpaceWorld}
+	seen := map[string]int{}
+	for i, f := range s.Frames {
+		if f.Empty || len(f.Pixels) < 3 {
+			continue
+		}
+		id := f.Name
+		if id == "" {
+			id = fmt.Sprintf("frame_%d", i)
+		}
+		if k := seen[id]; k > 0 {
+			id = fmt.Sprintf("%s_%d", id, k+1)
+		}
+		seen[id]++
+		hw, hh := float64(f.SourceW)/2, float64(f.SourceH)/2
+		x := float64((i%cols)*cw+(cw-f.SourceW)/2) + hw
+		y := float64((i/cols)*ch+(ch-f.SourceH)/2) + hh
+		points := make([][2]float64, len(f.Pixels))
+		uv := make([][2]float64, len(f.Pixels))
+		for j, p := range f.Pixels {
+			points[j] = [2]float64{round4(p[0] + float64(f.OffsetX) - hw), round4(p[1] + float64(f.OffsetY) - hh)}
+			uv[j] = [2]float64{round4(p[0] + float64(f.X)), round4(p[1] + float64(f.Y))}
+		}
+		layer.Objects = append(layer.Objects, sceneformat.ObjectDoc{
+			ID: id, X: float32(x), Y: float32(y),
+			Components: map[string]any{sceneformat.Polygon2DComponentName: map[string]any{"version": 1, "points": points, "texture": s.Image, "uv": uv}},
+		})
+	}
+	doc := &sceneformat.SceneDoc{
+		Version: cardfitNSGoSceneVersion, Name: name,
+		VirtualWidth: float32(cols * cw), VirtualHeight: float32(rows * ch),
+		Layers: []sceneformat.LayerDoc{layer},
+	}
+	data, err := sceneformat.Encode(doc)
+	if err != nil {
+		return nil, fmt.Errorf("cardfit: nsgo scene: %w", err)
+	}
+	return data, nil
 }
 
 func fmtFloat(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
