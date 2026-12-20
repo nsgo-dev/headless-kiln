@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Data is the crop data file: NSGo Game's farming package has no file format or loader for crop kinds, only the farming.CropKind struct, so each crop is written with CropKind's own field names beside the frames that show it.
+// Data is the crop data file: NSGo Game's farming package has no file format or loader for crop kinds, only the farming.CropKind struct (https://github.com/nsgo-dev/nsgo-game/issues/4251), so each crop is written with CropKind's own field names beside the frames that show it.
 type Data struct {
 	Version int    `json:"version"`
 	Atlas   string `json:"atlas"`
