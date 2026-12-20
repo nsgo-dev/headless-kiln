@@ -123,7 +123,7 @@ func (m *Map) TiledHexSide() int {
 	return m.Tileset.FloorHeight / 2
 }
 
-// TMX writes the map as a Tiled map of its orientation: one CSV tile layer per tile layer, a "collision" object group of the collision shapes (type "solid"; rectangles on an orthogonal or isometric map, polygons on others), with occluders an "occluders" group of each walls tile's occluder as a polygon (type "occluder") and, with the decor layer, a "decor" group of the markers as points typed by kind. tilesetRef names an external .tsx by path from the map; empty embeds the tileset, its sheet named by imageRef, the path from the map.
+// TMX writes the map as a Tiled map of its orientation: one CSV tile layer per tile layer, a "collision" object group of the collision shapes (type "solid"; rectangles on an orthogonal or isometric map, polygons on others), with occluders an "occluders" group of each walls tile's occluder as a polygon (type "occluder") and, with the decor layer, a "decor" group of the markers as points typed by kind and named by their name, else their kind. tilesetRef names an external .tsx by path from the map; empty embeds the tileset, its sheet named by imageRef, the path from the map.
 func (m *Map) TMX(tilesetRef, imageRef string) ([]byte, error) {
 	out, err := xml.MarshalIndent(m.tiledDoc(tilesetRef, imageRef), "", " ")
 	if err != nil {
@@ -197,7 +197,11 @@ func (m *Map) tiledDoc(tilesetRef, imageRef string) tmxMap {
 		id++
 		for _, mk := range m.Markers {
 			p := m.tiledPoint([2]float64{mk.X, mk.Y})
-			dec.Objects = append(dec.Objects, tmxObject{ID: obj, Name: mk.Kind, Type: mk.Kind, X: p[0], Y: p[1], Point: &struct{}{}})
+			name := mk.Kind
+			if mk.Name != "" {
+				name = mk.Name
+			}
+			dec.Objects = append(dec.Objects, tmxObject{ID: obj, Name: name, Type: mk.Kind, X: p[0], Y: p[1], Point: &struct{}{}})
 			obj++
 		}
 		doc.Groups = append(doc.Groups, dec)
