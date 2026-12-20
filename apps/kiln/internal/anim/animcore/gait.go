@@ -67,6 +67,11 @@ type GaitOptions struct {
 	Steps int
 	// Stand is the standing pose a turn, start or stop leaves from or comes to rest in, GaitIdle (the default) or GaitIdleAlt, and Gait the walk or run a start, stop or pivot moves in, GaitWalk by default; both take the options above as Gait would generate them.
 	Stand, Gait string
+	// WaterHeight is how high in metres above the ground the surface of the water a swim or tread floats in is, and Stroke a swim's stroke, "freestyle" (the default) or "breaststroke".
+	WaterHeight float64
+	Stroke      string
+	// Load is how heavy the box a carry holds, or the object a push or pull moves, is, from 0, weightless, to 1, as heavy as the body manages: it leans the body and shortens and slows the steps.
+	Load float64
 }
 
 // GaitEvent is a clip event Gait marks, a footstep, an attack's hit, a cast's release and a jump's takeoff and landing, or one EditClip carries over.
@@ -123,6 +128,10 @@ type GaitReport struct {
 	Variant        string  `json:"variant,omitempty"`
 	Rise           float64 `json:"rise,omitempty"`
 	HandError      float64 `json:"handError,omitempty"`
+	// WaterHeight and Stroke are a swim's or tread's water surface above the ground and a swim's stroke after defaults; Load is a carry's, push's or pull's load.
+	WaterHeight float64 `json:"waterHeight,omitempty"`
+	Stroke      string  `json:"stroke,omitempty"`
+	Load        float64 `json:"load,omitempty"`
 	// HipDrop is how far the hips sit below their rest height on average, so the legs reach every foot placement with the knees short of straight.
 	HipDrop float64 `json:"hipDrop"`
 	// PlantError is the largest distance in metres between a planted foot's contact (its heel, ankle or toe as it rolls) and the point it is planted on, over every frame the foot is down.
@@ -247,6 +256,9 @@ type FootPose struct {
 
 	// Knee is the model-space direction the knee bends toward, the leg IK's pole; zero bends it toward the hips' forward, as standing.
 	Knee math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+
+	// KneeAt, when not zero, is the model-space point the knee bends toward, the leg IK's pole itself: a knee held on a contact a thigh's length from the hip and a shin's from the ankle lands on it exactly.
+	KneeAt math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 }
 
 // bodyPose is the pose of everything above the legs: the hips' model-space position and turn, the absolute turns of the spine to the head, each arm's turn and elbow bend, and what sets the detail layer. upperChest turns the UpperChest of a rig that has one, which otherwise follows the chest; the zero quaternion leaves it following the chest.
