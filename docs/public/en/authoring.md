@@ -404,7 +404,7 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 
 - Markers stand on the level's floor: the lowest connected walkable surface with at least a quarter as many candidate positions as the largest, so the tops of solid walls and roofs, walkable as they are, never take spawns. Every marker is a node of the walkable graph `kiln patrol` builds and has a path on the `kiln navmesh` mesh to the level's centre.
 - The first objective takes the middle of the floor's longest walk and more spread over its central half, preferring vantage points; none stands in a doorway or corridor neck when the room beside it will do. Each team gets a base far out at the same walking distance from the objectives as the others, and its spawns go where that distance matches, in cover and off choke points, at least `-min-spacing` from every other marker and out of sight of the other teams' spawns at `-eye-height`. Respawns sit a fifth nearer the objectives. Pickups go on the walks from every spawn to every objective and between the bases, away from the spawns and then from each other.
-- Where every candidate is in view, as across an open arena, a spawn still goes down, each sightline costing as much as 2 m off the balanced distance; the report counts `enemySightlines` and its notes name each such spawn. A team whose share of the floor runs out of spaced candidates gets fewer markers, also in the notes.
+- A spawn out of sight wins only within half of `-tolerance` of the balanced distance. Where no such candidate is left, as across an open arena, a spawn still goes down, each sightline costing as much as 2 m off the balanced distance; the report counts `enemySightlines` and its notes name each spawn that is in view. A team whose share of the floor runs out of spaced candidates gets fewer markers, also in the notes.
 - `checks.balanceSpread` is the spread of the teams' mean spawn walking distance to the objectives, held to `-tolerance`.
 - A rerun, or a level from `kiln arena`, has its spawn, respawn, pickup and objective sockets replaced rather than added to; other sockets, such as `socket_boss`, stay. The same level, flags and `-seed` always give the same markers.
 - `-engine nsgo` writes `<input>.spawns.scene.yaml` beside the input, the input scene or a new Y-up scene of the model, with one object per marker at its floor point facing along `rotY`, named after its socket without `socket_` (`spawn_t0_00`). Its groups are `kiln_spawns`, its kind, `team_<n>` and `<kind>_team_<n>` (`spawn_team_0`, `respawn_team_1`) and for pickups `pickup_<kind>` (`pickup_health`), so a game finds them with `InGroup` or `FindByTag`. Pickups carry a `trigger3d` cylinder 0.75 m in radius and 1.5 m tall, objectives one 2 m by 3 m, standing on the floor and emitting `enter` when a body walks in. NSGo Game has no spawn point, pickup or objective component, so spawns and respawns are empty objects and the kinds live only in the groups; the JSON lists this in `nsgoNotes`. Enemy waves stay in `kiln spawnwaves`' `*.spawn.yaml`.
@@ -3115,6 +3115,16 @@ kiln patrol level.glb -o out/level.tactical.json -engine nsgo
 
 - `-engine nsgo` writes the NSGo Game scene `<level>.patrol.scene.yaml` beside `-o`: a `cover_point` object per cover point (`height` `half` or `full`, `facingX` and `facingY` toward the obstacle, `posZ` its floor height, `tags` `cover.low` or `cover.high` plus `peek.left`, `peek.right`, `vantage` within 2 m of a vantage point and `choke` within a choke point's width), a `path3d` object per patrol route in glTF axes, closed for a loop, and a `path_agent` guard at its first point, walking 1.5 m/s on a `navregion2d` over the level's bounds ([nsgo-game#4216](https://github.com/nsgo-dev/nsgo-game/issues/4216)).
 - As NSGo Game's AI does, the scene's AI objects stand on the ground plane: their `x` and `y` are glTF X and Z, so `ai.TacticalQuery` over `sceneformat.ExtractCoverPoints` answers which cover faces a threat, and a game walks a guard round its loop with `PathAgentMoveTo` to each point's X and Z. The nav region is only the bounds, which keeps a guard on its line-of-sight loop but lets it cut through walls elsewhere; bake a navigation mesh for free movement.
+
+### Cover and patrol routes
+
+`kiln patrol` finds a level's low and high cover, vantage and choke points and guard patrol loops on its walkable floor, written as JSON with `-o` and as a colour-coded `.glb` with `-debug-mesh`.
+
+```sh
+kiln patrol level.glb -o out/level.tactical.json
+```
+
+- The walkable floor is where an agent can stand: floor sealed inside a wall or pillar is left out, as is a surface off the main floor too narrow for an agent (under about 0.9 m across) such as a wall or pillar top, so cover stands on the floor beside a wall and faces it. A platform reached by steps within `-max-step` joins the floor, and a wider one out of reach, such as a balcony, stays for vantage points.
 
 ### Damage states
 

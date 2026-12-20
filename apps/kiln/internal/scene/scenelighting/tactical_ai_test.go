@@ -227,3 +227,88 @@ func TestAnalyzeTacticalAIDeterminism(t *testing.T) {
 		t.Fatalf("AnalyzeTacticalAITriangles output is not deterministic across identical runs")
 	}
 }
+
+// TestAnalyzeTacticalAISolidWallsAreNotWalkable covers walls and pillars taller than the agent: the floor sealed inside them and their narrow tops must not become walkable, while floor cover beside them and a platform reached by stairs stay.
+func TestAnalyzeTacticalAISolidWallsAreNotWalkable(t *testing.T) {
+	var tris [][3][3]float64
+	tris = appendBoxTris(tris, [3]float64{0, -0.5, 0}, [3]float64{20, 0, 10})
+	solids := [][2][3]float64{
+		{{6, 0, 1}, {7, 3, 6}},     // 3 m wall, 1 m thick
+		{{10, 0, 6}, {11, 2.5, 7}}, // 2.5 m pillar
+		{{3, 0, 6}, {4, 1.5, 9}},   // 1.5 m wall, below the agent height
+	}
+	for _, s := range solids {
+		tris = appendBoxTris(tris, s[0], s[1])
+	}
+	// Stairs of 0.3 m risers up to a 1.5 m platform at x=[15,20], z=[0,4].
+	for k := 1; k <= 4; k++ {
+		x0 := 13 + 0.5*float64(k-1)
+		tris = appendBoxTris(tris, [3]float64{x0, 0, 0.5}, [3]float64{x0 + 0.5, 0.3 * float64(k), 3.5})
+	}
+	tris = appendBoxTris(tris, [3]float64{15, 0, 0}, [3]float64{20, 1.5, 4})
+
+	opts := DefaultTacticalAIOptions()
+	opts.CellSize = 0.5
+	opts.WaypointSpacing = 2.5
+	data, err := AnalyzeTacticalAITriangles(tris, opts)
+	if err != nil {
+		t.Fatalf("AnalyzeTacticalAITriangles: %v", err)
+	}
+
+	inSolid := func(p [3]float64) bool {
+		for _, s := range solids {
+			if p[0] > s[0][0] && p[0] < s[1][0] && p[2] > s[0][2] && p[2] < s[1][2] {
+				return true
+			}
+		}
+		return false
+	}
+	for _, cp := range data.CoverPoints {
+		if inSolid(cp.Position) {
+			t.Errorf("cover point %d at %v is inside or on top of a wall", cp.ID, cp.Position)
+		}
+	}
+	for _, wp := range data.Waypoints {
+		if inSolid(wp.Position) {
+			t.Errorf("waypoint %d at %v is inside or on top of a wall", wp.ID, wp.Position)
+		}
+	}
+	for _, vp := range data.VantagePoints {
+		if inSolid(vp.Position) {
+			t.Errorf("vantage point %d at %v is on top of a wall", vp.ID, vp.Position)
+		}
+	}
+	for _, ch := range data.ChokePoints {
+		if inSolid(ch.Position) {
+			t.Errorf("choke point %d at %v is inside or on top of a wall", ch.ID, ch.Position)
+		}
+	}
+	if data.Stats.WalkableRegions != 1 {
+		t.Errorf("expected one walkable region (floor, stairs and platform), got %d", data.Stats.WalkableRegions)
+	}
+
+	// High cover on the floor beside the 3 m wall, facing it.
+	wallCover := false
+	for _, cp := range data.CoverPoints {
+		if cp.Type != CoverTypeHigh || math.Abs(cp.Position[1]) > 0.05 || cp.Position[2] < 1 || cp.Position[2] > 6 {
+			continue
+		}
+		if (cp.Position[0] > 5.4 && cp.Position[0] < 6 && cp.CoverNormal[0] > 0.9) || (cp.Position[0] > 7 && cp.Position[0] < 7.6 && cp.CoverNormal[0] < -0.9) {
+			wallCover = true
+		}
+	}
+	if !wallCover {
+		t.Errorf("expected floor high cover beside the 3 m wall facing it, got %+v", data.CoverPoints)
+	}
+
+	// The platform reached by stairs stays walkable.
+	platform := false
+	for _, wp := range data.Waypoints {
+		if wp.Position[0] > 15 && wp.Position[2] < 4 && math.Abs(wp.Position[1]-1.5) < 0.05 {
+			platform = true
+		}
+	}
+	if !platform {
+		t.Errorf("expected a waypoint on the stair-reached platform at y=1.5, got %+v", data.Waypoints)
+	}
+}
