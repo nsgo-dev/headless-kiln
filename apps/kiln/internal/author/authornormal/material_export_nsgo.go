@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -23,7 +24,7 @@ import (
 //
 // The nsgo target writes each material as an NSGo Game material resource (pkg/resource/material.go of v0.7.0), encoded with resource.Encode and parsed back with resource.ParseAs before it is written. Its texture paths are slash-separated from the project root, as NSGo Game resolves a material file's textures (scenemodel.ImageResolver): the nearest directory at or above OutDir holding game.yaml, else OutDir. A scene draws a model with one of the files through the object's material, which replaces every material of the model, or with materialOverlay lays the file's shading, toon, outline and rim over the model's own materials (sceneformat ObjectDoc.Material, format.go:1244).
 //
-// The fields map as NSGo Game's own glTF loader maps them (scenemodel gltfMaterial, build.go:2792), so a material file draws what the model draws: the base colour, metalness, roughness, emission, alpha mode and cutoff, double-sidedness, unlit, clear coat, transmission, IOR, sheen, anisotropy and diffuse transmission as subsurface scattering, and the base colour, normal, occlusion-roughness-metallic and emission maps. A material with a toon look in its extras (kiln mesh -toon) shades as Kiln draws it (scenefbx.ToonLook.Apply): shading toon with the look's bands, threshold, softness, shadow colour, rim, highlight, face shadow map and outline. In the toon mode every other material takes the toon pack's bands, threshold, softness, highlight, rim and outline.
+// The fields map as NSGo Game's own glTF loader maps them (scenemodel gltfMaterial, build.go:2792), so a material file draws what the model draws: the base colour, metalness, roughness, emission, alpha mode and cutoff, double-sidedness, unlit, clear coat, transmission, IOR, sheen, anisotropy and diffuse transmission as subsurface scattering, and the base colour, normal, occlusion-roughness-metallic and emission maps. A material with a toon look in its extras (kiln mesh -toon) shades as Kiln draws it (scenefbx.ToonLook.Apply): shading toon with the look's bands, threshold, softness, shadow colour, rim, highlight, face shadow map and outline. In the toon mode every other material takes the toon pack's bands, threshold, softness, highlight and outline, with NSGo Game's rim at the strength nsgoPackRim fits to the pack's rim LUT.
 
 // nsgoMaterialExt is the extension of the material files.
 const nsgoMaterialExt = ".material.yaml"
@@ -41,11 +42,17 @@ func (x *matxExport) writeNSGo() ([]MatExportAsset, error) {
 	}
 	if x.toon != nil {
 		// NSGo Game's toon block has bands, a threshold and a shadow colour but no ramp texture (pkg/resource/material.go:222), and its rim no colour or lookup texture (material.go:317) (https://github.com/nsgo-dev/nsgo-game/issues/4233).
-		x.note("nsgo: NSGo Game's toon shading has no ramp texture or rim LUT, so the toon materials shade with the pack's bands, threshold, softness, highlight, rim strength and outline, without its band colours")
+		x.note("nsgo: NSGo Game's toon shading has no ramp texture or rim LUT, so the toon materials shade with the pack's bands, threshold, softness, highlight and outline, without its band colours, and with NSGo Game's white rim at the strength closest to the pack's rim LUT, next to none for the default pack's")
+	}
+	var packRim float32
+	if x.toon != nil {
+		if packRim, err = nsgoPackRim(x.toon.rim, x.toon.params.RimStrength); err != nil {
+			return nil, err
+		}
 	}
 	var assets []MatExportAsset
 	for _, m := range x.materials {
-		w := nsgoWriter{x: x, m: m, root: root}
+		w := nsgoWriter{x: x, m: m, root: root, packRim: packRim}
 		rm, err := w.material()
 		if err != nil {
 			return nil, err
@@ -98,6 +105,7 @@ type nsgoWriter struct {
 	m        *matxMaterial
 	root     string
 	bindings []MatExportBinding
+	packRim  float32
 }
 
 // path is file's slash-separated path from the project root, recorded as the texture of the material field prop.
@@ -179,7 +187,7 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 			return nil, err
 		}
 	case w.x.toon != nil:
-		nsgoPackToon(rm, w.x.toon.params)
+		nsgoPackToon(rm, w.x.toon.params, w.packRim)
 	}
 	return rm, nil
 }
@@ -430,11 +438,11 @@ func (w *nsgoWriter) look(rm *resource.Material, l scenefbx.ToonLook) error {
 	return nil
 }
 
-// nsgoPackToon gives rm the toon pack's shading: its bands, threshold, softness, highlight, rim strength and outline.
-func nsgoPackToon(rm *resource.Material, p toonshader.Parameters) {
+// nsgoPackToon gives rm the toon pack's shading: its bands, threshold, softness, highlight and outline, and rim, the toon.rim nsgoPackRim fits to the pack's rim.
+func nsgoPackToon(rm *resource.Material, p toonshader.Parameters, rim float32) {
 	rm.Shading = "toon"
 	th := nsgoThreshold(p.Threshold)
-	rm.Toon = resource.ToonSettings{Bands: float32(min(max(p.Bands, render3d.MinToonBands), render3d.MaxToonBands)), Rim: float32(min(max(p.RimStrength, 0), 1)), Smoothness: float32(min(max(p.Softness, 0), 0.5)), Threshold: &th}
+	rm.Toon = resource.ToonSettings{Bands: float32(min(max(p.Bands, render3d.MinToonBands), render3d.MaxToonBands)), Rim: rim, Smoothness: float32(min(max(p.Softness, 0), 0.5)), Threshold: &th}
 	if c, err := toonshader.ParseHex(p.SpecularColor); err == nil && c != [3]float64{} {
 		rm.Toon.Specular = strings.ToLower(p.SpecularColor)
 		rm.Toon.SpecularSize, rm.Toon.SpecularSmoothness = float32(min(max(p.SpecularSize, 0), 1)), float32(min(max(p.SpecularSmoothness, 0), 0.5))
@@ -442,6 +450,86 @@ func nsgoPackToon(rm *resource.Material, p toonshader.Parameters) {
 	if p.OutlineWidth > 0 {
 		rm.Outline = &resource.OutlineSettings{Color: strings.ToLower(p.OutlineColor), Width: float32(p.OutlineWidth)}
 	}
+}
+
+// nsgoRimKeyNDotV is the cosine of the angle between the view and the key light nsgoPackRim fits the rim under, about 51°: a light at rotX -0.6 and rotY 0.7 seen head-on, cos 0.6 cos 0.7, near kiln import -look's key light at 49°.
+const nsgoRimKeyNDotV = 0.63
+
+// nsgoPackRim is the toon.rim whose rim NSGo Game draws closest to the pack's: the rim LUT at lutPath times strength, as the pack shaders add it.
+//
+// The two rims cannot agree. The pack shaders add rim_lut(N·V, 1 - N·L) times kiln_rim_strength once per directional light (toonshader's templates), so their rim follows the light: the default LUT (mediatrimsheet.GenerateRimLUT) is #88ddff where (1 - N·V)^3 (0.25 + 0.75 N·L) passes 0.5, a thin line where 1 - N·V passes 0.79 on the lit side and none on the shadowed side. NSGo Game adds toon.rim times smoothstep(0.61, 0.69, 1 - N·V) in white after lighting, whatever the light (pkg/scenemodel/toon.go:697 of v0.7.0), a ring about twice as wide all round the silhouette, and draws no rim colour, light mask or material rim block (rim.amount and rim.tint) on a toon part (toon.go:627-700) (https://github.com/nsgo-dev/nsgo-game/issues/4233). Copying the strength across drew the default pack's thin cyan line as a bright white ring.
+//
+// So the strength is fitted: the one, in steps of 0.01, that minimises the squared difference of the two rims in sRGB over a unit sphere seen head-on under a key light nsgoRimKeyNDotV off the view, over black so the rest of the shading stays out of it. For the default pack's LUT that is 0.01, next to no rim, and a LUT drawing NSGo Game's own rim gives back its strength.
+func nsgoPackRim(lutPath string, strength float64) (float32, error) {
+	if !(strength > 0) {
+		return 0, nil
+	}
+	f, err := os.Open(lutPath)
+	if err != nil {
+		return 0, fmt.Errorf("material export: nsgo: rim LUT: %w", err)
+	}
+	defer f.Close()
+	lut, err := png.Decode(f)
+	if err != nil {
+		return 0, fmt.Errorf("material export: nsgo: rim LUT: %w", err)
+	}
+	b := lut.Bounds()
+	at := func(x, y int) [3]float64 {
+		r, g, bl, _ := lut.At(b.Min.X+min(max(x, 0), b.Dx()-1), b.Min.Y+min(max(y, 0), b.Dy()-1)).RGBA()
+		return [3]float64{toonshader.SRGBToLinear(float64(r) / 0xffff), toonshader.SRGBToLinear(float64(g) / 0xffff), toonshader.SRGBToLinear(float64(bl) / 0xffff)}
+	}
+	// texel is the LUT's linear colour at (u, v), filtered between texel centres and clamped at the edges, as the pack shaders read the sRGB texture.
+	texel := func(u, v float64) [3]float64 {
+		fx, fy := u*float64(b.Dx())-0.5, v*float64(b.Dy())-0.5
+		x, y := int(math.Floor(fx)), int(math.Floor(fy))
+		tx, ty := fx-math.Floor(fx), fy-math.Floor(fy)
+		c00, c10, c01, c11 := at(x, y), at(x+1, y), at(x, y+1), at(x+1, y+1)
+		var out [3]float64
+		for c := range out {
+			out[c] = (c00[c]*(1-tx)+c10[c]*tx)*(1-ty) + (c01[c]*(1-tx)+c11[c]*tx)*ty
+		}
+		return out
+	}
+	smoothstep := func(e0, e1, x float64) float64 {
+		t := min(max((x-e0)/(e1-e0), 0), 1)
+		return t * t * (3 - 2*t)
+	}
+	const n = 64
+	type sample struct {
+		pack [3]float64
+		ring float64
+	}
+	var samples []sample
+	sinKey := math.Sqrt(1 - nsgoRimKeyNDotV*nsgoRimKeyNDotV)
+	for i := range n {
+		for j := range n {
+			x, y := (float64(i)+0.5)/n*2-1, (float64(j)+0.5)/n*2-1
+			if x*x+y*y >= 1 {
+				continue
+			}
+			ndv := math.Sqrt(1 - x*x - y*y)
+			ndl := min(max(x*sinKey+ndv*nsgoRimKeyNDotV, 0), 1)
+			s := sample{pack: texel(ndv, 1-ndl), ring: smoothstep(0.61, 0.69, 1-ndv)}
+			for c := range s.pack {
+				s.pack[c] = authorcrowd.LinearToSRGB(s.pack[c] * strength)
+			}
+			samples = append(samples, s)
+		}
+	}
+	best, bestCost := 0, math.Inf(1)
+	for k := range 101 {
+		e := 0.0
+		for _, s := range samples {
+			d := authorcrowd.LinearToSRGB(float64(k) / 100 * s.ring)
+			for _, p := range s.pack {
+				e += (p - d) * (p - d)
+			}
+		}
+		if e < bestCost {
+			best, bestCost = k, e
+		}
+	}
+	return float32(best) / 100, nil
 }
 
 // nsgoThreshold is t in the range a material file's toon.threshold takes, [-1, 1).
