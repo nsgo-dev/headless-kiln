@@ -35,7 +35,7 @@ func (v *Volume) centre(axis, i int) float64 {
 
 // Emitter is a small default emitter that shows the collider: particles drop at rest from a sheet a quarter of the mesh's longest side above it, fall under gravity and bounce off and slide along the mesh. Its sdf collider is the part to keep; copy it into another emitter's colliders.
 //
-// NSGo Game's grid collider reads the grid in world space and ignores the collider's position and rotation (features3d.go:798-825), so the mesh must stay where it was baked.
+// NSGo Game's grid collider reads the grid in world space and ignores the collider's position and rotation (features3d.go:798-825), so the mesh must stay where it was baked (https://github.com/nsgo-dev/nsgo-game/issues/4235).
 func Emitter(v *Volume) (particles.Emitter3DConfig, error) {
 	if v.Dims[0] < 2 || v.Dims[1] < 2 || v.Dims[2] < 2 {
 		return particles.Emitter3DConfig{}, fmt.Errorf("sdfnsgo: NSGo Game needs at least 2 voxels a side, got %dx%dx%d", v.Dims[0], v.Dims[1], v.Dims[2])
