@@ -11,6 +11,7 @@ var Commands = []*clikit.Command{
 	FenceCommand,
 	FirestationCommand,
 	FloristryCommand,
+	FootprintCommand,
 	ForgeCommand,
 	FortressCommand,
 	FoundryCommand,

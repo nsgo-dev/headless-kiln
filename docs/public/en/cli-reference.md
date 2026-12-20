@@ -1470,6 +1470,40 @@ kiln playbounds [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-thickness metres` | `0.5` | thickness in metres of the blocking volumes outward from the edge, also how far they reach below it |
 | `-write-scene` |  | add the blocking volumes to the scene as one invisible object with a static body3d and a collider3d of boxes, replacing the one an earlier run added |
 
+## kiln footprint
+
+Compute NSGo Game grid placement footprints for buildings, props and sprites, as city-builder and farm-game asset editors do: the cells each covers from its top-down ground silhouette or a sprite's alpha on a square or hex lattice, with a pivot, the rotations its shape needs and a road its doors must reach, merged into a placement footprint document with a preview.
+
+```sh
+kiln footprint [flags] <model.glb|scene.yaml|sprite.png>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-adjacent tags` |  | comma-separated tags each of which some cell next to the footprint must have, such as road |
+| `-align string` | `center` | where the model's origin falls on a square grid: center of a cell, where pkg/placement stands an object, or corner, for a model an even number of cells across centred on its origin |
+| `-cell units` | `1` | distance between neighbouring cell centres in world units: a square's side or a hexagon's width across its flats |
+| `-coverage fraction` | `0.5` | fraction of a cell's area the ground silhouette must cover to cover the cell |
+| `-door-tag tag` | `road` | adjacent tag a model with a door asks of the cells next to it; empty adds none |
+| `-doors globs` | `door,door_*,door.*,door-*,entrance*,socket_door*,socket_entrance*` | comma-separated node name globs, matched case-insensitively, that mark a door or entrance; empty finds none |
+| `-fill-holes` | `true` | cover the inside of a closed outline, such as walls standing on no floor |
+| `-forbids tags` |  | comma-separated tags no covered cell may have, such as water |
+| `-height-min height` |  | count only the geometry within this height of the model's lowest point as ground contact, so a roof overhang or a balcony blocks no cell (default 0, the whole model) |
+| `-hex orientation` | `pointy` | hex orientation: pointy (rows of cells along X, a tilemap's stagger axis y) or flat (columns along Z, stagger axis x) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lattice lattice` | `square` | cell lattice: square or hex (axial q, r as NSGo Game's pkg/placement and tilemap use them) |
+| `-name name` |  | footprint name of the one input (default each input's file name without its extensions) |
+| `-o file` |  | placement footprint document file (.yaml) to write, merged into the one already there: footprints of other names are kept and those of the same name replaced (default: print the document) |
+| `-pivot cell` | `origin` | pivot cell the footprint is placed at and turns about: origin (the cell under the model's origin, a sprite's bottom centre), center or bottom-center (of the covered cells) |
+| `-preview file` |  | write a PNG file of each footprint's cells over its top-down silhouette, with door cells and the pivot marked |
+| `-preview-cell pixels` | `24` | preview pixels per cell |
+| `-requires tags` |  | comma-separated tags every covered cell must have, such as soil |
+| `-rotations rotations` | `auto` | allowed rotations: auto (those the shape and its doors need: a shape equal under a turn skips it), all, none, or turns such as 0,1 (quarter turns on square, sixth turns on hex) |
+| `-sprite` |  | inputs are PNG sprites: a pixel at least half opaque covers its cell |
+| `-sprite-base rows` |  | count only the bottom rows of sprite pixels, the base of a side or three-quarter view sprite (default 0, every row) |
+| `-sprite-cell pixels` | `16` | sprite pixels per cell |
+| `-tags file` |  | YAML file mapping footprint names to more requires, forbids and adjacent tags, such as 'barn: {forbids: \[water\]}' |
+
 ## kiln vehiclerig
 
 Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config.
