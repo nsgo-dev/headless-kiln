@@ -184,9 +184,13 @@ func (c MatAnimCurve) Check() (scenecore2.PointerTarget, error) {
 			return t, fmt.Errorf("%s: key at %gs: %w", c.Target, k.T, err)
 		}
 	}
-	for _, m := range c.Modifiers {
-		if _, err := ParseFCurveModifier(m); err != nil {
+	for _, s := range c.Modifiers {
+		m, err := ParseFCurveModifier(s)
+		if err != nil {
 			return t, fmt.Errorf("%s: %w", c.Target, err)
+		}
+		if m.Kind == FCurveGenerator && m.Index != nil && *m.Index >= t.Width {
+			return t, fmt.Errorf("%s: generator index %d is past its %d component(s)", c.Target, *m.Index, t.Width)
 		}
 	}
 	return t, nil
@@ -233,7 +237,7 @@ func ApplyMatAnimFile(in, out string, o MatAnimOptions) (MatAnimReport, error) {
 	return rep, ManmWriteFileAtomic(out, res)
 }
 
-// ApplyMatAnim writes o.Curves into a clip of glb as KHR_animation_pointer channels, as Blender's glTF exporter writes animated material, light and camera properties. A curve whose keys are all linear, or all constant, and that has no modifiers is written key for key with LINEAR or STEP interpolation; any other is sampled at o.FPS from its first key to its last (or o.End), with STEP interpolation when a stepped modifier is in its stack.
+// ApplyMatAnim writes o.Curves into a clip of glb as KHR_animation_pointer channels, as Blender's glTF exporter writes animated material, light and camera properties. A curve whose keys are all linear, or all constant, and that has no modifiers is written key for key with LINEAR or STEP interpolation; any other is sampled at o.FPS from its first key to its last (or o.End), with STEP interpolation when a stepped modifier at full influence is in its stack.
 func ApplyMatAnim(glb []byte, o MatAnimOptions) ([]byte, MatAnimReport, error) {
 	rep := MatAnimReport{FPS: o.FPS}
 	if rep.FPS == 0 {
@@ -309,16 +313,11 @@ func matanimTrack(c MatAnimCurve, target scenecore2.PointerTarget, fps, end floa
 	tangents := matanimTangents(c.Keys)
 	curve := afcvCurve(func(t float64) []float64 { return matanimEval(c.Keys, segs, dirs, tangents, t) })
 	first, last := c.Keys[0].T, c.Keys[len(c.Keys)-1].T
-	for mi, m := range mods {
-		switch m.Kind {
-		case FCurveStepped:
-			curve = afcvStepped(curve, m, fps)
-			tr.Interpolation = "STEP"
-		case FCurveNoise:
-			curve = afcvNoise(curve, m, fps, false, afcvMix(afcvMix(uint64(seed), afcvHashString(target.String())), uint64(mi)))
-		case FCurveCycles:
-			curve = afcvCycles(curve, m, first, last, false)
-		}
+	curve, stepped := afcvApplyStack(curve, mods, fps, first, last, false, func(mi int) uint64 {
+		return afcvMix(afcvMix(uint64(seed), afcvHashString(target.String())), uint64(mi))
+	})
+	if stepped {
+		tr.Interpolation = "STEP"
 	}
 	times := afcvBakeTimes(first, max(last, end), fps)
 	if len(times)*target.Width > afcvMaxBakeKeys {

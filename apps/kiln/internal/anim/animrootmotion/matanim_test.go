@@ -151,3 +151,41 @@ func TestMatAnimTrackModifiers(t *testing.T) {
 		t.Fatalf("cycles+stepped values %v, want %v", tr.Values, want)
 	}
 }
+
+func TestMatAnimTrackGeneratorAndInfluence(t *testing.T) {
+	// A generator replaces or adds to every component, or only the one its index picks, as kiln fcurve applies it.
+	glow := MatAnimCurve{Target: "material:Rune.emissiveFactor", Keys: []MatAnimKey{{T: 0, Value: MatAnimValue{1, 1, 1}}, {T: 1, Value: MatAnimValue{1, 1, 1}}}, Modifiers: []string{"generator:c0=0.5,c1=0.25,index=1"}}
+	tr, baked := matanimTrackOf(t, glow, 4, 0, 0)
+	want := []float32{1, 0.5, 1, 1, 0.75, 1, 1, 1, 1, 1, 1.25, 1, 1, 1.5, 1}
+	if !baked || !reflect.DeepEqual(tr.Values, want) {
+		t.Fatalf("generator index=1: baked %v values %v, want %v", baked, tr.Values, want)
+	}
+	glow.Modifiers = []string{"generator:c1=1,additive=true"}
+	tr, _ = matanimTrackOf(t, glow, 4, 0, 0)
+	if tr.Values[3] != 2 || tr.Values[4] != 2 || tr.Values[5] != 2 || tr.Values[12] != 5 {
+		t.Fatalf("additive generator values %v", tr.Values)
+	}
+
+	// Influence and a restricted frame range weight a modifier; a weighted stepped stays LINEAR.
+	ramp := MatAnimCurve{Target: "light:Torch.intensity", Keys: []MatAnimKey{{T: 0, Value: MatAnimValue{0}}, {T: 1, Value: MatAnimValue{4}}}, Modifiers: []string{"generator:c0=8,influence=0.5"}}
+	tr, _ = matanimTrackOf(t, ramp, 4, 0, 0)
+	if want := []float32{4, 4.5, 5, 5.5, 6}; !reflect.DeepEqual(tr.Values, want) {
+		t.Fatalf("generator influence=0.5 values %v, want %v", tr.Values, want)
+	}
+	ramp.Modifiers = []string{"noise:strength=5,start=10,end=20"}
+	tr, _ = matanimTrackOf(t, ramp, 4, 0, 3)
+	if want := []float32{0, 1, 2, 3, 4}; !reflect.DeepEqual(tr.Values, want) {
+		t.Fatalf("noise outside its frame range values %v, want %v", tr.Values, want)
+	}
+	ramp.Modifiers = []string{"stepped:step=2,influence=0.5"}
+	tr, _ = matanimTrackOf(t, ramp, 4, 0, 0)
+	if want := []float32{0, 0.5, 2, 2.5, 4}; tr.Interpolation != "LINEAR" || !reflect.DeepEqual(tr.Values, want) {
+		t.Fatalf("weighted stepped %s values %v, want LINEAR %v", tr.Interpolation, tr.Values, want)
+	}
+
+	// A generator index past the property's components is an error, not a no-op.
+	ramp.Modifiers = []string{"generator:index=1"}
+	if _, err := ramp.Check(); err == nil || !strings.Contains(err.Error(), "index 1") {
+		t.Fatalf("generator index past a scalar: err %v", err)
+	}
+}
