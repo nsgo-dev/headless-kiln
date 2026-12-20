@@ -1,0 +1,8 @@
+type: sound
+version: 1
+variants:
+  - source: audio/sfx/footstep_01.wav
+caption:
+  key: captions.footsteps
+  kind: sfx
+  minInterval: 1s

@@ -1,0 +1,9 @@
+type: sound
+version: 1
+variants:
+  - source: audio/sfx/door_creak.wav
+# kiln audiopack derived this caption from the file name; review the text in captions.en.yaml and move it to -captions-table
+caption:
+  key: captions.door_creaks
+  kind: sfx
+  minInterval: 2.4s

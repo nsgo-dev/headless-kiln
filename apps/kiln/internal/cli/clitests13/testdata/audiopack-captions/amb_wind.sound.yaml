@@ -1,0 +1,8 @@
+type: sound
+version: 1
+variants:
+  - source: audio/sfx/amb_wind.wav
+caption:
+  key: captions.wind_howling
+  kind: sfx
+  minInterval: 2s

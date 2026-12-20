@@ -1,0 +1,6 @@
+sound,text,kind,minInterval,key
+# Captions for the sounds of a small level, as a writer keeps them.
+footstep_*,[footsteps],,1s,
+door_creak,[door creaks],,,sfx.door.creak
+alarm,[alarm blaring],important,,
+amb_*,[wind howling],,4s,

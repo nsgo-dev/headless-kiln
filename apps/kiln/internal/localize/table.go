@@ -477,6 +477,26 @@ func MarshalTable(name string, t *Table, source, target string) ([]byte, error) 
 	return b.Bytes(), nil
 }
 
+// MarshalCSV writes every locale of t as the CSV ParseTable reads: a key column, then one column per locale in t's order, with an empty cell for a string a locale lacks.
+func MarshalCSV(t *Table) ([]byte, error) {
+	var b bytes.Buffer
+	w := csv.NewWriter(&b)
+	w.Write(append([]string{"key"}, t.Locales...))
+	for _, k := range t.Keys {
+		row := []string{k}
+		for _, loc := range t.Locales {
+			s, _ := t.Lookup(loc, k)
+			row = append(row, s)
+		}
+		w.Write(row)
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
 // poQuote quotes s as one C-style PO string, with the escapes poString reads.
 func poQuote(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\t", `\t`, "\r", `\r`)

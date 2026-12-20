@@ -3655,7 +3655,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3665,7 +3665,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -9740,6 +9740,12 @@ kiln audiopack [flags] <file.wav|dir>...
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-captions` |  | write an NSGo Game \<name>.sound.yaml with an accessibility caption beside each clip in -o, updating only the caption of one already there, and the caption text as the string table captions.en.yaml |
+| `-captions-derive` | `true` | derive a caption from the file name for a clip the table and its .sound.yaml do not caption; false leaves it uncaptioned and reported |
+| `-captions-merge file` |  | also add the caption text to this kiln localize string table file (.csv) under the en column, creating it if needed; table captions replace a string, derived ones only fill a missing one |
+| `-captions-root dir` | `.` | project root dir the .sound.yaml variant paths are relative to |
+| `-captions-table file` |  | caption text, kind, minInterval and key by clip name or glob, from this file (.csv, .yaml or .json; kiln spec captions); other clips get captions derived from their names |
+| `-captions-wpm words` | `160` | reading rate in words per minute for the caption-too-long check (BBC Subtitle Guidelines: 160 to 180) |
 | `-gap duration` | `250ms` | duration of silence between clips in -sprite |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop spec` |  | make each clip loop by spec: crossfade:\<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope |
