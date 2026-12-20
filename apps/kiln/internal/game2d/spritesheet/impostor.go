@@ -169,21 +169,36 @@ func boundingSphere(b *scenemodel.Built, target string, bounds math3d.AABB) (mat
 
 // CompanionCell renders the pixel-aligned camera-space normal and linear depth cells of kiln sprite -normal-map and -depth-map for one beauty cell rendered through cam: depth 0 is sphereRadius in front of sphereCenter and 1 sphereRadius behind it, and with transparent the cells take beauty's alpha.
 func CompanionCell(built *scenemodel.Built, cam *scene3d.Camera, beauty *image.RGBA, sphereCenter math3d.Vec3, sphereRadius float32, w, h int, transparent, wantNormal, wantDepth bool) (normalImg, depthImg *image.RGBA) {
-	return renderCompanionCell(built, cam, beauty, sphereCenter, sphereRadius, w, h, transparent, wantNormal, wantDepth)
+	c := renderCompanionCells(built, cam, beauty, sphereCenter, sphereRadius, w, h, transparent, companionWant{normal: wantNormal, depth: wantDepth})
+	return c.normal, c.depth
 }
 
-// renderCompanionCell rasterizes a deterministic CPU G-buffer for cam and produces pixel-aligned camera-space normal and/or linear depth cells whose alpha matches beauty when transparent is true.
-func renderCompanionCell(
+// companionWant selects the companion cells renderCompanionCells draws.
+type companionWant struct {
+	normal, depth, emission, mask bool
+}
+
+func (c companionWant) any() bool { return c.normal || c.depth || c.emission || c.mask }
+
+// companionCells are the companion cells of one beauty cell; a cell not wanted is nil.
+type companionCells struct {
+	normal, depth, emission, mask *image.RGBA
+}
+
+// renderCompanionCells rasterizes one deterministic CPU G-buffer for cam and produces the wanted pixel-aligned companion cells, whose alpha matches beauty when transparent is true: camera-space normal, linear depth, the emission pass and the MaskChannels mask.
+func renderCompanionCells(
 	built *scenemodel.Built,
 	cam *scene3d.Camera,
 	beauty *image.RGBA,
 	sphereCenter math3d.Vec3,
 	sphereRadius float32,
 	w, h int,
-	transparent, wantNormal, wantDepth bool,
-) (normalImg, depthImg *image.RGBA) {
-	if !wantNormal && !wantDepth {
-		return nil, nil
+	transparent bool,
+	want companionWant,
+) companionCells {
+	var out companionCells
+	if !want.any() {
+		return out
 	}
 	gb := renderpasses.RenderGBuffer(built, cam, w, h, image.Rectangle{})
 	right := cam.Right()
@@ -205,11 +220,20 @@ func renderCompanionCell(
 	}
 	invSpan := float32(1) / (farZ - nearZ)
 
-	if wantNormal {
-		normalImg = image.NewRGBA(image.Rect(0, 0, w, h))
+	if want.normal {
+		out.normal = image.NewRGBA(image.Rect(0, 0, w, h))
 	}
-	if wantDepth {
-		depthImg = image.NewRGBA(image.Rect(0, 0, w, h))
+	if want.depth {
+		out.depth = image.NewRGBA(image.Rect(0, 0, w, h))
+	}
+	if want.emission {
+		out.emission = image.NewRGBA(image.Rect(0, 0, w, h))
+	}
+	if want.mask {
+		out.mask = image.NewRGBA(image.Rect(0, 0, w, h))
+	}
+	put := func(img *image.RGBA, off int, r, g, b, a uint8) {
+		img.Pix[off+0], img.Pix[off+1], img.Pix[off+2], img.Pix[off+3] = premulRGBA(r, g, b, a)
 	}
 
 	for y := range h {
@@ -229,22 +253,18 @@ func renderCompanionCell(
 			hit := gb.Hit[idx]
 			hi := idx
 			if !hit && transparent {
-				// Dilate from the nearest hit in a 3x3 neighborhood so anti-aliased beauty edges and pixel-art outlines get clean normals and depth.
+				// Dilate from the nearest hit in a 3x3 neighborhood so anti-aliased beauty edges and pixel-art outlines get clean companion values.
 				hi, hit = nearestGBufferHit(gb, x, y)
 			}
 			off := y*w*4 + x*4
-			if wantNormal {
+			if want.normal {
 				var r, g, b uint8 = 128, 128, 255
 				if hit {
 					r, g, b = encodeCameraNormal(gb.Normal[hi], right, up, negFwd)
 				}
-				pr, pg, pb, pa := premulRGBA(r, g, b, ba)
-				normalImg.Pix[off+0] = pr
-				normalImg.Pix[off+1] = pg
-				normalImg.Pix[off+2] = pb
-				normalImg.Pix[off+3] = pa
+				put(out.normal, off, r, g, b, ba)
 			}
-			if wantDepth {
+			if want.depth {
 				var g uint8 = 255
 				if hit {
 					d := (gb.ViewZ[hi] - nearZ) * invSpan
@@ -255,15 +275,26 @@ func renderCompanionCell(
 					}
 					g = clampByte(float64(d) * 255)
 				}
-				pr, pg, pb, pa := premulRGBA(g, g, g, ba)
-				depthImg.Pix[off+0] = pr
-				depthImg.Pix[off+1] = pg
-				depthImg.Pix[off+2] = pb
-				depthImg.Pix[off+3] = pa
+				put(out.depth, off, g, g, g, ba)
+			}
+			if want.emission {
+				var r, g, b uint8
+				if hit {
+					r, g, b = renderpasses.EmissionSRGB(gb.Emission[hi])
+				}
+				put(out.emission, off, r, g, b, ba)
+			}
+			if want.mask {
+				var r, g, b uint8
+				if hit {
+					r, g = renderpasses.UnitByte(gb.Metallic[hi]), renderpasses.UnitByte(gb.Roughness[hi])
+					b = uint8(min(gb.MatID[hi], 255))
+				}
+				put(out.mask, off, r, g, b, ba)
 			}
 		}
 	}
-	return normalImg, depthImg
+	return out
 }
 
 // nearestGBufferHit searches the 8 immediate neighbors of (x, y) in deterministic order (cardinals before diagonals) for a hit pixel.

@@ -498,6 +498,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
 | `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
+| `-emission-map` |  | bake a pixel-aligned companion spritesheet of the emission pass (\<out>\_emission.png): each pixel's emissive colour (glTF emissiveFactor times emissiveTexture) as sRGB clipped at 1, black where nothing glows, with alpha matching the beauty sprite, and record emissionAtlas in the atlas JSON |
 | `-filter filter` | `area` | -pixel-art downsample filter: area (mean of each NxN block) or nearest (its centre pixel) |
 | `-fit` | `true` | frame each subject tightly: one scale for all its directions and frames, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere) |
 | `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
@@ -510,6 +511,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once |
 | `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
+| `-mask-map` |  | bake a pixel-aligned companion mask spritesheet (\<out>\_mask.png) packing R = metallic, G = roughness, B = material id (the index + 1 of the material among those of its scene file, 0 where nothing is drawn, at most 255) and A = the beauty sprite's alpha, and record maskAtlas and maskChannels in the atlas JSON |
 | `-mirror` |  | render only the directions left of the front and record those right of it as flipX frames that reuse the mirrored pixels; for subjects symmetric left to right |
 | `-motion-range string` | `auto` | per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset |
 | `-motion-vectors` |  | -anim: also bake \<out>\_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 \* -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped |

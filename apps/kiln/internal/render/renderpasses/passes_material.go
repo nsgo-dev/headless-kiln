@@ -120,7 +120,7 @@ func renderRoughnessFromGBuffer(gb *GBuffer) (*image.RGBA, []PassChannel) {
 		}
 		r := clamp01(gb.Roughness[i])
 		yCh[i] = r
-		g := renderlookdev.ClampByte(float64(r) * 255)
+		g := UnitByte(r)
 		img.Pix[off+0], img.Pix[off+1], img.Pix[off+2], img.Pix[off+3] = g, g, g, 255
 	}
 	return img, []PassChannel{{Name: "roughness.Y", Data: yCh}}
@@ -138,10 +138,20 @@ func renderMetallicFromGBuffer(gb *GBuffer) (*image.RGBA, []PassChannel) {
 		}
 		m := clamp01(gb.Metallic[i])
 		yCh[i] = m
-		g := renderlookdev.ClampByte(float64(m) * 255)
+		g := UnitByte(m)
 		img.Pix[off+0], img.Pix[off+1], img.Pix[off+2], img.Pix[off+3] = g, g, g, 255
 	}
 	return img, []PassChannel{{Name: "metallic.Y", Data: yCh}}
+}
+
+// EmissionSRGB encodes a linear emissive colour as the emission pass's 8-bit sRGB pixel, each channel clipped to [0, 1].
+func EmissionSRGB(e math3d.Vec3) (r, g, b uint8) {
+	return linearToSRGBByte(e.X), linearToSRGBByte(e.Y), linearToSRGBByte(e.Z)
+}
+
+// UnitByte encodes a value in [0, 1] (clamped) as the roughness and metallic passes' 8-bit grey level.
+func UnitByte(v float32) uint8 {
+	return renderlookdev.ClampByte(float64(clamp01(v)) * 255)
 }
 
 func renderEmissionFromGBuffer(gb *GBuffer) (*image.RGBA, []PassChannel) {
@@ -158,9 +168,7 @@ func renderEmissionFromGBuffer(gb *GBuffer) (*image.RGBA, []PassChannel) {
 		}
 		e := gb.Emission[i]
 		rCh[i], gCh[i], bCh[i] = e.X, e.Y, e.Z
-		img.Pix[off+0] = linearToSRGBByte(e.X)
-		img.Pix[off+1] = linearToSRGBByte(e.Y)
-		img.Pix[off+2] = linearToSRGBByte(e.Z)
+		img.Pix[off+0], img.Pix[off+1], img.Pix[off+2] = EmissionSRGB(e)
 		img.Pix[off+3] = 255
 	}
 	return img, []PassChannel{

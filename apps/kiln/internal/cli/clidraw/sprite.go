@@ -36,19 +36,21 @@ type SpriteAtlas = spritesheet.Atlas
 
 type SpriteResult struct {
 	clicore.JSONResult
-	Scene        string `json:"scene"`
-	Anim         string `json:"anim,omitempty"`
-	File         string `json:"file,omitempty"`
-	NormalAtlas  string `json:"normalAtlas,omitempty"`
-	DepthAtlas   string `json:"depthAtlas,omitempty"`
-	MotionAtlas  string `json:"motionAtlas,omitempty"`
-	Atlas        string `json:"atlas,omitempty"`
-	Width        int    `json:"width"`
-	Height       int    `json:"height"`
-	CellWidth    int    `json:"cellWidth"`
-	CellHeight   int    `json:"cellHeight"`
-	Directions   int    `json:"directions"`
-	FramesPerDir int    `json:"framesPerDir"`
+	Scene         string `json:"scene"`
+	Anim          string `json:"anim,omitempty"`
+	File          string `json:"file,omitempty"`
+	NormalAtlas   string `json:"normalAtlas,omitempty"`
+	DepthAtlas    string `json:"depthAtlas,omitempty"`
+	EmissionAtlas string `json:"emissionAtlas,omitempty"`
+	MaskAtlas     string `json:"maskAtlas,omitempty"`
+	MotionAtlas   string `json:"motionAtlas,omitempty"`
+	Atlas         string `json:"atlas,omitempty"`
+	Width         int    `json:"width"`
+	Height        int    `json:"height"`
+	CellWidth     int    `json:"cellWidth"`
+	CellHeight    int    `json:"cellHeight"`
+	Directions    int    `json:"directions"`
+	FramesPerDir  int    `json:"framesPerDir"`
 	// Frames is how many frames the atlas lists, mirrored ones included.
 	Frames int `json:"frames"`
 	clicore.DeviceDoc
@@ -64,6 +66,8 @@ type SpriteResult struct {
 	Impostor *spritesheet.ImpostorInfo `json:"impostor,omitempty"`
 	// MotionRange is the per-frame offset, as a fraction of the cell, at the edge of the motion atlas's encoding.
 	MotionRange float64 `json:"motionRange,omitempty"`
+	// MaskChannels names what each channel of the -mask-map sheet holds.
+	MaskChannels *spritesheet.Channels `json:"maskChannels,omitempty"`
 	// Workers is how many cells rendered at once, each on its own copy of the scene (1 when the scene's rendering depends on the frames before, or with -workers 1).
 	Workers int `json:"workers,omitempty"`
 	// Cutout is the -cutout rig: its files, 2D bones, parts and clips.
@@ -194,6 +198,8 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		device       string
 		normalMap    bool
 		depthMap     bool
+		emissionMap  bool
+		maskMap      bool
 		motionVecs   bool
 		motionRange  string
 		impostor     int
@@ -239,6 +245,8 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&atlasFormat, "atlas-format", spritesheet.FormatTexturePacker, "atlas JSON `format`: texturepacker (TexturePacker JSON Hash with Aseprite meta.frameTags per clip and direction and meta.slices for -points), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln (every frame with its subject, clip, direction, points and boxes)")
 	fs.BoolVar(&normalMap, "normal-map", false, "bake a pixel-aligned companion camera-space normal-map spritesheet (<out>_normal.png) with alpha matching the beauty sprite and record normalAtlas in the atlas JSON")
 	fs.BoolVar(&depthMap, "depth-map", false, "bake a pixel-aligned companion linear depth-map spritesheet (<out>_depth.png) with alpha matching the beauty sprite and record depthAtlas in the atlas JSON")
+	fs.BoolVar(&emissionMap, "emission-map", false, "bake a pixel-aligned companion spritesheet of the emission pass (<out>_emission.png): each pixel's emissive colour (glTF emissiveFactor times emissiveTexture) as sRGB clipped at 1, black where nothing glows, with alpha matching the beauty sprite, and record emissionAtlas in the atlas JSON")
+	fs.BoolVar(&maskMap, "mask-map", false, "bake a pixel-aligned companion mask spritesheet (<out>_mask.png) packing R = metallic, G = roughness, B = material id (the index + 1 of the material among those of its scene file, 0 where nothing is drawn, at most 255) and A = the beauty sprite's alpha, and record maskAtlas and maskChannels in the atlas JSON")
 	fs.BoolVar(&motionVecs, "motion-vectors", false, "-anim: also bake <out>_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 * -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped")
 	fs.StringVar(&motionRange, "motion-range", "auto", "per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset")
 	fs.IntVar(&impostor, "impostor", 0, "bake an `N`xN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs")
@@ -382,6 +390,8 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			Mirror:       mirror,
 			NormalMap:    normalMap,
 			DepthMap:     depthMap,
+			EmissionMap:  emissionMap,
+			MaskMap:      maskMap,
 			Motion:       motionVecs,
 			MotionRange:  mvRange,
 			Impostor:     impostor,
@@ -425,6 +435,13 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if res.DepthSheet != nil {
 			doc.DepthAtlas = spritesheet.DepthAtlasPath(out)
 		}
+		if res.EmissionSheet != nil {
+			doc.EmissionAtlas = spritesheet.EmissionAtlasPath(out)
+		}
+		if res.MaskSheet != nil {
+			doc.MaskAtlas = spritesheet.MaskAtlasPath(out)
+			doc.MaskChannels = at.MaskChannels
+		}
 		if res.MotionSheet != nil {
 			doc.MotionAtlas = spritesheet.MotionAtlasPath(out)
 			doc.MotionRange = at.MotionRange
@@ -446,8 +463,10 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if doc.NormalAtlas != "" {
 				fmt.Fprintln(a.Stdout, doc.NormalAtlas)
 			}
-			if doc.DepthAtlas != "" {
-				fmt.Fprintln(a.Stdout, doc.DepthAtlas)
+			for _, p := range []string{doc.DepthAtlas, doc.EmissionAtlas, doc.MaskAtlas} {
+				if p != "" {
+					fmt.Fprintln(a.Stdout, p)
+				}
 			}
 			if doc.MotionAtlas != "" {
 				fmt.Fprintf(a.Stdout, "%s (motion range %v)\n", doc.MotionAtlas, doc.MotionRange)
