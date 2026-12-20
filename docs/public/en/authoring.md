@@ -444,6 +444,24 @@ kiln wfc -kit out/kit -size 12x1x12 -seed 7 -border empty -format gridmap -o out
 - Godot gets a `NavigationMesh` resource of every polygon and, with areas, a scene of one `NavigationRegion3D` per area whose `travel_cost` is its cost. Unity gets a menu command that bakes `NavMeshData` from the polygons with each area in its navigation areas. Unreal, which bakes its own mesh, gets a script placing a `NavModifierVolume` box over each non-walk polygon and left-out surface, with a `NavArea` Blueprint per area; a box fits a rectangular patch exactly and spills past the corners of other shapes. Engine costs are scaled so the cheapest area costs 1, as Unity requires.
 - Without the area and radius flags the mesh is the plain walkable one.
 
+### Off-mesh links
+
+`kiln navlink level.scene.yaml -o out/level.navlinks.json -engine nsgo,godot,unity,unreal` finds the jumps across gaps, drops off ledges, vaults over low walls and climbs onto ledges an agent can take, and writes them for each engine; `-debug-mesh` draws them as arcs coloured by kind (green jump, blue drop, yellow vault, magenta climb).
+
+- Every engine gets the same area and cost for a kind. NSGo Game takes the area ids, Unity the area names and Godot the navigation layers in this table, and Unreal a `NavArea_Kiln_<area>` Blueprint whose Default Cost is the base cost:
+
+| Kind | Area | NSGo Game area, flags | Godot layer | Base cost |
+| --- | --- | --- | --- | --- |
+| `jump-gap` | `jump` | 7 (`NavAreaJump`), `NavFlagJump` | 2 | 1.5 |
+| `drop-down` | `drop` | 10, `NavFlagJump` | 3 | 1 |
+| `vault` | `vault` | 11, `NavFlagClimb` | 4 | 1.4 |
+| `climb-up` | `climb` | 8 (`NavAreaClimb`), `NavFlagClimb` | 5 | 2 |
+
+- A link's own cost multiplier, which grows with its length or height, is Godot's `travel_cost` and Unity's `costModifier`, and NSGo Game's `cost` is that multiplier times the link's length. Unreal costs links by area alone, so its links cost their kind's base cost. Jump and vault links go both ways; drops and climbs one way.
+- `nsgo` writes `<stem>.navlinks.scene.yaml`: a `level` object drawing the input model or instancing the input scene (OBJ and STL inputs are left out, since `game navmesh` reads only glTF), and a `navlinks` object with one child per link standing at its start whose `nav_link` reaches to its end, its `userData` the kind and `linkID` the link's id. `game navmesh` bakes the level and its links into one mesh, whose agents take the links. The scene names the level by path from its own directory, so keep `-out-dir` in or above the level's directory. `-write-scene` instead adds the `navlinks` object to the input scene, replacing an earlier run's.
+- `godot` writes `<stem>.navlinks.tscn` of `NavigationLink3D` nodes; an agent takes the kinds whose layers its `navigation_layers` include. `unity` writes JSON and a menu command adding a `NavMeshLink` (AI Navigation package) per link, with the areas in its navigation areas; `-unitypackage` packs them. `unreal` writes JSON and a script spawning a `NavLinkProxy` per link with one point link from its start to its end.
+- `-snap-radius` (default 1 m) is how far NSGo Game and Unreal may move an endpoint onto the baked mesh, which keeps an agent radius back from the ledge the endpoint stands on; Godot uses its map's link connection radius, also 1 m by default.
+
 ### Playable bounds
 
 `kiln playbounds level.scene.yaml -jump-height 1.2 -agent-radius 0.4 -write-scene -o out/bounds.json` seals a level as Unreal's blocking volumes and kill-Z do: invisible boxes where a player could leave the level, a kill-Z plane under the lowest walkable floor, and the walkable regions a player falls into but never leaves.

@@ -1,0 +1,96 @@
+{
+  "level": "yard",
+  "axes": "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)",
+  "areas": [
+    {
+      "name": "Jump",
+      "cost": 1.5
+    },
+    {
+      "name": "Drop",
+      "cost": 1
+    },
+    {
+      "name": "Vault",
+      "cost": 1.4
+    },
+    {
+      "name": "Climb",
+      "cost": 2
+    }
+  ],
+  "links": [
+    {
+      "name": "navlink_000_jump_gap",
+      "type": "jump-gap",
+      "area": "Jump",
+      "start": [
+        -3.75,
+        0,
+        2
+      ],
+      "end": [
+        -6.25,
+        0,
+        2
+      ],
+      "bidirectional": true,
+      "costModifier": 1.6,
+      "width": 0
+    },
+    {
+      "name": "navlink_001_drop_down",
+      "type": "drop-down",
+      "area": "Drop",
+      "start": [
+        -0.25,
+        1.5,
+        2
+      ],
+      "end": [
+        0.75,
+        0,
+        2
+      ],
+      "bidirectional": false,
+      "costModifier": 1.09375,
+      "width": 0
+    },
+    {
+      "name": "navlink_002_vault",
+      "type": "vault",
+      "area": "Vault",
+      "start": [
+        -2.5,
+        0,
+        1
+      ],
+      "end": [
+        -3.5,
+        0,
+        1
+      ],
+      "bidirectional": true,
+      "costModifier": 1.6,
+      "width": 0
+    },
+    {
+      "name": "navlink_003_climb_up",
+      "type": "climb-up",
+      "area": "Climb",
+      "start": [
+        -1.75,
+        0,
+        3
+      ],
+      "end": [
+        -1.25,
+        1.5,
+        3
+      ],
+      "bidirectional": false,
+      "costModifier": 2.3,
+      "width": 0
+    }
+  ]
+}

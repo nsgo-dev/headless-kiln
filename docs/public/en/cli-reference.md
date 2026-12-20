@@ -5232,7 +5232,7 @@ kiln lip [flags] <model.glb>
 
 ## kiln navlink
 
-Extract Recast/Unity/Unreal off-mesh AI traversal links (jump-gap, drop-down, vault, climb-up) and optional debug arc .glb.
+Extract Recast/Unity/Unreal off-mesh AI traversal links (jump-gap, drop-down, vault, climb-up) with an optional debug arc .glb, and write them as NSGo Game nav\_link objects, Godot NavigationLink3D nodes, Unity NavMeshLinks or Unreal NavLinkProxies.
 
 ```sh
 kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -5244,6 +5244,7 @@ kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cell-size metres` | `0.5` | walkable surface sampling cell size in metres |
 | `-debug-mesh .glb` |  | export color-coded 3D parabolic arc ribbons and endpoint markers .glb \`file\` |
+| `-engine engines` |  | engines, separated by commas, to write the links for: nsgo (\<stem>.navlinks.scene.yaml of nav\_link objects, placing the level for game navmesh to bake with them), godot (\<stem>.navlinks.tscn of NavigationLink3D nodes), unity (JSON and an editor script adding NavMeshLink components) or unreal (JSON and a Python script spawning NavLinkProxy actors) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-climb metres` | `2.5` | maximum vertical climb-up / mantle height in metres |
 | `-max-drop metres` | `4` | maximum one-way drop-down height in metres |
@@ -5252,6 +5253,11 @@ kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
 | `-min-spacing metres` | `1.5` | minimum spacing in metres between deduplicated parallel links of the same type |
 | `-o file` |  | output off-mesh navigation link table JSON file |
+| `-out-dir directory` |  | directory for the -engine files (default: the -o file's directory, else the input's) |
+| `-snap-radius metres` | `1` | how far in metres an engine may move a link endpoint onto its navigation mesh, which keeps an agent radius back from the ledges the endpoints stand on |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o or input name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity links and their editor script into this .unitypackage file |
+| `-write-scene` |  | add the links to the input scene itself as nav\_link objects, replacing the ones an earlier run added |
 
 ## kiln caustic
 

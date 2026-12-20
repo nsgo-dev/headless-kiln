@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://nsgo.games/schemas/scene.v4.json
+version: 4
+name: yard_navlinks
+navMesh: yard.navmesh.yaml
+layers:
+  - name: world
+    objects:
+      - id: level
+        model: yard.glb
+      - id: navlinks
+        groups:
+          - kiln_navlinks
+        children:
+          - id: navlink_000_jump_gap
+            groups:
+              - kiln_navlinks
+            x: 3.75
+            posZ: 2
+            components:
+              nav_link:
+                area: 7
+                bidirectional: true
+                cost: 4
+                endX: 2.5
+                endY: 0
+                endZ: 0
+                flags: 8
+                linkID: 0
+                radius: 0.8
+                userData: jump-gap
+          - id: navlink_001_drop_down
+            groups:
+              - kiln_navlinks
+            x: 0.25
+            "y": 1.5
+            posZ: 2
+            components:
+              nav_link:
+                area: 10
+                bidirectional: false
+                cost: 1.971786
+                endX: -1
+                endY: -1.5
+                endZ: 0
+                flags: 8
+                linkID: 1
+                radius: 0.8
+                userData: drop-down
+          - id: navlink_002_vault
+            groups:
+              - kiln_navlinks
+            x: 2.5
+            posZ: 1
+            components:
+              nav_link:
+                area: 11
+                bidirectional: true
+                cost: 1.6
+                endX: 1
+                endY: 0
+                endZ: 0
+                flags: 16
+                linkID: 2
+                radius: 0.8
+                userData: vault
+          - id: navlink_003_climb_up
+            groups:
+              - kiln_navlinks
+            x: 1.75
+            posZ: 3
+            components:
+              nav_link:
+                area: 8
+                bidirectional: false
+                cost: 3.636619
+                endX: -0.5
+                endY: 1.5
+                endZ: 0
+                flags: 16
+                linkID: 3
+                radius: 0.8
+                userData: climb-up
