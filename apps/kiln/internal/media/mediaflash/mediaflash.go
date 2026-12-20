@@ -11,12 +11,17 @@
 // A red flash is "any pair of opposing transitions involving a saturated red", which the glossary's note 3 (the working definition of ISO 9241-391) makes "one transition is either to or from a state with a value R/(R + G + B) that is greater than or equal to 0.8, and the difference between states is more than 0.2 (unitless) in the CIE 1976 UCS chromaticity diagram". A cell's state moves on each time its chromaticity leaves the last state by more than RedChromaDelta, and the move counts when either state is saturated red.
 //
 // A flash is two transitions, so a cell flashes more than three times in a window holding seven transitions or more. A window fails when the cells flashing that often cover more than the area limit: of the whole frame for ViewingTV, or of any 10 degree field for ViewingDesktop.
+//
+// A third test, unless Options.SkipPatterns, fails frames whose regular high-contrast stripe patterns cover more than the area limit, after ITU-R BT.1702's and Ofcom's pattern guidance and XAG 118; pattern.go gives its sources and the rule.
+//
+// NSGo Game has an analyser of its own, AnalyzePhotosensitivity in pkg/gametest, but it lives in a test package (it imports testing) and follows WCAG 2.0's red flash definition; Kiln keeps this one until https://github.com/nsgo-dev/nsgo-game/issues/4147 moves it into a non-test package with WCAG 2.2's definitions.
 package mediaflash
 
 import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Thresholds of WCAG 2.2's general flash and red flash definitions.
@@ -45,6 +50,7 @@ var d65 = [2]float64{0.19784, 0.46832}
 const (
 	KindGeneral = "general"
 	KindRed     = "red"
+	KindPattern = "pattern"
 )
 
 // Viewing is what the area limit is a share of.
@@ -78,9 +84,11 @@ type Options struct {
 	Viewing Viewing
 	// Loop plays the sequence repeatedly, so flashes across the seam count and the reported windows start within one play.
 	Loop bool
+	// SkipPatterns leaves out the regular pattern test.
+	SkipPatterns bool
 }
 
-// Window is a run of failing one-second windows: from the start of the first to the end of the last, with the most flashes and the largest area any of them had.
+// Window is a run of failing one-second windows, or for KindPattern of consecutive failing frames: from the start of the first to the end of the last, with the most flashes and the largest area any of them had.
 type Window struct {
 	Kind string `json:"kind"`
 	// StartFrame and EndFrame are 1-based; EndFrame is below StartFrame when a looping window wraps.
@@ -88,10 +96,13 @@ type Window struct {
 	EndFrame   int     `json:"endFrame"`
 	StartTime  float64 `json:"startTime"`
 	EndTime    float64 `json:"endTime"`
-	// Flashes is the most flashes any cell made in one second, half its transitions.
-	Flashes float64 `json:"flashes"`
-	// Area is the share of the frame or field flashing more than three times a second.
+	// Flashes is the most flashes any cell made in one second, half its transitions; patterns have none.
+	Flashes float64 `json:"flashes,omitempty"`
+	// Area is the share of the frame or field flashing more than three times a second, or inside a pattern.
 	Area float64 `json:"area"`
+	// Pairs is a pattern's most light-dark stripe pairs, and Motion MotionChanging when any of its frames changes, else MotionStationary.
+	Pairs  int    `json:"pairs,omitempty"`
+	Motion string `json:"motion,omitempty"`
 }
 
 // Summary is one test's worst second.
@@ -100,6 +111,16 @@ type Summary struct {
 	// MaxFlashes is the most flashes any cell made in any second; MaxArea the largest share flashing more than three times in a second.
 	MaxFlashes float64 `json:"maxFlashes"`
 	MaxArea    float64 `json:"maxArea"`
+}
+
+// PatternSummary is the pattern test's worst frame.
+type PatternSummary struct {
+	Pass bool `json:"pass"`
+	// MaxArea is the largest share of the frame or field inside patterns that do not drift, and MaxPairs the most light-dark pairs of any pattern.
+	MaxArea  float64 `json:"maxArea"`
+	MaxPairs int     `json:"maxPairs"`
+	// DriftFrames counts the frames with a pattern flowing smoothly in one direction, which is exempt from the test.
+	DriftFrames int `json:"driftFrames"`
 }
 
 // FrameStat is one frame's line on the plot.
@@ -111,6 +132,9 @@ type FrameStat struct {
 	GeneralArea, RedArea float64
 	// GeneralFail and RedFail say a failing window covers the frame.
 	GeneralFail, RedFail bool
+	// PatternArea is the frame's share inside a pattern that does not drift, and PatternFail says it is over the limit.
+	PatternArea float64
+	PatternFail bool
 }
 
 // Result is what Analyze found.
@@ -127,7 +151,9 @@ type Result struct {
 	AreaLimit float64 `json:"areaLimit"`
 	General   Summary `json:"general"`
 	Red       Summary `json:"red"`
-	// Windows are the failing windows, general ones first, each kind in time order.
+	// Pattern is nil when the pattern test is skipped.
+	Pattern *PatternSummary `json:"pattern,omitempty"`
+	// Windows are the failing windows, general ones first, then red ones and patterns, each kind in time order.
 	Windows []Window `json:"windows"`
 	// PerFrame are the frames' plot lines.
 	PerFrame []FrameStat `json:"-"`
@@ -373,6 +399,9 @@ func Analyze(seq *Sequence, opt Options) (*Result, error) {
 			res.Windows = append(res.Windows, w)
 		}
 	}
+	if !opt.SkipPatterns {
+		analysePatterns(seq, opt, area, times[:n+1], res)
+	}
 	for i, f := range seq.frames {
 		var sum [3]float64
 		for p := range cells {
@@ -409,6 +438,141 @@ func newAreaMeter(w, h int, v Viewing) *areaMeter {
 		a.sat = make([]int32, (w+1)*(h+1))
 	}
 	return a
+}
+
+// measureShare returns the share of source pixels counted in cnt, of the frame or of the fullest field, given each cell's pixels.
+func (a *areaMeter) measureShare(cnt []uint16, cellArea []float64) float64 {
+	total := 0.0
+	if !a.field {
+		n := 0
+		for i, c := range cnt {
+			n += int(c)
+			total += cellArea[i]
+		}
+		return float64(n) / total
+	}
+	stride := a.w + 1
+	in := make([]float64, (a.w+1)*(a.h+1))
+	all := make([]float64, (a.w+1)*(a.h+1))
+	for y := range a.h {
+		ri, ra := 0.0, 0.0
+		for x := range a.w {
+			ri += float64(cnt[y*a.w+x])
+			ra += cellArea[y*a.w+x]
+			in[(y+1)*stride+x+1] = in[y*stride+x+1] + ri
+			all[(y+1)*stride+x+1] = all[y*stride+x+1] + ra
+		}
+	}
+	box := func(t []float64, x, y int) float64 {
+		return t[(y+a.fh)*stride+x+a.fw] - t[y*stride+x+a.fw] - t[(y+a.fh)*stride+x] + t[y*stride+x]
+	}
+	best := 0.0
+	for y := 0; y+a.fh <= a.h; y++ {
+		for x := 0; x+a.fw <= a.w; x++ {
+			best = max(best, box(in, x, y)/box(all, x, y))
+		}
+	}
+	return best
+}
+
+// analysePatterns runs the pattern test over one play of seq, its frames starting at times, and records it in res.
+func analysePatterns(seq *Sequence, opt Options, area *areaMeter, times []float64, res *Result) {
+	n := seq.Len()
+	sum := &PatternSummary{}
+	res.Pattern = sum
+	fail := make([]bool, n)
+	motions := make([]string, n)
+	tw, th := tiles(seq.patW, seq.patH)
+	class := make([]string, tw*th)
+	cnt := make([]uint16, seq.GridW*seq.GridH)
+	for i, st := range seq.pats {
+		if st.mask == nil {
+			continue
+		}
+		in, out := st.in, st.out
+		if opt.Loop {
+			// the seam joins the last frame to the first
+			if i == 0 {
+				in = motionOf(seq.patLast.lum, seq.patFirst, seq.patW, seq.patH)
+			}
+			if i == n-1 {
+				out = reversedAll(motionOf(seq.patFirst.lum, seq.patLast, seq.patW, seq.patH))
+			}
+		}
+		sum.MaxPairs = max(sum.MaxPairs, st.pairs)
+		// each tile's motion; drifting tiles are exempt, and a frame changes when any judged tile does
+		drifts, judged := false, false
+		motions[i] = MotionStationary
+		for t := range class {
+			class[t] = motionClass(tileMove(in, t), tileMove(out, t))
+			switch class[t] {
+			case MotionDrifting:
+				drifts = true
+			case MotionChanging:
+				motions[i] = MotionChanging
+			}
+		}
+		clear(cnt)
+		for y := range seq.Height {
+			py := y / seq.patK
+			prow, trow, crow := py*seq.patW, py/patternTile*tw, seq.cellY[y]*seq.GridW
+			for x := range seq.Width {
+				px := x / seq.patK
+				if j := prow + px; st.mask[j/64]&(1<<(j%64)) != 0 && class[trow+px/patternTile] != MotionDrifting {
+					cnt[crow+seq.cellX[x]]++
+					judged = true
+				}
+			}
+		}
+		if drifts {
+			sum.DriftFrames++
+		}
+		if !judged {
+			continue
+		}
+		a := area.measureShare(cnt, seq.cellArea)
+		res.PerFrame[i].PatternArea = a
+		sum.MaxArea = max(sum.MaxArea, a)
+		fail[i] = a > opt.Area
+		res.PerFrame[i].PatternFail = fail[i]
+	}
+	sum.MaxArea = round4(sum.MaxArea)
+	// runs of failing frames; a looping run across the seam starts in the last play's tail
+	first := 0
+	if opt.Loop && fail[0] && fail[n-1] {
+		for first < n && fail[first] {
+			first++
+		}
+		if first == n {
+			first = 0
+		}
+	}
+	dur := times[n]
+	for k := 0; k < n; {
+		i := (first + k) % n
+		if !fail[i] {
+			k++
+			continue
+		}
+		w := Window{Kind: KindPattern, StartFrame: i + 1, StartTime: round4(times[i]), Motion: MotionStationary}
+		for k < n && fail[(first+k)%n] {
+			j := (first + k) % n
+			w.EndFrame, w.EndTime = j+1, times[j+1]
+			if j < i {
+				w.EndTime += dur
+			}
+			w.Area = max(w.Area, res.PerFrame[j].PatternArea)
+			w.Pairs = max(w.Pairs, seq.pats[j].pairs)
+			if motions[j] == MotionChanging {
+				w.Motion = MotionChanging
+			}
+			k++
+		}
+		w.EndTime, w.Area = round4(w.EndTime), round4(w.Area)
+		res.Windows = append(res.Windows, w)
+	}
+	sum.Pass = !slices.Contains(fail, true)
+	res.Pass = res.Pass && sum.Pass
 }
 
 func (a *areaMeter) measure(cnt []uint16) float64 {

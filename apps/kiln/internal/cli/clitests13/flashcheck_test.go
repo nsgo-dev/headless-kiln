@@ -243,3 +243,108 @@ func TestFlashcheckFlagErrors(t *testing.T) {
 		t.Errorf("-fps with a GIF exited %d", code)
 	}
 }
+
+// writeGrating writes ten still 32x18 frames, frame-1.png onward, of a 1-px black and white grating over the top left cols x rows, the rest black, into a new directory and returns it.
+func writeGrating(t *testing.T, cols, rows int) string {
+	t.Helper()
+	dir := t.TempDir()
+	img := image.NewNRGBA(image.Rect(0, 0, 32, 18))
+	for y := range 18 {
+		for x := range 32 {
+			c := color.NRGBA{0, 0, 0, 255}
+			if x < cols && y < rows && x%2 == 1 {
+				c = color.NRGBA{255, 255, 255, 255}
+			}
+			img.SetNRGBA(x, y, c)
+		}
+	}
+	for i := range 10 {
+		writeSpritePNG(t, filepath.Join(dir, fmt.Sprintf("frame-%d.png", i+1)), img)
+	}
+	return dir
+}
+
+func TestFlashcheckPatterns(t *testing.T) {
+	fail := writeGrating(t, 16, 18) // half the frame
+	pass := writeGrating(t, 32, 2)  // a ninth
+
+	code, stdout, stderr := clitest1.RunCapture(t, "flashcheck", fail, "-json")
+	if code != clicore.ExitFailed {
+		t.Fatalf("a grating over half the frame exited %d\n%s%s", code, stdout, stderr)
+	}
+	var doc cliassemble3.FlashcheckResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	if doc.Pass || doc.Pattern == nil || doc.Pattern.Pass || !doc.General.Pass || len(doc.Windows) != 1 {
+		t.Fatalf("document %s", stdout)
+	}
+	if w := doc.Windows[0]; w.Kind != "pattern" || w.StartFrame != 1 || w.EndFrame != 10 || w.Motion != "stationary" || w.Pairs != 8 || w.Area < 0.5 {
+		t.Errorf("window %+v", w)
+	}
+	if code, stdout, _ := clitest1.RunCapture(t, "flashcheck", fail); !strings.Contains(stdout, "pattern: frames 1-10") || !strings.Contains(stdout, "  pattern: fail, at most 8 stripe pairs") {
+		t.Errorf("text report: exit %d\n%s", code, stdout)
+	}
+
+	code, stdout, _ = clitest1.RunCapture(t, "flashcheck", pass, "-json")
+	if code != clicore.ExitOK || !strings.Contains(stdout, `"pattern": {`) {
+		t.Errorf("a grating over a ninth of the frame: exit %d\n%s", code, stdout)
+	}
+	// -patterns=false skips the test and its summary
+	code, stdout, _ = clitest1.RunCapture(t, "flashcheck", fail, "-patterns=false", "-json")
+	if code != clicore.ExitOK || strings.Contains(stdout, `"pattern"`) {
+		t.Errorf("-patterns=false: exit %d\n%s", code, stdout)
+	}
+	if code, stdout, _ := clitest1.RunCapture(t, "flashcheck", fail, "-patterns=false"); code != clicore.ExitOK || strings.Contains(stdout, "pattern") {
+		t.Errorf("-patterns=false text: exit %d\n%s", code, stdout)
+	}
+
+	for _, format := range []string{"junit", "sarif"} {
+		code, stdout, stderr := clitest1.RunCapture(t, "flashcheck", fail, "-report", format)
+		if code != clicore.ExitFailed {
+			t.Fatalf("-report %s exited %d\n%s", format, code, stderr)
+		}
+		switch format {
+		case "junit":
+			assertWellFormedXML(t, []byte(stdout))
+			if !strings.Contains(stdout, `name="pattern"`) || !strings.Contains(stdout, "<failure ") {
+				t.Errorf("JUnit lacks the failing pattern testcase:\n%s", stdout)
+			}
+		case "sarif":
+			var log struct {
+				Runs []struct {
+					Tool struct {
+						Driver struct {
+							Rules []struct {
+								ID string `json:"id"`
+							} `json:"rules"`
+						} `json:"driver"`
+					} `json:"tool"`
+					Results []struct {
+						RuleID    string `json:"ruleId"`
+						Locations []struct {
+							PhysicalLocation struct {
+								ArtifactLocation struct {
+									URI string `json:"uri"`
+								} `json:"artifactLocation"`
+							} `json:"physicalLocation"`
+						} `json:"locations"`
+					} `json:"results"`
+				} `json:"runs"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &log); err != nil {
+				t.Fatalf("%v\n%s", err, stdout)
+			}
+			r := log.Runs[0]
+			if len(r.Results) != 1 || r.Results[0].RuleID != "pattern" || len(r.Tool.Driver.Rules) != 1 || r.Tool.Driver.Rules[0].ID != "pattern" {
+				t.Errorf("SARIF %+v", r)
+			}
+			if len(r.Results) == 1 && (len(r.Results[0].Locations) == 0 || !strings.HasSuffix(r.Results[0].Locations[0].PhysicalLocation.ArtifactLocation.URI, "frame-1.png")) {
+				t.Errorf("SARIF result locations %+v", r.Results[0].Locations)
+			}
+		}
+	}
+	if code, stdout, _ := clitest1.RunCapture(t, "flashcheck", fail, "-patterns=false", "-report", "junit"); code != clicore.ExitOK || strings.Contains(stdout, `name="pattern"`) {
+		t.Errorf("-patterns=false JUnit: exit %d\n%s", code, stdout)
+	}
+}

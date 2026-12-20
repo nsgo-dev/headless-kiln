@@ -27,7 +27,7 @@ import (
 var FlashcheckCommand = &cliassemble2.Command{
 	Name:    "flashcheck",
 	Args:    "<frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>",
-	Summary: "Check animated content for photosensitive seizure risk, as the Harding FPA and PEAT do: the general flash and red flash tests of WCAG 2.3.1 on a PNG sequence, a GIF, a flipbook sheet or a scene's -anim rendered as kiln frames renders it, failing any second with more than three flashes over a quarter of the frame or of a 10 degree field, with a luminance and flash strip and JUnit or SARIF reports for CI",
+	Summary: "Check animated content for photosensitive seizure risk, as the Harding FPA and PEAT do: the general flash and red flash tests of WCAG 2.3.1 on a PNG sequence, a GIF, a flipbook sheet or a scene's -anim rendered as kiln frames renders it, failing any second with more than three flashes over a quarter of the frame or of a 10 degree field, and the regular high-contrast stripe patterns of ITU-R BT.1702 over as much, with a luminance and flash strip and JUnit or SARIF reports for CI",
 	Define:  defineFlashcheck,
 }
 
@@ -45,6 +45,7 @@ const (
 const (
 	ruleGeneralFlash = "general-flash"
 	ruleRedFlash     = "red-flash"
+	rulePattern      = "pattern"
 )
 
 // FlashcheckResult is kiln flashcheck -json's document.
@@ -65,7 +66,7 @@ type flashcheckFlags struct {
 	anim, size, camera, device string
 	frames                     int
 	area                       float64
-	loop, asJSON               bool
+	loop, asJSON, patterns     bool
 }
 
 func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -76,6 +77,7 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 	fs.BoolVar(&f.loop, "loop", false, "the animation repeats, so flashes across the seam count (default a GIF's own loop setting, or the manifest's)")
 	fs.Float64Var(&f.area, "area", mediaflash.DefaultArea, "area limit: the `share` of the frame (or of a 10 degree field with -viewing desktop) that may flash more than three times a second, in (0, 1]")
 	fs.StringVar(&f.viewing, "viewing", string(mediaflash.ViewingTV), "`preset` -area is a share of: tv, the whole frame as ITU-R BT.1702 measures a screen, or desktop, any 10 degree field, a third of the frame across as WCAG's 341x256 of 1024x768")
+	fs.BoolVar(&f.patterns, "patterns", true, "test for regular high-contrast stripe patterns over -area that do not flow smoothly in one direction (-patterns=false skips)")
 	fs.StringVar(&f.bg, "bg", "000000", "`RRGGBB` colour transparent pixels show over")
 	fs.StringVar(&f.plot, "plot", "", "write a PNG `file` strip of each frame's colour, mean luminance, flashing area and failing windows")
 	fs.StringVar(&f.anim, "anim", "", "timeline cutscene `file` that animates the scene argument, rendered as kiln frames renders it")
@@ -98,7 +100,7 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		if err != nil {
 			return clicore.Usagef("-viewing: %v", err)
 		}
-		opt := mediaflash.Options{Area: f.area, Viewing: viewing}
+		opt := mediaflash.Options{Area: f.area, Viewing: viewing, SkipPatterns: !f.patterns}
 		if set["area"] && f.area == 0 || opt.Validate() != nil {
 			return clicore.Usagef("-area must lie in (0, 1], got %g", f.area)
 		}
@@ -245,7 +247,7 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 			doc.Plot = f.plot
 		}
 		if !res.Pass {
-			doc.Error = fmt.Sprintf("hazardous flashing in %s", plural(len(res.Windows), "window"))
+			doc.Error = fmt.Sprintf("hazardous flashing or patterns in %s", plural(len(res.Windows), "window"))
 		}
 		stdout := a.Stdout
 		if err := report.Write(stdout, flashcheckRun(&doc, files)); err != nil {
@@ -341,13 +343,19 @@ func flashcheckField(v mediaflash.Viewing) string {
 }
 
 func flashcheckRule(kind string) string {
-	if kind == mediaflash.KindRed {
+	switch kind {
+	case mediaflash.KindRed:
 		return ruleRedFlash
+	case mediaflash.KindPattern:
+		return rulePattern
 	}
 	return ruleGeneralFlash
 }
 
 func flashcheckWindowText(w mediaflash.Window, v mediaflash.Viewing) string {
+	if w.Kind == mediaflash.KindPattern {
+		return fmt.Sprintf("pattern: frames %d-%d (%.3f-%.3f s): %d stripe pairs, %s, over %.1f%% of %s", w.StartFrame, w.EndFrame, w.StartTime, w.EndTime, w.Pairs, w.Motion, 100*w.Area, flashcheckField(v))
+	}
 	return fmt.Sprintf("%s flash: frames %d-%d (%.3f-%.3f s): %g flashes a second over %.1f%% of %s", w.Kind, w.StartFrame, w.EndFrame, w.StartTime, w.EndTime, w.Flashes, 100*w.Area, flashcheckField(v))
 }
 
@@ -376,6 +384,17 @@ func flashcheckText(w io.Writer, doc *FlashcheckResult) {
 		}
 		fmt.Fprintf(w, "  %s: %s, at most %g flashes a second, %.1f%% of %s flashing more than three (limit %.1f%%)\n", t.name, v, t.s.MaxFlashes, 100*t.s.MaxArea, flashcheckField(r.Viewing), 100*r.AreaLimit)
 	}
+	if p := r.Pattern; p != nil {
+		v := "pass"
+		if !p.Pass {
+			v = "fail"
+		}
+		drift := ""
+		if p.DriftFrames > 0 {
+			drift = fmt.Sprintf(", %s drifting smoothly and exempt", plural(p.DriftFrames, "frame"))
+		}
+		fmt.Fprintf(w, "  pattern: %s, at most %d stripe pairs, %.1f%% of %s in a pattern (limit %.1f%%)%s\n", v, p.MaxPairs, 100*p.MaxArea, flashcheckField(r.Viewing), 100*r.AreaLimit, drift)
+	}
 	for _, win := range r.Windows {
 		fmt.Fprintf(w, "  %s\n", flashcheckWindowText(win, r.Viewing))
 	}
@@ -402,6 +421,9 @@ func flashcheckRun(doc *FlashcheckResult, files []string) *clireport.Run {
 }
 
 func describeFlashcheck(rule string) clireport.Rule {
+	if rule == rulePattern {
+		return clireport.Rule{Short: "Regular pattern", Full: "A regular pattern of more than five light-dark stripe pairs whose bars differ in relative luminance by 0.1 or more with the darker below 0.80, stationary or changing, over the area limit; patterns flowing smoothly in one direction are exempt (ITU-R BT.1702 Annex 1, XAG 118).", HelpURI: flashcheckHelpURI}
+	}
 	if rule == ruleRedFlash {
 		return clireport.Rule{Short: "Red flash", Full: "More than three red flashes in one second over the area limit: opposing transitions to or from a saturated red, R/(R+G+B) of 0.8 or more, that move more than 0.2 in CIE 1976 u'v' (WCAG 2.2 SC 2.3.1).", HelpURI: flashcheckHelpURI}
 	}
