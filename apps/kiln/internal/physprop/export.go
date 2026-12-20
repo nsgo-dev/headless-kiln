@@ -22,9 +22,11 @@ type Report struct {
 	Statics   []Static `json:"statics,omitempty"`
 	Warnings  []string `json:"warnings,omitempty"`
 	Written   []string `json:"written"`
+	// NSGo is the NSGo Game prefab -engine nsgo wrote and what it approximates or drops.
+	NSGo *NSGoReport `json:"nsgo,omitempty"`
 }
 
-// Write analyses the .glb at in, writes it with KHR_physics_rigid_bodies to out, the glTF-axes sidecar <out stem>.physprop.json beside it and, for each of opts.Engines, the engine's sidecar and its script or scene.
+// Write analyses the .glb at in, writes it with KHR_physics_rigid_bodies to out, the glTF-axes sidecar <out stem>.physprop.json beside it and, for each of opts.Engines, the engine's sidecar and its script or scene, or for nsgo the prefab <out stem>.physprop.scene.yaml and its physics materials.
 func Write(in, out string, opts Options) (Report, error) {
 	rep := Report{Input: in, Output: out, Bodies: []Body{}, Joints: []Joint{}, Written: []string{}}
 	for _, e := range opts.Engines {
@@ -84,8 +86,15 @@ func Write(in, out string, opts Options) (Report, error) {
 		if !slices.Contains(opts.Engines, engine) {
 			continue
 		}
-		files, err := engineFiles(an, model, relPath(dir, out), stem, engine)
-		if err != nil {
+		var files []File
+		if engine == "nsgo" {
+			nrep, warnings, fs, err := nsgoEngine(an, relPath(dir, out), stem, dir)
+			if err != nil {
+				return rep, err
+			}
+			rep.NSGo, files = nrep, fs
+			rep.Warnings = append(rep.Warnings, warnings...)
+		} else if files, err = engineFiles(an, model, relPath(dir, out), stem, engine); err != nil {
 			return rep, err
 		}
 		for _, f := range files {
@@ -95,4 +104,17 @@ func Write(in, out string, opts Options) (Report, error) {
 		}
 	}
 	return rep, nil
+}
+
+// nsgoEngine is nsgoFiles with the report's files named in dir.
+func nsgoEngine(an *Analysis, modelRel, stem, dir string) (*NSGoReport, []string, []File, error) {
+	files, nrep, warnings, err := nsgoFiles(an, modelRel, stem)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	nrep.Scene = filepath.Join(dir, nrep.Scene)
+	for i, m := range nrep.Materials {
+		nrep.Materials[i] = filepath.Join(dir, m)
+	}
+	return nrep, warnings, files, nil
 }

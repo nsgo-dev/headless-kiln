@@ -11,6 +11,7 @@ import (
 type (
 	Motor     = physjoints.Motor
 	Spring    = physjoints.Spring
+	Break     = physjoints.Break
 	Vec       = physjoints.Vec
 	JointSpec = physjoints.JointSpec
 )

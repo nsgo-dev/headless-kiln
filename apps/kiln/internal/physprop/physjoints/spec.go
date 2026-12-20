@@ -36,6 +36,9 @@ func Format() (*formspec.Format, error) {
 			"Spring.stiffness": {Required: true, Doc: "> 0, N*m/rad, slider N/m"},
 			"Spring.damping":   {Doc: ">= 0"},
 			"Spring.target":    {Doc: "degrees, slider metres"},
+			"JointSpec.break":  {Doc: "breaks the joint past a reaction; -engine nsgo and unity apply it"},
+			"Break.force":      {Unit: "N", Doc: "0 for no limit"},
+			"Break.torque":     {Unit: "N*m", Doc: "0 for no limit"},
 		},
 	})
 	if err != nil {
