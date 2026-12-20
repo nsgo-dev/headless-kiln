@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="12" height="8" tilewidth="16" tileheight="16" infinite="0" nextlayerid="3" nextobjectid="5">
+ <layer id="1" name="ground" width="12" height="8">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="2" name="rails" offsetx="8" offsety="-4">
+  <object id="1" name="platform" type="rail" x="32" y="48">
+   <properties>
+    <property name="speed" type="float" value="40"/>
+   </properties>
+   <polyline points="0,0 64,0 64,-32 128,-32"/>
+  </object>
+  <object id="2" name="patrol" x="100" y="100" rotation="90">
+   <polygon points="0,0 20,0 20,10"/>
+  </object>
+  <object id="3" name="spawn" x="5" y="5" width="16" height="16"/>
+  <object id="4" x="0" y="0">
+   <polyline points="0,0 10,10"/>
+  </object>
+ </objectgroup>
+</map>

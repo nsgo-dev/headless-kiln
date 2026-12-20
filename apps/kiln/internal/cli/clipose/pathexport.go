@@ -15,6 +15,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
+	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -35,8 +37,8 @@ import (
 
 var PathexportCommand = &cliassemble2.Command{
 	Name:    "pathexport",
-	Args:    "[curve.yaml | waypoints.json | lanes.json | patrol.json | cam.cutscene.yaml | scene.yaml | model]",
-	Summary: "Export curves, roads, lane graphs, racing lines, patrol routes, camera rails and scene marker chains as Godot Path3D, Unity Splines, Unreal spline and NSGo Game path3d files",
+	Args:    "[curve.yaml | waypoints.json | lanes.json | patrol.json | cam.cutscene.yaml | scene.yaml | model | map.tmx]",
+	Summary: "Export curves, roads, lane graphs, racing lines, patrol routes, camera rails and scene marker chains as Godot Path3D, Unity Splines, Unreal spline and NSGo Game path3d files, or with -2d points, curves and Tiled polylines as Godot Path2D and NSGo Game path2d files",
 	Define:  definePathexport,
 }
 
@@ -55,28 +57,35 @@ type PathexportResult struct {
 	OutDir string           `json:"outDir"`
 	Files  []string         `json:"files"`
 	Paths  []pathexportPath `json:"paths"`
+	// TwoD reports -2d: the paths are 2D, in pixels with y down.
+	TwoD bool `json:"twoD,omitempty"`
 	// UnityPackage is the .unitypackage -unitypackage wrote.
 	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
-		from, engines, outDir, name, points, markers, spline, assetRoot string
-		closed, asJSON                                                  bool
-		width                                                           float64
-		unity                                                           clikit.UnityPackage
+		from, engines, outDir, name, points, markers, spline, assetRoot, objects, followMode string
+		closed, asJSON, twoD, followRotate                                                   bool
+		width, followSpeed                                                                   float64
+		unity                                                                                clikit.UnityPackage
 	)
-	fs.StringVar(&from, "from", "", "source `kind`: "+strings.Join(pathexport.Sources, ", ")+" (default from the file: *.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, *.cutscene.yaml, or a scene or model; curve with -points alone)")
-	fs.StringVar(&engines, "engine", strings.Join(pathexport.Engines, ","), "comma-separated `engines`: godot (<name>.paths.tscn of Path3D nodes), unity (<name>.paths.unity.json and .cs building Splines package containers), unreal (<name>.paths.unreal.json and .py placing spline actors) or nsgo (<name>.paths.scene.yaml of path3d objects)")
+	fs.StringVar(&from, "from", "", "source `kind`: "+strings.Join(pathexport.Sources, ", ")+" (default from the file: *.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, *.cutscene.yaml, a scene or model, or a Tiled .tmx or .tmj map; curve with -points alone)")
+	fs.StringVar(&engines, "engine", strings.Join(pathexport.Engines, ","), "comma-separated `engines`: godot (<name>.paths.tscn of Path3D nodes), unity (<name>.paths.unity.json and .cs building Splines package containers), unreal (<name>.paths.unreal.json and .py placing spline actors) or nsgo (<name>.paths.scene.yaml of path3d objects); with -2d godot (<name>.paths2d.tscn of Path2D nodes) or nsgo (<name>.paths2d.scene.yaml of path2d objects) (default all the mode's engines)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` (required)")
 	fs.StringVar(&name, "name", "", "output file and single-path `name` (default the input's stem, or path)")
-	fs.StringVar(&points, "points", "", "semicolon-separated `x,y,z` control points of a curve, or x,z or x,y,z of a road, instead of a file")
+	fs.StringVar(&points, "points", "", "semicolon-separated `x,y,z` control points of a curve, or x,z or x,y,z of a road, or with -2d x,y in pixels with y down, instead of a file")
 	fs.StringVar(&markers, "markers", "", "with -from scene, the comma-separated node `names` the path runs through in order; a name with * or ? matches nodes, in natural name order")
-	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "with -from scene or camtrack, the `kind`: catmull-rom through the points or polyline between them")
-	fs.BoolVar(&closed, "closed", false, "close a curve, road, scene or camtrack path into a loop")
+	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "with -from scene or camtrack, or -2d -points or -from tiled, the `kind`: catmull-rom through the points or polyline between them (default polyline for -from tiled)")
+	fs.BoolVar(&closed, "closed", false, "close a curve, road, scene or camtrack path, or a -2d -points path, into a loop")
 	fs.Float64Var(&width, "width", 0, "path width in `metres` at points whose source has none (a road's default is kiln road's)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	unity.Define(fs, "-engine unity: also pack the Unity paths and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<name>)")
+	fs.BoolVar(&twoD, "2d", false, "write 2D paths, x right and y down in pixels as Tiled, Godot 2D and NSGo Game 2D scenes use them, from -points x,y, a *.curve.yaml drawn at z 0 or the polyline and polygon objects of a Tiled map (-from tiled)")
+	fs.StringVar(&objects, "objects", "", "with -from tiled, the comma-separated object `names` to export; a name with * or ? matches objects (default every polyline and polygon object)")
+	fs.Float64Var(&followSpeed, "follow-speed", 0, "with -2d, put a follower on each path moving at this `speed` in pixels per second: an NSGo Game path_follow2d child, or a Godot PathFollow2D with a built-in script")
+	fs.StringVar(&followMode, "follow-mode", "loop", "with -follow-speed, the `mode` the follower runs in: "+strings.Join(pathexport.FollowModes, ", ")+" (round and round, back and forth, or once to the end)")
+	fs.BoolVar(&followRotate, "follow-rotate", false, "with -follow-speed, turn the follower to face along the path")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -104,10 +113,20 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		if spline != scenescatter.CurveSplineCatmullRom && spline != scenescatter.CurveSplinePolyline {
 			return clicore.Usagef("-spline must be catmull-rom or polyline, got %q", spline)
 		}
+		known := pathexport.Engines
+		if twoD {
+			known = pathexport.Engines2D
+			if !set["engine"] {
+				engines = strings.Join(known, ",")
+			}
+		}
 		var engineList []string
 		for _, e := range clicore.SplitClipList(engines) {
-			if !slices.Contains(pathexport.Engines, e) {
-				return clicore.Usagef("-engine %q: want %s", e, strings.Join(pathexport.Engines, ", "))
+			if twoD && slices.Contains(pathexport.Engines, e) && !slices.Contains(known, e) {
+				return clicore.Usagef("-2d writes %s paths; %s has no 2D path to write", strings.Join(known, " and "), e)
+			}
+			if !slices.Contains(known, e) {
+				return clicore.Usagef("-engine %q: want %s", e, strings.Join(known, ", "))
 			}
 			if !slices.Contains(engineList, e) {
 				engineList = append(engineList, e)
@@ -134,8 +153,29 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		if set["closed"] && !slices.Contains([]string{"curve", "road", "scene", "camtrack"}, from) {
 			return clicore.Usagef("-closed is for curve, road, scene and camtrack sources; %s paths say whether they loop", from)
 		}
-		if set["spline"] && from != "scene" && from != "camtrack" {
-			return clicore.Usagef("-spline is for -from scene or camtrack")
+		if from == "tiled" && !twoD {
+			return clicore.Usagef("-from tiled reads 2D paths; add -2d")
+		}
+		if twoD && from != "curve" && from != "tiled" {
+			return clicore.Usagef("-2d reads -points, a *.curve.yaml or a Tiled map (-from curve or tiled), not -from %s", from)
+		}
+		if set["spline"] && from != "scene" && from != "camtrack" && !(twoD && (from == "tiled" || points != "")) {
+			return clicore.Usagef("-spline is for -from scene or camtrack, or -2d with -points or -from tiled")
+		}
+		if objects != "" && from != "tiled" {
+			return clicore.Usagef("-objects is for -from tiled")
+		}
+		if !twoD && (set["follow-speed"] || set["follow-mode"] || set["follow-rotate"]) {
+			return clicore.Usagef("-follow-speed, -follow-mode and -follow-rotate go with -2d")
+		}
+		if (set["follow-mode"] || set["follow-rotate"]) && !set["follow-speed"] {
+			return clicore.Usagef("-follow-mode and -follow-rotate need -follow-speed")
+		}
+		if math.IsNaN(followSpeed) || math.IsInf(followSpeed, 0) || followSpeed < 0 {
+			return clicore.Usagef("-follow-speed must be >= 0, got %v", followSpeed)
+		}
+		if !slices.Contains(pathexport.FollowModes, followMode) {
+			return clicore.Usagef("-follow-mode %q: want %s", followMode, strings.Join(pathexport.FollowModes, ", "))
 		}
 		if (markers != "") != (from == "scene") {
 			return clicore.Usagef("-markers goes with -from scene, which needs it")
@@ -149,13 +189,26 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 
 		doc := PathexportResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "pathexport", Diagnostics: []diag.Diagnostic{}},
-			Input:      input, From: from, Name: name, OutDir: outDir, Files: []string{}, Paths: []pathexportPath{},
+			Input:      input, From: from, Name: name, OutDir: outDir, Files: []string{}, Paths: []pathexportPath{}, TwoD: twoD,
 		}
 		roadWidth := scenewaterbody.DefaultRoadWidth
 		if set["width"] {
 			roadWidth = width
 		}
-		paths, ds, err := readPathSource(from, input, pathSourceOptions{name: name, points: points, markers: markers, closed: closed, linear: spline == scenescatter.CurveSplinePolyline, assetRoot: assetRoot, roadWidth: roadWidth})
+		opts := pathSourceOptions{name: name, points: points, markers: markers, closed: closed, linear: spline == scenescatter.CurveSplinePolyline, assetRoot: assetRoot, roadWidth: roadWidth}
+		var (
+			paths []pathexport.Path
+			ds    []diag.Diagnostic
+			err   error
+		)
+		if twoD {
+			if from == "tiled" && !set["spline"] {
+				opts.linear = true
+			}
+			paths, err = readPathSource2D(from, input, opts, objects)
+		} else {
+			paths, ds, err = readPathSource(from, input, opts)
+		}
 		if err != nil {
 			return err
 		}
@@ -173,7 +226,15 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 			}
 		}
 		ps := &pathexport.Set{Name: name, Source: from, Paths: paths}
-		if err := ps.Validate(); err != nil {
+		validate, files := ps.Validate, func(e string) ([]pathexport.File, error) { return pathexport.Files(ps, e) }
+		if twoD {
+			var follow *pathexport.Follower
+			if set["follow-speed"] {
+				follow = &pathexport.Follower{Speed: followSpeed, Mode: followMode, Rotates: followRotate}
+			}
+			validate, files = ps.Validate2D, func(e string) ([]pathexport.File, error) { return pathexport.Files2D(ps, e, follow) }
+		}
+		if err := validate(); err != nil {
 			return clicore.Usagef("%v", err)
 		}
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
@@ -181,7 +242,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		}
 		var unityFiles []string
 		for _, e := range engineList {
-			files, err := pathexport.Files(ps, e)
+			files, err := files(e)
 			if err != nil {
 				return err
 			}
@@ -207,7 +268,11 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 			doc.Paths = append(doc.Paths, pathexportPath{Name: p.Name, Points: len(p.Points), Closed: p.Closed, Length: math.Round(pathexport.Length(p)*1e3) / 1e3})
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-			fmt.Fprintf(w, "exported %d %s path(s) for %s -> %s\n", len(doc.Paths), from, strings.Join(engineList, ", "), outDir)
+			kind := from
+			if twoD {
+				kind += " 2D"
+			}
+			fmt.Fprintf(w, "exported %d %s path(s) for %s -> %s\n", len(doc.Paths), kind, strings.Join(engineList, ", "), outDir)
 			for _, f := range doc.Files {
 				fmt.Fprintf(w, "  %s\n", f)
 			}
@@ -231,6 +296,8 @@ func detectPathSource(input string) (string, error) {
 		return "camtrack", nil
 	case strings.HasSuffix(low, ".scene.yaml") || clispatial.IsModelFile(input):
 		return "scene", nil
+	case strings.HasSuffix(low, ".tmx") || strings.HasSuffix(low, ".tmj"):
+		return "tiled", nil
 	case strings.HasSuffix(low, ".json"):
 		data, err := os.ReadFile(input)
 		if err != nil {
@@ -368,6 +435,56 @@ func readPathSource(from, input string, o pathSourceOptions) ([]pathexport.Path,
 		return nil, ds, err
 	}
 	return []pathexport.Path{pathexport.FromMarkers(o.name, ms, o.closed, o.linear)}, ds, nil
+}
+
+// readPathSource2D reads the 2D paths of kind from: the polyline and polygon objects of a Tiled map whose names match objects, a curve file drawn at z 0, or -points x,y.
+func readPathSource2D(from, input string, o pathSourceOptions, objects string) ([]pathexport.Path, error) {
+	switch {
+	case from == "tiled":
+		data, err := os.ReadFile(input)
+		if err != nil {
+			return nil, err
+		}
+		dir := filepath.Dir(input)
+		resolve := func(p string) string { return filepath.Join(dir, filepath.FromSlash(p)) }
+		read := func(p string) ([]byte, error) { return os.ReadFile(resolve(p)) }
+		m, err := gametilemap.LoadTiled(data, gametilemap.TilesetLoader{
+			LoadTileset:  read,
+			LoadTemplate: read,
+			LoadImage:    func(p string) (core.ImageSource, error) { return core.ImageSource{URI: resolve(p)}, nil },
+		})
+		if err != nil {
+			return nil, clicore.Usagef("%s: %v", input, err)
+		}
+		paths, err := pathexport.FromTiled(m, clicore.SplitClipList(objects), o.linear)
+		if err != nil {
+			return nil, clicore.Usagef("%s: %v", input, err)
+		}
+		return paths, nil
+	case input != "":
+		data, err := os.ReadFile(input)
+		if err != nil {
+			return nil, err
+		}
+		spec, err := scenescatter.ParseCurveSpec(data)
+		if err != nil {
+			return nil, clicore.Usagef("%s: %v", input, err)
+		}
+		spec.Name = o.name
+		if o.closed {
+			spec.Closed = true
+		}
+		p, err := pathexport.FromCurve2D(spec)
+		if err != nil {
+			return nil, clicore.Usagef("%s: %v", input, err)
+		}
+		return []pathexport.Path{p}, nil
+	}
+	pts, err := pathexport.ParsePoints2D(o.points)
+	if err != nil {
+		return nil, clicore.Usagef("-points: %v", err)
+	}
+	return []pathexport.Path{pathexport.FromPoints2D(o.name, pts, o.closed, o.linear)}, nil
 }
 
 // sceneMarkers finds the nodes markers names, in its order, a pattern's matches in natural name order, each with its world position and up and its object's numeric properties.
