@@ -104,7 +104,7 @@ type Layout struct {
 	Art        *Art       `yaml:"art"`
 	Boxes      []Box      `yaml:"boxes"`
 	Back       *Back      `yaml:"back"`
-	// Cards adds or replaces fields of single cards, by card id: a rules text, an art path, a flavour line.
+	// Cards adds or replaces fields of single cards, by card id: a rules text, an art path, a flavour line. NSGo Game card sets cannot hold these yet: https://github.com/nsgo-dev/nsgo-game/issues/4145
 	Cards map[string]map[string]string `yaml:"cards"`
 
 	// art and boxes are the parsed templates, set by ParseLayout.
