@@ -240,6 +240,7 @@ const (
 	CodeShapeBlendSkipped = "shape-blend-skipped"
 	CodeShapePoseUnused   = "shape-pose-unused"
 	CodeShapeNoOffsets    = "shape-no-offsets"
+	CodeShapePaintedFace  = "shape-painted-face"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"

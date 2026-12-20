@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -521,6 +522,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				}
 				doc.Shapes = append(doc.Shapes, added...)
 				doc.Face = face
+				doc.Diagnostics = append(doc.Diagnostics, paintedFaceWarning(inPath, presets, face)...)
 			}
 		} else if concept != nil {
 			added, parts, err := sceneproject.AddFaceParts(sc.Built, concept, presets, faceBlush)
@@ -550,6 +552,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			doc.Shapes = append(doc.Shapes, added...)
 			doc.Face = face
+			doc.Diagnostics = append(doc.Diagnostics, paintedFaceWarning(inPath, presets, face)...)
 		}
 		if bodyShapes {
 			added, rep, err := climesh.AddBodyShapes(sc, inPath)
@@ -974,4 +977,16 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// paintedFaceWarning warns when the arkit or visemes sets, given without vrm, found the face's eyes and mouth painted on it: they move the surface alone, which carries painted features only as far as its vertices move, so a painted eye far taller than a modelled one stays mostly open under eyeBlink.
+func paintedFaceWarning(inPath string, presets []string, face *sceneface.FaceLandmarks) []diag.Diagnostic {
+	if face == nil || face.Painted == nil || slices.Contains(presets, "vrm") {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Warning, Code: diag.CodeShapePaintedFace, Stage: diag.StageMesh, File: inPath,
+		Message: fmt.Sprintf("the face's eyes and mouth are painted on it (skin %s); -add-shapes %s moves only the surface under them, so eyeBlink and the mouth shapes close and open them only as far as its vertices move", face.Painted.Skin, strings.Join(presets, ",")),
+		Fix:     "add vrm, as -add-shapes vrm," + strings.Join(presets, ",") + ", to draw lids and a mouth over the painted features, which these sets then close and open too",
+	}}
 }
