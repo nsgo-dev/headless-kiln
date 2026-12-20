@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
 	"github.com/nsgo-dev/nsgo-game/pkg/rooms"
 	"github.com/nsgo-dev/nsgo-game/pkg/worldmap"
 
@@ -49,6 +50,7 @@ type worldResult struct {
 	Maps      []string `json:"maps,omitempty"`
 	LDtk      string   `json:"ldtk,omitempty"`
 	Preview   string   `json:"preview,omitempty"`
+	Templates string   `json:"roomTemplates,omitempty"`
 	Tileset   string   `json:"tileset,omitempty"`
 	*world.Data
 	Notes []string `json:"notes,omitempty"`
@@ -70,7 +72,7 @@ func worldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		seed                                uint64
 		roomCount, keys, loops, attempts    int
 		itemsStr, cell, tilesetPath, outDir string
-		preview                             string
+		preview, templates                  string
 		scale                               int
 		asJSON                              bool
 	)
@@ -85,6 +87,7 @@ func worldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&outDir, "o", "out/world", "output `dir` for "+worldRoomsFile+" and "+worldMapFile+", and with -tileset "+worldTiledFile+", "+worldRoomMapsDir+"/<room>.tmj and "+worldLDtkFile)
 	fs.StringVar(&preview, "preview", "", "also write an overview PNG `file` of the rooms, doors, locks and keys in their colours and the critical path")
 	fs.IntVar(&scale, "preview-scale", world.DefaultPreviewScale, fmt.Sprintf("overview `pixels` per tile, 1..%d; with -tileset the tiles are drawn sampled down", world.MaxPreviewScale))
+	fs.StringVar(&templates, "room-templates", "", "also write the rooms as an NSGo Game room templates `file` (.yaml, as procgen.ParseRoomTemplates reads), so a game lays out new dungeons of them with procgen.GenerateRooms: a template per room with its tiles inline (# solid, . open), its role and theme as tags and a door socket where each of its doors opens")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -111,6 +114,9 @@ func worldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if preview != "" && !strings.EqualFold(filepath.Ext(preview), ".png") {
 			return clikit.Usagef("-preview must name a .png file, got %q", preview)
+		}
+		if templates != "" && !strings.EqualFold(filepath.Ext(templates), ".yaml") {
+			return clikit.Usagef("-room-templates must name a .yaml file, got %q", templates)
 		}
 		var ts *tilemap.Tileset
 		if tilesetPath != "" {
@@ -152,6 +158,19 @@ func worldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := writeWorld(&doc, w, ts, outDir, preview, scale); err != nil {
 			return err
 		}
+		if templates != "" {
+			data, err := procgen.EncodeRoomTemplates(w.RoomTemplates())
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(templates), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(templates, data); err != nil {
+				return err
+			}
+			doc.Templates = templates
+		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(out io.Writer) {
 			cols, rows := w.Size()
 			fmt.Fprintf(out, "%s: %d rooms on %dx%d screens, %d doors, %d locks, critical path %s\n", outDir, len(w.Rooms), cols, rows, len(w.Doors), len(w.Keys), strings.Join(data.CriticalPath, " > "))
@@ -164,7 +183,7 @@ func worldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			} else {
 				fmt.Fprintf(out, "solved: reaches all %d rooms\n", sol.Reached)
 			}
-			for _, f := range append([]string{doc.RoomsFile, doc.WorldMap, doc.Tiled, doc.LDtk, doc.Preview}, doc.Maps...) {
+			for _, f := range append([]string{doc.RoomsFile, doc.WorldMap, doc.Tiled, doc.LDtk, doc.Preview, doc.Templates}, doc.Maps...) {
 				if f != "" {
 					fmt.Fprintln(out, "wrote:", f)
 				}

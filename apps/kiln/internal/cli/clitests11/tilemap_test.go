@@ -1,7 +1,9 @@
 package clitests11
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -15,6 +17,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind/navbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
+	"github.com/nsgo-dev/nsgo-game/pkg/random"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo-game/pkg/tilemap/tileshape"
@@ -519,6 +523,9 @@ func TestTilemapIsometric(t *testing.T) {
 	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-orientation", "hexagonal", "-tmx", tmx); code == clicore.ExitOK {
 		t.Error("iso tiles laid out on a hexagonal map")
 	}
+	if code, _, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-rules", filepath.Join(dir, "iso.rules.yaml"), "-tmx", tmx); code != clicore.ExitUsage || !strings.Contains(stderr, "left and right or up and down") {
+		t.Errorf("-rules on an isometric map: exit %d, want %d: %s", code, clicore.ExitUsage, stderr)
+	}
 }
 
 // TestTilemapUsage rejects contradictory flags before reading anything.
@@ -545,6 +552,7 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-chunks", "512"},
 		{"tilemap", "-tileset", "x.json", "-chunks", "16", "-layers", "decor"},
 		{"tilemap", "-tileset", "x.json", "-one-way", "-tmx", "m.tmx"},
+		{"tilemap", "-tileset", "x.json", "-rules", "rules.json"},
 		{"tileset", "-one-way", "kit"},
 		{"tileset", "-one-way", "-layout", "wang-corner", "-tiled", "t.tsx", "kit"},
 		{"tileset", "-nsgo", "t.yaml", "kit"},
@@ -751,4 +759,155 @@ func previewLine(img *image.NRGBA, x0, y0, x1, y1 float64, c color.NRGBA) {
 			}
 		}
 	}
+}
+
+// TestTilemapNSGoRules renders the slab kit's blob tileset and writes its adjacency with -rules beside a wfc and a bsp map: the rule set NSGo Game parses is the same for both plans, every tile of each map's ground layer is one of its tiles and every pair of neighbouring tiles one of its pairs, and a ground layer NSGo Game's WFC lays out from it with a fixed seed, put in place of Kiln's in the -o scene, renders with the tileset. With KILN_TILEMAP_RULES_PREVIEW set to a directory it writes that render there as nsgo-wfc.png.
+func TestTilemapNSGoRules(t *testing.T) {
+	dir := t.TempDir()
+	kit := filepath.Join(dir, "kit")
+	if err := os.Mkdir(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTilesetKit(t, kit)
+	meta := filepath.Join(dir, "tiles", "ground.json")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tileset", "-size", "16x16", "-ss", "1", "-o", filepath.Join(dir, "tiles", "ground.png"), kit); code != clicore.ExitOK {
+		t.Fatalf("tileset failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	const w, h = 24, 16
+	var first []byte
+	var nr *procgen.Rules
+	for _, gen := range []string{"wfc", "bsp"} {
+		rules := filepath.Join(dir, "rules", gen+".rules.yaml")
+		sceneOut := filepath.Join(dir, gen+".scene.yaml")
+		code, stdout, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-gen", gen, "-size", fmt.Sprintf("%dx%d", w, h), "-seed", "3", "-layers", "ground", "-rules", rules, "-o", sceneOut, "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("%s: tilemap failed (%d): %s\n%s", gen, code, stderr, stdout)
+		}
+		var doc cliassemble3.TilemapResult
+		if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+			t.Fatalf("%v\n%s", err, stdout)
+		}
+		data, err := os.ReadFile(rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if nr, err = procgen.ParseRules(data); err != nil {
+			t.Fatal(err)
+		}
+		if doc.NSGoRules == nil || doc.NSGoRules.File != rules || doc.NSGoRules.Tiles != len(nr.Tiles) || doc.NSGoRules.Neighbors != len(nr.Neighbors) || doc.Scene != sceneOut {
+			t.Fatalf("%s: unexpected report: %s", gen, stdout)
+		}
+		if first == nil {
+			first = data
+		} else if !bytes.Equal(first, data) {
+			t.Fatalf("the %s plan wrote other rules than the wfc plan", gen)
+		}
+		pairs := map[procgen.Neighbor]bool{}
+		for _, n := range nr.Neighbors {
+			pairs[n] = true
+		}
+		rows := groundRows(t, sceneOut)
+		for y, row := range rows {
+			for x, c := range row {
+				if nr.Index(c) < 0 {
+					t.Fatalf("%s: ground cell %d,%d holds %q, no tile of the rules", gen, x, y, c)
+				}
+				if x+1 < len(row) && !pairs[procgen.Neighbor{Left: c, Right: row[x+1]}] {
+					t.Fatalf("%s: %s left of %s at %d,%d is no pair of the rules", gen, c, row[x+1], x, y)
+				}
+				if y+1 < len(rows) && !pairs[procgen.Neighbor{Up: c, Down: rows[y+1][x]}] {
+					t.Fatalf("%s: %s above %s at %d,%d is no pair of the rules", gen, c, rows[y+1][x], x, y)
+				}
+			}
+		}
+	}
+
+	// A game lays a new ground layer out with NSGo Game's WFC and draws it with the -o scene's tileset.
+	g, err := procgen.WFC(random.New(5), procgen.WFCConfig{Width: w, Height: h, Rules: nr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sceneOut := filepath.Join(dir, "wfc.scene.yaml")
+	data, err := os.ReadFile(sceneOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ground := 0
+	for li := range doc.Layers {
+		tm := doc.Layers[li].Tilemap
+		if tm == nil {
+			continue
+		}
+		for ti := range tm.TileLayers {
+			for y := range h {
+				cells := make([]string, w)
+				for x := range w {
+					cells[x] = nr.Tiles[g.At(x, y)].Name
+					if cells[x] != "." {
+						ground++
+					}
+				}
+				tm.TileLayers[ti].Rows[y] = strings.Join(cells, " ")
+			}
+		}
+	}
+	if ground == 0 {
+		t.Fatalf("NSGo Game's WFC laid out no ground:\n%s", g)
+	}
+	if data, err = sceneformat.Encode(doc); err != nil {
+		t.Fatal(err)
+	}
+	generated := filepath.Join(dir, "generated.scene.yaml")
+	if err := os.WriteFile(generated, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pngOut := filepath.Join(dir, "nsgo-wfc.png")
+	if code, stdout, stderr := clitest1.RunCapture(t, "render", generated, "-size", fmt.Sprintf("%dx%d", w*16, h*16), "-o", pngOut); code != clicore.ExitOK {
+		t.Fatalf("render failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	if out := os.Getenv("KILN_TILEMAP_RULES_PREVIEW"); out != "" {
+		img, err := os.ReadFile(pngOut)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(out, "nsgo-wfc.png"), img, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// groundRows are the cells of the ground tile layer of the scene at path, row by row.
+func groundRows(t *testing.T, path string) [][]string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range doc.Layers {
+		if l.Tilemap == nil {
+			continue
+		}
+		for _, tl := range l.Tilemap.TileLayers {
+			if tl.Name == "ground" {
+				var rows [][]string
+				for _, r := range tl.Rows {
+					rows = append(rows, strings.Fields(r))
+				}
+				return rows
+			}
+		}
+	}
+	t.Fatalf("%s has no ground tile layer", path)
+	return nil
 }

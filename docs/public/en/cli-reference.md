@@ -2570,6 +2570,7 @@ kiln world [flags]
 | `-o dir` | `out/world` | output dir for world.rooms.yaml and world.worldmap.yaml, and with -tileset world.world, rooms/\<room>.tmj and world.ldtk |
 | `-preview file` |  | also write an overview PNG file of the rooms, doors, locks and keys in their colours and the critical path |
 | `-preview-scale pixels` | `4` | overview pixels per tile, 1..64; with -tileset the tiles are drawn sampled down |
+| `-room-templates file` |  | also write the rooms as an NSGo Game room templates file (.yaml, as procgen.ParseRoomTemplates reads), so a game lays out new dungeons of them with procgen.GenerateRooms: a template per room with its tiles inline (# solid, . open), its role and theme as tags and a door socket where each of its doors opens |
 | `-rooms number` | `12` | number of rooms, 2..64: about half on the critical path from the start to the goal, the rest on branches |
 | `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
 | `-tileset file` |  | a tileset file to paint each room with, as kiln tilemap -tileset reads: the .json kiln tileset writes beside its sheet or a Tiled .tsx, of square blob or wang-edge tiles; it adds the Tiled world, a Tiled map per room and the LDtk project |
@@ -2594,6 +2595,7 @@ kiln wfc [flags]
 | `-kit directory` |  | modular kit: a directory holding kit.json, as kiln modular writes it, or the kit.json file |
 | `-o scene` |  | output level scene; with -format scene in or above the kit's directory, since a scene names its models by path from its own directory (default \<kit dir>-level.scene.yaml beside the kit's directory) |
 | `-rotations piece=rot/rot` |  | comma-separated piece=rot/rot turns a tile or piece may take, such as floor=0,wall=0/90 (default all four); not with -example, whose turns are those it places |
+| `-rules file` |  | also write the adjacency as an NSGo Game WFC rule set file (.yaml, as procgen.ParseRules reads), so a game lays out new levels of the kit with procgen.WFC: a tile per tile or piece at each turn and the empty cell, named as -fixed names them (piece@rot or empty) and weighted as here, those of weight 0 left out, paired left and right along +X and up and down along +Z; a level one storey high only, since NSGo Game's rules are 2D, and without pins or a border, which procgen.WFC does not take |
 | `-seed seed` | `1` | random seed; the same kit, flags and seed give the same level |
 | `-size WxHxD` | `8x1x8` | grid in cells, WxHxD: W along X, H storeys up Y, D along Z; a cell is the kit's grid by its wallHeight |
 | `-weights piece=weight` |  | comma-separated piece=weight draw weights of tiles or pieces relative to the rest (default each tile's kit.json weight, 1 per piece by connectors, or how often the example places it); 0 leaves one out unless pinned; the name empty weighs empty cells |
@@ -11709,6 +11711,7 @@ kiln tilemap [flags]
 | `-one-way` |  | make the -o tileset's ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game; blob and wang-edge tilesets |
 | `-orientation grid` |  | map grid: orthogonal (square tiles), isometric or staggered (iso tiles) or hexagonal (hex tiles), in Tiled's terms; default the one the tileset's tiles fit, isometric for iso tiles. A staggered or hexagonal map's plan cell is the map cell of the same column and row |
 | `-rooms N` | `6` | N rooms of a bsp plan, 1-64 |
+| `-rules file` |  | write the adjacency -gen wfc lays out by as an NSGo Game WFC rule set file (.yaml, as procgen.ParseRules reads), so a game lays out new ground layers of the tileset with procgen.WFC, each cell of its grid one cell of the layer: a tile per tile that fits a neighbourhood (flipped and turned ones too with -flip), named as the -o scene's tile layer rows place it (local ID and flips h, v, d), and . for an empty cell, every other tile walkable, tiles of one neighbourhood sharing its weight; with any -gen, orthogonal maps only, since NSGo Game's rules pair cells left and right or up and down, and without -gen wfc's solid border, which procgen.WFC does not pin |
 | `-seed seed` | `1` | random seed for the plan and for picking among tiles that fit a cell equally well |
 | `-size WxH` | `48x32` | map WxH in tiles, up to 1024 a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size |
 | `-stagger-axis axis` |  | axis a staggered or hexagonal map shifts: y shifts every other row sideways, x every other column down (default y, or the axis the hexagons need: y for pointy tops, x for flat) |

@@ -70,35 +70,11 @@ func WFCPlan(ts *Tileset, g Grid, width, height int, seed int64, flip bool) (*Pl
 	if gw < 1 || gh < 1 || !corner && (width < 3 || height < 3) {
 		return nil, fmt.Errorf("tilemap: a %dx%d wfc plan is too small for a %s tileset", width, height, ts.Layout)
 	}
-	empty := window{{}: false}
-	if corner {
-		empty = tileWindow(ts, 0)
-	}
-	vs := []wfc.Variant{{Piece: wfc.EmptyPiece}}
-	wins := []window{empty}
-	for _, mask := range slices.Sorted(maps.Keys(ts.candidates(flip))) {
-		if corner && mask == 0 {
-			continue
-		}
-		win := tileWindow(ts, mask)
-		// A tile weighs more the more terrain it shows, so open ground grows into rooms rather than scattering into specks.
-		k := 0.0
-		for _, open := range win {
-			if open {
-				k++
-			}
-		}
-		vs = append(vs, wfc.Variant{Piece: strconv.Itoa(mask), Weight: k * k})
-		wins = append(wins, win)
-		vs[0].Weight = max(vs[0].Weight, k*k)
-	}
-	if len(vs) == 1 {
-		return nil, fmt.Errorf("tilemap: %s draws no tile for wfc to place", ts.Path)
+	rules, wins, err := wfcRules(ts, flip)
+	if err != nil {
+		return nil, err
 	}
 	steps := latticeSteps(ts.Shape)
-	rules := wfc.NewRules("tileset", vs, func(a, d, b int) bool {
-		return d >= len(steps) || wins[a].fits(wins[b], steps[d])
-	})
 	cellOf := func(x, y int) [2]int {
 		if corner {
 			return [2]int{x, y}
@@ -154,4 +130,39 @@ func WFCPlan(ts *Tileset, g Grid, width, height int, seed int64, flip bool) (*Pl
 		return nil, fmt.Errorf("tilemap: wfc left every cell solid; %s draws no tile that can stand inside a solid border", ts.Path)
 	}
 	return p, nil
+}
+
+// wfcRules are the rules WFCPlan collapses a plan by: the empty cell first, then a variant per neighbourhood ts draws a tile for (flipped and turned ones too with flip), named by its mask in increasing order, two neighbouring on ts's lattice only where the windows of terrain they show agree; the windows come back in variant order.
+func wfcRules(ts *Tileset, flip bool) (*wfc.Rules, []window, error) {
+	corner := ts.Layout == tileset.WangCorner
+	empty := window{{}: false}
+	if corner {
+		empty = tileWindow(ts, 0)
+	}
+	vs := []wfc.Variant{{Piece: wfc.EmptyPiece}}
+	wins := []window{empty}
+	for _, mask := range slices.Sorted(maps.Keys(ts.candidates(flip))) {
+		if corner && mask == 0 {
+			continue
+		}
+		win := tileWindow(ts, mask)
+		// A tile weighs more the more terrain it shows, so open ground grows into rooms rather than scattering into specks.
+		k := 0.0
+		for _, open := range win {
+			if open {
+				k++
+			}
+		}
+		vs = append(vs, wfc.Variant{Piece: strconv.Itoa(mask), Weight: k * k})
+		wins = append(wins, win)
+		vs[0].Weight = max(vs[0].Weight, k*k)
+	}
+	if len(vs) == 1 {
+		return nil, nil, fmt.Errorf("tilemap: %s draws no tile for wfc to place", ts.Path)
+	}
+	steps := latticeSteps(ts.Shape)
+	rules := wfc.NewRules("tileset", vs, func(a, d, b int) bool {
+		return d >= len(steps) || wins[a].fits(wins[b], steps[d])
+	})
+	return rules, wins, nil
 }

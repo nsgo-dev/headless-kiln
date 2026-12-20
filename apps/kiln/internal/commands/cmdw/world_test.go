@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
+	"github.com/nsgo-dev/nsgo-game/pkg/random"
 	"github.com/nsgo-dev/nsgo-game/pkg/rooms"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo-game/pkg/worldmap"
@@ -157,6 +159,40 @@ func TestWorldCLIText(t *testing.T) {
 	}
 }
 
+// TestWorldCLIRoomTemplates writes the rooms as NSGo Game room templates with -room-templates: NSGo Game parses them, each room's template has its size and a socket per door matching the socket past it, and its GenerateRooms lays out a dungeon of them from a fixed seed.
+func TestWorldCLIRoomTemplates(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "nsgo", "rooms.templates.yaml")
+	code, doc, stderr := runWorld(t, "-seed", "2", "-rooms", "8", "-keys", "2", "-cell", "12x8", "-o", filepath.Join(dir, "w"), "-room-templates", file)
+	if code != ExitOK || !doc.OK || doc.Templates != file {
+		t.Fatalf("world exited %d: %+v %q\n%s", code, doc.Result, doc.Templates, stderr)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt, err := procgen.ParseRoomTemplates(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rt.Rooms) != len(doc.Rooms) {
+		t.Fatalf("%d templates for %d rooms", len(rt.Rooms), len(doc.Rooms))
+	}
+	sockets := 0
+	for _, r := range rt.Rooms {
+		if w, h := r.Size(); w%12 != 0 || h%8 != 0 || len(r.Doors) == 0 {
+			t.Fatalf("room %s is %dx%d with %d doors", r.ID, w, h, len(r.Doors))
+		}
+		sockets += len(r.Doors)
+	}
+	if sockets != 2*len(doc.Doors) {
+		t.Fatalf("%d sockets for %d doors", sockets, len(doc.Doors))
+	}
+	if _, err := procgen.GenerateRooms(random.New(3), procgen.RoomsConfig{Templates: rt, Graph: procgen.GraphConfig{CriticalPath: 4, Branches: 1}}); err != nil {
+		t.Fatalf("GenerateRooms: %v", err)
+	}
+}
+
 func TestWorldFlagErrors(t *testing.T) {
 	dir := t.TempDir()
 	corner := writeTileset(t, dir, tileset.WangCorner)
@@ -174,6 +210,7 @@ func TestWorldFlagErrors(t *testing.T) {
 		{"-attempts", "0"},
 		{"-preview", "out.jpg"},
 		{"-preview-scale", "0"},
+		{"-room-templates", "rooms.json"},
 		{"-tileset", filepath.Join(dir, "missing.json")},
 		{"-tileset", corner},
 	} {
