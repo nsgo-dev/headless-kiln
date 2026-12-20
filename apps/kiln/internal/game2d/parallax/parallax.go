@@ -1,4 +1,4 @@
-// Package parallax builds 2D parallax background layer sets for side-scrollers: depth bands, perspective-correct scroll factors, atmospheric haze, horizontally wrapping layers, slicing a painted backdrop by a depth image, the scrolling preview strip and the manifest and engine setup files. It imports only the standard library; kiln parallax renders the scene bands itself and hands the images here.
+// Package parallax builds 2D parallax background layer sets for side-scrollers: depth bands, perspective-correct scroll factors, atmospheric haze, horizontally wrapping layers, slicing a painted backdrop by a depth image, the scrolling preview strip and the manifest and engine setup files. It renders nothing: kiln parallax renders the scene bands itself and hands the images here.
 //
 // Images are premultiplied *image.RGBA throughout, so crossfades, haze and compositing are plain linear blends of the stored values.
 package parallax

@@ -18,6 +18,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/tooling/assetcheck"
 )
 
 // parallaxCardsScene puts thin cards facing the camera at z 0, -10 and -30. With -distance 25 the camera sits at z 10 (the bounds' centre is z -15), so the cards are 10, 20 and 40 away. bar crosses the right edge of the frame at the near depth; counter, far left and out of view, keeps the bounds centred.
@@ -339,6 +343,168 @@ func TestParallaxImageSlices(t *testing.T) {
 	}
 	if s := m.Layers[2].SeamError; s == nil || *s > 0.03 {
 		t.Errorf("far layer seam error = %v", s)
+	}
+}
+
+// writeParallaxBackdrop writes a w x h backdrop of vertical stripes, a different colour every column, and a depth image whose bottom half's left third is white (near), middle third gray and the rest black (far), and returns their paths.
+func writeParallaxBackdrop(t *testing.T, dir string, w, h int) (string, string) {
+	t.Helper()
+	back := image.NewRGBA(image.Rect(0, 0, w, h))
+	depth := image.NewGray(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			back.Set(x, y, color.RGBA{uint8(x * 3), uint8(255 - x*3), uint8(40 + y*4), 255})
+			g := uint8(0)
+			switch {
+			case y >= h/2 && x < w/3:
+				g = 255
+			case y >= h/2 && x < 2*w/3:
+				g = 128
+			}
+			depth.SetGray(x, y, color.Gray{Y: g})
+		}
+	}
+	bp, dp := filepath.Join(dir, "back.png"), filepath.Join(dir, "depth.png")
+	if err := mediaexr.WritePNG(bp, back); err != nil {
+		t.Fatal(err)
+	}
+	if err := mediaexr.WritePNG(dp, depth); err != nil {
+		t.Fatal(err)
+	}
+	return bp, dp
+}
+
+// buildParallaxNSGo checks out's files with NSGo Game's asset checker and parses and builds its parallax.scene.yaml with NSGo Game's project resolver, as the game would.
+func buildParallaxNSGo(t *testing.T, out string, layers int) (*sceneformat.SceneDoc, *sceneformat.BuiltScene) {
+	t.Helper()
+	rep, err := assetcheck.Check(os.DirFS(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.OK() || rep.Scenes != 1 || rep.Atlases != layers {
+		t.Fatalf("game check: %d scenes, %d atlases, problems %+v", rep.Scenes, rep.Atlases, rep.Problems)
+	}
+	data, err := os.ReadFile(filepath.Join(out, parallax.NSGoSceneFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: parallax.NSGoSceneFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := sceneformat.Build(doc, project.NewResolver(os.DirFS(out)).ForScene(parallax.NSGoSceneFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc, built
+}
+
+// renderParallaxLayer renders only the built scene's layer k, transparent, with the camera at x.
+func renderParallaxLayer(built *sceneformat.BuiltScene, k int, x float32, w, h int) *image.RGBA {
+	for i, l := range built.Layers {
+		l.Visible = i == k
+	}
+	built.Camera.X = x
+	img, _ := rendercore.Frame2D(built, rendercore.Options2D{W: w, H: h, Transparent: true})
+	return img
+}
+
+// shiftDiff is the largest channel difference between got and want moved left by shift columns, wrapping.
+func shiftDiff(got, want *image.RGBA, shift int) int {
+	w, h := want.Rect.Dx(), want.Rect.Dy()
+	worst := 0
+	for y := range h {
+		for x := range w {
+			g := got.Pix[y*got.Stride+x*4:]
+			sx := ((x+shift)%w + w) % w
+			e := want.Pix[y*want.Stride+sx*4:]
+			for c := range 4 {
+				worst = max(worst, int(math.Abs(float64(int(g[c])-int(e[c])))))
+			}
+		}
+	}
+	return worst
+}
+
+// TestParallaxNSGoScene builds the NSGo Game scene kiln parallax writes with NSGo Game, checks its layers' order, factors and repeat, and renders it with NSGo Game's canvas rasterizer: at the camera's rest each layer shows its PNG as it is, and panning the camera moves each layer by its scroll factor times the pan, the near one most, the repeating far one still covering the whole view.
+func TestParallaxNSGoScene(t *testing.T) {
+	dir := t.TempDir()
+	bp, dp := writeParallaxBackdrop(t, dir, 80, 32)
+	out := filepath.Join(dir, "o")
+	doc, m := runParallax(t, "-image", bp, "-depth", dp, "-near", "10", "-far", "40", "-layers", "3", "-spacing", "linear", "-overlap", "0.2", "-preview-steps", "0", "-o", out)
+	if m.Width != 64 || m.Height != 32 || len(m.Layers) != 3 || m.NSGo != parallax.NSGoSceneFile {
+		t.Fatalf("manifest %dx%d, %d layers, nsgo %q", m.Width, m.Height, len(m.Layers), m.NSGo)
+	}
+	for _, f := range []string{parallax.NSGoSceneFile, "layer-0.nsgo.json", "layer-1.nsgo.json", "layer-2.nsgo.json"} {
+		if !slices.Contains(doc.Files, filepath.Join(out, f)) {
+			t.Errorf("files %v miss %s", doc.Files, f)
+		}
+	}
+	sd, built := buildParallaxNSGo(t, out, 3)
+	if sd.VirtualWidth != 64 || sd.VirtualHeight != 32 || sd.Camera == nil || len(sd.Layers) != 3 || len(built.Layers) != 3 {
+		t.Fatalf("scene %vx%v, camera %v, %d layers", sd.VirtualWidth, sd.VirtualHeight, sd.Camera, len(sd.Layers))
+	}
+	// Farthest first, each scrolling at its factor on both axes and repeating every layer width.
+	for j, bl := range built.Layers {
+		ml := m.Layers[2-j]
+		f := float32(ml.ScrollFactor)
+		if bl.Name != "layer-"+strconv.Itoa(2-j) || sd.Layers[j].Order != j || bl.ParallaxX != f || bl.ParallaxY != f || !bl.RepeatX || bl.RepeatWidth != 64 || bl.RepeatY {
+			t.Errorf("layer %d: %+v, want layer-%d at order %d with factor %v repeating every 64", j, sd.Layers[j], 2-j, j, f)
+		}
+	}
+	if !(m.Layers[0].ScrollFactor > m.Layers[1].ScrollFactor && m.Layers[1].ScrollFactor > m.Layers[2].ScrollFactor) {
+		t.Fatalf("scroll factors %v, %v, %v do not fall with depth", m.Layers[0].ScrollFactor, m.Layers[1].ScrollFactor, m.Layers[2].ScrollFactor)
+	}
+
+	pngs := make([]*image.RGBA, 3)
+	for i := range pngs {
+		img, _ := clitest1.DecodeBillboardPNG(t, filepath.Join(out, m.Layers[i].File))
+		pngs[i] = toRGBA(img)
+	}
+	const pan = 24
+	shifts := make([]int, 3)
+	for j := range built.Layers {
+		i := 2 - j
+		if d := shiftDiff(renderParallaxLayer(built, j, 0, 64, 32), pngs[i], 0); d > 2 {
+			t.Errorf("layer-%d at rest differs from its PNG by %d", i, d)
+		}
+		moved := renderParallaxLayer(built, j, pan, 64, 32)
+		best, bestDiff := 0, math.MaxInt
+		for s := range 64 {
+			if d := shiftDiff(moved, pngs[i], s); d < bestDiff {
+				best, bestDiff = s, d
+			}
+		}
+		want := m.Layers[i].ScrollFactor * pan
+		if math.Abs(float64(best)-want) > 1 {
+			t.Errorf("layer-%d moved %d pixels for a pan of %d, want its factor %v times that, %.3g", i, best, pan, m.Layers[i].ScrollFactor, want)
+		}
+		shifts[i] = best
+		if i == 2 {
+			// The far layer is opaque everywhere; NSGo Game's repeat must leave no column of the view empty.
+			for p := 3; p < len(moved.Pix); p += 4 {
+				if moved.Pix[p] != 255 {
+					t.Fatalf("far layer alpha %d at pixel %d after the pan, want the repeat to cover the view", moved.Pix[p], p/4)
+				}
+			}
+		}
+	}
+	if !(shifts[0] > shifts[1] && shifts[1] > shifts[2]) {
+		t.Errorf("pan moved the layers %v pixels, nearest first; want the near layer to move most", shifts)
+	}
+
+	// -tile none writes the same scene without repeat, each layer one sprite.
+	out2 := filepath.Join(dir, "none")
+	runParallax(t, "-image", bp, "-depth", dp, "-near", "10", "-far", "40", "-layers", "3", "-spacing", "linear", "-tile", "none", "-preview-steps", "0", "-o", out2)
+	sd2, built2 := buildParallaxNSGo(t, out2, 3)
+	for j, l := range sd2.Layers {
+		if l.RepeatX || l.RepeatWidth != 0 || len(l.Objects) != 1 {
+			t.Errorf("-tile none layer %d repeats (%v, %v) or has %d objects", j, l.RepeatX, l.RepeatWidth, len(l.Objects))
+		}
+	}
+	img, _ := clitest1.DecodeBillboardPNG(t, filepath.Join(out2, "layer-2.png"))
+	if d := shiftDiff(renderParallaxLayer(built2, 0, 0, 80, 32), toRGBA(img), 0); d > 2 {
+		t.Errorf("-tile none far layer at rest differs from its PNG by %d", d)
 	}
 }
 

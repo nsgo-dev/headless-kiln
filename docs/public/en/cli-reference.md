@@ -10978,7 +10978,7 @@ kiln tintmask [flags] <model>
 
 ## kiln parallax
 
-Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity and Unreal setups and a scrolling preview.
+Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity, Unreal and NSGo Game setups and a scrolling preview.
 
 ```sh
 kiln parallax [flags] [<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]

@@ -28,7 +28,7 @@ import (
 var ParallaxCommand = &cliassemble2.Command{
 	Name:    "parallax",
 	Args:    "[<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]",
-	Summary: "Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity and Unreal setups and a scrolling preview",
+	Summary: "Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity, Unreal and NSGo Game setups and a scrolling preview",
 	Define:  defineParallax,
 }
 
@@ -372,8 +372,12 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				return err
 			}
 		}
-		manifest.Godot, manifest.Unity, manifest.Unreal = "parallax.tscn", "parallax-unity.json", "parallax-unreal.md"
+		manifest.Godot, manifest.Unity, manifest.Unreal, manifest.NSGo = "parallax.tscn", "parallax-unity.json", "parallax-unreal.md", parallax.NSGoSceneFile
 		unity, err := parallax.Unity(manifest, ppu)
+		if err != nil {
+			return err
+		}
+		nsgoScene, nsgoAtlases, err := parallax.NSGo(manifest)
 		if err != nil {
 			return err
 		}
@@ -389,10 +393,18 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			{manifest.Unity, unity},
 			{"KilnParallax.cs", []byte(parallax.UnityScript)},
 			{manifest.Unreal, parallax.UnrealNotes(manifest)},
+			{manifest.NSGo, nsgoScene},
 			{"parallax.json", mj},
 		} {
 			p := filepath.Join(out, f.name)
 			if err := mediaexr.WriteFile(p, f.data); err != nil {
+				return err
+			}
+			doc.Files = append(doc.Files, p)
+		}
+		for _, f := range nsgoAtlases {
+			p := filepath.Join(out, f.Name)
+			if err := mediaexr.WriteFile(p, f.Data); err != nil {
 				return err
 			}
 			doc.Files = append(doc.Files, p)
