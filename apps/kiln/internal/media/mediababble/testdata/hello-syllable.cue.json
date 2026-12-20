@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "text": "Hello, there?",
+  "voice": {
+    "name": "deep",
+    "wave": "saw",
+    "mode": "syllable",
+    "pitch": 92,
+    "pitchVar": 2,
+    "formant": 0.8,
+    "blip": 0.07,
+    "glide": -0.7,
+    "vibrato": 0.1,
+    "breath": 0,
+    "lowPass": 2600,
+    "steps": false,
+    "buzz": 0
+  },
+  "mode": "syllable",
+  "speed": 30,
+  "pauses": {
+    "!": 4,
+    ",": 2,
+    ".": 4,
+    ":": 2,
+    ";": 2,
+    "?": 4
+  },
+  "seed": 1,
+  "audio": "hello-syllable.wav",
+  "sampleRate": 44100,
+  "frames": 24108,
+  "seconds": 0.546667,
+  "revealEnd": 0.466667,
+  "glyphs": [
+    {
+      "index": 0,
+      "text": "H",
+      "reveal": 0.033333,
+      "blip": 0
+    },
+    {
+      "index": 1,
+      "text": "e",
+      "reveal": 0.066667,
+      "blip": -1
+    },
+    {
+      "index": 2,
+      "text": "l",
+      "reveal": 0.1,
+      "blip": -1
+    },
+    {
+      "index": 3,
+      "text": "l",
+      "reveal": 0.133333,
+      "blip": 1
+    },
+    {
+      "index": 4,
+      "text": "o",
+      "reveal": 0.166667,
+      "blip": -1
+    },
+    {
+      "index": 5,
+      "text": ",",
+      "reveal": 0.2,
+      "blip": -1
+    },
+    {
+      "index": 6,
+      "text": " ",
+      "reveal": 0.266667,
+      "blip": -1
+    },
+    {
+      "index": 7,
+      "text": "t",
+      "reveal": 0.3,
+      "blip": 2
+    },
+    {
+      "index": 8,
+      "text": "h",
+      "reveal": 0.333333,
+      "blip": -1
+    },
+    {
+      "index": 9,
+      "text": "e",
+      "reveal": 0.366667,
+      "blip": -1
+    },
+    {
+      "index": 10,
+      "text": "r",
+      "reveal": 0.4,
+      "blip": -1
+    },
+    {
+      "index": 11,
+      "text": "e",
+      "reveal": 0.433333,
+      "blip": -1
+    },
+    {
+      "index": 12,
+      "text": "?",
+      "reveal": 0.466667,
+      "blip": -1
+    }
+  ],
+  "blips": [
+    {
+      "glyphs": [
+        0,
+        1,
+        2
+      ],
+      "text": "Hel",
+      "start": 0.033333,
+      "end": 0.125329,
+      "startFrame": 1470,
+      "frames": 4057,
+      "pitch": 96.52,
+      "glide": -0.7,
+      "vowel": "e",
+      "onset": "fricative"
+    },
+    {
+      "glyphs": [
+        3,
+        4
+      ],
+      "text": "lo",
+      "start": 0.133333,
+      "end": 0.203333,
+      "startFrame": 5880,
+      "frames": 3087,
+      "pitch": 89.33,
+      "glide": -0.7,
+      "vowel": "o"
+    },
+    {
+      "glyphs": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "text": "there",
+      "start": 0.3,
+      "end": 0.466667,
+      "startFrame": 13230,
+      "frames": 7350,
+      "pitch": 96.21,
+      "glide": 4.3,
+      "vowel": "e",
+      "onset": "fricative",
+      "inflection": "question"
+    }
+  ]
+}
