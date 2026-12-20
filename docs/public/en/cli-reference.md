@@ -10995,6 +10995,35 @@ kiln pixellint [flags] <sprite.png|atlas.json|dir>...
 | `-strict` |  | exit non-zero on warnings too, not only on errors |
 | `-zoom factor` |  | -overlay enlargement factor (default the largest of 2 to 16 that keeps it within 512 pixels) |
 
+## kiln jumpcheck
+
+Prove which exits and pickups of a 2D platformer level the player reaches before playtesting, as jump-arc and reachability gizmos do in platformer level editors: a search over the level that steps NSGo Game's platformer controller with the game's config through walks, runs, jumps of every height, coyote time, air jumps, dashes, wall jumps and drops through one-way platforms, reporting unreachable targets, one-way traps and softlocks by tile, with an overlay of the reachable tiles and jump arcs and JUnit or SARIF reports for CI.
+
+```sh
+kiln jumpcheck [flags] <level.tmx|.tmj|.ldtk>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body WxH` |  | the player's collision box WxH in pixels (default three quarters of a tile wide and seven eighths tall) |
+| `-budget N` | `20000000` | simulate at most N controller steps; past it, what the search did not reach is reported as a warning |
+| `-controller file` |  | the game's platformer controller config file, version 1 YAML as NSGo Game's platformer.ParseConfig reads it (default NSGo Game's DefaultConfig) |
+| `-exit-types names` | `exit,goal,finish,stairs` | comma-separated object names or types that are exits |
+| `-exits x,y;x,y` |  | more exits to reach, as tiles x,y;x,y |
+| `-hazard names` |  | comma-separated names that make tiles kill on touch, as -solid takes them (default hazard, hazards, spike, spikes and kill) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level name` |  | the LDtk project's level name to check (default the first) |
+| `-oneway names` |  | comma-separated names that make tiles one-way platforms, as -solid takes them (default oneway, one-way, one\_way and platform, with NSGo Game's one-way flags) |
+| `-overlay file` |  | write a PNG file of the level with the reachable tiles tinted, the jump arcs that first reached each place, traps, softlocks and each target marked |
+| `-rate steps` | `60` | fixed steps a second the game steps its controller at, 1-1000 |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-solid names` |  | comma-separated names that make tiles solid: a tile or IntGrid layer, layer=value of an IntGrid layer, a tile class or LDtk enum tag, a true boolean tile property, or an object's name, type or layer (default solid, with the solid flags NSGo Game's loaders read) |
+| `-start x,y` |  | the start tile x,y, columns from the left and rows from the top (default the first player, spawn or start object) |
+| `-target-types names` | `pickup,coin,key,chest,gem,collectible,item` | comma-separated object names or types that are pickups to reach |
+| `-targets x,y;x,y` |  | more pickups to reach, as tiles x,y;x,y |
+| `-zoom tile` |  | -overlay pixels a tile (default the most from 2 to 16 that keeps it within 1024 pixels) |
+
 ## kiln uikit
 
 Draw a game UI skin (buttons, panels, sliders, checkboxes, toggles, progress bars, scrollbars, tabs, tooltips and text fields in their states) as 9-slice sprites in one atlas, with Godot, Unity, Unreal and NSGo Game theme files.
