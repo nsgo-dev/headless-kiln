@@ -10799,6 +10799,43 @@ kiln prompts [flags]
 | `-style style` | `flat` | style: flat, outline, 3d (3d adds a bevel and a shadow) |
 | `-tokens tokens` |  | keep only these input tokens or sprite names, such as space,KeyW,left,south,gamepad\_xbox\_a |
 
+## kiln cursor
+
+Make a PC game's mouse cursor set at several scales with hotspots, from built-in arrow, hand, grab, crosshair, attack, text, busy and resize shapes in one style, a PNG or a rendered model: PNGs with a JSON sidecar, Windows .cur and animated .ani files and an NSGo Go file of core.CustomCursor values.
+
+```sh
+kiln cursor [flags] [image.png | file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bg colour` | `ffffff` | body colour, #rrggbb or #rrggbbaa |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-fg colour` | `16181d` | detail colour, #rrggbb or #rrggbbaa |
+| `-fov degrees` | `35` | model camera vertical field of view in degrees (10-90) |
+| `-frames frames` | `8` | frames of the animated busy cursor (2-32) |
+| `-go-package name` |  | package name of the NSGo Go file (default from the output directory) |
+| `-hotspot x,y` |  | hotspot x,y in pixels at 1x (default the shape's point, such as the arrow tip or the crosshair centre, and 0,0 for an image or model); needs a single cursor |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | cursor name for an image or model (default the file name) |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o directory` |  | output directory (default out/cursors, or out/\<name>-cursor for an image or model) |
+| `-outline colour` |  | border colour, also a model's silhouette outline (default -fg) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-pitch degrees` | `20` | model camera elevation angle in degrees (-89 to 89) |
+| `-preview sheet` |  | also write a PNG contact sheet of every cursor at every scale with its hotspot marked |
+| `-rate jiffies` | `6` | time each busy frame shows, in jiffies of 1/60 s (1-600) |
+| `-render-size pixels` | `256` | edge in pixels of a model's square render, scaled down to every scale (64-1024) |
+| `-roll degrees` |  | model camera roll angle in degrees around the view axis |
+| `-scales scales` | `1,2,3` | comma-separated rising integer scales, 1 among them, each at most 256 pixels |
+| `-shapes cursors` |  | comma-separated built-in cursors to draw (default all): arrow, pointer, grab, grabbing, crosshair, attack, interact, text, busy, forbidden, resize-ew, resize-ns, resize-nwse, resize-nesw, move |
+| `-size pixels` | `32` | cursor edge at 1x in pixels (16-128) |
+| `-studio-preset preset` | `product` | model studio lighting preset: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
+| `-style style` | `flat` | built-in cursor style: flat, outline, 3d (3d adds a bevel and a shadow; for a model it adds a drop shadow) |
+| `-target id` |  | optional object id (and descendants) of a model to frame instead of the whole scene |
+| `-yaw degrees` | `35` | model camera azimuth angle in degrees around world Y |
+
 ## kiln tilemap
 
 Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene.
