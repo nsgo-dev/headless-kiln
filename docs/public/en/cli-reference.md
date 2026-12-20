@@ -10934,6 +10934,44 @@ kiln cursor [flags] [image.png | file.glb | scene.yaml | file.cad.yaml | file.sc
 | `-target id` |  | optional object id (and descendants) of a model to frame instead of the whole scene |
 | `-yaw degrees` | `35` | model camera azimuth angle in degrees around world Y |
 
+## kiln portrait
+
+Draw a rigged character's expression portraits, neutral, smile, angry, sad, surprised and blink or your own morph weights and head and eye turns, all through one camera framed on the head, bust or whole model, into a packed atlas with its JSON sidecar, an NSGo Game visual novel cast file and a contact sheet; a \*.portrait.yaml puts several characters in one atlas and cast.
+
+```sh
+kiln portrait [flags] <model.glb | scene.yaml | file.sculpt.yaml | file.assembly.yaml | cast.portrait.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bg #rrggbb` |  | fill the background with this #rrggbb instead of leaving it transparent |
+| `-color colour` |  | cast name plate CSS colour, such as #e06c75 |
+| `-default expression` |  | cast default expression (default the first) |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-expressions presets` |  | comma-separated expression presets (neutral, smile, angry, sad, surprised, blink, relaxed, wink; default neutral,smile,angry,sad,surprised,blink), or a \*.portrait.yaml whose expressions set morph weights and head and eye turns |
+| `-fov degrees` | `30` | vertical field of view in degrees (10-90) |
+| `-framing string` | `bust` | what the camera holds, measured from the rig's Head joint and the vertices it carries: bust, head, full |
+| `-head-bone name` | `Head` | name of the head joint |
+| `-id id` |  | cast id of the character, which names its frames \<id>/\<expression> (default the file name) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name text` |  | cast name plate text (default the id) |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o directory` |  | output directory of portraits.png, portraits.json (TexturePacker JSON hash, which sprite.LoadAtlas reads) and cast.yaml (default out/\<id>-portrait, or out/\<name>-portraits for a \*.portrait.yaml) |
+| `-outline pixels` |  | silhouette ink outline thickness in pixels (0-32) |
+| `-outline-color #rrggbb` | `#000000` | hex #rrggbb outline colour |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-pitch degrees` |  | camera elevation in degrees (-89 to 89) |
+| `-preview sheet` |  | also write a PNG contact sheet of every expression labelled with its frame name |
+| `-shadow` |  | add kiln icon's soft offset drop shadow behind the character |
+| `-size pixels` | `256` | square portrait edge in pixels (32-2048) |
+| `-slot slot` |  | cast stage slot the portrait enters: left, center or right |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-studio-preset preset` | `3-point` | studio lighting preset every portrait shares: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
+| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
+| `-toon` |  | cel-shade with the anime look of kiln views -shading anime instead of lit shading |
+| `-yaw degrees` |  | camera azimuth in degrees around world Y, 0 facing a character that faces +Z |
+
 ## kiln tilemap
 
 Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene.

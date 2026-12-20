@@ -3579,6 +3579,23 @@ kiln icon -achievement game.achievements.yaml -platform generic -sizes 128,64 -l
 | `playstation` | 240x240 | PNG | `<id>`, `<id>_locked` | Sony publishes trophy requirements only in its partner portal; 240x240 is the size of the icons in PS4 trophy packs. Check the portal and use `-sizes` if it differs |
 | `generic` | 256, 128 and 64 | PNG, or JPG | `<id>_unlocked_<W>x<H>`, `<id>_locked_<W>x<H>` | Kiln's own, for in-game UI |
 
+### Visual novel portraits
+
+`kiln portrait` draws a speaking character's expression portraits, as Ren'Py side images or Live2D and VRoid expression exports are used, into one packed atlas and an NSGo Game visual novel cast file whose expressions name its frames.
+
+```sh
+kiln portrait aiko.glb -id aiko -name Aiko -color '#e06c75' -slot left -o out/aiko -preview out/aiko-sheet.png
+kiln portrait aiko.glb -expressions faces.portrait.yaml -framing head -toon -outline 2 -bg '#1b1f27'
+kiln portrait cast.portrait.yaml -size 384 -ss 2 -o assets/portraits
+```
+
+- The model must be rigged: the framing is measured from its `Head` joint (`-head-bone` names another), the joint above it and the vertices the head carries, and every expression of a character is drawn through that one camera, so a game swapping expressions sees no jitter. `-framing bust` (the default) holds the head and shoulders, `head` the head alone and `full` the whole model; `-yaw`, `-pitch` and `-fov` turn and widen the camera.
+- `-expressions` picks presets, `neutral`, `smile`, `angry`, `sad`, `surprised` and `blink` by default, also `relaxed` and `wink`. Each binds to the model's VRM expression of that name (`happy` for smile), else the ARKit shapes `kiln vrm` mixes for it, else the facial pack of `kiln morph -pack facial`, one family per expression; `-json` reports which under `family`.
+- A `*.portrait.yaml` (`kiln spec portrait`) gives expressions of its own, each a `preset`, morph `weights` over it and an optional `head` and `eyes` turn in degrees: the head turns the `Head` joint, the eyes `LeftEye` and `RightEye` where `kiln rig -face-bones` added them, else VRM's look expressions or ARKit's `eyeLook` shapes. Passed as the argument, its `characters` each name a `model` with their cast `id`, `name`, `color`, `slot` and `default` expression, and all of them share one atlas and cast.
+- The output directory holds `portraits.png`, trimmed frames named `<id>/<expression>` that keep their place in the untrimmed square portrait; `portraits.json`, its TexturePacker JSON that `sprite.LoadAtlas` reads; and `cast.yaml`, written by `vn.EncodeCast`, which `vn.ParseCast` and `Cast.CheckFrames` load with that atlas as a `vn.Style`'s portraits. The cast is checked with vn's own rules before anything renders.
+- Every portrait shares one studio light rig (`-studio-preset 3-point` by default). The background is transparent unless `-bg` fills it; `-outline` and `-shadow` add `kiln icon`'s ink outline and drop shadow, and `-toon` draws the anime look of `kiln views -shading anime`. `-preview` writes a contact sheet, a row per character, each portrait labelled with its frame.
+- `-json` reports each character's camera and the head's box in the portrait, and each expression's weights, frame, pixel hash and where the `Head` joint projects, the same for every expression. Rendering defaults to `-device cpu`, so a run gives the same bytes every time within one `GOARCH`.
+
 ### Tile maps
 
 `kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), an LDtk project (`-ldtk`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
