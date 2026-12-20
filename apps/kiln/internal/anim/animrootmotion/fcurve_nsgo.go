@@ -193,7 +193,7 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 			return nil, rep, fmt.Errorf("%s: baking %d keys exceeds %d; lower -fps or -end", c.Target, len(times), afcvMaxBakeKeys)
 		}
 		out.Keys = nsgoBakeKeys(times, func(t float64) float64 { return restCurve(t)[0] }, stepped)
-		// NSGo Game v0.7.0's Curve has no modifiers; only an Animation track carries noise (pkg/resource/curve.go:761), so the stack is baked.
+		// NSGo Game v0.7.0's Curve has no modifiers; only an Animation track carries noise (pkg/resource/curve.go:761), so the stack is baked (https://github.com/nsgo-dev/nsgo-game/issues/4221).
 		names := make([]string, len(rest))
 		for i, m := range rest {
 			names[i] = m.Kind
@@ -227,7 +227,7 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 	return out, rep, nil
 }
 
-// nsgoCycleExtrapolate maps a cycles modifier that repeats the same way without end on both sides, at full influence over all frames, to NSGo Game's extrapolate mode. NSGo Game v0.7.0's Curve has one extrapolate for both ends and no repeat count (pkg/resource/curve.go:669), so any other cycles is baked instead.
+// nsgoCycleExtrapolate maps a cycles modifier that repeats the same way without end on both sides, at full influence over all frames, to NSGo Game's extrapolate mode. NSGo Game v0.7.0's Curve has one extrapolate for both ends and no repeat count (pkg/resource/curve.go:669), so any other cycles is baked instead (https://github.com/nsgo-dev/nsgo-game/issues/4221).
 func nsgoCycleExtrapolate(m FCurveModifier) (resource.Extrapolate, bool) {
 	if m.Kind != FCurveCycles || m.afcvWeighted() || m.Count != 0 || m.Before != m.After {
 		return "", false
@@ -243,7 +243,7 @@ func nsgoCycleExtrapolate(m FCurveModifier) (resource.Extrapolate, bool) {
 	return "", false
 }
 
-// nsgoEase returns the NSGo Game Interp that evaluates a kiln easing the same, within nsgoEaseTolerance; quart, quint and circ, which NSGo Game v0.7.0 lacks (pkg/resource/curve.go:47), and any easing whose formula differs, such as elastic-in-out, report false, and their segments are baked.
+// nsgoEase returns the NSGo Game Interp that evaluates a kiln easing the same, within nsgoEaseTolerance; quart, quint and circ, which NSGo Game v0.7.0 lacks (pkg/resource/curve.go:47), and any easing whose formula differs, such as elastic-in-out, report false, and their segments are baked (https://github.com/nsgo-dev/nsgo-game/issues/4221).
 func nsgoEase(curve, dir string) (resource.Interp, bool) {
 	suffix := map[string]string{animbvh.EaseDirIn: "_in", animbvh.EaseDirOut: "_out", animbvh.EaseDirInOut: "_in_out"}[dir]
 	interp := resource.Interp(curve + suffix)

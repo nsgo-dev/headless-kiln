@@ -40,7 +40,7 @@ func LabelStyleName(path string) (string, bool) {
 	return "", false
 }
 
-// LabelStyle is an NSGo Game label style drawing text in the atlas's font: its family, as the .fnt's face names it, at the size the atlas was baked at, so a label draws its glyphs one atlas pixel to a point, in color. NSGo Game v0.7.0's LabelStyle names a font family, not a font file, and has no line height or letter spacing (pkg/resource/label_style.go:13), so those stay in the .fnt the game loads beside it.
+// LabelStyle is an NSGo Game label style drawing text in the atlas's font: its family, as the .fnt's face names it, at the size the atlas was baked at, so a label draws its glyphs one atlas pixel to a point, in color. NSGo Game v0.7.0's LabelStyle names a font family, not a font file, and has no line height or letter spacing (pkg/resource/label_style.go:13), so those stay in the .fnt the game loads beside it (https://github.com/nsgo-dev/nsgo-game/issues/4221).
 func (a *Atlas) LabelStyle(name, color string) (*resource.LabelStyle, error) {
 	s := &resource.LabelStyle{Header: resource.NewHeader(resource.KindLabelStyle), Name: name, Font: bmString(a.Family), Size: float32(math.Round(a.EmSize)), Color: color}
 	if err := s.Validate(); err != nil {
