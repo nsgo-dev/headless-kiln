@@ -23,7 +23,7 @@ const (
 	ZoneGroup = "kiln-acoustics"
 	// ZoneHolderID is the id of the object holding the zones.
 	ZoneHolderID = "acoustics"
-	// OutdoorsZoneID is the zone over the whole level outside every room, Wwise's outdoors room.
+	// OutdoorsZoneID is the zone over the whole level outside every room, Wwise's outdoors room, which keeps the effects bus audible since a scene cannot set the zone router's default bus: https://github.com/nsgo-dev/nsgo-game/issues/4166
 	OutdoorsZoneID = "acoustics_outdoors"
 	// DefaultListenerSpeed is the walking speed in m/s a zone's fade is the time to cross its doorway margin at, a person's typical walking pace.
 	DefaultListenerSpeed = 1.4
