@@ -20,15 +20,15 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// renderTilesetTile builds one tile from its placements and renders it through cam under the studio rig every tile shares.
-func (a *App) RenderTilesetTile(kit *clibakemaps.TilesetKit, ps []tileset.Placement, cellMetres float64, workDir string, c *clicore.Common, cam *scene3d.Camera, preset string, studioRotate float64) (*image.RGBA, error) {
+// renderTilesetTile builds one tile from its placements of pieces, a kit's base pieces as one frame shows them (TilesetKit.Pieces), and renders it through cam under the studio rig every tile shares.
+func (a *App) RenderTilesetTile(pieces [4][]scenemodel.Part, ps []tileset.Placement, cellMetres float64, workDir string, c *clicore.Common, cam *scene3d.Camera, preset string, studioRotate float64) (*image.RGBA, error) {
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode("tile")
 	_ = root.AddChild(n)
 	d := &scenemodel.Drawable{Node: n, Object: "tile"}
 	materials := map[[2]uint32]uint32{}
 	for _, pl := range ps {
-		parts, err := clibakemaps.TilesetPlace(kit.Parts[pl.Piece], pl, cellMetres)
+		parts, err := clibakemaps.TilesetPlace(pieces[pl.Piece], pl, cellMetres)
 		if err != nil {
 			return nil, err
 		}

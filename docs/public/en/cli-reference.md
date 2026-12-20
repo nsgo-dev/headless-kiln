@@ -10918,11 +10918,12 @@ kiln tileset [flags] <kit dir>
 | `-cell metres` | `1` | the kit's cell edge in metres: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0 |
 | `-columns int` |  | tiles per sheet row (default 8 for blob, 4 for the Wang layouts) |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-frames N` | `8` | N frames (2-64) of every tile drawn from an animated piece, one whose file has a glTF clip (the first; it moves nodes, not skins or morph targets), sampled evenly over the longest clip with each looping over its own: the first frame in the tile's cell, the others in cells after the layout's and the variants', which the -nsgo file plays as the tile's animation; 0 renders every piece at rest |
 | `-godot file` |  | also write a Godot 4 TileSet file (.tres) with terrain peering bits |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `blob` | autotile layout: blob (47 tiles matching sides and corners), wang-corner (16 tiles matching corners) or wang-edge (16 tiles matching sides) |
 | `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
-| `-nsgo file` |  | also write a version 2 NSGo Game YAML tileset file (.tileset.yaml) naming the sheet by its path from the project (the nearest directory above holding game.yaml): each tile's collision polygons traced from its alpha on physics layer collision and as its default shapes, a blob or cardinal terrain NSGo Game's ApplyAutotile places as kiln tilemap does (none for wang-corner, which NSGo Game cannot autotile), navigation polygons on layer walk for -view top and a surface custom data layer of -terrain |
+| `-nsgo file` |  | also write a version 2 NSGo Game YAML tileset file (.tileset.yaml) naming the sheet by its path from the project (the nearest directory above holding game.yaml): each tile's collision polygons traced from its alpha on physics layer collision and as its default shapes, a blob or cardinal terrain NSGo Game's ApplyAutotile places as kiln tilemap does (none for wang-corner, which NSGo Game cannot autotile), navigation polygons on layer walk for -view top, a surface custom data layer of -terrain, the -frames of every animated tile as its animation, and the -weight of the open-terrain tile and each center variant, which stay out of the terrain since it holds one tile per neighbourhood |
 | `-o file` |  | output sheet PNG file (default out/\<kit>-tileset.png); the tile metadata is written beside it as .json |
 | `-one-way` |  | make the ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game in the -nsgo and -tiled files; blob and wang-edge layouts |
 | `-size WxH` |  | cell WxH in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width |
@@ -10932,6 +10933,7 @@ kiln tileset [flags] <kit dir>
 | `-terrain name` | `ground` | terrain name in the Godot and Tiled files |
 | `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset and each tile's collision polygons, traced from its alpha, as Tiled's collision editor saves them |
 | `-view view` | `top` | camera view: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell) |
+| `-weight name=W` |  | relative weight name=W (W 0 or more, default 1) in the -nsgo file of a center variant, a center-\<name> piece beside the base pieces that renders as a tile of its own after the layout's, or of center, the layout's tile of open terrain; repeat for each, such as -weight center=4 -weight center-flowers=1 |
 
 ## kiln clothproxy
 

@@ -5,6 +5,7 @@ import (
 	"image"
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritephysics"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
@@ -32,6 +33,12 @@ type NSGoSpec struct {
 	TopDown bool
 	// OneWay makes the ledge tiles one-way platforms (OneWayLedge).
 	OneWay bool
+	// Names[id], when not empty, names tile id, and Weights[id], when set, is its relative weight among the tiles a random or variant brush paints.
+	Names   []string
+	Weights map[int]float64
+	// Animations[id] are the tile IDs tile id shows in turn as Tilemap.Update advances, its own first, each for FrameDuration.
+	Animations    map[int][]int
+	FrameDuration time.Duration
 }
 
 // TraceShapes traces the collision polygons of the count tiles of img, tileW by tileH pixels, columns to a row, as kiln spritephysics traces a sprite by default: the outline of every opaque island, its holes filled, in pixels from the tile's top left. A transparent tile has none.
@@ -121,7 +128,7 @@ func NSGoNeighbors(mask int) []string {
 	return gametilemap.TerrainMaskNeighbors(m)
 }
 
-// NSGoTileset builds a version 2 NSGo Game tileset of the sheet: a physics layer with every tile's collision polygons, ledges one-way with OneWay, the same shapes as the tile's default collision shapes, which NSGo Game's occluder2d of shape tilemap reads, a terrain whose tiles ApplyAutotile places as kiln's autotiler does, navigation polygons for a top-down set and the surface custom data.
+// NSGoTileset builds a version 2 NSGo Game tileset of the sheet: a physics layer with every tile's collision polygons, ledges one-way with OneWay, the same shapes as the tile's default collision shapes, which NSGo Game's occluder2d of shape tilemap reads, a terrain whose tiles ApplyAutotile places as kiln's autotiler does, navigation polygons for a top-down set, the surface custom data, and the tiles' names, weights and animations.
 func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 	doc := &gametilemap.TilesetDoc{
 		Version: gametilemap.TilesetCurrentVersion, Name: s.Name,
@@ -140,7 +147,7 @@ func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 	if mode != "" && s.Name != "" {
 		doc.Terrains = []gametilemap.TerrainDoc{{Name: s.Name, Mode: mode}}
 	}
-	// NSGo Game refuses two tiles of a terrain listing the same neighbours, so a mask drawn twice joins the terrain once, by its first tile.
+	// NSGo Game refuses two tiles of a terrain listing the same neighbours (pkg/tilemap/tileset_doc.go:1076 in NSGo Game v0.7.0), and a terrain maps each neighbour mask to one tile (AutotileSet.Tiles, pkg/tilemap/autotile.go:30), so a mask drawn twice joins the terrain once, by its first tile, and variants (mask -1) stay out of it: they carry weights for a random brush instead.
 	seen := map[int]bool{}
 	for id, mask := range s.Masks {
 		t := gametilemap.TileDoc{ID: id}
@@ -173,7 +180,16 @@ func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 			seen[mask] = true
 			t.Terrain, t.Neighbors = s.Name, NSGoNeighbors(mask)
 		}
-		if len(t.Shapes) > 0 || t.Terrain != "" {
+		if id < len(s.Names) {
+			t.Name = s.Names[id]
+		}
+		if w, ok := s.Weights[id]; ok {
+			t.Weight = &w
+		}
+		for _, f := range s.Animations[id] {
+			t.Animation = append(t.Animation, gametilemap.TileFrameDoc{Tile: f, Duration: s.FrameDuration})
+		}
+		if len(t.Shapes) > 0 || t.Terrain != "" || t.Name != "" || t.Weight != nil || len(t.Animation) > 0 {
 			doc.Tiles = append(doc.Tiles, t)
 		}
 	}

@@ -3,6 +3,7 @@ package tileset
 import (
 	"image"
 	"testing"
+	"time"
 
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 )
@@ -96,5 +97,45 @@ func TestNSGoTilesetDoc(t *testing.T) {
 	}
 	if len(corner.Terrains) != 0 || len(corner.Tiles) != 0 || len(corner.NavigationLayers) != 1 {
 		t.Fatalf("wang-corner: %+v", corner)
+	}
+}
+
+// TestNSGoTilesetNamesWeightsAnimations writes a variant beside the open-terrain tile and an animated tile and parses them back: names and weights land on their tiles, the variant and the frame tile stay out of the terrain, and the animation lists its frames with their duration.
+func TestNSGoTilesetNamesWeightsAnimations(t *testing.T) {
+	s, _ := ledgeSheet()
+	masks := append(s.SheetMasks(), -1, -1)
+	n := len(s.Tiles)
+	names := make([]string, n+1)
+	names[n-1], names[n] = "center", "center-flowers"
+	doc, err := NSGoTileset(NSGoSpec{
+		Name: "stone", Layout: Blob, Image: "t.png", TileWidth: 16, TileHeight: 16, Columns: 4, Masks: masks,
+		Names: names, Weights: map[int]float64{n - 1: 3, n: 0.5}, Animations: map[int][]int{0: {0, n + 1}}, FrameDuration: 250 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := gametilemap.EncodeTileset(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := gametilemap.ParseTileset(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	byID := map[int]gametilemap.TileDoc{}
+	for _, td := range back.Tiles {
+		byID[td.ID] = td
+	}
+	if c := byID[n-1]; c.Name != "center" || c.Weight == nil || *c.Weight != 3 || c.Terrain != "stone" {
+		t.Errorf("center tile: %+v", c)
+	}
+	if v := byID[n]; v.Name != "center-flowers" || v.Weight == nil || *v.Weight != 0.5 || v.Terrain != "" {
+		t.Errorf("variant: %+v", v)
+	}
+	if a := byID[0].Animation; len(a) != 2 || a[0] != (gametilemap.TileFrameDoc{Tile: 0, Duration: 250 * time.Millisecond}) || a[1].Tile != n+1 {
+		t.Errorf("animation: %+v", a)
+	}
+	if _, ok := byID[n+1]; ok || back.TileCount != n+2 {
+		t.Errorf("frame tile listed or tile count %d", back.TileCount)
 	}
 }
