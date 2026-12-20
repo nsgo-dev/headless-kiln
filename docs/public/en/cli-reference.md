@@ -11182,7 +11182,7 @@ kiln spritephysics [flags]
 
 ## kiln spriteshatter
 
-Break a sprite into Voronoi shards for 2D destruction, spread evenly, gathered around an impact point or cut radially like glass, each a trimmed PNG with its offset, pivot, convex collider pieces, area-based mass and outward impulse, packed into an atlas with a JSON sidecar.
+Break a sprite into Voronoi shards for 2D destruction, spread evenly, gathered around an impact point or cut radially like glass, each a trimmed PNG with its offset, pivot, convex collider pieces, area-based mass and outward impulse, packed into an atlas with a JSON sidecar and, with -engine nsgo, an NSGo Game atlas and a 2D scene of the shards flying apart.
 
 ```sh
 kiln spriteshatter [flags] <sprite.png>
@@ -11190,6 +11190,7 @@ kiln spriteshatter [flags] <sprite.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-engine files` |  | also write engine files to the output folder: nsgo (shatter.nsgo.json, an NSGo Game atlas of the shards with their pieces as frame shapes, and shatter.scene.yaml, a 2D scene of the shards where they lie on the sprite as dynamic bodies flying apart) |
 | `-impact x,y` |  | gather seeds around this point, x,y pixels from the top left, so shards are small there, and fling shards away from it (default: they fly from the centre) |
 | `-impact-bias share` | `0.7` | share of seeds (0-1) drawn towards -impact |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -11200,6 +11201,7 @@ kiln spriteshatter [flags] <sprite.png>
 | `-preview file` |  | write a PNG file of the shards pushed outwards with their collider outlines |
 | `-radial` |  | cut like cracked glass instead: rings of spokes around -impact (or the centre) |
 | `-seed seed` |  | random seed of the seeds' placement; the same seed gives the same shards |
+| `-speed pixels` | `120` | with -engine, the pixels per second a shard of the mean mass flies off at; every shard gets the same momentum along its impulse, so lighter ones fly faster |
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be inside a collider |
 | `-tolerance pixels` | `1` | farthest pixels a collider's outline may stray from the traced one |
 

@@ -3898,6 +3898,7 @@ kiln spritephysics -in hero.png -atlas hero.json -engine nsgo -o game/sprites/he
 kiln spriteshatter crate.png -pieces 16 -seed 3 -o out/crate-shards -preview check.png
 kiln spriteshatter enemy.png -pieces 24 -impact 40,22 -min-area 24
 kiln spriteshatter window.png -pieces 30 -radial -impact 64,48
+kiln spriteshatter crate.png -pieces 10 -impact 12,10 -engine nsgo -speed 150 -o game/crate-shards
 ```
 
 - Seeds land on opaque pixels, spread evenly or, with `-impact x,y`, `-impact-bias` of them drawn towards that point as `kiln fracture` does in 3D, so shards are small there. `-radial` lays them out instead in rings of spokes around the impact point (or the centre), so the cuts run out from it and around it as in cracked glass. One `-seed` always gives the same shards.
@@ -3905,7 +3906,8 @@ kiln spriteshatter window.png -pieces 30 -radial -impact 64,48
 - Colliders are the convex pieces of the outline `kiln spritephysics` traces (`-threshold`, `-tolerance`), cut by each shard's Voronoi cells and trimmed to its rectangle: a shard concave in the sprite's outline gets several pieces of at most 8 vertices, and no two shards' colliders overlap.
 - The output folder holds `shards/<name>.png`, `atlas.png` with every shard packed, and `shatter.json`. For each shard it gives the rectangle on the sprite (`x`, `y` is where its image goes to rebuild the sprite), the atlas `frame`, the `pivot` at its centre of mass (in pixels of the sprite, and as `pivotNorm` fractions of its rectangle), collider `pieces` in pixels from the pivot (y down, clockwise), `area` and `mass` (`-mass` shared by area), and `impulse`, the unit direction from the impact point (or the centre) to the pivot.
 - `-preview` draws the shards pushed outwards with their collider outlines and the impact point as a magenta cross.
-- There is no NSGo Game scene, because NSGo Game's `collider2d` has no polygon shape yet ([nsgo-game#4116](https://github.com/nsgo-dev/nsgo-game/issues/4116)).
+- `-engine nsgo` also writes `shatter.nsgo.json`, an NSGo Game atlas of `atlas.png` whose frames carry each shard's pieces as shapes, and `shatter.scene.yaml`, a 2D scene the sprite's size with each shard where it lies on the sprite, so at rest they rebuild it. Each is a dynamic `body2d` of its `mass` with a `collider2d` of shape `sprite`, starting at `velocity`: every shard gets the same momentum along its `impulse`, `momentum` in `shatter.json`, so that a shard of the mean mass flies at `-speed` pixels per second (default 120) and lighter ones faster. The scene sets no gravity or floor; the game's project gives the gravity. A shard without pieces is a plain sprite.
+- NSGo Game collides a dynamic sprite body on the convex hull of its pieces ([nsgo-game#4231](https://github.com/nsgo-dev/nsgo-game/issues/4231)), so a shard concave in the sprite's outline collides a little wider than its pixels. Its continuous collision can also freeze a thin sliver that lands on a corner at a few pixels a step, hovering in place while its velocity grows; fewer `-pieces` or a lower `-speed` makes that rarer.
 
 ### Sprite flipbooks from frames
 

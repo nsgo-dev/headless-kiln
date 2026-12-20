@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritephysics"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
@@ -26,7 +27,7 @@ import (
 var SpriteshatterCommand = &clikit.Command{
 	Name:    "spriteshatter",
 	Args:    "<sprite.png>",
-	Summary: "Break a sprite into Voronoi shards for 2D destruction, spread evenly, gathered around an impact point or cut radially like glass, each a trimmed PNG with its offset, pivot, convex collider pieces, area-based mass and outward impulse, packed into an atlas with a JSON sidecar",
+	Summary: "Break a sprite into Voronoi shards for 2D destruction, spread evenly, gathered around an impact point or cut radially like glass, each a trimmed PNG with its offset, pivot, convex collider pieces, area-based mass and outward impulse, packed into an atlas with a JSON sidecar and, with -engine nsgo, an NSGo Game atlas and a 2D scene of the shards flying apart",
 	Define:  spriteshatterDefine,
 }
 
@@ -37,6 +38,8 @@ type SpriteshatterShard struct {
 	Image string `json:"image"`
 	// Frame is the shard's rectangle on the atlas.
 	Frame mediasprite.SpriteRect `json:"frame"`
+	// Velocity is, with -engine nsgo, the scene body's starting velocity in pixels per second, y down.
+	Velocity *[2]float64 `json:"velocity,omitempty"`
 }
 
 // SpriteshatterSheet is the sidecar, shatter.json.
@@ -59,6 +62,8 @@ type SpriteshatterSheet struct {
 	Threshold  float64              `json:"threshold"`
 	Tolerance  float64              `json:"tolerance"`
 	Mass       float64              `json:"mass"`
+	Speed      float64              `json:"speed,omitempty"`
+	Momentum   float64              `json:"momentum,omitempty"`
 	EmptyCells int                  `json:"emptyCells"`
 	Merged     int                  `json:"merged"`
 	Seeds      [][2]float64         `json:"seeds"`
@@ -72,6 +77,7 @@ type spriteshatterResult struct {
 	Atlas   string             `json:"atlas"`
 	Meta    string             `json:"meta"`
 	Preview string             `json:"preview,omitempty"`
+	Engine  []string           `json:"engine,omitempty"`
 	Sheet   SpriteshatterSheet `json:"sheet"`
 }
 
@@ -116,6 +122,8 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	opts := spriteshatter.DefaultOptions()
 	var (
 		out, preview string
+		engine       string
+		speed        float64
 		impact       pointFlag
 		asJSON       bool
 	)
@@ -130,6 +138,8 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&opts.Mass, "mass", opts.Mass, "the whole sprite's `mass`, shared between the shards by area")
 	fs.StringVar(&out, "o", "", "output `folder` for shards/*.png, atlas.png and shatter.json (default <sprite>-shatter)")
 	fs.StringVar(&preview, "preview", "", "write a PNG `file` of the shards pushed outwards with their collider outlines")
+	fs.StringVar(&engine, "engine", "", "also write engine `files` to the output folder: nsgo (shatter.nsgo.json, an NSGo Game atlas of the shards with their pieces as frame shapes, and shatter.scene.yaml, a 2D scene of the shards where they lie on the sprite as dynamic bodies flying apart)")
+	fs.Float64Var(&speed, "speed", spriteshatter.DefaultSpeed, "with -engine, the `pixels` per second a shard of the mean mass flies off at; every shard gets the same momentum along its impulse, so lighter ones fly faster")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -141,6 +151,15 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		in := args[0]
 		if set["impact-bias"] && !impact.set {
 			return clikit.Usagef("-impact-bias needs -impact")
+		}
+		if engine != "" && engine != spriteshatter.EngineNSGo {
+			return clikit.Usagef("-engine must be %s, got %q", spriteshatter.EngineNSGo, engine)
+		}
+		if set["speed"] && engine == "" {
+			return clikit.Usagef("-speed needs -engine")
+		}
+		if !(speed >= 0) || math.IsInf(speed, 0) {
+			return clikit.Usagef("-speed must be 0 or more pixels per second, got %v", speed)
 		}
 		if impact.set {
 			p := impact.p
@@ -194,12 +213,22 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				sheet.ImpactBias = opts.ImpactBias
 			}
 		}
+		var momentum float64
+		if engine != "" {
+			momentum = res.Momentum(speed)
+			sheet.Speed, sheet.Momentum = speed, momentum
+		}
 		for _, s := range res.Shards {
 			rel := "shards/" + s.Name + ".png"
 			if err := mediaexr.WritePNG(filepath.Join(out, filepath.FromSlash(rel)), s.Image); err != nil {
 				return err
 			}
-			sheet.Shards = append(sheet.Shards, SpriteshatterShard{Shard: s, Image: rel, Frame: frames[s.Name]})
+			sh := SpriteshatterShard{Shard: s, Image: rel, Frame: frames[s.Name]}
+			if engine != "" && len(s.Pieces) > 0 {
+				v := s.Velocity(momentum)
+				sh.Velocity = &v
+			}
+			sheet.Shards = append(sheet.Shards, sh)
 		}
 		atlasPath, meta := filepath.Join(out, "atlas.png"), filepath.Join(out, "shatter.json")
 		if err := mediaexr.WritePNG(atlasPath, atlas.Image); err != nil {
@@ -212,6 +241,30 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := mediaexr.WriteFile(meta, append(data, '\n')); err != nil {
 			return err
 		}
+		var engineFiles []string
+		if engine == spriteshatter.EngineNSGo {
+			ps, err := res.NSGoSheet(frames, atlas.Width, atlas.Height)
+			if err != nil {
+				return err
+			}
+			atlasFile, sceneFile := filepath.Join(out, "shatter.nsgo.json"), filepath.Join(out, "shatter.scene.yaml")
+			data, err := spritephysics.EncodeNSGoAtlas(ps, "atlas.png")
+			if err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(atlasFile, data); err != nil {
+				return err
+			}
+			// NSGo Game's project resolver names an atlas by its file's base name without .json.
+			data, err = res.EncodeNSGoScene(ps, strings.TrimSuffix(filepath.Base(in), filepath.Ext(in)), "shatter.nsgo", momentum)
+			if err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(sceneFile, data); err != nil {
+				return err
+			}
+			engineFiles = []string{atlasFile, sceneFile}
+		}
 		if preview != "" {
 			if err := os.MkdirAll(filepath.Dir(preview), 0o755); err != nil {
 				return err
@@ -222,11 +275,14 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		doc := spriteshatterResult{
 			Result: clikit.Result{Version: clikit.JSONVersion, Command: "spriteshatter", Diagnostics: []diag.Diagnostic{}},
-			Input:  in, Output: out, Atlas: atlasPath, Meta: meta, Preview: preview, Sheet: sheet,
+			Input:  in, Output: out, Atlas: atlasPath, Meta: meta, Preview: preview, Engine: engineFiles, Sheet: sheet,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			fmt.Fprintf(w, "%d shard(s) of %s (%s, %d empty cell(s) dropped, %d merged) -> %s\n", len(res.Shards), in, res.Seeding, res.EmptyCells, res.Merged, out)
 			fmt.Fprintf(w, "atlas %dx%d -> %s, shards -> %s\n", atlas.Width, atlas.Height, atlasPath, meta)
+			if len(engineFiles) > 0 {
+				fmt.Fprintf(w, "nsgo -> %s\n", strings.Join(engineFiles, ", "))
+			}
 			if preview != "" {
 				fmt.Fprintf(w, "preview -> %s\n", preview)
 			}
