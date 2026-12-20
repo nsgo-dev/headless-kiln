@@ -4901,12 +4901,19 @@ kiln acoustics [flags] <level.scene.yaml|model.glb>
 | `-cell-size metres` | `0.5` | voxel edge in metres the rooms and doorways are found at |
 | `-drop-smaller-than metres` | `0.3` | leave out of the acoustic mesh every connected piece whose bounds are under this many metres on all three axes (0 keeps all) |
 | `-engine engines` |  | engines, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them) or unreal (ReverbEffect and AudioVolume settings and a script placing them) |
+| `-ir directory` |  | also write a convolution reverb impulse response WAV per room, \<level>.\<room>.ir.wav, to this directory: the direct sound, image-source early reflections off the room's walls and a late tail decaying at the room's RT60 in each band; the engine files and the JSON name them |
+| `-ir-bits bits` | `24` | -ir WAV bits per sample, 16 or 24 |
+| `-ir-channels channels` | `2` | -ir channels: 1 for mono or 2 for stereo with decorrelated tails |
+| `-ir-order order` | `10` | highest reflection order of -ir's image sources, 0 to 30 |
+| `-ir-rate rate` | `48000` | -ir sample rate in Hz, 32000 to 192000 |
+| `-ir-seconds seconds` |  | -ir length in seconds, up to 30 (default 1.5 times the room's longest band RT60, 0.1 to 10 s) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material-map glob=preset` |  | glob=preset pairs separated by commas, such as 'Wall\*=plaster,Rug\*=carpet', that give the materials whose names match an acoustic preset (generic, brick, concrete, ceramic, gravel, carpet, glass, plaster, wood, metal, rock), ahead of their surface type |
 | `-max-error metres` | `0.1` | how far in metres simplifying the acoustic mesh may move a surface |
 | `-max-portal-width metres` | `4` | widest doorway in metres; a wider opening joins two spaces into one room |
 | `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
 | `-out-dir directory` | `out` | output directory for \<level>.acoustics.json, the acoustic mesh \<level>.acoustics.glb, the debug model \<level>.acoustics-debug.glb and the engine files |
+| `-seed seed` | `1` | -ir noise seed; the same seed writes the same bytes |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<level name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity reverb zones and their editor script into this .unitypackage file |
 
