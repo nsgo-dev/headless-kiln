@@ -14,7 +14,7 @@ const (
 	GaitIdle = "idle"
 	// GaitIdleAlt is a second idle loop, a look round with a weight shift each way.
 	GaitIdleAlt = "idle_alt"
-	// GaitAttack, GaitAttack1, GaitAttack2, GaitJump, GaitHit and GaitCast are one-shot actions: a melee swing (attack and attack1 are the same horizontal swing), an overhead chop, a crouch, takeoff, flight and landing, a reaction to a blow from the front, and a two-handed spell thrown forward.
+	// GaitAttack, GaitAttack1, GaitAttack2, GaitJump, GaitHit and GaitCast are one-shot actions: a melee swing (attack and attack1 are the same horizontal swing), an overhead chop, a crouch, takeoff, flight and landing, a reaction to a blow from the front or the -dir side, and a two-handed spell thrown forward.
 	GaitAttack  = "attack"
 	GaitAttack1 = "attack1"
 	GaitAttack2 = "attack2"
@@ -54,6 +54,8 @@ type GaitOptions struct {
 	Intensity float64
 	// Side is the arm an attack swings, or the foot a one-footed jump lands on first: "left" or "right" (the default, but for attack2's left).
 	Side string
+	// Dir is the side the blow a hit, stagger or knockdown reacts to comes from, or for a getup the side the knockdown's blow came from: "front" (the default), "back", "left" or "right".
+	Dir string
 	// Land is how a jump lands: "both" feet together (the default), or "one", the Side foot first and the other a few frames later.
 	Land string
 	// Height is how far in metres a jump lifts the hips above where they leave the ground, and Distance how far forward it lands; InPlace jumps straight up.
@@ -101,8 +103,9 @@ type GaitReport struct {
 	HeelStrike float64 `json:"heelStrike,omitempty"`
 	Heel       float64 `json:"heel,omitempty"`
 	Toe        float64 `json:"toe,omitempty"`
-	// Side, Land, Intensity, Height, Distance and AirTime are the attack's or jump's parameters after defaults; a jump's height and air time are those of the whole frames it spends off the ground, until its first foot lands.
+	// Side, Dir, Land, Intensity, Height, Distance and AirTime are the attack's, hit reaction's or jump's parameters after defaults; a jump's height and air time are those of the whole frames it spends off the ground, until its first foot lands.
 	Side      string  `json:"side,omitempty"`
+	Dir       string  `json:"dir,omitempty"`
 	Land      string  `json:"land,omitempty"`
 	Intensity float64 `json:"intensity,omitempty"`
 	Height    float64 `json:"height,omitempty"`

@@ -27,6 +27,12 @@ func TestClipCombatActions(t *testing.T) {
 		{"death", nil, []string{"fall_impact"}},
 		{"interact", nil, []string{"interact"}},
 		{"climb", nil, []string{"hand_l", "hand_r"}},
+		{"hit", []string{"-dir", "left", "-name", "hit_left"}, []string{"footstep", "footstep"}},
+		{"stagger", nil, []string{"footstep", "footstep", "footstep"}},
+		{"stagger", []string{"-dir", "right", "-in-place", "-name", "stagger_right_ip"}, []string{"footstep", "footstep"}},
+		{"knockdown", nil, []string{"footstep", "fall_impact"}},
+		{"getup", []string{"-dir", "back", "-name", "getup_face"}, []string{"footstep", "footstep"}},
+		{"stun", nil, nil},
 	}
 	for _, tc := range cases {
 		args := append([]string{tc.op}, tc.args...)
@@ -61,6 +67,9 @@ func TestClipCombatFlags(t *testing.T) {
 		{[]string{"death", "-in-place", rig}, clicore.ExitUsage, "does not take -in-place"},
 		{[]string{"climb", "-distance", "1", rig}, clicore.ExitUsage, "does not take -distance"},
 		{[]string{"block", "-side", "center", rig}, clicore.ExitUsage, "-side must be left or right"},
+		{[]string{"knockdown", "-dir", "up", rig}, clicore.ExitUsage, "-dir must be front, back, left or right"},
+		{[]string{"getup", "-in-place", rig}, clicore.ExitUsage, "does not take -in-place"},
+		{[]string{"attack", "-dir", "back", rig}, clicore.ExitUsage, "does not take -dir"},
 	} {
 		code, st, stderr := clitest1.RunCapture(t, append([]string{"clip"}, tc.args...)...)
 		if code != tc.code || !strings.Contains(st+stderr, tc.msg) {

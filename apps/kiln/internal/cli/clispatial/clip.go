@@ -30,7 +30,11 @@ var ClipFlags = map[string][]string{
 	animcore.GaitAttack1:     {"map", "duration", "intensity", "side"},
 	animcore.GaitAttack2:     {"map", "duration", "intensity", "side"},
 	animcore.GaitJump:        {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
-	animcore.GaitHit:         {"map", "duration", "intensity"},
+	animcore.GaitHit:         {"map", "duration", "intensity", "dir"},
+	animbvh.GaitStagger:      {"map", "duration", "intensity", "dir", "distance", "in-place"},
+	animbvh.GaitKnockdown:    {"map", "duration", "dir", "distance", "in-place"},
+	animbvh.GaitGetup:        {"map", "duration", "dir"},
+	animbvh.GaitStun:         {"map", "duration", "intensity"},
 	animcore.GaitCast:        {"map", "duration", "intensity"},
 	animbvh.GaitCrouch:       {"map", "duration", "intensity"},
 	animbvh.GaitDodge:        {"map", "duration", "intensity", "side", "distance", "in-place"},
@@ -67,6 +71,7 @@ var ClipFlags = map[string][]string{
 var ClipGenerated = []string{
 	animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt,
 	animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast,
+	animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animbvh.GaitStun,
 	animbvh.GaitCrouch, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitClimb,
 	animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround,
 }

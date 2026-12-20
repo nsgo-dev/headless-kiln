@@ -1427,6 +1427,13 @@ kiln clip mirror rig.glb -clip walk -name walk_mirrored -o rig.glb
 kiln clip join rig.glb -clip walk -next run_in_place -blend 0.2 -name walk_to_run -o rig.glb
 ```
 
+The hit reactions take `-dir front|back|left|right`, the side the blow comes from. `hit` recoils away from it and returns to standing; any blow but one from the front also steps out and back to keep balance. `stagger` stumbles two or three steps away and travels `-distance` metres as root motion. `knockdown` falls the same way and lies on its back, or on its face after a blow from behind, writing `fall_impact` when it lands. `getup` with the same `-dir` starts on the knockdown's last frame, shifted back by its travel, and stands up. `stun` is a dazed loop. Each landing foot writes a `footstep` event, and `-in-place` keeps a stagger or knockdown at the origin:
+
+```sh
+kiln clip knockdown rig.glb -dir left -o rig.glb
+kiln clip getup rig.glb -dir left -o rig.glb
+```
+
 Use `-travel-speed 1.45` instead of `-stride` to match 1.45 metres per second. Kiln chooses a cadence unless you supply `-cadence`, rounds the cycle to whole frames and adjusts stride to keep the requested speed. With `-in-place`, move the character at that speed in the game.
 
 For a travelling walk or run on a smooth ramp, use `kiln clip walk rig.glb -ground-scene route.scene.yaml -ground ramp -cycles 3 -o uphill.glb`. Align the mesh at rest with the rig's origin and +Z travel direction. Extend it past both ends of the route to support the entire stride. Kiln samples the topmost surface beneath the hips and each foot, tilts each sole along and across the route and preserves heel strike and toe-off. Missing samples or a route that would lift an ankle above the hip stop the bake. Both terrain modes exclude `-in-place`. Check the result in the same scene with `check -anim-contacts -anim-ground ramp`.
