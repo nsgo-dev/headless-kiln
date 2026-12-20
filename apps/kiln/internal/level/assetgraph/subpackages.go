@@ -23,7 +23,7 @@ type MiniGamePlatform struct {
 	Main, Total, Subpackage int64
 }
 
-// MiniGamePlatforms are the limits NSGo v0.7.0 checks in cmd/nsgo/minigame.go (miniGamePlatforms), which its main package keeps to itself: WeChat holds the main package to 4 MB and all packages to 30 MB with no limit on a subpackage, Douyin the main package to 4 MB and a subpackage and the whole game to 20 MB, each MB being 1 MiB.
+// MiniGamePlatforms are the limits NSGo v0.7.0 checks in cmd/nsgo/minigame.go (miniGamePlatforms), which its main package keeps to itself: WeChat holds the main package to 4 MB and all packages to 30 MB with no limit on a subpackage, Douyin the main package to 4 MB and a subpackage and the whole game to 20 MB, each MB being 1 MiB. https://github.com/nsgo-dev/nsgo/issues/5170
 var MiniGamePlatforms = []MiniGamePlatform{
 	{Name: "wechat", Title: "WeChat", Main: 4 << 20, Total: 30 << 20},
 	{Name: "douyin", Title: "Douyin", Main: 4 << 20, Total: 20 << 20, Subpackage: 20 << 20},
@@ -54,7 +54,7 @@ type SubpackagePlan struct {
 	TotalBytes int64 `json:"totalBytes"`
 }
 
-// ParseByteSize reads a byte count as game.yaml's delivery caps take one: integer bytes or a size such as 512KiB, 4MiB or 4MB.
+// ParseByteSize reads a byte count as game.yaml's delivery caps take one: integer bytes or a size such as 512KiB, 4MiB or 4MB. https://github.com/nsgo-dev/nsgo-game/issues/4170
 func ParseByteSize(s string) (int64, error) {
 	var caps project.AssetCaps
 	err := caps.UnmarshalYAML(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
@@ -134,7 +134,7 @@ func PlanSubpackages(dir string, platform MiniGamePlatform) (*SubpackagePlan, []
 	return plan, ds, nil
 }
 
-// filterResources keeps the measured files preset ships, as NSGo Game's internal/releaseplan filterMeasuredResources does before it lays them out: a resource's path from the project root, resources/<path>, must pass the preset's include and exclude globs.
+// filterResources keeps the measured files preset ships, as NSGo Game's internal/releaseplan filterMeasuredResources does before it lays them out: a resource's path from the project root, resources/<path>, must pass the preset's include and exclude globs. https://github.com/nsgo-dev/nsgo-game/issues/4170
 func filterResources(groups []toolingassets.Group, loose []toolingassets.File, preset *project.Preset) ([]toolingassets.Group, []toolingassets.File) {
 	if len(preset.Include) == 0 && len(preset.Exclude) == 0 {
 		return groups, loose
