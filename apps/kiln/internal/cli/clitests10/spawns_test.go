@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/spawns"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestSpawnsCLIArenaGLB(t *testing.T) {
@@ -108,10 +110,95 @@ func TestSpawnsCLIUsage(t *testing.T) {
 		{"spawns", "level.glb", "-engine", "cryengine"},
 		{"spawns", "level.glb", "-o", "level.gltf"},
 		{"spawns", "level.glb", "-min-spacing", "-1"},
+		{"spawns", "level.glb", "-write-scene"},
+		{"spawns", "level.glb", "-preview", "top.jpg"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d (%s)", args, code, clicore.ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestSpawnsCLINSGo writes the NSGo Game scene of a model beside it, then merges the markers into that scene with -write-scene twice.
+func TestSpawnsCLINSGo(t *testing.T) {
+	dir := t.TempDir()
+	sc, stats, err := scenebiome.BuildArena(scenebiome.ArenaSpec{Type: "courtyard", Radius: 20, Seed: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	arena, _, err := scenebiome.ExportArenaGLB(sc, stats)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "arena.glb")
+	if err := os.WriteFile(in, arena, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) clitexpack.SpawnsResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"spawns"}, append(args, "-seed", "5", "-json")...), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc clitexpack.SpawnsResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("%v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+	preview := filepath.Join(dir, "top.png")
+	first := run(in, "-o", filepath.Join(dir, "level.glb"), "-engine", "nsgo", "-preview", preview)
+	scenePath := filepath.Join(dir, "arena.spawns.scene.yaml")
+	if first.Scene != scenePath || first.SceneReplaced != 0 || len(first.NSGoNotes) == 0 || first.Preview != preview {
+		t.Fatalf("scene %q replaced %d notes %v preview %q", first.Scene, first.SceneReplaced, first.NSGoNotes, first.Preview)
+	}
+	if _, err := os.Stat(preview); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *sceneformat.SceneDoc {
+		t.Helper()
+		raw, err := os.ReadFile(scenePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: scenePath, Components: spawns.NSGoRegistry()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
+	count := func(doc *sceneformat.SceneDoc) (markers int, level string) {
+		for _, o := range doc.Layers[0].Objects {
+			if slices.Contains(o.Groups, spawns.NSGoGroup) {
+				markers++
+			} else if o.Model != "" {
+				level = o.Model
+			}
+		}
+		return markers, level
+	}
+	if n, level := count(load()); n != first.Markers || level != "arena.glb" {
+		t.Fatalf("the new scene has %d markers of level %q, want %d of arena.glb", n, level, first.Markers)
+	}
+	before, err := os.ReadFile(scenePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		doc := run(scenePath, "-o", filepath.Join(dir, "merged.glb"), "-write-scene")
+		if doc.Scene != scenePath || doc.SceneReplaced != first.Markers {
+			t.Fatalf("run %d: scene %q replaced %d, want %d", i, doc.Scene, doc.SceneReplaced, first.Markers)
+		}
+	}
+	if n, level := count(load()); n != first.Markers || level != "arena.glb" {
+		t.Errorf("after -write-scene twice: %d markers of level %q, want one set of %d of arena.glb", n, level, first.Markers)
+	}
+	after, err := os.ReadFile(scenePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Errorf("-write-scene over the same level changed the scene:\n%s\nvs\n%s", before, after)
 	}
 }

@@ -171,6 +171,9 @@ type Result struct {
 	Checks     Checks                        `json:"checks"`
 	Tactical   scenelighting.TacticalAIStats `json:"tactical"`
 	Notes      []string                      `json:"notes,omitempty"`
+
+	// floor holds the navigation mesh polygons in X and Z, for Preview.
+	floor [][][2]float64
 }
 
 // Place analyses sc and places its markers; the same scene, options and seed always give the same result.
@@ -204,6 +207,13 @@ func Place(sc *sceneclothedit1.Scene, o Options) (*Result, error) {
 	res := p.result()
 	res.Tactical = tact.Stats
 	res.NavPolys = len(nm.Polys)
+	for _, poly := range nm.Polys {
+		pts := make([][2]float64, len(poly.Vertices))
+		for i, v := range poly.Vertices {
+			pts[i] = [2]float64{nm.Vertices[v][0], nm.Vertices[v][2]}
+		}
+		res.floor = append(res.floor, pts)
+	}
 	return res, nil
 }
 
