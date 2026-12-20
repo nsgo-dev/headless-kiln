@@ -4356,6 +4356,10 @@ kiln localize [flags] <file.localize.yaml>
 | `-font-fallback file` |  | fallback font file for runes the fonts before it lack, after the recipe's; repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-locales locales` |  | comma-separated locales to bake, replacing the recipe's (default every locale of the tables) |
+| `-manifest` |  | also write NSGo Game's localized asset manifest, \<dir>/assets.yaml or the file -manifest=\<file> names: each baked texture and model under its logical name, its path without the locale folder, mapped to its file per locale, plus a reload group named after the recipe; an existing file is merged, keeping what Kiln did not write |
+| `-manifest-base locale` |  | with -manifest, base locale the others fall back to (default the manifest's base\_locale, else the first locale baked) |
+| `-manifest-dir directory` |  | with -manifest, also list the files under directory that sit in a folder named after a locale, such as vo/\<locale>/intro.wav as vo/intro.wav, in a reload group named after the directory; repeatable |
+| `-manifest-root directory` |  | with -manifest, directory the manifest's names and paths are relative to, the root of the files the game reads (default the manifest's directory) |
 | `-o directory` |  | output directory: \<locale>/\<name>.png (and .glb for a sign) and localize.json (required) |
 | `-overflow rule` |  | rule for every box whose text does not fit: fail or warn, replacing the recipe's |
 | `-pseudo mode` |  | pseudo-localize the source strings into one more locale, written as a string table beside the manifest and baked to check overflow and glyphs before translation: mode accented or rtl (accented letters, padding and brackets; rtl also overrides every word right to left) |

@@ -3154,6 +3154,39 @@ kiln localize shop.localize.yaml -o out/loc -a11y -a11y-scale 1.5 -report sarif 
 - The x-height of the font most of the run's glyphs come from, or its cap height when the text has no lowercase letters (as in Han, kana or all-caps text), is measured in display pixels: texture pixels times `-a11y-scale` (1), how many screen pixels a texture pixel covers where it is seen. Below `-a11y-min-px` (9) is `localize-text-too-small`. The default is half of the 18 px minimum text body height, ascender to descender, that Xbox Accessibility Guideline 101 sets at 1080p on PC, since a text face's x-height is about half its body height; console text at 1080p asks for 26 px, so 13.
 - Each finding is an error naming the locale, the variant's texture and the run, and fails the command after everything is written; `-json` and `localize.json` give every run's measures under `a11y`. `-a11y-heatmap` writes `<locale>/<name>.a11y.png`, the texture in grey with each run red for low contrast, orange for low contrast under a colour vision deficiency, purple when too small and green when readable. `-report junit` or `sarif` writes every diagnostic of the bake for CI.
 
+### Localized asset manifest
+
+`kiln localize -manifest` also writes the baked variants into an [NSGo Game localized asset manifest](https://github.com/nsgo-dev/nsgo-game/blob/main/docs/public/en/l10n.md#asset-manifests), the file an `l10n.AssetCatalog` loads to pick each locale's texture, model or voice line and to reload only the groups a language switch changes, as Unity Localization's asset tables and Unreal's asset localization do. `-manifest-dir` adds folders of per-locale files that already exist:
+
+```sh
+kiln localize shop.localize.yaml -o out/loc -manifest
+kiln localize signs/shop.localize.yaml -o game/loc/shop -manifest=game/assets.yaml -manifest-dir game/vo -manifest-dir game/audio
+```
+
+<!-- kiln: game/assets.yaml -->
+```yaml
+version: 1
+base_locale: en
+assets:
+  loc/shop/shop.png:
+    en: loc/shop/en/shop.png
+    ja: loc/shop/ja/shop.png
+  vo/intro.wav:
+    en: vo/en/intro.wav
+    ja: vo/ja/intro.wav
+groups:
+  shop:
+    - loc/shop/shop.png
+  vo:
+    - vo/intro.wav
+```
+
+- `-manifest` alone writes `assets.yaml` in `-o`; `-manifest=<file>` names it. Names and paths are relative to `-manifest-root`, by default the manifest's directory: the root of the `fs.FS` the game reads, and the project root when `game.yaml` lists the manifest under `l10n.assetManifests` for `go tool game check`. `-o` and every `-manifest-dir` must lie inside it.
+- A baked texture (and a sign's `.glb`) is listed under its path without the locale folder, in a reload group named after the recipe. Under a `-manifest-dir`, each file with a folder named after a locale in its path, such as `vo/ja/boss/taunt.wav`, is listed under its path without that folder (`vo/boss/taunt.wav`), in a group named after the directory; other files are skipped. Locales are those baked, or with `-pseudo` and no `-locales` those of the tables; the pseudo locale is left out, and each is written as a normalized BCP-47 tag (`pt_BR` as `pt-BR`), so one that is not a tag, such as `sr@latin`, is a usage error.
+- `base_locale` is `-manifest-base`, else the manifest's own, else the first locale baked.
+- An existing manifest is merged: Kiln replaces the paths of the variants it writes and adds the group members, keeps every other asset, variant and group, and drops a variant under `-o`'s locale folders or a `-manifest-dir` whose file is gone, with the asset when it has no variant left. The file is checked with `l10n.ValidateAssetManifest` and written in NSGo Game's canonical form, so a rerun with the same files leaves it byte for byte.
+- An asset Kiln wrote that has a base-locale variant but none for some locales is `localize-asset-missing`, a warning, since those locales fall back to the base; one with no base-locale variant is `localize-asset-orphan`, a note. `-json` gives the manifest's path, root, base locale, locales, counts of assets written and kept, and the dropped, missing and orphan assets under `assetManifest`.
+
 ### Hybrid organic and hard-surface assembly
 
 `kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
@@ -4327,6 +4360,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `localize-low-contrast` | build | error | `kiln localize -a11y`: a run's colour against the worst pixel under its glyphs is below WCAG's 4.5:1, or 3:1 for large text. The fix is a darker or lighter text colour or background, or an outline. |
 | `localize-low-contrast-cvd` | build | error | `kiln localize -a11y`: a run's contrast passes for normal vision but falls below the minimum under simulated protanopia, deuteranopia or tritanopia. The fix is to separate text and background by lightness, not only by hue. |
 | `localize-text-too-small` | build | error | `kiln localize -a11y`: a run's x-height, or cap height without lowercase letters, is below `-a11y-min-px` display pixels at `-a11y-scale`. The fix is a larger minimum size or box, or a shorter translation. |
+| `localize-asset-missing` | build | warning | `kiln localize -manifest`: an asset Kiln wrote into the asset manifest has a base-locale variant but none for some locales, which fall back to the base locale. The fix is the missing locale's file beside the others. |
+| `localize-asset-orphan` | build | info | `kiln localize -manifest`: an asset Kiln wrote into the asset manifest has variants only for locales other than the base, so other locales resolve nothing. The fix is the base locale's file, or removing a left-over one. |
 | `cardface-overflow` | build | error or warning | A `kiln cardface` box's text does not fit at its minimum size on one card: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size or a shorter text. |
 | `cardface-art-missing` | build | warning | A `kiln cardface` card's art file, or the back's image, does not exist, or its model drew nothing; the art region shows a cross. |
 | `cardface-missing-string` | build | warning | A `kiln cardface` string table has no text for a card's name in the locale; the card shows the name as the deck writes it. |

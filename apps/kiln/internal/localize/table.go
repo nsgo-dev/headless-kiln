@@ -1,4 +1,4 @@
-// Package localize bakes localized variants of text-bearing assets: it reads string tables, lays text out in named boxes with per-script font fallback, auto-shrink, word wrap and basic right-to-left support, and rasterizes it deterministically.
+// Package localize bakes localized variants of text-bearing assets: it reads string tables, lays text out in named boxes with per-script font fallback, auto-shrink, word wrap and basic right-to-left support, and rasterizes it deterministically; it also lists the baked files, and per-locale folders of other assets, in NSGo Game localized asset manifests.
 package localize
 
 import (
