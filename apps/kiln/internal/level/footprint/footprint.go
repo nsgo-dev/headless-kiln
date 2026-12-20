@@ -130,7 +130,7 @@ type Marker struct {
 	Forward [3]float64
 }
 
-// Door is a door's cells: the covered cell nearest it and the cell in front of it outside the footprint, each relative to the pivot at rotation 0 (turn them with placement.Lattice.Rotate).
+// Door is a door's cells: the covered cell nearest it and the cell in front of it outside the footprint, each relative to the pivot at rotation 0 (turn them with placement.Lattice.Rotate). Placement cannot require a tag on Front itself yet: https://github.com/nsgo-dev/nsgo-game/issues/4156
 type Door struct {
 	Name  string
 	Cell  placement.Cell
