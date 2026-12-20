@@ -3092,6 +3092,8 @@ kiln lightbake level.glb -size 512 -stitch-seams -fix-leaks -leak-overlay out/le
 - `-fix-leaks` moves the sample of each texel inside geometry along its surface out past the nearest back face before shading it, or, when no outside face is near, fills it from the valid texels around it. `-leak-overlay` draws the findings over the lightmap: overlapping magenta, inside red, fixed green, straddling orange, under-sampled blue and stitched seams cyan. Both imply `-leaks`.
 - Texels inside geometry, straddling texels and under-sampled charts are warnings (`lightmap-leak`, `lightmap-straddle`, `lightmap-undersampled`); overlapping charts are a `lightmap-uv-overlap` error, so the command exits 1.
 
+`-glb out/level-lit.glb` also writes the model with the UV2 set the bake used and the lightmap embedded, every material pointing at it on `TEXCOORD_1` at intensity 1 through `MOZ_lightmap`, the Mozilla Hubs extension that NSGo Game reads (as it does `EXT_lightmap`), with an `encoding` hint of `srgb`, or `linear` under `-linear`. NSGo Game's scene loader then draws the model with its baked light. Without `-auto-uv2`, every visible mesh must already carry `TEXCOORD_1`. `kiln gltfcheck` reports the extension as `UNSUPPORTED_EXTENSION` and the lightmap texture it alone references as `UNUSED_OBJECT`, both infos.
+
 ### Baking high-poly detail to low-poly PBR maps
 
 `kiln bakemaps` projects any high-poly mesh (`*.cad.yaml`, `*.sculpt.yaml`, `*.scene.yaml`, `.glb`, `.gltf`, `.obj`, or `.stl`) onto a low-poly target mesh via a BVH-accelerated cage ray tracer, embedding the baked PBR textures into a `.glb` that keeps the input's skeleton and clips:
