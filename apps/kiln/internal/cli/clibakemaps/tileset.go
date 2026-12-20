@@ -53,6 +53,7 @@ type TilesetResult struct {
 	Metadata  string `json:"metadata,omitempty"`
 	Godot     string `json:"godot,omitempty"`
 	Tiled     string `json:"tiled,omitempty"`
+	NSGo      string `json:"nsgo,omitempty"`
 	PixelHash string `json:"pixelHash,omitempty"`
 	Count     int    `json:"count"`
 	TilesetMeta

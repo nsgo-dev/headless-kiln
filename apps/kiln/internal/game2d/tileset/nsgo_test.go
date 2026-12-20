@@ -1,0 +1,100 @@
+package tileset
+
+import (
+	"image"
+	"testing"
+
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
+)
+
+// ledgeSheet is a blob sheet of 16-pixel tiles, four to a row, each opaque in its lower half only.
+func ledgeSheet() (Sheet, *image.NRGBA) {
+	tiles := Tiles(Blob)
+	s := Sheet{Layout: Blob, TileWidth: 16, TileHeight: 16, Columns: 4, Tiles: tiles, Image: "t.png", ImageWidth: 64, ImageHeight: 16 * ((len(tiles) + 3) / 4), Terrain: "stone", OneWay: true}
+	img := image.NewNRGBA(image.Rect(0, 0, s.ImageWidth, s.ImageHeight))
+	for y := range s.ImageHeight {
+		if y%16 < 8 {
+			continue
+		}
+		for x := range s.ImageWidth {
+			img.Pix[img.PixOffset(x, y)+3] = 255
+		}
+	}
+	return s, img
+}
+
+// TestTiledCollisionObjects writes the sheet's traced shapes into the Tiled tileset and loads a map of it with NSGo Game's Tiled loader: every tile collides through its half-tile polygon, and the ledges, and only they, are one-way.
+func TestTiledCollisionObjects(t *testing.T) {
+	s, img := ledgeSheet()
+	var err error
+	if s.Shapes, err = TraceShapes(img, 16, 16, 4, len(s.Tiles)); err != nil {
+		t.Fatal(err)
+	}
+	tsx, err := s.Tiled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmx := []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
+ <tileset firstgid="1" source="t.tsx"/>
+ <layer id="1" name="ground" width="1" height="1"><data encoding="csv">1</data></layer>
+</map>`)
+	m, err := gametilemap.LoadTiled(tmx, gametilemap.TilesetLoader{LoadTileset: func(string) ([]byte, error) { return tsx, nil }})
+	if err != nil {
+		t.Fatalf("%v\n%s", err, tsx)
+	}
+	for i, tile := range s.Tiles {
+		gid := uint32(i + 1)
+		shapes := m.TileShapes(gid)
+		if len(shapes) != 1 || len(shapes[0].Points) != 4 {
+			t.Fatalf("tile %d: shapes %+v", i, shapes)
+		}
+		for _, p := range shapes[0].Points {
+			if p.Y != 8 && p.Y != 16 {
+				t.Fatalf("tile %d: point %v is off the lower half", i, p)
+			}
+		}
+		ledge := tile.Mask&(BitN|BitS) == 0
+		if got := m.Flags(gid)&gametilemap.TileOneWay != 0; got != ledge {
+			t.Errorf("tile %d (mask %d): one-way %v, want %v", i, tile.Mask, got, ledge)
+		}
+	}
+}
+
+// TestNSGoTilesetDoc checks the version 2 tileset of the sheet: it encodes and parses back, every tile is on the collision layer and the blob terrain once, ledges are one-way on both collision layers, and wang-corner sheets get no terrain.
+func TestNSGoTilesetDoc(t *testing.T) {
+	s, img := ledgeSheet()
+	shapes, err := TraceShapes(img, 16, 16, 4, len(s.Tiles))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := NSGoTileset(NSGoSpec{Name: "stone", Layout: Blob, Image: "tiles/t.png", TileWidth: 16, TileHeight: 16, Columns: 4, Masks: s.SheetMasks(), Shapes: shapes, OneWay: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := gametilemap.EncodeTileset(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := gametilemap.ParseTileset(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if len(back.Tiles) != len(s.Tiles) || len(back.Terrains) != 1 || back.Terrains[0].Mode != "blob" || len(back.NavigationLayers) != 0 {
+		t.Fatalf("tileset: %d tiles, terrains %+v, navigation %+v", len(back.Tiles), back.Terrains, back.NavigationLayers)
+	}
+	for i, td := range back.Tiles {
+		ph, ok := td.Physics[NSGoPhysicsLayer]
+		ledge := OneWayLedge(Blob, s.Tiles[i].Mask)
+		if !ok || len(ph.Shapes) != 1 || ph.OneWay != ledge || td.OneWay != ledge || len(td.Shapes) != 1 || td.Terrain != "stone" {
+			t.Fatalf("tile %d: %+v", i, td)
+		}
+	}
+	corner, err := NSGoTileset(NSGoSpec{Name: "stone", Layout: WangCorner, Image: "t.png", TileWidth: 16, TileHeight: 16, Columns: 4, Masks: make([]int, 16), TopDown: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(corner.Terrains) != 0 || len(corner.Tiles) != 0 || len(corner.NavigationLayers) != 1 {
+		t.Fatalf("wang-corner: %+v", corner)
+	}
+}

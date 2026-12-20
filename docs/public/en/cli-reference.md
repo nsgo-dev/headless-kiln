@@ -10847,7 +10847,7 @@ kiln hlod [flags] <level.scene.yaml>
 
 ## kiln tileset
 
-Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files.
+Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files and an NSGo Game tileset of traced collision, terrain and navigation.
 
 ```sh
 kiln tileset [flags] <kit dir>
@@ -10862,13 +10862,15 @@ kiln tileset [flags] <kit dir>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `blob` | autotile layout: blob (47 tiles matching sides and corners), wang-corner (16 tiles matching corners) or wang-edge (16 tiles matching sides) |
 | `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
+| `-nsgo file` |  | also write a version 2 NSGo Game YAML tileset file (.tileset.yaml) naming the sheet by its path from the project (the nearest directory above holding game.yaml): each tile's collision polygons traced from its alpha on physics layer collision and as its default shapes, a blob or cardinal terrain NSGo Game's ApplyAutotile places as kiln tilemap does (none for wang-corner, which NSGo Game cannot autotile), navigation polygons on layer walk for -view top and a surface custom data layer of -terrain |
 | `-o file` |  | output sheet PNG file (default out/\<kit>-tileset.png); the tile metadata is written beside it as .json |
+| `-one-way` |  | make the ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game in the -nsgo and -tiled files; blob and wang-edge layouts |
 | `-size WxH` |  | cell WxH in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width |
 | `-ss N` | `2` | supersampling factor N (1-3); it smooths edges without letting the transparent background into a tile's border pixels |
 | `-studio-preset preset` | `outdoor` | studio lighting preset, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
 | `-terrain name` | `ground` | terrain name in the Godot and Tiled files |
-| `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset |
+| `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset and each tile's collision polygons, traced from its alpha, as Tiled's collision editor saves them |
 | `-view view` | `top` | camera view: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell) |
 
 ## kiln clothproxy
@@ -11636,8 +11638,9 @@ kiln tilemap [flags]
 | `-nav-radius pixels` |  | agent radius in pixels (0-4096) -navmesh keeps paths from the walls and the map's edge |
 | `-navmesh file` |  | bake a 2D navigation mesh of the open cells into an NSGo Game navmesh file (.yaml, as navbake.Parse reads), as Godot's NavigationPolygon bake does: shrunk by -nav-radius and cut into convex polygons, the door markers' cells tagged with area door and flags walk and door; on every grid |
 | `-navmesh-preview file` |  | write a PNG file of the map's cells with the -navmesh polygons and the longest path from the player start (or the first polygon) drawn over them |
-| `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid |
+| `-o file` |  | write an NSGo Game scene file (.scene.yaml) and its version 2 YAML tileset beside it (.tileset.yaml), orthogonal maps only: the tileset carries each tile's collision polygons traced from the sheet's alpha on physics layer collision, a terrain NSGo Game's ApplyAutotile places as kiln does (blob and wang-edge tilesets), navigation polygons on layer walk when the map has no walls layer, and the surface custom data; the scene adds an occluder2d of shape tilemap over the walls layer and a light2d per light marker; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid |
 | `-occluders` |  | give every walls tile a light occluder, the outline of its opaque pixels as kiln spritephysics traces it: an OccluderPolygon2D on the Godot TileSet's occlusion layer (the ground layer casting none) and an "occluders" object group of polygons in the Tiled map; needs the walls layer |
+| `-one-way` |  | make the -o tileset's ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game; blob and wang-edge tilesets |
 | `-orientation grid` |  | map grid: orthogonal (square tiles), isometric or staggered (iso tiles) or hexagonal (hex tiles), in Tiled's terms; default the one the tileset's tiles fit, isometric for iso tiles. A staggered or hexagonal map's plan cell is the map cell of the same column and row |
 | `-rooms N` | `6` | N rooms of a bsp plan, 1-64 |
 | `-seed seed` | `1` | random seed for the plan and for picking among tiles that fit a cell equally well |
