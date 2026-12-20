@@ -28,7 +28,7 @@ var AsepriteCommand = &cliassemble2.Command{
 }
 
 var asepriteFlags = map[string][]string{
-	"import": {"o", "sheet", "layers", "split-layers", "atlas-format", "trim", "pot", "pivot"},
+	"import": {"o", "sheet", "layers", "split-layers", "atlas-format", "trim", "pot", "pivot", "states", "states-map", "states-sim"},
 	"export": {"o", "sheet"},
 }
 
@@ -46,6 +46,8 @@ type AsepriteImportResult struct {
 	Layers      []string `json:"layers"`
 	Tags        []string `json:"tags,omitempty"`
 	Slices      []string `json:"slices,omitempty"`
+	// States is what -states wrote.
+	States *AsepriteStatesResult `json:"states,omitempty"`
 }
 
 type AsepriteExportResult struct {
@@ -66,7 +68,8 @@ type AsepriteExportResult struct {
 func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, sheet, layers, atlasFormat, pivotArg string
-		split, trim, pot, asJSON                  bool
+		states, statesMap                         string
+		split, trim, pot, statesSim, asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "import: atlas JSON `file` (default <file>.json); export: .aseprite file (default <atlas>.aseprite)")
 	fs.StringVar(&sheet, "sheet", "", "import: sheet PNG `file` to write (default <atlas>.png); export: sheet to read (default the image the atlas names)")
@@ -76,6 +79,9 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&trim, "trim", true, "import: crop each frame to its opaque pixels and pack the frames, keeping their place in the canvas")
 	fs.BoolVar(&pot, "pot", false, "import: round the sheet's sides up to powers of two")
 	fs.StringVar(&pivotArg, "pivot", "0.5,1", "import: every frame's `anchor` as x,y fractions of the canvas from its top left, y down")
+	fs.StringVar(&states, "states", "", "import: also write an NSGo Game 2D animation state machine `file` (<name>.states.yaml) with one state per tag, mapped by its name to a role such as idle, walk, run, jump, fall, land, attack, hurt, die, crouch, dash or climb, and gameplay transitions between them, and each tag's clip as <name>_<tag>.animation.yaml beside it")
+	fs.StringVar(&statesMap, "states-map", "", "import: a *.statesmap.yaml `file` overriding -states' tag roles, entry, loops and speed thresholds (kiln spec statesmap)")
+	fs.BoolVar(&statesSim, "states-sim", false, "import: play a scripted run of walking, running, jumping, attacking, damage, crouching, dashing, climbing and death through the -states machine headless, and report the states it visits and any it cannot leave")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -107,6 +113,10 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if atlasFormat != spritesheet.FormatTexturePacker && atlasFormat != spritesheet.FormatKiln {
 			return clicore.Usagef("-atlas-format must be texturepacker or kiln, got %q", atlasFormat)
 		}
+		smap, err := checkStatesFlags(states, statesMap, statesSim, split)
+		if err != nil {
+			return err
+		}
 		pivot, err := parseSpritePivot(pivotArg)
 		if err != nil || pivot == nil {
 			return clicore.Usagef("-pivot: want x,y fractions from 0 to 1 such as 0.5,1, got %q", pivotArg)
@@ -127,7 +137,10 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if sheet == "" {
 			sheet = strings.TrimSuffix(out, filepath.Ext(out)) + ".png"
 		}
-		for _, p := range []string{out, sheet} {
+		for _, p := range []string{out, sheet, states} {
+			if p == "" {
+				continue
+			}
 			if filepath.Clean(p) == filepath.Clean(in) {
 				return clicore.Usagef("%s would overwrite the Aseprite file; name another output", p)
 			}
@@ -175,8 +188,17 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if err := mediaexr.WriteFile(out, append(js, '\n')); err != nil {
 			return err
 		}
+		if states != "" {
+			if doc.States, err = writeAsepriteStates(in, states, at, smap, statesSim); err != nil {
+				return err
+			}
+			doc.Diagnostics = doc.States.Diagnostics
+		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "%d frames of %dx%d (%s) from layers %s, %d tags, %d slices\n  %s\n  %s\n", doc.Frames, f.Width, f.Height, doc.Mode, strings.Join(doc.Layers, ", "), len(doc.Tags), len(doc.Slices), out, sheet)
+			if doc.States != nil {
+				fmt.Fprint(w, statesSummary(doc.States))
+			}
 		})
 	}
 }

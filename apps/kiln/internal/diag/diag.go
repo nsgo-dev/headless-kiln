@@ -309,6 +309,12 @@ const (
 	CodeBulletsOutOfReach  = "bullets-out-of-reach"
 	CodeBulletsOverBudget  = "bullets-over-budget"
 
+	// Aseprite tag state machines, kiln aseprite import -states
+	CodeAsepriteStatesUnmappedTag = "aseprite-states-unmapped-tag"
+	CodeAsepriteStatesNoIdle      = "aseprite-states-no-idle"
+	CodeAsepriteStatesOneShot     = "aseprite-states-one-shot"
+	CodeAsepriteStatesStuck       = "aseprite-states-stuck"
+
 	// sound-effect captions, kiln audiopack -captions
 	CodeCaptionMissing      = "caption-missing"
 	CodeCaptionDerived      = "caption-derived"
