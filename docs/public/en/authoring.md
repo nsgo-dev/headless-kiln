@@ -3178,7 +3178,7 @@ kiln physprop gate.glb -joint hinge:Door,to=Frame,axis=auto,limits=0,110 -mass D
 
 - A flagpole flag or pennant is pinned along its hoist (`left`) and flies out from the pole in a wind of 9.81 × (0.5 + 5 × `-wave`) m/s² along +X with a quarter of that across its face; a banner, tapestry or standard is pinned along its rod (`top`) and pushed through its face (+Z) at 2 × 9.81 × `-wave` m/s², so at `-wave 0` it hangs still.
 - Mass is the rectangle's area times 0.2 kg/m² for flags and pennants, 0.35 for banners and standards and 0.8 for tapestries, whose bending compliance is also lower (0.02, 0.01 and 0.004).
-- `cloth3d` is a flat rectangular grid with a constant wind and a fixed 0.02 per second damping, so a banner's fork, a standard's point and a pennant's triangle are simulated as their rectangle, the sheet starts without the `-wave` ripple, and it swings out and settles rather than flutters; `-json`'s `nsgo.notes` lists each of these.
+- `cloth3d` is a flat rectangular grid with a constant wind and a fixed 0.02 per second damping, so a banner's fork, a standard's point and a pennant's triangle are simulated as their rectangle, the sheet starts without the `-wave` ripple, and it swings out and settles rather than flutters ([nsgo-game#4099](https://github.com/nsgo-dev/nsgo-game/issues/4099), [nsgo-game#4229](https://github.com/nsgo-dev/nsgo-game/issues/4229)); `-json`'s `nsgo.notes` lists each of these.
 
 ### Impact events
 

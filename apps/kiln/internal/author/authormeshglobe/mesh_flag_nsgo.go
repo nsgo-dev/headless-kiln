@@ -92,7 +92,7 @@ func MeshFlagNSGo(opts MeshFlagOptions, modelRel, sceneName string) ([]byte, *Me
 	note := func(value, format string, args ...any) {
 		rep.Notes = append(rep.Notes, MeshFlagNote{Value: value, Handling: "approximated", Detail: fmt.Sprintf(format, args...)})
 	}
-	// cloth3d simulates only a rectangular grid (sceneformat/cloth3d.go:51 and scenemodel/cloth3d.go:190 buildClothRestMesh, NSGo Game v0.7.0), so a shaped cloth is simulated as the rectangle around it.
+	// cloth3d simulates only a rectangular grid (sceneformat/cloth3d.go:51 and scenemodel/cloth3d.go:190 buildClothRestMesh, NSGo Game v0.7.0), so a shaped cloth is simulated as the rectangle around it (https://github.com/nsgo-dev/nsgo-game/issues/4099).
 	switch cfg.style {
 	case "banner":
 		note("shape", "cloth3d is a rectangular grid, so the banner's swallowtail fork is simulated as the full %s by %s m rectangle", mflgFnum(p.width), mflgFnum(p.height))
@@ -104,9 +104,9 @@ func MeshFlagNSGo(opts MeshFlagOptions, modelRel, sceneName string) ([]byte, *Me
 	if cfg.waveAmp > 0 || p.pin == "left" {
 		note("restPose", "cloth3d starts flat, so the -wave ripple and droop the .glb bakes in are left to the wind")
 	}
-	// The cloth3d schema has no damping field (sceneformat/cloth3d.go:53-74), and every sheet gets physics3d.NewSoftWorld's 0.02 per second (scenemodel/cloth3d.go:361, physics3d/xpbd.go:278).
+	// The cloth3d schema has no damping field (sceneformat/cloth3d.go:53-74), and every sheet gets physics3d.NewSoftWorld's 0.02 per second (scenemodel/cloth3d.go:361, physics3d/xpbd.go:278; https://github.com/nsgo-dev/nsgo-game/issues/4229).
 	note("damping", "cloth3d has no damping field: NSGo Game damps every sheet's velocity at 0.02 per second")
-	// SoftWorld.Wind is one constant acceleration added to gravity for every particle (physics3d/xpbd.go:938), with no gusts or drag against the face.
+	// SoftWorld.Wind is one constant acceleration added to gravity for every particle (physics3d/xpbd.go:938), with no gusts or drag against the face (https://github.com/nsgo-dev/nsgo-game/issues/4229).
 	note("wind", "cloth3d wind is a constant, uniform acceleration with no gusts or face drag, so the cloth swings out and settles instead of fluttering")
 
 	pins := make([]any, len(rep.Pins))
