@@ -1,0 +1,593 @@
+package cmdf
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furshell"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+var FurCommand = &clikit.Command{
+	Name:    "fur",
+	Args:    "<model.glb|scene.yaml>",
+	Summary: "Groom game fur over a model or scene object: shell layers with alpha-tested strand masks as a .glb, or an NSGo Game strand fur object with the shells as its distant LOD",
+	Define:  furDefine,
+}
+
+// FurResult is kiln fur's -json document.
+type FurResult struct {
+	clikit.Result
+	Input  string `json:"input"`
+	Object string `json:"object,omitempty"`
+	Format string `json:"format"`
+	// Output is the shell .glb, or the written scene for -format nsgo.
+	Output string `json:"output"`
+	// ShellModel is the shell .glb the scene's distant LOD draws, and BaseModel the copy of a model input its near object draws, for -format nsgo.
+	ShellModel string `json:"shellModel,omitempty"`
+	BaseModel  string `json:"baseModel,omitempty"`
+	Bytes      int    `json:"bytes"`
+	Budget     int    `json:"budget"`
+	furshell.Stats
+	// FurCount is the scene's strand count, and FurWanted the count -density asks for before NSGo Game's limit.
+	FurCount    int     `json:"furCount,omitempty"`
+	FurWanted   int     `json:"furWanted,omitempty"`
+	LODDistance float64 `json:"lodDistance,omitempty"`
+}
+
+const (
+	furFormatGLB  = "glb"
+	furFormatNSGo = "nsgo"
+)
+
+func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+	o := furshell.DefaultOptions()
+	var (
+		out, format, object, rootColor, tipColor, comb, densityMap, lengthMap string
+		budget                                                                int
+		lod                                                                   float64
+		asJSON                                                                bool
+	)
+	fs.StringVar(&out, "o", "", "output `file`: the shell .glb (default out/<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/<name>-fur.scene.yaml for a model, <name>-fur.scene.yaml beside a scene)")
+	fs.StringVar(&format, "format", furFormatGLB, "`format`: glb for the shells alone, or nsgo for an NSGo Game scene whose object carries strand fur near the camera and the shells beyond -lod-distance")
+	fs.StringVar(&object, "object", "", "scene object `id` to groom, for a scene input")
+	fs.IntVar(&o.Shells, "shells", o.Shells, fmt.Sprintf("shell layer `count` over the base, %d-%d", furshell.MinShells, furshell.MaxShells))
+	fs.Float64Var(&o.Length, "length", o.Length, "fur length in `metres`")
+	fs.Float64Var(&o.Density, "density", o.Density, "`strands` per square centimetre")
+	fs.Float64Var(&o.Width, "width", 0, "strand root width in `metres` (default 0.8 of the distance between strands)")
+	fs.Float64Var(&o.TipWidth, "tip-width", 0, "strand tip width in `metres`, 0 for pointed tips")
+	fs.Float64Var(&o.LengthVariation, "length-variation", o.LengthVariation, "largest random `share` a strand is shortened by, 0-1")
+	fs.StringVar(&rootColor, "root-color", "#3b2a1a", "sRGB `#rrggbb` colour at the roots")
+	fs.StringVar(&tipColor, "tip-color", "#c8a070", "sRGB `#rrggbb` colour at the tips")
+	fs.StringVar(&comb, "comb", "0,0,0", fmt.Sprintf("the `x,y,z` direction the fur is combed in: the tips lean along the surface that way, by its length (up to %d) as a share of -length", furshell.MaxComb))
+	fs.Float64Var(&o.Gravity, "gravity", 0, "how far the tips bend down -Y, as a `share` of -length, 0-1")
+	fs.StringVar(&densityMap, "density-map", "", "density mask: a PNG or JPEG `file` sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark thins the strands out")
+	fs.StringVar(&lengthMap, "length-map", "", "length mask `file` or vertex channel, as -density-map: dark shortens the fur")
+	fs.Int64Var(&o.Seed, "seed", o.Seed, "strand `seed`")
+	fs.IntVar(&o.TexSize, "tex-size", o.TexSize, fmt.Sprintf("strand mask `pixels` across, a power of two %d-%d, a strand every 8", furshell.MinTexSize, furshell.MaxTexSize))
+	fs.IntVar(&budget, "budget", 100000, "`triangles` the shells may take before warning fur-over-budget")
+	fs.Float64Var(&lod, "lod-distance", 10, "camera distance in `metres` where -format nsgo switches from strands to shells; 0 writes the strand object alone")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clikit.Usagef("fur takes one model or scene file, got %d arguments", len(args))
+		}
+		in := args[0]
+		c, err := parseVec3(comb)
+		if err != nil {
+			return clikit.Usagef("-comb: %v", err)
+		}
+		o.Comb = c
+		if err := o.Validate(); err != nil {
+			return clikit.Usagef("%v", err)
+		}
+		root, err := furLinear(rootColor)
+		if err != nil {
+			return clikit.Usagef("-root-color: %v", err)
+		}
+		tip, err := furLinear(tipColor)
+		if err != nil {
+			return clikit.Usagef("-tip-color: %v", err)
+		}
+		if format != furFormatGLB && format != furFormatNSGo {
+			return clikit.Usagef("-format must be glb or nsgo, got %q", format)
+		}
+		if math.IsNaN(lod) || math.IsInf(lod, 0) || lod < 0 {
+			return clikit.Usagef("-lod-distance must be 0 or more metres, got %v", lod)
+		}
+		ext := strings.ToLower(filepath.Ext(in))
+		isScene := ext == ".yaml" || ext == ".yml"
+		if isScene != (object != "") {
+			return clikit.Usagef("-object names the scene object to groom: give it with a scene, and only with a scene")
+		}
+		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(in), filepath.Ext(in)), ".scene")
+		if out == "" {
+			switch {
+			case format == furFormatGLB:
+				out = filepath.Join("out", stem+"-fur.glb")
+			case isScene:
+				out = filepath.Join(filepath.Dir(in), stem+"-fur.scene.yaml")
+			default:
+				out = filepath.Join("out", stem+"-fur.scene.yaml")
+			}
+		}
+		if format == furFormatGLB && !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clikit.Usagef("-o %q must end with .glb", out)
+		}
+		if format == furFormatNSGo && !strings.HasSuffix(out, ".scene.yaml") {
+			return clikit.Usagef("-o %q must end with .scene.yaml for -format nsgo", out)
+		}
+
+		doc := FurResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "fur", Diagnostics: []diag.Diagnostic{}}, Input: in, Object: object, Format: format, Output: out, Budget: budget}
+		src, err := furLoad(in, object, isScene, format == furFormatNSGo, &doc)
+		if err != nil {
+			return err
+		}
+		surf, worldArea, err := furSurface(src, densityMap, lengthMap)
+		if err != nil {
+			return err
+		}
+		res, err := furshell.Groom(surf, o)
+		if err != nil {
+			return err
+		}
+		doc.Stats = res.Stats
+		if res.Stats.Triangles > budget {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeFurOverBudget, Stage: diag.StageMesh, Object: object,
+				Message: fmt.Sprintf("the %d shells and base take %d triangles, over the -budget of %d", o.Shells, res.Stats.Triangles, budget),
+				Fix:     "use fewer -shells, a decimated model, or a larger -budget",
+			})
+		}
+		glb, err := furGLB(stem+"_fur_shells", res, root, tip)
+		if err != nil {
+			return err
+		}
+		if format == furFormatGLB {
+			if err := furWrite(out, glb); err != nil {
+				return err
+			}
+			doc.Bytes = len(glb)
+		} else if err := furScene(src, out, glb, lod, o, worldArea, rootColor, tipColor, densityMap != "" || lengthMap != "", &doc); err != nil {
+			return err
+		}
+		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
+			fmt.Fprintf(w, "%s (%d shells, %d tris, %.3g m² at %.3g strands/cm², %d px masks repeating every %.3g UV)\n", out, o.Shells, res.Stats.Triangles, res.Stats.Area, o.Density, o.TexSize, 1/res.Stats.Tile)
+			if doc.FurCount > 0 {
+				fmt.Fprintf(w, "  strand fur: %d strands, shells beyond %.3g m in %s\n", doc.FurCount, lod, doc.ShellModel)
+			}
+		})
+	}
+}
+
+// furSource is the loaded input and the part of it to groom.
+type furSource struct {
+	in, object string
+	sc         *sceneclothedit1.Scene
+	sdoc       *sceneformat.SceneDoc
+	// local is set for a scene object written as an NSGo Game scene: the shells are its child, so they are groomed in its space.
+	local *math3d.Mat4
+}
+
+func furLoad(in, object string, isScene, nsgo bool, doc *FurResult) (*furSource, error) {
+	src := &furSource{in: in, object: object}
+	var ds []diag.Diagnostic
+	var err error
+	if isScene {
+		raw, rerr := os.ReadFile(in)
+		if rerr != nil {
+			return nil, rerr
+		}
+		src.sdoc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: in})
+		if err != nil {
+			return nil, fmt.Errorf("fur: parse scene %s: %w", in, err)
+		}
+		src.sc, ds, err = sceneclothedit1.Load(in, scenecore2.LoadOptions{})
+	} else {
+		abs, aerr := filepath.Abs(in)
+		if aerr != nil {
+			return nil, aerr
+		}
+		src.sc, ds, err = sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), scenecore2.ImportOptions{})
+	}
+	doc.Diagnostics = append(doc.Diagnostics, ds...)
+	if err != nil {
+		return nil, fmt.Errorf("fur: load %s: %w", in, err)
+	}
+	if diag.HasErrors(ds) || src.sc == nil || src.sc.Built == nil {
+		return nil, fmt.Errorf("fur: load %s: it has errors", in)
+	}
+	if isScene {
+		node := src.sc.Built.Objects[object]
+		if node == nil || sceneobject.FindObjectDoc(src.sdoc, object) == nil {
+			return nil, clikit.Usagef("-object %q is not an object of %s", object, in)
+		}
+		if nsgo {
+			inv, ok := node.WorldMatrix().Inverse()
+			if !ok {
+				return nil, fmt.Errorf("fur: object %q has a singular transform", object)
+			}
+			src.local = &inv
+		}
+	}
+	return src, nil
+}
+
+// furSurface merges the visible parts to groom into one surface, in world space or the object's own, and returns it with its world area in square metres.
+func furSurface(src *furSource, densityMap, lengthMap string) (furshell.Surface, float64, error) {
+	var s furshell.Surface
+	var colors [][4]float64
+	hasUV, hasColor := true, true
+	worldArea := 0.0
+	var jm []math3d.Mat4
+	for _, d := range src.sc.Built.Drawables {
+		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || (src.object != "" && d.Object != src.object) {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			world := scenecore6.PartWorldPositions(d, pi, &jm)
+			if len(world) == 0 {
+				continue
+			}
+			idx := p.Mesh.Indices
+			if len(idx) < 3 {
+				idx = make([]uint32, len(world)/3*3)
+				for i := range idx {
+					idx[i] = uint32(i)
+				}
+			}
+			base := uint32(len(s.Positions))
+			for i, w := range world {
+				pw := [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+				if src.local != nil {
+					l := src.local.TransformPoint(w)
+					pw = [3]float64{float64(l.X), float64(l.Y), float64(l.Z)}
+				}
+				s.Positions = append(s.Positions, pw)
+				if len(p.Mesh.UVs) == len(world) {
+					s.UVs = append(s.UVs, [2]float64{float64(p.Mesh.UVs[i].X), float64(p.Mesh.UVs[i].Y)})
+				} else {
+					hasUV = false
+				}
+				vc := p.VertexColors
+				if len(vc) != len(world) {
+					vc = p.Mesh.LinearColors
+				}
+				if len(vc) == len(world) {
+					colors = append(colors, [4]float64{float64(vc[i].X), float64(vc[i].Y), float64(vc[i].Z), float64(vc[i].W)})
+				} else {
+					hasColor = false
+				}
+			}
+			for t := 0; t+2 < len(idx); t += 3 {
+				a, b, c := idx[t], idx[t+1], idx[t+2]
+				if int(a) >= len(world) || int(b) >= len(world) || int(c) >= len(world) {
+					continue
+				}
+				s.Indices = append(s.Indices, base+a, base+b, base+c)
+				worldArea += 0.5 * float64(world[b].Sub(world[a]).Cross(world[c].Sub(world[a])).Len())
+			}
+		}
+	}
+	if len(s.Indices) == 0 {
+		if src.object != "" {
+			return s, 0, fmt.Errorf("fur: object %q has no visible triangles", src.object)
+		}
+		return s, 0, fmt.Errorf("fur: %s has no visible triangles", src.in)
+	}
+	if !hasUV {
+		s.UVs = nil
+	}
+	if !hasColor {
+		colors = nil
+	}
+	var err error
+	if s.Density, err = furMask("density-map", densityMap, s.UVs, colors); err != nil {
+		return s, 0, err
+	}
+	if s.Length, err = furMask("length-map", lengthMap, s.UVs, colors); err != nil {
+		return s, 0, err
+	}
+	return s, worldArea, nil
+}
+
+// furMask reads a -density-map or -length-map: a vertex colour channel, or an image's luminance sampled bilinearly at each UV with wrapping.
+func furMask(flagName, spec string, uvs [][2]float64, colors [][4]float64) ([]float64, error) {
+	if spec == "" {
+		return nil, nil
+	}
+	if ch, ok := strings.CutPrefix(spec, "vertex."); ok {
+		k := strings.Index("rgba", ch)
+		if len(ch) != 1 || k < 0 {
+			return nil, clikit.Usagef("-%s must be an image or vertex.r, vertex.g, vertex.b or vertex.a, got %q", flagName, spec)
+		}
+		if colors == nil {
+			return nil, clikit.Usagef("-%s %s needs vertex colours on every part groomed", flagName, spec)
+		}
+		out := make([]float64, len(colors))
+		for i, c := range colors {
+			v := c[k]
+			if k < 3 {
+				v = float64(render3d.LinearToSRGB(math3d.Vec3{X: float32(v)}).X)
+			}
+			out[i] = v
+		}
+		return out, nil
+	}
+	if uvs == nil {
+		return nil, clikit.Usagef("-%s %s needs UVs on every part groomed", flagName, spec)
+	}
+	f, err := os.Open(spec)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("fur: -%s %s: %w", flagName, spec, err)
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	lum := func(x, y int) float64 {
+		r, g, bl, _ := img.At(b.Min.X+wrapInt(x, w), b.Min.Y+wrapInt(y, h)).RGBA()
+		return (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(bl)) / 65535
+	}
+	out := make([]float64, len(uvs))
+	for i, uv := range uvs {
+		x, y := uv[0]*float64(w)-0.5, uv[1]*float64(h)-0.5
+		x0, y0 := math.Floor(x), math.Floor(y)
+		fx, fy := x-x0, y-y0
+		ix, iy := int(x0), int(y0)
+		top := lum(ix, iy)*(1-fx) + lum(ix+1, iy)*fx
+		bot := lum(ix, iy+1)*(1-fx) + lum(ix+1, iy+1)*fx
+		out[i] = top*(1-fy) + bot*fy
+	}
+	return out, nil
+}
+
+func wrapInt(i, n int) int { return ((i % n) + n) % n }
+
+// furGLB writes the groom as one node with a part per layer: the base opaque in the root colour, each shell an alpha-masked, double-sided material over its own strand mask, coloured from root to tip and darkened toward the roots.
+func furGLB(name string, res furshell.Result, root, tip [3]float64) ([]byte, error) {
+	rootNode := scene3d.NewNode("main")
+	node := scene3d.NewNode(name)
+	if err := rootNode.AddChild(node); err != nil {
+		return nil, err
+	}
+	d := &scenemodel.Drawable{Node: node, Object: name}
+	for li, l := range res.Layers {
+		shade := 0.6 + 0.4*l.Height
+		col := math3d.Vec4{W: 1}
+		col.X = float32(shade * (root[0] + (tip[0]-root[0])*l.Height))
+		col.Y = float32(shade * (root[1] + (tip[1]-root[1])*l.Height))
+		col.Z = float32(shade * (root[2] + (tip[2]-root[2])*l.Height))
+		m := render3d.Mesh{Indices: res.Indices}
+		for i := range l.Positions {
+			m.Positions = append(m.Positions, f32(l.Positions[i]))
+			m.Normals = append(m.Normals, f32(l.Normals[i]))
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(l.UVs[i][0]), Y: float32(l.UVs[i][1])})
+		}
+		mat := scenemodel.Material{Name: fmt.Sprintf("%s_base", name), BaseColor: col, Roughness: 0.85}
+		part := scenemodel.Part{MeshID: uint32(li), MaterialID: uint32(li)}
+		if l.Mask != nil {
+			mat.Name = fmt.Sprintf("%s_shell_%02d", name, li)
+			mat.AlphaMode = render3d.AlphaMask
+			mat.AlphaCutoff = float32(res.Cutoff)
+			mat.DoubleSided = true
+			// No mips: averaging a mask's thin strands with the clear texels around them drops them under the cutoff, so mipmapped shells go bald a few metres away.
+			mat.BaseColorTexture = &scenemodel.Texture{Name: mat.Name, Image: l.Mask, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: false}
+			if res.Alpha != nil {
+				vc := make([]math3d.Vec4, len(res.Alpha))
+				for i, v := range res.Alpha {
+					vc[i] = math3d.Vec4{X: 1, Y: 1, Z: 1, W: float32(v)}
+				}
+				part.VertexColors, m.LinearColors = vc, vc
+			}
+		}
+		part.Mesh, part.Material = m, mat
+		d.Parts = append(d.Parts, part)
+	}
+	b := &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": rootNode},
+		Objects:   map[string]*scene3d.Node{name: node},
+		Drawables: []*scenemodel.Drawable{d},
+		Meshes:    len(d.Parts),
+		Materials: len(d.Parts),
+	}
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
+	if err != nil {
+		return nil, fmt.Errorf("fur: export shells: %w", err)
+	}
+	return glb, nil
+}
+
+func f32(v [3]float64) math3d.Vec3 {
+	return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+}
+
+// furScene writes the groom as NSGo Game strand fur: for a model, a new scene of two objects, the model with the fur seen up to lod and the shells beyond it; for a scene object, the input scene with the fur on the object and the shells as its child.
+//
+// NSGo Game has no LOD switch between strand fur and other geometry, and the fur takes its object's visibilityRange (nsgo-game pkg/scenemodel/fur.go buildFur), so the strands cannot be culled apart from the mesh they grow on: the object carrying them ends at lod and the shells, whose base layer stands in for the mesh, begin there, each fading over a tenth of lod.
+func furScene(src *furSource, out string, glb []byte, lod float64, o furshell.Options, worldArea float64, rootColor, tipColor string, masked bool, doc *FurResult) error {
+	fur, want := furshell.FurDoc(o, worldArea, strings.ToLower(rootColor), strings.ToLower(tipColor))
+	doc.FurCount, doc.FurWanted, doc.LODDistance = fur.Count, want, lod
+	if want > fur.Count {
+		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeFurCountClamped, Stage: diag.StageMesh, Object: src.object,
+			Message: fmt.Sprintf("-density %g over %.3g m² asks for %d strands; NSGo Game draws at most %d, so the fur is sparser than the shells", o.Density, worldArea, want, sceneformat.MaxFurCount),
+			Fix:     "lower -density, or keep the shells closer with a smaller -lod-distance",
+		})
+	}
+	var unmapped []string
+	if o.Comb != ([3]float64{}) {
+		unmapped = append(unmapped, "-comb")
+	}
+	if masked {
+		unmapped = append(unmapped, "-density-map and -length-map")
+	}
+	if len(unmapped) > 0 {
+		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeFurUnmapped, Stage: diag.StageMesh, Object: src.object,
+			Message: fmt.Sprintf("NSGo Game's strand fur has no counterpart for %s, so only the shells show them", strings.Join(unmapped, " or ")),
+			Fix:     "use -format glb for the shells alone, or leave those out for strands and shells that match",
+		})
+	}
+	dir := filepath.Dir(out)
+	stem := strings.TrimSuffix(filepath.Base(out), ".scene.yaml")
+	var vrNear, vrFar *sceneformat.VisibilityRangeDoc
+	if lod > 0 {
+		m := float32(lod / 10)
+		vrNear = &sceneformat.VisibilityRangeDoc{End: float32(lod), EndMargin: m, Fade: sceneformat.VisibilityFadeSelf}
+		vrFar = &sceneformat.VisibilityRangeDoc{Begin: float32(lod), BeginMargin: m, Fade: sceneformat.VisibilityFadeSelf}
+	}
+	var sdoc *sceneformat.SceneDoc
+	if src.sdoc == nil {
+		baseRef := stem + ".base.glb"
+		base, err := furBaseModel(src)
+		if err != nil {
+			return err
+		}
+		if err := furWrite(filepath.Join(dir, baseRef), base); err != nil {
+			return err
+		}
+		doc.BaseModel = filepath.Join(dir, baseRef)
+		objs := []sceneformat.ObjectDoc{{ID: stem, Model: baseRef, Fur: &fur, VisibilityRange: vrNear}}
+		if lod > 0 {
+			objs = append(objs, sceneformat.ObjectDoc{ID: stem + "_fur_shells", Model: stem + ".shells.glb", VisibilityRange: vrFar})
+		}
+		sdoc = &sceneformat.SceneDoc{Version: 4, Name: stem, Layers: []sceneformat.LayerDoc{{Name: "main", Objects: objs}}}
+	} else {
+		inAbs, err := filepath.Abs(src.in)
+		if err != nil {
+			return err
+		}
+		outAbs, err := filepath.Abs(out)
+		if err != nil {
+			return err
+		}
+		if filepath.Dir(inAbs) != filepath.Dir(outAbs) || inAbs == outAbs {
+			return clikit.Usagef("-o must be a new scene beside the input, so its model paths still resolve")
+		}
+		sdoc = src.sdoc
+		obj := sceneobject.FindObjectDoc(sdoc, src.object)
+		if obj.Mesh == "" && obj.Model == "" {
+			return clikit.Usagef("-object %q has no mesh or model of its own for NSGo Game's fur to grow on", src.object)
+		}
+		if sdoc.Version < 4 && lod > 0 {
+			return clikit.Usagef("%s is version %d; the strands and shells switch by visibilityRange, which needs version 4 (or -lod-distance 0)", src.in, sdoc.Version)
+		}
+		if lod > 0 && obj.VisibilityRange != nil {
+			return clikit.Usagef("-object %q already has a visibilityRange; -lod-distance 0 keeps it and writes the strands alone", src.object)
+		}
+		obj.Fur = &fur
+		if lod > 0 {
+			obj.VisibilityRange = vrNear
+			obj.Children = append(obj.Children, sceneformat.ObjectDoc{ID: src.object + "_fur_shells", Model: stem + "." + furSanitize(src.object) + ".shells.glb", VisibilityRange: vrFar})
+		}
+	}
+	if lod > 0 {
+		var ref string
+		if src.sdoc == nil {
+			ref = stem + ".shells.glb"
+		} else {
+			ref = stem + "." + furSanitize(src.object) + ".shells.glb"
+		}
+		if err := furWrite(filepath.Join(dir, ref), glb); err != nil {
+			return err
+		}
+		doc.ShellModel = filepath.Join(dir, ref)
+	}
+	encoded, err := sceneformat.Encode(sdoc)
+	if err != nil {
+		return fmt.Errorf("fur: encode scene: %w", err)
+	}
+	if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: out}); err != nil {
+		return fmt.Errorf("fur: the written scene does not validate: %w", err)
+	}
+	doc.Bytes = len(encoded)
+	return furWrite(out, encoded)
+}
+
+// furBaseModel returns the model input as a .glb: a .glb as it is, anything else exported.
+func furBaseModel(src *furSource) ([]byte, error) {
+	if strings.EqualFold(filepath.Ext(src.in), ".glb") {
+		return os.ReadFile(src.in)
+	}
+	glb, _, err := sceneexportglb.ExportGLB(src.sc.Built, nil)
+	if err != nil {
+		return nil, fmt.Errorf("fur: export %s: %w", src.in, err)
+	}
+	return glb, nil
+}
+
+func furWrite(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return mediaexr.WriteFile(path, data)
+}
+
+func furSanitize(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
+// parseVec3 reads x,y,z.
+func parseVec3(s string) ([3]float64, error) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 3 {
+		return [3]float64{}, fmt.Errorf("want x,y,z, got %q", s)
+	}
+	var v [3]float64
+	for i, p := range parts {
+		f, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return [3]float64{}, fmt.Errorf("want x,y,z, got %q", s)
+		}
+		v[i] = f
+	}
+	return v, nil
+}
+
+// furLinear converts an sRGB #rrggbb to linear RGB.
+func furLinear(s string) ([3]float64, error) {
+	t := strings.TrimSpace(s)
+	v, err := strconv.ParseUint(strings.TrimPrefix(t, "#"), 16, 32)
+	if len(t) != 7 || t[0] != '#' || err != nil {
+		return [3]float64{}, errors.New("want #rrggbb, got " + strconv.Quote(s))
+	}
+	c := render3d.SRGBToLinear(math3d.Vec3{X: float32(v>>16&0xff) / 255, Y: float32(v>>8&0xff) / 255, Z: float32(v&0xff) / 255})
+	return [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}, nil
+}

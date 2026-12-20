@@ -15,5 +15,6 @@ var Commands = []*clikit.Command{
 	ForgeCommand,
 	FortressCommand,
 	FoundryCommand,
+	FurCommand,
 	FurnitureCommand,
 }

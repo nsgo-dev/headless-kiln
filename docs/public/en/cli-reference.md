@@ -4552,6 +4552,37 @@ kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply
 | `-rim-kelvin Kelvin` | `6500` | rim light color temperature in Kelvin (1000-40000) |
 | `-style style` | `three-point` | studio light-rig style: three-point, rembrandt, product, silhouette, outdoor-sun, cyber-dual |
 
+## kiln fur
+
+Groom game fur over a model or scene object: shell layers with alpha-tested strand masks as a .glb, or an NSGo Game strand fur object with the shells as its distant LOD.
+
+```sh
+kiln fur [flags] <model.glb|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-budget triangles` | `100000` | triangles the shells may take before warning fur-over-budget |
+| `-comb x,y,z` | `0,0,0` | the x,y,z direction the fur is combed in: the tips lean along the surface that way, by its length (up to 2) as a share of -length |
+| `-density strands` | `5` | strands per square centimetre |
+| `-density-map file` |  | density mask: a PNG or JPEG file sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark thins the strands out |
+| `-format format` | `glb` | format: glb for the shells alone, or nsgo for an NSGo Game scene whose object carries strand fur near the camera and the shells beyond -lod-distance |
+| `-gravity share` |  | how far the tips bend down -Y, as a share of -length, 0-1 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `0.03` | fur length in metres |
+| `-length-map file` |  | length mask file or vertex channel, as -density-map: dark shortens the fur |
+| `-length-variation share` | `0.2` | largest random share a strand is shortened by, 0-1 |
+| `-lod-distance metres` | `10` | camera distance in metres where -format nsgo switches from strands to shells; 0 writes the strand object alone |
+| `-o file` |  | output file: the shell .glb (default out/\<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/\<name>-fur.scene.yaml for a model, \<name>-fur.scene.yaml beside a scene) |
+| `-object id` |  | scene object id to groom, for a scene input |
+| `-root-color #rrggbb` | `#3b2a1a` | sRGB #rrggbb colour at the roots |
+| `-seed seed` | `1` | strand seed |
+| `-shells count` | `16` | shell layer count over the base, 8-32 |
+| `-tex-size pixels` | `256` | strand mask pixels across, a power of two 64-1024, a strand every 8 |
+| `-tip-color #rrggbb` | `#c8a070` | sRGB #rrggbb colour at the tips |
+| `-tip-width metres` |  | strand tip width in metres, 0 for pointed tips |
+| `-width metres` |  | strand root width in metres (default 0.8 of the distance between strands) |
+
 ## kiln furniture
 
 Generate procedural game interior furniture pieces across medieval, modern, scifi, and tavern styles.
