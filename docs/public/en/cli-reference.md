@@ -2839,7 +2839,7 @@ kiln flipbook [flags]
 
 ## kiln strokes
 
-Render Grease Pencil-style 2D stroke animation (\*.strokes.yaml) into a flipbook sheet, frames, SVG and an onion-skin sheet.
+Render Grease Pencil-style 2D stroke animation (\*.strokes.yaml) into a flipbook sheet, frames, SVG, Lottie, an NSGo Game scene and an onion-skin sheet.
 
 ```sh
 kiln strokes [flags] [<file.strokes.yaml>]
@@ -2853,6 +2853,7 @@ kiln strokes [flags] [<file.strokes.yaml>]
 | `-frames-dir directory` |  | also write every frame as frame\_NNNN.png in directory |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lottie .json` |  | also write the animation as a Lottie (bodymovin) .json of vector shape layers: strokes, fills, tweens and Build as trim paths, at the file's size and fps |
+| `-nsgo .scene.yaml` |  | also write the last frame as an NSGo Game 2D scene .scene.yaml of vectors in file pixels: a layer per layer, and per stroke a polygon2d of its fill and a line2d of its line, its pressure as the width curve and its strength and vertex colours as a gradient |
 | `-o .png` |  | output flipbook sheet .png; the atlas JSON and NSGo Game import sidecar are written beside it |
 | `-onion .png` |  | also write an onion-skin contact sheet .png, each frame over ghosts of its neighbours |
 | `-onion-count int` | `2` | frames ghosted before and after each frame on the -onion sheet (1-8) |

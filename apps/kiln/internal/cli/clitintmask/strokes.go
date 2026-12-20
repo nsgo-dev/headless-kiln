@@ -25,7 +25,7 @@ import (
 var StrokesCommand = &cliassemble2.Command{
 	Name:    "strokes",
 	Args:    "[<file.strokes.yaml>]",
-	Summary: "Render Grease Pencil-style 2D stroke animation (*.strokes.yaml) into a flipbook sheet, frames, SVG and an onion-skin sheet",
+	Summary: "Render Grease Pencil-style 2D stroke animation (*.strokes.yaml) into a flipbook sheet, frames, SVG, Lottie, an NSGo Game scene and an onion-skin sheet",
 	Define:  defineStrokes,
 }
 
@@ -43,6 +43,8 @@ type StrokesResult struct {
 	Onion         string `json:"onion,omitempty"`
 	Lottie        string `json:"lottie,omitempty"`
 	LottieLayers  int    `json:"lottieLayers,omitempty"`
+	NSGo          string `json:"nsgo,omitempty"`
+	NSGoFrame     int    `json:"nsgoFrame,omitempty"`
 	Layers        int    `json:"layers"`
 	Start         int    `json:"start"`
 	Frames        int    `json:"frames"`
@@ -59,13 +61,16 @@ type StrokesResult struct {
 
 	// LottieNotes name what the Lottie file approximates or writes frame by frame.
 	LottieNotes []string `json:"lottieNotes,omitempty"`
+
+	// NSGoNotes name what the NSGo Game scene approximates.
+	NSGoNotes []string `json:"nsgoNotes,omitempty"`
 }
 
 func defineStrokes(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
 		out, atlasFormat, preset, emit string
 		framesDir, svgDir, onion       string
-		lottiePath                     string
+		lottiePath, nsgoPath           string
 		cols, onionCount               int
 		scale                          float64
 		seed                           int64
@@ -79,6 +84,7 @@ func defineStrokes(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&svgDir, "svg-dir", "", "also write every frame as frame_NNNN.svg in `directory`")
 	fs.StringVar(&onion, "onion", "", "also write an onion-skin contact sheet `.png`, each frame over ghosts of its neighbours")
 	fs.StringVar(&lottiePath, "lottie", "", "also write the animation as a Lottie (bodymovin) `.json` of vector shape layers: strokes, fills, tweens and Build as trim paths, at the file's size and fps")
+	fs.StringVar(&nsgoPath, "nsgo", "", "also write the last frame as an NSGo Game 2D scene `.scene.yaml` of vectors in file pixels: a layer per layer, and per stroke a polygon2d of its fill and a line2d of its line, its pressure as the width curve and its strength and vertex colours as a gradient")
 	fs.IntVar(&onionCount, "onion-count", 2, "frames ghosted before and after each frame on the -onion sheet (1-8)")
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("start from a built-in `preset` instead of a file: %s", strings.Join(strokes.Presets, ", ")))
 	fs.Int64Var(&seed, "seed", 0, "-preset variation `seed`")
@@ -104,10 +110,12 @@ func defineStrokes(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("strokes needs a <file.strokes.yaml> or -preset (%s)", strings.Join(strokes.Presets, ", "))
 		case emit != "" && preset == "":
 			return clicore.Usagef("-emit writes a -preset; edit the file you have instead")
-		case out == "" && framesDir == "" && svgDir == "" && onion == "" && lottiePath == "" && emit == "":
-			return clicore.Usagef("strokes needs an output: -o, -frames-dir, -svg-dir, -onion, -lottie or -emit")
+		case out == "" && framesDir == "" && svgDir == "" && onion == "" && lottiePath == "" && nsgoPath == "" && emit == "":
+			return clicore.Usagef("strokes needs an output: -o, -frames-dir, -svg-dir, -onion, -lottie, -nsgo or -emit")
 		case lottiePath != "" && !strings.EqualFold(filepath.Ext(lottiePath), ".json"):
 			return clicore.Usagef("-lottie must end in .json, got %q", lottiePath)
+		case nsgoPath != "" && !strings.HasSuffix(strings.ToLower(nsgoPath), ".scene.yaml"):
+			return clicore.Usagef("-nsgo must end in .scene.yaml, got %q", nsgoPath)
 		case out != "" && !strings.EqualFold(filepath.Ext(out), ".png"):
 			return clicore.Usagef("-o must end in .png, got %q", out)
 		case onion != "" && !strings.EqualFold(filepath.Ext(onion), ".png"):
@@ -222,15 +230,32 @@ func defineStrokes(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			doc.Lottie, doc.LottieLayers, doc.LottieNotes = lottiePath, len(anim.Layers), notes
 		}
+		if nsgoPath != "" {
+			last := frames[len(frames)-1]
+			data, notes, err := last.NSGo(name)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(nsgoPath), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(nsgoPath, data); err != nil {
+				return err
+			}
+			doc.NSGo, doc.NSGoFrame, doc.NSGoNotes = nsgoPath, last.Number, notes
+		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "%d frames of %dx%d, %d layers\n", doc.Frames, doc.CellWidth, doc.CellHeight, doc.Layers)
-			for _, p := range []string{doc.Emitted, doc.Sheet, doc.Atlas, doc.FramesDir, doc.SVGDir, doc.Onion, doc.Lottie} {
+			for _, p := range []string{doc.Emitted, doc.Sheet, doc.Atlas, doc.FramesDir, doc.SVGDir, doc.Onion, doc.Lottie, doc.NSGo} {
 				if p != "" {
 					fmt.Fprintln(w, p)
 				}
 			}
 			for _, n := range doc.LottieNotes {
 				fmt.Fprintln(w, "lottie:", n)
+			}
+			for _, n := range doc.NSGoNotes {
+				fmt.Fprintln(w, "nsgo:", n)
 			}
 		})
 	}
