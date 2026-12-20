@@ -3,13 +3,16 @@ package animrootmotion
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/animclip"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
@@ -30,11 +33,12 @@ var NSGoTerminalStates = []string{"death"}
 
 // NSGoAnimGraph is a template written as an NSGo Game animation graph, with the findings about it.
 type NSGoAnimGraph struct {
-	Graph  *resource.AnimGraph `json:"-"`
-	Model  string              `json:"model"`
-	Layers []string            `json:"layers,omitempty"`
-	States []string            `json:"states,omitempty"`
-	Issues []AnimGraphIssue    `json:"issues"`
+	Graph     *resource.AnimGraph `json:"-"`
+	Model     string              `json:"model"`
+	Layers    []string            `json:"layers,omitempty"`
+	States    []string            `json:"states,omitempty"`
+	Modifiers []string            `json:"modifiers,omitempty"`
+	Issues    []AnimGraphIssue    `json:"issues"`
 	// ErrorCount counts the issues that keep the graph from loading in NSGo Game.
 	ErrorCount   int `json:"errorCount"`
 	WarningCount int `json:"warningCount"`
@@ -285,7 +289,13 @@ func BuildNSGoAnimGraph(doc AnimGraphDocument, rig *gltf.Document, model string)
 		out.States = append(out.States, s.Name)
 	}
 	out.Issues = append(out.Issues, CheckNSGoAnimGraph(ag, rig, NSGoTerminalStates)...)
-	slices.SortStableFunc(out.Issues, func(a, b AnimGraphIssue) int {
+	out.tally()
+	return out
+}
+
+// tally sorts g's issues, errors first, and counts them.
+func (g *NSGoAnimGraph) tally() {
+	slices.SortStableFunc(g.Issues, func(a, b AnimGraphIssue) int {
 		if c := cmp.Compare(issueSeverityRank(a.Severity), issueSeverityRank(b.Severity)); c != 0 {
 			return c
 		}
@@ -297,14 +307,14 @@ func BuildNSGoAnimGraph(doc AnimGraphDocument, rig *gltf.Document, model string)
 		}
 		return cmp.Compare(a.Message, b.Message)
 	})
-	for _, iss := range out.Issues {
+	g.ErrorCount, g.WarningCount = 0, 0
+	for _, iss := range g.Issues {
 		if iss.Severity == "error" {
-			out.ErrorCount++
+			g.ErrorCount++
 		} else {
-			out.WarningCount++
+			g.WarningCount++
 		}
 	}
-	return out
 }
 
 func upperBodyMask(rig *gltf.Document) *resource.AnimGraphMask {
@@ -317,6 +327,196 @@ func upperBodyMask(rig *gltf.Document) *resource.AnimGraphMask {
 		return nil
 	}
 	return &resource.AnimGraphMask{Branch: spine, Weight: 1}
+}
+
+// The post-animation modifiers kiln animgraph -modifiers writes into an NSGo Game graph: foot placement on the ground the game ray-casts, IK chains with the ragdoll's joint limits from each shoulder and hip to the hand and foot, the head's look-at, and the spring bones of the rig's VRMC_springBone setup. NSGoModifierKinds lists them in the order the graph applies them, whatever order they are asked for in.
+const (
+	NSGoModifierFoot    = "foot"
+	NSGoModifierIK      = "ik"
+	NSGoModifierLookAt  = "lookat"
+	NSGoModifierSprings = "springs"
+)
+
+var NSGoModifierKinds = []string{NSGoModifierFoot, NSGoModifierIK, NSGoModifierLookAt, NSGoModifierSprings}
+
+// AddModifiers adds the modifiers of kinds (NSGoModifierKinds) to g's graph for the humanoid rig, its bones found by animcore.InferredBoneMap, and records their names in g.Modifiers. joints are the ragdoll joints kiln collision -ragdoll fits to the rig, which give the IK chains their joint limits and the look-at its yaw and pitch; without them those are unlimited, with a warning. A kind the rig lacks the bones or spring setup for is an error. The modifiers do nothing until the game gives them what they aim for: a ground ray (anim3d.Graph.SetFootPlacementRay), a target on the tip of a chain or on the head (SetModifierTarget), or for spring bones only time.
+func (g *NSGoAnimGraph) AddModifiers(rig *gltf.Document, kinds []string, joints []collision.RagdollJoint) {
+	if g.Graph == nil || len(kinds) == 0 {
+		return
+	}
+	defer g.tally()
+	add := func(sev, code, format string, args ...any) {
+		g.Issues = append(g.Issues, AnimGraphIssue{Severity: sev, Code: code, Message: fmt.Sprintf(format, args...)})
+	}
+	r, err := anim3d.NewRigAllSkins(rig)
+	if err != nil || r.JointCount() == 0 {
+		add("error", "no-skeleton", "the rig has no skeleton to put the %s modifiers on", strings.Join(kinds, ", "))
+		return
+	}
+	bones := animcore.InferredBoneMap(rig, r).Bones
+	bone := func(role string) (int, string, bool) {
+		name := bones[role]
+		idx, ok := r.BoneIndex(name)
+		return idx, name, ok && name != ""
+	}
+	// rest is each joint's rest transform in the model, which the ragdoll's axes are in.
+	rest := make([]math3d.Transform, r.JointCount())
+	done := make([]bool, r.JointCount())
+	var restOf func(i int) math3d.Transform
+	restOf = func(i int) math3d.Transform {
+		if !done[i] {
+			rest[i] = r.RestTransform(i)
+			if p := r.Parent(i); p >= 0 {
+				rest[i] = restOf(p).Mul(rest[i])
+			}
+			done[i] = true
+		}
+		return rest[i]
+	}
+	// limb returns the bones of role prefix+upper, prefix+lower and prefix+tip, each a descendant of the one before.
+	limb := func(prefix, upper, lower, tip string) ([3]string, [3]int, bool) {
+		var names [3]string
+		var idx [3]int
+		for k, role := range []string{prefix + upper, prefix + lower, prefix + tip} {
+			i, name, ok := bone(role)
+			if !ok {
+				return names, idx, false
+			}
+			names[k], idx[k] = name, i
+		}
+		return names, idx, r.IsDescendant(idx[0], idx[1]) && r.IsDescendant(idx[1], idx[2])
+	}
+	// Values are rounded to 1e-4 so the graph reads cleanly and stays the same across architectures.
+	round := func(v float64) float32 { return float32(math.Round(v*1e4) / 1e4) }
+	vec := func(v math3d.Vec3) []float32 {
+		return []float32{round(float64(v.X)), round(float64(v.Y)), round(float64(v.Z))}
+	}
+	rad := func(deg float64) float32 { return round(deg * math.Pi / 180) }
+	jointOf := map[string]collision.RagdollJoint{}
+	for _, j := range joints {
+		jointOf[j.Child] = j
+	}
+	if len(joints) == 0 && (slices.Contains(kinds, NSGoModifierIK) || slices.Contains(kinds, NSGoModifierLookAt)) {
+		add("warning", "no-joint-limits", "no ragdoll could be fitted to the rig's skin, so the IK chains and the look-at turn without joint limits")
+	}
+	// limit is the ragdoll joint above bone k of a limb as a ChainIK limit, measured from the bone's rest rotation: at the shoulder or hip, a cone of its widest swing; at the elbow or knee, a hinge through its flexion range about the axis that swings the limb's lower bone toward flex (forward for a forearm, back for a shin, else up), which ChainIK takes in the bone's own frame. The ragdoll's own hinge axis follows any bend the limb has at rest, which for an A-pose arm is sideways, so the hinge is laid from the bones instead, as the ragdoll lays a straight limb's.
+	limit := func(names [3]string, idx [3]int, k int, flex math3d.Vec3) (resource.AnimGraphJointLimit, bool) {
+		name := names[k]
+		j, ok := jointOf[name]
+		if !ok {
+			if len(joints) > 0 {
+				add("warning", "no-joint-limit", "the ragdoll fitted to the rig has no joint at %s, so IK turns it without a limit", name)
+			}
+			return resource.AnimGraphJointLimit{}, false
+		}
+		if j.Type != collision.JointHinge {
+			return resource.AnimGraphJointLimit{Bone: name, MaxAngle: rad(min(180, max(j.Swing1Deg, j.Swing2Deg)))}, true
+		}
+		upper := restOf(idx[1]).Pos.Sub(restOf(idx[0]).Pos).Norm()
+		lower := restOf(idx[2]).Pos.Sub(restOf(idx[1]).Pos).Norm()
+		var axis math3d.Vec3
+		for _, d := range []math3d.Vec3{flex, {Y: 1}} {
+			if a := lower.Cross(d); a.Len() > 0.15 {
+				axis = a.Norm()
+				break
+			}
+		}
+		if axis.LenSq() == 0 {
+			return resource.AnimGraphJointLimit{}, false
+		}
+		// bend is how far the limb is already flexed at rest, which its range counts from.
+		bend := math.Atan2(float64(upper.Cross(lower).Dot(axis)), float64(upper.Dot(lower))) * 180 / math.Pi
+		local := restOf(idx[k]).Rot.Inverse().RotateVec3(axis).Norm()
+		return resource.AnimGraphJointLimit{Bone: name, Axis: vec(local), MinAngle: rad(min(0, -bend)), MaxAngle: rad(min(180, max(0, j.Swing1Deg-bend)))}, true
+	}
+	var mods []resource.AnimGraphModifier
+	for _, kind := range NSGoModifierKinds {
+		if !slices.Contains(kinds, kind) {
+			continue
+		}
+		switch kind {
+		case NSGoModifierFoot:
+			fp := &resource.AnimGraphFootPlacement{}
+			for _, side := range []string{"Left", "Right"} {
+				leg, idx, ok := limb(side, "UpperLeg", "LowerLeg", "Foot")
+				if !ok {
+					add("warning", "no-leg", "the rig has no %s leg of upper leg, lower leg and foot bones, so foot placement leaves it be", strings.ToLower(side))
+					continue
+				}
+				// Kiln stands a character on y = 0, so its ankle's rest height is how high the foot bone sits over the ground.
+				height := max(0, round(float64(restOf(idx[2]).Pos.Y)))
+				fp.Feet = append(fp.Feet, resource.AnimGraphFoot{Foot: leg[2], UpperLeg: leg[0], LowerLeg: leg[1], FootHeight: height})
+			}
+			if len(fp.Feet) == 0 {
+				add("error", "no-legs", "foot placement needs a leg of upper leg, lower leg and foot bones, each the child of the one before, which the rig has none of")
+				continue
+			}
+			if _, hips, ok := bone("Hips"); ok {
+				fp.Pelvis = hips
+			}
+			mods = append(mods, resource.AnimGraphModifier{Name: "footPlacement", FootPlacement: fp})
+		case NSGoModifierIK:
+			n := len(mods)
+			// glTF models face +Z, so an elbow flexes the forearm toward +Z and a knee the shin toward -Z.
+			for _, c := range []struct {
+				name, side, upper, lower, tip string
+				flex                          math3d.Vec3
+			}{
+				{"leftHandIK", "Left", "UpperArm", "LowerArm", "Hand", math3d.Vec3{Z: 1}},
+				{"rightHandIK", "Right", "UpperArm", "LowerArm", "Hand", math3d.Vec3{Z: 1}},
+				{"leftFootIK", "Left", "UpperLeg", "LowerLeg", "Foot", math3d.Vec3{Z: -1}},
+				{"rightFootIK", "Right", "UpperLeg", "LowerLeg", "Foot", math3d.Vec3{Z: -1}},
+			} {
+				names, idx, ok := limb(c.side, c.upper, c.lower, c.tip)
+				if !ok {
+					add("warning", "no-limb", "the rig has no %s chain of %s, %s and %s bones, so %s is left out", strings.ToLower(c.side), c.upper, c.lower, c.tip, c.name)
+					continue
+				}
+				ch := &resource.AnimGraphChainIK{Root: names[0], Tip: names[2]}
+				for k := range 2 {
+					if lim, ok := limit(names, idx, k, c.flex); ok {
+						ch.Limits = append(ch.Limits, lim)
+					}
+				}
+				// NSGo Game's FABRIK solves the chain's positions unlimited and clamps each joint to its limit once afterwards (nsgo-game v0.7.0 pkg/anim3d/modifiers.go ChainIK.applyFABRIK), which leaves a hinged elbow centimetres short of a target it can reach; CCD keeps to the limits at every iteration, so limited chains use it.
+				if len(ch.Limits) > 0 {
+					ch.Solver = "ccd"
+				}
+				mods = append(mods, resource.AnimGraphModifier{Name: c.name, ChainIK: ch})
+			}
+			if len(mods) == n {
+				add("error", "no-limbs", "IK needs an arm or leg of three bones, each the child of the one before, which the rig has none of")
+			}
+		case NSGoModifierLookAt:
+			idx, head, ok := bone("Head")
+			if !ok {
+				add("error", "no-head", "look-at needs a head bone, which the rig has none of")
+				continue
+			}
+			// glTF models face +Z with +Y up, so those, in the head's own frame, are the axes it aims and keeps up.
+			inv := restOf(idx).Rot.Inverse()
+			la := &resource.AnimGraphLookAt{Bone: head, Forward: vec(inv.RotateVec3(math3d.Vec3{Z: 1}).Norm()), Up: vec(inv.RotateVec3(math3d.Vec3{Y: 1}).Norm())}
+			// The head's ragdoll joint twists about the neck, which turns the face, and swings, which nods it.
+			if j, ok := jointOf[head]; ok && j.Type != collision.JointHinge {
+				la.MaxYaw = rad(min(180, max(math.Abs(j.TwistMinDeg), math.Abs(j.TwistMaxDeg))))
+				la.MaxPitch = rad(min(90, j.Swing1Deg, j.Swing2Deg))
+			} else if len(joints) > 0 {
+				add("warning", "no-joint-limit", "the ragdoll fitted to the rig has no joint at %s, so the look-at turns it without a limit", head)
+			}
+			mods = append(mods, resource.AnimGraphModifier{Name: "lookAt", LookAt: la})
+		case NSGoModifierSprings:
+			sb, err := rig.SpringBone()
+			if err != nil || sb == nil || len(sb.Springs) == 0 {
+				add("error", "no-spring-bones", "the rig has no VRMC_springBone chains for spring bones to load; add hair or skirt chains with kiln rig -chains")
+				continue
+			}
+			mods = append(mods, resource.AnimGraphModifier{Name: "springBones", SpringBones: &resource.AnimGraphSpringBones{FromGLTF: true}})
+		}
+	}
+	g.Graph.Modifiers = append(g.Graph.Modifiers, mods...)
+	for _, m := range mods {
+		g.Modifiers = append(g.Modifiers, m.Name)
+	}
 }
 
 // CheckNSGoAnimGraph reports what in ag would fail to load against rig or would do nothing in NSGo Game: a clip rig has no animation of (missing-clip), a condition or binding on a parameter ag does not declare (undefined-param) or that does not compile (bad-condition), a declared parameter nothing reads (unread-param), and a machine state other than its entry, where the machine rests, and terminal ones with no condition that leaves it for a state that is not terminal (dead-end-state).

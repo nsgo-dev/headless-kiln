@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
@@ -20,7 +21,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
 func checkGraphFile(t *testing.T, path string) (int, []diag.Diagnostic) {
@@ -555,6 +559,217 @@ func TestAnimGraphCLINSGo(t *testing.T) {
 	}
 
 	for _, args := range [][]string{{"-format", "nsgo", rig}, {"-rig", rig, rig}, {"-format", "unity", rig}, {"-format", "nsgo", "-rig", rig, "-o", filepath.Join(dir, "x.json")}} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"animgraph"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("animgraph %v: exit %d, want a usage error", args, code)
+		}
+	}
+}
+
+// TestAnimGraphCLIModifiers writes every -modifiers kind into the graph of kiln rig's clothed humanoid with hair and skirt chains and reads it back as the game will: NSGo Game's parser and validator take it, anim3d binds it to the rig, every bone it names is in the rig, each IK chain runs from parent to child without a gap with a hinge at the elbow or knee and a cone at the shoulder or hip within the ragdoll's limits, and the springs come from the rig's VRMC_springBone setup. Played on the idle, the look-at turns the head to face a target 30 degrees to its side, foot placement lifts the foot over a 10 cm step onto it and keeps the other on the floor, both held to testdata/golden-pose/animgraph-modifiers.pose.json at 1e-4 (t 0 before the modifiers, t 1 after), and an arm's IK, solved by CCD within its limits, brings the hand to within 1 cm of a target the limits allow, its elbow inside its hinge. Without a skin's spring setup -modifiers springs is an error, and an unknown kind or -modifiers without -format nsgo is a usage error.
+func TestAnimGraphCLIModifiers(t *testing.T) {
+	dir := t.TempDir()
+	rig, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
+	if code, r := clitest3.ClipOn(t, rig, "idle", "-duration", "2"); code != clicore.ExitOK {
+		t.Fatalf("clip idle: exit %d %s", code, r.Error)
+	}
+	out := filepath.Join(dir, "hero.animgraph.yaml")
+	code, st, errOut := clitest1.RunCapture(t, "animgraph", "-format", "nsgo", "-rig", rig, "-template", "locomotion", "-modifiers", "springs, lookat,ik,foot", "-o", out, "-json")
+	var res clicore.AnimgraphResult
+	clitest1.DecodeOne(t, st, &res)
+	if code != clicore.ExitOK || res.NSGo == nil || res.Output != out {
+		t.Fatalf("animgraph -modifiers: exit %d %+v\n%s", code, res.NSGo, errOut)
+	}
+	wantMods := []string{"footPlacement", "leftHandIK", "rightHandIK", "leftFootIK", "rightFootIK", "lookAt", "springBones"}
+	if !slices.Equal(res.NSGo.Modifiers, wantMods) {
+		t.Fatalf("modifiers %v, want %v", res.NSGo.Modifiers, wantMods)
+	}
+	for _, iss := range res.NSGo.Issues {
+		if strings.Contains(iss.Code, "joint-limit") || strings.HasPrefix(iss.Code, "no-") {
+			t.Errorf("unexpected issue %+v", iss)
+		}
+	}
+
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag, err := resource.ParseAs[*resource.AnimGraph](data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ag.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	doc := clitest1.LoadDoc(t, rig)
+	r, err := anim3d.NewRigAllSkins(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := func(name string) int {
+		t.Helper()
+		i, ok := r.BoneIndex(name)
+		if !ok {
+			t.Fatalf("the graph names bone %q, which the rig lacks", name)
+		}
+		return i
+	}
+	var limits map[string]resource.AnimGraphJointLimit
+	var lookAt *resource.AnimGraphLookAt
+	for _, m := range ag.Modifiers {
+		switch {
+		case m.FootPlacement != nil:
+			fp := m.FootPlacement
+			if idx(fp.Pelvis); len(fp.Feet) != 2 {
+				t.Fatalf("footPlacement %+v, want two feet", fp)
+			}
+			for _, f := range fp.Feet {
+				if r.Parent(idx(f.Foot)) != idx(f.LowerLeg) || r.Parent(idx(f.LowerLeg)) != idx(f.UpperLeg) || f.FootHeight <= 0.02 || f.FootHeight > 0.2 {
+					t.Errorf("foot %+v is not a contiguous leg with the ankle a few cm over the floor", f)
+				}
+			}
+		case m.ChainIK != nil:
+			ch := m.ChainIK
+			chain, ok := r.Chain(ch.Root, ch.Tip)
+			if !ok || len(chain) != 3 || r.Parent(chain[1]) != chain[0] || r.Parent(chain[2]) != chain[1] {
+				t.Fatalf("%s: %s..%s is chain %v, want three contiguous bones", m.Name, ch.Root, ch.Tip, chain)
+			}
+			if len(ch.Limits) != 2 || ch.Limits[0].Bone != ch.Root || ch.Limits[1].Bone != r.BoneName(chain[1]) {
+				t.Fatalf("%s limits %+v, want the root's and the middle bone's", m.Name, ch.Limits)
+			}
+			root, mid := ch.Limits[0], ch.Limits[1]
+			if len(root.Axis) != 0 || root.MaxAngle <= 0.5 || root.MaxAngle > math.Pi {
+				t.Errorf("%s: shoulder or hip limit %+v, want a cone", m.Name, root)
+			}
+			if len(mid.Axis) != 3 || math.Abs(math.Hypot(float64(mid.Axis[0]), math.Hypot(float64(mid.Axis[1]), float64(mid.Axis[2])))-1) > 1e-3 || mid.MinAngle > 0 || mid.MaxAngle < 1.5 || mid.MaxAngle > math.Pi {
+				t.Errorf("%s: elbow or knee limit %+v, want a hinge bending well over 90 degrees", m.Name, mid)
+			}
+			if limits == nil {
+				limits = map[string]resource.AnimGraphJointLimit{}
+			}
+			limits[m.Name] = mid
+		case m.LookAt != nil:
+			lookAt = m.LookAt
+			idx(lookAt.Bone)
+			if lookAt.MaxYaw <= 0.3 || lookAt.MaxYaw > math.Pi || lookAt.MaxPitch <= 0.2 || lookAt.MaxPitch > math.Pi/2 {
+				t.Errorf("lookAt %+v, want the head's ragdoll twist and swing", lookAt)
+			}
+		case m.SpringBones != nil:
+			if !m.SpringBones.FromGLTF {
+				t.Errorf("springBones %+v, want them from the rig's VRMC_springBone", m.SpringBones)
+			}
+		}
+	}
+
+	g, err := anim3d.ParseGraph(data, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// world is each joint's world transform under pose, with the model at the origin.
+	world := func(pose anim3d.Pose) []math3d.Transform {
+		w := make([]math3d.Transform, len(pose.Joints))
+		done := make([]bool, len(pose.Joints))
+		var at func(i int) math3d.Transform
+		at = func(i int) math3d.Transform {
+			if !done[i] {
+				w[i] = pose.Joints[i]
+				if p := r.Parent(i); p >= 0 {
+					w[i] = at(p).Mul(w[i])
+				}
+				done[i] = true
+			}
+			return w[i]
+		}
+		for i := range w {
+			at(i)
+		}
+		return w
+	}
+	head := idx(lookAt.Bone)
+	fwdLocal := math3d.Vec3{X: lookAt.Forward[0], Y: lookAt.Forward[1], Z: lookAt.Forward[2]}
+	golden := func(tm float64, w []math3d.Transform) clitest4.RetargetPoseAt {
+		at := clitest4.RetargetPoseAt{T: tm}
+		for _, name := range []string{"Hips", "Head", "LeftFoot", "RightFoot"} {
+			p := w[idx(name)].Pos
+			at.Nodes = append(at.Nodes, clitest2.RetargetPoseNode{Name: name, Pos: [3]float32{p.X, p.Y, p.Z}})
+		}
+		// HeadAim is 10 cm along the way the head faces.
+		aim := w[head].Pos.Add(w[head].Rot.RotateVec3(fwdLocal).Norm().Scale(0.1))
+		at.Nodes = append(at.Nodes, clitest2.RetargetPoseNode{Name: "HeadAim", Pos: [3]float32{aim.X, aim.Y, aim.Z}})
+		return at
+	}
+
+	idle := g.Update(0).Clone()
+	before := world(idle)
+	// The target is 1 m from the head at its height, 30 degrees round from the way the model faces (+Z) toward +X.
+	sin, cos := float32(math.Sin(math.Pi/6)), float32(math.Cos(math.Pi/6))
+	target := before[head].Pos.Add(math3d.Vec3{X: sin, Z: cos})
+	g.SetModifierTarget(lookAt.Bone, target)
+	// The floor is 10 cm higher on the +X side, under the left foot.
+	const step = 0.1
+	ground := func(x float32) float32 {
+		if x > 0 {
+			return step
+		}
+		return 0
+	}
+	g.SetFootPlacementRay(func(from, to math3d.Vec3) (math3d.Vec3, math3d.Vec3, bool) {
+		y := ground(from.X)
+		if y > from.Y || y < to.Y {
+			return math3d.Vec3{}, math3d.Vec3{}, false
+		}
+		return math3d.Vec3{X: from.X, Y: y, Z: from.Z}, math3d.Vec3{Y: 1}, true
+	})
+	posed := g.ApplyModifiers(idle, math3d.Mat4Identity(), 0).Clone()
+	after := world(posed)
+
+	face := after[head].Rot.RotateVec3(fwdLocal).Norm()
+	if want := target.Sub(after[head].Pos).Norm(); face.Dot(want) < 0.9995 {
+		t.Errorf("the head faces %v, want toward the target %v", face, want)
+	}
+	if rest := before[head].Rot.RotateVec3(fwdLocal).Norm(); rest.Dot(face) > 0.9 {
+		t.Errorf("the head barely turned: from %v to %v", rest, face)
+	}
+	for _, f := range ag.Modifiers[0].FootPlacement.Feet {
+		foot := idx(f.Foot)
+		x := before[foot].Pos.X
+		if got, want := after[foot].Pos.Y, ground(x)+f.FootHeight; math.Abs(float64(got-want)) > 1e-3 {
+			t.Errorf("%s at x %.3f ends at height %.4f, want the floor's %.2f plus its foot height %.4f", f.Foot, x, got, ground(x), f.FootHeight)
+		}
+	}
+	if lifted := after[idx("LeftFoot")].Pos.Y - before[idx("LeftFoot")].Pos.Y; before[idx("LeftFoot")].Pos.X <= 0 || lifted < step/2 {
+		t.Errorf("the left foot at x %.3f lifted %.4f m, want it on the +X side and onto the step", before[idx("LeftFoot")].Pos.X, lifted)
+	}
+	clitest4.AssertPoseGolden(t, filepath.Join("testdata", "golden-pose", "animgraph-modifiers.pose.json"), []clitest4.RetargetPoseAt{golden(0, before), golden(1, after)})
+
+	// The left arm's IK, alone: its hand reaches from the idle for a point with the elbow bent a little forward of the rest pose, which the shoulder's cone and the elbow's hinge, measured from the rest pose, both allow, and its elbow bends no further than its hinge allows.
+	g.Modifiers().ClearTarget(lookAt.Bone)
+	g.SetFootPlacementRay(nil)
+	hand, elbow := idx("LeftHand"), idx("LeftLowerArm")
+	rest := world(r.RestPose())
+	shoulder := rest[idx("LeftUpperArm")].Pos
+	reach := shoulder.Add(rest[hand].Pos.Sub(shoulder).Scale(0.8)).Add(math3d.Vec3{Z: 0.1})
+	g.SetModifierTarget("LeftHand", reach)
+	ikPose := g.ApplyModifiers(idle, math3d.Mat4Identity(), 0).Clone()
+	ik := world(ikPose)
+	if was, now := before[hand].Pos.Dist(reach), ik[hand].Pos.Dist(reach); now > 0.01 {
+		t.Errorf("the left hand ended %.4f m from its target, from %.4f m", now, was)
+	}
+	lim := limits["leftHandIK"]
+	local := ikPose.Joints[elbow].Rot.Norm()
+	clamped := anim3d.ClampJointLimit(local, r.RestTransform(elbow).Rot, anim3d.JointLimit{Axis: math3d.Vec3{X: lim.Axis[0], Y: lim.Axis[1], Z: lim.Axis[2]}, MinAngle: lim.MinAngle, MaxAngle: lim.MaxAngle})
+	if math.Abs(float64(local.Dot(clamped))) < 0.9999 {
+		t.Errorf("the left elbow's rotation %v is outside its hinge limit %+v", local, lim)
+	}
+
+	bare := clitest4.GraphRig(t)
+	bareRig := filepath.Join(bare, "rig.glb")
+	code, st, _ = clitest1.RunCapture(t, "animgraph", "-format", "nsgo", "-rig", bareRig, "-template", "locomotion", "-modifiers", "springs", "-o", filepath.Join(bare, "x.animgraph.yaml"), "-json")
+	res = clicore.AnimgraphResult{}
+	clitest1.DecodeOne(t, st, &res)
+	if code != clicore.ExitFailed || res.NSGo == nil || !slices.ContainsFunc(res.NSGo.Issues, func(iss animrootmotion.AnimGraphIssue) bool { return iss.Code == "no-spring-bones" }) {
+		t.Errorf("-modifiers springs on a rig without spring bones: exit %d %+v, want a no-spring-bones error", code, res.NSGo)
+	}
+	for _, args := range [][]string{{"-format", "nsgo", "-rig", rig, "-modifiers", "tail"}, {"-modifiers", "foot", rig}} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"animgraph"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("animgraph %v: exit %d, want a usage error", args, code)
 		}
