@@ -816,7 +816,7 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
-| `-export engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal, mtlx (comma-separated) instead of rendering a preview |
+| `-export engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal, mtlx, nsgo (comma-separated) instead of rendering a preview |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
@@ -835,7 +835,7 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
-| `-toon` |  | -export: write toon materials of kiln's engine toon shaders (as kiln shader -engine writes them) for unity-urp, godot, unreal, binding each material's base colour, texture and toon look, instead of the engines' lit materials |
+| `-toon` |  | -export: write toon materials of kiln's engine toon shaders (as kiln shader -engine writes them) for unity-urp, godot, unreal, nsgo, binding each material's base colour, texture and toon look, instead of the engines' lit materials |
 | `-toon-pack dir` |  | -export -toon: kiln shader -type pack output dir whose toon ramp, rim LUT and parameters the toon materials use (default: the default pack's) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in, keeping their textures/ and unity-\* subfolders (default Assets/Kiln/\<model>) |
 | `-unitypackage file` |  | -export unity-urp or unity-hdrp: also pack the Unity materials and the textures they sample, each with its .meta, into this .unitypackage file |
