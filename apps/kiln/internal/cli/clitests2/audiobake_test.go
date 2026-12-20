@@ -6,12 +6,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/rhythm"
 	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 )
 
@@ -141,6 +143,151 @@ func TestAudiobakeCLIErrors(t *testing.T) {
 		{in, "-sound", wav, "-target", "Nope/scale.y", "-o", out},
 		{in, "-sound", wav, "-target", "Head/scale.y", "-low-hz", "5000", "-o", out},
 		{in, "-sound", wav, "-target", "Head/scale.y", "-fps", "0", "-o", out},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"audiobake"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("audiobake %v: exit %d, want usage", args, code)
+		}
+	}
+}
+
+// audiobakeBeatmapWAV writes 12 s of mono clicks at 120 bpm from 0.37 s at 44.1 kHz, every fourth louder.
+func audiobakeBeatmapWAV(t *testing.T, path string) {
+	t.Helper()
+	const rate = 44100
+	s := make([]float64, 12*rate)
+	for k := 0; ; k++ {
+		c := 0.37 + float64(k)*0.5
+		if c > 11.5 {
+			break
+		}
+		amp := 0.35
+		if k%4 == 0 {
+			amp = 0.8
+		}
+		i0 := int(math.Round(c * rate))
+		for i := i0; i < i0+rate/20; i++ {
+			d := float64(i-i0) / rate
+			s[i] += amp * math.Exp(-d/0.004) * math.Sin(2*math.Pi*2000*d)
+		}
+	}
+	wav, err := sound.EncodeWAV(s, rate, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, wav, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAudiobakeCLIBeatmap(t *testing.T) {
+	dir := t.TempDir()
+	wav := filepath.Join(dir, "clicks.wav")
+	audiobakeBeatmapWAV(t, wav)
+	bm, notes, click := filepath.Join(dir, "out", "clicks.beatmap.yaml"), filepath.Join(dir, "out", "notes.json"), filepath.Join(dir, "out", "click.wav")
+	var files [2][3][]byte
+	for i := range files {
+		code, stdout, stderr := clitest1.RunCapture(t, "audiobake", "-sound", wav, "-beatmap", bm, "-notes", notes, "-quantize", "1/8", "-click", click, "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("audiobake: %d %s %s", code, stdout, stderr)
+		}
+		var doc struct {
+			OK      bool `json:"ok"`
+			Beatmap struct {
+				Out      string  `json:"out"`
+				Format   string  `json:"format"`
+				OffsetMs float64 `json:"offsetMs"`
+				Meter    struct {
+					BeatsPerBar int  `json:"beatsPerBar"`
+					Inferred    bool `json:"inferred"`
+				} `json:"meter"`
+				Segments []struct {
+					BPM        float64 `json:"bpm"`
+					Confidence float64 `json:"confidence"`
+				} `json:"segments"`
+				Notes  int `json:"notes"`
+				Clicks int `json:"clicks"`
+			} `json:"beatmap"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &doc); err != nil || !doc.OK {
+			t.Fatalf("json %s (%v)", stdout, err)
+		}
+		b := doc.Beatmap
+		if b.Out != bm || b.Format != "beatmap" || math.Abs(b.OffsetMs-370) > 10 || b.Meter.BeatsPerBar != 4 || !b.Meter.Inferred || len(b.Segments) != 1 || math.Abs(b.Segments[0].BPM-120) > 0.5 || b.Segments[0].Confidence < 0.95 || b.Notes != 23 || b.Clicks != 24 {
+			t.Fatalf("beatmap report %+v", b)
+		}
+		for j, p := range []string{bm, notes, click} {
+			var err error
+			if files[i][j], err = os.ReadFile(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for j := range files[0] {
+		if !bytes.Equal(files[0][j], files[1][j]) {
+			t.Errorf("output %d differs between runs", j)
+		}
+	}
+	m, err := rhythm.ParseBeatMap(files[0][0])
+	if err != nil {
+		t.Fatalf("%v\n%s", err, files[0][0])
+	}
+	if again, err := rhythm.EncodeBeatMap(m); err != nil || !bytes.Equal(again, files[0][0]) {
+		t.Errorf("beat map does not round-trip (%v):\n%s", err, files[0][0])
+	}
+	if m.Title != "clicks" || len(m.Tempos) != 1 || len(m.Meters) != 1 {
+		t.Errorf("beat map %+v", m)
+	}
+	var nf struct {
+		Quantize string `json:"quantize"`
+		Notes    []struct {
+			Beat float64 `json:"beat"`
+			Bar  int     `json:"bar"`
+		} `json:"notes"`
+	}
+	if err := json.Unmarshal(files[0][1], &nf); err != nil || nf.Quantize != "1/8" || len(nf.Notes) != 23 {
+		t.Fatalf("notes %s (%v)", files[0][1], err)
+	}
+	for k, n := range nf.Notes {
+		if n.Beat != float64(k) || n.Bar != k/4 {
+			t.Errorf("note %d on beat %g bar %d", k, n.Beat, n.Bar)
+		}
+	}
+	pcm, err := sound.DecodePCM(files[0][2])
+	if err != nil || pcm.SampleRate != 44100 || pcm.Channels != 1 || pcm.Frames() != 12*44100 {
+		t.Fatalf("click wav: %v", err)
+	}
+
+	// osu! timing points, and text output.
+	osu := filepath.Join(dir, "clicks.osu.txt")
+	code, stdout, stderr := clitest1.RunCapture(t, "audiobake", "-sound", wav, "-beatmap", osu, "-format", "osu")
+	if code != clicore.ExitOK {
+		t.Fatalf("audiobake -format osu: %d %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "4/4 (inferred), 1 tempo") || !strings.Contains(stdout, "wrote "+osu) {
+		t.Errorf("stdout %q", stdout)
+	}
+	data, err := os.ReadFile(osu)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(data)), "\n"); len(lines) != 2 || lines[0] != "[TimingPoints]" || !strings.HasSuffix(lines[1], ",4,0,0,100,1,0") {
+		t.Errorf("osu timing points %q", data)
+	}
+}
+
+func TestAudiobakeCLIBeatmapErrors(t *testing.T) {
+	dir := t.TempDir()
+	wav := filepath.Join(dir, "clicks.wav")
+	audiobakeTestWAV(t, wav)
+	bm := filepath.Join(dir, "b.beatmap.yaml")
+	for _, args := range [][]string{
+		{"-sound", wav, "-tempo-changes", "-beats-out", filepath.Join(dir, "b.json")},
+		{"-sound", wav, "-beatmap", bm, "-format", "midi"},
+		{"-sound", wav, "-notes", filepath.Join(dir, "n.json"), "-format", "osu"},
+		{"-sound", wav, "-beatmap", bm, "-quantize", "1/8"},
+		{"-sound", wav, "-notes", filepath.Join(dir, "n.json"), "-quantize", "1/3"},
+		{"-sound", wav, "-beatmap", bm, "-min-bpm", "180", "-max-bpm", "90"},
+		{"-sound", wav, "-click", filepath.Join(dir, "c.mp3")},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"audiobake"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("audiobake %v: exit %d, want usage", args, code)
