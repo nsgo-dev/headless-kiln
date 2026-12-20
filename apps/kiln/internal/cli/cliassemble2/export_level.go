@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/worldpartition"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -24,13 +25,13 @@ import (
 func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scenePath string, asJSON bool) error {
 	var other []string
 	for name := range set {
-		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "unitypackage", "unity-root", "data-layers", "json"}, name) {
+		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "unitypackage", "unity-root", "data-layers", "partition", "cell-budget", "json"}, name) {
 			other = append(other, "-"+name)
 		}
 	}
 	if len(other) > 0 {
 		sort.Strings(other)
-		return clicore.Usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers, -unitypackage, -unity-root, -data-layers and -json, not %s", strings.Join(other, ", "))
+		return clicore.Usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers, -unitypackage, -unity-root, -data-layers, -partition, -cell-budget and -json, not %s", strings.Join(other, ", "))
 	}
 	var engines []string
 	for _, e := range clicore.SplitClipList(l.Engines) {
@@ -69,6 +70,24 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 			return clicore.Usagef("-data-layers %v", err)
 		}
 	}
+	var partition *worldpartition.Spec
+	if l.Partition != "" {
+		if !slices.Contains(engines, "nsgo") {
+			return clicore.Usagef("-partition needs -level nsgo")
+		}
+		sp, err := worldpartition.ParseSpec(l.Partition)
+		if err != nil {
+			return clicore.Usagef("-partition %v", err)
+		}
+		partition = &sp
+	}
+	budget, err := clibakemaps.ParseCellBudget(l.CellBudget)
+	if err != nil {
+		return clicore.Usagef("%v", err)
+	}
+	if budget > 0 && partition == nil {
+		return clicore.Usagef("-cell-budget needs -partition")
+	}
 	if l.Threshold < 0 {
 		return clicore.Usagef("-instance-threshold must be at least 0, got %d", l.Threshold)
 	}
@@ -94,6 +113,21 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 	for _, d := range rep.DataLayerDiagnostics {
 		d.File = scenePath
 		doc.Diagnostics = append(doc.Diagnostics, d)
+	}
+	var preview string
+	if partition != nil {
+		if files, doc.Partition, preview, err = clibakemaps.PartitionLevel(files, clicore.SceneBase(scenePath), *partition, budget); err != nil {
+			return fmt.Errorf("export -level: %w", err)
+		}
+		for i := range rep.Engines {
+			if rep.Engines[i].Engine == "nsgo" {
+				rep.Engines[i].Files = append(rep.Engines[i].Files, preview)
+			}
+		}
+		for _, d := range doc.Partition.Diagnostics {
+			d.File = scenePath
+			doc.Diagnostics = append(doc.Diagnostics, d)
+		}
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -184,6 +218,9 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 				editor = ", editor-only"
 			}
 			fmt.Fprintf(a.Stdout, "data layer %s (%s%s): %s\n", d.Name, d.State, editor, strings.Join(d.Objects, ", "))
+		}
+		if doc.Partition != nil {
+			clibakemaps.PrintPartition(a.Stdout, doc.Partition, preview)
 		}
 		if doc.UnityPackage != "" {
 			fmt.Fprintf(a.Stdout, "unitypackage: %s\n", doc.UnityPackage)
