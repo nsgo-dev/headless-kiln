@@ -17,8 +17,14 @@ type RetargetPoseAt struct {
 	Nodes []clitest2.RetargetPoseNode `json:"nodes"`
 }
 
-// assertPoseGolden compares the joint positions in golden with the pose file at path within poseTol, writing the file first under -update.
+// AssertPoseGolden compares the joint positions in golden with the pose file at path within clitest1.PoseTol, writing the file first under -update.
 func AssertPoseGolden(t *testing.T, path string, golden []RetargetPoseAt) {
+	t.Helper()
+	AssertPoseGoldenWithin(t, path, golden, clitest1.PoseTol)
+}
+
+// AssertPoseGoldenWithin is AssertPoseGolden within tol metres, for poses an iterative solver produces, which arm64's fused multiply-adds and amd64's separate ones leave further apart than clitest1.PoseTol.
+func AssertPoseGoldenWithin(t *testing.T, path string, golden []RetargetPoseAt, tol float64) {
 	t.Helper()
 	if *clitest1.Update {
 		// One line per joint keeps the file short and its diffs readable.
@@ -61,7 +67,7 @@ func AssertPoseGolden(t *testing.T, path string, golden []RetargetPoseAt) {
 		for j := range min(len(want[i].Nodes), len(golden[i].Nodes)) {
 			g, w := golden[i].Nodes[j], want[i].Nodes[j]
 			for k := range 3 {
-				if g.Name != w.Name || math.Abs(float64(g.Pos[k]-w.Pos[k])) > clitest1.PoseTol {
+				if g.Name != w.Name || math.Abs(float64(g.Pos[k]-w.Pos[k])) > tol {
 					bad = append(bad, fmt.Sprintf("t=%v %s: %v, want %s %v", golden[i].T, g.Name, g.Pos, w.Name, w.Pos))
 					break
 				}
@@ -69,6 +75,6 @@ func AssertPoseGolden(t *testing.T, path string, golden []RetargetPoseAt) {
 		}
 	}
 	if len(want) != len(golden) || len(bad) > 0 {
-		t.Errorf("pose differs from %s beyond %g (rerun with -update if intended):\n%s", path, clitest1.PoseTol, strings.Join(bad, "\n"))
+		t.Errorf("pose differs from %s beyond %g (rerun with -update if intended):\n%s", path, tol, strings.Join(bad, "\n"))
 	}
 }
