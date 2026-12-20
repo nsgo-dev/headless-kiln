@@ -8,6 +8,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,7 +61,7 @@ func synth(n, period, arm int, fringe bool) []*image.NRGBA {
 }
 
 func defaults() Options {
-	return Options{Key: KeyAuto, Tolerance: 0.25, Softness: 0.1, Despill: 0.75, Loop: LoopAuto, Anchor: AnchorBottomCenter, Trim: true}
+	return Options{Key: KeyAuto, Tolerance: 0.25, Softness: 0.1, Despill: 1, Loop: LoopAuto, Anchor: AnchorBottomCenter, Trim: true}
 }
 
 func run(t *testing.T, seq *Sequence, o Options) *Result {
@@ -416,6 +417,14 @@ func TestAtlasCarriesTiming(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil || !doc.Loop || len(doc.Sprites) != 8 || doc.Sprites[0].Duration != 100 {
 		t.Fatalf("json timing %v: %s", err, data)
 	}
+	// The default atlas is nearly square and no larger than -pow2's, which rounds its sides up.
+	pot, err := WriteAtlas(res, dir, AtlasOptions{Format: "phaser", Name: "pot", Pad: 2, Pow2: true})
+	if err != nil || pot.Width&(pot.Width-1) != 0 || pot.Height&(pot.Height-1) != 0 {
+		t.Fatalf("pow2 atlas %v %dx%d", err, pot.Width, pot.Height)
+	}
+	if at.Width*at.Height > pot.Width*pot.Height || max(at.Width, at.Height) > 2*min(at.Width, at.Height) {
+		t.Errorf("atlas %dx%d against pow2 %dx%d", at.Width, at.Height, pot.Width, pot.Height)
+	}
 	if lib, err := WriteAtlas(res, dir, AtlasOptions{Format: "libgdx", Name: "gdx"}); err != nil || lib.Timed {
 		t.Fatalf("libgdx %v %+v", err, lib)
 	}
@@ -471,4 +480,78 @@ func TestFlipbookGolden(t *testing.T) {
 		}
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "flipbook.png"), strip, gametest.GoldenTolerance{Channel: 2, MaxRatio: 0.01})
+}
+
+// synthAA draws n frames of a round-headed walker anti-aliased into a shaded green screen with 4x4 supersampling, so its edge pixels mix the subject's colours with the backdrop, as a render or a video model's frames do.
+func synthAA(n int) []*image.NRGBA {
+	out := make([]*image.NRGBA, n)
+	for i := range out {
+		img := image.NewNRGBA(image.Rect(0, 0, 40, 40))
+		swing := 6 * math.Sin(float64(i)/float64(n)*2*math.Pi)
+		at := func(x, y float64) ([3]float64, bool) {
+			switch {
+			case (x-20)*(x-20)+(y-10)*(y-10) <= 25:
+				return [3]float64{90, 60, 40}, true
+			case math.Abs(x-20) <= 5 && y > 14 && y < 28:
+				return [3]float64{200, 70, 50}, true
+			case math.Abs(x-(20+swing*(y-28)/10)) <= 1.8 && y >= 28 && y < 38:
+				return [3]float64{70, 60, 110}, true
+			}
+			return [3]float64{}, false
+		}
+		for y := range 40 {
+			for x := range 40 {
+				var sum [3]float64
+				for j := range 4 {
+					for k := range 4 {
+						c, ok := at(float64(x)+(float64(k)+0.5)/4, float64(y)+(float64(j)+0.5)/4)
+						if !ok {
+							s := 0.85 + 0.15*float64(y)/40
+							c = [3]float64{30 * s, 200 * s, 60 * s}
+						}
+						for ch := range 3 {
+							sum[ch] += c[ch] / 16
+						}
+					}
+				}
+				img.SetNRGBA(x, y, color.NRGBA{uint8(sum[0]), uint8(sum[1]), uint8(sum[2]), 255})
+			}
+		}
+		out[i] = img
+	}
+	return out
+}
+
+// TestKeyNeutralizesAntiAliasedEdges holds that, with the default options, no visible pixel of anti-aliased frames keeps the green screen's lead, partly transparent or not, and transparent pixels carry no colour that filtering could bleed.
+func TestKeyNeutralizesAntiAliasedEdges(t *testing.T) {
+	o := defaults()
+	o.Loop = LoopNone
+	res := run(t, &Sequence{Frames: synthAA(6), Source: SourcePNG}, o)
+	if len(res.Report.Key.ResidueFrames) != 0 {
+		t.Errorf("residue %v in frames %v", res.Report.Key.Residue, res.Report.Key.ResidueFrames)
+	}
+	for i, f := range res.Frames {
+		bad, bleed := 0, 0
+		var example string
+		for p := 0; p < len(f.Image.Pix); p += 4 {
+			px := f.Image.Pix[p : p+4]
+			switch {
+			case px[3] == 0 && (px[0] != 0 || px[1] != 0 || px[2] != 0):
+				bleed++
+			case px[3] > 0 && int(px[1])-int(max(px[0], px[2])) > 8:
+				if bad == 0 {
+					example = fmt.Sprint(px)
+				}
+				bad++
+			}
+		}
+		if bad > 0 || bleed > 0 {
+			t.Errorf("frame %d: %d visible pixels keep the green lead (first %s), %d transparent pixels keep colour", i, bad, example, bleed)
+		}
+	}
+	// A weak despill leaves the tint, which the residue check flags.
+	o.Despill = 0.25
+	if res = run(t, &Sequence{Frames: synthAA(6), Source: SourcePNG}, o); len(res.Report.Key.ResidueFrames) != 6 {
+		t.Errorf("despill 0.25: residue %v in frames %v", res.Report.Key.Residue, res.Report.Key.ResidueFrames)
+	}
 }

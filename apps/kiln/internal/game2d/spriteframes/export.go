@@ -25,6 +25,8 @@ type AtlasOptions struct {
 	Name    string
 	MaxSize int
 	Pad     int
+	// Pow2 rounds the atlas's sides up to powers of two, for engines and GPUs that need them; without it the atlas is the tightest rectangle MaxRects finds.
+	Pow2 bool
 	// Loop says whether the animation repeats; it plays once otherwise.
 	Loop bool
 }
@@ -49,7 +51,7 @@ func FrameName(name string, i, n int) string {
 	return fmt.Sprintf("%s_%0*d", name, digits, i)
 }
 
-// WriteAtlas packs res's frames with mediasprite's MaxRects packer, each trimmed with its offset kept and pixel-identical frames stored once, and writes <name>.png and the metadata of opts.Format to dir, with each frame's time and pivot where the format has a place for them.
+// WriteAtlas packs res's frames with mediasprite's MaxRects packer into a tight, nearly square rectangle (packSquare; power-of-two sides with opts.Pow2), each trimmed with its offset kept and pixel-identical frames stored once, and writes <name>.png and the metadata of opts.Format to dir, with each frame's time and pivot where the format has a place for them.
 func WriteAtlas(res *Result, dir string, opts AtlasOptions) (*Atlas, error) {
 	format, err := mediasprite.ParseSpriteAtlasFormat(opts.Format)
 	if err != nil {
@@ -64,8 +66,8 @@ func WriteAtlas(res *Result, dir string, opts AtlasOptions) (*Atlas, error) {
 	if opts.MaxSize > 0 {
 		po.MaxSize = opts.MaxSize
 	}
-	po.Pad = opts.Pad
-	packed, err := mediasprite.PackSpriteAtlas(inputs, po)
+	po.Pad, po.Pow2 = opts.Pad, opts.Pow2
+	packed, err := packSquare(inputs, po)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +102,30 @@ func WriteAtlas(res *Result, dir string, opts AtlasOptions) (*Atlas, error) {
 		return nil, err
 	}
 	return at, nil
+}
+
+// packSquare packs inputs as nearly square as MaxRects allows. Without Pow2 the packer keeps the smallest area it finds within MaxSize on a side, which for a run of equal frames is often a strip one frame wide, as tall as every frame together; so the side limit starts at the square root of the frames' area and grows by a sixteenth until they fit, and the packer's tightest rectangle within it is kept. With Pow2 the packer already compares square-ish power-of-two sizes.
+func packSquare(inputs []mediasprite.SpriteAtlasInput, po mediasprite.SpriteAtlasOptions) (*mediasprite.SpriteAtlasResult, error) {
+	if po.Pow2 {
+		return mediasprite.PackSpriteAtlas(inputs, po)
+	}
+	limit := po.MaxSize
+	area, side := 0, 0
+	for _, in := range inputs {
+		b := in.Image.Bounds()
+		area += (b.Dx() + po.Pad) * (b.Dy() + po.Pad)
+		side = max(side, b.Dx(), b.Dy())
+	}
+	s := max(mediasprite.MinSpriteAtlasMaxSize, side, int(math.Ceil(math.Sqrt(float64(area)))))
+	for s < limit {
+		po.MaxSize = s
+		if res, err := mediasprite.PackSpriteAtlas(inputs, po); err == nil {
+			return res, nil
+		}
+		s += max(4, s/16)
+	}
+	po.MaxSize = limit
+	return mediasprite.PackSpriteAtlas(inputs, po)
 }
 
 // timePhaser adds TexturePacker's per-frame duration and pivot and one Aseprite frame tag over every frame to a phaser (JSON Hash) atlas, which NSGo Game's sprite.LoadAtlas turns into an animation, looping unless the tag repeats once.

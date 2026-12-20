@@ -107,6 +107,7 @@ func readPNG(path string) (*image.NRGBA, error) {
 	if err != nil {
 		return nil, err
 	}
+	// NSGo decodes only an image's first frame publicly, so animated PNGs are refused until it can decode them frame by frame: https://github.com/nsgo-dev/nsgo/issues/5145
 	if isAPNG(data) {
 		return nil, fmt.Errorf("%s is an animated PNG, which Kiln cannot decode frame by frame: convert it to PNG frames or a GIF first", path)
 	}
