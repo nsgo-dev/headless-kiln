@@ -328,7 +328,7 @@ func NewScene2D(name, source, level string, w, h float64, bounds Rect) *scenefor
 		Layers: []sceneformat.LayerDoc{{Name: "world", Tilemap: &sceneformat.TilemapDoc{Source: source, Level: level}}}}
 }
 
-// ApplyBounds2D gives each 2D vcam of sys that Apply wrote its zone's view bounds, read from the zone's confiner box object in doc. NSGo Game v0.7.0 builds 2D vcams with the scene camera's bounds only and reads no confiner for them, so a game calls this after BuildVCamDirector; it reports how many vcams it bounded.
+// ApplyBounds2D gives each 2D vcam of sys that Apply wrote its zone's view bounds, read from the zone's confiner box object in doc. NSGo Game v0.7.0 builds 2D vcams with the scene camera's bounds only and reads no confiner for them, so the walk check calls this after BuildVCamDirector, as a game has to do the same in its own code; it reports how many vcams it bounded. NSGo Game issue: https://github.com/nsgo-dev/nsgo-game/issues/4163
 func ApplyBounds2D(sys *sceneformat.VCamSystem, doc *sceneformat.SceneDoc) int {
 	if sys == nil || doc == nil {
 		return 0
