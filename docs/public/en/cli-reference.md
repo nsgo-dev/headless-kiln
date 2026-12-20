@@ -4522,7 +4522,11 @@ kiln localize [flags] <file.localize.yaml>
 | `-a11y-min-px pixels` | `9` | with -a11y, smallest x-height or cap height in display pixels; the default is half of Xbox Accessibility Guideline 101's 18 px text body height at 1080p on PC |
 | `-a11y-scale pixels` | `1` | with -a11y, display pixels one texture pixel covers where the text is seen, for the size and large-text measures |
 | `-font file` |  | primary font file, or an embedded Go font (regular, bold, italic, bolditalic, mono, monobold), replacing the recipe's |
+| `-font-chars characters` | ` 0123456789` | with -font-sidecar, characters added to the strings' own, such as digits a game formats into placeholders |
 | `-font-fallback file` |  | fallback font file for runes the fonts before it lack, after the recipe's; repeatable |
+| `-font-padding pixels` |  | with -font-sidecar, transparent gap in pixels around each glyph to write into the sidecar (default keep the sidecar's or the font target's) |
+| `-font-sidecar font` |  | point the NSGo Game import sidecar of the game's .ttf or .otf font (\<font>.import.yaml) at \<font>.chars.txt, written beside it with every character the string tables use in the locales baked, or in the comma-separated locales after \<font>=, so the game's build bakes only those glyphs; the sidecar keeps its other keys; repeatable |
+| `-font-size pixels` |  | with -font-sidecar, glyph size in pixels to write into the sidecar, 1 to 2048 (default keep the sidecar's or the font target's) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-locales locales` |  | comma-separated locales to bake, replacing the recipe's (default every locale of the tables) |
 | `-manifest` |  | also write NSGo Game's localized asset manifest, \<dir>/assets.yaml or the file -manifest=\<file> names: each baked texture and model under its logical name, its path without the locale folder, mapped to its file per locale, plus a reload group named after the recipe; an existing file is merged, keeping what Kiln did not write |

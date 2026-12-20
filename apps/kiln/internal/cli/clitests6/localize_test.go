@@ -7,10 +7,16 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/l10n"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	"github.com/nsgo-dev/nsgo-game/pkg/tooling/assetbuild"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -486,4 +492,134 @@ groups:
 			t.Errorf("%v: exit %d, want usage: %s", args, code, e.String())
 		}
 	}
+}
+
+func TestCLILocalizeFontSidecar(t *testing.T) {
+	dir := t.TempDir()
+	regular, _ := cadcore.TextFont("regular")
+	files := map[string]string{
+		"game.yaml": "version: 2\n",
+		"l10n/shop.csv": "key,en,ja\n" +
+			"shop.name,Bakery,パン屋\n" +
+			"score,{n} points,{n} 点\n",
+		"shop.localize.yaml": `version: 1
+strings: [l10n/shop.csv]
+locales: [en]
+texture:
+  width: 96
+  height: 32
+  background: '#203040'
+  boxes:
+    - {name: title, key: shop.name, rect: [2, 2, 92, 28], size: [6, 20], align: center}
+`,
+		"fonts/ui.ttf": string(regular),
+		// A hand-written sidecar: its credit, size and chars survive.
+		"fonts/ui.ttf.import.yaml": "version: 1\nfont:\n  size: 24\n  chars: ★\ncredit:\n  author: The Go Authors\n  license: BSD-3-Clause\n",
+	}
+	for name, data := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recipe, out, font := filepath.Join(dir, "shop.localize.yaml"), filepath.Join(dir, "loc"), filepath.Join(dir, "fonts", "ui.ttf")
+	// distinct sorts the runes of s by code point, each once.
+	distinct := func(s string) string {
+		rs := []rune(s)
+		slices.Sort(rs)
+		return string(slices.Compact(rs))
+	}
+	// collect is the character set NSGo Game's font target bakes from the sidecar Kiln wrote.
+	collect := func() (*importsettings.File, string) {
+		t.Helper()
+		data, err := os.ReadFile(font + importsettings.Suffix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sf, err := importsettings.Parse(data)
+		if err != nil {
+			t.Fatalf("parse sidecar: %v\n%s", err, data)
+		}
+		if sf.Credit == nil || sf.Credit.Author != "The Go Authors" || sf.Font == nil || sf.Font.Chars != "★" || sf.Font.CharsFile != "fonts/ui.ttf"+cliuv.CharsFileSuffix || len(sf.Font.CharsFrom) != 0 {
+			t.Fatalf("sidecar lost or misnamed keys:\n%s", data)
+		}
+		got, err := assetbuild.CollectFontChars(os.DirFS(dir), project.FontTarget{In: "fonts/ui.ttf", Out: "fonts/ui.fnt"}, sf.Font)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sf, got
+	}
+
+	code, doc, stderr := runLocalize(t, recipe, "-o", out, "-font-sidecar", font+"=en,ja")
+	if code != clicore.ExitOK || !doc.OK {
+		t.Fatalf("exit %d: %s %+v", code, stderr, doc.Diagnostics)
+	}
+	sf, got := collect()
+	if want := distinct("Bakery" + "パン屋" + " points" + " 点" + " 0123456789" + "★"); got != want {
+		t.Errorf("NSGo Game collects %q, want %q", got, want)
+	}
+	if sf.Font.Size != 24 || sf.Font.Padding != nil {
+		t.Errorf("font block = %+v", sf.Font)
+	}
+	if len(doc.FontSidecars) != 1 {
+		t.Fatalf("fontSidecars = %+v", doc.FontSidecars)
+	}
+	r := doc.FontSidecars[0]
+	if r.Font != font || r.Sidecar != font+importsettings.Suffix || r.CharsFile != "fonts/ui.ttf.chars.txt" || !reflect.DeepEqual(r.Locales, []string{"en", "ja"}) || r.Chars != len([]rune(got))-1 {
+		t.Errorf("report = %+v", r)
+	}
+	// The Go font has no kana or Han: each is reported, and NSGo Game leaves it out at bake time.
+	if want := []string{"U+30F3 Katakana", "U+30D1 Katakana", "U+5C4B Han", "U+70B9 Han"}; !reflect.DeepEqual(sorted(r.MissingGlyphs), sorted(want)) {
+		t.Errorf("missing glyphs %q, want %q", r.MissingGlyphs, want)
+	}
+	if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeLocalizeMissingGlyph || doc.Diagnostics[0].Severity != diag.Warning || doc.Diagnostics[0].File != font {
+		t.Errorf("diagnostics = %+v", doc.Diagnostics)
+	}
+	first, _ := os.ReadFile(font + importsettings.Suffix)
+
+	// Without locales the font draws the baked ones; -font-size and -font-padding replace the sidecar's, and -font-chars replaces the digits.
+	code, doc, stderr = runLocalize(t, recipe, "-o", out, "-font-sidecar", font, "-font-size", "32", "-font-padding", "2", "-font-chars", "%")
+	if code != clicore.ExitOK || len(doc.Diagnostics) != 0 {
+		t.Fatalf("exit %d: %s %+v", code, stderr, doc.Diagnostics)
+	}
+	sf, got = collect()
+	if want := distinct("Bakery" + " points" + "%" + "★"); got != want {
+		t.Errorf("en only: NSGo Game collects %q, want %q", got, want)
+	}
+	if sf.Font.Size != 32 || sf.Font.Padding == nil || *sf.Font.Padding != 2 {
+		t.Errorf("font block = %+v", sf.Font)
+	}
+	if again, _ := os.ReadFile(font + importsettings.Suffix); bytes.Equal(again, first) {
+		t.Error("the second run left the sidecar unchanged")
+	}
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-font-size", "20"}, "-font-size need -font-sidecar"},
+		{[]string{"-font-sidecar", filepath.Join(dir, "l10n", "shop.csv")}, "must be a .ttf or .otf font"},
+		{[]string{"-font-sidecar", filepath.Join(dir, "fonts", "none.otf")}, "-font-sidecar:"},
+		{[]string{"-font-sidecar", font + "="}, "names no locale"},
+		{[]string{"-font-sidecar", font, "-font-sidecar", font}, "twice"},
+		{[]string{"-font-sidecar", font + "=fr"}, `locale "fr" is in no string table`},
+		{[]string{"-font-sidecar", font, "-font-size", "5000"}, "-font-size must lie in"},
+		{[]string{"-font-sidecar", font, "-font-padding", "-1"}, "-font-padding must lie in"},
+		{[]string{"-font-sidecar", font, "-font-chars", "a\tb"}, "-font-chars may not hold control characters"},
+	} {
+		var o, e bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"localize", recipe, "-o", out}, tc.args...), nil, &o, &e); code != clicore.ExitUsage || !strings.Contains(e.String(), tc.want) {
+			t.Errorf("%v: exit %d %q, want usage %q", tc.args, code, e.String(), tc.want)
+		}
+	}
+}
+
+// sorted returns a sorted copy of s.
+func sorted(s []string) []string {
+	s = slices.Clone(s)
+	slices.Sort(s)
+	return s
 }
