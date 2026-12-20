@@ -1474,6 +1474,46 @@ kiln playbounds [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-thickness metres` | `0.5` | thickness in metres of the blocking volumes outward from the edge, also how far they reach below it |
 | `-write-scene` |  | add the blocking volumes to the scene as one invisible object with a static body3d and a collider3d of boxes, replacing the one an earlier run added |
 
+## kiln vcams
+
+Place NSGo Game virtual cameras over a level as Cinemachine's per-room virtual cameras, confiners and trigger zones and Unreal's camera volumes do: split it into zones (zone objects, walkable regions or a grid), give each a vcam whose view fits the zone's walkable bounds, a confiner box keeping it there and a vcam\_trigger volume activating it with a blend, warn of zones the camera cannot fit, tied triggers and zones no trigger reaches, and walk a target through NSGo Game's vcam system.
+
+```sh
+kiln vcams [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl|.tmx|.tmj|.ldtk>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-blend seconds` | `0.6` | seconds each vcam blends in over (0 cuts) |
+| `-blend-curve style` | `ease_in_out` | blend style: cut, linear, smooth, ease\_in, ease\_out, ease\_in\_out |
+| `-cell size` |  | grid cell size, or width,depth (width,height in 2D), in metres or pixels (default twice the widest camera view) |
+| `-damping rate` | `6` | follow smoothing rate per second (0 snaps) |
+| `-dead-zone fraction` | `0.1` | 2D drag margin each side as a fraction of the view, 0 to 0.5 |
+| `-distance metres` | `10` | 3D follow distance in metres of a zone whose view fits |
+| `-fov degrees` | `40` | 3D vertical field of view in degrees |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level name` |  | the LDtk project's level name to read (default the first) |
+| `-max-zoom zoom` | `2` | 2D most zoom a small zone may get to fit its view |
+| `-min-distance metres` | `3` | 3D closest follow distance in metres a small zone may get to fit its view |
+| `-o file` |  | the scene file to write: the input scene with the cameras added, or for a model or map a new scene of it with them (default \<input>.vcams.scene.yaml) |
+| `-offset x,y,z` |  | target offset x,y,z the camera aims at (default 0,1,0 in 3D, 0,0,0 in 2D) |
+| `-pitch degrees` | `60` | 3D degrees the camera looks down at the target from; more than half -fov |
+| `-preview file` |  | write a top-down PNG file of the floor with each zone, its trigger dashed, its confiner and the walk's target and camera paths |
+| `-priority priority` | `100` | trigger priority of the largest zone; each smaller zone gets one more, so a room inside a hall wins |
+| `-sample metres` | `0.5` | 3D spacing in metres of the floor samples |
+| `-solid names` |  | 2D comma-separated names of tiles that are not floor, as kiln spawnwaves -solid takes them |
+| `-split zones` | `auto` | how the level becomes zones: auto (zone objects, else walkable regions when there are several, else a grid), zones, regions or grid |
+| `-tag id` | `player` | body tag, group or object id the triggers react to (empty for any body) |
+| `-target id` | `player` | object id the cameras follow; when the scene has none, an empty one is added for the game's player |
+| `-trigger-height metres` | `2.5` | 3D height in metres a trigger reaches above the zone's highest floor |
+| `-view WxH` |  | 2D viewport WxH in pixels (default 320x180) |
+| `-walkable names` |  | 2D comma-separated names of the only floor tiles, as kiln spawnwaves -walkable takes them (default every tile that is not solid) |
+| `-write-scene` |  | add the cameras to the input scene itself, replacing the ones an earlier run added |
+| `-yaw degrees` |  | 3D degrees about +Y of the side the camera stands on (0 toward +Z) |
+| `-zone-groups groups` | `camera_zone,vcam_zone,room,zone` | comma-separated groups marking zone objects in a scene, or names, types or layers of Tiled and LDtk objects; a scene zone's scale is its box |
+| `-zoom zoom` | `1` | 2D zoom of a zone whose view fits |
+
 ## kiln footprint
 
 Compute NSGo Game grid placement footprints for buildings, props and sprites, as city-builder and farm-game asset editors do: the cells each covers from its top-down ground silhouette or a sprite's alpha on a square or hex lattice, with a pivot, the rotations its shape needs and a road its doors must reach, merged into a placement footprint document with a preview.
