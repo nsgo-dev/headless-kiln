@@ -10947,6 +10947,40 @@ kiln spriteshatter [flags] <sprite.png>
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be inside a collider |
 | `-tolerance pixels` | `1` | farthest pixels a collider's outline may stray from the traced one |
 
+## kiln spriteframes
+
+Turn a run of frames from a video model, a screen capture or a render, as PNG frames or an animated GIF, into a game-ready sprite flipbook, as Aseprite's sequence import, After Effects' Keylight and video-to-sprite pipelines do: key out a green or solid backdrop with despill, pick the smoothest loop, anchor the subject so it does not jitter, trim, scale with nearest-neighbour sampling and merge repeated frames, then pack a timed atlas for NSGo Game, Phaser, Godot and other engines, with a GIF preview, an .aseprite file and loop seam, key residue and anchor drift warnings.
+
+```sh
+kiln spriteframes [flags] <frames-dir|frame.png...|'glob'|anim.gif>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchor mode` | `bottom-center` | hold the subject's bounding box in place across frames: mode bottom-center (feet planted), center or none |
+| `-aseprite file` |  | write the flipbook as an Aseprite file (.aseprite or .ase) with its times and a tag |
+| `-dedupe` |  | merge identical consecutive frames into one frame shown for their total time |
+| `-despill strength` | `0.75` | strength (0-1) pulling the key's colour out of edge pixels |
+| `-format format` | `phaser` | atlas metadata format, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling or cocos2d; phaser, godot and json carry the frame times |
+| `-fps rate` |  | frame rate replacing the source's timing (default a GIF's delays, else a manifest.json's fps, else 12) |
+| `-gif GIF` |  | write a preview GIF with the frame times over a checkerboard, enlarged to at least 128 pixels high |
+| `-height pixels` |  | scale the frames to this many pixels high with nearest-neighbour sampling |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key color` | `auto` | backdrop color to key out: auto (median of every frame's border, skipped when it is already transparent), none, green, blue, magenta, black, white or #rrggbb |
+| `-loop loop` | `auto` | loop: auto (the most alike start and end frames), none (every frame, played once) or start:end (frames start to end-1, from 0) |
+| `-max-loop frames` |  | most frames an automatic loop keeps (0 no limit) |
+| `-max-size pixels` | `2048` | maximum atlas width and height in pixels |
+| `-min-loop frames` |  | fewest frames an automatic loop keeps (default a quarter of the frames, at least 2) |
+| `-name name` | `flipbook` | base name of the atlas files, its frames (\<name>\_000 on) and its animation |
+| `-o directory` |  | output directory for \<name>.png and its metadata (required) |
+| `-pad pixels` | `2` | transparent pixels between packed frames |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-scale factor` |  | scale the frames by this factor with nearest-neighbour sampling |
+| `-softness fraction` | `0.1` | width of the alpha ramp above -tolerance, as a fraction (0-1) of 255 |
+| `-tolerance fraction` | `0.25` | RGB distance from the key, as a fraction (0-1) of 255, at or below which pixels become transparent |
+| `-trim` | `true` | crop every frame to the union of their opaque bounding boxes |
+
 ## kiln rig2d
 
 Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds, Unity 2D Animation sprites and NSGo Game skeletal meshes, optionally with procedural idle, walk, run, jump, attack, hit and death clips.
