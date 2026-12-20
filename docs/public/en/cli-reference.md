@@ -9827,6 +9827,52 @@ kiln babble [flags] [lines.txt | subtitles.srt | subtitles.vtt]
 | `-voice preset` | `squeak` | voice preset: squeak, chirp, mumble, robot, deep, whisper |
 | `-wave wave` |  | oscillator wave: sine, square, triangle, saw, noise; empty keeps the voice's |
 
+## kiln bullets
+
+Author, preview and check bullet-hell patterns for shoot 'em ups and survivor-likes, as BulletML, the Danmakufu previewer and the BulletPro editor do: write ring, spiral, aimed, flower, wave and spray presets as NSGo Game pattern YAML, step them with NSGo Game's own bullet runtime, draw a time-lapse GIF with trails, a strip of fixed times, a clearance heatmap and glowing orb, needle and star bullet sprites, and report the bullets on screen against a budget, the largest gap the player's hitbox fits in and undodgeable windows, with JUnit or SARIF reports for CI.
+
+```sh
+kiln bullets [flags] [patterns.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | first bullet's direction in degrees clockwise from +X, 90 down the screen; aimed and spray turn away from the player by it (default the preset's) |
+| `-area WxH` | `384x448` | play area WxH in points, y down |
+| `-arms int` |  | a spiral's arms, a flower's petals or a wave's streams (default the preset's) |
+| `-budget bullets` |  | most bullets that may be on screen at once; 0 checks none |
+| `-burst shots` |  | an aimed volley's shots, 80ms apart (default 3) |
+| `-cell size` | `2` | clearance grid cell size in points |
+| `-count int` |  | bullets a shot: a ring's, an aimed fan's or a spray's, or a flower's bullets a bloom (default the preset's) |
+| `-duration duration` | `4s` | how long the preset fires and the check runs |
+| `-emitter X,Y` |  | emitter position X,Y (default the top quarter's centre) |
+| `-fps second` | `60` | simulation steps a second |
+| `-frame frame` |  | atlas frame the bullets draw with: orb, needle, star, or a name of the game's atlas (default the preset's) |
+| `-heatmap PNG` |  | write a PNG of the clearance at the tightest moment of the first undodgeable window, or of the whole run |
+| `-hitbox points` | `3` | player hit radius in points |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | with -preset, the pattern's name, or the stem of its numbered patterns (default the preset) |
+| `-near radius` |  | check only the disc of this radius in points around -player; 0 checks the whole area |
+| `-o file` |  | with -preset, the pattern file to write (default \<name>.bullets.yaml) |
+| `-pattern name` |  | with a pattern file, check only the pattern of this name |
+| `-period time` |  | the time a wave takes to sweep there and back (default 1.2s) |
+| `-player X,Y` |  | player position X,Y, which aimed patterns aim at and -near is around (default centred, 85% down) |
+| `-player-speed points` | `150` | player speed in points a second that dodging may need; 0 checks only that a safe spot exists |
+| `-preset preset` |  | write a pattern from a preset: ring, spiral, aimed, flower, wave, spray |
+| `-preview GIF` |  | write a time-lapse GIF with trails |
+| `-radius points` |  | bullet hit radius in points (default the preset's) |
+| `-rate shots` |  | shots (aimed: volleys) a second (default the preset's) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-scale float` | `1` | pixels a point of -preview, -strip and -heatmap |
+| `-seed seed` | `1` | random seed of the first pattern's emitter, the i-th pattern's being seed+i; the same input, flags and seed write the same bytes |
+| `-speed speed` |  | bullet speed in points a second (default the preset's) |
+| `-spin degrees` |  | degrees each shot turns more than the one before (default the preset's) |
+| `-spread degrees` |  | an aimed fan's or a spray's arc, or a wave's sweep, in degrees (default the preset's) |
+| `-sprites dir` |  | write the bullet sprites the patterns' frames use, at the sizes their radii need, and a TexturePacker atlas bullets.png and bullets.json, to dir |
+| `-strip PNG` |  | write a PNG strip of frames at -strip-times |
+| `-strip-times seconds` |  | comma-separated seconds of the strip's frames (default four evenly spaced) |
+
 ## kiln rumble
 
 Derive controller rumble and haptic patterns from sound effects, as Core Haptics export tools, Nice Vibrations and Wwise motion do: the heavy and light motors follow the sound's low and high band envelopes with pulses at its transients, written as NSGo Game rumble steps (JSON and Go), Apple AHAP or Nice Vibrations .haptic, with a preview plot.
