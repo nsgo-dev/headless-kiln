@@ -2,6 +2,7 @@ package authornormal
 
 import (
 	"encoding/json"
+	"image"
 	"image/color"
 	"image/png"
 	"math"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
@@ -255,7 +257,7 @@ func TestExportMaterialsNSGoToon(t *testing.T) {
 	p := rep.Toon.Parameters
 	body := matxAsset(t, rep, "body", MatExportNSGo)
 	rm, sm := matxNSGoLoad(t, out, body)
-	if body.Shader != "toon" || rm.Toon.Bands != float32(p.Bands) || *rm.Toon.Threshold != float32(p.Threshold) || rm.Toon.Smoothness != float32(p.Softness) || rm.Toon.Rim != float32(p.RimStrength) || rm.Outline == nil || rm.Outline.Width != float32(p.OutlineWidth) || rm.Outline.Color != p.OutlineColor || rm.Texture == "" {
+	if body.Shader != "toon" || rm.Toon.Bands != float32(p.Bands) || *rm.Toon.Threshold != float32(p.Threshold) || rm.Toon.Smoothness != float32(p.Softness) || rm.Toon.Rim > 0.02 || rm.Outline == nil || rm.Outline.Width != float32(p.OutlineWidth) || rm.Outline.Color != p.OutlineColor || rm.Texture == "" {
 		t.Errorf("body = %+v outline %+v, pack %+v", rm.Toon, rm.Outline, p)
 	}
 	if sm.Shading != scenemodel.MaterialToon || sm.Toon.Bands != p.Bands {
@@ -268,6 +270,50 @@ func TestExportMaterialsNSGoToon(t *testing.T) {
 	const rampNote = "nsgo: NSGo Game's toon shading has no ramp texture or rim LUT"
 	if !slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.HasPrefix(n, rampNote) }) {
 		t.Errorf("notes lack the toon pack's ramp: %q", rep.Notes)
+	}
+}
+
+// TestNSGoPackRim checks the fitted rim: next to none for the default pack's LUT, whose lit-side line NSGo Game's white ring cannot draw, and the strength back for a LUT drawing NSGo Game's own rim.
+func TestNSGoPackRim(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name string, img image.Image) string {
+		p := filepath.Join(dir, name)
+		f, err := os.Create(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, img); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	def, err := mediatrimsheet.GenerateRimLUT(mediatrimsheet.RimLUTOptions{Power: mediatrimsheet.DefaultRimPower, Threshold: mediatrimsheet.DefaultRimThreshold, Softness: mediatrimsheet.DefaultRimSoftness})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := image.NewNRGBA(image.Rect(0, 0, 256, 16))
+	for x := range 256 {
+		u := 1 - (float64(x)+0.5)/256
+		r := min(max((u-0.61)/0.08, 0), 1)
+		v := uint8(math.Round(authorcrowd.LinearToSRGB(r*r*(3-2*r)) * 255))
+		for y := range 16 {
+			own.SetNRGBA(x, y, color.NRGBA{v, v, v, 255})
+		}
+	}
+	for _, c := range []struct {
+		name     string
+		lut      image.Image
+		strength float64
+		want     float32
+	}{{"default", def.Image, 1, 0.01}, {"default-off", def.Image, 0, 0}, {"own", own, 1, 1}, {"own-half", own, 0.5, 0.5}} {
+		got, err := nsgoPackRim(write(c.name+".png", c.lut), c.strength)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if math.Abs(float64(got-c.want)) > 0.011 {
+			t.Errorf("%s at strength %g: toon.rim %g, want %g", c.name, c.strength, got, c.want)
+		}
 	}
 }
 

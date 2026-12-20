@@ -11,14 +11,21 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/toonshader"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // writeSphereGLB writes a UV sphere of radius 1 drawn with the one glTF material mat.
 func writeSphereGLB(t *testing.T, path string, mat map[string]any, extensions []string) {
 	t.Helper()
-	const rings, segs = 16, 32
+	const rings, segs = 64, 128
 	var pos, nrm []float32
 	var idx []uint16
 	for r := 0; r <= rings; r++ {
@@ -198,4 +205,180 @@ func TestMaterialExportNSGoRendersAsModel(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestMaterialExportNSGoToonPackRim exports a sphere's material, which has no toon look, with material -export nsgo -toon, and checks that its NSGo Game file draws the default toon pack's rim as close to how the pack shaders draw it as NSGo Game's rim can. Kiln has no renderer of the pack shaders, so the reference is the file drawn with toon.rim 0 plus the pack's rim term, rim_lut(N·V, 1 - N·L) times kiln_rim_strength, added in linear light at each pixel's point on the sphere, which the scene draws without tone mapping. The same construction with NSGo Game's own rim term must reproduce the file drawn with toon.rim 1, which holds the reconstruction to the renderer. Both files leave out the outline, which covers the silhouette's edge.
+func TestMaterialExportNSGoToonPackRim(t *testing.T) {
+	dir := t.TempDir()
+	writeSphereGLB(t, filepath.Join(dir, "sphere.glb"), map[string]any{"name": "clay", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.8, 0.3, 0.2, 1}, "metallicFactor": 0}}, nil)
+	code, stdout, stderr := clitest1.RunCapture(t, "material", "-export", "nsgo", "-toon", "-out-dir", dir, "-json", filepath.Join(dir, "sphere.glb"))
+	if code != clicore.ExitOK {
+		t.Fatalf("material -export nsgo -toon: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var rep struct {
+		Toon *authornormal.ToonExportReport `json:"toon"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &rep); err != nil || rep.Toon == nil {
+		t.Fatalf("material -json: %v\n%s", err, stdout)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "nsgo", "clay.material.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rm, err := resource.ParseAs[*resource.Material](data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("the default pack's rim strength %g is written as toon.rim %g", rep.Toon.Parameters.RimStrength, rm.Toon.Rim)
+	rm.Outline = nil
+	files := map[string]float32{"file": rm.Toon.Rim, "norim": 0, "white": 1}
+	for name, rim := range files {
+		rm.Toon.Rim = rim
+		out, err := resource.Encode(rm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "nsgo", name+".material.yaml"), out, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	imgs := map[string]*image.NRGBA{}
+	for _, name := range []string{"file", "norim", "white"} {
+		p := filepath.Join(dir, name+".scene.yaml")
+		if err := os.WriteFile(p, []byte(sphereScene(true, "nsgo/"+name+".material.yaml")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		imgs[name] = renderSpherePNG(t, p, filepath.Join(dir, name+".png"))
+	}
+
+	// The camera and key light, as NSGo Game builds the scene.
+	doc, err := sceneformat.Parse([]byte(sphereScene(true, "")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewNode("root"), scenemodel.NewAssets(os.DirFS(dir)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, h := imgs["file"].Bounds().Dx(), imgs["file"].Bounds().Dy()
+	cam, ok := built.ActiveCamera(float32(w) / float32(h))
+	rig, _ := built.SceneLights()
+	if !ok || len(rig.Directional) != 1 {
+		t.Fatalf("the scene has camera %v and directional lights %+v, want one each", ok, rig.Directional)
+	}
+	d := rig.Directional[0].Direction
+	l := [3]float64{-float64(d.X), -float64(d.Y), -float64(d.Z)}
+	ln := math.Sqrt(l[0]*l[0] + l[1]*l[1] + l[2]*l[2])
+	for i := range l {
+		l[i] /= ln
+	}
+	tanY := math.Tan(float64(cam.Projection.FOVY) / 2)
+	const camZ = 3.2
+
+	lut := readNRGBA(t, filepath.Join(dir, filepath.FromSlash(rep.Toon.RimLUT)))
+	strength := rep.Toon.Parameters.RimStrength
+	lin := func(v uint8) float64 { return toonshader.SRGBToLinear(float64(v) / 255) }
+	enc := func(v float64) float64 { return authorcrowd.LinearToSRGB(v) * 255 }
+	smoothstep := func(e0, e1, x float64) float64 {
+		s := min(max((x-e0)/(e1-e0), 0), 1)
+		return s * s * (3 - 2*s)
+	}
+	norim := imgs["norim"]
+	type tally struct{ off, worst int }
+	var pack, white, before tally
+	hits := 0
+	count := func(tl *tally, got *image.NRGBA, i int, want [3]float64) {
+		dd := 0
+		for c := range 3 {
+			dd = max(dd, int(math.Abs(float64(got.Pix[i+c])-math.Round(want[c]))))
+		}
+		tl.worst = max(tl.worst, dd)
+		if dd > 6 {
+			tl.off++
+		}
+	}
+	for y := range h {
+		for x := range w {
+			// The ray through the pixel's centre from the camera at (0, 0, camZ) looking down -Z, against the unit sphere at the origin.
+			r := [3]float64{(2*(float64(x)+0.5)/float64(w) - 1) * tanY * float64(w) / float64(h), (1 - 2*(float64(y)+0.5)/float64(h)) * tanY, -1}
+			rn := math.Sqrt(r[0]*r[0] + r[1]*r[1] + 1)
+			for c := range r {
+				r[c] /= rn
+			}
+			bq := camZ * r[2]
+			disc := bq*bq - (camZ*camZ - 1)
+			if disc <= 0 {
+				continue
+			}
+			tt := -bq - math.Sqrt(disc)
+			n := [3]float64{tt * r[0], tt * r[1], camZ + tt*r[2]}
+			ndv := min(max(-(n[0]*r[0]+n[1]*r[1]+n[2]*r[2]), 0), 1)
+			ndl := min(max(n[0]*l[0]+n[1]*l[1]+n[2]*l[2], 0), 1)
+			hits++
+			i := (y*w + x) * 4
+			ring := smoothstep(0.61, 0.69, 1-ndv)
+			rim := sampleLinear(lut, ndv, 1-ndl)
+			var wantPack, wantWhite [3]float64
+			for c := range 3 {
+				base := lin(norim.Pix[i+c])
+				wantPack[c] = enc(base + rim[c]*strength)
+				wantWhite[c] = enc(base + ring)
+			}
+			count(&pack, imgs["file"], i, wantPack)
+			count(&white, imgs["white"], i, wantWhite)
+			count(&before, imgs["white"], i, wantPack)
+		}
+	}
+	t.Logf("the sphere covers %d pixels; against the pack's rim the file has %d off by more than 6 (worst %d), toon.rim 1 %d (worst %d); against NSGo Game's own rim toon.rim 1 has %d (worst %d)", hits, pack.off, pack.worst, before.off, before.worst, white.off, white.worst)
+	if hits < 200 {
+		t.Fatalf("the sphere covers %d pixels; the scene does not frame it", hits)
+	}
+	if white.off > hits/100 {
+		t.Fatalf("the reconstruction does not draw NSGo Game's rim as it does: %d of %d pixels differ by more than 6 (worst %d)", white.off, hits, white.worst)
+	}
+	// NSGo Game's rim cannot draw the pack's thin line on the lit side of the silhouette (nsgoPackRim), about 1% of the sphere here, so the file may differ there; toon.rim 1 differs on about 15%.
+	if pack.off > hits/50 {
+		t.Errorf("%d of %d pixels differ by more than 6 (worst %d) between the default toon pack's rim and the file's", pack.off, hits, pack.worst)
+	}
+	if before.off <= hits/50 {
+		t.Errorf("toon.rim 1, the strength the file once copied, differs from the pack's rim in only %d pixels, so the comparison cannot tell the rims apart", before.off)
+	}
+}
+
+// readNRGBA decodes the PNG at path.
+func readNRGBA(t *testing.T, path string) *image.NRGBA {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := image.NewNRGBA(img.Bounds())
+	for y := range img.Bounds().Dy() {
+		for x := range img.Bounds().Dx() {
+			n.Set(x, y, img.At(img.Bounds().Min.X+x, img.Bounds().Min.Y+y))
+		}
+	}
+	return n
+}
+
+// sampleLinear reads the sRGB texture img at (u, v) as a GPU does: decoded to linear, filtered between texel centres and clamped at the edges.
+func sampleLinear(img *image.NRGBA, u, v float64) [3]float64 {
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	fx, fy := u*float64(w)-0.5, v*float64(h)-0.5
+	x0, y0 := int(math.Floor(fx)), int(math.Floor(fy))
+	tx, ty := fx-math.Floor(fx), fy-math.Floor(fy)
+	at := func(x, y int, c int) float64 {
+		x, y = min(max(x, 0), w-1), min(max(y, 0), h-1)
+		return toonshader.SRGBToLinear(float64(img.Pix[(y*w+x)*4+c]) / 255)
+	}
+	var out [3]float64
+	for c := range out {
+		out[c] = (at(x0, y0, c)*(1-tx)+at(x0+1, y0, c)*tx)*(1-ty) + (at(x0, y0+1, c)*(1-tx)+at(x0+1, y0+1, c)*tx)*ty
+	}
+	return out
 }
