@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb/glbrules"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/portrait"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/sewing"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/templatewrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -207,6 +208,10 @@ var kilnFormats = []struct {
 	}},
 	{"achievements", ".achievements.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := mediaachieve.ParseManifest(f, d)
+		return errDiag(f, err)
+	}},
+	{"portrait", ".portrait.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := portrait.Parse(f, d)
 		return errDiag(f, err)
 	}},
 	{"skeleton2d", ".skeleton.yaml", func(f string, d []byte) []diag.Diagnostic {
@@ -449,7 +454,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "skeleton2d", "spriteshape", "tilemap3d", "pattern", "landmarks":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "pattern", "landmarks":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
