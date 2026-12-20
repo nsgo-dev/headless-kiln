@@ -18,7 +18,9 @@ const (
 )
 
 // Engines lists the -engine values.
-func Engines() []string { return []string{EngineGodot, EngineUnity, EnginePhaser, EngineBox2D} }
+func Engines() []string {
+	return []string{EngineGodot, EngineUnity, EnginePhaser, EngineBox2D, EngineNSGo}
+}
 
 // Body types of -body.
 const (

@@ -11148,7 +11148,7 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 
 ## kiln spritephysics
 
-Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D, and bake a top-down level image's NSGo Game navmesh.
+Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js), Box2D and NSGo Game, and bake a top-down level image's NSGo Game navmesh.
 
 ```sh
 kiln spritephysics [flags]
@@ -11157,20 +11157,20 @@ kiln spritephysics [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-atlas file` |  | atlas JSON file of the sheet (kiln sprite's kiln or texturepacker, kiln spriteslice's, kiln texatlas's json, phaser or unity); each frame is traced alone |
-| `-body type` | `dynamic` | body type for Godot's root node, Box2D's bodies and Phaser's isStatic: dynamic, static or kinematic |
+| `-body type` | `dynamic` | body type for Godot's root node, Box2D's and NSGo Game's bodies and Phaser's isStatic: dynamic, static or kinematic |
 | `-convex` |  | give Godot and Unity convex pieces instead of outlines (Phaser and Box2D always take pieces; Godot takes them for islands with holes) |
 | `-dilate pixels` |  | grow the solid pixels by this many pixels (0-64) before tracing |
-| `-engine files` |  | comma-separated engine files to write beside -o: godot (.tscn of CollisionPolygon2D), unity (.unity.json and KilnSpritePhysics.cs for the Custom Physics Shape), phaser (PhysicsEditor's Matter.js JSON) and box2d (RUBE JSON) |
+| `-engine files` |  | comma-separated engine files to write beside -o: godot (.tscn of CollisionPolygon2D), unity (.unity.json and KilnSpritePhysics.cs for the Custom Physics Shape), phaser (PhysicsEditor's Matter.js JSON), box2d (RUBE JSON) and nsgo (an NSGo Game atlas, .nsgo.json, whose frames carry the pieces as shapes, and a .scene.yaml with a body2d and a collider2d of shape sprite per frame) |
 | `-in file` |  | sprite or sprite sheet PNG file with alpha (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-verts vertices` |  | most vertices per outline, outweighing -tolerance (0 no cap) |
 | `-min-area pixels` | `4` | drop islands and holes smaller than this many square pixels |
-| `-name name` |  | name of the Godot scene's body node (default: -in's file name without extension) |
+| `-name name` |  | name of the Godot scene's body node and the NSGo Game scene (default: -in's file name without extension) |
 | `-nav-radius pixels` |  | agent radius in pixels (0-4096) -navmesh keeps paths from the walls and the image's edge |
 | `-navmesh file` |  | bake a 2D navigation mesh of a top-down level drawn in -in into an NSGo Game navmesh file (.yaml, as navbake.Parse reads): the image's transparent pixels are walkable and its convex pieces walls, shrunk by -nav-radius and cut into convex polygons; not with -atlas |
 | `-o file` |  | output shapes JSON file (default out/\<image>-physics.json); engine files go beside it |
 | `-overlay file` |  | write a PNG file of the image with the pieces, outlines, holes and pivots drawn over it |
-| `-piece-verts vertices` | `8` | most vertices per convex piece (3-8, Box2D's limit) |
+| `-piece-verts vertices` | `8` | most vertices per convex piece (3-8, the limit of Box2D and NSGo Game) |
 | `-pivot pivot` | `auto` | pivot the Godot and Box2D coordinates start from: auto (the atlas's pivot, else the sprite's centre) or x,y fractions of the untrimmed sprite from its top left, y down |
 | `-ppu metre` | `100` | pixels per Box2D metre |
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be solid |

@@ -22,7 +22,7 @@ import (
 
 var SpritephysicsCommand = &cliassemble2.Command{
 	Name:    "spritephysics",
-	Summary: "Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js) and Box2D, and bake a top-down level image's NSGo Game navmesh",
+	Summary: "Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js), Box2D and NSGo Game, and bake a top-down level image's NSGo Game navmesh",
 	Define:  defineSpritephysics,
 }
 
@@ -77,18 +77,18 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 	fs.StringVar(&in, "in", "", "sprite or sprite sheet PNG `file` with alpha (required)")
 	fs.StringVar(&atlasPath, "atlas", "", "atlas JSON `file` of the sheet (kiln sprite's kiln or texturepacker, kiln spriteslice's, kiln texatlas's json, phaser or unity); each frame is traced alone")
 	fs.StringVar(&out, "o", "", "output shapes JSON `file` (default out/<image>-physics.json); engine files go beside it")
-	fs.StringVar(&engines, "engine", "", "comma-separated engine `files` to write beside -o: godot (.tscn of CollisionPolygon2D), unity (.unity.json and KilnSpritePhysics.cs for the Custom Physics Shape), phaser (PhysicsEditor's Matter.js JSON) and box2d (RUBE JSON)")
-	fs.StringVar(&name, "name", "", "`name` of the Godot scene's body node (default: -in's file name without extension)")
+	fs.StringVar(&engines, "engine", "", "comma-separated engine `files` to write beside -o: godot (.tscn of CollisionPolygon2D), unity (.unity.json and KilnSpritePhysics.cs for the Custom Physics Shape), phaser (PhysicsEditor's Matter.js JSON), box2d (RUBE JSON) and nsgo (an NSGo Game atlas, .nsgo.json, whose frames carry the pieces as shapes, and a .scene.yaml with a body2d and a collider2d of shape sprite per frame)")
+	fs.StringVar(&name, "name", "", "`name` of the Godot scene's body node and the NSGo Game scene (default: -in's file name without extension)")
 	fs.Float64Var(&opts.Threshold, "threshold", opts.Threshold, "alpha `fraction` (0-1) a pixel must exceed to be solid")
 	fs.Float64Var(&opts.Dilate, "dilate", 0, "grow the solid pixels by this many `pixels` (0-64) before tracing")
 	fs.Float64Var(&opts.MinArea, "min-area", opts.MinArea, "drop islands and holes smaller than this many square `pixels`")
 	fs.Float64Var(&opts.Tolerance, "tolerance", opts.Tolerance, "farthest `pixels` a simplified outline may stray from the traced one")
 	fs.IntVar(&opts.MaxVerts, "max-verts", 0, "most `vertices` per outline, outweighing -tolerance (0 no cap)")
-	fs.IntVar(&opts.PieceVerts, "piece-verts", opts.PieceVerts, fmt.Sprintf("most `vertices` per convex piece (3-%d, Box2D's limit)", spritephysics.MaxPieceVerts))
+	fs.IntVar(&opts.PieceVerts, "piece-verts", opts.PieceVerts, fmt.Sprintf("most `vertices` per convex piece (3-%d, the limit of Box2D and NSGo Game)", spritephysics.MaxPieceVerts))
 	fs.BoolVar(&convex, "convex", false, "give Godot and Unity convex pieces instead of outlines (Phaser and Box2D always take pieces; Godot takes them for islands with holes)")
 	fs.StringVar(&pivotArg, "pivot", "auto", "`pivot` the Godot and Box2D coordinates start from: auto (the atlas's pivot, else the sprite's centre) or x,y fractions of the untrimmed sprite from its top left, y down")
 	fs.Float64Var(&ppu, "ppu", 100, "pixels per Box2D `metre`")
-	fs.StringVar(&body, "body", spritephysics.BodyDynamic, "body `type` for Godot's root node, Box2D's bodies and Phaser's isStatic: dynamic, static or kinematic")
+	fs.StringVar(&body, "body", spritephysics.BodyDynamic, "body `type` for Godot's root node, Box2D's and NSGo Game's bodies and Phaser's isStatic: dynamic, static or kinematic")
 	unity.Define(fs, "-engine unity: also pack the Unity shapes and KilnSpritePhysics.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.StringVar(&navmeshOut, "navmesh", "", "bake a 2D navigation mesh of a top-down level drawn in -in into an NSGo Game navmesh `file` (.yaml, as navbake.Parse reads): the image's transparent pixels are walkable and its convex pieces walls, shrunk by -nav-radius and cut into convex polygons; not with -atlas")
 	fs.Float64Var(&navRadius, "nav-radius", 0, fmt.Sprintf("agent radius in `pixels` (0-%d) -navmesh keeps paths from the walls and the image's edge", navmesh2d.MaxRadius))
@@ -216,6 +216,22 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 			case spritephysics.EngineBox2D:
 				data, encErr := spritephysics.EncodeBox2D(sheet, eo)
 				err = write(base+".rube.json", data, encErr)
+			case spritephysics.EngineNSGo:
+				atlasFile := base + ".nsgo.json"
+				// meta.image is read relative to the atlas file, so the scene's project must hold the sheet too.
+				ref := filepath.Base(in)
+				absDir, _ := filepath.Abs(filepath.Dir(atlasFile))
+				absIn, _ := filepath.Abs(in)
+				if r, relErr := filepath.Rel(absDir, absIn); relErr == nil {
+					ref = r
+				}
+				data, encErr := spritephysics.EncodeNSGoAtlas(sheet, filepath.ToSlash(ref))
+				err = write(atlasFile, data, encErr)
+				if err == nil {
+					// NSGo Game's project resolver names an atlas by its file's base name without .json.
+					data, encErr = spritephysics.EncodeNSGoScene(sheet, name, strings.TrimSuffix(filepath.Base(atlasFile), ".json"), eo)
+					err = write(base+".scene.yaml", data, encErr)
+				}
 			}
 			if err != nil {
 				return err
