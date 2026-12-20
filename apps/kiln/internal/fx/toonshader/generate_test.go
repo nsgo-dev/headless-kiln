@@ -32,9 +32,16 @@ func testParams() Parameters {
 	return p
 }
 
+// nsgoPackDir is where the NSGo Game tests put the pack, from the project root.
+const nsgoPackDir = "assets/toon"
+
 func packFiles(t *testing.T, target string, p Parameters) []File {
 	t.Helper()
-	files, err := PackFiles(target, p, "..")
+	dir := ".."
+	if target == TargetNSGo {
+		dir = nsgoPackDir
+	}
+	files, err := PackFiles(target, p, dir)
 	if err != nil {
 		t.Fatalf("PackFiles(%s): %v", target, err)
 	}
@@ -89,6 +96,9 @@ func TestDeterministicAndFilled(t *testing.T) {
 				if f.Name != second[i].Name || !bytes.Equal(f.Data, second[i].Data) {
 					t.Fatalf("%s %s differs between runs", target, f.Name)
 				}
+				if strings.HasSuffix(f.Name, ".png") {
+					continue
+				}
 				src := string(f.Data)
 				for _, bad := range []string{"{{", "<no value>", "%!", "NaN", "Inf"} {
 					if strings.Contains(src, bad) {
@@ -96,7 +106,7 @@ func TestDeterministicAndFilled(t *testing.T) {
 					}
 				}
 				comment := "//"
-				if strings.HasSuffix(f.Name, ".py") {
+				if strings.HasSuffix(f.Name, ".py") || strings.HasSuffix(f.Name, ".yaml") {
 					comment = "#"
 				}
 				if err := balanced(src, comment); err != nil {

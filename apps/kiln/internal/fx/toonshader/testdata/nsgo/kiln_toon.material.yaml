@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://nsgo.games/schemas/resource.v1.json
+type: material
+version: 1
+name: KilnToon
+shader: assets/toon/nsgo/kiln_toon.wgsl
+params:
+  float:
+    kiln_alpha_cutoff: 0.5
+    kiln_bands: 4
+    kiln_hatch_tiling: 4
+    kiln_ramp_v: 0.25
+    kiln_rim_strength: 0.75
+    kiln_softness: 0.125
+    kiln_specular_size: 0.375
+    kiln_specular_smoothness: 0.0625
+    kiln_style: 0
+    kiln_threshold: 0.2
+  vec3:
+    kiln_light_direction:
+      - 0.4
+      - 0.8
+      - 0.45
+  color:
+    kiln_ambient_color: '#505059'
+    kiln_base_color: '#c08040'
+    kiln_light_color: '#ffffff'
+    kiln_specular_color: '#ffeedd'
+  texture:
+    kiln_base_texture: assets/toon/nsgo/kiln_white.png
+    kiln_matcap: assets/toon/matcap.png
+    kiln_rim_lut: assets/toon/rim_lut.png
+    kiln_tam: assets/toon/tam.png
+    kiln_toon_ramp: assets/toon/toon_ramp.png
+filter: linear
+repeat: true
