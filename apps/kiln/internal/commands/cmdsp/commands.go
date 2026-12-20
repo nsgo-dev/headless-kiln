@@ -7,6 +7,7 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Commands = []*clikit.Command{
 	SpaceCommand,
 	SpaceportCommand,
+	SpawnwavesCommand,
 	SplineCommand,
 	SpriteframesCommand,
 	SpriteshatterCommand,

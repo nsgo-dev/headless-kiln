@@ -313,6 +313,14 @@ const (
 	CodeBulletsOutOfReach  = "bullets-out-of-reach"
 	CodeBulletsOverBudget  = "bullets-over-budget"
 
+	// enemy wave schedules, kiln spawnwaves
+	CodeSpawnNoEntrance      = "spawn-no-entrance"
+	CodeSpawnEntranceBlocked = "spawn-entrance-blocked"
+	CodeSpawnNoGoal          = "spawn-no-goal"
+	CodeSpawnUnreachableGoal = "spawn-unreachable-goal"
+	CodeSpawnOverMaxLive     = "spawn-over-maxlive"
+	CodeSpawnUnusedEntrance  = "spawn-unused-entrance"
+
 	// Aseprite tag state machines, kiln aseprite import -states
 	CodeAsepriteStatesUnmappedTag = "aseprite-states-unmapped-tag"
 	CodeAsepriteStatesNoIdle      = "aseprite-states-no-idle"
