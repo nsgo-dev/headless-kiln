@@ -5606,21 +5606,26 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln voxelize
 
-Convert a 3D mesh into greedy-meshed voxel art or a MagicaVoxel .vox with sampled colors, palette quantization and optional corner AO.
+Convert a 3D mesh into greedy-meshed voxel art, a MagicaVoxel .vox or an NSGo Game voxel world with sampled colors, palette quantization and optional corner AO.
 
 ```sh
-kiln voxelize [flags] <model.glb|.gltf|.obj|.stl>
+kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.vox>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-baked-ao` |  | bake 4-neighbor corner ambient occlusion into COLOR\_0 to darken concave voxel creases |
+| `-chunk-size N` | `16` | a .voxel.yaml world's chunk edge in blocks N, a power of two from 4 to 64 |
 | `-greedy` | `true` | merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file: voxel art .glb, or a MagicaVoxel .vox of the voxels and a palette of at most 255 colours (default out/\<name>-voxel.glb) |
+| `-material-by color` | `color` | how a .voxel.yaml world's blocks share a materialId: color gives each block its own, kind one per MagicaVoxel material type (diffuse 1, metal 2, glass 3, emit 4) |
+| `-materials dir` |  | dir for a .voxel.yaml world's NSGo material files, \<materialId>.material.yaml each (default \<world>.materials beside the world) |
+| `-nonsolid #rrggbb` |  | comma-separated #rrggbb colours whose .voxel.yaml blocks are nonSolid, out of collision and default raycasts |
+| `-o file` |  | output file: voxel art .glb, a MagicaVoxel .vox of the voxels and a palette of at most 255 colours, or an NSGo Game voxel world .voxel.yaml with one block type per colour (default out/\<name>-voxel.glb) |
 | `-palette N` |  | quantize voxel colors into at most N palette entries via median-cut + k-means (0 preserves exact colors, max 256) |
 | `-res N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
 | `-solid` | `true` | flood-fill enclosed interior voxels so solid models have zero hollow backfaces |
+| `-voxel-size units` |  | a .voxel.yaml world's block edge in world units (default a mesh's voxel cell in metres, 1 for a .vox) |
 
 ## kiln udim
 
