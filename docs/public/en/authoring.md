@@ -930,6 +930,18 @@ kiln sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
 - A layer is from -16 to 16; higher draws over lower, and an untagged material is 0. Without the flag nothing is written, and the lift (`kiln decal -offset`, default 2 mm) applies either way.
 - NSGo Game v0.7.0 applies the layer in render3d's glTF materials and static batches only. Its scene loader drops it (`scenemodel.Material` has no depth layer, [nsgo-game#4244](https://github.com/nsgo-dev/nsgo-game/issues/4244)), so `kiln render` and NSGo Game scenes that load the model still rely on the lift.
 
+### Sign text as an NSGo Game label
+
+`kiln sign` bakes `-text` into the display texture, so the text is fixed once the model ships. `-engine nsgo` keeps it editable: the `.glb` gets a blank face (the icon keeps its place) and `<stem>.scene.yaml` beside it is a prefab of the model with a `label3d` child per display face that a game can retranslate or change:
+
+```sh
+kiln sign -type tavern-sign -text $'RUSTY\nANCHOR' -icon potion -engine nsgo -o game/props/inn.glb
+```
+
+- Each label is centred on the box the baked text would fill, 4 mm in front of the face, and sized so its glyphs fill that box as the baked text does, measured with the font NSGo Game builds for it. `-font` names a `.ttf`, `.otf` or SDF `.json` or `.fnt` file inside the project (default Go Regular), and paths are from the project root (the nearest `game.yaml`, else the scene's folder).
+- The text colour is `-fg-color`, written as the label object's `selfModulate`, since `label3d` has no colour of its own. The text keeps its case, where the bitmap font bakes capitals only. Lines break only at newlines in `-text`, as in the baked texture, so a longer translation needs a smaller `size` or its own line breaks.
+- The label draws unlit and has no depth layer, outline or drop shadow from the sign, so neon and holo text does not glow, and on `war-banner` it is flat, in front of the billowing cloth. NSGo Game builds a label's glyphs for its text when the scene is built, so text with new characters needs the label built again, and `label3d` text is a literal string, not a localization key.
+
 ### Terrain from elevation data
 
 `kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln meshgrid`, `kiln meshshrinkwrap` and `kiln splat` read the same `-heightmap` files.

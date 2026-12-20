@@ -81,6 +81,7 @@ type SignTextureSet struct {
 	Emissive  *image.NRGBA // non-nil when Emissive > 0
 	Width     int
 	Height    int
+	TextRect  image.Rectangle // the box, in texture pixels, the text is laid out in; empty without text
 }
 
 // 5x7 bitmap font metrics (bit 4 is leftmost column, bit 0 is rightmost).
@@ -435,6 +436,7 @@ func RenderSignTexture(opts SignTextureOptions) (SignTextureSet, error) {
 		Emissive:  emis,
 		Width:     w,
 		Height:    h,
+		TextRect:  textRect,
 	}, nil
 }
 
