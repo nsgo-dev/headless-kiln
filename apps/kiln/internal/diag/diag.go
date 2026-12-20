@@ -396,6 +396,11 @@ const (
 	CodePaletteConfusable  = "palette-confusable"
 	CodePaletteLowContrast = "palette-low-contrast"
 
+	// fighting-game move lists, kiln movelist
+	CodeMovelistNoFramedata     = "movelist-no-framedata"
+	CodeMovelistFramedataUnused = "movelist-framedata-unused"
+	CodeMovelistShadowed        = "movelist-shadowed"
+
 	// grid placement footprints, kiln footprint
 	CodeFootprintEmpty        = "footprint-empty"
 	CodeFootprintTooLarge     = "footprint-too-large"

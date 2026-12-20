@@ -18,6 +18,7 @@ var Commands = []*clikit.Command{
 	MipchainCommand,
 	ModularCommand,
 	MonasteryCommand,
+	MovelistCommand,
 	MuseumCommand,
 	MusicCommand,
 }

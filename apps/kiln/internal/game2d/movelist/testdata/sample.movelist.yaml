@@ -1,0 +1,37 @@
+version: 1
+name: Kiln Fighter
+buttons:
+  - label: P
+  - label: K
+  - label: S
+  - label: HS
+    action: heavy
+moves:
+  - name: Punch
+    input: 5P
+  - name: Low Kick
+    input: 2K
+  - name: Slash
+    input: 5S
+  - name: Dragon Punch
+    input: 623K
+    priority: 40
+  - name: Fireball
+    input: 236P
+  - name: Super
+    input: 41236HS
+  - name: Sonic Boom
+    input: "[4]6P"
+    charge: 40
+  - name: Flash Kick
+    input: "[2]8K"
+  - name: Forward Dash
+    input: "66"
+  - name: Throw
+    input: P+K
+combos:
+  - name: Target Combo
+    sequence: [5P, Slash]
+  - name: Fireball Cancel
+    sequence: [Low Kick, 236P]
+    gap: 16

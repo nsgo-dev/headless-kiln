@@ -1,0 +1,13 @@
+# The sample list without its timing, buttons or priorities.
+Punch = 5P
+Low Kick = 2K
+Slash = 5S
+Dragon Punch = 623K
+Fireball = 236P
+Super = 41236HS
+Sonic Boom = [4]6P
+Flash Kick = [2]8K
+Forward Dash = 66
+Throw = P+K
+Target Combo = 5P > Slash
+Fireball Cancel = Low Kick > 236P
