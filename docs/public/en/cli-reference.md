@@ -3531,7 +3531,7 @@ kiln gltfcheck [flags] <file.glb | file.gltf>...
 
 ## kiln flashcheck
 
-Check animated content for photosensitive seizure risk, as the Harding FPA and PEAT do: the general flash and red flash tests of WCAG 2.3.1 on a PNG sequence, a GIF, a flipbook sheet or a scene's -anim rendered as kiln frames renders it, failing any second with more than three flashes over a quarter of the frame or of a 10 degree field, with a luminance and flash strip and JUnit or SARIF reports for CI.
+Check animated content for photosensitive seizure risk, as the Harding FPA and PEAT do: the general flash and red flash tests of WCAG 2.3.1 on a PNG sequence, a GIF, a flipbook sheet or a scene's -anim rendered as kiln frames renders it, failing any second with more than three flashes over a quarter of the frame or of a 10 degree field, and the regular high-contrast stripe patterns of ITU-R BT.1702 over as much, with a luminance and flash strip and JUnit or SARIF reports for CI.
 
 ```sh
 kiln flashcheck [flags] <frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>
@@ -3549,6 +3549,7 @@ kiln flashcheck [flags] <frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>
 | `-grid CxR` |  | read the one PNG as a flipbook sheet of CxR equal cells, left to right and top to bottom |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | the animation repeats, so flashes across the seam count (default a GIF's own loop setting, or the manifest's) |
+| `-patterns` | `true` | test for regular high-contrast stripe patterns over -area that do not flow smoothly in one direction (-patterns=false skips) |
 | `-plot file` |  | write a PNG file strip of each frame's colour, mean luminance, flashing area and failing windows |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |

@@ -28,11 +28,12 @@ var (
 	plotGeneral  = color.NRGBA{0xff, 0xa7, 0x26, 0xff}
 	plotRed      = color.NRGBA{0xef, 0x3b, 0x3b, 0xff}
 	plotLum      = color.NRGBA{0xf5, 0xf5, 0xf5, 0xff}
+	plotPattern  = color.NRGBA{0x3b, 0x9c, 0xef, 0xff}
 	plotPass     = color.NRGBA{0x2e, 0x9d, 0x4f, 0xff}
 	plotFailBoth = color.NRGBA{0xc2, 0x18, 0x5b, 0xff}
 )
 
-// Plot draws res as a strip, one column per frame: on top each frame's mean colour, in the middle its mean relative luminance as a white line over the flashing area of the second starting there (general flashes orange on the left of the column, red flashes red on the right) with guides at the 0.80 darker-state limit and the area limit, and at the bottom a band green where the frame passes and orange, red or crimson where a failing general, red or both kinds of window covers it.
+// Plot draws res as a strip, one column per frame: on top each frame's mean colour, in the middle its mean relative luminance as a white line over the flashing area of the second starting there (general flashes orange on the left of the column, red flashes red on the right) with guides at the 0.80 darker-state limit and the area limit and a blue tick at the share of the frame inside a stripe pattern, and at the bottom a band green where the frame passes, orange, red or crimson where a failing general, red or both kinds of window covers it, and else blue where its pattern fails.
 func Plot(res *Result, opt PlotOptions) *image.NRGBA {
 	n := len(res.PerFrame)
 	fw := opt.FrameWidth
@@ -76,6 +77,9 @@ func Plot(res *Result, opt PlotOptions) *image.NRGBA {
 			}
 			fill(img, image.Rect(rx, yOf(st.RedArea), x0+fw, gBot), plotRed)
 		}
+		if st.PatternArea > 0 {
+			fill(img, image.Rect(x0, yOf(st.PatternArea), x0+fw, yOf(st.PatternArea)+1), plotPattern)
+		}
 		c := plotPass
 		switch {
 		case st.GeneralFail && st.RedFail:
@@ -84,6 +88,8 @@ func Plot(res *Result, opt PlotOptions) *image.NRGBA {
 			c = plotGeneral
 		case st.RedFail:
 			c = plotRed
+		case st.PatternFail:
+			c = plotPattern
 		}
 		fill(img, image.Rect(x0, h-band, x0+fw, h), c)
 	}

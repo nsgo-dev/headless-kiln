@@ -52,6 +52,11 @@ type Sequence struct {
 	// cellOf maps each source column and row to its grid column and row.
 	cellX, cellY []int
 	cellArea     []float64
+	// patK is the box a pattern sample averages, patK x patK source pixels, and patW x patH the samples; pats are each frame's pattern results, patFirst and patLast the first and last frames' samples for the loop seam.
+	patK, patW, patH  int
+	patArea           []float32
+	pats              []patStat
+	patFirst, patLast *patFrame
 }
 
 // srgbLUT linearizes an 8-bit sRGB value per WCAG 2.2's relative luminance definition: https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
@@ -98,9 +103,13 @@ func NewSequence(w, h int, bg color.NRGBA, source string) (*Sequence, error) {
 	for y := range h {
 		s.cellY[y] = y * gh / h
 	}
+	s.patK = (max(w, h) + MaxPatternEdge - 1) / MaxPatternEdge
+	s.patW, s.patH = (w+s.patK-1)/s.patK, (h+s.patK-1)/s.patK
+	s.patArea = make([]float32, s.patW*s.patH)
 	for y := range h {
 		for x := range w {
 			s.cellArea[s.cellY[y]*gw+s.cellX[x]]++
+			s.patArea[(y/s.patK)*s.patW+x/s.patK]++
 		}
 	}
 	return s, nil
@@ -136,30 +145,59 @@ func (s *Sequence) Add(img image.Image, dur float64) error {
 		draw.Draw(n, n.Rect, img, b.Min, draw.Src)
 	}
 	sum := make([]float64, 3*s.GridW*s.GridH)
+	lum := make([]float32, s.patW*s.patH)
 	bg := [3]uint32{uint32(s.bg.R), uint32(s.bg.G), uint32(s.bg.B)}
 	for y := range s.Height {
 		row := n.Pix[y*n.Stride:]
 		base := s.cellY[y] * s.GridW
+		pbase := (y / s.patK) * s.patW
 		for x := range s.Width {
 			p := row[4*x : 4*x+4]
 			c := 3 * (base + s.cellX[x])
 			a := uint32(p[3])
+			var lin [3]float64
 			for k := range 3 {
 				v := uint32(p[k])
 				if a < 255 {
 					v = (a*v + (255-a)*bg[k] + 127) / 255
 				}
-				sum[c+k] += srgbLUT[v]
+				lin[k] = srgbLUT[v]
+				sum[c+k] += lin[k]
 			}
+			lum[pbase+x/s.patK] += float32(0.2126*lin[0] + 0.7152*lin[1] + 0.0722*lin[2])
 		}
 	}
 	f := make([]uint16, len(sum))
 	for i := range f {
 		f[i] = uint16(math.Round(min(max(sum[i]/s.cellArea[i/3], 0), 1) * 65535))
 	}
+	for i := range lum {
+		lum[i] /= s.patArea[i]
+	}
+	s.addPattern(lum)
 	s.frames = append(s.frames, f)
 	s.Durations = append(s.Durations, dur)
 	return nil
+}
+
+// addPattern finds the next frame's stripe patterns in its samples and matches them, tile by tile, against the frame before.
+func (s *Sequence) addPattern(lum []float32) {
+	cur := &patFrame{lum: lum}
+	var st patStat
+	var period int
+	cur.mask, st.pairs, period = findPatterns(lum, s.patW, s.patH)
+	if cur.mask != nil {
+		cur.shift = (period+1)/2 - 1
+		st.mask = bitset(cur.mask)
+	}
+	if prev := s.patLast; prev != nil {
+		st.in = motionOf(prev.lum, cur, s.patW, s.patH)
+		s.pats[len(s.pats)-1].out = reversedAll(motionOf(lum, prev, s.patW, s.patH))
+	} else {
+		s.patFirst = cur
+	}
+	s.patLast = cur
+	s.pats = append(s.pats, st)
 }
 
 // decodePNG reads one PNG file.
