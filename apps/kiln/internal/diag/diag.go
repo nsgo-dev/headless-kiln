@@ -327,6 +327,11 @@ const (
 	CodeMatchsetColorsConfusable = "matchset-colors-confusable"
 	CodeMatchsetLevelTooHard     = "matchset-level-too-hard"
 	CodeMatchsetLevelTooEasy     = "matchset-level-too-easy"
+
+	// sprite flipbooks from frames, kiln spriteframes
+	CodeSpriteframesLoopSeam    = "spriteframes-loop-seam"
+	CodeSpriteframesKeyResidue  = "spriteframes-key-residue"
+	CodeSpriteframesAnchorDrift = "spriteframes-anchor-drift"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
