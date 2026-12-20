@@ -440,6 +440,8 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.IntVar(&lm.minGutter, "min-gutter-px", authorcore.DefaultLightmapMinGutterPx, "with -lightmap-res, the fewest `texels` no chart samples bilinearly between two charts")
 	var colliderTol float64
 	fs.Float64Var(&colliderTol, "collider-tolerance", 0, "how far, in `metres`, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side)")
+	var coplanar bool
+	fs.BoolVar(&coplanar, "coplanar", false, "also report coplanar-overlap z-fighting between a scene's objects; a model is always checked")
 	var sf clispatial.SpatialFlags
 	sf.DefineCheck(fs)
 	var pf clispatial.PrintFlags
@@ -517,6 +519,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				Budget:            bOpts,
 				LightmapRes:       lm.res,
 				MinGutterPx:       lm.minGutter,
+				Coplanar:          coplanar,
 			})
 			if err != nil {
 				if ue, ok := errors.AsType[*authorcore.UsageError](err); ok {
@@ -575,6 +578,9 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.Diagnostics = append(doc.Diagnostics, lm.Findings(scenePath, in.Sc, true)...)
 			cds, cr := clicore.ColliderFindings(scenePath, in.Sc, colliderTol)
 			doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
+			if coplanar {
+				doc.Diagnostics = append(doc.Diagnostics, authorglb.CoplanarFindings(scenePath, in.Sc, authorglb.SpatialLocator(clispatial.SceneLocator(in.Sc)))...)
+			}
 			diag.Sort(doc.Diagnostics)
 		}
 		return a.FinishReport(c.Json, &doc, &doc.JSONResult, func(w io.Writer) { clicore.WriteCollisionSummary(w, doc.Collision) })

@@ -910,6 +910,18 @@ kiln decals level.scene.yaml -rules grime,puddles -keep-out -1,0,-1,1,2,1 -impac
 - `-engine nsgo` writes the input scene, or a new scene of the model, with the decals under an empty `kiln_decals` object tagged `kiln-decals` and replaced on a rerun, at `-o` (default `<input>.decals.scene.yaml`); each is a `decal` object of its texture, normal map, size and `-layers`, and the written scene is built by NSGo Game, so `kiln render` shows them. NSGo Game's scene decal has no angle fade, so it keeps the renderer's default ([nsgo-game#4219](https://github.com/nsgo-dev/nsgo-game/issues/4219)). `godot` writes a `.tscn` of Decal nodes with normal, upper and lower fades, `unity` a sidecar and `KilnDecalsImporter.cs`, which places URP DecalProjectors with angle fades under Tools > Kiln > Place Decals, and `unreal` a sidecar and `kiln_decals_unreal.py`, which imports the textures, makes deferred decal materials and spawns DecalActors.
 - `decal-rule-empty` notes a rule that found too little surface for a decal, and `decal-impact-no-surface` warns of an impact point with no surface within `-impact-reach`.
 
+### Coplanar overlays and depth layers
+
+An overlay drawn in the plane of the surface under it, such as a decal, a sign face or a coplanar trim, z-fights: the depth test picks between the two pixel by pixel and the overlay flickers. `kiln check` warns of it (`coplanar-overlap`) on every model, and with `-coplanar` between a scene's objects, which often sink into one another along a shared face plane on purpose. `kiln decal` and `kiln sign` lift their overlays off the surface, and `-depth-layer` also tags the overlay's material with the glTF `extras.depthLayer` NSGo Game reads (`gltf.Material.DepthLayer`), so a renderer that honours it draws the overlay on top by depth bias whatever the camera distance:
+
+```sh
+kiln decal crate.glb -o crate-decal.glb -texture logo.png -depth-layer 1
+kiln sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
+```
+
+- A layer is from -16 to 16; higher draws over lower, and an untagged material is 0. Without the flag nothing is written, and the lift (`kiln decal -offset`, default 2 mm) applies either way.
+- NSGo Game v0.7.0 applies the layer in render3d's glTF materials and static batches only. Its scene loader drops it (`scenemodel.Material` has no depth layer), so `kiln render` and NSGo Game scenes that load the model still rely on the lift.
+
 ### Terrain from elevation data
 
 `kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln meshgrid`, `kiln meshshrinkwrap` and `kiln splat` read the same `-heightmap` files.
@@ -4772,6 +4784,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `collider-misses-mesh` | scene | error | A collider node of a model lies wholly outside its visible mesh, so it collides where nothing is drawn. |
 | `collider-overshoots` | scene | warning | A collider reaches past the visible mesh by more than `-collider-tolerance`; the message gives how far and how much of it lies outside. |
 | `collider-coverage-low` | scene | warning | A model's colliders cover less than 95% of its visible mesh's volume, so things pass through the rest. |
+| `coplanar-overlap` | scene | warning | On a model, or a scene with `-coplanar`, triangles of two different drawn primitives (another material, mesh or object) lie in one plane, within 0.01% of the geometry's bounding-box diagonal (1 µm to 8 mm), face the same way (faces turned apart are taken for two solids touching) and overlap, so they z-fight; with the area, a point in the overlap, and the fix: lift the later one or give its material a higher glTF `extras.depthLayer`. Pairs whose materials already carry different depth layers are not reported. |
 | `name-missing` | lint | warning | `kiln namelint` found an asset (mesh, skeleton, clip, material or texture) without a name under a rule set that names that kind, so the engine names it on import; `-fix` names it after its node, texture or file. |
 | `name-invalid-char` | lint | error or warning | An asset name holds a character the engine forbids in one (Unreal's object name characters, or those Windows forbids in file names for Unity and Godot), an error; or, as a warning, a node name holds one Godot reserves for node paths. |
 | `name-too-long` | lint | error | An asset name is longer than the rule set's `maxLength` (64 by default, Kiln's cap rather than an engine's, keeping content paths inside Windows' 260-character limit). |

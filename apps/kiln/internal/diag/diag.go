@@ -181,6 +181,8 @@ const (
 	CodeColliderMissesMesh  = "collider-misses-mesh"
 	CodeColliderOvershoots  = "collider-overshoots"
 	CodeColliderCoverageLow = "collider-coverage-low"
+	// coplanar overlaps of different drawn primitives, which z-fight, through kiln check
+	CodeCoplanarOverlap = "coplanar-overlap"
 	// engine asset naming, through kiln namelint
 	CodeNameMissing           = "name-missing"
 	CodeNameInvalidChar       = "name-invalid-char"

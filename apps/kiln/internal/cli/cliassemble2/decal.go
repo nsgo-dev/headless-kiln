@@ -42,6 +42,7 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 		colorHex  string
 		name      string
 		decalOnly bool
+		layer     float64
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
@@ -57,6 +58,7 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&colorHex, "color", "", "sRGB decal base color `#rrggbb` or `#rrggbbaa`")
 	fs.StringVar(&name, "name", "decal", "node and material `name` for the decal part")
 	fs.BoolVar(&decalOnly, "decal-only", false, "export only the conformed decal mesh without the target mesh")
+	fs.Float64Var(&layer, "depth-layer", 0, "write the decal material's glTF extras.depthLayer, the coplanar draw `layer` (-16 to 16) NSGo Game draws it on over the target's 0, beside -offset (0 writes none)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -80,6 +82,9 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 		}
 		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
 			return clicore.Usagef("-depth must be finite and >= 0, got %v", depth)
+		}
+		if err := sceneexportglb.ValidateDepthLayer(layer); err != nil {
+			return clicore.Usagef("-depth-layer %v", err)
 		}
 
 		sizeWH, err := clispatial.ParseDecalSize(sizeStr)
@@ -153,6 +158,11 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 		glbBytes, expReport, err := sceneexportglb.ExportGLB(outScene.Built, nil)
 		if err != nil {
 			return err
+		}
+		if layer != 0 {
+			if glbBytes, err = sceneexportglb.SetMaterialDepthLayer(glbBytes, rep.Name, float32(layer)); err != nil {
+				return err
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
