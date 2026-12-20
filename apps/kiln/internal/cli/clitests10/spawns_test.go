@@ -148,7 +148,7 @@ func TestSpawnsCLINSGo(t *testing.T) {
 		return doc
 	}
 	preview := filepath.Join(dir, "top.png")
-	first := run(in, "-o", filepath.Join(dir, "level.glb"), "-engine", "nsgo", "-preview", preview)
+	first := run(in, "-o", filepath.Join(dir, "out", "level.glb"), "-engine", "nsgo", "-preview", preview)
 	scenePath := filepath.Join(dir, "arena.spawns.scene.yaml")
 	if first.Scene != scenePath || first.SceneReplaced != 0 || len(first.NSGoNotes) == 0 || first.Preview != preview {
 		t.Fatalf("scene %q replaced %d notes %v preview %q", first.Scene, first.SceneReplaced, first.NSGoNotes, first.Preview)

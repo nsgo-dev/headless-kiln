@@ -240,6 +240,9 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if glb, _, err = authorcrowd.UpsertSockets(glb, specs); err != nil {
 			return err
 		}
+		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+			return err
+		}
 		if err := mediaexr.WriteFile(outPath, glb); err != nil {
 			return err
 		}
