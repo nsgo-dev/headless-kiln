@@ -481,6 +481,24 @@ kiln rumble sfx/hit.json -format unity -gain 0.8 -gamma 0.7 -o Assets/Haptics
 - `-preview out.png` plots the waveform, each motor's steps under its continuous curve, and the transients. With several clips it writes `out-<name>.png` for each.
 - Output is the same bytes on every run. `-json` reports each clip's length, step and transient counts and motor peaks.
 
+### Rhythm game beat maps
+
+`kiln audiobake -beatmap` exports a track's tempo map, as FMOD Studio and Wwise export one and as osu! and Beat Saber charting tools time a song. The map is an NSGo Game `pkg/rhythm` beat map: beat 0 on the first downbeat, a tempo per segment and the meter.
+
+```sh
+kiln audiobake -sound song.wav -beatmap out/song.beatmap.yaml -click out/song-click.wav
+kiln audiobake -sound song.wav -beatmap out/song.beatmap.yaml -tempo-changes -notes out/song.notes.json -quantize 1/8 -json
+kiln audiobake -sound song.wav -beatmap out/song.osu.txt -format osu
+```
+
+- The onsets are those of [animation from music](#animation-from-music). The tempo is the strongest autocorrelation of the smoothed spectral flux between `-min-bpm` (60) and `-max-bpm` (200), and the phase is the one that puts the most flux on the grid. Each onset then moves onto its attack, and a least-squares fit to the attacks sets the tempo and phase, so the beats of clean hits land within a millisecond. Narrow the range for a track that reads at double or half its tempo.
+- The loudness just after each beat decides 3 or 4 beats to a bar and which beat starts a bar, when the downbeats are at least 20% louder than the other beats. Otherwise the map is 4/4 from the first beat and the report warns. Beats before the first downbeat, a pickup, are negative, and `firstBeat` in `-json` says where the music starts.
+- `-tempo-changes` measures the tempo in 6 s windows 1.5 s apart. A new segment starts where the tempo changes by more than 3% and holds for two windows, on the beat of the old tempo where the two grids meet. Gradual tempo changes and meter changes are not detected.
+- `-json` reports each segment's first beat, tempo and start, its `confidence`, the share of its onset strength within an eighth of a beat (at most 50 ms) of the grid, and how many of its beats an onset hits.
+- `-notes` writes a marker on each onset at least `-note-strength` (0.3) of the strongest, with its time, beat, bar and beat in the bar. `-quantize 1/8` snaps them to eighth notes, a beat being a quarter note, and markers that snap together merge. Beat maps hold no notes, so the markers are a file of their own.
+- `-format osu` writes only the `[TimingPoints]` section of an osu! beatmap (file format v14): an uninherited point per tempo at a whole millisecond, with the meter, the default sample set and full volume. Paste it into the `.osu` file.
+- `-click` writes the track at half level with a click on every beat, higher on downbeats, as a 16-bit WAV to check the grid by ear. Every output is the same bytes on every run.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.
@@ -2181,7 +2199,7 @@ kiln audiobake rune.glb -sound track.wav -signal onset -target material:Rune.emi
 ```
 
 - Targets are those of [`kiln soundbake`](cli-reference.md#kiln-soundbake), node transforms and morph weights, plus single-value material, light and camera properties written as `KHR_animation_pointer` channels as [`kiln matanim`](cli-reference.md#kiln-matanim) writes them. Keying node targets into a clip the model already has drops that clip's pointer channels, and the report warns of each.
-- Onsets are peaks of the rectified spectral flux above its mean over 0.1 s either side by `-onset-threshold` of the track's strongest, at least `-min-gap` apart; they land within about 12 ms of a hit. `-beats-out` writes them with their frame at `-fps` and the tempo from their median spacing; with no model, `kiln audiobake -sound track.wav -beats-out beats.json` only analyses.
+- Onsets are peaks of the rectified spectral flux above its mean over 0.1 s either side by `-onset-threshold` of the track's strongest, at least `-min-gap` apart; they land within about 12 ms of a hit. `-beats-out` writes them with their frame at `-fps` and the tempo from their median spacing; with no model, `kiln audiobake -sound track.wav -beats-out beats.json` only analyses. [Rhythm game beat maps](#rhythm-game-beat-maps) fit a beat grid to them.
 - `kiln soundbake` remains the way to reproduce Blender's Sound to Samples or drive a bank of equalizer bars, one band per node.
 
 #### Body sliders
