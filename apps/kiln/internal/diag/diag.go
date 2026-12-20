@@ -321,6 +321,12 @@ const (
 	CodeSpawnOverMaxLive     = "spawn-over-maxlive"
 	CodeSpawnUnusedEntrance  = "spawn-unused-entrance"
 
+	// on-screen touch controls, kiln touchkit
+	CodeTouchkitSmallTarget  = "touchkit-small-target"
+	CodeTouchkitOverlap      = "touchkit-overlap"
+	CodeTouchkitOutsideSafe  = "touchkit-outside-safe"
+	CodeTouchkitUnregistered = "touchkit-unregistered"
+
 	// Aseprite tag state machines, kiln aseprite import -states
 	CodeAsepriteStatesUnmappedTag = "aseprite-states-unmapped-tag"
 	CodeAsepriteStatesNoIdle      = "aseprite-states-no-idle"
