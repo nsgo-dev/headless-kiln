@@ -316,6 +316,11 @@ const (
 	CodeCaptionLoopInterval = "caption-loop-interval"
 	CodeCaptionDuplicateKey = "caption-duplicate-key"
 	CodeCaptionUnused       = "caption-unused"
+
+	// match-3 tile art and levels, kiln matchset
+	CodeMatchsetColorsConfusable = "matchset-colors-confusable"
+	CodeMatchsetLevelTooHard     = "matchset-level-too-hard"
+	CodeMatchsetLevelTooEasy     = "matchset-level-too-easy"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

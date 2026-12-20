@@ -150,6 +150,7 @@ var (
 	marinaCommand       = cliassemble2.FromKit(cmdm.MarinaCommand)
 	masksplitCommand    = cliassemble2.FromKit(cmdm.MasksplitCommand)
 	matauditCommand     = cliassemble2.FromKit(cmdm.MatauditCommand)
+	MatchsetCommand     = cliassemble2.FromKit(cmdm.MatchsetCommand)
 	MechCommand         = cliassemble2.FromKit(cmdm.MechCommand)
 	MineCommand         = cliassemble2.FromKit(cmdm.MineCommand)
 	mipchainCommand     = cliassemble2.FromKit(cmdm.MipchainCommand)
