@@ -24,13 +24,13 @@ import (
 func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scenePath string, asJSON bool) error {
 	var other []string
 	for name := range set {
-		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "unitypackage", "unity-root", "json"}, name) {
+		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "unitypackage", "unity-root", "data-layers", "json"}, name) {
 			other = append(other, "-"+name)
 		}
 	}
 	if len(other) > 0 {
 		sort.Strings(other)
-		return clicore.Usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers, -unitypackage, -unity-root and -json, not %s", strings.Join(other, ", "))
+		return clicore.Usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers, -unitypackage, -unity-root, -data-layers and -json, not %s", strings.Join(other, ", "))
 	}
 	var engines []string
 	for _, e := range clicore.SplitClipList(l.Engines) {
@@ -60,6 +60,15 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 	if err := l.Unity.Check(slices.Contains(engines, "unity"), "-level unity", "Assets/Kiln/"+clicore.SceneBase(scenePath)); err != nil {
 		return err
 	}
+	var dataLayers []authormeshislands.LevelDataLayerRule
+	if l.DataLayers != "" {
+		if !slices.Contains(engines, "nsgo") {
+			return clicore.Usagef("-data-layers needs -level nsgo")
+		}
+		if dataLayers, err = authormeshislands.ParseLevelDataLayers(l.DataLayers); err != nil {
+			return clicore.Usagef("-data-layers %v", err)
+		}
+	}
 	if l.Threshold < 0 {
 		return clicore.Usagef("-instance-threshold must be at least 0, got %d", l.Threshold)
 	}
@@ -78,9 +87,13 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 	if diag.HasErrors(ds) || sc.Built == nil {
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
-	files, rep, err := authormeshislands.ExportLevel(sc, authormeshislands.LevelOptions{Name: clicore.SceneBase(scenePath), Engines: engines, InstanceThreshold: l.Threshold, USDLayers: usdLayers})
+	files, rep, err := authormeshislands.ExportLevel(sc, authormeshislands.LevelOptions{Name: clicore.SceneBase(scenePath), Engines: engines, InstanceThreshold: l.Threshold, USDLayers: usdLayers, DataLayers: dataLayers})
 	if err != nil {
 		return fmt.Errorf("export -level: %w", err)
+	}
+	for _, d := range rep.DataLayerDiagnostics {
+		d.File = scenePath
+		doc.Diagnostics = append(doc.Diagnostics, d)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -164,6 +177,13 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 			for _, n := range e.Notes {
 				fmt.Fprintf(a.Stdout, "  note: %s\n", n)
 			}
+		}
+		for _, d := range rep.DataLayers {
+			editor := ""
+			if d.EditorOnly {
+				editor = ", editor-only"
+			}
+			fmt.Fprintf(a.Stdout, "data layer %s (%s%s): %s\n", d.Name, d.State, editor, strings.Join(d.Objects, ", "))
 		}
 		if doc.UnityPackage != "" {
 			fmt.Fprintf(a.Stdout, "unitypackage: %s\n", doc.UnityPackage)

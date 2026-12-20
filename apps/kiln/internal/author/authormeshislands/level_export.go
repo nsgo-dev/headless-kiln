@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/particleexport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
@@ -37,6 +38,8 @@ type LevelOptions struct {
 	InstanceThreshold int
 	// USDLayers names the parts of the USD level written to sublayers of their own, from LevelUSDLayers.
 	USDLayers []string
+	// DataLayers puts the NSGo Game level's objects into data layers, as ParseLevelDataLayers reads them.
+	DataLayers []LevelDataLayerRule
 }
 
 // LevelReport is what ExportLevel wrote.
@@ -49,6 +52,10 @@ type LevelReport struct {
 	Engines []LevelEngineReport `json:"engines"`
 	// Notes name what no engine's level carries.
 	Notes []string `json:"notes,omitempty"`
+	// DataLayers are the data layers LevelOptions.DataLayers declared in the NSGo Game level.
+	DataLayers []LevelDataLayerReport `json:"dataLayers,omitempty"`
+	// DataLayerDiagnostics are the findings on LevelOptions.DataLayers, without a file; the caller reports them with its own.
+	DataLayerDiagnostics []diag.Diagnostic `json:"-"`
 }
 
 // LevelPrototypeReport is one prototype of a level.
@@ -138,7 +145,16 @@ func ExportLevel(sc *sceneclothedit1.Scene, opts LevelOptions) ([]DestructExport
 		case "unreal":
 			out, notes, err = lv.unreal(opts.InstanceThreshold)
 		case "nsgo":
-			out, notes, err = lv.nsgo()
+			var src []sceneformat.DataLayerDoc
+			if sc.Doc != nil {
+				src = sc.Doc.DataLayers
+			}
+			var dl *levelDataLayers
+			if dl, err = lv.dataLayers(src, opts.DataLayers); err != nil {
+				return nil, rep, err
+			}
+			rep.DataLayers, rep.DataLayerDiagnostics = dl.report, dl.diags
+			out, notes, err = lv.nsgo(dl)
 		case "usd":
 			out, notes, err = lv.usd(opts.USDLayers)
 		default:
