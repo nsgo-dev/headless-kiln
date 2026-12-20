@@ -11,6 +11,7 @@ var Commands = []*clikit.Command{
 	MarinaCommand,
 	MasksplitCommand,
 	MatauditCommand,
+	MatchsetCommand,
 	MechCommand,
 	MineCommand,
 	MipchainCommand,
