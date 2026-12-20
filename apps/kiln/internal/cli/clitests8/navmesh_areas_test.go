@@ -14,7 +14,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind3d/navbake3d"
 )
 
 // navAreaTestGLB writes a 12 x 8 m level of 1 m cells in one node, one primitive per material: Stone pads at both ends of the bottom row, a Grass strip between them, and a Road loop round a Water pool that joins the pads the long way.
@@ -163,7 +168,7 @@ func TestNavMeshAreasCLI(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cheap := runNavmeshAreas(t, tagged, "-area-cost", "road=0.25", "-agent-radius", "0.3", "-o", out, "-engine", "godot,unity,unreal")
+	cheap := runNavmeshAreas(t, tagged, "-area-cost", "road=0.25", "-agent-radius", "0.3", "-o", out, "-engine", "godot,unity,unreal,nsgo")
 	nm = cheap.NavMesh
 	if nm.AgentRadius != 0.3 || nm.Areas[1].Name != "road" || nm.Areas[1].Cost != 0.25 {
 		t.Errorf("agent radius %v, areas %+v", nm.AgentRadius, nm.Areas)
@@ -177,12 +182,12 @@ func TestNavMeshAreasCLI(t *testing.T) {
 			t.Errorf("waypoint %v within the agent radius of the level's edge", w)
 		}
 	}
-	for _, name := range []string{"yard.json", "yard.navmesh.tres", "yard.navmesh.tscn", "yard.navmesh.unity.json", "yard.navmesh.unity.cs", "yard.navmesh.unreal.json", "yard.navmesh.unreal.py"} {
+	for _, name := range []string{"yard.json", "yard.navmesh.tres", "yard.navmesh.tscn", "yard.navmesh.unity.json", "yard.navmesh.unity.cs", "yard.navmesh.unreal.json", "yard.navmesh.unreal.py", "yard.navmesh.yaml", "yard.navmesh.areas.json", "yard.navmesh.scene.yaml"} {
 		if _, err := os.Stat(filepath.Join(dir, "nav", name)); err != nil {
 			t.Error(err)
 		}
 	}
-	if len(cheap.Written) != 6 {
+	if len(cheap.Written) != 9 {
 		t.Errorf("written %v", cheap.Written)
 	}
 	tres, err := os.ReadFile(filepath.Join(dir, "nav", "yard.navmesh.tres"))
@@ -191,6 +196,49 @@ func TestNavMeshAreasCLI(t *testing.T) {
 	}
 	if got := strings.Count(string(tres), "PackedInt32Array("); got != len(nm.Polys) {
 		t.Errorf("godot resource has %d polygons, want %d", got, len(nm.Polys))
+	}
+
+	// NSGo Game loads the mesh with its own navbake3d and finds the road loop too, with the areas file's costs in its filter.
+	raw, err := os.ReadFile(filepath.Join(dir, "nav", "yard.navmesh.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nf, err := navbake3d.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := nf.Meshes[0].NavMesh()
+	var areas navarea.NSGoAreas
+	aj, err := os.ReadFile(filepath.Join(dir, "nav", "yard.navmesh.areas.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(aj, &areas); err != nil || len(areas.PolygonAreas) != rt.PolygonCount() {
+		t.Fatalf("areas file: %v, %d areas for %d polygons", err, len(areas.PolygonAreas), rt.PolygonCount())
+	}
+	for i, id := range areas.PolygonAreas {
+		rt.SetPolygonArea(i, pathfind3d.NavArea(id))
+	}
+	filter := pathfind3d.DefaultNavFilter()
+	for _, a := range areas.Areas {
+		filter.SetAreaCost(pathfind3d.NavArea(a.ID), a.Cost)
+	}
+	v := func(p [3]float64) math3d.Vec3 {
+		return math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
+	}
+	np, ok := rt.FindPathWithFilter(v(start), v(goal), filter)
+	if !ok {
+		t.Fatal("NSGo Game found no path")
+	}
+	nl := 0.0
+	for i := 1; i < len(np); i++ {
+		nl += float64(np[i].Dist(np[i-1]))
+	}
+	if np[0].Dist(v(p.Waypoints[0])) > 1e-3 || np[len(np)-1].Dist(v(p.Waypoints[len(p.Waypoints)-1])) > 1e-3 || nl > p.Length+1e-3 || nl < 0.85*p.Length {
+		t.Errorf("NSGo Game's path %v (%.3f m), kiln's %v (%.3f m)", np, nl, p.Waypoints, p.Length)
+	}
+	if !slices.ContainsFunc(cheap.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeNavmeshNSGo }) {
+		t.Errorf("no navmesh-nsgo diagnostic about the areas file: %+v", cheap.Diagnostics)
 	}
 
 	wade := runNavmeshAreas(t, tagged, "-area-map", "water*=water")
