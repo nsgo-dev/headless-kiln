@@ -1,4 +1,4 @@
-// Package spritephysics derives 2D physics collision shapes from a sprite's alpha, as CodeAndWeb's PhysicsEditor does: the opaque pixels' outlines with their holes, simplified within a pixel tolerance, cut into convex pieces small enough for Box2D, and written for Godot, Unity, Phaser's Matter.js and Box2D (RUBE).
+// Package spritephysics derives 2D physics collision shapes from a sprite's alpha, as CodeAndWeb's PhysicsEditor does: the opaque pixels' outlines with their holes, simplified within a pixel tolerance, cut into convex pieces small enough for Box2D, and written for Godot, Unity, Phaser's Matter.js, Box2D (RUBE) and NSGo Game.
 package spritephysics
 
 import (

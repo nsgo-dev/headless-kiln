@@ -3860,11 +3860,12 @@ kiln texatlas fx/ -out-dir out -name fx -format libgdx -multipack -max-size 1024
 
 ### Sprite collision shapes
 
-`kiln spritephysics` gives a sprite the collision shapes a 2D physics engine needs, as CodeAndWeb's PhysicsEditor does: it outlines the opaque pixels, holes and separate islands included, simplifies the outlines and cuts them into convex pieces, and writes them for Godot, Unity, Phaser and Box2D.
+`kiln spritephysics` gives a sprite the collision shapes a 2D physics engine needs, as CodeAndWeb's PhysicsEditor does: it outlines the opaque pixels, holes and separate islands included, simplifies the outlines and cuts them into convex pieces, and writes them for Godot, Unity, Phaser, Box2D and NSGo Game.
 
 ```sh
 kiln spritephysics -in crate.png -engine godot,box2d -ppu 32 -overlay check.png
 kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,phaser
+kiln spritephysics -in hero.png -atlas hero.json -engine nsgo -o game/sprites/hero.json
 ```
 
 - A pixel is solid above `-threshold` alpha, after `-dilate` grows the solid area; outlines run through the midpoints between solid and empty pixel centres (marching squares), so a diagonal touch joins two pixels as kiln's other masks do. Islands and holes under `-min-area` square pixels are dropped.
@@ -3872,6 +3873,7 @@ kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,ph
 - Pieces come from triangulating each island with its holes and merging triangles while the result stays convex and within `-piece-verts` (8, Box2D's limit). They never overlap and cover the island exactly, though they are not the fewest possible.
 - With `-atlas` (kiln sprite's, kiln spriteslice's, kiln texatlas's or TexturePacker's JSON, without rotated frames), every frame is traced alone and its shapes are placed in the untrimmed frame. The shapes JSON (`-o`) holds every frame's outlines, holes and pieces in pixels of that frame from its top left, y down.
 - Each engine gets its own axes: Godot a `.tscn` whose body holds a `CollisionPolygon2D` per outline (pieces for islands with holes, which its solid build mode cannot take, or for all with `-convex`), in pixels from the pivot, y down, the frames after the first disabled for an AnimationPlayer to switch; Unity a `.unity.json` and `KilnSpritePhysics.cs`, an editor script that sets the paths as each sprite's Custom Physics Shape through the Sprite Editor's data provider (package `com.unity.2d.sprite`; holes are paths of their own); Phaser PhysicsEditor's Matter.js JSON for `this.matter.add.sprite(x, y, key, frame, { shape })`, in pixels from the frame's top left, which Phaser positions by the centre of mass; Box2D a RUBE scene with a body per frame, in metres (`-ppu` pixels each) from the pivot, y up, counter-clockwise.
+- NSGo Game gets `<name>.nsgo.json`, a TexturePacker atlas `sprite.LoadAtlas` reads, whose frames carry their pieces as `shapes` (pixels of the untrimmed frame, y down, clockwise; NSGo Game's polygons hold 8 vertices, as `-piece-verts` does) and whose `meta.image` is the sheet's path from it, so keep both in the game's project; and `<name>.scene.yaml`, a 2D scene with an object per frame that has shapes, side by side, its sprite that frame of atlas `<name>.nsgo` at the pivot, a `body2d` of `-body` and a `collider2d` of shape `sprite`, which builds a part per piece and follows the frame. NSGo Game gives a dynamic body only the convex hull of its pieces, so a concave sprite collides on its hull; a static or kinematic one collides on every piece.
 - The pivot is the atlas's, or the frame's centre (where a centred Sprite2D draws), unless `-pivot x,y` gives fractions of the untrimmed frame from its top left.
 - `-navmesh` bakes a top-down level drawn in one image (no `-atlas`) into the navmesh `kiln tilemap -navmesh` writes: the transparent pixels, holes included, are the floor and the convex pieces the walls, shrunk by `-nav-radius` pixels from them and the image's edge, with the same islands diagnostics.
 

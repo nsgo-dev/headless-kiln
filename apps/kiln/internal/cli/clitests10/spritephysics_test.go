@@ -4,11 +4,15 @@ import (
 	"encoding/json"
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind/navbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -90,6 +94,60 @@ func TestSpritephysicsNavmesh(t *testing.T) {
 	}
 	if mesh.NavMesh().Contains(core.Point{X: 24, Y: 16}) || !mesh.NavMesh().Contains(core.Point{X: 8, Y: 8}) {
 		t.Error("the pillar is walkable or the open floor is not")
+	}
+}
+
+// TestSpritephysicsNSGo writes the NSGo Game atlas and scene of a sprite in another folder, which NSGo Game's project resolver loads from the folder above both: the atlas names the sprite by its path from the atlas, and the scene's static body gets the crate's one piece.
+func TestSpritephysicsNSGo(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "art", "crate.png")
+	img := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for y := 4; y < 12; y++ {
+		for x := 2; x < 14; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{120, 80, 40, 255})
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(in), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	clitest3.WriteTestNRGBA(t, in, img)
+	out := filepath.Join(dir, "phys", "crate.json")
+	code, stdout, stderr := clitest1.RunCapture(t, "spritephysics", "-in", in, "-o", out, "-engine", "nsgo", "-body", "static", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc clidraw.SpritephysicsResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	atlas, scene := filepath.Join(dir, "phys", "crate.nsgo.json"), filepath.Join(dir, "phys", "crate.scene.yaml")
+	if len(doc.Engine) != 2 || doc.Engine[0] != atlas || doc.Engine[1] != scene {
+		t.Fatalf("engine files %v", doc.Engine)
+	}
+	data, err := os.ReadFile(scene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := project.NewResolver(os.DirFS(dir)).ForScene("phys/crate.scene.yaml")
+	built, err := sceneformat.Build(sd, res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps, err := sceneformat.BuildPhysics(built, nil, res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, ok := ps.Bodies2D["crate"]
+	if !ok || b.Shape.Kind != physics.ShapePolygon {
+		t.Fatalf("crate body %+v", b)
+	}
+	// The crate's frame is centred on its origin at (8, 8), so its opaque rows 4 to 11 put the collider's bottom at y 12, not the frame's 16.
+	if bounds := b.Shape.Bounds(); math.Abs(float64(bounds.Y+bounds.H)-12) > 1e-3 {
+		t.Fatalf("crate collider bounds %+v", bounds)
 	}
 }
 
