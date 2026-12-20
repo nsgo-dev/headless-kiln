@@ -3997,6 +3997,23 @@ kiln matchset -colors 3 -palette ruby=d01c3a,jade=1fa35b,gold=f2c230 -threshold 
 - `-preview` draws the level's board, or a sample 8x8 board with every special and blocker, filled from `-seed`, with the hint's two pieces mid-pulse. A special match3's default rules do not define, which a layout may still name, has no frame and is left out and listed.
 - `-json` reports the colours with their silhouettes, every still frame with its `match3.Piece` or blocker kind and hit points, the animations, the closest pair under each vision and the play-test.
 
+### Colour-blind palette check
+
+`kiln palettecheck` checks a game's gameplay colour sets for colour-blind players, as Xbox Accessibility Guidelines 102 and 103, Color Oracle and Coblis do, and suggests the nearest colours that pass. A `*.palette.yaml` file (`kiln spec palette`) names its sets: a `distinct` set lists colours every pair of which must stay apart, such as team colours, rarity tiers, gem colours or a map legend; a `contrast` set lists `fg` on `bg` pairs, such as text or icons on their fills.
+
+```sh
+kiln palettecheck game.palette.yaml -swatch palette.png -fix fixed.palette.yaml
+kiln palettecheck -colors red=d62728,green=2ca02c,blue=1f77b4 -visions all -severity 0.6
+kiln palettecheck -image legend.png -k 6 -report sarif -report-out palette.sarif
+```
+
+- Every set is checked under normal vision and NSGo Game's simulated protanopia, deuteranopia and tritanopia (`a11y.Simulate`, or `a11y.SimulateAt` below a `-severity` of 1, for anomalous trichromacy). `-visions all` adds achromatopsia, which `a11y` does not simulate, so Kiln does as `kiln texcolorblind` does, with Rec. 709 luminance in linear RGB.
+- A distinct set's pairs are compared in CIEDE2000 (Sharma, Wu and Dalal's implementation, held to their published test data), since `a11y.ColorDistance` measures sRGB, not what people see. A pair closer than the set's `minDeltaE`, or `-min-delta-e` (10), under any vision is `palette-confusable`. About 1 is the smallest difference noticed side by side; Okabe and Ito's colour-blind-safe palette keeps at least 11.1 under the three dichromacies, while Tableau 10's red and green fall to 4.8 under deuteranopia.
+- A contrast pair's WCAG ratio, `fg`'s alpha composited over `bg`, must reach its `ratio`, by default 4.5:1, or 3:1 with `large` for large text and icons (WCAG 1.4.3 and 1.4.11), under every vision; below it is `palette-low-contrast`.
+- Each finding suggests a colour. For a distinct set the colour in the most too-close pairs, the later one on a tie, moves to the nearest colour in CIEDE2000, searching lightness, chroma and hue, that clears every other colour under every vision; for a contrast pair `a11y.EnsureContrast` moves `fg` in lightness, keeping its hue and alpha, until the ratio holds under every vision. `-fix` writes the palette with them in place, names kept. Where none is found the finding says so: tell those colours apart by shape, icon or pattern as well, as Guideline 103 asks.
+- `-colors` checks one distinct set given inline and `-image` the `-k` (8) most frequent colours of a PNG or JPEG, pixels at least half opaque grouped by the top 5 bits of each channel.
+- `-swatch` draws each set's swatches under each vision, too-close or too-low ones outlined in red and the set as fixed beside it, changed swatches outlined in green. Findings are errors on the line of the colour to change, so the command exits 1; `-json` adds each distinct set's closest pair under each vision and each pair's ratios, and `-report junit` or `sarif` writes them for CI.
+
 ## Common mistakes
 
 This scene has five of them:
@@ -4402,5 +4419,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `spriteframes-loop-seam` | inspect | warning | `kiln spriteframes`: the loop's jump from its last frame back to its first changes the picture more than twice as much as the source's own step there, so the loop visibly snaps. The fix is a source that returns to its first pose, other `-min-loop` and `-max-loop` bounds, or `-loop none`. |
 | `spriteframes-key-residue` | inspect | warning | `kiln spriteframes`: the pixels within 2 of a frame's edge, partly transparent ones included, that keep the key colour's tint after keying number more than 2% of the edge's pixels, which shows as a fringe. The fix is a higher `-despill`, `-tolerance` or `-softness`, or the exact `-key` colour. |
 | `spriteframes-anchor-drift` | inspect | warning | `kiln spriteframes`: the subject's centre of mass still wanders more than a tenth of the cell's width after `-anchor`, or its bounding box moves that far with `-anchor none`, so it jitters in place. |
+| `palette-confusable` | inspect | error | Two colours of a `kiln palettecheck` distinct set are closer in CIEDE2000 than its minimum under the visions the message names. The fix is the colour it suggests, which `-fix` writes, or a shape or pattern that tells them apart as well. |
+| `palette-low-contrast` | inspect | error | A `kiln palettecheck` contrast pair's WCAG ratio is below its target under the visions the message names. The fix is the foreground it suggests, which `-fix` writes, or another background. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

@@ -3655,7 +3655,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3665,7 +3665,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -9948,6 +9948,28 @@ kiln matchset [flags]
 | `-style style` | `flat` | drawing style: flat (antialiased, shaded, glossy) or pixel (hard-edged pixel art on a grid a quarter of -size) |
 | `-threshold float` | `40` | smallest a11y.ColorDistance (sRGB, 0 to 441) two colours may have after a11y.Simulate under normal vision, protanopia, deuteranopia or tritanopia; closer pairs are matchset-colors-confusable |
 | `-trials int` | `100` | with -level, playthroughs to simulate |
+
+## kiln palettecheck
+
+Check a game's gameplay colour sets for colour-blind players, as Xbox Accessibility Guidelines 102 and 103, Color Oracle and Coblis do: every pair of a distinct set (team colours, rarity tiers, gem colours, a map legend) stays a CIEDE2000 difference apart, and every foreground of a contrast set keeps its WCAG ratio on its background, under normal vision and NSGo Game's simulated protanopia, deuteranopia and tritanopia (and achromatopsia), suggesting the nearest colours that pass, with a swatch sheet, a fixed palette file and JUnit or SARIF reports for CI.
+
+```sh
+kiln palettecheck [flags] [file.palette.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-colors colours` |  | check one distinct set of comma-separated colours, #rrggbb or name=#rrggbb, in place of a file |
+| `-fix file` |  | write the palette with every suggested colour in place to this .palette.yaml file |
+| `-image file` |  | check the most frequent colours of a PNG or JPEG file as one distinct set, in place of a file |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-k colours` | `8` | with -image, how many colours to take, 2 to 32: pixels at least half opaque grouped by the top 5 bits of each channel |
+| `-min-delta-e difference` | `10` | smallest CIEDE2000 difference two colours of a distinct set may have under any vision, for sets that set no minDeltaE; about 1 is the smallest difference noticed side by side |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-severity strength` | `1` | strength of each simulated deficiency, in (0, 1\]: 1 is dichromacy, less an anomalous trichromacy |
+| `-swatch file` |  | write a PNG file of each set's swatches under each vision, failing ones outlined in red, the suggested fixes beside them |
+| `-visions visions` |  | comma-separated visions to check: normal, protanopia, deuteranopia, tritanopia, achromatopsia, or all (default all but achromatopsia) |
 
 ## kiln rumble
 
