@@ -30,10 +30,11 @@ const (
 	MatExportGodot     = "godot"
 	MatExportUnreal    = "unreal"
 	MatExportMtlx      = "mtlx"
+	MatExportNSGo      = "nsgo"
 )
 
 // MaterialExportTargets lists the -export targets of ExportMaterials.
-var MaterialExportTargets = []string{MatExportUnityURP, MatExportUnityHDRP, MatExportGodot, MatExportUnreal, MatExportMtlx}
+var MaterialExportTargets = []string{MatExportUnityURP, MatExportUnityHDRP, MatExportGodot, MatExportUnreal, MatExportMtlx, MatExportNSGo}
 
 // MaterialExportOptions configures ExportMaterials.
 type MaterialExportOptions struct {
@@ -83,7 +84,7 @@ type MatExportMaterial struct {
 type MatExportAsset struct {
 	Target string `json:"target"`
 	File   string `json:"file"`
-	// Shader is the Unity shader, the Godot resource type, the Unreal parent material instance or the MaterialX surface shader's node definition.
+	// Shader is the Unity shader, the Godot resource type, the Unreal parent material instance, the MaterialX surface shader's node definition or the NSGo Game material's shading (pbr, unlit or toon).
 	Shader   string             `json:"shader"`
 	Keywords []string           `json:"keywords,omitempty"`
 	Textures []MatExportBinding `json:"textures,omitempty"`
@@ -141,7 +142,7 @@ type matxMaterial struct {
 	specFactor                   float64
 	specColor                    [3]float64
 	specTex, specColorTex        *matxTex
-	anisotropy                   float64
+	anisotropy, anisoRotation    float64
 	anisoTex                     *matxTex
 	transmission                 bool
 	transFactor                  float64
@@ -156,6 +157,8 @@ type matxMaterial struct {
 	shading *matxShading
 	// extras are the glTF material's extras, where a toon look rides (scenefbx.ToonExtrasKey).
 	extras json.RawMessage
+	// diffuse is the KHR_materials_diffuse_transmission, nil for none.
+	diffuse *matxDiffuseTransmission
 }
 
 func (m *matxMaterial) features() []string {
@@ -187,7 +190,7 @@ type matxExport struct {
 	images   map[string]image.Image
 	written  []string
 	notes    []string
-	// engines reports a target other than mtlx, whose writers neither apply texture transforms nor read a second UV set.
+	// engines reports a target other than mtlx and nsgo, whose writers neither apply texture transforms nor read a second UV set.
 	engines bool
 	// shadingMap is MaterialExportOptions.ShadingMap; profiles are the guids of the HDRP diffusion profiles written, by matxShading.profileKey.
 	shadingMap []ShadingMapRule
@@ -196,7 +199,7 @@ type matxExport struct {
 	toon *matxToon
 }
 
-// ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture. A material with a character shading role, from ShadingMap, extras.kiln_shading, a role word in its name or, for skin, diffuse transmission through a volume, takes each engine's skin, eye or hair shading instead of its standard lit model.
+// ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material, and an NSGo Game material file (.material.yaml) per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture. A material with a character shading role, from ShadingMap, extras.kiln_shading, a role word in its name or, for skin, diffuse transmission through a volume, takes each engine's skin, eye or hair shading instead of its standard lit model.
 func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportReport, error) {
 	var targets []string
 	for _, t := range MaterialExportTargets {
@@ -229,7 +232,7 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	if err != nil {
 		return MaterialExportReport{}, err
 	}
-	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]authorglb.TexSettingsTexture{}, images: map[string]image.Image{}, shadingMap: opts.ShadingMap, profiles: map[string]string{}, engines: slices.ContainsFunc(targets, func(t string) bool { return t != MatExportMtlx })}
+	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]authorglb.TexSettingsTexture{}, images: map[string]image.Image{}, shadingMap: opts.ShadingMap, profiles: map[string]string{}, engines: slices.ContainsFunc(targets, func(t string) bool { return t != MatExportMtlx && t != MatExportNSGo })}
 	for _, d := range append([]string{x.texDir}, targets...) {
 		if err := os.MkdirAll(filepath.Join(opts.OutDir, filepath.Base(d)), 0o755); err != nil {
 			return MaterialExportReport{}, err
@@ -269,6 +272,8 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 			assets, err = x.writeUnreal(model)
 		case target == MatExportMtlx:
 			assets, err = x.writeMtlx(opts.MtlxShader)
+		case target == MatExportNSGo:
+			assets, err = x.writeNSGo()
 		}
 		if err != nil {
 			return rep, err
@@ -558,10 +563,11 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 		}
 		var an struct {
 			Strength *float64    `json:"anisotropyStrength"`
+			Rotation *float64    `json:"anisotropyRotation"`
 			Texture  *matxTexRef `json:"anisotropyTexture"`
 		}
 		if ext("KHR_materials_anisotropy", &an) {
-			m.anisotropy, m.anisoTex = orDefault(an.Strength, 0), tex(an.Texture)
+			m.anisotropy, m.anisoRotation, m.anisoTex = orDefault(an.Strength, 0), orDefault(an.Rotation, 0), tex(an.Texture)
 		}
 		var tr struct {
 			Factor  *float64    `json:"transmissionFactor"`
@@ -603,7 +609,7 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 			}
 		}
 		m.shading = x.assignShading(m, src.Extras, dt)
-		m.extras = src.Extras
+		m.extras, m.diffuse = src.Extras, dt
 		for _, t := range []*matxTex{m.baseTex, m.mrTex, m.normalTex, m.occTex, m.emissiveTex, m.ccTex, m.ccRoughTex, m.ccNormTex, m.transTex, m.thickTex} {
 			if t == nil {
 				continue

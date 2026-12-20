@@ -97,7 +97,7 @@ func TestShadingRoleDetection(t *testing.T) {
 func TestExportMaterialsShadingNone(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out")
-	if _, err := ExportMaterials(matxCharacterGLB(t, dir), MaterialExportOptions{Targets: MaterialExportTargets, OutDir: out, ShadingMap: []ShadingMapRule{{Glob: "*", Role: ShadingNone}}}); err != nil {
+	if _, err := ExportMaterials(matxCharacterGLB(t, dir), MaterialExportOptions{Targets: matxDigestTargets(), OutDir: out, ShadingMap: []ShadingMapRule{{Glob: "*", Role: ShadingNone}}}); err != nil {
 		t.Fatal(err)
 	}
 	files := matxReadTree(t, out)

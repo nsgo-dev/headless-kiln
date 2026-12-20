@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
@@ -61,11 +62,18 @@ func matxTreeDigest(files map[string][]byte) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// matxDigestTargets are the targets the digests were taken over: every target but nsgo, which came later.
+func matxDigestTargets() []string {
+	return slices.DeleteFunc(slices.Clone(MaterialExportTargets), func(t string) bool { return t == MatExportNSGo })
+}
+
 // TestExportMaterialsNoRoleUnchanged holds the export of a model without shading roles to the bytes it had before roles existed: the digest was taken from the exporter on main.
 func TestExportMaterialsNoRoleUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out")
-	matxExportAll(t, matxTestGLB(t, dir), out)
+	if _, err := ExportMaterials(matxTestGLB(t, dir), MaterialExportOptions{Targets: matxDigestTargets(), OutDir: out}); err != nil {
+		t.Fatal(err)
+	}
 	files := matxReadTree(t, out)
 	const want = "0ae4e76ec664dd566c9f97a80b7510fb135f0625c5043059898a0e7ba1d35fdf"
 	if got := matxTreeDigest(files); got != want {
