@@ -412,6 +412,9 @@ const (
 	CodeNavmeshEmpty   = "navmesh-empty"
 	CodeNavmeshIslands = "navmesh-islands"
 
+	// NSGo Game navigation meshes, kiln navmesh -engine nsgo
+	CodeNavmeshNSGo = "navmesh-nsgo"
+
 	// chunked tile maps, kiln tilemap -chunks
 	CodeTilemapChunkEmpty = "tilemap-chunk-empty"
 

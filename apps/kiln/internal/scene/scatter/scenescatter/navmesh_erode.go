@@ -526,6 +526,11 @@ func regroupNavMesh(nm, src *NavMeshData, minArea float64) {
 	SummarizeNavRegions(nm)
 }
 
+// NavPortal returns the midpoint on polygon a's edge and the length of the longest span where an edge of a and an edge of b run together in XZ, as FindPath crosses between neighbours.
+func (nm *NavMeshData) NavPortal(a, b int) ([3]float64, float64, bool) {
+	return nm.navPortal(a, b, navPortalTol)
+}
+
 // navPortal returns the midpoint and length of the longest span where an edge of polygon a and an edge of polygon b run together in XZ, no more than tol apart.
 func (nm *NavMeshData) navPortal(a, b int, tol float64) ([3]float64, float64, bool) {
 	va, vb := nm.Polys[a].Vertices, nm.Polys[b].Vertices

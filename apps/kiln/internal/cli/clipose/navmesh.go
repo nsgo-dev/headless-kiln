@@ -29,7 +29,7 @@ import (
 var NavmeshCommand = &cliassemble2.Command{
 	Name:    "navmesh",
 	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	Summary: "Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity and Unreal navigation",
+	Summary: "Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity, Unreal and NSGo Game navigation",
 	Define:  defineNavmesh,
 }
 
@@ -81,7 +81,7 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&areas, "areas", false, "tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost")
 	fs.StringVar(&areaMap, "area-map", "", "glob=area `pairs` separated by commas, such as 'Road*=road,Lava*=hazard,Pond*=unwalkable', matched against material names ignoring case; they win over surfaces, and a new name adds an area (implies -areas)")
 	fs.StringVar(&areaCost, "area-cost", "", "area=cost `pairs` overriding the cost per metre (walk 1, road 0.8, rough 1.5, water 3, hazard 5, new areas 1), such as 'road=0.5,hazard=5' (implies -areas)")
-	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write navigation for: godot (<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas) or unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas)")
+	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write navigation for: godot (<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas), unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) or nsgo (<stem>.navmesh.yaml as navbake3d.Parse reads it, steps as off-mesh links, a <stem>.navmesh.scene.yaml naming it, and with areas <stem>.navmesh.areas.json of NavArea ids and costs)")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for the -engine files (default: the -o file's directory)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	unity.Define(fs, "-engine unity: also pack the Unity navigation and its editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o or input name>)")
@@ -233,7 +233,14 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			for _, e := range engines {
-				files, err := navarea.EngineFiles(nm, agent, stem, e)
+				var files []navarea.File
+				if e == "nsgo" {
+					var nds []diag.Diagnostic
+					files, nds, err = navarea.NSGoFiles(nm, agent, stem)
+					rep.Diagnostics = append(rep.Diagnostics, nds...)
+				} else {
+					files, err = navarea.EngineFiles(nm, agent, stem, e)
+				}
 				if err != nil {
 					return err
 				}

@@ -1418,7 +1418,7 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln navmesh
 
-Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity and Unreal navigation.
+Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity, Unreal and NSGo Game navigation.
 
 ```sh
 kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -1432,7 +1432,7 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-area-map pairs` |  | glob=area pairs separated by commas, such as 'Road\*=road,Lava\*=hazard,Pond\*=unwalkable', matched against material names ignoring case; they win over surfaces, and a new name adds an area (implies -areas) |
 | `-areas` |  | tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-engine engines` |  | engines, separated by commas, to write navigation for: godot (\<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas) or unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) |
+| `-engine engines` |  | engines, separated by commas, to write navigation for: godot (\<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas), unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) or nsgo (\<stem>.navmesh.yaml as navbake3d.Parse reads it, steps as off-mesh links, a \<stem>.navmesh.scene.yaml naming it, and with areas \<stem>.navmesh.areas.json of NavArea ids and costs) |
 | `-glb .glb` |  | export a translucent visual walkable NavMesh .glb lifted by 0.02 m |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |

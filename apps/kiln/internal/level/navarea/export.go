@@ -11,7 +11,7 @@ import (
 )
 
 // Engines are the engines EngineFiles writes for, in order.
-var Engines = []string{"godot", "unity", "unreal"}
+var Engines = []string{"godot", "unity", "unreal", "nsgo"}
 
 // File is one engine file, named relative to the output directory.
 type File struct {
@@ -27,7 +27,7 @@ type Agent struct {
 	MaxSlope float64 `json:"maxSlope"`
 }
 
-// EngineFiles returns the files that carry nm into engine, named after stem: Godot <stem>.navmesh.tres, a NavigationMesh of every polygon, and with areas <stem>.navmesh.tscn, one NavigationRegion3D per area with its travel cost; Unity <stem>.navmesh.unity.json and the editor script <stem>.navmesh.unity.cs that bakes it; Unreal <stem>.navmesh.unreal.json and the editor script <stem>.navmesh.unreal.py that places its NavModifierVolumes. Engine costs are scaled so the cheapest area costs 1, as Unity requires.
+// EngineFiles returns the files that carry nm into engine, named after stem: Godot <stem>.navmesh.tres, a NavigationMesh of every polygon, and with areas <stem>.navmesh.tscn, one NavigationRegion3D per area with its travel cost; Unity <stem>.navmesh.unity.json and the editor script <stem>.navmesh.unity.cs that bakes it; Unreal <stem>.navmesh.unreal.json and the editor script <stem>.navmesh.unreal.py that places its NavModifierVolumes; NSGo Game the files NSGoFiles writes, without their diagnostics. Godot, Unity and Unreal costs are scaled so the cheapest area costs 1, as Unity requires.
 func EngineFiles(nm *scenescatter.NavMeshData, agent Agent, stem, engine string) ([]File, error) {
 	switch engine {
 	case "godot":
@@ -40,6 +40,9 @@ func EngineFiles(nm *scenescatter.NavMeshData, agent Agent, stem, engine string)
 		return unityFiles(nm, agent, stem)
 	case "unreal":
 		return unrealFiles(nm, agent, stem)
+	case "nsgo":
+		files, _, err := NSGoFiles(nm, agent, stem)
+		return files, err
 	}
 	return nil, fmt.Errorf("navmesh: unknown engine %q, want %s", engine, strings.Join(Engines, ", "))
 }
