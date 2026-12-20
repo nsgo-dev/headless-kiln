@@ -10313,6 +10313,32 @@ kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o .glb` |  | output .glb file (default out/\<name>-mask.glb) |
 | `-threshold weight` |  | weight in \[0, 1) a vertex must exceed to belong |
 
+## kiln dismember
+
+Cut a skinned character into severable limb pieces at chosen joints: split the skin where each limb's weights take over, cap both sides with a domed stump in its own material, keep each piece on its own node skinned to the same skeleton with hidden caps, and write a manifest of the nodes to toggle, the limb's bones and suggested physics, plus optional standalone pieces re-rooted at the cut.
+
+```sh
+kiln dismember [flags] <rigged.glb|.gltf|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cap-color colour` | `#e3988f` | flat base colour of the stump caps, #rrggbb |
+| `-cap-material name` | `stump_flesh` | material name of the stump caps |
+| `-cuts names` |  | comma-separated joint names to cut at, such as upperarm\_l,forearm\_r,thigh\_l,neck, or auto for the neck, upper arms, forearms, thighs and shins of the rig's humanoid mapping |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
+| `-dome height` | `0.15` | cap dome height as a share of the cut's mean radius, in \[-1, 1\]; negative indents the caps |
+| `-focus joint` |  | -preview: frame the stump of this cut joint up close |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest file` |  | manifest file (.json) of the cuts, also written into the output's extras (default the output with .dismember.json) |
+| `-mass mass` | `70` | character mass in kg the suggested physics divides among the pieces |
+| `-o .glb` |  | output .glb: the body with each piece on a node of its own and the caps hidden (default out/\<name>-dismember.glb) |
+| `-pieces dir` |  | also write each severed limb as a standalone .glb in dir, re-rooted at its cut joint, for spawning as a physics prop |
+| `-preview file` |  | also render the character with its limbs severed to PNG file, each piece pulled away from its stump |
+| `-sever joints` |  | -preview: comma-separated cut joints shown severed (default every cut) |
+| `-size WxH` | `640x480` | -preview size WxH |
+| `-spread share` | `0.18` | -preview: how far severed pieces are pulled away, as a share of the character's height |
+
 ## kiln hidemask
 
 Compute which body faces each outfit covers in every sampled pose and write them as a per-outfit bitmask vertex attribute (and optionally a COLOR\_0 channel and a sidecar) that kiln mask -attr removes, so skin never pokes through clothes.

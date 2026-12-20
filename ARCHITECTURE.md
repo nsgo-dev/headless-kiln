@@ -31,7 +31,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/internal/formats/*` | File formats read and written, such as Alembic, Aseprite, Collada, elevation grids, PLY, Quake `.map`, USD and `.unitypackage`, and `gltfvalidate`, the strict glTF 2.0 validator behind `kiln gltfcheck`. |
 | `apps/kiln/internal/game2d/*` | Sprites, tiles, 2D rigs, 2D UI, input prompt glyphs, mouse cursors, fonts, strokes and spline terrain. |
 | `apps/kiln/internal/level/*` | Level layout and gameplay data, such as navigation areas, spawns, acoustics, interiors and fantasy world maps. |
-| `apps/kiln/internal/character/*` | Rigging, base bodies, faces, garments and hair. |
+| `apps/kiln/internal/character/*` | Rigging, base bodies, faces, garments, hair and dismemberment. |
 | `apps/kiln/internal/fx/*` | Lights, shaders, effects and simulations. |
 | Other `apps/kiln/internal/*` | Engines of one command each (such as `localize`, `physprop`, `framedata`); their package comments say which. |
 | `apps/kiln/examples` | Reference scenes and sculpts exercised by CLI tests. |

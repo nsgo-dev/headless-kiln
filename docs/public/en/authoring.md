@@ -983,6 +983,26 @@ kiln wrap base.glb scan.glb -landmarks scan.landmarks.yaml -auto-landmarks human
 
 The fit follows the surface, not the pose: a target whose arms or legs are posed far from the template's rest, or which lacks a part the template has, such as hands, is fitted poorly there, so pose the template or the target close to each other first.
 
+### Dismembering a character
+
+`kiln dismember` cuts a skinned character into limb pieces a game can sever at run time, as Unreal and Unity sever setups and Blender cut workflows prepare limb loss:
+
+```sh
+kiln dismember goblin-rigged.glb -cuts auto -pieces out/limbs -o out/goblin-dismember.glb
+kiln dismember knight.glb -cuts upperarm_l,forearm_r,thigh_l,neck -preview out/severed.png -device cpu
+kiln dismember knight.glb -cuts upperarm_l -preview out/stump.png -focus upperarm_l -device cpu
+```
+
+- `-cuts` names the joints to cut at, or `auto` for the neck, upper arms, forearms, thighs and shins of the rig's humanoid mapping, as `kiln retarget` reads it. A cut under another one, such as a forearm under an upper arm, splits that piece again.
+- Each triangle goes whole to the region whose joints weigh most on its corners, with the boundary's sawtooth filed down, so the body and the pieces hold every original triangle exactly once. Each boundary loop is closed on both sides by a cap in the `stump_flesh` material (`-cap-material`, `-cap-color`), domed by `-dome` of its radius, with UVs mapping the disc onto the unit square, the bone at its centre. A loop that is not star-shaped is closed flat instead.
+- The output keeps the body on its nodes and puts each cut's piece, stump and cap on nodes of their own named `<joint>_piece`, `<joint>_stump` and `<joint>_cap`, all skinned to the same skeleton, so clips still play. Caps keep the weights of the seam they close. The stumps and caps start hidden through `KHR_node_visibility`, and each node's role is in its `extras`.
+- The manifest, written beside the output as `<name>.dismember.json` (`-manifest`) and into the root's `extras` under `kiln:dismember`, lists per cut the nodes to `hide` (the piece and cap, and those of the cuts under it) and `show` (the stump), the `bones` of the severed limb for its ragdoll, the joint's `rest` transform, and the suggested `physics`: its mass and share of `-mass`, and the bodies of a ragdoll fitted as `kiln collision -ragdoll` fits one.
+- `-pieces` writes each limb as a standalone `.glb` to spawn as a physics prop: the piece with the pieces under it and its cap, re-rooted at the cut joint, which sits at the origin. Its vertices keep only their weights on the limb's joints, renormalised, so a vertex weighted to none goes wholly to the root; morph targets are left out.
+- `-preview` renders the character with the cuts severed (`-sever` picks some), each piece pulled away from its stump by `-spread` of the character's height; `-focus` frames one stump up close with its piece out of the way.
+- A cut whose piece weighs little on its own joints, or that no triangle weighs most on, is `dismember-weak-boundary`; a boundary across edges more than two faces share is `dismember-non-manifold`; one that does not close into a loop is left uncapped as `dismember-cap-open`.
+
+NSGo Game does not read `KHR_node_visibility`, so a scene loading the output shows every cap inside the closed body until it hides the stump and cap nodes itself.
+
 ### Exporting a VRM avatar
 
 `kiln vrm` writes a rigged humanoid as a VRM 1.0 avatar for VRChat-style and VTuber apps: `VRMC_vrm` with the humanoid bone map, its expressions and meta, the rig's own `VRMC_springBone`, the springs its clips were baked with, and every material as `VRMC_materials_mtoon`, toon-shaded with a thin outline.
@@ -4089,5 +4109,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `cardface-missing-string` | build | warning | A `kiln cardface` string table has no text for a card's name in the locale; the card shows the name as the deck writes it. |
 | `cardface-missing-glyph` | build | error | No font of a `kiln cardface` box has some runes of its text, named with their scripts; they are left out. The fix is a `fallback` font that covers them. |
 | `cardface-unknown-card` | parse | warning | A `kiln cardface` layout's `cards` names an id the deck does not have. |
+| `dismember-weak-boundary` | mesh | error or warning | A `kiln dismember` cut has no clear weight boundary: no triangle weighs most on the joint and the joints under it (an error, and the cut has no piece), the piece weighs less than 0.75 on its joints on average, so the cut line is a guess, or the piece touches no other part of the skin. The fix is a joint the skin is weighted to, or sharper weights around it. |
+| `dismember-non-manifold` | mesh | warning | A `kiln dismember` cut crosses edges or vertices where more than two faces meet, which its boundary loop leaves out. The fix is `kiln mesh -repair` before cutting. |
+| `dismember-cap-open` | mesh | warning | A `kiln dismember` boundary does not close into a loop, as along a hole or an open edge, or closes around no area, and is left uncapped; or a cap folds over itself. The fix is closing the holes along the cut or cutting at another joint. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, or alpha on Google Play's feature graphic. The fix is `-logo` or `-title`, or a logo PNG with a transparent background. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |
