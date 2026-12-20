@@ -1,4 +1,4 @@
-// Package fontatlas bakes game UI font atlases from TrueType and OpenType fonts: plain alpha bitmaps, single-channel signed distance fields, and Chlumsky's multi-channel distance fields (MSDF, and MTSDF with the true distance in alpha), packed with the sprite atlas packer and described as BMFont text and msdf-atlas-gen JSON.
+// Package fontatlas bakes game UI font atlases from TrueType and OpenType fonts: plain alpha bitmaps, single-channel signed distance fields, and Chlumsky's multi-channel distance fields (MSDF, and MTSDF with the true distance in alpha), packed with the sprite atlas packer and described as BMFont text and msdf-atlas-gen JSON. BuildFromImage makes the same atlas from a hand-drawn glyph sheet instead, copying its pixels.
 package fontatlas
 
 import (
@@ -102,6 +102,8 @@ type Atlas struct {
 	Efficiency float64
 	// KerningNote explains an empty kerning list.
 	KerningNote string
+	// Sheet marks an image font, which BuildFromImage copies from a glyph sheet.
+	Sheet bool
 }
 
 // ParseMode validates an atlas type name.
@@ -132,9 +134,27 @@ func PresetNames() []string {
 	return names
 }
 
-// ParseCharset reads a comma-separated list of presets, code points and inclusive ranges, where a code point is decimal, 0x hexadecimal or U+ hexadecimal, as in "ascii,0x2014,U+3000-U+303F".
+// ParseCharset reads a comma-separated list of presets, code points and inclusive ranges, where a code point is decimal, 0x hexadecimal or U+ hexadecimal, as in "ascii,0x2014,U+3000-U+303F", and returns its distinct characters in code point order.
 func ParseCharset(spec string) ([]rune, error) {
+	order, err := ParseCharsetOrder(spec)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Compact(slices.Sorted(slices.Values(order))), nil
+}
+
+// ParseCharsetOrder reads a charset as ParseCharset does but keeps its characters in the order the list gives them, each range ascending, repeats included.
+func ParseCharsetOrder(spec string) ([]rune, error) {
+	var out []rune
 	set := map[rune]struct{}{}
+	add := func(c rune) error {
+		out = append(out, c)
+		set[c] = struct{}{}
+		if len(set) > maxCharset || len(out) > 4*maxCharset {
+			return fmt.Errorf("charset holds more than %d characters", maxCharset)
+		}
+		return nil
+	}
 	for item := range strings.SplitSeq(spec, ",") {
 		item = strings.TrimSpace(item)
 		if item == "" {
@@ -143,7 +163,9 @@ func ParseCharset(spec string) ([]rune, error) {
 		if ranges, ok := presets[strings.ToLower(item)]; ok {
 			for _, r := range ranges {
 				for c := r[0]; c <= r[1]; c++ {
-					set[c] = struct{}{}
+					if err := add(c); err != nil {
+						return nil, err
+					}
 				}
 			}
 			continue
@@ -167,13 +189,12 @@ func ParseCharset(spec string) ([]rune, error) {
 			return nil, fmt.Errorf("charset range %q holds more than %d characters", item, maxCharset)
 		}
 		for c := a; c <= b; c++ {
-			set[c] = struct{}{}
-		}
-		if len(set) > maxCharset {
-			return nil, fmt.Errorf("charset holds more than %d characters", maxCharset)
+			if err := add(c); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return sortedSet(set), nil
+	return out, nil
 }
 
 func parseCodepoint(s string) (rune, error) {
@@ -192,22 +213,18 @@ func parseCodepoint(s string) (rune, error) {
 
 // CharsetFromText returns the distinct characters of text, leaving out control characters and the byte order mark.
 func CharsetFromText(text string) []rune {
-	set := map[rune]struct{}{}
+	return slices.Compact(slices.Sorted(slices.Values(CharsetOrderFromText(text))))
+}
+
+// CharsetOrderFromText returns the characters of text in order, repeats included, leaving out control characters, such as line breaks, and the byte order mark.
+func CharsetOrderFromText(text string) []rune {
+	var out []rune
 	for _, r := range text {
 		if r == utf8.RuneError || r == 0xFEFF || unicode.IsControl(r) {
 			continue
 		}
-		set[r] = struct{}{}
-	}
-	return sortedSet(set)
-}
-
-func sortedSet(set map[rune]struct{}) []rune {
-	out := make([]rune, 0, len(set))
-	for r := range set {
 		out = append(out, r)
 	}
-	slices.Sort(out)
 	return out
 }
 
@@ -420,7 +437,13 @@ func (a *Atlas) bake(opts Options) error {
 	close(next)
 	wg.Wait()
 
-	// The packer only places the cells: its draw converts through premultiplied colour, which would lose the distance channels under a zero MTSDF alpha, so the cells are copied here.
+	return a.pack(opts, outlined, images)
+}
+
+// pack places the cells of the outlined glyphs, whose pixels images holds by glyph index, in one atlas and sets each glyph's rectangle and bounds.
+func (a *Atlas) pack(opts Options, outlined []int, images []*image.NRGBA) error {
+	scale := a.EmSize
+	// The packer only places the cells: its draw converts through premultiplied colour, which would lose the distance channels under a zero MTSDF alpha, and an image font's exact colours under partial alpha, so the cells are copied here.
 	inputs := make([]mediasprite.SpriteAtlasInput, 0, len(outlined))
 	for _, i := range outlined {
 		c := a.Glyphs[i].cell

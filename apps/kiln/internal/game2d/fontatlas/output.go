@@ -9,25 +9,31 @@ import (
 	"strings"
 )
 
-// BMFont writes the AngelCode BMFont text format (.fnt) in whole pixels at the em size. Distance field atlases add msdf-bmfont-xml's distanceField line after the page, which BMFont readers that do not know it skip.
+// BMFont writes the AngelCode BMFont text format (.fnt) in whole pixels at the em size. Distance field atlases add msdf-bmfont-xml's distanceField line after the page, which BMFont readers that do not know it skip; an image font's channels all hold its pixels, unsmoothed for the pixel type.
 func (a *Atlas) BMFont(imageFile string) []byte {
 	var w bytes.Buffer
 	px := func(em float64) int { return int(math.Round(em * a.EmSize)) }
 	base := px(a.Metrics.Ascender)
-	fmt.Fprintf(&w, "info face=%q size=%d bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=%d,%d outline=0\n",
-		bmString(a.Family), int(math.Round(a.EmSize)), a.Padding, a.Padding)
+	smooth := 1
+	if a.Mode == ModePixel {
+		smooth = 0
+	}
+	fmt.Fprintf(&w, "info face=%q size=%d bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=%d aa=%d padding=0,0,0,0 spacing=%d,%d outline=0\n",
+		bmString(a.Family), int(math.Round(a.EmSize)), smooth, smooth, a.Padding, a.Padding)
 	// Channel contents: 0 holds the glyph, 4 is all ones.
 	chnl := [4]int{0, 0, 0, 0} // alpha, red, green, blue
 	switch a.Mode {
 	case ModeAlpha:
-		chnl = [4]int{0, 4, 4, 4}
+		if !a.Sheet {
+			chnl = [4]int{0, 4, 4, 4}
+		}
 	case ModeMSDF:
 		chnl = [4]int{4, 0, 0, 0}
 	}
 	fmt.Fprintf(&w, "common lineHeight=%d base=%d scaleW=%d scaleH=%d pages=1 packed=0 alphaChnl=%d redChnl=%d greenChnl=%d blueChnl=%d\n",
 		px(a.Metrics.LineHeight), base, a.Width(), a.Height(), chnl[0], chnl[1], chnl[2], chnl[3])
 	fmt.Fprintf(&w, "page id=0 file=%q\n", bmString(imageFile))
-	if a.Mode != ModeAlpha {
+	if a.distanceField() {
 		fmt.Fprintf(&w, "distanceField fieldType=%s distanceRange=%s\n", a.Mode, trimFloat(a.PxRange))
 	}
 	fmt.Fprintf(&w, "chars count=%d\n", len(a.Glyphs))
@@ -107,9 +113,12 @@ type JSONKerning struct {
 func (a *Atlas) Layout() JSONLayout {
 	typ := a.Mode
 	at := JSONAtlas{Type: typ, Size: a.EmSize, Width: a.Width(), Height: a.Height(), YOrigin: "bottom"}
-	if a.Mode == ModeAlpha {
+	switch a.Mode {
+	case ModeAlpha:
 		at.Type = "softmask"
-	} else {
+	case ModePixel:
+		at.Type = "hardmask"
+	default:
 		r, mid := a.PxRange, 0.0
 		at.DistanceRange, at.DistanceRangeMiddle = &r, &mid
 	}
@@ -212,7 +221,7 @@ func (a *Atlas) TextCoverage(text string, pxPerEm float64, margin int) (cover []
 func (a *Atlas) opacityAt(x, y, screenRange float64) float64 {
 	s := a.Sample(x, y)
 	switch a.Mode {
-	case ModeAlpha:
+	case ModeAlpha, ModePixel:
 		return s[3]
 	case ModeSDF:
 		return clamp01(screenRange*(s[0]-0.5) + 0.5)
@@ -241,5 +250,8 @@ func (a *Atlas) Sample(x, y float64) [4]float64 {
 	}
 	return out
 }
+
+// distanceField reports whether the atlas holds distances rather than coverage.
+func (a *Atlas) distanceField() bool { return a.Mode != ModeAlpha && a.Mode != ModePixel }
 
 func clamp01(v float64) float64 { return max(0, min(1, v)) }
