@@ -22,7 +22,7 @@ import (
 var audiobakeCommand = &cliassemble2.Command{
 	Name:    "audiobake",
 	Args:    "[input.glb]",
-	Summary: "Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them onto node channels, morph weights or emissive strength, with optional beat times as JSON, for speakers, music-reactive props and pulsing VFX",
+	Summary: "Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them onto node channels, morph weights or emissive strength, for speakers, music-reactive props and pulsing VFX; or export the beat times, a rhythm-game tempo map (NSGo Game beat map or osu! timing points), note markers and a click track",
 	Define:  audiobakeDefine,
 }
 
@@ -39,7 +39,8 @@ type audiobakeResult struct {
 	clicore.JSONResult
 	Audio *audiobakeAudio `json:"audio,omitempty"`
 	*animconstraints.AudioBakeReport
-	BeatsOut string `json:"beatsOut,omitempty"`
+	BeatsOut string            `json:"beatsOut,omitempty"`
+	Beatmap  *audiobakeBeatmap `json:"beatmap,omitempty"`
 }
 
 // audiobakeBeat is one onset in the -beats-out file, with the key frame it falls on at -fps.
@@ -67,6 +68,7 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		beatsOut string
 		out      string
 		asJSON   bool
+		grid     audiobakeGridFlags
 	)
 	fs.StringVar(&wav, "sound", "", "16-bit PCM `file` (.wav), required; stereo is mixed to mono")
 	fs.StringVar(&o.Signal, "signal", animconstraints.AudioSignalEnvelope, "`signal` to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest")
@@ -84,6 +86,7 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&o.Clip, "clip", animconstraints.DefaultAudioClip, "animation `clip` to key, rewritten in place when the model has it (keeping its other node channels), else appended")
 	fs.StringVar(&beatsOut, "beats-out", "", "write the onsets as JSON to `file`: {bpm, beats: [{time, frame, strength}]}; with no input model, only analyse")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required with an input model")
+	grid.define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -105,8 +108,8 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return clicore.Usagef("audiobake needs -target")
 			}
 		} else {
-			if beatsOut == "" {
-				return clicore.Usagef("audiobake needs an input .glb, or -beats-out to only analyse")
+			if beatsOut == "" && !grid.wanted() {
+				return clicore.Usagef("audiobake needs an input .glb, or -beats-out, -beatmap, -notes or -click to only analyse")
 			}
 			if out != "" || len(targets) > 0 {
 				return clicore.Usagef("-o and -target need an input .glb")
@@ -143,6 +146,9 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 		}
 		o.Targets = targets
+		if err := grid.check(); err != nil {
+			return err
+		}
 
 		data, err := os.ReadFile(wav)
 		if err != nil {
@@ -157,7 +163,8 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 
 		doc := audiobakeResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "audiobake"}}
-		an, err := animconstraints.AnalyzeAudio(animconstraints.SoundMono(pcm), pcm.SampleRate, ao)
+		mono := animconstraints.SoundMono(pcm)
+		an, err := animconstraints.AnalyzeAudio(mono, pcm.SampleRate, ao)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
@@ -194,6 +201,12 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			doc.BeatsOut = beatsOut
 		}
+		if grid.wanted() {
+			if doc.Beatmap, err = grid.run(wav, pcm, mono, an); err != nil {
+				doc.Error = err.Error()
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+		}
 		if bake {
 			if err := writeFileMkdir(out, res); err != nil {
 				doc.Error = err.Error()
@@ -221,6 +234,9 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			if beatsOut != "" {
 				fmt.Fprintf(a.Stdout, "wrote %s\n", beatsOut)
+			}
+			if doc.Beatmap != nil {
+				doc.Beatmap.print(a.Stdout)
 			}
 			if bake {
 				fmt.Fprintf(a.Stdout, "wrote %s\n", out)

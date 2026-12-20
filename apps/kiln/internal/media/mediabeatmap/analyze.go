@@ -59,7 +59,7 @@ type Options struct {
 // Segment is one tempo of the grid. Beats are counted from the first downbeat, beat 0.
 type Segment struct {
 	// Beat is the first beat at this tempo; 0 for the first segment, whose tempo also holds before beat 0.
-	Beat int `json:"beat"`
+	Beat int     `json:"beat"`
 	BPM  float64 `json:"bpm"`
 	// Time is when Beat plays, in seconds from the start of the track, and End when the next segment or the track starts or ends.
 	Time float64 `json:"time"`
