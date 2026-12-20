@@ -26,11 +26,17 @@ type action struct {
 	eventKey   int
 	eventSpecs []actionEvent
 	inPlace    bool
-	// steps move a foot while it is in the air; outside them each foot stands where its last step put it.
+	// steps move a foot while it is in the air; outside them each foot stands where its last step put it, or before its first step where from puts it.
 	steps []actionStep
+	// from is where each foot stands before its first step, left then right, in leg lengths along X and Z from where it stands at rest.
+	from [2][2]float64
 
 	// trav is a traversal's plan against its obstacle, nil for any other action.
 	Trav *Traversal `json:"-" yaml:"-" xml:"-"`
+
+	// dirName is the side a hit reaction's blow comes from, and ux and uz the way it pushes the body, a unit vector along X and Z.
+	dirName string
+	ux, uz  float64
 
 	// side is the swinging arm, +1 left and -1 right, and sideName its name or that of a one-footed jump's leading foot.
 	side     float64
@@ -45,7 +51,7 @@ type action struct {
 	crouch, absorb, tuck, push, rise         float64
 }
 
-// actionKey is an action's pose at time t: the angles in degrees and the hips' drop, forward shift and sideways sway in leg lengths. flex lifts an arm forward from hanging, abd out to its side, sweep turns it, so lifted, out to its side about the vertical, elbow bends it and wrist swings the hand back from the forearm; the o-fields are the other arm's. yaw turns the chest and hipsYaw the hips toward the rig's left, roll tips the hips up on the left, lean bends the body forward, and headYaw and headPitch turn the head further, up for a positive pitch. hand and ohand curl the fingers from relaxed, toward a fist at 0.5 and open and spread at -0.45; jaw opens the mouth in degrees, blink closes the eyes from 0 to 1, and lookYaw and lookPitch aim the eyes in degrees from where the head faces, on top of holding them against the chest's turn and bend.
+// actionKey is an action's pose at time t: the angles in degrees and the hips' drop, forward shift and sideways sway in leg lengths. flex lifts an arm forward from hanging, abd out to its side, sweep turns it, so lifted, out to its side about the vertical, elbow bends it and wrist swings the hand back from the forearm; the o-fields are the other arm's. yaw turns the chest and hipsYaw the hips toward the rig's left, roll tips the hips up on the left, lean bends the body forward, and headYaw and headPitch turn the head further, up for a positive pitch. hand and ohand curl the fingers from relaxed, toward a fist at 0.5 and open and spread at -0.45; jaw opens the mouth in degrees, blink closes the eyes from 0 to 1, and lookYaw and lookPitch aim the eyes in degrees from where the head faces, on top of holding them against the chest's turn and bend. bend bends the body over to the rig's right and headRoll tips the head further that way.
 //
 // A key is a hold: the motion stops on it, easing out of the one before and into the one after. A flow key is passed through, the motion carrying on at the speed of the keys around it, which is how overshoot and follow-through settle. easeIn makes the span ending at the key accelerate into it, as a strike does.
 type actionKey struct {
@@ -53,27 +59,27 @@ type actionKey struct {
 	flex, abd, sweep, elbow, wrist                   float64
 	oflex, oabd, oelbow, owrist                      float64
 	yaw, hipsYaw, hipsPitch, roll, lean, drop, shift float64
-	sway, headYaw, headPitch                         float64
+	sway, headYaw, headPitch, bend, headRoll         float64
 	hand, ohand, jaw, blink, lookYaw, lookPitch      float64
 	easeIn, flow                                     bool
 }
 
-// actionStep lifts the foot on side, +1 left and -1 right, at lift and sets it down at plant, to leg lengths ahead of where it stood at rest; the times are fractions of the action until quantize makes them seconds on frames.
+// actionStep lifts the foot on side, +1 left and -1 right, at lift and sets it down at plant, to leg lengths ahead of and x leg lengths to the left of where it stood at rest; the times are fractions of the action until quantize makes them seconds on frames.
 type actionStep struct {
-	side, lift, plant, to float64
+	side, lift, plant, to, x float64
 }
 
 // stepLift is how high a stepping foot rises at the middle of its step, in leg lengths.
 const stepLift = 0.07
 
 // keyFields is how many numbers an actionKey keys.
-const keyFields = 25
+const keyFields = 27
 
 // fields returns pointers to the key's numbers, in a fixed order.
 func (k *actionKey) fields() [keyFields]*float64 {
 	return [keyFields]*float64{&k.flex, &k.abd, &k.sweep, &k.elbow, &k.wrist, &k.oflex, &k.oabd, &k.oelbow, &k.owrist,
 		&k.yaw, &k.hipsYaw, &k.hipsPitch, &k.roll, &k.lean, &k.drop, &k.shift, &k.sway, &k.headYaw, &k.headPitch,
-		&k.hand, &k.ohand, &k.jaw, &k.blink, &k.lookYaw, &k.lookPitch}
+		&k.hand, &k.ohand, &k.jaw, &k.blink, &k.lookYaw, &k.lookPitch, &k.bend, &k.headRoll}
 }
 
 // restElbow is the elbow bend in degrees of an arm hanging at rest.
@@ -185,6 +191,9 @@ func newAction(o animcore.GaitOptions, S float64, arms []animcore.GaitArm, legs 
 			{t: 0.52, flex: 10, abd: 10, elbow: 22, wrist: 6, yaw: 4, hipsYaw: 2, roll: 0.5, lean: -6, drop: 0.03, shift: -0.03, headPitch: 2, hand: 0.1, jaw: 2, blink: 0.15, lookPitch: -3, flow: true},
 			{t: 1, elbow: restElbow},
 		}
+		if err := hitFrom(a, o); err != nil {
+			return nil, nil, err
+		}
 		a.duration = o.Duration
 		if a.duration <= 0 {
 			a.duration = actionDefaults[o.Kind] * froude
@@ -285,6 +294,9 @@ func newAction(o animcore.GaitOptions, S float64, arms []animcore.GaitArm, legs 
 		if isAmbientAction(o.Kind) {
 			return newAmbientAction(a, p, o, S, froude, arms, legs)
 		}
+		if isHitReaction(o.Kind) {
+			return newHitReaction(a, p, o, S, froude)
+		}
 		if o.Kind == GaitShimmy {
 			if err := setActionSide(a, o.Kind, o.Side, "right"); err != nil {
 				return nil, nil, err
@@ -374,8 +386,11 @@ func (a *action) Report(rep *animcore.GaitReport) {
 		if !a.both && a.sideName != "" && a.kind != animcore.GaitIdleAlt {
 			rep.Side = a.sideName
 		}
-		if a.kind == GaitDodge {
+		if a.kind == GaitDodge || a.kind == GaitStagger || a.kind == GaitKnockdown {
 			rep.Distance = animcore.R6(a.distance)
+		}
+		if a.dirName != "" {
+			rep.Dir = a.dirName
 		}
 		if a.kind == GaitStrafeL || a.kind == GaitStrafeR {
 			rep.Stride = animcore.R6(a.distance)
@@ -453,27 +468,31 @@ func (a *action) At(t float64) actionKey {
 		flex: k.flex * deg, abd: k.abd * deg, sweep: k.sweep * deg, elbow: elbow(k.elbow), wrist: k.wrist * deg,
 		oflex: k.oflex * deg, oabd: k.oabd * deg, oelbow: elbow(k.oelbow), owrist: k.owrist * deg,
 		yaw: k.yaw * deg, hipsYaw: k.hipsYaw * deg, hipsPitch: k.hipsPitch * deg, roll: k.roll * deg, lean: k.lean * deg, drop: k.drop * S, shift: k.shift * S,
-		sway: k.sway * S, headYaw: k.headYaw * deg, headPitch: k.headPitch * deg,
+		sway: k.sway * S, headYaw: k.headYaw * deg, headPitch: k.headPitch * deg, bend: k.bend * deg, headRoll: k.headRoll * deg,
 		hand: k.hand, ohand: k.ohand, jaw: k.jaw * deg, blink: min(1, max(0, k.blink)), lookYaw: k.lookYaw * math.Pi / 180, lookPitch: k.lookPitch * math.Pi / 180}
 }
 
 // stepFoot is where leg l's foot is at t: standing where its last step set it down, or in the air on the way to the next, rising stepLift at the middle.
 func (a *action) stepFoot(l animcore.GaitLeg, t float64) animcore.FootPose {
 	S := a.S * a.intensity
-	z := 0.0
+	from := a.from[0]
+	if l.Side < 0 {
+		from = a.from[1]
+	}
+	z, sx := from[1]*S, from[0]*S
 	for _, st := range a.steps {
 		if st.side != l.Side || t <= st.lift {
 			continue
 		}
 		if t >= st.plant {
-			z = st.to * S
+			z, sx = st.to*S, st.x*S
 			continue
 		}
 		x := (t - st.lift) / (st.plant - st.lift)
-		off := math3d.Vec3{Y: float32(stepLift * S * math.Sin(math.Pi*x)), Z: float32(z + (st.to*S-z)*animcore.Ease(x))}
+		off := math3d.Vec3{X: float32(sx + (st.x*S-sx)*animcore.Ease(x)), Y: float32(stepLift * S * math.Sin(math.Pi*x)), Z: float32(z + (st.to*S-z)*animcore.Ease(x))}
 		return animcore.FootPose{Ankle: l.Ankle.Add(off)}
 	}
-	at := l.Ankle.Add(math3d.Vec3{Z: float32(z)})
+	at := l.Ankle.Add(math3d.Vec3{X: float32(sx), Z: float32(z)})
 	return animcore.FootPose{Ankle: at, Down: true, Contact: at}
 }
 
@@ -514,14 +533,14 @@ func (a *action) poseKeyedBody(g *gaitPose, t float64) (animcore.BodyPose, [2]an
 		}
 		return k.oelbow
 	}
-	b.Spine = animcore.RotY(0.5 * (k.hipsYaw + k.yaw)).Mul(animcore.RotX(0.6 * k.lean))
-	b.Chest = animcore.RotY(0.8 * k.yaw).Mul(animcore.RotX(0.85 * k.lean))
-	b.UpperChest = animcore.RotY(k.yaw).Mul(animcore.RotX(k.lean))
+	b.Spine = tilt(animcore.RotY(0.5*(k.hipsYaw+k.yaw)).Mul(animcore.RotX(0.6*k.lean)), 0.6*k.bend)
+	b.Chest = tilt(animcore.RotY(0.8*k.yaw).Mul(animcore.RotX(0.85*k.lean)), 0.85*k.bend)
+	b.UpperChest = tilt(animcore.RotY(k.yaw).Mul(animcore.RotX(k.lean)), k.bend)
 	if g.upperChest < 0 {
 		b.Chest = b.UpperChest
 	}
-	b.Neck = animcore.RotY(0.8*h.yaw + 0.4*h.headYaw).Mul(animcore.RotX(0.8*h.lean - 0.4*h.headPitch))
-	b.Head = animcore.RotY(0.6*h.yaw + h.headYaw).Mul(animcore.RotX(0.6*h.lean - h.headPitch))
+	b.Neck = tilt(animcore.RotY(0.8*h.yaw+0.4*h.headYaw).Mul(animcore.RotX(0.8*h.lean-0.4*h.headPitch)), 0.8*h.bend+0.4*h.headRoll)
+	b.Head = tilt(animcore.RotY(0.6*h.yaw+h.headYaw).Mul(animcore.RotX(0.6*h.lean-h.headPitch)), 0.6*h.bend+h.headRoll)
 	b.Detail = func(d *animcore.DetailState) {
 		for _, arm := range g.arms {
 			c, w := k.ohand, k.owrist
@@ -550,6 +569,9 @@ func (a *action) Pose(g *gaitPose, t, drop float64) (animcore.BodyPose, [2]animc
 	}
 	if isAmbientPose(a.kind) {
 		return a.poseAmbient(g, t, drop)
+	}
+	if isHitReactionPose(a.kind) {
+		return a.poseHitReaction(g, t, drop)
 	}
 	if a.Trav != nil {
 		return a.poseTraversal(g, t, drop)

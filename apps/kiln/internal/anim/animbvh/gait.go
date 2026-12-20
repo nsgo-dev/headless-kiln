@@ -23,7 +23,7 @@ func isAction(kind string) bool {
 	case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast, animcore.GaitIdleAlt:
 		return true
 	}
-	return isCombatAction(kind) || isAmbientAction(kind) || isTraversal(kind)
+	return isCombatAction(kind) || isAmbientAction(kind) || isHitReaction(kind) || isTraversal(kind)
 }
 
 // Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
@@ -172,7 +172,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		}
 	}
 	if p == nil {
-		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang or shimmy)", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, stagger, knockdown, getup, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang or shimmy)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64
@@ -180,7 +180,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	case act != nil:
 		total = act.quantize(fps)
 		act.Report(&rep)
-		rep.InPlace = o.InPlace && (o.Kind == animcore.GaitJump || o.Kind == GaitDodge || o.Kind == GaitStrafeL || o.Kind == GaitStrafeR)
+		rep.InPlace = o.InPlace && (o.Kind == animcore.GaitJump || o.Kind == GaitDodge || o.Kind == GaitStagger || o.Kind == GaitKnockdown || o.Kind == GaitStrafeL || o.Kind == GaitStrafeR)
 	case o.Kind == animcore.GaitIdle:
 		if o.Duration > 0 {
 			p.Duration = o.Duration
