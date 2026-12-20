@@ -478,8 +478,8 @@ func (lv *level) unreal(threshold int) ([]DestructExportFile, []string, error) {
 	return []DestructExportFile{{Name: jsonName, Data: data}, {Name: lv.name + ".unreal.py", Data: []byte(script)}}, notes, nil
 }
 
-// nsgo writes <name>.scene.yaml, an NSGo Game scene whose objects draw the prototype .glb files beside it with the scene's own transforms, lights, groups and colliders. NSGo Game scenes have no instancing of a model at arbitrary transforms (an object's array repeats on a pattern), so every placement is an object of its own.
-func (lv *level) nsgo() ([]DestructExportFile, []string, error) {
+// nsgo writes <name>.scene.yaml, an NSGo Game scene whose objects draw the prototype .glb files beside it with the scene's own transforms, lights, groups, colliders and dl's data layers. NSGo Game scenes have no instancing of a model at arbitrary transforms (an object's array repeats on a pattern), so every placement is an object of its own.
+func (lv *level) nsgo(dl *levelDataLayers) ([]DestructExportFile, []string, error) {
 	var notes []string
 	var build func(i int) sceneformat.ObjectDoc
 	build = func(i int) sceneformat.ObjectDoc {
@@ -508,6 +508,8 @@ func (lv *level) nsgo() ([]DestructExportFile, []string, error) {
 		if n.doc != nil {
 			o.Groups = n.doc.Groups
 		}
+		// Only sceneformat.BuiltScene switches data layers: NSGo Game's 3D builder, scenemodel.BuildWith, builds every object whatever its layers, so a 3D game shows and hides the nodes of the layers it switches itself.
+		o.DataLayers = dl.members[i]
 		if n.light != nil {
 			l := *n.light
 			if l.Projector != "" {
@@ -544,7 +546,7 @@ func (lv *level) nsgo() ([]DestructExportFile, []string, error) {
 		}
 		return o
 	}
-	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Name: lv.name}
+	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Name: lv.name, DataLayers: dl.decls}
 	for _, r := range lv.roots {
 		layer := lv.nodes[r].layer
 		if len(doc.Layers) == 0 || doc.Layers[len(doc.Layers)-1].Name != layer {

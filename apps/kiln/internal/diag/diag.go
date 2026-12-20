@@ -368,6 +368,10 @@ const (
 	CodeAcousticsSendBusUndefined = "acoustics-send-bus-undefined"
 	CodeAcousticsRT60Range        = "acoustics-rt60-range"
 
+	// NSGo Game data layers, kiln export -level nsgo -data-layers
+	CodeLevelDataLayerEmpty   = "level-data-layer-empty"
+	CodeLevelDataLayerOverlap = "level-data-layer-overlap"
+
 	// match-3 tile art and levels, kiln matchset
 	CodeMatchsetColorsConfusable = "matchset-colors-confusable"
 	CodeMatchsetLevelTooHard     = "matchset-level-too-hard"
