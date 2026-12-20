@@ -21,7 +21,7 @@ import (
 )
 
 // Engines lists the engines Write writes sidecars for, in order.
-var Engines = []string{"unity", "unreal", "godot"}
+var Engines = []string{"unity", "unreal", "godot", "nsgo"}
 
 // SidecarVersion is the schema version of the anchor sidecars.
 const SidecarVersion = 1
@@ -88,7 +88,7 @@ func (e engineAxes) anchor(a Anchor) Anchor {
 	return a
 }
 
-// Write finds the anchors of the .glb at in and writes the model with one empty node per anchor to out, the glTF-axes sidecar <out stem>.interact.json beside it and, for each of opts.Engines, <stem>.interact.<engine>.json in the engine's axes and units, with an editor script for Unreal, whose static mesh import drops empty nodes.
+// Write finds the anchors of the .glb at in and writes the model with one empty node per anchor to out, the glTF-axes sidecar <out stem>.interact.json beside it and, for each of opts.Engines, <stem>.interact.<engine>.json in the engine's axes and units, with an editor script for Unreal, whose static mesh import drops empty nodes; for nsgo it writes the NSGo Game prefab scene <stem>.interact.scene.yaml, the model with a smart_object slot per anchor.
 func Write(in, out string, opts Options) (Report, error) {
 	if opts.Height == 0 {
 		opts.Height = DefaultHeight
@@ -181,6 +181,16 @@ func Write(in, out string, opts Options) (Report, error) {
 		if !slices.Contains(opts.Engines, engine) {
 			continue
 		}
+		if engine == "nsgo" {
+			data, err := encodeSmartObjectScene(SmartObjectScene(stem, nsgoModelPath(dir, out), rep.Anchors))
+			if err != nil {
+				return rep, err
+			}
+			if err := write(filepath.Join(dir, stem+".interact.scene.yaml"), data); err != nil {
+				return rep, err
+			}
+			continue
+		}
 		data, err := sidecar(engine)
 		if err != nil {
 			return rep, err
@@ -197,6 +207,15 @@ func Write(in, out string, opts Options) (Report, error) {
 		}
 	}
 	return rep, nil
+}
+
+// nsgoModelPath is the model at out as the scene in dir names it: the slash-separated path from dir when out lies inside it, else its file name, for the project to place beside the scene.
+func nsgoModelPath(dir, out string) string {
+	rel, err := filepath.Rel(dir, out)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return filepath.Base(out)
+	}
+	return filepath.ToSlash(rel)
 }
 
 // unrealScript adds the anchors to the imported static mesh as sockets, which Unreal's glTF import does not make from empty nodes; Unity and Godot import the empties themselves.

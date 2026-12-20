@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/patrolnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
@@ -23,7 +25,7 @@ import (
 var PatrolCommand = &cliassemble2.Command{
 	Name:    "patrol",
 	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	Summary: "Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON or debug .glb",
+	Summary: "Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON, a debug .glb or an NSGo Game scene",
 	Define:  definePatrol,
 }
 
@@ -32,6 +34,7 @@ type PatrolResult struct {
 	Input         string                        `json:"input"`
 	Output        string                        `json:"output,omitempty"`
 	DebugMesh     string                        `json:"debugMesh,omitempty"`
+	Scene         string                        `json:"scene,omitempty"`
 	CoverPoints   int                           `json:"coverPoints"`
 	VantagePoints int                           `json:"vantagePoints"`
 	ChokePoints   int                           `json:"chokePoints"`
@@ -51,6 +54,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		maxStep         float64
 		waypointSpacing float64
 		assetRoot       string
+		engine          string
 		jsonOut         bool
 	)
 	fs.StringVar(&outPath, "o", "", "output engine-ready tactical AI manifest JSON `file`")
@@ -61,6 +65,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&maxStep, "max-step", scenelighting.DefaultTacticalMaxStep, "maximum vertical step height between adjacent walkable cells in `metres`")
 	fs.Float64Var(&waypointSpacing, "waypoint-spacing", scenelighting.DefaultTacticalWaypointSpacing, "target spacing between patrol graph waypoints in `metres`")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
+	fs.StringVar(&engine, "engine", "", "`engine` to write the cover points and patrol loops for: nsgo writes the NSGo Game scene <level>.patrol.scene.yaml beside -o (default out/) with cover_point objects, a path3d loop and a path_agent guard per patrol route, and a navregion2d over the level")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -84,6 +89,10 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if debugMeshPath != "" && !strings.EqualFold(filepath.Ext(debugMeshPath), ".glb") {
 			return clicore.Usagef("-debug-mesh expects a .glb output path, got %q", debugMeshPath)
+		}
+
+		if engine != "" && engine != "nsgo" {
+			return clicore.Usagef("-engine must be nsgo, got %q", engine)
 		}
 
 		inPath := args[0]
@@ -147,6 +156,27 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 
+		if engine == "nsgo" {
+			stem := filepath.Base(inPath)
+			stem = strings.TrimSuffix(stem, filepath.Ext(stem))
+			stem = strings.TrimSuffix(stem, ".scene")
+			dir := "out"
+			if outPath != "" {
+				dir = filepath.Dir(outPath)
+			}
+			sceneBytes, err := patrolnsgo.Encode(patrolnsgo.Scene(stem, data))
+			if err != nil {
+				return err
+			}
+			rep.Scene = filepath.Join(dir, stem+".patrol.scene.yaml")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(rep.Scene, sceneBytes); err != nil {
+				return err
+			}
+		}
+
 		rep.CoverPoints = len(data.CoverPoints)
 		rep.VantagePoints = len(data.VantagePoints)
 		rep.ChokePoints = len(data.ChokePoints)
@@ -166,6 +196,9 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			if debugMeshPath != "" {
 				fmt.Fprintf(w, "wrote %s\n", debugMeshPath)
+			}
+			if rep.Scene != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.Scene)
 			}
 		})
 	}

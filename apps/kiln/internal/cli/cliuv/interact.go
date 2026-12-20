@@ -17,7 +17,7 @@ import (
 var InteractCommand = &cliassemble2.Command{
 	Name:    "interact",
 	Args:    "<prop.glb>",
-	Summary: "Find where a character sits, leans, grabs and climbs on a prop and write them as socket anchors with JSON and engine sidecars",
+	Summary: "Find where a character sits, leans, grabs and climbs on a prop and write them as socket anchors with JSON and engine sidecars or NSGo Game smart object slots",
 	Define:  defineInteract,
 }
 
@@ -35,7 +35,7 @@ func defineInteract(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		asJSON    bool
 	)
 	fs.Float64Var(&height, "height", interact.DefaultHeight, "character height in `metres` the anchors are checked against; seat, hip, reach and clearance heights scale with it")
-	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write <model>.interact.<engine>.json sidecars for in their axes and units: unity, unreal (with a script that adds the anchors as static mesh sockets) or godot")
+	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write <model>.interact.<engine>.json sidecars for in their axes and units: unity, unreal (with a script that adds the anchors as static mesh sockets), godot, or nsgo for an NSGo Game prefab scene <model>.interact.scene.yaml with a smart_object slot per anchor")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for the engine sidecars (default: the output model's directory)")
 	fs.StringVar(&out, "o", "", "output `model.glb` (default out/<name>-interact.glb), with <name>.interact.json beside it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
