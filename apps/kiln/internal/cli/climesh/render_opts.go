@@ -2225,6 +2225,11 @@ func RenderSampledFrame(
 ) (*SampledFrame, error) {
 	isLinear := rendercore.IsLinearFormat(o.Format)
 	renderEyeOrStereo, pickCam := sampleRenderer(sc, clip, sess, c, o)
+	// Film grain in environment.lens moves with the frame number, the same for every sub-frame of the frame.
+	lensFrame := PoseFrameIndex(c, clip, t)
+	if sess != nil {
+		sess.SetLensFrame(lensFrame)
+	}
 
 	sf := &SampledFrame{}
 	if o.MotionBlur <= 1 || clip == nil {
@@ -2269,6 +2274,9 @@ func RenderSampledFrame(
 		reps, err := pool.replicas(w)
 		if err != nil {
 			return sf, err
+		}
+		for _, r := range reps {
+			r.Sess.SetLensFrame(lensFrame)
 		}
 		failed, err := acc.addParallel(reps, times, c, o)
 		// Leave the main scene posed where the serial loop leaves it, so callers see the same state either way.
