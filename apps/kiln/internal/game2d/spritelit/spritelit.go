@@ -1,4 +1,4 @@
-// Package spritelit previews a sprite and its normal map lit as NSGo Game's 2D lighting shades them at run time: every frame is lights2d's CPU ShadeNormalMap output for a point light orbiting the sprite, ambient alone, or a directional light, with lights2d's own occluders casting the shadows.
+// Package spritelit previews a sprite and its normal map lit as NSGo Game's 2D lighting shades them at run time: every frame is lights2d's CPU ShadeNormalMap output for a point light orbiting the sprite, ambient alone, or a directional light, with lights2d's own occluders casting the shadows. Light textures, shadow tints and specular maps are left out because lights2d's normal-map shading ignores them: https://github.com/nsgo-dev/nsgo-game/issues/4158.
 package spritelit
 
 import (
