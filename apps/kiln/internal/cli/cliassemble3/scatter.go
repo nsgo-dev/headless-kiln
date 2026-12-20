@@ -19,7 +19,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scatterplacement"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // scatterCommand distributes instanced meshes across a surface using Blender-style Poisson-disk sampling.
@@ -54,6 +56,9 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		densityTexture string
 		densityThresh  float64
 		rulesPath      string
+		engine         string
+		apply          bool
+		heightmapRes   int
 	)
 	fs.Var(&instances, "instance", "instance mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -instance (default: uniform)")
@@ -77,6 +82,9 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&includeSurface, "include-surface", false, "include the base surface mesh in the exported .glb")
 	fs.BoolVar(&pointsOnly, "points-only", false, "compute and report placed transforms without exporting a .glb")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&engine, "engine", "", "write the layers for an `engine` instead of baking them: nsgo writes -o <name>.placement.yaml, an NSGo Game procedural placement the game re-runs per streamed cell, beside a prototype .glb per instance and the surface baked to a terrain")
+	fs.BoolVar(&apply, "apply", false, "with -engine nsgo, also write <name>.scene.yaml: the baked terrain with the placement applied by NSGo Game, to compare with kiln's own scatter")
+	fs.IntVar(&heightmapRes, "heightmap-res", scatterplacement.DefaultHeightmapRes, "with -engine nsgo, heightmap `samples` along the longer side of the surface")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -84,11 +92,36 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		switch engine {
+		case "":
+			if apply || set["heightmap-res"] {
+				return clicore.Usagef("-apply and -heightmap-res go with -engine nsgo")
+			}
+		case "nsgo":
+			if pointsOnly || includeSurface {
+				return clicore.Usagef("-points-only and -include-surface bake instances; -engine nsgo writes a placement instead")
+			}
+		default:
+			return clicore.Usagef("-engine must be nsgo, got %q", engine)
+		}
+		placementRun := scatterPlacementRun{surface: args[0], rulesPath: rulesPath, out: out, seed: seed, heightmapRes: heightmapRes, apply: apply, asJSON: asJSON}
 		if rulesPath != "" {
 			for _, name := range clispatial.ScatterLayerFlags {
 				if set[name] {
 					return clicore.Usagef("-%s is a per-layer flag; set it in the -rules file", name)
 				}
+			}
+			if engine == "nsgo" {
+				data, err := os.ReadFile(rulesPath)
+				if err != nil {
+					return err
+				}
+				rules, err := scenewaterbody.ParseScatterRules(data)
+				if err != nil {
+					return clicore.Usagef("-rules %s: %v", rulesPath, err)
+				}
+				placementRun.rules, placementRun.dir = rules, filepath.Dir(rulesPath)
+				return runScatterPlacement(a, placementRun)
 			}
 			return a.RunScatterRules(args[0], rulesPath, out, seed, includeSurface, pointsOnly, asJSON)
 		}
@@ -169,6 +202,40 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			if sum <= 0 {
 				return clicore.Usagef("-weights must have a positive sum")
 			}
+		}
+
+		if engine == "nsgo" {
+			spec := scenewaterbody.ScatterLayerSpec{
+				Name:             "scatter",
+				Assets:           instances.Items,
+				Weights:          weights,
+				Count:            count,
+				Density:          density,
+				MinDist:          minDist,
+				Scale:            []float64{scaleMin, scaleMax},
+				YawRandom:        &yawRandom,
+				TiltMax:          tiltMax,
+				NormalAlign:      normalAlign,
+				Sink:             sink,
+				DensityAttr:      densityAttr,
+				DensityTexture:   densityTexture,
+				DensityThreshold: densityThresh,
+			}
+			if set["max-slope"] {
+				spec.MaxSlope = &maxSlope
+			}
+			if set["min-height"] {
+				spec.MinHeight = &minHeight
+			}
+			if set["max-height"] {
+				spec.MaxHeight = &maxHeight
+			}
+			rules := &scenewaterbody.ScatterRules{Layers: []scenewaterbody.ScatterLayerSpec{spec}}
+			if err := rules.Validate(); err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			placementRun.rules, placementRun.dir = rules, "."
+			return runScatterPlacement(a, placementRun)
 		}
 
 		if !pointsOnly {

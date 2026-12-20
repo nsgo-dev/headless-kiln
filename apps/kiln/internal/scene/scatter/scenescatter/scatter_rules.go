@@ -194,6 +194,19 @@ func (p *ScatterZonePrim) setBounds(pts [][2]float64, margin float64) {
 	}
 }
 
+// Parts returns what the primitive is, for writing it in another format: a disc, a segment, or a polygon (poly non-nil), and the margin it is grown by.
+func (p ScatterZonePrim) Parts() (disc *ScatterDisc, seg *[2][2]float64, poly [][2]float64, margin float64) {
+	switch {
+	case p.disc != nil:
+		d := *p.disc
+		return &d, nil, nil, p.margin
+	case p.isSeg:
+		s := p.seg
+		return nil, &s, nil, p.margin
+	}
+	return nil, nil, p.poly, p.margin
+}
+
 func WithScatterMargin(base []ScatterZonePrim, margin float64) []ScatterZonePrim {
 	out := make([]ScatterZonePrim, len(base))
 	for i, p := range base {

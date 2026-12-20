@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scatterplacement"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
@@ -24,6 +25,7 @@ type ScatterResult struct {
 	Layers         []scenescatter.ScatterLayerResult `json:"layers,omitempty"`
 	Stats          scenescatter.ScatterStats         `json:"stats"`
 	Points         []scenescatter.ScatterPoint       `json:"points"`
+	Placement      *scatterplacement.Report          `json:"placement,omitempty"`
 }
 
 // scatterListFlag collects repeatable and/or comma-separated file paths.
