@@ -138,7 +138,7 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			return clicore.Usagef("-nsgo-time must be a finite time >= 0, got %v", nsgoTime)
 		}
 		if nsgo {
-			// NSGo Game uploads every params.texture as RGBA8 (render3d texture.go:163 and :709 of v0.7.0), truncating png16 to 8 bits and reading no EXR, so its player takes png8 bundles only.
+			// NSGo Game uploads every params.texture as RGBA8 (render3d texture.go:163 and :709 of v0.7.0), truncating png16 to 8 bits and reading no EXR, so its player takes png8 bundles only (https://github.com/nsgo-dev/nsgo-game/issues/4118).
 			switch {
 			case mode != sceneclothproxy.VATModeSoft:
 				return clicore.Usagef("-nsgo plays -mode soft bundles only: NSGo Game gives custom shaders no TEXCOORD_1 or JOINTS_0, which rigid and bones modes look up")
