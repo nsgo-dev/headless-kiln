@@ -146,7 +146,18 @@ func (a *Atlas) JSON() ([]byte, error) {
 
 // RenderText lays out one line of text with the atlas's advances and kerning and draws it at pxPerEm pixels per em, dark on light, reconstructing each texel the way an engine's shader would: the median of the three channels for MSDF and MTSDF, the single channel for SDF, smoothed over the screen-space pixel range, and the plain alpha for alpha atlases.
 func (a *Atlas) RenderText(text string, pxPerEm float64) *image.NRGBA {
-	const margin = 8
+	cover, w, h := a.TextCoverage(text, pxPerEm, 8)
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for i, c := range cover {
+		bg, fg := 246.0, 24.0
+		v := uint8(math.Round(bg + (fg-bg)*c))
+		img.Pix[4*i], img.Pix[4*i+1], img.Pix[4*i+2], img.Pix[4*i+3] = v, v, v, 255
+	}
+	return img
+}
+
+// TextCoverage lays out one line of text as RenderText does, with margin empty pixels on every side, and returns each pixel's ink coverage in [0, 1], row by row, with the canvas's width and height.
+func (a *Atlas) TextCoverage(text string, pxPerEm float64, margin int) (cover []float64, w, h int) {
 	type placed struct {
 		g   *Glyph
 		pen float64
@@ -166,9 +177,9 @@ func (a *Atlas) RenderText(text string, pxPerEm float64) *image.NRGBA {
 		pen += g.Advance
 		prev = r
 	}
-	w := int(math.Ceil(pen*pxPerEm)) + 2*margin
-	h := int(math.Ceil((a.Metrics.Ascender-a.Metrics.Descender)*pxPerEm)) + 2*margin
-	cover := make([]float64, w*h)
+	w = int(math.Ceil(pen*pxPerEm)) + 2*margin
+	h = int(math.Ceil((a.Metrics.Ascender-a.Metrics.Descender)*pxPerEm)) + 2*margin
+	cover = make([]float64, w*h)
 	baseline := float64(margin) + a.Metrics.Ascender*pxPerEm
 	screenRange := a.PxRange * pxPerEm / a.EmSize
 	for _, p := range glyphs {
@@ -194,13 +205,7 @@ func (a *Atlas) RenderText(text string, pxPerEm float64) *image.NRGBA {
 			}
 		}
 	}
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for i, c := range cover {
-		bg, fg := 246.0, 24.0
-		v := uint8(math.Round(bg + (fg-bg)*c))
-		img.Pix[4*i], img.Pix[4*i+1], img.Pix[4*i+2], img.Pix[4*i+3] = v, v, v, 255
-	}
-	return img
+	return cover, w, h
 }
 
 // opacityAt reconstructs coverage at texel coordinates (x, y), measured from the top-left corner, with bilinear filtering.

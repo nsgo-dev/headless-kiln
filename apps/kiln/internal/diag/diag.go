@@ -263,6 +263,10 @@ const (
 	CodeLocalizeOverflow      = "localize-overflow"
 	CodeLocalizeMissingString = "localize-missing-string"
 	CodeLocalizeMissingGlyph  = "localize-missing-glyph"
+
+	// store art
+	CodeStoreArtRule     = "store-art-rule"
+	CodeStoreArtSafeArea = "store-art-safe-area"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
