@@ -122,7 +122,7 @@ type Reflection struct {
 	Pan float64
 }
 
-// ImpulseResponse is a room's generated impulse response.
+// ImpulseResponse is a room's generated impulse response. NSGo Game has no convolution reverb to load it yet: https://github.com/nsgo-dev/nsgo-game/issues/4144
 type ImpulseResponse struct {
 	Buf  *audioconv.Buffer
 	Info RoomIR
