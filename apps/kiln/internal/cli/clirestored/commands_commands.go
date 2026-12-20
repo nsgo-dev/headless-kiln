@@ -52,6 +52,7 @@ var (
 	AuctionCommand      = cliassemble2.FromKit(cmda.AuctionCommand)
 	AudiopackCommand    = cliassemble2.FromKit(cmda.AudiopackCommand)
 	SfxCommand          = cliassemble2.FromKit(cmdsf.SfxCommand)
+	BabbleCommand       = cliassemble2.FromKit(cmdb.BabbleCommand)
 	bakeryCommand       = cliassemble2.FromKit(cmdb.BakeryCommand)
 	BankCommand         = cliassemble2.FromKit(cmdb.BankCommand)
 	BarbershopCommand   = cliassemble2.FromKit(cmdb.BarbershopCommand)
