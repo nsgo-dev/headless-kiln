@@ -3140,6 +3140,20 @@ kiln localize shop.localize.yaml -o out/loc -pseudo rtl -locales en,de -overflow
 - Printf verbs (`%s`, `%1$d`, `%%`), `{0}`, `{name}` and ICU arguments (the messages inside `plural` and `select` are rewritten, `#` kept), `${name}`, `{{name}}`, markup tags, character references and literal `\n`-style escapes are kept byte for byte.
 - Only the pseudo locale is baked unless `-locales` names others; `-pseudo-from` picks the source locale, by default the first of the tables.
 
+### Readability check
+
+`kiln localize -a11y` checks every text run (one per box) of every baked variant for text that is hard to read, so a translation that shrinks to fit or lands on a busier part of the image is caught before it ships:
+
+```sh
+kiln localize shop.localize.yaml -o out/loc -a11y -a11y-heatmap
+kiln localize shop.localize.yaml -o out/loc -a11y -a11y-scale 1.5 -report sarif -report-out a11y.sarif
+```
+
+- Contrast is the WCAG 2.x ratio (success criterion 1.4.3) between the box's colour and each colour under the glyphs' pixels that are at least half covered, before the text is painted: the image, earlier boxes and a sign's drop shadow included, with transparent pixels over black. The worst pixel counts, not the mean. Below 4.5:1 is `localize-low-contrast`, or below 3:1 for large text: an em of 24 display pixels (18 points) or more, or 18.67 (14 points) when every glyph's font is bold.
+- The same ratio is measured again after simulating protanopia, deuteranopia and tritanopia with NSGo Game's `a11y.Simulate`; a run that passes for normal vision but fails for one of them is `localize-low-contrast-cvd`, which names the vision and the ratio.
+- The x-height of the font most of the run's glyphs come from, or its cap height when the text has no lowercase letters (as in Han, kana or all-caps text), is measured in display pixels: texture pixels times `-a11y-scale` (1), how many screen pixels a texture pixel covers where it is seen. Below `-a11y-min-px` (9) is `localize-text-too-small`. The default is half of the 18 px minimum text body height, ascender to descender, that Xbox Accessibility Guideline 101 sets at 1080p on PC, since a text face's x-height is about half its body height; console text at 1080p asks for 26 px, so 13.
+- Each finding is an error naming the locale, the variant's texture and the run, and fails the command after everything is written; `-json` and `localize.json` give every run's measures under `a11y`. `-a11y-heatmap` writes `<locale>/<name>.a11y.png`, the texture in grey with each run red for low contrast, orange for low contrast under a colour vision deficiency, purple when too small and green when readable. `-report junit` or `sarif` writes every diagnostic of the bake for CI.
+
 ### Hybrid organic and hard-surface assembly
 
 `kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
@@ -4265,6 +4279,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `localize-overflow` | build | error or warning | A `kiln localize` box's text does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
 | `localize-missing-string` | build | error | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. |
 | `localize-missing-glyph` | build | error | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. |
+| `localize-low-contrast` | build | error | `kiln localize -a11y`: a run's colour against the worst pixel under its glyphs is below WCAG's 4.5:1, or 3:1 for large text. The fix is a darker or lighter text colour or background, or an outline. |
+| `localize-low-contrast-cvd` | build | error | `kiln localize -a11y`: a run's contrast passes for normal vision but falls below the minimum under simulated protanopia, deuteranopia or tritanopia. The fix is to separate text and background by lightness, not only by hue. |
+| `localize-text-too-small` | build | error | `kiln localize -a11y`: a run's x-height, or cap height without lowercase letters, is below `-a11y-min-px` display pixels at `-a11y-scale`. The fix is a larger minimum size or box, or a shorter translation. |
 | `cardface-overflow` | build | error or warning | A `kiln cardface` box's text does not fit at its minimum size on one card: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size or a shorter text. |
 | `cardface-art-missing` | build | warning | A `kiln cardface` card's art file, or the back's image, does not exist, or its model drew nothing; the art region shows a cross. |
 | `cardface-missing-string` | build | warning | A `kiln cardface` string table has no text for a card's name in the locale; the card shows the name as the deck writes it. |

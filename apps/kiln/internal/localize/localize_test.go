@@ -383,11 +383,11 @@ texture:
 	}
 	var prev *image.NRGBA
 	for _, loc := range tb.Locales {
-		a, reps, err := BakeTexture(c, tb, loc, rec.Texture, nil)
+		a, reps, _, err := BakeTexture(c, tb, loc, rec.Texture, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, _, _ := BakeTexture(c, tb, loc, rec.Texture, nil)
+		b, _, _, _ := BakeTexture(c, tb, loc, rec.Texture, nil)
 		if !bytes.Equal(a.Pix, b.Pix) {
 			t.Errorf("%s: two bakes differ", loc)
 		}

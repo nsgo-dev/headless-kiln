@@ -99,15 +99,15 @@ func FitBox(c *Chain, t *Table, locale string, b Box, w, h int) (Fit, BoxReport,
 	return fit, rep, nil
 }
 
-// BakeTexture draws every box of tex for locale over base (or over tex's background when base is nil).
-func BakeTexture(c *Chain, t *Table, locale string, tex *TextureRecipe, base image.Image) (*image.NRGBA, []BoxReport, error) {
+// BakeTexture draws every box of tex for locale over base (or over tex's background when base is nil), and returns the text run each drawn box left for CheckRuns.
+func BakeTexture(c *Chain, t *Table, locale string, tex *TextureRecipe, base image.Image) (*image.NRGBA, []BoxReport, []Run, error) {
 	w, h := tex.Width, tex.Height
 	if base != nil {
 		bw, bh := base.Bounds().Dx(), base.Bounds().Dy()
 		if w == 0 && h == 0 {
 			w, h = bw, bh
 		} else if w != bw || h != bh {
-			return nil, nil, fmt.Errorf("texture is %dx%d but its image is %dx%d", w, h, bw, bh)
+			return nil, nil, nil, fmt.Errorf("texture is %dx%d but its image is %dx%d", w, h, bw, bh)
 		}
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -116,34 +116,37 @@ func BakeTexture(c *Chain, t *Table, locale string, tex *TextureRecipe, base ima
 	} else if tex.Background != "" {
 		bg, err := ParseColor(tex.Background)
 		if err != nil {
-			return nil, nil, fmt.Errorf("background: %w", err)
+			return nil, nil, nil, fmt.Errorf("background: %w", err)
 		}
 		draw.Draw(img, img.Rect, image.NewUniform(bg), image.Point{}, draw.Src)
 	}
 	var reps []BoxReport
+	var runs []Run
 	for _, b := range tex.Boxes {
 		col := color.NRGBA{255, 255, 255, 255}
 		if b.Color != "" {
 			var err error
 			if col, err = ParseColor(b.Color); err != nil {
-				return nil, nil, fmt.Errorf("box %s: color: %w", b.Name, err)
+				return nil, nil, nil, fmt.Errorf("box %s: color: %w", b.Name, err)
 			}
 		}
 		rect := image.Rect(b.Rect[0], b.Rect[1], b.Rect[0]+b.Rect[2], b.Rect[1]+b.Rect[3])
 		fit, rep, err := FitBox(c, t, locale, b, rect.Dx(), rect.Dy())
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if rep.Status != StatusMissingString {
-			Draw(c, img, fit, rect, col)
+			mask := Coverage(c, fit, rect.Dx(), rect.Dy(), 0, 0)
+			runs = append(runs, newRun(c, fit, b.Name, rep.Text, rect, col, mask, img))
+			Paint(img, mask, rect.Min, col)
 		}
 		reps = append(reps, rep)
 	}
-	return img, reps, nil
+	return img, reps, runs, nil
 }
 
-// SignPainter returns a sign text painter (scene.SignSpec.DrawText) that lays out box b's string for locale in the sign's text area, with the sign's drop shadow, and records its report in *rep.
-func SignPainter(c *Chain, t *Table, locale string, b Box, rep *BoxReport, errOut *error) func(base, emis *image.NRGBA, rect image.Rectangle, fg, shadow color.NRGBA) {
+// SignPainter returns a sign text painter (scene.SignSpec.DrawText) that lays out box b's string for locale in the sign's text area, with the sign's drop shadow, and records its report in *rep and the run it drew, over the shadow, in *run.
+func SignPainter(c *Chain, t *Table, locale string, b Box, rep *BoxReport, run **Run, errOut *error) func(base, emis *image.NRGBA, rect image.Rectangle, fg, shadow color.NRGBA) {
 	return func(base, emis *image.NRGBA, rect image.Rectangle, fg, shadow color.NRGBA) {
 		fit, r, err := FitBox(c, t, locale, b, rect.Dx(), rect.Dy())
 		*rep = r
@@ -164,6 +167,8 @@ func SignPainter(c *Chain, t *Table, locale string, b Box, rep *BoxReport, errOu
 		off := max(1, math.Round(fit.Size/16))
 		Paint(base, Coverage(c, fit, rect.Dx(), rect.Dy(), off, off), rect.Min, shadow)
 		mask := Coverage(c, fit, rect.Dx(), rect.Dy(), 0, 0)
+		r2 := newRun(c, fit, b.Name, r.Text, rect, col, mask, base)
+		*run = &r2
 		Paint(base, mask, rect.Min, col)
 		if emis != nil {
 			Paint(emis, mask, rect.Min, col)
@@ -203,6 +208,9 @@ type LocaleReport struct {
 	Texture string      `json:"texture"`
 	Model   string      `json:"model,omitempty"`
 	Boxes   []BoxReport `json:"boxes"`
+	// With -a11y, A11y is each drawn box's readability, and A11yHeatmap the overlay -a11y-heatmap wrote.
+	A11y        []RunCheck `json:"a11y,omitempty"`
+	A11yHeatmap string     `json:"a11yHeatmap,omitempty"`
 	// A pseudo locale also names its mode, the locale it was made from and the string table it was written to.
 	Pseudo     string `json:"pseudo,omitempty"`
 	PseudoFrom string `json:"pseudoFrom,omitempty"`
