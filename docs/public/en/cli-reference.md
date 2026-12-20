@@ -11342,6 +11342,37 @@ kiln prompts [flags]
 | `-style style` | `flat` | style: flat, outline, 3d (3d adds a bevel and a shadow) |
 | `-tokens tokens` |  | keep only these input tokens or sprite names, such as space,KeyW,left,south,gamepad\_xbox\_a |
 
+## kiln touchkit
+
+Draw a mobile game's on-screen touch controls, as Unity's On-Screen Stick and Button, Godot's TouchScreenButton and Unreal's Touch Interface give them: stick bases and knobs, d-pads, action buttons with letters or icons and a pause button, idle and pressed, packed into one atlas per scale, with the NSGo Game touch layout (\*.touch.yaml) that places them, checked by placing it with NSGo Game's TouchControls for touch targets under 44 points, overlapping controls and controls outside the safe area, and a preview of the screen.
+
+```sh
+kiln touchkit [flags] [layout.touch.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent colour` | `#3fa9f5` | pressed colour, #rrggbb or #rrggbbaa |
+| `-bg colour` | `#1b1f27` | body colour, #rrggbb or #rrggbbaa |
+| `-controls controls` |  | comma-separated controls instead of -preset, each stick, dpad, button or pause with :id and, on a button, =glyph (one to three letters or an icon: arrowUp, arrowDown, arrowLeft, arrowRight, pause, attack, dash, fire, shield, interact), such as stick:move,button:jump=A,button:fire=fire,pause |
+| `-fg colour` | `#f5f6f8` | glyph and rim colour, #rrggbb or #rrggbbaa |
+| `-idle-after duration` | `4s` | how long the controls stay opaque after the last touch before fading, the layout's idleAfter; 0 never fades them |
+| `-idle-alpha opacity` | `0.35` | opacity from 0 to 1 the idle controls fade to, the layout's idleAlpha |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-scale float` | `1.5` | most the layout grows on a screen larger than -reference, such as a tablet's, the layout's maxScale; 0 leaves it uncapped |
+| `-mirrored` |  | write the layout mirrored, every control swapped between left and right, for left-handed play |
+| `-name name` |  | base name of the files (default the preset, or the layout's name) |
+| `-out-dir directory` | `touchkit` | directory to write the layout, atlases and preview into |
+| `-preset layout` | `action` | starter layout: twin-stick (a move stick and an aim stick), platformer (a d-pad, jump and attack) or action (a move stick and four lettered buttons) |
+| `-preview-scale pixels` | `2` | preview pixels a point, from 1 to 4 |
+| `-reference WxH` | `844x390` | reference screen WxH in points that the layout's sizes and offsets are written for, a landscape phone's by default |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-safe insets` | `47,0,47,21` | safe-area insets in points, one for every edge or left,top,right,bottom, that the controls are checked inside on the reference screen (default a notched phone's in landscape) |
+| `-scale scales` | `1,2,3` | comma-separated atlas scales, pixels a point, from 1 to 4 |
+| `-screen WxH` |  | preview screen WxH in points, placed as NSGo Game places the layout on it (default -reference) |
+| `-style style` | `glass` | style: glass, solid, outline |
+
 ## kiln cursor
 
 Make a PC game's mouse cursor set at several scales with hotspots, from built-in arrow, hand, grab, crosshair, attack, text, busy and resize shapes in one style, a PNG or a rendered model: PNGs with a JSON sidecar, Windows .cur and animated .ani files and an NSGo Go file of core.CustomCursor values.
