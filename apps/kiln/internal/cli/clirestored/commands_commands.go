@@ -104,6 +104,7 @@ var (
 	DojoCommand         = cliassemble2.FromKit(cmdd.DojoCommand)
 	DyehouseCommand     = cliassemble2.FromKit(cmdd.DyehouseCommand)
 	EmitterCommand      = cliassemble2.FromKit(cmde.EmitterCommand)
+	EnginesoundCommand  = cliassemble2.FromKit(cmde.EnginesoundCommand)
 	ExcavationCommand   = cliassemble2.FromKit(cmde.ExcavationCommand)
 	ExtrudeCommand      = cliassemble2.FromKit(cmde.ExtrudeCommand)
 	factoryCommand      = cliassemble2.FromKit(cmdf.FactoryCommand)
