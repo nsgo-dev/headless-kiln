@@ -35,7 +35,7 @@ Before a `.glb` or `.gltf` leaves for an engine or a store, `kiln gltfcheck mode
 
 ### CI reports
 
-`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck`, `pixellint`, `flashcheck` and `jumpcheck` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
+`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck`, `pixellint`, `flashcheck`, `jumpcheck` and `assetgraph` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
 
 - JUnit has one testcase per checked file and rule, named by the code: an error fails it with one `<failure>` listing every error, and warnings and infos go in its `<system-out>`. A file without findings is one passing testcase named after the command.
 - SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material, clip or sprite frame they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1. A `pixellint` finding's region is its first pixel: `startLine` is y + 1 and `startColumn` x + 1. A `jumpcheck` finding names its tile, such as `tiles[3,2]`, as a logical location.
@@ -69,6 +69,10 @@ jobs:
           sarif_file: gltfcheck.sarif
           category: kiln-gltfcheck
 ```
+
+### Unfetched Git LFS files
+
+A checkout without `git lfs pull` (an `actions/checkout` without `lfs: true`, say) holds a small pointer text file in place of each model, image or sound Git LFS tracks. Every command that reads one names it instead of failing to decode it, and exits 1: `kiln render: assets/hero.glb is a Git LFS pointer, content not fetched (oid sha256:4d7a214614ab, 482113 bytes); fix: git lfs pull --include assets/hero.glb`. The path after `--include` is from the root of the work tree. `kiln assetgraph -lfs` checks a whole project before anything renders: it lists every pointer with the files and roots that reference it and fails on the referenced ones (`lfs-pointer`; see [Project asset graph](#project-asset-graph)).
 
 ### Flash safety check
 
@@ -2673,9 +2677,10 @@ What each step last built is kept in `.kiln-pipeline/<file name>.json` beside th
 kiln assetgraph mygame
 kiln assetgraph mygame -root 'levels/*.scene.yaml' -dot out/assets.dot -json
 kiln assetgraph mygame -strict
+kiln assetgraph mygame -lfs -report sarif -report-out assetgraph.sarif
 ```
 
-Files no root reaches are unused; the roots are every scene, cutscene, `game.yaml` and Go file with `//go:embed` unless `-root` names others. A reference to a file that is not there is `missing-asset`, with the pipeline step or kiln source that would build it when there is one, and fails the run with `-strict`. Textures stored twice are found by decoded pixels, across image files and the images `.glb` files embed; materials by their parameters, glTF materials compared as `kiln mataudit` compares them with each texture standing for its pixels, and NSGo Game material files without their names. The report also sums each folder and everything each root reaches. Asset names a 2D scene's resolver looks up, such as a sprite's `atlas`, are names rather than paths, so their files show as unused unless a root reaches them another way.
+Files no root reaches are unused; the roots are every scene, cutscene, `game.yaml` and Go file with `//go:embed` unless `-root` names others. A reference to a file that is not there is `missing-asset`, with the pipeline step or kiln source that would build it when there is one, and fails the run with `-strict`. A file that is an unfetched Git LFS pointer is listed under `lfsPointers` with its oid, size, the files that reference it and the roots that reach it, and is never decoded; it is an `lfs-pointer` warning, and with `-lfs` an error when anything references it. Textures stored twice are found by decoded pixels, across image files and the images `.glb` files embed; materials by their parameters, glTF materials compared as `kiln mataudit` compares them with each texture standing for its pixels, and NSGo Game material files without their names. The report also sums each folder and everything each root reaches. Asset names a 2D scene's resolver looks up, such as a sprite's `atlas`, are names rather than paths, so their files show as unused unless a root reaches them another way.
 
 ## CAD files
 
@@ -4258,6 +4263,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
 | `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
 | `missing-asset` | build or anim or inspect | error or warning | A material, model or animation file does not exist, or, as a warning, a cutscene's sound or music `source` or any file a project references in `kiln assetgraph` (an error with `-strict`). |
+| `lfs-pointer` | inspect | error or warning | A file in `kiln assetgraph` is a Git LFS pointer whose content was not fetched: an error with `-lfs` when anything references it, otherwise a warning. Fix it with the `git lfs pull --include` the fix names. |
 | `object-skipped` | build | info | An object left out of the build because of the error before it. |
 | `model-dropped-content` | build | info or warning | A glTF model contains content the renderer ignores (such as point/line primitives, a skin with joints outside `modelNode`, `KHR_lights_punctual` lights without `modelLights: true`, or an extension NSGo Game ignores, which `kiln mesh` and `kiln export` also drop). |
 | `model-material-converted` | build | info | A glTF model's materials were converted to metallic-roughness from another material model, such as `KHR_materials_pbrSpecularGlossiness`, so they approximate the original look. |

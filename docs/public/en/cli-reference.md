@@ -3615,7 +3615,7 @@ kiln flashcheck [flags] <frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>
 
 ## kiln assetgraph
 
-Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT.
+Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, unfetched Git LFS files, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT.
 
 ```sh
 kiln assetgraph [flags] [dir]
@@ -3625,6 +3625,9 @@ kiln assetgraph [flags] [dir]
 | --- | --- | --- |
 | `-dot file` |  | also write the graph as Graphviz DOT to file |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lfs` |  | fail (exit 1) when a file something references is a Git LFS pointer whose content was not fetched |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-root file` |  | file or path.Match pattern, relative to the directory, that reachability starts from; repeatable (default every scene, cutscene and game.yaml) |
 | `-strict` |  | fail (exit 1) when a reference names a missing file |
 
