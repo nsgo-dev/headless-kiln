@@ -225,7 +225,7 @@ func Apply(doc *sceneformat.SceneDoc, opts Options) (*Report, error) {
 	if err := sceneformat.Validate(doc); err != nil {
 		return nil, fmt.Errorf("partition: %w", err)
 	}
-	// game release partitions with no ObjectBounds, so NSGo Game places a model object by its pivot: localObjectSize3D gives a model no size (nsgo-game pkg/sceneformat/partition_scene.go:843). The grid and alwaysLoaded set above carry the real sizes; the cells come from the same call the game makes.
+	// game release partitions with no ObjectBounds, so NSGo Game places a model object by its pivot: localObjectSize3D gives a model no size (nsgo-game pkg/sceneformat/partition_scene.go:843). The grid and alwaysLoaded set above carry the real sizes; the cells come from the same call the game makes. https://github.com/nsgo-dev/nsgo-game/issues/4176
 	res, err := sceneformat.PartitionScene(doc, sceneformat.PartitionOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("partition: %w", err)

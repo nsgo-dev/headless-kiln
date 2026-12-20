@@ -98,7 +98,7 @@ func (m *Map) nsgoScene(name, tilesetFile string) ([]byte, error) {
 		}
 		ml := sceneformat.LayerDoc{Name: "map", Space: sceneformat.SpaceWorld, Tilemap: grid}
 		if slices.ContainsFunc(m.Layers, func(l TileLayer) bool { return l.Name == Walls }) {
-			// The walls cast shadows through the tiles' default collision shapes, which an occluder2d of shape tilemap reads (pkg/sceneformat/lights2d.go:935 in NSGo Game v0.7.0).
+			// The walls cast shadows through the tiles' default collision shapes, which an occluder2d of shape tilemap reads (pkg/sceneformat/lights2d.go:935 in NSGo Game v0.7.0). https://github.com/nsgo-dev/nsgo-game/issues/4177
 			ml.Objects = []sceneformat.ObjectDoc{{ID: "occluder", Components: map[string]any{
 				sceneformat.Occluder2DComponentName: map[string]any{"version": sceneformat.Lights2DComponentVersion, "shape": "tilemap", "layer": "map", "tileLayers": []string{Walls}},
 			}}}

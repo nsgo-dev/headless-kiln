@@ -99,7 +99,7 @@ func OneWayLedge(l Layout, mask int) bool {
 // nsgoNeighbors maps kiln's blob mask bits to NSGo Game's terrain neighbour bits.
 var nsgoNeighbors = [8]uint8{gametilemap.MaskNorth, gametilemap.MaskNorthEast, gametilemap.MaskEast, gametilemap.MaskSouthEast, gametilemap.MaskSouth, gametilemap.MaskSouthWest, gametilemap.MaskWest, gametilemap.MaskNorthWest}
 
-// NSGoMode is the NSGo Game terrain mode that autotiles layout l as kiln does, blob or cardinal, or "" for a layout NSGo Game cannot autotile: its terrains match sides, or sides and the corners between them, never corners alone as a wang-corner set does (pkg/tilemap/tileset_doc.go:196 in NSGo Game v0.7.0).
+// NSGoMode is the NSGo Game terrain mode that autotiles layout l as kiln does, blob or cardinal, or "" for a layout NSGo Game cannot autotile: its terrains match sides, or sides and the corners between them, never corners alone as a wang-corner set does (pkg/tilemap/tileset_doc.go:196 in NSGo Game v0.7.0). https://github.com/nsgo-dev/nsgo-game/issues/4177
 func NSGoMode(l Layout) string {
 	switch l {
 	case Blob:
@@ -165,7 +165,7 @@ func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 			t.OneWay = oneWay
 			t.Physics = map[string]gametilemap.TilePhysicsDoc{NSGoPhysicsLayer: {Shapes: shapes, OneWay: oneWay}}
 			if s.TopDown {
-				// A tile has one navigation polygon per layer (pkg/tilemap/tileset_doc.go:184 in NSGo Game v0.7.0), so a tile of several islands walks on its largest.
+				// A tile has one navigation polygon per layer (pkg/tilemap/tileset_doc.go:184 in NSGo Game v0.7.0), so a tile of several islands walks on its largest. https://github.com/nsgo-dev/nsgo-game/issues/4177
 				t.Navigation = map[string]gametilemap.TileNavigationDoc{NSGoNavigationLayer: {Polygon: nav}}
 			}
 		}
