@@ -287,3 +287,34 @@ func TestDeclareStateParameters(t *testing.T) {
 		t.Fatalf("declared %v with no transition reading them", got)
 	}
 }
+
+// TestNSGoAnimGraphModifiers adds modifiers to the knight's graph, which has a head but no hands or feet and no spring setup: the look-at is written on the head facing the model's +Z, without limits and with a warning when no ragdoll joints are given, foot placement and spring bones are errors, IK on its arms and legs without tips is an error, and the graph still loads in anim3d with the look-at alone.
+func TestNSGoAnimGraphModifiers(t *testing.T) {
+	rig := loadKnight(t)
+	g, _ := knightNSGoGraph(t, rig, AnimGraphTemplateLocomotion)
+	base := g.WarningCount
+	g.AddModifiers(rig, []string{NSGoModifierLookAt}, nil)
+	if g.ErrorCount != 0 || g.WarningCount != base+1 || !slices.Contains(issueCodes(g.Issues), "warning no-joint-limits ") || !slices.Equal(g.Modifiers, []string{"lookAt"}) {
+		t.Fatalf("lookat: %d errors, %d warnings, modifiers %v: %v", g.ErrorCount, g.WarningCount, g.Modifiers, issueCodes(g.Issues))
+	}
+	la := g.Graph.Modifiers[0].LookAt
+	if la == nil || la.Bone != "Head" || len(la.Forward) != 3 || len(la.Up) != 3 || la.MaxYaw != 0 || la.MaxPitch != 0 {
+		t.Fatalf("lookAt %+v", la)
+	}
+	data, err := resource.Encode(g.Graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := anim3d.ParseGraph(data, rig)
+	if err != nil || graph.Modifiers() == nil {
+		t.Fatalf("parse the graph with a look-at: %v", err)
+	}
+
+	for kind, code := range map[string]string{NSGoModifierFoot: "no-legs", NSGoModifierIK: "no-limbs", NSGoModifierSprings: "no-spring-bones"} {
+		g, _ := knightNSGoGraph(t, rig, AnimGraphTemplateLocomotion)
+		g.AddModifiers(rig, []string{kind}, nil)
+		if g.ErrorCount != 1 || !slices.Contains(issueCodes(g.Issues), "error "+code+" ") || len(g.Modifiers) != 0 {
+			t.Errorf("%s: %d errors, modifiers %v: %v, want one %s error", kind, g.ErrorCount, g.Modifiers, issueCodes(g.Issues), code)
+		}
+	}
+}

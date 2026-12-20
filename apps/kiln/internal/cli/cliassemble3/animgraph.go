@@ -15,6 +15,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
@@ -35,6 +37,7 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		out        string
 		format     string
 		rigPath    string
+		modifiers  string
 		asJSON     bool
 	)
 	fs.StringVar(&template, "template", animrootmotion.AnimGraphTemplateFull, "state machine `template`: full, locomotion or combat")
@@ -44,6 +47,7 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&out, "o", "", "output `file` for the exported animation state machine: .json, or for -format nsgo .animgraph.yaml (default <rig>.animgraph.yaml beside the rig)")
 	fs.StringVar(&format, "format", "json", "output `format`: json (Kiln's engine-neutral state machine) or nsgo (an NSGo Game animgraph resource over -rig)")
 	fs.StringVar(&rigPath, "rig", "", "the rigged model `file` whose clips an -format nsgo graph plays, by name; without clip inputs its own clips are the clip set")
+	fs.StringVar(&modifiers, "modifiers", "", "comma-separated post-animation modifier `kinds` for -format nsgo, filled in from the rig's humanoid bones: foot (foot placement), ik (arm and leg IK chains with the rig's ragdoll joint limits), lookat (the head) and springs (the rig's VRMC_springBone chains)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -60,6 +64,22 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 		default:
 			return clicore.Usagef("-format must be json or nsgo, got %q", format)
+		}
+		var kinds []string
+		for k := range strings.SplitSeq(modifiers, ",") {
+			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
+			if !slices.Contains(animrootmotion.NSGoModifierKinds, k) {
+				return clicore.Usagef("-modifiers takes %s, got %q", strings.Join(animrootmotion.NSGoModifierKinds, ", "), k)
+			}
+			if !slices.Contains(kinds, k) {
+				kinds = append(kinds, k)
+			}
+		}
+		if len(kinds) > 0 && !nsgo {
+			return clicore.Usagef("-modifiers applies to -format nsgo")
 		}
 		if len(args) == 0 && !nsgo {
 			return clicore.Usagef("animgraph takes a directory of clips or one or more clip model files")
@@ -152,7 +172,7 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		doc.AnimGraphDocument = &graph
 
 		if nsgo {
-			res, data, err := buildNSGoGraph(graph, rigPath, out)
+			res, data, err := buildNSGoGraph(graph, rigPath, out, kinds)
 			if err != nil {
 				return fail(err)
 			}
@@ -186,7 +206,11 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				fmt.Fprintf(a.Stdout, "  [%s] %s: %s\n", iss.Severity, iss.Code, iss.Message)
 			}
 			if n := doc.NSGo; n != nil {
-				fmt.Fprintf(a.Stdout, "nsgo graph (model %s): layers=%s states=%s errors=%d warnings=%d\n", n.Model, strings.Join(n.Layers, ","), strings.Join(n.States, ","), n.ErrorCount, n.WarningCount)
+				mods := ""
+				if len(n.Modifiers) > 0 {
+					mods = " modifiers=" + strings.Join(n.Modifiers, ",")
+				}
+				fmt.Fprintf(a.Stdout, "nsgo graph (model %s): layers=%s states=%s%s errors=%d warnings=%d\n", n.Model, strings.Join(n.Layers, ","), strings.Join(n.States, ","), mods, n.ErrorCount, n.WarningCount)
 				for _, iss := range n.Issues {
 					fmt.Fprintf(a.Stdout, "  [%s] %s: %s\n", iss.Severity, iss.Code, iss.Message)
 				}
@@ -206,8 +230,8 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	}
 }
 
-// buildNSGoGraph writes graph as an NSGo Game animation graph over the rig at rigPath for the file out, and loads the result back with NSGo Game's parser and anim3d against the rig, as the game will. It returns the encoded graph only when the graph has no errors.
-func buildNSGoGraph(graph animrootmotion.AnimGraphDocument, rigPath, out string) (animrootmotion.NSGoAnimGraph, []byte, error) {
+// buildNSGoGraph writes graph as an NSGo Game animation graph over the rig at rigPath for the file out, with the post-animation modifiers of kinds, and loads the result back with NSGo Game's parser and anim3d against the rig, as the game will. It returns the encoded graph only when the graph has no errors.
+func buildNSGoGraph(graph animrootmotion.AnimGraphDocument, rigPath, out string, kinds []string) (animrootmotion.NSGoAnimGraph, []byte, error) {
 	var none animrootmotion.NSGoAnimGraph
 	rig, err := animclipedit.LoadGraphModel(rigPath)
 	if err != nil {
@@ -218,6 +242,22 @@ func buildNSGoGraph(graph animrootmotion.AnimGraphDocument, rigPath, out string)
 		return none, nil, err
 	}
 	res := animrootmotion.BuildNSGoAnimGraph(graph, rig, model)
+	if res.ErrorCount == 0 && len(kinds) > 0 {
+		var joints []collision.RagdollJoint
+		if slices.Contains(kinds, animrootmotion.NSGoModifierIK) || slices.Contains(kinds, animrootmotion.NSGoModifierLookAt) {
+			// The joint limits are kiln collision -ragdoll's, fitted to the rig's skin as kiln ragdoll fits them; a rig without a skin to fit gets none.
+			sc, ds, _, err := cliassemble2.LoadModelGLB(rigPath, clicore.ModelVars{})
+			if err != nil {
+				return none, nil, fmt.Errorf("-rig: %w", err)
+			}
+			if !diag.HasErrors(ds) {
+				if rag, err := clicore.FitRagdoll(sc, collision.DefaultRagdollMass); err == nil {
+					joints = rag.Joints
+				}
+			}
+		}
+		res.AddModifiers(rig, kinds, joints)
+	}
 	if res.ErrorCount > 0 || res.Graph == nil {
 		return res, nil, nil
 	}

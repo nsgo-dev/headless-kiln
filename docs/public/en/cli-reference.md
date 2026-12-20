@@ -4879,6 +4879,7 @@ kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.da
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop-tol rad/m` | `0.05` | maximum allowed start-vs-end pose delta (rad/m) for cyclic clips |
 | `-mermaid file` |  | optional output file (.mmd) for a Mermaid stateDiagram-v2 visualization |
+| `-modifiers kinds` |  | comma-separated post-animation modifier kinds for -format nsgo, filled in from the rig's humanoid bones: foot (foot placement), ik (arm and leg IK chains with the rig's ragdoll joint limits), lookat (the head) and springs (the rig's VRMC\_springBone chains) |
 | `-o file` |  | output file for the exported animation state machine: .json, or for -format nsgo .animgraph.yaml (default \<rig>.animgraph.yaml beside the rig) |
 | `-rig file` |  | the rigged model file whose clips an -format nsgo graph plays, by name; without clip inputs its own clips are the clip set |
 | `-strict` |  | exit non-zero if validation errors exist |
