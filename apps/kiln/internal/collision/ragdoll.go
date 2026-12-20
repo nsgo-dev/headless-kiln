@@ -349,6 +349,8 @@ func BuildRagdoll(bones []RagdollBone, opts RagdollOptions) (*Ragdoll, error) {
 		bodies[i].Mass = cleanFloat(totalMass * massWeights[i] / weightSum)
 	}
 
+	frame, humanoid := humanoidFrame(bodies, jointPosOf)
+
 	// Build parent-child joint constraints and adjacent ignore pairs.
 	var (
 		joints      []RagdollJoint
@@ -372,6 +374,11 @@ func BuildRagdoll(bones []RagdollBone, opts RagdollOptions) (*Ragdoll, error) {
 		anchor := jointPosOf[child.Bone]
 		spec := ragdollJointLimits(child.Role)
 		axis := inferJointAxis(parent, child, anchor, spec.jointType)
+		if humanoid && spec.jointType == JointHinge {
+			if a, ok := humanHingeAxis(parent, child, anchor, frame); ok {
+				axis = a
+			}
+		}
 		var bend *HingeRange
 		if spec.jointType == JointHinge {
 			bend = hingeBendRange(parent, child, anchor, axis, spec)
@@ -418,6 +425,7 @@ func worldToLocal(s Shape, p cadcore.Vec3) cadcore.Vec3 {
 // inferJointAxis returns the unit world-space primary axis of a joint.
 // A hinge's is its flexion axis, turned so a positive angle flexes the joint: across a limb bent at rest, the axis that bends it further; across a straight limb, the one that swings the child toward the side its role flexes to (see hingeFlexDir).
 // A cone-twist's is the twist axis pointing from the joint anchor into the child body.
+// It is what non-humanoid rigs, and humanoid hinges other than elbows and knees, get; BuildRagdoll lays a humanoid's elbows and knees from its up and forward instead (see humanHingeAxis), since a rest bend can lie out of the flexion plane.
 func inferJointAxis(parent, child RagdollBody, anchor cadcore.Vec3, jointType string) cadcore.Vec3 {
 	vChild := child.shape.Center.Sub(anchor)
 	if jointType == JointHinge {
@@ -457,6 +465,101 @@ func hingeFlexDir(role BoneRole) []cadcore.Vec3 {
 	default:
 		return []cadcore.Vec3{{Y: -1}}
 	}
+}
+
+// humanFrame is a humanoid's unit up and forward directions in world space, forward perpendicular to up.
+type humanFrame struct {
+	up      cadcore.Vec3
+	forward cadcore.Vec3
+}
+
+// humanoidFrame finds the up and forward of a rig with hips and arms from its bones at rest: up from the hips' joint to the highest torso bone's (head, neck, chest or spine), forward the way its feet point from the ankles, or +Z level with the ground when it has no feet that point anywhere. A rig without them, such as a quadruped, has none.
+func humanoidFrame(bodies []RagdollBody, jointPos map[string]cadcore.Vec3) (humanFrame, bool) {
+	boneOf := map[BoneRole]string{}
+	hasArm := false
+	for _, b := range bodies {
+		if _, ok := boneOf[b.Role]; !ok {
+			boneOf[b.Role] = b.Bone
+		}
+		hasArm = hasArm || b.Role == RoleUpperArm || b.Role == RoleLowerArm
+	}
+	hips, ok := boneOf[RoleHips]
+	if !ok || !hasArm {
+		return humanFrame{}, false
+	}
+	var up cadcore.Vec3
+	for _, r := range []BoneRole{RoleHead, RoleNeck, RoleChest, RoleSpine} {
+		if top, ok := boneOf[r]; ok {
+			if v := jointPos[top].Sub(jointPos[hips]); v.Len() > 1e-6 {
+				up = v.Norm()
+				break
+			}
+		}
+	}
+	if up.Len() == 0 {
+		return humanFrame{}, false
+	}
+	var fwd cadcore.Vec3
+	reach := 0.0
+	for _, b := range bodies {
+		if b.Role == RoleFoot {
+			v := b.shape.Center.Sub(jointPos[b.Bone])
+			fwd = fwd.Add(v.Sub(up.Scale(v.Dot(up))))
+			reach += v.Len()
+		}
+	}
+	if reach == 0 || fwd.Len() < 0.2*reach {
+		z := cadcore.Vec3{Z: 1}
+		fwd = z.Sub(up.Scale(up.Dot(z)))
+		if fwd.Len() < 0.15 {
+			return humanFrame{}, false
+		}
+	}
+	return humanFrame{up: up, forward: fwd.Norm()}, true
+}
+
+// humanHingeAxis returns a humanoid elbow's or knee's flexion axis, turned so a positive angle swings the forearm toward the front or the shin toward the back, whatever bend the limb has at rest: perpendicular to the limb's mean direction and that flexion direction (or up, when the limb points along it). A rest bend of more than about 15 degrees whose plane holds the flexion direction to within 15 degrees is a real flexion or overextension, and its own axis, turned the same way, is kept; a slighter bend, or one out of that plane such as an A-pose arm's sideways one, is ignored. Other roles have none.
+func humanHingeAxis(parent, child RagdollBody, anchor cadcore.Vec3, f humanFrame) (cadcore.Vec3, bool) {
+	var flex cadcore.Vec3
+	switch child.Role {
+	case RoleLowerArm:
+		flex = f.forward
+	case RoleLowerLeg:
+		flex = f.forward.Scale(-1)
+	default:
+		return cadcore.Vec3{}, false
+	}
+	vParent, vChild := anchor.Sub(parent.shape.Center), child.shape.Center.Sub(anchor)
+	if vParent.Len() < 1e-6 || vChild.Len() < 1e-6 {
+		return cadcore.Vec3{}, false
+	}
+	upper, lower := vParent.Norm(), vChild.Norm()
+	limb := upper.Add(lower)
+	if limb.Len() < 1e-6 {
+		limb = upper
+	}
+	limb = limb.Norm()
+	var axis cadcore.Vec3
+	// Rotating the limb about limb x d by a positive angle swings it toward d.
+	for _, d := range []cadcore.Vec3{flex, f.up} {
+		if a := limb.Cross(d); a.Len() > 0.15 {
+			axis = a.Norm()
+			break
+		}
+	}
+	if axis.Len() == 0 {
+		return cadcore.Vec3{}, false
+	}
+	if b := upper.Cross(lower); b.Len() > 0.25 {
+		b = b.Norm()
+		if d := b.Dot(axis); math.Abs(d) > 0.966 {
+			if d < 0 {
+				b = b.Scale(-1)
+			}
+			return b, true
+		}
+	}
+	return axis, true
 }
 
 // hingeBendRange returns a hinge's signed range about axis from the rest pose: from extendDeg past straight to swing1Deg of flexion, less the bend the limb already has at rest.

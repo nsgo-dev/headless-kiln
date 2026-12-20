@@ -184,6 +184,55 @@ func TestCollisionRagdollHumanoid(t *testing.T) {
 	}
 }
 
+// TestCollisionRagdollHingeAxes rigs the T-pose and A-pose humanoid fixtures, both facing +Z, and checks that each elbow flexes the hand toward the front and each knee the foot toward the back: a positive turn about the hinge axis moves them that way, and 90 degrees of it leaves them on that side of the joint. The A-pose arms bend sideways at rest, which once laid the elbows' axes front to back.
+func TestCollisionRagdollHingeAxes(t *testing.T) {
+	vec := func(a [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: a[0], Y: a[1], Z: a[2]} }
+	turn := func(v, axis cadcore.Vec3, deg float64) cadcore.Vec3 {
+		s, c := math.Sincos(deg * math.Pi / 180)
+		return v.Scale(c).Add(axis.Cross(v).Scale(s)).Add(axis.Scale(axis.Dot(v) * (1 - c)))
+	}
+	for _, fixture := range []string{clitest2.RigHuman, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj")} {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			dir := t.TempDir()
+			rigged, _ := clitest4.RigModel(t, dir, fixture)
+			code, stdout, stderr := clitest1.RunCapture(t, "collision", rigged, "-ragdoll", "-o", filepath.Join(dir, "rig.ragdoll.yaml"), "-json")
+			if code != clicore.ExitOK {
+				t.Fatalf("kiln collision -ragdoll: exit %d\nstdout=%s\nstderr=%s", code, stdout, stderr)
+			}
+			var res clicore.CollisionCommandResult
+			clitest1.DecodeOne(t, stdout, &res)
+			centers := map[string]cadcore.Vec3{}
+			for _, b := range res.Ragdoll.Bodies {
+				centers[b.Bone] = vec(b.Center)
+			}
+			checked := 0
+			for _, j := range res.Ragdoll.Joints {
+				tip, flex := "", cadcore.Vec3{}
+				switch {
+				case strings.HasSuffix(j.Child, "LowerArm"):
+					tip, flex = strings.TrimSuffix(j.Child, "LowerArm")+"Hand", cadcore.Vec3{Z: 1}
+				case strings.HasSuffix(j.Child, "LowerLeg"):
+					tip, flex = strings.TrimSuffix(j.Child, "LowerLeg")+"Foot", cadcore.Vec3{Z: -1}
+				default:
+					continue
+				}
+				checked++
+				anchor, axis := vec(j.Anchor), vec(j.Axis)
+				v := centers[tip].Sub(anchor)
+				if d := turn(v, axis, 10).Sub(v).Norm().Dot(flex); d < 0.9 {
+					t.Errorf("%s: flexing by +10 deg moves %s %.3f along %v, want at least 0.9 (axis %v)", j.Child, tip, d, flex, axis)
+				}
+				if d := turn(v, axis, 90).Norm().Dot(flex); d < 0.5 {
+					t.Errorf("%s: flexed 90 deg, %s lies %.3f along %v from the joint, want at least 0.5 (axis %v)", j.Child, tip, d, flex, axis)
+				}
+			}
+			if checked != 4 {
+				t.Errorf("checked %d elbows and knees, want 4", checked)
+			}
+		})
+	}
+}
+
 // TestCollisionRagdollQuadruped rigs the dog quadruped fixture and verifies that kiln collision -ragdoll generates valid quadruped colliders and joint limits.
 func TestCollisionRagdollQuadruped(t *testing.T) {
 	dir := t.TempDir()
