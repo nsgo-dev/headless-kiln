@@ -47,24 +47,27 @@ func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte,
 func (m *Map) NSGoRow(l TileLayer, y int) string {
 	cells := make([]string, m.Width)
 	for x := range m.Width {
-		c := l.Cells[y*m.Width+x]
-		if c.Empty() {
-			cells[x] = "."
-			continue
-		}
-		s := strconv.Itoa(c.Tile)
-		if c.FlipH {
-			s += "h"
-		}
-		if c.FlipV {
-			s += "v"
-		}
-		if c.FlipD {
-			s += "d"
-		}
-		cells[x] = s
+		cells[x] = l.Cells[y*m.Width+x].NSGoToken()
 	}
 	return strings.Join(cells, " ")
+}
+
+// NSGoToken is the cell as a scene's tile layer row writes it: "." when it is empty, else the local ID followed by the flips h, v and d.
+func (c Cell) NSGoToken() string {
+	if c.Empty() {
+		return "."
+	}
+	s := strconv.Itoa(c.Tile)
+	if c.FlipH {
+		s += "h"
+	}
+	if c.FlipV {
+		s += "v"
+	}
+	if c.FlipD {
+		s += "d"
+	}
+	return s
 }
 
 // NSGo writes an orthogonal map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it) and, with the walls layer, an occluder2d of shape tilemap casting shadows from the walls tiles, a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind, each light marker a warm light2d point light. A scene's inline tile grid has no orientation, so other maps reach NSGo Game as Tiled maps, which its tilemap loader lays out in every orientation.

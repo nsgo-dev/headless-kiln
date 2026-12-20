@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo/core"
@@ -24,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/navmesh2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tilemap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/wfc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
@@ -75,9 +77,10 @@ type TilemapResult struct {
 	GodotTileset string `json:"godotTileset,omitempty"`
 	Scene        string `json:"scene,omitempty"`
 	// SceneTileset is the NSGo Game YAML tileset the scene's grid places.
-	SceneTileset string            `json:"sceneTileset,omitempty"`
-	Navmesh      *navmesh2d.Report `json:"navmesh,omitempty"`
-	Chunks       *tilemapChunksDoc `json:"chunks,omitempty"`
+	SceneTileset string             `json:"sceneTileset,omitempty"`
+	Navmesh      *navmesh2d.Report  `json:"navmesh,omitempty"`
+	Chunks       *tilemapChunksDoc  `json:"chunks,omitempty"`
+	NSGoRules    *wfc.NSGoRulesFile `json:"nsgoRules,omitempty"`
 }
 
 // tilemapChunksDoc reports -chunks: Columns by Rows chunks of Size tiles cover the map, Dir holds the scene's chunk stores, one directory of Files chunk_<x>_<y>.yaml files in all per tile layer, World is the Tiled .world placing Maps maps, the objects map included, and Empty lists the chunks without a tile, left out of both.
@@ -97,7 +100,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		tilesetPath, gen, mapPath, layersStr, caveStyle string
 		orientation, staggerAxis, staggerIndex          string
 		tmxOut, ldtkOut, godotOut, godotTileset, out    string
-		navmeshOut, navmeshPreview                      string
+		navmeshOut, navmeshPreview, rulesOut            string
 		navRadius                                       float64
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
@@ -128,6 +131,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.IntVar(&chunks, "chunks", 0, fmt.Sprintf("split an orthogonal map into chunks of `N` tiles a side, a power of two from %d to %d, for NSGo Game's tilemap chunk streaming, as Tiled's infinite maps and .world files and LDtk's multi-level worlds split a large map: the scene (-o) keeps its collision and decor layers and leaves its tiles to <scene>.chunks/<layer>/chunk_<x>_<y>.yaml, one DirChunkStore of NSGo Game's chunk YAML per tile layer, and the Tiled map (-tmx) becomes a .world of the same name placing <map>.chunks/<map>_<x>_<y> per chunk and <map>_objects with the object groups whole; the last chunks of a map they do not divide overhang it with empty cells (the scene's) or are cut at its edge (Tiled's), and chunks without a tile are left out, since the stream loads a missing chunk empty; the LDtk project, Godot scene and navmesh stay whole", gametilemap.MinChunkSize, gametilemap.MaxChunkSize))
 	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its version 2 YAML tileset beside it (.tileset.yaml), orthogonal maps only: the tileset carries each tile's collision polygons traced from the sheet's alpha on physics layer collision, a terrain NSGo Game's ApplyAutotile places as kiln does (blob and wang-edge tilesets), navigation polygons on layer walk when the map has no walls layer, and the surface custom data; the scene adds an occluder2d of shape tilemap over the walls layer and a light2d per light marker; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
 	fs.BoolVar(&oneWay, "one-way", false, "make the -o tileset's ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game; blob and wang-edge tilesets")
+	fs.StringVar(&rulesOut, "rules", "", "write the adjacency -gen wfc lays out by as an NSGo Game WFC rule set `file` (.yaml, as procgen.ParseRules reads), so a game lays out new ground layers of the tileset with procgen.WFC, each cell of its grid one cell of the layer: a tile per tile that fits a neighbourhood (flipped and turned ones too with -flip), named as the -o scene's tile layer rows place it (local ID and flips h, v, d), and . for an empty cell, every other tile walkable, tiles of one neighbourhood sharing its weight; with any -gen, orthogonal maps only, since NSGo Game's rules pair cells left and right or up and down, and without -gen wfc's solid border, which procgen.WFC does not pin")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -199,6 +203,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if !(navRadius >= 0) || navRadius > navmesh2d.MaxRadius {
 			return clicore.Usagef("-nav-radius must be from 0 to %d pixels, got %v", navmesh2d.MaxRadius, navRadius)
 		}
+		if rulesOut != "" && !strings.HasSuffix(strings.ToLower(rulesOut), ".yaml") {
+			return clicore.Usagef("-rules %q must end with .yaml", rulesOut)
+		}
 		if oneWay && out == "" {
 			return clicore.Usagef("-one-way marks ledges in the NSGo Game tileset; name the scene with -o")
 		}
@@ -249,7 +256,11 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if ldtkOut != "" && !ortho {
 			return clicore.Usagef("-ldtk writes an LDtk project, whose levels lie on square grids only; write the %s map with -tmx", grid.Orientation)
 		}
-		if tmxOut == "" && ldtkOut == "" && godotOut == "" && out == "" && navmeshOut == "" {
+		if rulesOut != "" && !ortho {
+			// NSGo Game's WFC rules pair cells left and right or up and down only (pkg/procgen/rules.go:35 in NSGo Game v0.7.0).
+			return clicore.Usagef("-rules writes NSGo Game's WFC rules, which pair cells left and right or up and down only; a %s map's cells have other neighbours, so write an orthogonal one", grid.Orientation)
+		}
+		if tmxOut == "" && ldtkOut == "" && godotOut == "" && out == "" && navmeshOut == "" && rulesOut == "" {
 			out = filepath.Join("out", "tilemap.scene.yaml")
 			if !ortho {
 				tmxOut = filepath.Join("out", "tilemap.tmx")
@@ -442,6 +453,20 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if c := doc.Chunks; c != nil && len(c.Empty) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, chunkEmptyDiagnostic(c.Empty))
 		}
+		if rulesOut != "" {
+			nr, err := ts.NSGoRules(grid, flip)
+			if err != nil {
+				return fail(err)
+			}
+			data, err := procgen.EncodeRules(nr)
+			if err != nil {
+				return fail(err)
+			}
+			if err := clibakemaps.WriteTilesetFile(rulesOut, data); err != nil {
+				return err
+			}
+			doc.NSGoRules = &wfc.NSGoRulesFile{File: rulesOut, Tiles: len(nr.Tiles), Neighbors: len(nr.Neighbors)}
+		}
 		if navmeshOut != "" {
 			if err := writeTilemapNavmesh(m, navmeshOut, navmeshPreview, navRadius, &doc); err != nil {
 				return fail(err)
@@ -466,6 +491,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 						fmt.Fprintln(a.Stdout, p)
 					}
 				}
+			}
+			if r := doc.NSGoRules; r != nil {
+				fmt.Fprintf(a.Stdout, "%s: NSGo Game WFC rules of %d tiles and %d neighbour pairs\n", r.File, r.Tiles, r.Neighbors)
 			}
 			if n := doc.Navmesh; n != nil {
 				fmt.Fprintf(a.Stdout, "%s (%d polygons, %d doors, %d island(s), radius %g)\n", n.File, n.Polygons, n.Doors, n.Islands, n.Radius)

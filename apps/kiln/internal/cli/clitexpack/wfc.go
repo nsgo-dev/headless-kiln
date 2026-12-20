@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -43,6 +45,7 @@ type WfcResult struct {
 	Placed         int                 `json:"placed"`
 	Pieces         []wfc.PieceCount    `json:"pieces"`
 	File           string              `json:"file,omitempty"`
+	NSGoRules      *wfc.NSGoRulesFile  `json:"nsgoRules,omitempty"`
 	Format         string              `json:"format"`
 	GridMap        *GridMapFiles       `json:"gridMap,omitempty"`
 	Contradictions []wfc.Contradiction `json:"contradictions,omitempty"`
@@ -72,6 +75,7 @@ func GridMapPaths(scene string) (gridMap, meshLibrary string) {
 func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		kitPath, size, example, weights, rotations, border, out, format string
+		rulesOut                                                        string
 		fixed                                                           clicore.MultiFlag
 		seed                                                            int64
 		budget                                                          int
@@ -89,6 +93,7 @@ func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.IntVar(&budget, "budget", wfc.DefaultBudget, "how many choices the search may take back before it gives up and reports the contradiction")
 	fs.StringVar(&out, "o", "", "output level `scene`; with -format scene in or above the kit's directory, since a scene names its models by path from its own directory (default <kit dir>-level.scene.yaml beside the kit's directory)")
 	fs.StringVar(&format, "format", FormatScene, "the `format` to write: scene (one object per piece, placing the kit's own files) or gridmap (an NSGo Game <name>.gridmap.yaml of cells and boxes at the 24 orientations, the <name>.meshlib.glb mesh library it names, and a scene placing it)")
+	fs.StringVar(&rulesOut, "rules", "", "also write the adjacency as an NSGo Game WFC rule set `file` (.yaml, as procgen.ParseRules reads), so a game lays out new levels of the kit with procgen.WFC: a tile per tile or piece at each turn and the empty cell, named as -fixed names them (piece@rot or empty) and weighted as here, those of weight 0 left out, paired left and right along +X and up and down along +Z; a level one storey high only, since NSGo Game's rules are 2D, and without pins or a border, which procgen.WFC does not take")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -143,6 +148,13 @@ func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
 		}
+		if rulesOut != "" && !strings.HasSuffix(strings.ToLower(rulesOut), ".yaml") {
+			return clicore.Usagef("-rules %q must end with .yaml", rulesOut)
+		}
+		if rulesOut != "" && dims[1] != 1 {
+			// NSGo Game's WFC rules pair cells left and right or up and down on one 2D grid (pkg/procgen/rules.go:35 in NSGo Game v0.7.0), so they cannot say which pieces stack.
+			return clicore.Usagef("-rules writes NSGo Game's 2D WFC rules, which pair cells left and right or up and down only and cannot stack storeys; a %d-storey -size %s needs a height of 1, such as %dx1x%d", dims[1], size, dims[0], dims[2])
+		}
 
 		doc := WfcResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "wfc", Diagnostics: []diag.Diagnostic{}}, Kit: kitPath, Size: dims, Seed: seed, Border: border, Budget: budget, Format: format, Variants: []wfc.Variant{}, Pieces: []wfc.PieceCount{}}
 		fail := func(err error) error {
@@ -168,6 +180,17 @@ func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			return fail(err)
 		}
 		doc.Rules, doc.Variants = rules.Source, rules.Variants
+		var rulesData []byte
+		if rulesOut != "" {
+			nr, err := wfc.KitNSGoRules(rules)
+			if err != nil {
+				return fail(err)
+			}
+			if rulesData, err = procgen.EncodeRules(nr); err != nil {
+				return fail(err)
+			}
+			doc.NSGoRules = &wfc.NSGoRulesFile{File: rulesOut, Tiles: len(nr.Tiles), Neighbors: len(nr.Neighbors)}
+		}
 		res, err := wfc.Solve(rules, wfc.Options{Size: dims, Seed: seed, Pins: pins, Border: border, Budget: budget})
 		if err != nil {
 			return fail(err)
@@ -229,6 +252,14 @@ func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if err := mediaexr.WriteFile(out, data); err != nil {
 			return err
 		}
+		if rulesOut != "" {
+			if err := os.MkdirAll(filepath.Dir(rulesOut), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(rulesOut, rulesData); err != nil {
+				return err
+			}
+		}
 		doc.File, doc.Placed, doc.Pieces = out, len(pls), wfc.Counts(kit, pls)
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s: %d %s(s) in %dx%dx%d cells (%s rules, seed %d, %d backtracks)\n", out, len(pls), placedNoun(rules), dims[0], dims[1], dims[2], rules.Source, seed, res.Backtracks)
@@ -237,6 +268,9 @@ func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 			if g := doc.GridMap; g != nil {
 				fmt.Fprintf(a.Stdout, "%s: %d boxes and %d cells of %s (%d items)\n", g.GridMap, g.Boxes, g.Cells, g.MeshLibrary, g.Items)
+			}
+			if r := doc.NSGoRules; r != nil {
+				fmt.Fprintf(a.Stdout, "%s: NSGo Game WFC rules of %d tiles and %d neighbour pairs\n", r.File, r.Tiles, r.Neighbors)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

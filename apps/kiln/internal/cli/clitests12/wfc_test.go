@@ -19,10 +19,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/wfc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
+	"github.com/nsgo-dev/nsgo-game/pkg/random"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -375,4 +378,104 @@ func TestWFCCLIGridMap(t *testing.T) {
 	render(scene, filepath.Join(dir, "scene.png"))
 	render(grid, filepath.Join(dir, "grid.png"))
 	gametest.AssertGoldenTolerant(t, filepath.Join(dir, "scene.png"), clitest2.DecodePNGFile(t, filepath.Join(dir, "grid.png")), gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
+}
+
+// TestWFCCLIRules writes the castle kit's tile adjacency with -rules beside its level: NSGo Game parses the rule set, every pair of neighbouring tiles in Kiln's own level is one of its pairs, a level NSGo Game's WFC lays out from it with a fixed seed meets only as Kiln's tile rules allow, and a level more than one storey high is refused.
+func TestWFCCLIRules(t *testing.T) {
+	dir := t.TempDir()
+	kitDir := filepath.Join(dir, "kit")
+	if code, _, stderr := clitest1.RunCapture(t, "modular", "-theme", "castle", "-out-dir", kitDir); code != clicore.ExitOK {
+		t.Fatalf("modular: exit %d\n%s", code, stderr)
+	}
+	rulesOut := filepath.Join(dir, "rules", "castle.rules.yaml")
+	r := runWFC(t, "-kit", kitDir, "-size", "8x1x6", "-seed", "3", "-weights", "empty=2", "-rules", rulesOut, "-o", filepath.Join(dir, "keep.scene.yaml"))
+	data, err := os.ReadFile(rulesOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nr, err := procgen.ParseRules(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.NSGoRules == nil || r.NSGoRules.File != rulesOut || r.NSGoRules.Tiles != len(r.Variants) || r.NSGoRules.Tiles != len(nr.Tiles) || r.NSGoRules.Neighbors != len(nr.Neighbors) {
+		t.Fatalf("result %+v", r.NSGoRules)
+	}
+	for i, v := range r.Variants {
+		name := v.Piece + "@" + fmt.Sprint(v.Rot)
+		if v.Piece == wfc.EmptyPiece {
+			name = wfc.EmptyPiece
+		}
+		if nr.Tiles[i].Name != name || nr.Tiles[i].Weight != v.Weight {
+			t.Fatalf("tile %d %+v for variant %+v", i, nr.Tiles[i], v)
+		}
+	}
+	pairs := map[procgen.Neighbor]bool{}
+	for _, n := range nr.Neighbors {
+		pairs[n] = true
+	}
+	kit, err := wfc.LoadKit(kitDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := wfc.TileRules(kit, wfc.RuleOptions{Weights: map[string]float64{wfc.EmptyPiece: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Kiln's own level, solved again from the same seed, meets as the rule set allows.
+	res, err := wfc.Solve(rules, wfc.Options{Size: [3]int{8, 1, 6}, Seed: 3, Border: wfc.BorderAny, Budget: wfc.DefaultBudget})
+	if err != nil || !res.Solved {
+		t.Fatalf("solve: %v %+v", err, res)
+	}
+	name := func(v int) string { return rules.Variants[v].Name() }
+	for z := range 6 {
+		for x := range 8 {
+			c := res.Cells[z*8+x]
+			if x+1 < 8 && !pairs[procgen.Neighbor{Left: name(c), Right: name(res.Cells[z*8+x+1])}] {
+				t.Fatalf("Kiln placed %s left of %s, no pair of the rules", name(c), name(res.Cells[z*8+x+1]))
+			}
+			if z+1 < 6 && !pairs[procgen.Neighbor{Up: name(c), Down: name(res.Cells[(z+1)*8+x])}] {
+				t.Fatalf("Kiln placed %s above %s, no pair of the rules", name(c), name(res.Cells[(z+1)*8+x]))
+			}
+		}
+	}
+	// A level NSGo Game lays out meets only as Kiln's rules allow, across +X and +Z.
+	variant := map[string]int{}
+	for v := range rules.Variants {
+		variant[name(v)] = v
+	}
+	g, err := procgen.WFC(random.New(9), procgen.WFCConfig{Width: 10, Height: 8, Rules: nr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	filled := 0
+	for y := range g.Height {
+		for x := range g.Width {
+			a := variant[nr.Tiles[g.At(x, y)].Name]
+			if a != rules.Empty() {
+				filled++
+			}
+			if x+1 < g.Width && !rules.Allows(a, wfc.PosX, variant[nr.Tiles[g.At(x+1, y)].Name]) {
+				t.Fatalf("NSGo Game placed %s left of %s, which Kiln's rules forbid", name(a), nr.Tiles[g.At(x+1, y)].Name)
+			}
+			if y+1 < g.Height && !rules.Allows(a, wfc.PosZ, variant[nr.Tiles[g.At(x, y+1)].Name]) {
+				t.Fatalf("NSGo Game placed %s above %s, which Kiln's rules forbid", name(a), nr.Tiles[g.At(x, y+1)].Name)
+			}
+		}
+	}
+	if filled == 0 {
+		t.Fatalf("NSGo Game's level is empty:\n%s", g)
+	}
+
+	for _, args := range [][]string{
+		{"wfc", "-kit", kitDir, "-size", "4x2x4", "-rules", filepath.Join(dir, "tall.yaml")},
+		{"wfc", "-kit", kitDir, "-rules", filepath.Join(dir, "rules.json")},
+	} {
+		code, _, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s", args, code, clicore.ExitUsage, stderr)
+		}
+		if args[4] == "4x2x4" && !strings.Contains(stderr, "2D") {
+			t.Errorf("the multi-storey refusal does not name the 2D limit: %s", stderr)
+		}
+	}
 }
