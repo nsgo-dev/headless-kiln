@@ -302,7 +302,7 @@ The commands that take a model file read a USD stage (`.usda`, or a `.usdz` pack
 - Every colour a voxel uses is one block type, numbered in palette order and named by its `MATL` `_name` or `color_<rrggbb>`. Glass is `transparent`, with a `lightOpacity` of 15 × (1 − `_trans`), an emitter's `_emit` × (1 + `_flux`) sets its `emissive` light level out of 15, and `-nonsolid '#rrggbb,...'` takes blocks of those colours out of collision.
 - Each block has its own `materialId` by default; `-material-by kind` gives one per MagicaVoxel material type: diffuse 1, metal 2, glass 3 and emit 4.
 
-A world's blocks carry no colour, so each `materialId` gets an NSGo resource material file, `<world>.materials/<materialId>.material.yaml` beside the world (`-materials` picks another directory), with the block's colour and its metal, glass or emission settings; by kind, the colour is the mean of the kind's voxels. A game draws each submesh of a chunk mesh with the material file its `materialId` names:
+A world's blocks carry no colour ([nsgo-game#4155](https://github.com/nsgo-dev/nsgo-game/issues/4155)), so each `materialId` gets an NSGo resource material file, `<world>.materials/<materialId>.material.yaml` beside the world (`-materials` picks another directory), with the block's colour and its metal, glass or emission settings; by kind, the colour is the mean of the kind's voxels. A game draws each submesh of a chunk mesh with the material file its `materialId` names:
 
 ```go
 world, _, err := voxel.LoadYAML(data) // the .voxel.yaml file

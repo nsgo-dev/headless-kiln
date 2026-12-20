@@ -1,4 +1,4 @@
-// Package voxworld turns a grid of coloured voxels into an NSGo Game voxel world: a version 1 pkg/voxel WorldDoc (`*.voxel.yaml`) with one block type per colour, and one NSGo resource material file per MaterialID that gives the game the colours a WorldDoc cannot hold, since voxel.BlockDoc has no colour field.
+// Package voxworld turns a grid of coloured voxels into an NSGo Game voxel world: a version 1 pkg/voxel WorldDoc (`*.voxel.yaml`) with one block type per colour, and one NSGo resource material file per MaterialID that gives the game the colours a WorldDoc cannot hold, since voxel.BlockDoc has no colour field: https://github.com/nsgo-dev/nsgo-game/issues/4155
 //
 // The grid is in Kiln's axes, which are NSGo Game's: right-handed, Y up. Cell (x, y, z) becomes block (x, y, z), so the grid's minimum corner sits at the world origin and the world spans [0, Size) blocks along each axis. A MagicaVoxel model is Z up; sceneboids.ReadVoxGrid already turns it Y up.
 package voxworld
