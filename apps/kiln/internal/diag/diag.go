@@ -327,6 +327,11 @@ const (
 	CodeTouchkitOutsideSafe  = "touchkit-outside-safe"
 	CodeTouchkitUnregistered = "touchkit-unregistered"
 
+	// virtual cameras, kiln vcams
+	CodeVCamZoneTooSmall  = "vcam-zone-too-small"
+	CodeVCamTriggerTie    = "vcam-trigger-tie"
+	CodeVCamZoneUnreached = "vcam-zone-unreached"
+
 	// Aseprite tag state machines, kiln aseprite import -states
 	CodeAsepriteStatesUnmappedTag = "aseprite-states-unmapped-tag"
 	CodeAsepriteStatesNoIdle      = "aseprite-states-no-idle"
