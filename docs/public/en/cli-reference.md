@@ -11153,6 +11153,26 @@ kiln framedata [flags] <rig.glb>
 | `-sprite file` |  | kiln sprite atlas file (-atlas-format kiln) whose clips of the same name get each frame's phase and invulnerability and the clip's windows in its frames, rewritten in place |
 | `-volume names` |  | comma-separated hitbox volume names to sweep (default: the hitbox-role volumes, or else the hand, forearm or upper arm on the side the hit event's payload names, right unless left) |
 
+## kiln movelist
+
+Turn a fighting game's move list in numpad notation (236P, 623K, 41236HS, charge \[4\]6P, dash 66, chords P+K, target combos) into an NSGo Game fighting.MoveSet its Recognizer runs, mirrored for the side a fighter faces, and a command-list sheet PNG of direction arrows and buttons in kiln prompts' styles, cross-checking the moves against kiln framedata's clips with JUnit or SARIF reports for CI.
+
+```sh
+kiln movelist [flags] <file.movelist.yaml|file.txt>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-framedata file` |  | kiln framedata JSON file to cross-check: a move with no clip and a clip with no move are warnings |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | NSGo Game move set YAML file (default the list's name with .moves.yaml) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-sheet file` |  | command-list sheet PNG file (default the list's name with .movelist.png) |
+| `-size pixels` | `32` | height of a direction or button glyph on the sheet in pixels (12-128) |
+| `-style style` | `flat` | glyph style: flat, outline, 3d, as kiln prompts draws them |
+| `-title title` |  | sheet title (default the list's name, none for a text list) |
+
 ## kiln smear
 
 Bake smear frames into a fast clip: on frames where a limb or weapon moves faster than a threshold, stretch its trailing side back along its path or trail it with fading ghost copies, as per-frame morph targets the clip's weights play in any engine and kiln sprite.

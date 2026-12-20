@@ -4163,6 +4163,47 @@ kiln prompts -tokens space,e,south,west,start -font fonts/Inter-Bold.ttf -o ui/h
 - The wheel, the moving mouse, a whole d-pad and stick directions get entries such as `wheel_up`, `dpad` and `left_stick_up` that a game looks up with `GlyphSet.Lookup`, since NSGo Game binds no such inputs. Pressed sprites are in the atlas only, as a glyph-set entry holds one icon.
 - `-devices` picks keyboard, mouse and gamepad, and `-tokens` keeps only the entries for some input tokens or sprite names.
 
+### Fighting-game move lists
+
+`kiln movelist` turns a fighting game's move list, written in the numpad notation fighting-game wikis and frame data sites use, into an NSGo Game `fighting.MoveSet` that `fighting.NewRecognizer` runs, and draws the command list a pause menu shows.
+
+```sh
+kiln movelist ryu.movelist.yaml -style 3d -size 40
+kiln movelist ryu.movelist.yaml -framedata ryu.framedata.json -report sarif -report-out movelist.sarif
+kiln movelist moves.txt -o fighter.moves.yaml -sheet ui/commands.png -title Ryu
+```
+
+<!-- kiln: ryu.movelist.yaml -->
+```yaml
+version: 1
+name: Ryu
+buttons:                  # optional: labels in bit order, the action each is read from and its colour
+  - {label: P}
+  - {label: K}
+  - {label: HS, action: heavy, color: "#e04a32"}
+defaults: {window: 6, buffer: 8, charge: 45, chargeGrace: 6, pressWindow: 2, gap: 20}
+moves:
+  - {name: Jab, input: 5P}
+  - {name: Shoryuken, input: 623P, priority: 40, clip: dragon_punch}
+  - {name: Hadoken, input: 236P}
+  - {name: Shinku Hadoken, input: 41236HS}
+  - {name: Sonic Boom, input: "[4]6P", charge: 40}
+  - {name: Forward Dash, input: "66"}
+  - {name: Throw, input: P+K}
+combos:
+  - {name: Jab Fireball, sequence: [Jab, 236P], gap: 16}
+```
+
+- Directions are numpad digits for a fighter facing right: 6 forward, 4 back, 2 down, 8 up, 5 neutral, 1, 3, 7 and 9 the diagonals. NSGo Game's recognizer mirrors them for a fighter facing left (`fighting.FaceLeft`), so one move set serves both sides. A motion's entries match on distinct, increasing steps within its window, as `fighting.Move.Motion` does.
+- An input is an optional charge, a motion and buttons. `(23)` is one entry any of whose directions counts. A direction written twice in a row is a double tap: `66` becomes `6, 5, 6`, since holding 6 would satisfy `6, 6`. `[4]6P` holds back (1, 4 or 7) for `charge` steps, then forward and P; `[2]` holds 1, 2 or 3, `[6]` and `[8]` likewise, and a diagonal or several digits hold exactly those. `P+K` is a chord pressed within `pressWindow` steps and `P/K` either button.
+- Labels are letters and `_`; each is read from the action `action` names, or the label in lower case. Without `buttons`, the labels the inputs use become the buttons in order of first use, at most 32.
+- Timing is in steps (frames at the game's fixed rate). A motion of n entries gets a window of `window` × (n − 1) steps, so 236 gets 12; the button may come `buffer` steps after a motion of two or more entries, while a one-direction move such as `2K` needs the direction held as the button is pressed. A move may set `window` (its whole window), `buffer`, `charge`, `chargeGrace`, `pressWindow` and `priority`.
+- Priority decides which of the moves finished on one step a game performs: 10 per motion entry (a lone 5 counts nothing), 5 for a charge, 1 for a button and 10 for each further chord button, so 41236HS beats 236P, which beats 6P and 5P, and P+K beats P. Equal priorities keep the list's order: list a dragon punch before a fireball, or give it a priority, since 6236 holds both. Two moves with the same input and timing are `movelist-shadowed`.
+- A combo lists moves by name or by their exact input; each must be the move performed (the highest priority) within `gap` steps of the one before, as `fighting.Combo` chains them.
+- A `.txt` list holds `name = input` lines and `name = move > move` combos, `#` starting a comment, with the default timing.
+- `-o` (`<list>.moves.yaml`) is written with `fighting.Encode` and parsed back with `fighting.Parse` before it is kept. `-sheet` (`<list>.movelist.png`) draws each move's name and its input as arrows and buttons, a charge in brackets, and combos joined by `>`, with `kiln prompts`' shapes in its `-style` at `-size` pixels a glyph; buttons take pink, blue, green, red, orange, purple, teal and olive in order unless `buttons` sets a colour. The same file and flags draw the same bytes.
+- `-framedata` reads the JSON `kiln framedata` writes and matches each move's `clip` (its name by default) to a clip, ignoring case and treating spaces and dashes as `_`: a move with no clip is `movelist-no-framedata`, a clip no move plays `movelist-framedata-unused`, and `-json` adds each matched move's startup, active and recovery frames. `-report junit|sarif` writes the findings for CI.
+
 ### Touch controls
 
 `kiln touchkit` draws a mobile game's on-screen controls, as Unity's On-Screen Stick and Button, Godot's TouchScreenButton and Unreal's Touch Interface give them, packs them into one atlas per scale, and writes the NSGo Game touch layout (`*.touch.yaml`, read by `input.ParseTouchLayout` and built by `input.NewTouchControls`) that places them.
@@ -5047,6 +5088,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `spriteframes-anchor-drift` | inspect | warning | `kiln spriteframes`: the subject's centre of mass still wanders more than a tenth of the cell's width after `-anchor`, or its bounding box moves that far with `-anchor none`, so it jitters in place. |
 | `palette-confusable` | inspect | error | Two colours of a `kiln palettecheck` distinct set are closer in CIEDE2000 than its minimum under the visions the message names. The fix is the colour it suggests, which `-fix` writes, or a shape or pattern that tells them apart as well. |
 | `palette-low-contrast` | inspect | error | A `kiln palettecheck` contrast pair's WCAG ratio is below its target under the visions the message names. The fix is the foreground it suggests, which `-fix` writes, or another background. |
+| `movelist-no-framedata` | lint | warning | A `kiln movelist -framedata` move matches no clip of the frame data report. Set the move's `clip` to the clip it plays, or add hit events to that clip and rerun `kiln framedata`. |
+| `movelist-framedata-unused` | lint | warning | A clip of the `kiln movelist -framedata` report is played by no move of the list. Add the move, or set `clip` on the move that plays it. |
+| `movelist-shadowed` | lint | warning | A `kiln movelist` move has the same input and timing as an earlier move of at least its priority, so NSGo Game's recognizer always ranks that one first and a game never performs this one. Give it its own input, or a higher priority. |
 | `footprint-empty` | inspect | error | `kiln footprint`: no cell is covered by `-coverage` or more of its area, as for a model with no triangles, one thinner than a cell, or one `-height-min` cuts away. The fix is a smaller `-coverage` or `-cell`, or a larger `-height-min`. |
 | `footprint-too-large` | inspect | error | `kiln footprint`: the mask would be more than 64 cells across, placement's `MaxMaskSize`. The fix is a larger `-cell`, splitting the model, or checking its scale. |
 | `footprint-pivot-outside` | inspect | info | `kiln footprint`: the pivot cell is not covered, so the mask was widened to hold it, as when the model's origin lies off its base. The fix is moving the origin onto the base, or `-pivot center` or `bottom-center`. |

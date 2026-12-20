@@ -163,6 +163,7 @@ var (
 	mipchainCommand     = cliassemble2.FromKit(cmdm.MipchainCommand)
 	ModularCommand      = cliassemble2.FromKit(cmdm.ModularCommand)
 	monasteryCommand    = cliassemble2.FromKit(cmdm.MonasteryCommand)
+	MovelistCommand     = cliassemble2.FromKit(cmdm.MovelistCommand)
 	museumCommand       = cliassemble2.FromKit(cmdm.MuseumCommand)
 	MusicCommand        = cliassemble2.FromKit(cmdm.MusicCommand)
 	NewsroomCommand     = cliassemble2.FromKit(cmdn.NewsroomCommand)
