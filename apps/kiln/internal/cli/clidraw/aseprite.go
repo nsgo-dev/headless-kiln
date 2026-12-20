@@ -28,7 +28,7 @@ var AsepriteCommand = &cliassemble2.Command{
 }
 
 var asepriteFlags = map[string][]string{
-	"import": {"o", "sheet", "layers", "split-layers", "atlas-format", "trim", "pot", "pivot", "states", "states-map", "states-sim"},
+	"import": {"o", "sheet", "layers", "split-layers", "atlas-format", "trim", "pot", "pivot", "states", "states-map", "states-sim", "scene"},
 	"export": {"o", "sheet"},
 }
 
@@ -48,6 +48,8 @@ type AsepriteImportResult struct {
 	Slices      []string `json:"slices,omitempty"`
 	// States is what -states wrote.
 	States *AsepriteStatesResult `json:"states,omitempty"`
+	// Scene is what -scene wrote.
+	Scene *AsepriteSceneResult `json:"scene,omitempty"`
 }
 
 type AsepriteExportResult struct {
@@ -68,7 +70,7 @@ type AsepriteExportResult struct {
 func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, sheet, layers, atlasFormat, pivotArg string
-		states, statesMap                         string
+		states, statesMap, scene                  string
 		split, trim, pot, statesSim, asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "import: atlas JSON `file` (default <file>.json); export: .aseprite file (default <atlas>.aseprite)")
@@ -81,6 +83,7 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&pivotArg, "pivot", "0.5,1", "import: every frame's `anchor` as x,y fractions of the canvas from its top left, y down")
 	fs.StringVar(&states, "states", "", "import: also write an NSGo Game 2D animation state machine `file` (<name>.states.yaml) with one state per tag, mapped by its name to a role such as idle, walk, run, jump, fall, land, attack, hurt, die, crouch, dash or climb, and gameplay transitions between them, and each tag's clip as <name>_<tag>.animation.yaml beside it")
 	fs.StringVar(&statesMap, "states-map", "", "import: a *.statesmap.yaml `file` overriding -states' tag roles, entry, loops and speed thresholds (kiln spec statesmap)")
+	fs.StringVar(&scene, "scene", "", "import: also write an NSGo Game 2D scene `file` (<name>.scene.yaml) with one object whose sprite shows the atlas and whose animator component plays the -states machine from its entry state; the scene, the atlas and the state machine must be in one project")
 	fs.BoolVar(&statesSim, "states-sim", false, "import: play a scripted run of walking, running, jumping, attacking, damage, crouching, dashing, climbing and death through the -states machine headless, and report the states it visits and any it cannot leave")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -137,7 +140,10 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if sheet == "" {
 			sheet = strings.TrimSuffix(out, filepath.Ext(out)) + ".png"
 		}
-		for _, p := range []string{out, sheet, states} {
+		if err := checkSceneFlag(scene, states, out, atlasFormat); err != nil {
+			return err
+		}
+		for _, p := range []string{out, sheet, states, scene} {
 			if p == "" {
 				continue
 			}
@@ -194,10 +200,18 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			}
 			doc.Diagnostics = doc.States.Diagnostics
 		}
+		if scene != "" {
+			if doc.Scene, err = writeAsepriteScene(scene, out, opts.Name, at, doc.States); err != nil {
+				return err
+			}
+		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "%d frames of %dx%d (%s) from layers %s, %d tags, %d slices\n  %s\n  %s\n", doc.Frames, f.Width, f.Height, doc.Mode, strings.Join(doc.Layers, ", "), len(doc.Tags), len(doc.Slices), out, sheet)
 			if doc.States != nil {
 				fmt.Fprint(w, statesSummary(doc.States))
+			}
+			if doc.Scene != nil {
+				fmt.Fprintf(w, "  %s: %s plays %s from %s\n", doc.Scene.File, doc.Scene.Object, doc.Scene.States, doc.Scene.Frame)
 			}
 		})
 	}
