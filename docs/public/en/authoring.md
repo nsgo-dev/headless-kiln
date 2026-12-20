@@ -3083,6 +3083,18 @@ kiln interact bench.glb -height 1.8 -engine unity,unreal,godot -o out/bench.glb
 - A node's position is the character's root on the floor and its +Z the way the character faces; `contact` is the point on the prop it touches. Every height and clearance scales with `-height`, which the sidecar records, so a prop checked for a child and an adult gives two sets.
 - A rerun replaces the anchors of an earlier run and keeps every other socket. Handles fused into the body's mesh are not found, since only their islands set them apart.
 - `-engine` writes `<model>.interact.<engine>.json` in each engine's axes and units. Unity and Godot import the empty nodes themselves; Unreal's static mesh import drops them, so `unreal` also writes a script that adds the anchors as static mesh sockets tagged with their kind.
+- `-engine nsgo` writes the NSGo Game prefab scene `<model>.interact.scene.yaml`: the model as one object whose `smart_object` component has a slot per anchor, named like its socket, with the kind as its `behavior`, a tag such as `interact.sit` or `interact.ladder.top`, and `params` holding the `clip`, the `contact` point, a sit's `seatHeight` and a grab's or ladder's `handIK` target. NSGo Game's AI reads slots on the ground plane, so `offset` and `facing` are glTF X and Z and the angle from +X toward +Z, and `offsetZ` and the third coordinate of every point are the height; `ai.SmartObjects` loads them with `sceneformat.ExtractSmartObjects` for `find_smart_object` and `claim_slot` to hand agents the nearest free seat, but drops `offsetZ`, which `sceneformat.ParseSmartSlots` still reads.
+
+### Cover and patrol routes
+
+`kiln patrol` finds a level's low and high cover, vantage and choke points and guard patrol loops on its walkable floor, written as JSON with `-o` and as a colour-coded `.glb` with `-debug-mesh`.
+
+```sh
+kiln patrol level.glb -o out/level.tactical.json -engine nsgo
+```
+
+- `-engine nsgo` writes the NSGo Game scene `<level>.patrol.scene.yaml` beside `-o`: a `cover_point` object per cover point (`height` `half` or `full`, `facingX` and `facingY` toward the obstacle, `posZ` its floor height, `tags` `cover.low` or `cover.high` plus `peek.left`, `peek.right`, `vantage` within 2 m of a vantage point and `choke` within a choke point's width), a `path3d` object per patrol route in glTF axes, closed for a loop, and a `path_agent` guard at its first point, walking 1.5 m/s on a `navregion2d` over the level's bounds.
+- As NSGo Game's AI does, the scene's AI objects stand on the ground plane: their `x` and `y` are glTF X and Z, so `ai.TacticalQuery` over `sceneformat.ExtractCoverPoints` answers which cover faces a threat, and a game walks a guard round its loop with `PathAgentMoveTo` to each point's X and Z. The nav region is only the bounds, which keeps a guard on its line-of-sight loop but lets it cut through walls elsewhere; bake a navigation mesh for free movement.
 
 ### Damage states
 

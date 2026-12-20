@@ -19,7 +19,7 @@ func TestInteractCLI(t *testing.T) {
 	clitest2.WriteHitboxTestBoxesGLB(t, in, [][6]float32{{-0.4, 0, -0.3, 0.4, 0.9, 0.3}, {-0.08, 0.7, 0.31, 0.08, 0.73, 0.34}})
 	out := filepath.Join(dir, "out", "cabinet.glb")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"interact", "-engine", "godot,unity", "-out-dir", filepath.Join(dir, "engines"), "-json", "-o", out, in}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"interact", "-engine", "godot,unity,nsgo", "-out-dir", filepath.Join(dir, "engines"), "-json", "-o", out, in}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc cliuv.InteractResult
@@ -29,7 +29,7 @@ func TestInteractCLI(t *testing.T) {
 	if !doc.OK || doc.Counts["grab"] != 1 || doc.Counts["lean"] != 4 || doc.Sidecar != filepath.Join(dir, "out", "cabinet.interact.json") {
 		t.Fatalf("doc = %s", stdout.String())
 	}
-	for _, p := range []string{"engines/cabinet.interact.godot.json", "engines/cabinet.interact.unity.json", "out/cabinet.interact.json"} {
+	for _, p := range []string{"engines/cabinet.interact.godot.json", "engines/cabinet.interact.unity.json", "engines/cabinet.interact.scene.yaml", "out/cabinet.interact.json"} {
 		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
 			t.Error(err)
 		}

@@ -3923,7 +3923,7 @@ kiln socket [flags] <model.glb>
 
 ## kiln interact
 
-Find where a character sits, leans, grabs and climbs on a prop and write them as socket anchors with JSON and engine sidecars.
+Find where a character sits, leans, grabs and climbs on a prop and write them as socket anchors with JSON and engine sidecars or NSGo Game smart object slots.
 
 ```sh
 kiln interact [flags] <prop.glb>
@@ -3931,7 +3931,7 @@ kiln interact [flags] <prop.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-engine engines` |  | engines, separated by commas, to write \<model>.interact.\<engine>.json sidecars for in their axes and units: unity, unreal (with a script that adds the anchors as static mesh sockets) or godot |
+| `-engine engines` |  | engines, separated by commas, to write \<model>.interact.\<engine>.json sidecars for in their axes and units: unity, unreal (with a script that adds the anchors as static mesh sockets), godot, or nsgo for an NSGo Game prefab scene \<model>.interact.scene.yaml with a smart\_object slot per anchor |
 | `-height metres` | `1.8` | character height in metres the anchors are checked against; seat, hip, reach and clearance heights scale with it |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o model.glb` |  | output model.glb (default out/\<name>-interact.glb), with \<name>.interact.json beside it |
@@ -4908,7 +4908,7 @@ kiln lens [flags]
 
 ## kiln patrol
 
-Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON or debug .glb.
+Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON, a debug .glb or an NSGo Game scene.
 
 ```sh
 kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -4920,6 +4920,7 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
 | `-debug-mesh .glb` |  | export color-coded 3D tactical debug .glb (blue=low-cover, cyan=high-cover, gold=vantage, red=choke, green=patrol) |
+| `-engine engine` |  | engine to write the cover points and patrol loops for: nsgo writes the NSGo Game scene \<level>.patrol.scene.yaml beside -o (default out/) with cover\_point objects, a path3d loop and a path\_agent guard per patrol route, and a navregion2d over the level |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
 | `-max-step metres` | `0.4` | maximum vertical step height between adjacent walkable cells in metres |

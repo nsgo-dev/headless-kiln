@@ -12,8 +12,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/patrolnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
@@ -97,6 +99,7 @@ func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
 		"-waypoint-spacing", "2.5",
 		"-o", outJSON,
 		"-debug-mesh", dbgGLB,
+		"-engine", "nsgo",
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
@@ -135,6 +138,25 @@ func TestPatrolCLISceneYAMLAndGLBOutputs(t *testing.T) {
 	if len(parsed.CoverPoints) != doc.CoverPoints || len(parsed.VantagePoints) != doc.VantagePoints ||
 		len(parsed.ChokePoints) != doc.ChokePoints || len(parsed.PatrolRoutes) != doc.PatrolRoutes {
 		t.Fatalf("tactical.json counts mismatch stdout report")
+	}
+
+	// Verify the NSGo Game scene holds every cover point and a guard per patrol route.
+	if want := filepath.Join(dir, "tactical_arena.patrol.scene.yaml"); doc.Scene != want {
+		t.Fatalf("scene = %q, want %q", doc.Scene, want)
+	}
+	sceneData, err := os.ReadFile(doc.Scene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ns, err := sceneformat.ParseWith(sceneData, sceneformat.ParseOptions{Components: patrolnsgo.Registry()})
+	if err != nil {
+		t.Fatalf("parse %s: %v", doc.Scene, err)
+	}
+	if cps, err := sceneformat.ExtractCoverPoints(ns); err != nil || len(cps) != doc.CoverPoints {
+		t.Fatalf("%d cover points in the scene (%v), want %d", len(cps), err, doc.CoverPoints)
+	}
+	if n := bytes.Count(sceneData, []byte("path_agent:")); n != doc.PatrolRoutes {
+		t.Fatalf("%d guards for %d patrol routes", n, doc.PatrolRoutes)
 	}
 
 	// Verify tactical_debug.glb loads cleanly as a valid GLB.
@@ -178,6 +200,7 @@ func TestPatrolCLIUsageErrors(t *testing.T) {
 		{"patrol", "a.glb", "-max-step", "-0.1"},
 		{"patrol", "a.glb", "-waypoint-spacing", "0"},
 		{"patrol", "a.glb", "-debug-mesh", "bad.obj"},
+		{"patrol", "a.glb", "-engine", "unity"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
