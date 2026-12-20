@@ -8335,6 +8335,7 @@ kiln texramp [flags]
 | `-angle degrees` |  | orientation angle in degrees for linear and angular ramps |
 | `-cells count` | `8` | subdivision count per axis for checker and grid types (2..128) |
 | `-gamma exponent` | `1` | falloff curve exponent (0.1..8.0) |
+| `-gradient file` |  | also write the ramp's colours as an NSGo Game gradient resource file \<name>.gradient.yaml, stop for stop, or with extra stops where -gamma or -smooth bends the mix |
 | `-height pixels` | `256` | output height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-width pixels` | `2` | grid line thickness in pixels for grid type (1..16) |

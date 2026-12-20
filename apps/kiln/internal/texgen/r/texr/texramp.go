@@ -19,6 +19,7 @@ var TexrampCommand = &clikit.Command{
 type trmpResult struct {
 	clikit.Result
 	mediatexsandstone.TexRampReport
+	Gradient *mediatexsandstone.TexRampGradientReport `json:"gradient,omitempty"`
 }
 
 func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -33,6 +34,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lineWidth int
 		smooth    bool
 		out       string
+		gradient  string
 		asJSON    bool
 	)
 	fs.StringVar(&typeStr, "type", string(mediatexsandstone.TexRampLinear), "ramp `type` (linear, radial, angular, diamond, checker or grid)")
@@ -45,6 +47,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&lineWidth, "line-width", 2, "grid line thickness in `pixels` for grid type (1..16)")
 	fs.BoolVar(&smooth, "smooth", false, "use smoothstep interpolation between ramp stops instead of linear")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
+	fs.StringVar(&gradient, "gradient", "", "also write the ramp's colours as an NSGo Game gradient resource `file` <name>.gradient.yaml, stop for stop, or with extra stops where -gamma or -smooth bends the mix")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -95,18 +98,43 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.Stops = stops
 		}
 
+		if gradient != "" {
+			if _, ok := mediatexsandstone.TexRampGradientName(gradient); !ok {
+				return clikit.Usagef("-gradient %q must be named <name>.gradient.yaml", gradient)
+			}
+			if rampType == mediatexsandstone.TexRampChecker || rampType == mediatexsandstone.TexRampGrid {
+				return clikit.Usagef("-gradient needs a colour ramp, and a %s texture has none", rampType)
+			}
+		}
+
 		report, err := mediatexsandstone.GenerateTexRampFile(out, opts)
 		if err != nil {
 			return err
+		}
+		var grad *mediatexsandstone.TexRampGradientReport
+		if gradient != "" {
+			g, err := mediatexsandstone.WriteTexRampGradient(gradient, opts)
+			if err != nil {
+				return err
+			}
+			grad = &g
 		}
 
 		doc := trmpResult{
 			Result:        clikit.Result{Version: clikit.JSONVersion, Command: "texramp"},
 			TexRampReport: report,
+			Gradient:      grad,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, type=%s, stops=%d, angle=%.1f, gamma=%.2f)\n",
 				report.Output, report.Width, report.Height, report.Type, report.StopCount, report.AngleDeg, report.Gamma)
+			if grad != nil {
+				how := "stop for stop"
+				if !grad.Exact {
+					how = "resampled for " + grad.Resampled
+				}
+				fmt.Fprintf(a.Stdout, "%s (%d stops %s, max error %d levels)\n", grad.File, grad.Stops, how, grad.MaxError)
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

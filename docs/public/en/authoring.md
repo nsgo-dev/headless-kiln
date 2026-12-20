@@ -4072,6 +4072,22 @@ kiln fontatlas -image art/love-font.png -charset-file art/love-font.txt -monospa
 - `-type pixel` (the default with `-image`) writes an unsmoothed font and reports pixels that are neither opaque nor transparent as `fontatlas-soft-alpha`; `-type alpha` keeps soft edges. Every channel of an image font holds the sheet's colours, so a coloured or outlined pixel font draws as drawn. `-em-size`, `-px-range` and the distance field types are for font files and are refused with `-image`.
 - A cell for a character with no pixels is `fontatlas-empty-cell`, ink in the spacing or margin around a fixed cell is `fontatlas-cell-overflow`, and a charset longer or shorter than the sheet's cells is `fontatlas-glyph-count`, an error when the cells were detected, since every later glyph would then be the wrong one.
 
+### NSGo Game curves, gradients and label styles
+
+Three commands also write the NSGo Game resource files a game loads directly, as Godot's `Curve` and `Gradient` resources and Unity's `AnimationCurve` and `Gradient` assets carry them. NSGo Game parses each file back before it is written, and the report measures NSGo Game's own evaluation against kiln's.
+
+```sh
+kiln fcurve -export nsgo -key 'jump=0:0;0.3:1@bezier;0.6:0.2@back-out;1:0|cycles:mode=mirror' -key 'shake=0:0;1:0|noise:strength=0.2,scale=8' -o game/curves
+kiln texramp -type radial -gamma 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
+kiln fontatlas fonts/Inter.ttf -em-size 32 -out-dir game/fonts -label-style game/hud.labelstyle.yaml -label-color gold
+```
+
+- `kiln fcurve -export nsgo` takes no `.glb`: each `-key` is a scalar curve in `matanim`'s `-key` syntax with a file name for its target, written as `<name>.curve.yaml` in `-o`, and `-mod` modifiers follow each curve's own. Linear and constant segments, bezier segments (their auto-clamped handles become NSGo Game Bezier handles a third of the span long, so the two agree exactly) and the easings NSGo Game shares (sine, quad, cubic, expo, back, bounce and elastic, but not `elastic-in-out`) map key for key, and a trailing `cycles` that repeats without end, the same way on both sides, at full influence, becomes `extrapolate` `cycle`, `cycleOffset` or `pingPong`.
+- Anything else is baked at `-fps` (30): a quart, quint, circ or `elastic-in-out` segment on its own, and any other modifier stack over the whole curve from its first key to its last or `-end`, as keys whose Bezier handles follow kiln's slopes on each side, or as step keys under `stepped`. `-json` lists each curve's keys, `extrapolate`, what was baked and `maxError`, the largest difference over 2001 samples, past the ends where extrapolation carries the curve; a baked curve holds its last value after the bake, and a repeat that jumps back is a straight line across the frame it falls in.
+- `kiln texramp -gradient` writes the ramp's stops as `<name>.gradient.yaml`. Both mix the stored sRGB channels linearly, so a plain ramp maps stop for stop, two stops at one position included; `-gamma` other than 1 or `-smooth` bends the mix, so each span is split into straight pieces within one 8-bit level, and the report gives the stop count and the largest channel difference over 4096 offsets. Checker and grid textures have no ramp to write.
+- `kiln fontatlas -label-style` writes `<name>.labelstyle.yaml` naming the atlas's family, as its `.fnt` face, at the size it was baked at, so a label draws it one atlas pixel to a point, in `-label-color` (white). kiln then loads the font from the written `.png` and `.fnt` with NSGo Game's `text.LoadBMFontImage`, requires its face and size to be the style's, and reports the line height and base it read, which a label style has no fields for, and the width NSGo Game lays out the `-preview` text (or the atlas's first glyphs) at. The game registers the font under that family, or draws the bitmap font with the style's `Effects()`; kiln bakes no outline or shadow, so the style sets none.
+- Where the value jumps, the two disagree for one instant, which the measurements skip: on a constant segment's end or a cycle boundary NSGo Game takes the earlier value and kiln the later, and on a gradient's hard edge the other way round.
+
 ### Mouse cursors
 
 `kiln cursor` makes a PC game's cursor set: every cursor at 1x, 2x and 3x with its hotspot, as PNGs, Windows cursor files and a Go file an NSGo app imports.

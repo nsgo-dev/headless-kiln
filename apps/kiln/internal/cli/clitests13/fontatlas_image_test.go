@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/text"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -118,5 +119,31 @@ func TestFontatlasImageRejectsFlags(t *testing.T) {
 		{"-out-dir", out, "-type", "pixel", "font.ttf"},
 	} {
 		runFontatlas(t, clicore.ExitUsage, args...)
+	}
+}
+
+// TestFontatlasLabelStyle writes an NSGo Game label style for the pixel font: it names the font's face at its size, parses with NSGo Game, and lays out text with the loaded font as kiln measures it.
+func TestFontatlasLabelStyle(t *testing.T) {
+	dir := t.TempDir()
+	style := filepath.Join(dir, "ui", "hud.labelstyle.yaml")
+	doc := runFontatlas(t, clicore.ExitOK, "-image", pixelSheet, "-grid", "11x4", "-charset", pixelCharset, "-out-dir", dir, "-preview", "KILN 42", "-label-style", style, "-label-color", "#ffd040", "-json")
+	r := doc.LabelStyle
+	if r == nil || r.File != style || r.Font != "pixel5x6" || r.Size != 8 || r.Color != "#ffd040" || r.LineHeight != 8 || r.Base != 7 || r.SampleText != "KILN 42" || r.SampleWidth != 38 {
+		t.Fatalf("label style %+v", r)
+	}
+	data := readFile(t, style)
+	parsed, err := resource.ParseAs[*resource.LabelStyle](data)
+	if err != nil || parsed.Name != "hud" || parsed.Font != "pixel5x6" || parsed.Size != 8 {
+		t.Fatalf("parse %v:\n%s", err, data)
+	}
+	f, err := text.LoadBMFontImage(core.ImageSource{Data: readFile(t, doc.Image)}, readFile(t, doc.BMFont))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Layout("KILN 42", 0, 0, text.Options{Effects: parsed.Effects(), Scale: parsed.Size / f.Size}); len(got) != 6 || got[5].X+got[5].W > 38 {
+		t.Errorf("layout %+v", got)
+	}
+	for _, args := range [][]string{{"-label-style", filepath.Join(dir, "hud.yaml")}, {"-label-style", style, "-label-color", "nope"}, {"-label-color", "#fff"}} {
+		runFontatlas(t, clicore.ExitUsage, append([]string{"-image", pixelSheet, "-grid", "11x4", "-charset", pixelCharset, "-out-dir", dir}, args...)...)
 	}
 }

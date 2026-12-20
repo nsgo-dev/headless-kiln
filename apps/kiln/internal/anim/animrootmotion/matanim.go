@@ -106,6 +106,18 @@ func ParseMatAnimYAML(data []byte) (MatAnimSpec, error) {
 
 // ParseMatAnimKey parses one -key rule, "<target> = <t>:<value>[@<ease>]; ... [| <modifier>]...", where a vector value lists its components with commas, e.g. "material:Rune.emissiveFactor = 0:0,0,0; 0.5:1,0.4,0@sine-in-out; 1:0,0,0 | cycles".
 func ParseMatAnimKey(rule string) (MatAnimCurve, error) {
+	c, err := parseKeyRule(rule)
+	if err != nil {
+		return MatAnimCurve{}, err
+	}
+	if _, err := c.Check(); err != nil {
+		return MatAnimCurve{}, fmt.Errorf("key %q: %w", rule, err)
+	}
+	return c, nil
+}
+
+// parseKeyRule splits a -key rule into its target, keys and modifiers without checking the target.
+func parseKeyRule(rule string) (MatAnimCurve, error) {
 	parts := strings.Split(rule, "|")
 	target, keys, ok := strings.Cut(parts[0], "=")
 	if !ok {
@@ -140,9 +152,6 @@ func ParseMatAnimKey(rule string) (MatAnimCurve, error) {
 		if m = strings.TrimSpace(m); m != "" {
 			c.Modifiers = append(c.Modifiers, m)
 		}
-	}
-	if _, err := c.Check(); err != nil {
-		return MatAnimCurve{}, fmt.Errorf("key %q: %w", rule, err)
 	}
 	return c, nil
 }

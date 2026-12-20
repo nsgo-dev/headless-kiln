@@ -439,24 +439,11 @@ func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps floa
 	if ch.Interpolation == gltf.InterpolationStep {
 		interp = "STEP"
 	}
-	for mi, m := range opts.Modifiers {
-		before := curve
-		switch m.Kind {
-		case FCurveStepped:
-			curve = afcvSteppedWeighted(curve, m, fps)
-			if !m.afcvWeighted() {
-				interp = "STEP"
-			}
-			continue // influence already applied to time
-		case FCurveNoise:
-			seed := afcvMix(afcvMix(afcvMix(uint64(opts.Seed), uint64(ch.TargetNode)), afcvHashString(p)), uint64(mi))
-			curve = afcvNoise(curve, m, fps, p == "rotation", seed)
-		case FCurveCycles:
-			curve = afcvCycles(curve, m, first, last, p == "rotation")
-		case FCurveGenerator:
-			curve = afcvGenerator(curve, m, fps, p == "rotation")
-		}
-		curve = afcvBlend(before, curve, m, fps, p == "rotation")
+	curve, stepped := afcvApplyStack(curve, opts.Modifiers, fps, first, last, p == "rotation", func(mi int) uint64 {
+		return afcvMix(afcvMix(afcvMix(uint64(opts.Seed), uint64(ch.TargetNode)), afcvHashString(p)), uint64(mi))
+	})
+	if stepped {
+		interp = "STEP"
 	}
 
 	vals := make([]float32, 0, len(times)*ch.Stride)
@@ -469,6 +456,27 @@ func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps floa
 		arespNormalizeAndUnwrapQuats(vals)
 	}
 	return animcore.AsliceChannel{Node: ch.TargetNode, Path: p, Interpolation: interp, Times: times, Values: vals, Stride: ch.Stride}
+}
+
+// afcvApplyStack applies mods top to bottom to curve, whose keys span [first, last], seeding the noise of modifier mi with seed(mi); stepped reports an unweighted stepped modifier, whose held values bake as STEP keys.
+func afcvApplyStack(curve afcvCurve, mods []FCurveModifier, fps, first, last float64, rotation bool, seed func(mi int) uint64) (out afcvCurve, stepped bool) {
+	for mi, m := range mods {
+		before := curve
+		switch m.Kind {
+		case FCurveStepped:
+			curve = afcvSteppedWeighted(curve, m, fps)
+			stepped = stepped || !m.afcvWeighted()
+			continue // influence already applied to time
+		case FCurveNoise:
+			curve = afcvNoise(curve, m, fps, rotation, seed(mi))
+		case FCurveCycles:
+			curve = afcvCycles(curve, m, first, last, rotation)
+		case FCurveGenerator:
+			curve = afcvGenerator(curve, m, fps, rotation)
+		}
+		curve = afcvBlend(before, curve, m, fps, rotation)
+	}
+	return curve, stepped
 }
 
 // afcvStepped holds the curve for whole blocks of m.Step frames, as Blender's Stepped Interpolation.

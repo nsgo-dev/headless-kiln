@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpixelscale"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // fontatlasCommand bakes a game UI font atlas from a TrueType or OpenType font, or from a hand-drawn glyph sheet with -image.
@@ -48,6 +49,53 @@ type FontatlasResult struct {
 	Efficiency   float64  `json:"efficiency"`
 	// Slicing says how -image read the sheet.
 	Slicing *fontatlas.SheetInfo `json:"slicing,omitempty"`
+	// LabelStyle is the NSGo Game label style -label-style wrote.
+	LabelStyle *fontatlas.LabelStyleReport `json:"labelStyle,omitempty"`
+}
+
+// checkLabelStyleFlags rejects a -label-style path or -label-color before anything is baked.
+func checkLabelStyleFlags(set map[string]bool, path, color string) error {
+	if path == "" {
+		if set["label-color"] {
+			return clicore.Usagef("-label-color needs -label-style <name.labelstyle.yaml>")
+		}
+		return nil
+	}
+	if _, ok := fontatlas.LabelStyleName(path); !ok {
+		return clicore.Usagef("-label-style %q must be named <name>.labelstyle.yaml", path)
+	}
+	if _, err := core.ParseColor(color); err != nil {
+		return clicore.Usagef("-label-color %q is not a CSS colour: %v", color, err)
+	}
+	return nil
+}
+
+// writeLabelStyle writes -label-style after the atlas files, loading the font back from them through NSGo Game.
+func writeLabelStyle(doc *FontatlasResult, atlas *fontatlas.Atlas, path, color, sample string) error {
+	if path == "" {
+		return nil
+	}
+	page, err := os.ReadFile(doc.Image)
+	if err != nil {
+		return err
+	}
+	fnt, err := os.ReadFile(doc.BMFont)
+	if err != nil {
+		return err
+	}
+	rep, err := fontatlas.WriteLabelStyle(path, atlas, page, fnt, color, sample)
+	if err != nil {
+		return fmt.Errorf("-label-style: %w", err)
+	}
+	doc.LabelStyle = &rep
+	return nil
+}
+
+// printLabelStyle reports the written label style in the text output.
+func printLabelStyle(w io.Writer, r *fontatlas.LabelStyleReport) {
+	if r != nil {
+		fmt.Fprintf(w, "label style -> %s (font %q at %g, line height %g; NSGo Game lays out %q %g wide)\n", r.File, r.Font, r.Size, r.LineHeight, r.SampleText, r.SampleWidth)
+	}
 }
 
 // sheetFlags are the flags only -image takes.
@@ -88,6 +136,8 @@ func defineFontAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		letterSpace int
 		spaceWidth  int
 		monospace   bool
+		labelStyle  string
+		labelColor  string
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for <name>.png, <name>.fnt and <name>.json (required)")
 	fs.StringVar(&name, "name", "", "base `name` of the output files (default: the font file's name)")
@@ -111,14 +161,20 @@ func defineFontAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.IntVar(&letterSpace, "letter-spacing", 1, "with -image, `pixels` added to each glyph's width for its advance")
 	fs.IntVar(&spaceWidth, "space-width", -1, "with -image, the space's advance in `pixels` (default half the widest glyph, rounded up, plus -letter-spacing; the common advance with -monospace)")
 	fs.BoolVar(&monospace, "monospace", false, "with -image, advance every glyph as far as the widest, narrower ones centred")
+	fs.StringVar(&labelStyle, "label-style", "", "also write an NSGo Game label style `file` <name>.labelstyle.yaml naming the atlas's font family at its baked size, checked by loading the font back through NSGo Game")
+	fs.StringVar(&labelColor, "label-color", fontatlas.DefaultLabelColor, "with -label-style, the text `colour` (CSS)")
 
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := checkLabelStyleFlags(set, labelStyle, labelColor); err != nil {
+			return err
+		}
 		if imagePath != "" {
 			return fontAtlasFromImage(a, set, args, imageFontOptions{
 				path: imagePath, outDir: outDir, name: name, typ: typ, charset: charset, charsetFile: charsetFile, padding: padding, maxSize: maxSize, pow2: pow2, preview: preview, asJSON: asJSON,
 				grid: grid, cell: cellSize, spacing: spacing, margin: margin, separator: separator, baseline: baseline, letterSpacing: letterSpace, spaceWidth: spaceWidth, monospace: monospace,
+				labelStyle: labelStyle, labelColor: labelColor,
 			})
 		}
 		for _, f := range sheetFlags {
@@ -225,6 +281,9 @@ func defineFontAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 				return err
 			}
 		}
+		if err := writeLabelStyle(&doc, atlas, labelStyle, labelColor, preview); err != nil {
+			return err
+		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "baked %d glyphs of %s into a %dx%d %s atlas -> %s, %s, %s\n", doc.Glyphs, fontPath, doc.Width, doc.Height, mode, doc.Image, doc.BMFont, doc.Layout)
 			if len(doc.Missing) > 0 {
@@ -238,6 +297,7 @@ func defineFontAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			if doc.Preview != "" {
 				fmt.Fprintf(w, "preview -> %s\n", doc.Preview)
 			}
+			printLabelStyle(w, doc.LabelStyle)
 		})
 	}
 }
@@ -253,6 +313,7 @@ type imageFontOptions struct {
 	separator                                     string
 	baseline, letterSpacing, spaceWidth           int
 	monospace                                     bool
+	labelStyle, labelColor                        string
 }
 
 // fontAtlasFromImage is kiln fontatlas -image: a bitmap font from a hand-drawn glyph sheet.
@@ -389,6 +450,9 @@ func fontAtlasFromImage(a *cliassemble2.App, set map[string]bool, args []string,
 			return err
 		}
 	}
+	if err := writeLabelStyle(&doc, atlas, o.labelStyle, o.labelColor, o.preview); err != nil {
+		return err
+	}
 	return a.FinishReport(o.asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 		fmt.Fprintf(w, "built %d glyphs from %s (%d cells by %s) into a %dx%d %s atlas with line height %d and base %d -> %s, %s, %s\n", doc.Glyphs, o.path, info.Cells, info.Slicing, doc.Width, doc.Height, mode, info.LineHeight, info.Base, doc.Image, doc.BMFont, doc.Layout)
 		if len(doc.Missing) > 0 {
@@ -397,5 +461,6 @@ func fontAtlasFromImage(a *cliassemble2.App, set map[string]bool, args []string,
 		if doc.Preview != "" {
 			fmt.Fprintf(w, "preview -> %s\n", doc.Preview)
 		}
+		printLabelStyle(w, doc.LabelStyle)
 	})
 }
