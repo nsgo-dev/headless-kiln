@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediabuses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
@@ -63,6 +64,9 @@ type audiopackClip struct {
 	SpriteStartFrame   *int              `json:"spriteStartFrame,omitempty"`
 	Notes              []string          `json:"notes,omitempty"`
 	Caption            *audiopackCaption `json:"caption,omitempty"`
+	Bus                string            `json:"bus,omitempty"`
+	BusRule            string            `json:"busRule,omitempty"`
+	SoundFile          string            `json:"soundFile,omitempty"`
 }
 
 type audiopackSprite struct {
@@ -82,6 +86,7 @@ type audiopackResult struct {
 	Clips    []audiopackClip    `json:"clips"`
 	Sprite   *audiopackSprite   `json:"sprite,omitempty"`
 	Captions *audiopackCaptions `json:"captions,omitempty"`
+	Buses    *audiopackBuses    `json:"buses,omitempty"`
 }
 
 // optFloat is a float flag that records whether it was given.
@@ -207,14 +212,15 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&sprite, "sprite", "", "also concatenate the processed clips into this audio sprite `file` (.wav), with <name>.json, <name>.howler.json and <name>.phaser.json beside it")
 	fs.DurationVar(&gap, "gap", 250*time.Millisecond, "`duration` of silence between clips in -sprite")
 	caps := defineCaptionFlags(fs)
+	busf := defineBusFlags(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) == 0 {
 			return clikit.Usagef("audiopack takes one or more .wav files or directories")
 		}
-		if outDir == "" && sprite == "" {
-			return clikit.Usagef("audiopack needs -o <dir>, -sprite <file.wav> or both")
+		if outDir == "" && sprite == "" && busf.out == "" {
+			return clikit.Usagef("audiopack needs -o <dir>, -sprite <file.wav>, -buses <file.yaml> or several")
 		}
 		if sprite != "" && !strings.EqualFold(filepath.Ext(sprite), ".wav") {
 			return clikit.Usagef("-sprite must end in .wav, got %q", sprite)
@@ -263,6 +269,10 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
+		bo, err := startBuses(busf)
+		if err != nil {
+			return err
+		}
 		files, err := audiopackInputs(args)
 		if err != nil {
 			return err
@@ -271,6 +281,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		doc := audiopackResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "audiopack", Diagnostics: []diag.Diagnostic{}}, Clips: []audiopackClip{}}
 		names := map[string]string{}
 		var spriteIn []mediaaudioprep.SpriteClip
+		var busIn []mediabuses.Clip
 		for _, in := range files {
 			name := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
 			if prev, ok := names[name]; ok {
@@ -331,6 +342,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			doc.Clips = append(doc.Clips, clip)
 			spriteIn = append(spriteIn, mediaaudioprep.SpriteClip{Name: name, Buf: out})
+			busIn = append(busIn, mediabuses.Clip{Name: name, Input: in, LUFS: rep.LUFSAfter, Rate: rep.Rate})
 		}
 
 		if sprite != "" {
@@ -357,6 +369,11 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			doc.Captions = sum
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
+		}
+		if bo != nil {
+			if err := writeBuses(&doc, busIn, bo, busf.out, outDir); err != nil {
+				return err
+			}
 		}
 
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
@@ -385,6 +402,13 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				if c.Caption != nil {
 					fmt.Fprintf(w, "%s: %s\n", c.Name, captionSummary(c.Caption))
 				}
+				if c.Bus != "" {
+					fmt.Fprintf(w, "%s: bus %s (%s)", c.Name, c.Bus, c.BusRule)
+					if c.SoundFile != "" {
+						fmt.Fprintf(w, " -> %s", c.SoundFile)
+					}
+					fmt.Fprintln(w)
+				}
 			}
 			if s := doc.Sprite; s != nil {
 				fmt.Fprintf(w, "sprite: %d clips, %.3f s -> %s, %s, %s, %s\n", len(doc.Clips), s.Seconds, s.File, s.Manifest, s.Howler, s.Phaser)
@@ -398,6 +422,9 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 					fmt.Fprintf(w, ", merged into %s", c.Merged)
 				}
 				fmt.Fprintln(w)
+			}
+			if doc.Buses != nil {
+				busesSummary(w, doc.Buses)
 			}
 		})
 	}
