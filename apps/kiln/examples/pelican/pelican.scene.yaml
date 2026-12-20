@@ -48,9 +48,11 @@ layers:
           kind: directional
           color: '#c4d6ff'
           intensity: 0.9
+      # The beach ends at the shoreline (z = -6) where the sea begins, so the two planes never overlap and z-fight.
       - id: ground
+        posZ: 7
         scaleX: 40
-        scaleZ: 40
+        scaleZ: 26
         mesh: plane
         material: materials/ground.material.yaml
       # The sea beyond the beach gives the horizon a line.
