@@ -888,6 +888,24 @@ kiln snow yard.scene.yaml -material moss -coverage 0.7
 - The JSON reports the receiving and facing areas, the share of the facing area hidden from the sky, the shell's triangles and its greatest depth, for the whole input and each scene object.
 - The cover is a height field along `-dir`: it lies on the first surface each column meets, so a ledge under an overhang that the sky still reaches from the side gets none.
 
+### Projected decals
+
+`kiln decals` dresses a level with projected decals by rules, as level artists place Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes: grime along wall bases, cracks on walls, puddles on floors, leaks under pipes and overhangs, and marks where shots or blasts hit.
+
+```sh
+kiln decals room.scene.yaml -impact 0.6,1.3,-2.9,1.2,0.05,0.8
+kiln decals level.glb -engine all -density 2 -size cracks=0.3:0.6 -seed 7
+kiln decals level.scene.yaml -rules grime,puddles -keep-out -1,0,-1,1,2,1 -impact-type blood -impact 0,1,-3
+```
+
+- It reads a 3D scene or a level model. A surface is a floor when its normal points within 45 degrees of up, a wall within 17 degrees of level and an overhang when it faces down. A wall's floor is the floor under it that reaches at least half a metre out, so a pipe's top is none.
+- `grime` lies on a wall's base, its bottom on the floor and its top under 1.5 times `-base-height`; its chance grows with the vertex AO `kiln vcolor` bakes, so a concave corner gathers the most, and the report counts the grime in corners. `cracks` land on walls 0.4 to 2.6 m above their floor at any roll. `puddles` lie where the floor is within `-max-slope` of level under their whole footprint and not above the floor around them, likelier at low points. `leaks` stain the floor under an overhang up to `-overhang` above it and streak a wall down from an overhang up to 1.5 m above.
+- Each rule estimates the area it accepts and asks for its density per square metre of it: `-density` multiplies the defaults (grime 0.5, cracks 0.08, puddles 0.06, leaks 0.6) or sets rules by name, `-size` sets a rule's width range, and `-max` caps each rule. Decals of a rule keep apart, sampled decals keep out of `-keep-out` boxes and the boxes of scene objects in `-keep-out-groups`, and each `-impact` point gets an `-impact-type` mark on the surface nearest it whatever the keep-outs. The same level, flags and `-seed` place the same decals.
+- Every decal is a box centred on its surface point, facing along the surface normal, and lands only where the first surface its projection meets is the one under its centre, so nothing hides it.
+- Textures go in `<input>_decals/` beside the output, one PNG per decal variant, as a scene's decal names a whole texture and no atlas rectangle: cracks, scorches and bullet holes are cells of a `kiln decalgen` sheet with their normal maps, and grime, puddles, drips, streaks and blood are procedural masks.
+- `-engine nsgo` writes the input scene, or a new scene of the model, with the decals under an empty `kiln_decals` object tagged `kiln-decals` and replaced on a rerun, at `-o` (default `<input>.decals.scene.yaml`); each is a `decal` object of its texture, normal map, size and `-layers`, and the written scene is built by NSGo Game, so `kiln render` shows them. NSGo Game's scene decal has no angle fade, so it keeps the renderer's default. `godot` writes a `.tscn` of Decal nodes with normal, upper and lower fades, `unity` a sidecar and `KilnDecalsImporter.cs`, which places URP DecalProjectors with angle fades under Tools > Kiln > Place Decals, and `unreal` a sidecar and `kiln_decals_unreal.py`, which imports the textures, makes deferred decal materials and spawns DecalActors.
+- `decal-rule-empty` notes a rule that found too little surface for a decal, and `decal-impact-no-surface` warns of an impact point with no surface within `-impact-reach`.
+
 ### Terrain from elevation data
 
 `kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln meshgrid`, `kiln meshshrinkwrap` and `kiln splat` read the same `-heightmap` files.
@@ -4806,6 +4824,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `vcam-zone-too-small` | inspect | warning | A `kiln vcams` zone's walkable bounds are smaller than what its camera shows at `-min-distance` (3D) or `-max-zoom` (2D), so its confiner cannot keep the view inside the zone. The fix is merging or enlarging the zone, or a closer or narrower camera. |
 | `vcam-trigger-tie` | inspect | warning | Two `vcam_trigger` volumes overlap with the same priority, so where both hold the player NSGo Game's director keeps the vcam listed first in the scene, not the one entered last. The fix is a higher priority on one, or triggers that meet without overlapping. |
 | `vcam-zone-unreached` | inspect | warning | A `kiln vcams` zone's trigger covers no walkable floor, or triggers of higher priority cover all of it, so its camera never activates. The fix is moving the zone over the floor, or lowering the triggers that hide it. |
+| `decal-rule-empty` | inspect | info | A `kiln decals` rule found so little of the surface it looks for, such as near-flat floor for puddles, that its density asks for no decal. The fix is a higher `-density` for it, or dropping it from `-rules`. |
+| `decal-impact-no-surface` | inspect | warning | A `kiln decals` `-impact` point has no surface within `-impact-reach`, or its mark would overlap an earlier one, so it leaves none. The fix is moving the point onto a wall or floor, or a larger `-impact-reach`. |
 | `cue-missing-source` | inspect | error | A `kiln cues` particle or sound file is not there, or is not a `kiln emitter` definition, a `kiln sfx` params file, or an NSGo Game emitter or effect Kiln can use, so no cue file is written. The fix is writing the source first, or the path, which is relative to the manifest. |
 | `cue-unmapped-tag` | inspect | warning or error | A tag in a `kiln cues` manifest's `events` has no cue, or a cue has no part, so the game shows nothing for it; an error when no cue is left to write. The fix is a cue with at least one part. |
 | `cue-flash-hazard` | sweep | error | A `kiln cues` flash, fired at its `rate` over its `coverage`, flashes more than three times a second over more than a quarter of the screen in `kiln flashcheck`'s analysis, which can trigger photosensitive seizures, so no cue file is written. The fix is a shorter flash, less contrast with the background, or a rate of 3 or less. |

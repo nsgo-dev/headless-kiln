@@ -1536,6 +1536,36 @@ kiln vcams [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl|.tmx|.tmj|.ldtk>
 | `-zone-groups groups` | `camera_zone,vcam_zone,room,zone` | comma-separated groups marking zone objects in a scene, or names, types or layers of Tiled and LDtk objects; a scene zone's scale is its box |
 | `-zoom zoom` | `1` | 2D zoom of a zone whose view fits |
 
+## kiln decals
+
+Dress a level with projected decals by rules, as Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes are placed: grime at wall bases, densest in concave corners, cracks on walls, puddles at low points of near-flat floors, leaks under overhangs and pipes, and scorch, blood or bullet holes at -impact points, keeping clear of keep-out boxes; textures come from kiln decalgen and procedural masks, one PNG per decal, and the decals are written as NSGo Game decal objects, Godot Decal nodes, or Unity and Unreal sidecars with editor scripts.
+
+```sh
+kiln decals [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-base-height metres` | `0.6` | how high in metres above the floor a wall's base, where grime goes, reaches |
+| `-density multiplier` | `1` | a multiplier of every rule's decals per square metre of the surface it accepts, or rule=n,... decals per square metre for each rule named |
+| `-engine engines` | `nsgo` | comma-separated engines to write: nsgo (the scene), godot (a .tscn of Decal nodes), unity (a DecalProjector sidecar and editor script), unreal (a DecalActor sidecar and Python script), or all |
+| `-impact points` |  | impact points x,y,z\[,x,y,z...\] that each get a mark on the surface nearest them |
+| `-impact-reach metres` | `2` | how far in metres an impact point may be from its surface |
+| `-impact-type mark` | `scorch` | the mark impacts leave: scorch, blood, bullet-hole |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-out boxes` |  | boxes minx,miny,minz,maxx,maxy,maxz that no sampled decal reaches into, several separated by ; |
+| `-keep-out-groups groups` | `decal_keepout` | comma-separated scene object groups whose boxes (an object's scale about its origin) are keep-outs too |
+| `-layers mask` |  | render layer mask of the surfaces the decals project onto (0 for every layer) |
+| `-max n` | `64` | most decals, n, each rule places |
+| `-max-slope degrees` | `6` | steepest floor in degrees a puddle lies on |
+| `-o file` |  | the NSGo Game scene file to write: the input scene with the decals added, or for a model a new scene of it with them (default \<input>.decals.scene.yaml); the textures go in \<input>\_decals/ beside it and the other engines' files take its name |
+| `-overhang metres` | `2.5` | how high in metres above a floor an overhang may be for a leak under it |
+| `-rules rules` | `grime,cracks,puddles,leaks` | comma-separated sampling rules: grime, cracks, puddles, leaks |
+| `-seed seed` | `1` | random seed; the same level, flags and seed give the same decals |
+| `-size ranges` |  | rule=min:max,... decal width ranges in metres (defaults grime 0.8:1.6, cracks 0.4:0.9, puddles 0.7:1.5, leaks 0.3:0.6, impacts 0.6:1) |
+| `-texture-size pixels` | `256` | decal texture size in pixels |
+
 ## kiln footprint
 
 Compute NSGo Game grid placement footprints for buildings, props and sprites, as city-builder and farm-game asset editors do: the cells each covers from its top-down ground silhouette or a sprite's alpha on a square or hex lattice, with a pivot, the rotations its shape needs and a road its doors must reach, merged into a placement footprint document with a preview.
