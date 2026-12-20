@@ -1,0 +1,47 @@
+"""Place the Kiln off-mesh links of yard in the open Unreal Engine 5 level as NavLinkProxy actors.
+
+Run with Tools > Execute Python Script, with this file beside yard.navlinks.unreal.json, in a level with a NavMeshBoundsVolume.
+Each link becomes a NavLinkProxy at its start whose point link reaches its end, both ways or left to right, in its kind's NavArea Blueprint (NavArea_Kiln_jump, _drop, _vault, _climb) whose Default Cost is the kind's. Every actor is labelled after its link, tagged kiln, the level's tag and its type, and filed in a World Outliner folder per type; running the script again replaces them.
+"""
+import json
+import os
+
+import unreal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "yard.navlinks.unreal.json"), encoding="utf-8") as f:
+    DATA = json.load(f)
+ACTORS = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
+
+
+def area_class(area):
+    name = "NavArea_Kiln_" + area["name"]
+    path = DATA["assets"] + "/" + name
+    if not unreal.EditorAssetLibrary.does_asset_exist(path):
+        factory = unreal.BlueprintFactory()
+        factory.set_editor_property("parent_class", unreal.NavArea)
+        TOOLS.create_asset(name, DATA["assets"], unreal.Blueprint, factory)
+    cls = unreal.EditorAssetLibrary.load_blueprint_class(path)
+    unreal.get_default_object(cls).set_editor_property("default_cost", area["cost"])
+    unreal.EditorAssetLibrary.save_asset(path)
+    return cls
+
+
+CLASSES = {a["name"]: area_class(a) for a in DATA["areas"]}
+for actor in ACTORS.get_all_level_actors():
+    if unreal.Name(DATA["tag"]) in actor.tags:
+        ACTORS.destroy_actor(actor)
+for l in DATA["links"]:
+    actor = ACTORS.spawn_actor_from_class(unreal.NavLinkProxy, unreal.Vector(*l["location"]), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    link = unreal.NavigationLink()
+    link.set_editor_property("left", unreal.Vector(0.0, 0.0, 0.0))
+    link.set_editor_property("right", unreal.Vector(*l["right"]))
+    link.set_editor_property("direction", unreal.NavLinkDirection.BOTH_WAYS if l["bidirectional"] else unreal.NavLinkDirection.LEFT_TO_RIGHT)
+    link.set_editor_property("snap_radius", l["snapRadius"])
+    link.set_editor_property("area_class", CLASSES[l["area"]])
+    actor.set_editor_property("point_links", [link])
+    actor.set_actor_label(l["name"])
+    actor.set_folder_path(DATA["folder"] + "/" + l["type"])
+    actor.set_editor_property("tags", [unreal.Name("kiln"), unreal.Name(DATA["tag"]), unreal.Name(l["type"])])
+unreal.log("Kiln navlinks: placed %d NavLinkProxy actors" % len(DATA["links"]))

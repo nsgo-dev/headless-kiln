@@ -1,0 +1,99 @@
+{
+  "level": "yard",
+  "axes": "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)",
+  "folder": "Kiln/yard_navlinks",
+  "assets": "/Game/Kiln/NavAreas",
+  "tag": "kiln_navlinks_yard",
+  "areas": [
+    {
+      "name": "jump",
+      "cost": 1.5
+    },
+    {
+      "name": "drop",
+      "cost": 1
+    },
+    {
+      "name": "vault",
+      "cost": 1.4
+    },
+    {
+      "name": "climb",
+      "cost": 2
+    }
+  ],
+  "links": [
+    {
+      "name": "navlink_000_jump_gap",
+      "type": "jump-gap",
+      "area": "jump",
+      "location": [
+        375,
+        200,
+        0
+      ],
+      "right": [
+        250,
+        0,
+        0
+      ],
+      "bidirectional": true,
+      "snapRadius": 80,
+      "cost": 1.6
+    },
+    {
+      "name": "navlink_001_drop_down",
+      "type": "drop-down",
+      "area": "drop",
+      "location": [
+        25,
+        200,
+        150
+      ],
+      "right": [
+        -100,
+        0,
+        -150
+      ],
+      "bidirectional": false,
+      "snapRadius": 80,
+      "cost": 1.09375
+    },
+    {
+      "name": "navlink_002_vault",
+      "type": "vault",
+      "area": "vault",
+      "location": [
+        250,
+        100,
+        0
+      ],
+      "right": [
+        100,
+        0,
+        0
+      ],
+      "bidirectional": true,
+      "snapRadius": 80,
+      "cost": 1.6
+    },
+    {
+      "name": "navlink_003_climb_up",
+      "type": "climb-up",
+      "area": "climb",
+      "location": [
+        175,
+        300,
+        0
+      ],
+      "right": [
+        -50,
+        0,
+        150
+      ],
+      "bidirectional": false,
+      "snapRadius": 80,
+      "cost": 2.3
+    }
+  ]
+}

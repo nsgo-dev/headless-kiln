@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[node name="yard_navlinks" type="Node3D"]
+metadata/kiln_snap_radius = 0.8
+
+[node name="navlink_000_jump_gap" type="NavigationLink3D" parent="." groups=["kiln_jump"]]
+bidirectional = true
+navigation_layers = 2
+start_position = Vector3(3.75, 0, 2)
+end_position = Vector3(6.25, 0, 2)
+enter_cost = 0.0
+travel_cost = 1.6
+metadata/kiln_type = "jump-gap"
+metadata/kiln_link_id = 0
+
+[node name="navlink_001_drop_down" type="NavigationLink3D" parent="." groups=["kiln_drop"]]
+bidirectional = false
+navigation_layers = 4
+start_position = Vector3(0.25, 1.5, 2)
+end_position = Vector3(-0.75, 0, 2)
+enter_cost = 0.0
+travel_cost = 1.09375
+metadata/kiln_type = "drop-down"
+metadata/kiln_link_id = 1
+
+[node name="navlink_002_vault" type="NavigationLink3D" parent="." groups=["kiln_vault"]]
+bidirectional = true
+navigation_layers = 8
+start_position = Vector3(2.5, 0, 1)
+end_position = Vector3(3.5, 0, 1)
+enter_cost = 0.0
+travel_cost = 1.6
+metadata/kiln_type = "vault"
+metadata/kiln_link_id = 2
+
+[node name="navlink_003_climb_up" type="NavigationLink3D" parent="." groups=["kiln_climb"]]
+bidirectional = false
+navigation_layers = 16
+start_position = Vector3(1.75, 0, 3)
+end_position = Vector3(1.25, 1.5, 3)
+enter_cost = 0.0
+travel_cost = 2.3
+metadata/kiln_type = "climb-up"
+metadata/kiln_link_id = 3

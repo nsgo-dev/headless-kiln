@@ -1,0 +1,141 @@
+#if UNITY_EDITOR
+// Adds the Kiln off-mesh links of yard from yard.navlinks.unity.json beside this file as NavMeshLink components: Tools > Kiln > Add NavMesh Links > yard.
+// Needs the AI Navigation package. The positions assume the level model was imported with a glTF importer that mirrors X (glTFast, UnityGLTF). The file must sit under Assets.
+using System;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Kiln
+{
+    public static class NavLinks_yard
+    {
+        [Serializable]
+        public class Area
+        {
+            public string name;
+            public float cost;
+        }
+
+        [Serializable]
+        public class Link
+        {
+            public string name;
+            public string type;
+            public string area;
+            public float[] start;
+            public float[] end;
+            public bool bidirectional;
+            public float costModifier;
+            public float width;
+        }
+
+        [Serializable]
+        public class Data
+        {
+            public string level;
+            public Area[] areas;
+            public Link[] links;
+        }
+
+        [MenuItem("Tools/Kiln/Add NavMesh Links/yard")]
+        static void Add()
+        {
+            Type linkType = Type.GetType("Unity.AI.Navigation.NavMeshLink, Unity.AI.Navigation");
+            if (linkType == null)
+            {
+                throw new InvalidOperationException("Kiln navlinks: install the AI Navigation package (com.unity.ai.navigation) for NavMeshLink");
+            }
+            Data data = JsonUtility.FromJson<Data>(File.ReadAllText(Path.Combine(Folder(), "yard.navlinks.unity.json")));
+            var slots = new System.Collections.Generic.Dictionary<string, int>();
+            foreach (Area a in data.areas)
+            {
+                slots[a.name] = SetArea(a.name, a.cost);
+            }
+            GameObject old = GameObject.Find(data.level + "_navlinks");
+            if (old != null)
+            {
+                Undo.DestroyObjectImmediate(old);
+            }
+            var root = new GameObject(data.level + "_navlinks");
+            Undo.RegisterCreatedObjectUndo(root, "Add Kiln navmesh links");
+            foreach (Link l in data.links)
+            {
+                Transform parent = root.transform.Find(l.type);
+                if (parent == null)
+                {
+                    parent = new GameObject(l.type).transform;
+                    parent.SetParent(root.transform, false);
+                }
+                var go = new GameObject(l.name);
+                go.transform.SetParent(parent, false);
+                Component c = go.AddComponent(linkType);
+                Set(c, "startPoint", new Vector3(l.start[0], l.start[1], l.start[2]));
+                Set(c, "endPoint", new Vector3(l.end[0], l.end[1], l.end[2]));
+                Set(c, "width", l.width);
+                Set(c, "bidirectional", l.bidirectional);
+                Set(c, "costModifier", l.costModifier);
+                Set(c, "area", slots[l.area]);
+                Set(c, "autoUpdate", false);
+            }
+            Selection.activeGameObject = root;
+            EditorSceneManager.MarkSceneDirty(root.scene);
+            Debug.Log("Kiln navlinks: added " + data.links.Length + " NavMesh links");
+        }
+
+        // Set assigns a NavMeshLink property by name, converting the value to the property's type, such as costModifier's int in AI Navigation 1.x.
+        static void Set(Component c, string name, object value)
+        {
+            PropertyInfo p = c.GetType().GetProperty(name);
+            if (p == null || !p.CanWrite)
+            {
+                Debug.LogWarning("Kiln navlinks: NavMeshLink has no settable " + name);
+                return;
+            }
+            if (p.PropertyType != value.GetType())
+            {
+                value = p.PropertyType == typeof(int) ? Mathf.RoundToInt(Convert.ToSingle(value)) : Convert.ChangeType(value, p.PropertyType);
+            }
+            p.SetValue(c, value);
+        }
+
+        // SetArea finds the navigation area of the name, or claims the first unnamed user slot for it, and sets its cost.
+        static int SetArea(string name, float cost)
+        {
+            var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/NavMeshAreas.asset")[0]);
+            SerializedProperty areas = settings.FindProperty("areas");
+            int slot = -1;
+            for (int i = 0; i < areas.arraySize; i++)
+            {
+                string n = areas.GetArrayElementAtIndex(i).FindPropertyRelative("name").stringValue;
+                if (n == name)
+                {
+                    slot = i;
+                    break;
+                }
+                if (slot < 0 && i >= 3 && string.IsNullOrEmpty(n))
+                {
+                    slot = i;
+                }
+            }
+            if (slot < 0)
+            {
+                throw new InvalidOperationException("Kiln navlinks: no free navigation area for " + name);
+            }
+            SerializedProperty e = areas.GetArrayElementAtIndex(slot);
+            e.FindPropertyRelative("name").stringValue = name;
+            e.FindPropertyRelative("cost").floatValue = cost;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            return slot;
+        }
+
+        static string Folder([CallerFilePath] string source = "")
+        {
+            return Path.GetDirectoryName(source);
+        }
+    }
+}
+#endif
