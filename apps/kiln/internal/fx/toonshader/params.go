@@ -1,4 +1,4 @@
-// Package toonshader writes the engine shaders that draw the cel shading of Kiln's toon look (NSGo Game's toon shading, as `kiln import -look toon` previews it) from the lookup textures `kiln shader -type pack` writes: a Godot 4 spatial shader with an inverted-hull next pass, a Unity URP ShaderLab shader with an outline pass, and an Unreal editor script that builds the material and its outline overlay from Custom expressions.
+// Package toonshader writes the engine shaders that draw the cel shading of Kiln's toon look (NSGo Game's toon shading, as `kiln import -look toon` previews it) from the lookup textures `kiln shader -type pack` writes: a Godot 4 spatial shader with an inverted-hull next pass, a Unity URP ShaderLab shader with an outline pass, an Unreal editor script that builds the material and its outline overlay from Custom expressions, and an NSGo Game custom WGSL material that also draws the pack's MatCap and TAM hatching.
 package toonshader
 
 import (

@@ -17,10 +17,11 @@ const (
 	TargetGodot    = "godot"
 	TargetUnityURP = "unity-urp"
 	TargetUnreal   = "unreal"
+	TargetNSGo     = "nsgo"
 )
 
 // Targets lists every engine in the order kiln writes them.
-var Targets = []string{TargetGodot, TargetUnityURP, TargetUnreal}
+var Targets = []string{TargetGodot, TargetUnityURP, TargetUnreal, TargetNSGo}
 
 // File names of the generated files, relative to the engine's directory.
 const (
@@ -71,7 +72,7 @@ func run(name string, data any) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// Shaders returns the shader files of target with p's values as their defaults: kiln_toon.gdshader and kiln_toon_outline.gdshader for Godot; KilnToon.shader and its .meta, whose guid follows from the shader's text, for Unity URP; and the Custom expression code KilnToon.hlsl, KilnToonMask.hlsl and KilnToonOutline.hlsl that UnrealLibrary's build_kiln_toon reads for Unreal.
+// Shaders returns the shader files of target with p's values as their defaults: kiln_toon.gdshader and kiln_toon_outline.gdshader for Godot; KilnToon.shader and its .meta, whose guid follows from the shader's text, for Unity URP; the Custom expression code KilnToon.hlsl, KilnToonMask.hlsl and KilnToonOutline.hlsl that UnrealLibrary's build_kiln_toon reads for Unreal; and kiln_toon.wgsl for NSGo Game, whose materials hold the values instead.
 func Shaders(target string, p Parameters) ([]File, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
@@ -85,6 +86,8 @@ func Shaders(target string, p Parameters) ([]File, error) {
 		outputs = []struct{ template, name, hlslStruct string }{{"unity", UnityShader, "KilnToonCore"}}
 	case TargetUnreal:
 		outputs = []struct{ template, name, hlslStruct string }{{"unreal_shade", UnrealShade, "KilnToonShade"}, {"unreal_mask", UnrealMask, ""}, {"unreal_outline", UnrealOutline, ""}}
+	case TargetNSGo:
+		outputs = []struct{ template, name, hlslStruct string }{{"nsgo", NSGoShader, ""}}
 	default:
 		return nil, fmt.Errorf("toonshader: unknown engine %q (want %s)", target, strings.Join(Targets, ", "))
 	}
@@ -116,7 +119,7 @@ func UnrealLibrary(p Parameters) (string, error) {
 	return string(b), err
 }
 
-// PackFiles returns the Shaders of target and, for Godot and Unreal, what puts them to use on the shader pack whose textures lie in packDir, relative to the engine's directory: Godot's kiln_toon.tres, a ShaderMaterial with the outline as its next pass, and Unreal's kiln_toon.py, which imports the textures and builds the materials and their instances. Unity's materials are made in the editor, which assigns the textures.
+// PackFiles returns the Shaders of target and, for Godot, Unreal and NSGo Game, what puts them to use on the shader pack whose textures lie in packDir, relative to the engine's directory: Godot's kiln_toon.tres, a ShaderMaterial with the outline as its next pass, Unreal's kiln_toon.py, which imports the textures and builds the materials and their instances, and NSGo Game's kiln_toon, kiln_matcap and kiln_hatch .material.yaml files with the white base map kiln_white.png. NSGo Game names files from the project root, so for it packDir is the pack directory's slash-separated path from the project root, and the files are in its nsgo directory. Unity's materials are made in the editor, which assigns the textures.
 func PackFiles(target string, p Parameters, packDir string) ([]File, error) {
 	files, err := Shaders(target, p)
 	if err != nil {
@@ -137,6 +140,12 @@ func PackFiles(target string, p Parameters, packDir string) ([]File, error) {
 			return nil, err
 		}
 		files = append(files, File{Name: UnrealPackScript, Data: data})
+	case TargetNSGo:
+		more, err := nsgoPackFiles(p, packDir)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, more...)
 	}
 	return files, nil
 }

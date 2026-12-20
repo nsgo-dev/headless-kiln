@@ -4715,7 +4715,7 @@ kiln shader [flags]
 | --- | --- | --- |
 | `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
 | `-bands N` | `3` | toon-ramp cel band count N (2-8) |
-| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal (comma-separated), each in \<out-dir>/\<engine> |
+| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in \<out-dir>/\<engine> |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
 | `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |

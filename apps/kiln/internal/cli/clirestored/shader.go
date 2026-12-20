@@ -568,7 +568,14 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 			files := []string{rampPath, matcapPath, tamPath, rimPath, manifestPath}
 			for _, e := range engines {
-				shaders, err := toonshader.PackFiles(e, params, "..")
+				packDir := ".."
+				if e == toonshader.TargetNSGo {
+					// NSGo Game names the shader and the textures by their paths from the project root, the nearest directory at or above the pack holding game.yaml, else the pack itself.
+					if packDir, err = nsgoPackDir(outDir); err != nil {
+						return err
+					}
+				}
+				shaders, err := toonshader.PackFiles(e, params, packDir)
 				if err != nil {
 					return err
 				}
@@ -617,6 +624,23 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 		return clicore.Usagef("unsupported shader type %q", mode)
 	}
+}
+
+// nsgoPackDir is the slash-separated path of the pack directory dir from its NSGo Game project root.
+func nsgoPackDir(dir string) (string, error) {
+	root, err := climesh.NSGoProjectRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(rel), nil
 }
 
 // parseShaderSize parses "" (unset), "N" (single dimension), or "WxH".
