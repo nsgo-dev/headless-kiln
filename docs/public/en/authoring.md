@@ -4105,6 +4105,50 @@ kiln storeart chest.glb -title "Chest Quest" -bg '#1d2638,#0b0e14' -stores steam
 - Broken store rules are `store-art-rule` warnings, such as a capsule without a logo, a logo image without transparency for the library logo, an 18×18 emoticon whose subject covers under 20% of it or blends into Steam's #1B1B1B backdrop, a card logo that fades into black or white, a JPG over 350 KB, a bright or unfaded profile background, or two badge levels that look the same; a logo or subject outside its safe area, or a small capsule logo that does not nearly fill it, is `store-art-safe-area`. Both are in the `-json` diagnostics and the manifest's `warnings`.
 - `-preview` draws every asset on one sheet with its safe area outlined, enlarging small icons by whole factors so their pixels show as Steam shows them. Output is bit-exact for the same flags with `-device cpu`, the default.
 
+### Store screenshots
+
+`kiln storeshots` lays captured game frames out as App Store and Google Play screenshot sets: each frame under a caption and optional subtitle, in a plain device bezel Kiln draws or bare, over a colour, gradient or image, at the exact size of every device class asked for, with `storeshots.json` listing each set's files per store, class, orientation and locale.
+
+```sh
+kiln storeshots captures/ -captions shots.yaml -o store/shots -preview sheet.png
+kiln storeshots meadow.scene.yaml -cameras intro,battle,shop -captions shots.yaml -targets iphone-6.9,play-phone
+kiln storeshots captures/ -captions shots.yaml -strings captions.csv -locales en,ja,de -orientation both
+```
+
+<!-- kiln: shots.yaml -->
+```yaml
+background: "#1d2638,#0b0e14"
+color: "#ffffff"
+subtitleColor: "#c9d1e0"
+shots:
+  - id: build
+    caption: Build your kingdom
+    subtitle: Over 200 hand-made levels
+  - id: raid
+    caption: Raid dungeons with friends
+    background: "#3a1c4a"
+  - id: trade
+    caption: Trade at the market
+    device: false
+```
+
+| Class | Store | Portrait size | Bezel |
+| --- | --- | --- | --- |
+| `iphone-6.9` | App Store | 1320×2868 | phone |
+| `iphone-6.5` | App Store | 1242×2688 | phone |
+| `ipad-13` | App Store | 2064×2752 | tablet |
+| `play-phone` | Google Play | 1080×1920 | phone |
+| `play-tablet-7` | Google Play | 1440×2560 | tablet |
+| `play-tablet-10` | Google Play | 1800×3200 | tablet |
+
+- Frames are PNG or JPEG files, and a directory's in name order; with a scene or model instead, `-cameras` lists the camera objects to render, one frame each at `-frame-size`, on `-device cpu` by default. The captions file lists one shot per frame, in order; without it the frames get no caption.
+- `-targets` picks classes, or `appstore` and `play` for all of a store's. `-orientation auto` takes the first frame's orientation; `portrait`, `landscape` or `both` choose, and landscape swaps each size. Files go to `<store>/<class>-<orientation>/01.png` and on, under `<locale>/` with `-strings`.
+- The sizes come from App Store Connect's [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications), which also accept 1290×2796 and 1260×2736 for 6.9", 1284×2778 for 6.5" and 2048×2732 for 13" iPads, and Google Play's [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151), which take 320 to 3840 px a side and at most 2:1, 16:9 or 9:16 on tablets and 1080 to 7680 px on 10-inch tablets; Kiln writes 9:16 for Play. Every file is a PNG without alpha, which both stores require.
+- App Store Connect takes 1 to 10 screenshots per display size and locale, and Google Play up to 8 per device type with at least 2 on phones; Kiln holds tablet sets to 2 as well. A count outside those is a `store-shots-rule` error reported before anything is written; a Play file over 8 MB is one too.
+- The caption band is the top 19% of the safe area (24% in landscape), inside a margin of 6% of the short side, and the device or frame is fitted below it, keeping the frame's aspect. The caption shrinks from 8% to 3.2% of the short side and wraps over up to three lines, the subtitle from 4.6% to 2.4% over two; text that still does not fit is drawn at the smallest size, cut to its box, and is a `localize-overflow` error. The manifest records each caption's size and bounds and the frame's.
+- `-strings` takes `kiln localize`'s CSV, gettext and XLIFF tables, with keys `<id>.caption` and `<id>.subtitle`; each locale, or each of `-locales`, gets every set. A string a locale lacks falls back to the captions file's text with a `localize-missing-string` warning, and runes no font has are `localize-missing-glyph` warnings: add `-font-fallback`. `-font` is the caption font, Go Bold by default.
+- `-preview` draws every screenshot on one contact sheet with its text margin outlined. Output is bit-exact for the same inputs and flags.
+
 ### 2D skeletal rigs
 
 `kiln rig2d` rigs a 2D character for mesh deformation, as Spine's weighted meshes, Godot's Skeleton2D with Polygon2D, Unity's 2D Animation and NSGo Game's skeletal meshes do: a triangle mesh per part traced from its alpha, a bone hierarchy and per-vertex bone weights, written for each engine on one atlas page.
@@ -5061,9 +5105,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `cad-no-effect` | cad | warning | A `*.cad.yaml` op changed nothing: a `subtract` or `intersect` tool does not reach the part (tools sit in the part's local space), a `subtract` only touches it, a `bevel` selector matches no edge, or a `draft` selector no face. The fix names the tool or selector to move or widen. |
 | `cad-bevel-clamped` | cad | warning | A `bevel` with `clamp` (the default) applied a narrower width than asked, so two corners of an edge would not meet or a face fold. The message gives both widths; the fix is the applied width or less, or fewer short edges. |
 | `lip-unread-text` | anim | warning | `kiln lip -lang ja` or `ko` met characters it has no reading for, kanji, hanja or another script, and left them out of the visemes. The fix is a reading in braces after them, such as `漢字{かんじ}`. |
-| `localize-overflow` | build | error or warning | A `kiln localize` box's text does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
-| `localize-missing-string` | build | error | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. |
-| `localize-missing-glyph` | build | error or warning | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. It is a warning for a `-font-sidecar` font lacking characters its strings use, which NSGo Game leaves out of the baked font; the fix is a font that covers them. |
+| `localize-overflow` | build | error or warning | A `kiln localize` box's text, or a `kiln storeshots` caption or subtitle, does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
+| `localize-missing-string` | build | error or warning | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. It is a warning for a `kiln storeshots` caption, which falls back to the captions file's text. |
+| `localize-missing-glyph` | build | error or warning | No font of the `kiln localize` or `kiln storeshots` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. It is a warning for a `-font-sidecar` font lacking characters its strings use, which NSGo Game leaves out of the baked font; the fix is a font that covers them. |
 | `localize-low-contrast` | build | error | `kiln localize -a11y`: a run's colour against the worst pixel under its glyphs is below WCAG's 4.5:1, or 3:1 for large text. The fix is a darker or lighter text colour or background, or an outline. |
 | `localize-low-contrast-cvd` | build | error | `kiln localize -a11y`: a run's contrast passes for normal vision but falls below the minimum under simulated protanopia, deuteranopia or tritanopia. The fix is to separate text and background by lightness, not only by hue. |
 | `localize-text-too-small` | build | error | `kiln localize -a11y`: a run's x-height, or cap height without lowercase letters, is below `-a11y-min-px` display pixels at `-a11y-scale`. The fix is a larger minimum size or box, or a shorter translation. |
@@ -5171,3 +5215,4 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `fur-unmapped` | mesh | warning | `kiln fur -format nsgo`: NSGo Game's strand fur has no comb direction or density and length masks, so `-comb`, `-density-map` and `-length-map` show only on the shells. The fix is `-format glb` for the shells alone, or leaving them out so the strands and shells match. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, alpha on Google Play's feature graphic, or a Steam Community item that is too large, bright or unfaded, an emoticon that does not read at 18 px, a card logo illegible on black or white, or badge levels that look alike. The fix is `-logo` or `-title`, a logo PNG with a transparent background, or a chunkier, brighter `-target`. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |
+| `store-shots-rule` | export | error | A `kiln storeshots` set breaks a store limit: fewer or more shots than App Store Connect's 1 to 10 per display size or Google Play's 2 to 8 per device type, or a Play file over 8 MB. The fix is another number of frames, leaving the class out of `-targets`, or a calmer background. |
