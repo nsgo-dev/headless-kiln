@@ -47,7 +47,7 @@ func Beats(timing *rhythm.Timing, first int, seconds float64) []Beat {
 // Quantizations kiln audiobake -quantize takes, as the note value a beat, a quarter note, is divided into.
 var Quantizations = map[string]int{"1/4": 1, "1/8": 2, "1/16": 4}
 
-// Note is a note marker on a strong onset.
+// Note is a note marker on a strong onset. It is Kiln's own type because NSGo Game keeps its chart format in the rhythm template: https://github.com/nsgo-dev/nsgo-game/issues/4141
 type Note struct {
 	Time float64 `json:"time"`
 	// Beat is the onset's beat, on the -quantize grid when one is set; Bar and InBar place it in its bar.
