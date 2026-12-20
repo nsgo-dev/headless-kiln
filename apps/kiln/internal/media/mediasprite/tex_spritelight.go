@@ -117,7 +117,12 @@ type TexSpriteLightReport struct {
 	// MeanNormalZ and MeanAO average the sprite's pixels (alpha at least 0.5).
 	MeanNormalZ float64 `json:"meanNormalZ"`
 	MeanAO      float64 `json:"meanAO"`
+	// TiltedFraction is the fraction of the sprite's pixels whose normal leans more than TexSpriteLightTilt from facing the viewer; near 0, 2D lights shade the sprite almost evenly.
+	TiltedFraction float64 `json:"tiltedFraction"`
 }
+
+// TexSpriteLightTilt is the lean in degrees from which TiltedFraction counts a pixel's normal as tilted.
+const TexSpriteLightTilt = 10
 
 // TexSpriteLight derives lighting maps for a hand-drawn 2D sprite from its alpha: each pixel's distance to the alpha edge, shaped by the bevel profile, is a height field, to which luminance relief and a user height mask add; the normal map is its Sobel gradient (as kiln texheight2normal's), ambient occlusion its horizon-based occlusion above each pixel's tangent plane, and specular and roughness follow the occlusion. Every frame of opts.Frames is processed alone, its border treated as the sprite's edge.
 func TexSpriteLight(src image.Image, opts TexSpriteLightOptions) (*TexSpriteLightMaps, TexSpriteLightReport, error) {
@@ -170,7 +175,8 @@ func TexSpriteLight(src image.Image, opts TexSpriteLightOptions) (*TexSpriteLigh
 	for _, v := range heights {
 		maxHeight = max(maxHeight, v)
 	}
-	opaque := 0
+	opaque, tilted := 0, 0
+	tiltZ := math.Cos(TexSpriteLightTilt * math.Pi / 180)
 	sumZ, sumAO := 0.0, 0.0
 	for y := range h {
 		for x := range w {
@@ -184,6 +190,9 @@ func TexSpriteLight(src image.Image, opts TexSpriteLightOptions) (*TexSpriteLigh
 				opaque++
 				sumZ += nrm[2]
 				sumAO += ao[i]
+				if nrm[2] < tiltZ {
+					tilted++
+				}
 				spec = mediatexpack.Clamp01(opts.Specular * ao[i] * (0.5 + 0.5*lum))
 				rough = mediatexpack.Clamp01(opts.Roughness + (1-ao[i])*(1-opts.Roughness))
 			}
@@ -225,6 +234,7 @@ func TexSpriteLight(src image.Image, opts TexSpriteLightOptions) (*TexSpriteLigh
 	if opaque > 0 {
 		report.MeanNormalZ = tsdfRound6(sumZ / float64(opaque))
 		report.MeanAO = tsdfRound6(sumAO / float64(opaque))
+		report.TiltedFraction = tsdfRound6(float64(tilted) / float64(opaque))
 	}
 	return maps, report, nil
 }
@@ -643,50 +653,56 @@ type TexSpriteLightFiles struct {
 	Maps   []string
 }
 
+// TexSpriteLightInputs is what TexSpriteLightFile read: the decoded sprite, and opts with the height mask and the atlas's frames filled in, so a caller can run TexSpriteLight again on the same inputs.
+type TexSpriteLightInputs struct {
+	Source  image.Image
+	Options TexSpriteLightOptions
+}
+
 // TexSpriteLightFile reads files.Input (with its atlas and height mask), runs TexSpriteLight and atomically writes the requested maps as PNGs.
-func TexSpriteLightFile(files TexSpriteLightFiles, opts TexSpriteLightOptions) (TexSpriteLightReport, error) {
+func TexSpriteLightFile(files TexSpriteLightFiles, opts TexSpriteLightOptions) (TexSpriteLightReport, TexSpriteLightInputs, error) {
 	if strings.TrimSpace(files.Input) == "" {
-		return TexSpriteLightReport{}, fmt.Errorf("media: input path is empty")
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("media: input path is empty")
 	}
 	if strings.TrimSpace(files.OutDir) == "" || strings.TrimSpace(files.Name) == "" {
-		return TexSpriteLightReport{}, fmt.Errorf("media: output directory and name are required")
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("media: output directory and name are required")
 	}
 	if len(files.Maps) == 0 {
-		return TexSpriteLightReport{}, fmt.Errorf("media: no maps requested")
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("media: no maps requested")
 	}
 	for _, m := range files.Maps {
 		if !slices.Contains(TexSpriteLightMapNames, m) {
-			return TexSpriteLightReport{}, fmt.Errorf("media: unknown map %q (want %s)", m, strings.Join(TexSpriteLightMapNames, ", "))
+			return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("media: unknown map %q (want %s)", m, strings.Join(TexSpriteLightMapNames, ", "))
 		}
 	}
 	if err := tslValidate(opts); err != nil {
-		return TexSpriteLightReport{}, err
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, err
 	}
 	src, err := tslDecode(files.Input)
 	if err != nil {
-		return TexSpriteLightReport{}, err
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, err
 	}
 	if files.HeightMask != "" {
 		if opts.Mask, err = tslDecode(files.HeightMask); err != nil {
-			return TexSpriteLightReport{}, err
+			return TexSpriteLightReport{}, TexSpriteLightInputs{}, err
 		}
 	}
 	if files.Atlas != "" {
 		data, err := os.ReadFile(files.Atlas)
 		if err != nil {
-			return TexSpriteLightReport{}, fmt.Errorf("media: read %s: %w", files.Atlas, err)
+			return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("media: read %s: %w", files.Atlas, err)
 		}
 		b := src.Bounds()
 		if opts.Frames, err = SpriteFrameRects(data, b.Dx(), b.Dy()); err != nil {
-			return TexSpriteLightReport{}, fmt.Errorf("%s: %w", files.Atlas, err)
+			return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("%s: %w", files.Atlas, err)
 		}
 	}
 	maps, report, err := TexSpriteLight(src, opts)
 	if err != nil {
-		return TexSpriteLightReport{}, err
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, err
 	}
 	if err := os.MkdirAll(files.OutDir, 0o755); err != nil {
-		return TexSpriteLightReport{}, fmt.Errorf("media: mkdir %s: %w", files.OutDir, err)
+		return TexSpriteLightReport{}, TexSpriteLightInputs{}, fmt.Errorf("media: mkdir %s: %w", files.OutDir, err)
 	}
 	report.Outputs = map[string]string{}
 	for _, m := range TexSpriteLightMapNames {
@@ -702,14 +718,14 @@ func TexSpriteLightFile(files TexSpriteLightFiles, opts TexSpriteLightOptions) (
 		}[m]
 		path := filepath.Join(files.OutDir, files.Name+"_"+m+".png")
 		if err := mediaexr.WritePNG(path, img); err != nil {
-			return TexSpriteLightReport{}, err
+			return TexSpriteLightReport{}, TexSpriteLightInputs{}, err
 		}
 		report.Outputs[m] = path
 	}
 	report.Input = files.Input
 	report.Atlas = files.Atlas
 	report.HeightMask = files.HeightMask
-	return report, nil
+	return report, TexSpriteLightInputs{Source: src, Options: opts}, nil
 }
 
 func tslDecode(path string) (image.Image, error) {

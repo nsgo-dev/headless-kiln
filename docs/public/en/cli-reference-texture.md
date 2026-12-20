@@ -8032,20 +8032,28 @@ kiln texspritelight [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-ambient color` | `#262633` | preview ambient light CSS color |
 | `-ao-radius radius` | `4` | ambient occlusion search radius in pixels (0 off) |
 | `-ao-strength strength` | `1` | ambient occlusion strength |
 | `-atlas file` |  | atlas JSON file of the sheet (kiln sprite's kiln or texturepacker, kiln texatlas's json, phaser or unity); each frame is processed alone |
 | `-bevel width` | `8` | bevel width in pixels over which the height rises from the alpha edge |
 | `-depth fraction` | `1` | height the bevel reaches as a fraction of its width |
-| `-engine engine` | `generic` | target engine: generic or unity or godot (OpenGL normals, green up) or unreal (DirectX, green down) |
+| `-engine engine` | `generic` | target engine: generic or unity or godot (OpenGL normals, green up), unreal (DirectX, green down) or nsgo (NSGo Game's lights2d, green down) |
 | `-flip-y` |  | write DirectX normals (green down) whatever -engine says |
 | `-height-mask file` |  | optional height mask file the size of -in whose luminance embosses the sprite |
 | `-in file` |  | sprite or sprite sheet PNG file with alpha (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` | `#ffffff` | preview lights' CSS color |
+| `-light-radius pixels` |  | preview point light's reach in pixels (default 2.5 times the sprite's longer side) |
+| `-light-z height` | `32` | preview point light's height in pixels above the sprite, lights2d's Light.Height |
 | `-maps maps` | `normal,specular,roughness,ao` | comma-separated maps to write: normal, specular, roughness, ao, height |
 | `-mask-strength pixels` | `4` | pixels of height a white -height-mask pixel adds (negative carves) |
 | `-name name` |  | base name of the outputs (default: -in's file name without extension) |
+| `-occluder x,y,w,h` |  | x,y,w,h rectangle in the sprite's pixels that casts shadows in the preview (repeatable) |
 | `-out-dir directory` |  | output directory for \<name>\_\<map>.png (required) |
+| `-preview file` |  | write a contact sheet PNG file of the sprite lit as NSGo Game's lights2d shades it: a point light at -preview-frames positions around it, ambient alone and a directional light |
+| `-preview-frames number` | `8` | number of point light positions on the -preview sheet, 1 to 64; the GIF has four times as many |
+| `-preview-gif file` |  | write an animated GIF file of the point light orbiting the sprite |
 | `-profile profile` | `round` | bevel profile: round, linear, flat-top or pillow (rises over the whole frame, ignoring -bevel's width) |
 | `-relief pixels` |  | pixels of height per unit of high-passed luminance added inside the sprite (0 off) |
 | `-relief-radius pixels` | `2` | Gaussian sigma in pixels of the high-pass that -relief keeps detail finer than |
