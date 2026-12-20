@@ -106,3 +106,39 @@ func TestTilemap3dRejects(t *testing.T) {
 		t.Errorf("exit %d, stderr %s", code, stderr)
 	}
 }
+
+// TestTilemap3dGridMap builds the dungeon with its kit pieces as a grid map: the report names the grid map and mesh library it wrote, a second run writes the same bytes, and kiln render draws it from the level's own camera like the golden the object scene matches.
+func TestTilemap3dGridMap(t *testing.T) {
+	dir := tilemapFixture(t)
+	scene := filepath.Join(dir, "dungeon.scene.yaml")
+	doc := runTilemap3d(t, filepath.Join(dir, "dungeon.tmj"), "-format", "gridmap", "-o", scene)
+	g := doc.GridMap
+	if g == nil || g.GridMap != "dungeon_chunks/kit.gridmap.yaml" || g.MeshLibrary != "dungeon_chunks/kit.meshlib.glb" || g.Cells+g.Boxes == 0 || doc.KitPieces != 5 || doc.Colliders.Kits != 0 {
+		t.Fatalf("report %+v", doc.Report)
+	}
+	first := map[string][]byte{}
+	for _, f := range doc.Files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		first[f] = data
+	}
+	if first[filepath.Join(dir, filepath.FromSlash(g.GridMap))] == nil || first[filepath.Join(dir, filepath.FromSlash(g.MeshLibrary))] == nil {
+		t.Fatalf("files %v", doc.Files)
+	}
+	again := runTilemap3d(t, filepath.Join(dir, "dungeon.tmj"), "-format", "gridmap", "-o", scene)
+	for _, f := range again.Files {
+		if data, _ := os.ReadFile(f); !bytes.Equal(data, first[f]) {
+			t.Errorf("a second run wrote different bytes for %s", filepath.Base(f))
+		}
+	}
+	png := filepath.Join(dir, "dungeon.png")
+	if code, _, stderr := clitest1.RunCapture(t, "render", scene, "-camera", "camera", "-size", "64x36", "-device", "cpu", "-o", png); code != clicore.ExitOK {
+		t.Fatalf("render: exit %d\n%s", code, stderr)
+	}
+	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "tilemap3d.png"), clitest2.DecodePNGFile(t, png), gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
+	if code, _, stderr := clitest1.RunCapture(t, "tilemap3d", filepath.Join(dir, "dungeon.tmj"), "-format", "voxels", "-o", scene); code != clicore.ExitUsage {
+		t.Errorf("-format voxels: exit %d\n%s", code, stderr)
+	}
+}

@@ -20,7 +20,7 @@ import (
 var Tilemap3dCommand = &clikit.Command{
 	Name:    "tilemap3d",
 	Args:    "<map.tmx | map.tmj | map.ldtk>",
-	Summary: "Turn a Tiled (.tmx, .tmj) or LDtk (.ldtk) tile map into a 3D level: extruded textured blocks, ramps, cross and billboard sprites and modular kit pieces by a *.tilemap3d.yaml mapping, merged into chunked .glb models with box or mesh colliders and the map's objects as scene nodes, written as an NSGo Game scene",
+	Summary: "Turn a Tiled (.tmx, .tmj) or LDtk (.ldtk) tile map into a 3D level: extruded textured blocks, ramps, cross and billboard sprites and modular kit pieces by a *.tilemap3d.yaml mapping, merged into chunked .glb models with box or mesh colliders and the map's objects as scene nodes, written as an NSGo Game scene, its kit pieces optionally as an NSGo Game grid map",
 	Define:  defineTilemap3d,
 }
 
@@ -29,17 +29,18 @@ type Tilemap3dResult struct {
 	clikit.Result
 	Scene   string `json:"scene"`
 	Mapping string `json:"mapping"`
-	// Files are the chunk models and billboard textures written beside the scene.
+	// Files are the chunk models, billboard textures and, with -format gridmap, the grid map and mesh library written beside the scene.
 	Files []string `json:"files"`
 	tilemap3d.Report
 }
 
 func defineTilemap3d(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	var mapping, out, level string
+	var mapping, out, level, format string
 	var asJSON bool
 	fs.StringVar(&mapping, "mapping", "", "the `file` (*.tilemap3d.yaml, see kiln spec tilemap3d) mapping layers, tiles and objects to 3D content (default <map>.tilemap3d.yaml beside the map)")
 	fs.StringVar(&out, "o", "", "output scene `file` (*.scene.yaml); its models and textures go in <name>_chunks/ beside it (required)")
 	fs.StringVar(&level, "level", "", "LDtk level `identifier` to build, overriding the mapping file's level (default the first)")
+	fs.StringVar(&format, "format", "scene", "the `format` kit pieces are placed in: scene (an object each) or gridmap (one NSGo Game grid map, <name>_chunks/kit.gridmap.yaml, of cells and boxes at the 24 orientations, naming the kit.meshlib.glb mesh library beside it)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -47,6 +48,9 @@ func defineTilemap3d(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("tilemap3d needs -o <scene.yaml>")
+		}
+		if format != "scene" && format != "gridmap" {
+			return clikit.Usagef("-format must be scene or gridmap, got %q", format)
 		}
 		mapFile := args[0]
 		if mapping == "" {
@@ -72,7 +76,7 @@ func defineTilemap3d(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			name = strings.TrimSuffix(name, ext)
 		}
 		sceneDir := filepath.Dir(out)
-		res, err := tilemap3d.Build(src, f, tilemap3d.Options{MappingDir: filepath.Dir(mapping), SceneDir: sceneDir, Name: name})
+		res, err := tilemap3d.Build(src, f, tilemap3d.Options{MappingDir: filepath.Dir(mapping), SceneDir: sceneDir, Name: name, GridMap: format == "gridmap"})
 		if err != nil {
 			return fmt.Errorf("%s: %w", mapping, err)
 		}

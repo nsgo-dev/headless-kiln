@@ -2517,7 +2517,7 @@ kiln world [flags]
 
 ## kiln wfc
 
-Lay out a level from a modular kit by wave function collapse: one tile, piece or nothing per grid cell, neighbours meeting only as the kit's tile sockets, its connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes.
+Lay out a level from a modular kit by wave function collapse: one tile, piece or nothing per grid cell, neighbours meeting only as the kit's tile sockets, its connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes, or an NSGo Game grid map with its mesh library.
 
 ```sh
 kiln wfc [flags]
@@ -2530,9 +2530,10 @@ kiln wfc [flags]
 | `-connectors` |  | place the kit's pieces by their connectors even when kit.json lists tiles, as for a kit that lists none |
 | `-example scene` |  | learn adjacency from an example level scene placing the kit's pieces on its grid, instead of from the kit's tiles or connectors |
 | `-fixed x,y,z=piece[@rot]` |  | pin a cell before the search, x,y,z=piece\[@rot\] in cells from 0 with rot 0, 90, 180 or 270 (any turn when left out) or piece empty, naming a tile when the kit's tiles lay out the level; repeatable |
+| `-format format` | `scene` | the format to write: scene (one object per piece, placing the kit's own files) or gridmap (an NSGo Game \<name>.gridmap.yaml of cells and boxes at the 24 orientations, the \<name>.meshlib.glb mesh library it names, and a scene placing it) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kit directory` |  | modular kit: a directory holding kit.json, as kiln modular writes it, or the kit.json file |
-| `-o scene` |  | output level scene, in or above the kit's directory, since a scene names its models by path from its own directory (default \<kit dir>-level.scene.yaml beside the kit's directory) |
+| `-o scene` |  | output level scene; with -format scene in or above the kit's directory, since a scene names its models by path from its own directory (default \<kit dir>-level.scene.yaml beside the kit's directory) |
 | `-rotations piece=rot/rot` |  | comma-separated piece=rot/rot turns a tile or piece may take, such as floor=0,wall=0/90 (default all four); not with -example, whose turns are those it places |
 | `-seed seed` | `1` | random seed; the same kit, flags and seed give the same level |
 | `-size WxHxD` | `8x1x8` | grid in cells, WxHxD: W along X, H storeys up Y, D along Z; a cell is the kit's grid by its wallHeight |
@@ -11579,7 +11580,7 @@ kiln tilemap [flags]
 
 ## kiln tilemap3d
 
-Turn a Tiled (.tmx, .tmj) or LDtk (.ldtk) tile map into a 3D level: extruded textured blocks, ramps, cross and billboard sprites and modular kit pieces by a \*.tilemap3d.yaml mapping, merged into chunked .glb models with box or mesh colliders and the map's objects as scene nodes, written as an NSGo Game scene.
+Turn a Tiled (.tmx, .tmj) or LDtk (.ldtk) tile map into a 3D level: extruded textured blocks, ramps, cross and billboard sprites and modular kit pieces by a \*.tilemap3d.yaml mapping, merged into chunked .glb models with box or mesh colliders and the map's objects as scene nodes, written as an NSGo Game scene, its kit pieces optionally as an NSGo Game grid map.
 
 ```sh
 kiln tilemap3d [flags] <map.tmx | map.tmj | map.ldtk>
@@ -11587,6 +11588,7 @@ kiln tilemap3d [flags] <map.tmx | map.tmj | map.ldtk>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-format format` | `scene` | the format kit pieces are placed in: scene (an object each) or gridmap (one NSGo Game grid map, \<name>\_chunks/kit.gridmap.yaml, of cells and boxes at the 24 orientations, naming the kit.meshlib.glb mesh library beside it) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-level identifier` |  | LDtk level identifier to build, overriding the mapping file's level (default the first) |
 | `-mapping file` |  | the file (\*.tilemap3d.yaml, see kiln spec tilemap3d) mapping layers, tiles and objects to 3D content (default \<map>.tilemap3d.yaml beside the map) |
