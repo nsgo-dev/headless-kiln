@@ -38,6 +38,7 @@ type Manifest struct {
 	Godot         string  `json:"godot,omitempty"`
 	Unity         string  `json:"unity,omitempty"`
 	Unreal        string  `json:"unreal,omitempty"`
+	NSGo          string  `json:"nsgo,omitempty"`
 	Preview       string  `json:"preview,omitempty"`
 }
 
