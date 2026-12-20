@@ -47,6 +47,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/physprop/physjoints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterrainfoliage"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -249,6 +250,10 @@ var kilnFormats = []struct {
 	}},
 	{"cuekit", ".cuekit.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := cuekit.Parse(f, d)
+		return errDiag(f, err)
+	}},
+	{"foliagerules", ".foliagerules.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := sceneterrainfoliage.ParseRules(d)
 		return errDiag(f, err)
 	}},
 }
@@ -503,6 +508,9 @@ func TestSpecExamplesBuild(t *testing.T) {
 		args = append(args, "-o", out)
 		if kf.name == "texlayer" {
 			args = []string{"texlayer", file, "-out-dir", "texlayer", "-size", "16"} // a texture set is a directory of maps
+		}
+		if kf.name == "foliagerules" {
+			args = []string{"terrain", "-res", "33", "-erode", "200", "-export", "nsgo", "-out-dir", "foliage", "-foliage", file} // foliage rules are layers of an exported terrain
 		}
 		if code, stdout, stderr := clitest1.RunApp(t, nil, append(args, "-json")...); code != clicore.ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)

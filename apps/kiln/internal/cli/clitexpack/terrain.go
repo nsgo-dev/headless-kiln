@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterrainfoliage"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
@@ -43,6 +44,8 @@ type TerrainResult struct {
 	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 	// Maps lists the -maps files and how each was normalized.
 	Maps []sceneterraingen.TerrainErosionMapStats `json:"maps,omitempty"`
+	// Foliage describes the -foliage layers added to the export.
+	Foliage *sceneterrainfoliage.Report `json:"foliage,omitempty"`
 }
 
 func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -76,6 +79,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		collider      string
 		mapsSpec      string
 		mapsOut       string
+		foliageSpec   string
+		foliageBudget int
 		asJSON        bool
 	)
 
@@ -108,6 +113,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules), which may test this terrain's erosion maps: `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]`")
 	fs.BoolVar(&weightMaps, "weightmaps", false, "with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
 	fs.BoolVar(&layerArray, "layer-array", false, "with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers")
+	fs.StringVar(&foliageSpec, "foliage", "", fmt.Sprintf("with -export nsgo, add NSGo Game foliage layers to the terrain file, each with a density map from its splat layers and erosion maps: a `preset` (%s) or a rules file (see kiln spec foliagerules); also writes a scene placing the terrain", strings.Join(sceneterrainfoliage.Presets(), ", ")))
+	fs.IntVar(&foliageBudget, "foliage-budget", sceneterrainfoliage.DefaultBudget, "warn when -foliage places more than `N` instances at full density, counted with NSGo Game's own scatter")
 	fs.StringVar(&collider, "collider", "", "with -export nsgo, also write a scene whose terrain object has a collider3d of this `shape`: heightfield")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	noiseControls := defineTerrainNoiseFlags(fs)
@@ -122,15 +129,23 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o must end in .glb, got %q", out)
 		}
-		exportOpts, err := parseTerrainExport(exportFormat, outDir, layerBiome, layerRules, weightMaps, collider, layerArray)
+		exportOpts, err := parseTerrainExport(exportFormat, outDir, layerBiome, layerRules, weightMaps, collider, layerArray, foliageSpec)
 		if err != nil {
 			return err
+		}
+		foliage, err := parseTerrainFoliage(foliageSpec, foliageBudget, seed)
+		if err != nil {
+			return err
+		}
+		var foliageMaps []sceneterraingen.TerrainErosionMap
+		if foliage != nil {
+			foliageMaps = foliage.rules.Maps()
 		}
 		name := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		if out == "" {
 			name = "terrain"
 		}
-		mapsPlan, err := parseTerrainMaps(mapsSpec, mapsOut, out, outDir, name, layerBiome, layerRules, erode, thermal)
+		mapsPlan, err := parseTerrainMaps(mapsSpec, mapsOut, out, outDir, name, layerBiome, layerRules, foliageMaps, erode, thermal)
 		if err != nil {
 			return err
 		}
@@ -211,12 +226,16 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 		var export *sceneterraingen.TerrainExport
+		var foliageReport *sceneterrainfoliage.Report
+		ds := []diag.Diagnostic{}
 		if exportOpts != nil {
 			exportOpts.Name = name
-			export, err = writeTerrainExport(res, *exportOpts, outDir, layerBiome, layerRules, layerArray)
+			var fds []diag.Diagnostic
+			export, foliageReport, fds, err = writeTerrainExport(res, *exportOpts, outDir, layerBiome, layerRules, layerArray, foliage)
 			if err != nil {
 				return err
 			}
+			ds = append(ds, fds...)
 		}
 
 		if splatmapOut != "" {
@@ -245,7 +264,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			JSONResult: clicore.JSONResult{
 				Version:     clicore.JsonVersion,
 				Command:     "terrain",
-				Diagnostics: []diag.Diagnostic{},
+				Diagnostics: ds,
 			},
 			File:         out,
 			Bytes:        len(glbBytes),
@@ -256,6 +275,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			Stats:        res.Stats,
 			Export:       export,
 			Maps:         mapStats,
+			Foliage:      foliageReport,
 
 			HeightmapSource: heightSource,
 		}
@@ -304,6 +324,12 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				}
 				if la := export.LayerArray; la != nil {
 					fmt.Fprintf(w, "    layer array slices: %s\n", strings.Join(la.Layers, ", "))
+				}
+				if fr := foliageReport; fr != nil {
+					fmt.Fprintf(w, "  %s foliage: %d instances (budget %d)\n", fr.Rules, fr.Instances, fr.Budget)
+					for _, l := range fr.Layers {
+						fmt.Fprintf(w, "    %s: %d instances of %s, density map coverage %.3f\n", l.Name, l.Instances+l.Placed, l.Mesh, l.Coverage)
+					}
 				}
 			}
 		})

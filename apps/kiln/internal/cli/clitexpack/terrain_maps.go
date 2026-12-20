@@ -20,8 +20,8 @@ type terrainMapsPlan struct {
 	record bool
 }
 
-// parseTerrainMaps validates -maps and -maps-out against the erosion that runs, including the maps -layer-rules conditions test. The prefix defaults to -o without .glb, or to the export name in -out-dir.
-func parseTerrainMaps(spec, prefix, out, outDir, name, layerBiome, layerRules string, erode, thermal int) (terrainMapsPlan, error) {
+// parseTerrainMaps validates -maps and -maps-out against the erosion that runs, including the maps -layer-rules and -foliage conditions test. The prefix defaults to -o without .glb, or to the export name in -out-dir.
+func parseTerrainMaps(spec, prefix, out, outDir, name, layerBiome, layerRules string, foliageMaps []sceneterraingen.TerrainErosionMap, erode, thermal int) (terrainMapsPlan, error) {
 	write, err := sceneterraingen.ParseTerrainErosionMaps(spec)
 	if err != nil {
 		return terrainMapsPlan{}, clicore.Usagef("-maps: %v", err)
@@ -39,6 +39,11 @@ func parseTerrainMaps(spec, prefix, out, outDir, name, layerBiome, layerRules st
 			if tm := sceneterraingen.TerrainErosionMap(m); !slices.Contains(need, tm) {
 				need = append(need, tm)
 			}
+		}
+	}
+	for _, m := range foliageMaps {
+		if !slices.Contains(need, m) {
+			need = append(need, m)
 		}
 	}
 	for _, m := range need {
