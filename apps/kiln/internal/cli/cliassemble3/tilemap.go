@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
@@ -70,6 +71,7 @@ type TilemapResult struct {
 	// Occluders counts the walls tiles given a light occluder.
 	Occluders int    `json:"occluders,omitempty"`
 	Markers   int    `json:"markers"`
+	MapEvents int    `json:"mapEvents,omitempty"`
 	TMX       string `json:"tmx,omitempty"`
 	LDtk      string `json:"ldtk,omitempty"`
 	Godot     string `json:"godot,omitempty"`
@@ -101,11 +103,12 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		orientation, staggerAxis, staggerIndex          string
 		tmxOut, ldtkOut, godotOut, godotTileset, out    string
 		navmeshOut, navmeshPreview, rulesOut            string
+		chestItem, stairsTo                             string
 		navRadius                                       float64
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
 		rooms, chunks                                   int
-		flip, nav, occluders, oneWay, asJSON            bool
+		flip, nav, occluders, oneWay, events, asJSON    bool
 	)
 	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east (\"hex\": \"pointy\") or north (\"flat\"), that border the terrain")
 	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map")
@@ -132,6 +135,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its version 2 YAML tileset beside it (.tileset.yaml), orthogonal maps only: the tileset carries each tile's collision polygons traced from the sheet's alpha on physics layer collision, a terrain NSGo Game's ApplyAutotile places as kiln does (blob and wang-edge tilesets), navigation polygons on layer walk when the map has no walls layer, and the surface custom data; the scene adds an occluder2d of shape tilemap over the walls layer and a light2d per light marker; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
 	fs.BoolVar(&oneWay, "one-way", false, "make the -o tileset's ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game; blob and wang-edge tilesets")
 	fs.StringVar(&rulesOut, "rules", "", "write the adjacency -gen wfc lays out by as an NSGo Game WFC rule set `file` (.yaml, as procgen.ParseRules reads), so a game lays out new ground layers of the tileset with procgen.WFC, each cell of its grid one cell of the layer: a tile per tile that fits a neighbourhood (flipped and turned ones too with -flip), named as the -o scene's tile layer rows place it (local ID and flips h, v, d), and . for an empty cell, every other tile walkable, tiles of one neighbourhood sharing its weight; with any -gen, orthogonal maps only, since NSGo Game's rules pair cells left and right or up and down, and without -gen wfc's solid border, which procgen.WFC does not pin")
+	fs.BoolVar(&events, "events", false, "make the -o scene's chests, stairs and doors NSGo Game map events (map_event components) in place of plain decor points: a chest an action page giving -chest-item and setting its self switch opened, then an action page once it is on; stairs a touch page transferring the player to -stairs-to; a door a touch page setting its self switch open, then a touch page once it is on; needs the decor layer")
+	fs.StringVar(&chestItem, "chest-item", "", "the item `id` a chest's -events map event gives once; required when the map has a chest")
+	fs.StringVar(&stairsTo, "stairs-to", "", "where the stairs' -events map event transfers the player, `scene[@x,y]`: a scene path, optionally with the tile cell (column and row from the top left) the player lands on, or @x,y alone for a cell on the same map; required when the map has stairs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -212,6 +218,25 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if out != "" && !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
 		}
+		if !events && (chestItem != "" || stairsTo != "") {
+			return clicore.Usagef("-chest-item and -stairs-to fill in the map events of -events")
+		}
+		var ev *tilemap.Events
+		if events {
+			if !slices.Contains(layers, tilemap.Decor) {
+				return clicore.Usagef("-events makes the decor layer's chests, stairs and doors map events; add decor to -layers")
+			}
+			if out == "" && (tmxOut != "" || ldtkOut != "" || godotOut != "" || navmeshOut != "" || rulesOut != "") {
+				return clicore.Usagef("-events writes map events into the NSGo Game scene; name it with -o")
+			}
+			ev = &tilemap.Events{ChestItem: strings.TrimSpace(chestItem)}
+			if stairsTo != "" {
+				var err error
+				if ev.StairsScene, ev.StairsAt, err = parseStairsTo(stairsTo); err != nil {
+					return err
+				}
+			}
+		}
 		chunkSet := false
 		fs.Visit(func(f *flag.Flag) { chunkSet = chunkSet || f.Name == "chunks" })
 		if chunkSet && !gametilemap.ValidChunkSize(chunks) {
@@ -270,6 +295,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if chunkSet && !ortho {
 			return clicore.Usagef("-chunks splits orthogonal maps only: NSGo Game's chunk stream and a Tiled world lay chunks out as rectangles, which a %s map's are not", grid.Orientation)
 		}
+		if events && out == "" {
+			return clicore.Usagef("-events writes map events into the NSGo Game scene; name it with -o")
+		}
 		if chunkSet && out == "" && tmxOut == "" {
 			return clicore.Usagef("-chunks splits the NSGo Game scene (-o) and the Tiled map (-tmx); name one of them")
 		}
@@ -318,6 +346,18 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		m, err := tilemap.Build(ts, plan, tilemap.Options{Layers: layers, Seed: seed, Flip: flip, Grid: grid})
 		if err != nil {
 			return fail(err)
+		}
+		if ev != nil {
+			if mk, ok := ev.Missing(m.Markers); ok && mk.Kind == tilemap.ChestMarker {
+				return clicore.Usagef("-events: the map has a chest at cell %d,%d; name the item it gives with -chest-item", mk.Cell[0], mk.Cell[1])
+			} else if ok {
+				return clicore.Usagef("-events: the map has stairs at cell %d,%d; name where they lead with -stairs-to scene[@x,y]", mk.Cell[0], mk.Cell[1])
+			}
+			for _, mk := range m.Markers {
+				if _, has, _ := ev.Pages(mk.Kind); has {
+					doc.MapEvents++
+				}
+			}
 		}
 		if occluders {
 			img, err := readTilesetSheet(ts.Image)
@@ -430,9 +470,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return fail(err)
 			}
-			data, err := m.NSGo(clicore.SceneBase(out), tsFile)
+			data, err := m.NSGo(clicore.SceneBase(out), tsFile, ev)
 			if chunkSet {
-				data, err = m.NSGoChunked(clicore.SceneBase(out))
+				data, err = m.NSGoChunked(clicore.SceneBase(out), ev)
 			}
 			if err != nil {
 				return fail(err)
@@ -711,4 +751,23 @@ func projectPath(root, file string) (string, error) {
 		return "", errors.New(abs + " lies outside the scene's project " + root + ", and NSGo Game reads a scene's files by path from its project root; write the scene in or above the sheet's directory")
 	}
 	return filepath.ToSlash(rel), nil
+}
+
+// parseStairsTo reads -stairs-to scene[@x,y]: a scene path, a tile cell on it, or @x,y alone for a cell on the same map.
+func parseStairsTo(s string) (string, *[2]int, error) {
+	scene, cell, hasCell := strings.Cut(s, "@")
+	scene = strings.TrimSpace(scene)
+	if !hasCell {
+		if scene == "" {
+			return "", nil, clicore.Usagef("-stairs-to: want scene[@x,y], got an empty scene")
+		}
+		return scene, nil, nil
+	}
+	xs, ys, ok := strings.Cut(cell, ",")
+	x, errX := strconv.Atoi(strings.TrimSpace(xs))
+	y, errY := strconv.Atoi(strings.TrimSpace(ys))
+	if !ok || errX != nil || errY != nil || x < 0 || y < 0 {
+		return "", nil, clicore.Usagef("-stairs-to %q: want scene[@x,y], a tile cell of two whole numbers from 0", s)
+	}
+	return scene, &[2]int{x, y}, nil
 }

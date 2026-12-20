@@ -173,6 +173,38 @@ func TestTilemapFromTileset(t *testing.T) {
 	if err := json.Unmarshal(data, &jm); err != nil || jm.Type != "map" || len(jm.Tilesets) != 1 || jm.Tilesets[0].Source != "../tiles/ground.tsx" {
 		t.Errorf("the Tiled JSON map does not name the .tsx: %v\n%.400s", err, data)
 	}
+
+	// With -events the scene's chest, stairs and door are map events, and the map's chest and stairs need -chest-item and -stairs-to.
+	rooms := filepath.Join(dir, "rooms.txt")
+	if err := os.WriteFile(rooms, []byte("#########\n#@..D..C#\n#...#.S.#\n#########\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	evScene := filepath.Join(dir, "events.scene.yaml")
+	for _, args := range [][]string{
+		{"-events", "-stairs-to", "down.scene.yaml"},
+		{"-events", "-chest-item", "potion"},
+	} {
+		if code, stdout, stderr := clitest1.RunCapture(t, append([]string{"tilemap", "-tileset", meta, "-map", rooms, "-o", evScene}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s\n%s", args, code, clicore.ExitUsage, stderr, stdout)
+		}
+	}
+	code, stdout, stderr = clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-map", rooms, "-o", evScene, "-events", "-chest-item", "potion", "-stairs-to", "down.scene.yaml@1,2", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("tilemap -events failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	doc = cliassemble3.TilemapResult{}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil || doc.MapEvents != 3 {
+		t.Fatalf("%v: want 3 map events\n%s", err, stdout)
+	}
+	evs, ds, err := scene2d.Load2D(evScene)
+	if err != nil || evs.Built2D == nil {
+		t.Fatalf("%v\n%v", err, ds)
+	}
+	for _, id := range []string{"chest-0", "stairs-0", "door-0"} {
+		if st, ok := evs.Built2D.MapEventState(id); !ok || st.ActivePage != 0 {
+			t.Errorf("%s: map event %+v, %v", id, st, ok)
+		}
+	}
 }
 
 // TestTilemapChunks paints a dungeon 16-tile chunks do not divide as a chunked NSGo Game scene and a chunked Tiled map: NSGo Game's ChunkStream streams the chunk files back to the tiles of the same map's unchunked scene cell for cell, the scene keeps the collision and decor layers whole, NSGo Game's LoadTiledWorld loads the .world's maps, a second run writes the same bytes and removes a stale chunk file, and a plan whose open cells reach only some chunks reports the others as tilemap-chunk-empty.
@@ -553,6 +585,11 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-chunks", "16", "-layers", "decor"},
 		{"tilemap", "-tileset", "x.json", "-one-way", "-tmx", "m.tmx"},
 		{"tilemap", "-tileset", "x.json", "-rules", "rules.json"},
+		{"tilemap", "-tileset", "x.json", "-chest-item", "potion"},
+		{"tilemap", "-tileset", "x.json", "-events", "-layers", "ground"},
+		{"tilemap", "-tileset", "x.json", "-events", "-tmx", "m.tmx"},
+		{"tilemap", "-tileset", "x.json", "-events", "-stairs-to", "down.scene.yaml@1"},
+		{"tilemap", "-tileset", "x.json", "-events", "-stairs-to", "@-1,2"},
 		{"tileset", "-one-way", "kit"},
 		{"tileset", "-one-way", "-layout", "wang-corner", "-tiled", "t.tsx", "kit"},
 		{"tileset", "-nsgo", "t.yaml", "kit"},

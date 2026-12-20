@@ -70,18 +70,18 @@ func (c Cell) NSGoToken() string {
 	return s
 }
 
-// NSGo writes an orthogonal map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it) and, with the walls layer, an occluder2d of shape tilemap casting shadows from the walls tiles, a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind, each light marker a warm light2d point light. A scene's inline tile grid has no orientation, so other maps reach NSGo Game as Tiled maps, which its tilemap loader lays out in every orientation.
-func (m *Map) NSGo(name, tilesetFile string) ([]byte, error) {
-	return m.nsgoScene(name, tilesetFile)
+// NSGo writes an orthogonal map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it) and, with the walls layer, an occluder2d of shape tilemap casting shadows from the walls tiles, a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind, each light marker a warm light2d point light and, with ev, each chest, stairs and door marker a map_event of the pages ev.Pages gives it. A scene's inline tile grid has no orientation, so other maps reach NSGo Game as Tiled maps, which its tilemap loader lays out in every orientation.
+func (m *Map) NSGo(name, tilesetFile string, ev *Events) ([]byte, error) {
+	return m.nsgoScene(name, tilesetFile, ev)
 }
 
 // NSGoChunked writes the scene NSGo does without its "map" layer, for a map whose tiles NSGo Game streams from the chunk files StreamChunks writes: the collision and decor layers still cover the whole map, since the chunk stream carries tiles only.
-func (m *Map) NSGoChunked(name string) ([]byte, error) {
-	return m.nsgoScene(name, "")
+func (m *Map) NSGoChunked(name string, ev *Events) ([]byte, error) {
+	return m.nsgoScene(name, "", ev)
 }
 
-// nsgoScene writes the scene, with the "map" layer of the tileset at tilesetFile unless it is empty.
-func (m *Map) nsgoScene(name, tilesetFile string) ([]byte, error) {
+// nsgoScene writes the scene, with the "map" layer of the tileset at tilesetFile unless it is empty and the map events of ev unless it is nil.
+func (m *Map) nsgoScene(name, tilesetFile string, ev *Events) ([]byte, error) {
 	if m.Grid.Orientation != Orthogonal {
 		return nil, fmt.Errorf("tilemap: an NSGo Game scene's inline tile grid is orthogonal, so a %s map cannot be one; write it as a Tiled map, which NSGo Game's tilemap loader reads", m.Grid.Orientation)
 	}
@@ -132,6 +132,15 @@ func (m *Map) nsgoScene(name, tilesetFile string) ([]byte, error) {
 				o.Components = map[string]any{sceneformat.Light2DComponentName: map[string]any{
 					"version": sceneformat.Lights2DComponentVersion, "kind": "point", "color": torchColor, "radius": float64(torchReach * ts.TileWidth),
 				}}
+			}
+			if ev != nil {
+				c, err := ev.component(mk.Kind)
+				if err != nil {
+					return nil, err
+				}
+				if c != nil {
+					o.Components = map[string]any{sceneformat.MapEventComponentName: c}
+				}
 			}
 			dec.Objects = append(dec.Objects, o)
 			seen[mk.Kind]++
