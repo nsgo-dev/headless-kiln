@@ -6,6 +6,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
 // TestSoundRoundTrip checks that a params file decodes to the sound it was written from and renders the same bytes.
@@ -119,6 +121,35 @@ func TestEightBit(t *testing.T) {
 	}
 	if wav.Peak() < 0.05 {
 		t.Errorf("peak %v", wav.Peak())
+	}
+}
+
+// TestTwentyFourBit checks that 24-bit output is signed 24-bit PCM that decodes within one step of the samples, clamped to full scale.
+func TestTwentyFourBit(t *testing.T) {
+	in := &audioconv.Buffer{SampleRate: 48000, Channels: 2, Samples: []float64{0, 1, -1, 0.5, -0.25, 1e-7, 1.5, -2, 0.123456, -0.75}}
+	var b bytes.Buffer
+	if err := EncodeWAV(&b, in, 24); err != nil {
+		t.Fatal(err)
+	}
+	data := b.Bytes()
+	if bits, align := binary.LittleEndian.Uint16(data[34:36]), binary.LittleEndian.Uint16(data[32:34]); bits != 24 || align != 6 {
+		t.Fatalf("%d-bit with block align %d, want 24 and 6", bits, align)
+	}
+	if n := 3 * len(in.Samples); len(data) != 44+n+n%2 || binary.LittleEndian.Uint32(data[40:44]) != uint32(n) {
+		t.Fatalf("%d bytes for %d samples", len(data), len(in.Samples))
+	}
+	out, err := audioconv.DecodeWAV(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, v := range in.Samples {
+		want := min(max(v, -1), 1)
+		if math.Abs(out.Samples[i]-want) > 1.0/8388607 {
+			t.Errorf("sample %d decodes to %v, want %v", i, out.Samples[i], want)
+		}
+	}
+	if err := EncodeWAV(&b, in, 12); err == nil {
+		t.Error("EncodeWAV wrote a 12-bit WAV")
 	}
 }
 

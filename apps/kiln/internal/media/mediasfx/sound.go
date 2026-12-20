@@ -149,20 +149,21 @@ func Render(s Sound) (Rendered, error) {
 	return Rendered{Buf: buf, Prep: rep, Frames: raw.Frames()}, nil
 }
 
-// EncodeWAV writes buf as a WAV of bits 16, through audioconv, or 8, as unsigned PCM, which audioconv does not write (https://github.com/nsgo-dev/nsgo-game/issues/4134). Samples of an 8-bit Render are exact multiples of 1/128 and are written as they are.
+// EncodeWAV writes buf as a WAV of bits 16, through audioconv, or 8, as unsigned PCM, or 24, as signed PCM, which audioconv does not write (https://github.com/nsgo-dev/nsgo-game/issues/4134). Samples of an 8-bit Render are exact multiples of 1/128 and are written as they are; 24-bit samples are clamped to [-1, 1] and rounded to steps of 1/8388607.
 func EncodeWAV(w io.Writer, buf *audioconv.Buffer, bits int) error {
 	switch bits {
 	case 16:
 		return audioconv.EncodeWAV(w, buf)
-	case 8:
+	case 8, 24:
 	default:
 		return fmt.Errorf("sfx: cannot write %d-bit WAV", bits)
 	}
 	if err := buf.Validate(); err != nil {
 		return err
 	}
-	n := len(buf.Samples)
-	if uint64(n) > math.MaxUint32-38 {
+	width := bits / 8
+	n := uint64(len(buf.Samples)) * uint64(width)
+	if n > math.MaxUint32-38 {
 		return errors.New("sfx: audio exceeds the 4 GiB RIFF WAV limit")
 	}
 	var hdr [44]byte
@@ -173,16 +174,21 @@ func EncodeWAV(w io.Writer, buf *audioconv.Buffer, bits int) error {
 	binary.LittleEndian.PutUint16(hdr[20:22], 1) // PCM
 	binary.LittleEndian.PutUint16(hdr[22:24], uint16(buf.Channels))
 	binary.LittleEndian.PutUint32(hdr[24:28], uint32(buf.SampleRate))
-	binary.LittleEndian.PutUint32(hdr[28:32], uint32(buf.SampleRate*buf.Channels)) // byte rate
-	binary.LittleEndian.PutUint16(hdr[32:34], uint16(buf.Channels))                // block align
-	binary.LittleEndian.PutUint16(hdr[34:36], 8)
+	binary.LittleEndian.PutUint32(hdr[28:32], uint32(buf.SampleRate*buf.Channels*width)) // byte rate
+	binary.LittleEndian.PutUint16(hdr[32:34], uint16(buf.Channels*width))                // block align
+	binary.LittleEndian.PutUint16(hdr[34:36], uint16(bits))
 	copy(hdr[36:40], "data")
 	binary.LittleEndian.PutUint32(hdr[40:44], uint32(n))
 	data := make([]byte, 44, 44+n+n%2)
 	copy(data, hdr[:])
 	for _, v := range buf.Samples {
-		k := min(max(math.Round(v*128), -128), 127)
-		data = append(data, byte(int(k)+128))
+		if bits == 8 {
+			k := min(max(math.Round(v*128), -128), 127)
+			data = append(data, byte(int(k)+128))
+			continue
+		}
+		k := int32(math.Round(min(max(v, -1), 1) * 8388607))
+		data = append(data, byte(k), byte(k>>8), byte(k>>16))
 	}
 	if n%2 == 1 {
 		data = append(data, 0) // RIFF pad byte
