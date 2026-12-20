@@ -939,7 +939,7 @@ kiln sign -type tavern-sign -text $'RUSTY\nANCHOR' -icon potion -engine nsgo -o 
 ```
 
 - Each label is centred on the box the baked text would fill, 4 mm in front of the face, and sized so its glyphs fill that box as the baked text does, measured with the font NSGo Game builds for it. `-font` names a `.ttf`, `.otf` or SDF `.json` or `.fnt` file inside the project (default Go Regular), and paths are from the project root (the nearest `game.yaml`, else the scene's folder).
-- The text colour is `-fg-color`, written as the label object's `selfModulate`, since `label3d` has no colour of its own. The text keeps its case, where the bitmap font bakes capitals only. Lines break only at newlines in `-text`, as in the baked texture, so a longer translation needs a smaller `size` or its own line breaks.
+- The text colour is `-fg-color`, written as the label object's `selfModulate`, since `label3d` has no colour of its own. The text keeps its case, where the bitmap font bakes capitals only. Lines break only at newlines in `-text`, as in the baked texture, so a longer translation needs a smaller `size` or its own line breaks, since `label3d` has no wrap width or fit-to-box ([nsgo-game#4250](https://github.com/nsgo-dev/nsgo-game/issues/4250)).
 - The label draws unlit and has no depth layer, outline or drop shadow from the sign, so neon and holo text does not glow, and on `war-banner` it is flat, in front of the billowing cloth. NSGo Game builds a label's glyphs for its text when the scene is built, so text with new characters needs the label built again, and `label3d` text is a literal string, not a localization key.
 
 ### Terrain from elevation data
