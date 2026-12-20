@@ -516,3 +516,47 @@ func TestAnimGraphCLIStrictLoopAndSkeletonMismatch(t *testing.T) {
 		t.Fatalf("expected skeleton-mismatch issue, got %+v", mismatchRes.Validation.Issues)
 	}
 }
+
+// TestAnimGraphCLINSGo checks that kiln animgraph -format nsgo writes an NSGo Game graph that kiln check loads against the rig, naming the rig from the project root above the graph, and that clips the rig lacks fail without writing a graph.
+func TestAnimGraphCLINSGo(t *testing.T) {
+	dir := clitest4.GraphRig(t)
+	rig := filepath.Join(dir, "rig.glb")
+	out := filepath.Join(dir, "anims", "hero.animgraph.yaml")
+	if err := os.Mkdir(filepath.Dir(out), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, st, errOut := clitest1.RunCapture(t, "animgraph", "-format", "nsgo", "-rig", rig, "-template", "locomotion", "-o", out, "-json")
+	var res clicore.AnimgraphResult
+	clitest1.DecodeOne(t, st, &res)
+	if code != clicore.ExitOK || res.NSGo == nil || res.Output != out {
+		t.Fatalf("animgraph -format nsgo: exit %d %+v\n%s", code, res, errOut)
+	}
+	if res.NSGo.Model != "rig.glb" || !slices.Equal(res.NSGo.States, []string{"locomotion"}) || res.NSGo.ErrorCount != 0 {
+		t.Fatalf("nsgo graph %+v, want model rig.glb and the locomotion state", res.NSGo)
+	}
+	if code, ds := checkGraphFile(t, out); code != clicore.ExitOK || len(ds) != 0 {
+		t.Fatalf("check of the written graph: exit %d, %+v", code, ds)
+	}
+
+	missing := filepath.Join(dir, "knight.animgraph.yaml")
+	code, st, _ = clitest1.RunCapture(t, "animgraph", clitest2.RetargetKnight, "-format", "nsgo", "-rig", rig, "-template", "locomotion", "-o", missing, "-json")
+	res = clicore.AnimgraphResult{}
+	clitest1.DecodeOne(t, st, &res)
+	if code != clicore.ExitFailed || res.NSGo == nil || res.NSGo.ErrorCount == 0 {
+		t.Fatalf("clips the rig lacks: exit %d %+v, want a failure", code, res.NSGo)
+	}
+	for _, iss := range res.NSGo.Issues {
+		if iss.Severity == "error" && iss.Code != "missing-clip" {
+			t.Errorf("unexpected error %+v", iss)
+		}
+	}
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Fatalf("a graph with missing clips was written: %v", err)
+	}
+
+	for _, args := range [][]string{{"-format", "nsgo", rig}, {"-rig", rig, rig}, {"-format", "unity", rig}, {"-format", "nsgo", "-rig", rig, "-o", filepath.Join(dir, "x.json")}} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"animgraph"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("animgraph %v: exit %d, want a usage error", args, code)
+		}
+	}
+}

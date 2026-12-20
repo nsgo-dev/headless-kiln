@@ -3,6 +3,7 @@ package cliassemble3
 import (
 	"flag"
 	"fmt"
+	iofs "io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -15,12 +16,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
 var AnimgraphCommand = &cliassemble2.Command{
 	Name:    "animgraph",
-	Args:    "<clips-dir|clip" + clicore.ModelArgExts + "> [clip2.glb ...]",
-	Summary: "Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine JSON and optional Mermaid state diagram",
+	Args:    "[<clips-dir|clip" + clicore.ModelArgExts + "> ...]",
+	Summary: "Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine as Kiln JSON or an NSGo Game animgraph, with an optional Mermaid state diagram",
 	Define:  defineAnimGraph,
 }
 
@@ -31,18 +33,39 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		strict     bool
 		mermaidOut string
 		out        string
+		format     string
+		rigPath    string
 		asJSON     bool
 	)
 	fs.StringVar(&template, "template", animrootmotion.AnimGraphTemplateFull, "state machine `template`: full, locomotion or combat")
 	fs.Float64Var(&loopTol, "loop-tol", animrootmotion.DefaultAnimGraphLoopTol, "maximum allowed start-vs-end pose delta (`rad/m`) for cyclic clips")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero if validation errors exist")
 	fs.StringVar(&mermaidOut, "mermaid", "", "optional output `file` (.mmd) for a Mermaid stateDiagram-v2 visualization")
-	fs.StringVar(&out, "o", "", "optional output `file` (.json) for the exported animation state machine")
+	fs.StringVar(&out, "o", "", "output `file` for the exported animation state machine: .json, or for -format nsgo .animgraph.yaml (default <rig>.animgraph.yaml beside the rig)")
+	fs.StringVar(&format, "format", "json", "output `format`: json (Kiln's engine-neutral state machine) or nsgo (an NSGo Game animgraph resource over -rig)")
+	fs.StringVar(&rigPath, "rig", "", "the rigged model `file` whose clips an -format nsgo graph plays, by name; without clip inputs its own clips are the clip set")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
-		if len(args) == 0 {
+		nsgo := false
+		switch format {
+		case "json":
+			if rigPath != "" {
+				return clicore.Usagef("-rig applies to -format nsgo")
+			}
+		case "nsgo":
+			nsgo = true
+			if rigPath == "" {
+				return clicore.Usagef("-format nsgo needs -rig, the model whose clips the graph plays")
+			}
+		default:
+			return clicore.Usagef("-format must be json or nsgo, got %q", format)
+		}
+		if len(args) == 0 && !nsgo {
 			return clicore.Usagef("animgraph takes a directory of clips or one or more clip model files")
+		}
+		if len(args) == 0 {
+			args = []string{rigPath}
 		}
 		normTmpl, ok := animrootmotion.ValidAnimGraphTemplate(template)
 		if !ok {
@@ -51,7 +74,14 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if loopTol < 0 || math.IsNaN(loopTol) || math.IsInf(loopTol, 0) {
 			return clicore.Usagef("-loop-tol must be finite and nonnegative, got %v", loopTol)
 		}
-		if out != "" && !strings.EqualFold(filepath.Ext(out), ".json") {
+		if nsgo {
+			if out == "" {
+				out = strings.TrimSuffix(rigPath, filepath.Ext(rigPath)) + ".animgraph.yaml"
+			}
+			if !animclipedit.IsGraphFile(out) {
+				return clicore.Usagef("-o %q must end with .animgraph.yaml for -format nsgo", out)
+			}
+		} else if out != "" && !strings.EqualFold(filepath.Ext(out), ".json") {
 			return clicore.Usagef("-o %q must end with .json", out)
 		}
 
@@ -121,7 +151,20 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		doc.AnimGraphDocument = &graph
 
-		if out != "" {
+		if nsgo {
+			res, data, err := buildNSGoGraph(graph, rigPath, out)
+			if err != nil {
+				return fail(err)
+			}
+			doc.NSGo = &res
+			if res.ErrorCount > 0 {
+				doc.Error = fmt.Sprintf("the NSGo Game graph has %d error(s), so %s was not written", res.ErrorCount, out)
+			} else if err := mediaexr.WriteFile(out, data); err != nil {
+				return fail(err)
+			} else {
+				doc.Output = out
+			}
+		} else if out != "" {
 			if err := climesh.WriteJSONFile(out, graph); err != nil {
 				return fail(err)
 			}
@@ -142,18 +185,69 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			for _, iss := range graph.Validation.Issues {
 				fmt.Fprintf(a.Stdout, "  [%s] %s: %s\n", iss.Severity, iss.Code, iss.Message)
 			}
-			if out != "" {
-				fmt.Fprintf(a.Stdout, "wrote %s\n", out)
+			if n := doc.NSGo; n != nil {
+				fmt.Fprintf(a.Stdout, "nsgo graph (model %s): layers=%s states=%s errors=%d warnings=%d\n", n.Model, strings.Join(n.Layers, ","), strings.Join(n.States, ","), n.ErrorCount, n.WarningCount)
+				for _, iss := range n.Issues {
+					fmt.Fprintf(a.Stdout, "  [%s] %s: %s\n", iss.Severity, iss.Code, iss.Message)
+				}
+			}
+			if doc.Output != "" {
+				fmt.Fprintf(a.Stdout, "wrote %s\n", doc.Output)
 			}
 			if mermaidOut != "" {
 				fmt.Fprintf(a.Stdout, "wrote %s\n", mermaidOut)
 			}
 		}
 
-		if strict && !graph.Validation.Valid {
+		if strict && !graph.Validation.Valid && doc.Error == "" {
 			doc.Error = fmt.Sprintf("clip-set validation failed with %d error(s)", graph.Validation.ErrorCount)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}
+
+// buildNSGoGraph writes graph as an NSGo Game animation graph over the rig at rigPath for the file out, and loads the result back with NSGo Game's parser and anim3d against the rig, as the game will. It returns the encoded graph only when the graph has no errors.
+func buildNSGoGraph(graph animrootmotion.AnimGraphDocument, rigPath, out string) (animrootmotion.NSGoAnimGraph, []byte, error) {
+	var none animrootmotion.NSGoAnimGraph
+	rig, err := animclipedit.LoadGraphModel(rigPath)
+	if err != nil {
+		return none, nil, fmt.Errorf("-rig: %w", err)
+	}
+	model, err := graphModelRef(out, rigPath)
+	if err != nil {
+		return none, nil, err
+	}
+	res := animrootmotion.BuildNSGoAnimGraph(graph, rig, model)
+	if res.ErrorCount > 0 || res.Graph == nil {
+		return res, nil, nil
+	}
+	data, err := resource.Encode(res.Graph)
+	if err != nil {
+		return none, nil, fmt.Errorf("encode the NSGo Game graph: %w", err)
+	}
+	if _, _, ds := animclipedit.CheckGraph(out, data, rigPath); len(ds) > 0 {
+		return none, nil, fmt.Errorf("NSGo Game rejects the graph written for %s: %s", rigPath, ds[0].Message)
+	}
+	return res, data, nil
+}
+
+// graphModelRef is the model path a graph at graphFile names rigPath by: relative to the graph's directory, or to the nearest directory above it that holds the rig, which animclipedit.GraphModelPath resolves back the way NSGo Game projects name paths from their root.
+func graphModelRef(graphFile, rigPath string) (string, error) {
+	g, err := filepath.Abs(graphFile)
+	if err != nil {
+		return "", err
+	}
+	r, err := filepath.Abs(rigPath)
+	if err != nil {
+		return "", err
+	}
+	for dir := filepath.Dir(g); ; dir = filepath.Dir(dir) {
+		if rel, err := filepath.Rel(dir, r); err == nil && iofs.ValidPath(filepath.ToSlash(rel)) && rel != "." {
+			return filepath.ToSlash(rel), nil
+		}
+		if filepath.Dir(dir) == dir {
+			return "", fmt.Errorf("-rig %s is on no path below a directory of -o %s, so the graph cannot name it as its model", rigPath, graphFile)
+		}
 	}
 }
 
