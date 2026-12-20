@@ -250,3 +250,75 @@ func TestPathexportUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestPathexport2DTiledAndPoints(t *testing.T) {
+	dir := t.TempDir()
+	tmx := filepath.Join(dir, "level.tmx")
+	if err := os.WriteFile(tmx, []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="4" height="4" tilewidth="16" tileheight="16" infinite="0" nextlayerid="2" nextobjectid="3">
+ <objectgroup id="1" name="rails" offsetx="4" offsety="2">
+  <object id="1" name="lift" x="10" y="20"><polyline points="0,0 0,-64"/></object>
+  <object id="2" name="solid" x="0" y="0" width="16" height="16"/>
+ </objectgroup>
+</map>
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	doc := runPathexport(t, tmx, "-2d", "-out-dir", out, "-follow-speed", "32", "-follow-mode", "pingpong")
+	if doc.From != "tiled" || !doc.TwoD || len(doc.Paths) != 1 || doc.Paths[0].Name != "lift" || doc.Paths[0].Length != 64 || len(doc.Files) != 2 {
+		t.Fatalf("result %+v", doc)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, "level.paths2d.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{Components: sceneformat.Path2DComponentRegistry()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bp, ok, err := sceneformat.ExtractPath2D(&sd.Layers[0].Objects[0])
+	if err != nil || !ok {
+		t.Fatalf("path2d %v %v", ok, err)
+	}
+	if end := bp.PointAtDistance(bp.Length()); end.X != 14 || end.Y != -42 {
+		t.Fatalf("path ends at %v, want (14, -42)", end)
+	}
+	tscn, err := os.ReadFile(filepath.Join(out, "level.paths2d.tscn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tscn), `[node name="lift" type="Path2D" parent="."]`) || !strings.Contains(string(tscn), "ping_pong = true") {
+		t.Fatalf("godot scene:\n%s", tscn)
+	}
+	doc = runPathexport(t, "-2d", "-points", "0,0;100,0;100,50", "-name", "patrol", "-engine", "nsgo", "-closed", "-out-dir", out)
+	if len(doc.Paths) != 1 || !doc.Paths[0].Closed || len(doc.Files) != 1 || filepath.Base(doc.Files[0]) != "patrol.paths2d.scene.yaml" {
+		t.Fatalf("result %+v", doc)
+	}
+}
+
+func TestPathexport2DUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	tmx := filepath.Join(dir, "level.tmx")
+	if err := os.WriteFile(tmx, []byte(`<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16"/>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{tmx, "-out-dir", dir},
+		{"-2d", "-points", "0,0;1,0", "-out-dir", dir, "-engine", "unity"},
+		{"-2d", "-points", "0,0;1,0", "-out-dir", dir, "-engine", "unreal"},
+		{"-2d", "-points", "0,0,0;1,0,0", "-out-dir", dir},
+		{"-2d", "-from", "road", "-points", "0,0;1,0", "-out-dir", dir},
+		{"-points", "0,0,0;1,0,0", "-out-dir", dir, "-follow-speed", "10"},
+		{"-2d", "-points", "0,0;1,0", "-out-dir", dir, "-follow-mode", "once"},
+		{"-2d", "-points", "0,0;1,0", "-out-dir", dir, "-follow-speed", "-1"},
+		{"-2d", "-points", "0,0;1,0", "-out-dir", dir, "-follow-speed", "1", "-follow-mode", "bounce"},
+		{"-2d", "-points", "0,0;1,0", "-out-dir", dir, "-objects", "a"},
+		{"-2d", tmx, "-out-dir", dir, "-closed"},
+		{"-2d", tmx, "-out-dir", dir},
+	} {
+		if code, stdout, stderr := clitest1.RunApp(t, nil, append([]string{"pathexport"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s %s", args, code, clicore.ExitUsage, stdout, stderr)
+		}
+	}
+}

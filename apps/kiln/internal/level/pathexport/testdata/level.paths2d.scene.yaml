@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=https://nsgo.games/schemas/scene.v4.json
+version: 4
+name: level
+layers:
+  - name: paths
+    objects:
+      - id: rail
+        components:
+          path2d:
+            closed: false
+            points:
+              - {x: 0, y: 0, inX: -40, inY: 13.333333, outX: 40, outY: -13.333333}
+              - {x: 120, y: -40, inX: -30.219966, inY: -11.179093, outX: 29.016746, outY: 10.733993}
+              - {x: 180, y: 60, inX: -33.821185, inY: -15.317562, outX: 46.83242, outY: 21.21033}
+              - {x: 400, y: 20, inX: -46.463321, inY: -27.511291, outX: 42.799961, outY: 25.342187}
+              - {x: 460, y: 200, inX: -20, inY: -60, outX: 20, outY: 60}
+            version: 1
+        properties:
+          pointData:
+            wait:
+              - 0.0
+              - 0.0
+              - 1.5
+              - 0.0
+              - 0.0
+        children:
+          - id: rail_follower
+            components:
+              path_follow2d:
+                loop: true
+                pingPong: true
+                rotates: false
+                speed: 60
+                version: 1
+      - id: loop
+        components:
+          path2d:
+            closed: true
+            points:
+              - {x: 0, y: 0, inX: -27.08771, inY: 35.464595, outX: 25.368013, outY: -33.213081}
+              - {x: 200, y: 0, inX: -43.275723, inY: -29.299091, outX: 38.894613, outY: 26.332935}
+              - {x: 260, y: 150, inX: 16.457842, inY: -36.189953, outX: -18.848394, outY: 41.446654}
+              - {x: 60, y: 220, inX: 43.40772, inY: 22.816066, outX: -45.030444, outY: -23.669006}
+            version: 1
+        properties:
+          kind: patrol
+        children:
+          - id: loop_follower
+            components:
+              path_follow2d:
+                loop: true
+                pingPong: true
+                rotates: false
+                speed: 60
+                version: 1
+      - id: bullet_rail
+        components:
+          path2d:
+            closed: false
+            points:
+              - {x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0}
+              - {x: 300, y: 0, inX: 0, inY: 0, outX: 0, outY: 0}
+              - {x: 300, y: 300, inX: 0, inY: 0, outX: 0, outY: 0}
+            version: 1
+        children:
+          - id: bullet_rail_follower
+            components:
+              path_follow2d:
+                loop: true
+                pingPong: true
+                rotates: false
+                speed: 60
+                version: 1

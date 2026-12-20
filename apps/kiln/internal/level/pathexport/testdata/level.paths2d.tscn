@@ -1,0 +1,59 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="Curve2D" id="Curve2D_1"]
+_data = {
+"points": PackedVector2Array(-40, 13.333333, 40, -13.333333, 0, 0, -30.219966, -11.179093, 29.016746, 10.733993, 120, -40, -33.821185, -15.317562, 46.83242, 21.21033, 180, 60, -46.463321, -27.511291, 42.799961, 25.342187, 400, 20, -20, -60, 20, 60, 460, 200)
+}
+point_count = 5
+
+[sub_resource type="Curve2D" id="Curve2D_2"]
+_data = {
+"points": PackedVector2Array(-27.08771, 35.464595, 25.368013, -33.213081, 0, 0, -43.275723, -29.299091, 38.894613, 26.332935, 200, 0, 16.457842, -36.189953, -18.848394, 41.446654, 260, 150, 43.40772, 22.816066, -45.030444, -23.669006, 60, 220, -27.08771, 35.464595, 25.368013, -33.213081, 0, 0)
+}
+point_count = 5
+
+[sub_resource type="Curve2D" id="Curve2D_3"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 300, 0, 0, 0, 0, 0, 300, 300)
+}
+point_count = 3
+
+[sub_resource type="GDScript" id="GDScript_follow"]
+script/source = "extends PathFollow2D\n\n@export var speed := 0.0\n@export var ping_pong := false\nvar _dir := 1.0\n\nfunc _process(delta: float) -> void:\n\tprogress += speed * delta * _dir\n\tif ping_pong and (progress_ratio >= 1.0 or progress_ratio <= 0.0):\n\t\t_dir = -_dir\n"
+
+[node name="level_paths2d" type="Node2D"]
+
+[node name="rail" type="Path2D" parent="."]
+curve = SubResource("Curve2D_1")
+metadata/closed = false
+metadata/point_wait = PackedFloat32Array(0, 0, 1.5, 0, 0)
+
+[node name="follower" type="PathFollow2D" parent="rail"]
+rotates = false
+loop = false
+script = SubResource("GDScript_follow")
+speed = 60.0
+ping_pong = true
+
+[node name="loop" type="Path2D" parent="."]
+curve = SubResource("Curve2D_2")
+metadata/closed = true
+metadata/kind = "patrol"
+
+[node name="follower" type="PathFollow2D" parent="loop"]
+rotates = false
+loop = false
+script = SubResource("GDScript_follow")
+speed = 60.0
+ping_pong = true
+
+[node name="bullet_rail" type="Path2D" parent="."]
+curve = SubResource("Curve2D_3")
+metadata/closed = false
+
+[node name="follower" type="PathFollow2D" parent="bullet_rail"]
+rotates = false
+loop = false
+script = SubResource("GDScript_follow")
+speed = 60.0
+ping_pong = true

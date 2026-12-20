@@ -16,7 +16,7 @@ import (
 )
 
 // Sources are the kinds of input FromX reads, in the order -from lists them.
-var Sources = []string{"curve", "road", "roadnet", "track", "patrol", "camtrack", "scene"}
+var Sources = []string{"curve", "road", "roadnet", "track", "patrol", "camtrack", "scene", "tiled"}
 
 // withHandles makes points at pos with the Catmull-Rom handles through them, or none when linear.
 func withHandles(pos [][3]float64, closed, linear bool) []Point {

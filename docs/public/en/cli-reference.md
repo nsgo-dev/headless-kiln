@@ -2297,24 +2297,29 @@ kiln roadnet [flags] [network.yaml | network.json]
 
 ## kiln pathexport
 
-Export curves, roads, lane graphs, racing lines, patrol routes, camera rails and scene marker chains as Godot Path3D, Unity Splines, Unreal spline and NSGo Game path3d files.
+Export curves, roads, lane graphs, racing lines, patrol routes, camera rails and scene marker chains as Godot Path3D, Unity Splines, Unreal spline and NSGo Game path3d files, or with -2d points, curves and Tiled polylines as Godot Path2D and NSGo Game path2d files.
 
 ```sh
-kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json | cam.cutscene.yaml | scene.yaml | model]
+kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json | cam.cutscene.yaml | scene.yaml | model | map.tmx]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-2d` |  | write 2D paths, x right and y down in pixels as Tiled, Godot 2D and NSGo Game 2D scenes use them, from -points x,y, a \*.curve.yaml drawn at z 0 or the polyline and polygon objects of a Tiled map (-from tiled) |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-closed` |  | close a curve, road, scene or camtrack path into a loop |
-| `-engine engines` | `godot,unity,unreal,nsgo` | comma-separated engines: godot (\<name>.paths.tscn of Path3D nodes), unity (\<name>.paths.unity.json and .cs building Splines package containers), unreal (\<name>.paths.unreal.json and .py placing spline actors) or nsgo (\<name>.paths.scene.yaml of path3d objects) |
-| `-from kind` |  | source kind: curve, road, roadnet, track, patrol, camtrack, scene (default from the file: \*.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, \*.cutscene.yaml, or a scene or model; curve with -points alone) |
+| `-closed` |  | close a curve, road, scene or camtrack path, or a -2d -points path, into a loop |
+| `-engine engines` | `godot,unity,unreal,nsgo` | comma-separated engines: godot (\<name>.paths.tscn of Path3D nodes), unity (\<name>.paths.unity.json and .cs building Splines package containers), unreal (\<name>.paths.unreal.json and .py placing spline actors) or nsgo (\<name>.paths.scene.yaml of path3d objects); with -2d godot (\<name>.paths2d.tscn of Path2D nodes) or nsgo (\<name>.paths2d.scene.yaml of path2d objects) (default all the mode's engines) |
+| `-follow-mode mode` | `loop` | with -follow-speed, the mode the follower runs in: loop, pingpong, once (round and round, back and forth, or once to the end) |
+| `-follow-rotate` |  | with -follow-speed, turn the follower to face along the path |
+| `-follow-speed speed` |  | with -2d, put a follower on each path moving at this speed in pixels per second: an NSGo Game path\_follow2d child, or a Godot PathFollow2D with a built-in script |
+| `-from kind` |  | source kind: curve, road, roadnet, track, patrol, camtrack, scene, tiled (default from the file: \*.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, \*.cutscene.yaml, a scene or model, or a Tiled .tmx or .tmj map; curve with -points alone) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-markers names` |  | with -from scene, the comma-separated node names the path runs through in order; a name with \* or ? matches nodes, in natural name order |
 | `-name name` |  | output file and single-path name (default the input's stem, or path) |
+| `-objects names` |  | with -from tiled, the comma-separated object names to export; a name with \* or ? matches objects (default every polyline and polygon object) |
 | `-out-dir directory` |  | output directory (required) |
-| `-points x,y,z` |  | semicolon-separated x,y,z control points of a curve, or x,z or x,y,z of a road, instead of a file |
-| `-spline kind` | `catmull-rom` | with -from scene or camtrack, the kind: catmull-rom through the points or polyline between them |
+| `-points x,y,z` |  | semicolon-separated x,y,z control points of a curve, or x,z or x,y,z of a road, or with -2d x,y in pixels with y down, instead of a file |
+| `-spline kind` | `catmull-rom` | with -from scene or camtrack, or -2d -points or -from tiled, the kind: catmull-rom through the points or polyline between them (default polyline for -from tiled) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity paths and their editor script into this .unitypackage file |
 | `-width metres` |  | path width in metres at points whose source has none (a road's default is kiln road's) |

@@ -170,3 +170,81 @@ func joinNums(vs []float64) string {
 	}
 	return strings.Join(s, ", ")
 }
+
+// godotFollowScript is the built-in script of the PathFollow2D nodes godotScene2D writes: Godot's PathFollow2D has a progress but no speed, so the script advances it each frame, and with ping_pong (its loop off, so that progress stops at the ends) turns back at either end.
+const godotFollowScript = `extends PathFollow2D
+
+@export var speed := 0.0
+@export var ping_pong := false
+var _dir := 1.0
+
+func _process(delta: float) -> void:
+	progress += speed * delta * _dir
+	if ping_pong and (progress_ratio >= 1.0 or progress_ratio <= 0.0):
+		_dir = -_dir
+`
+
+// godotScene2D is a Godot 4 scene of one Path2D per path under a Node2D, in Godot's 2D pixels, y down, which Tiled and NSGo Game share. Each Curve2D packs its points as Curve2D::_get_data does (scene/resources/curve.cpp in Godot 4.3): "points" holds in, out and position for each point, handles relative to the position. Godot 4.3's Curve2D has no closed flag, so a closed path repeats its first point at the end. Per-point widths and data are Path2D metadata arrays indexed by curve point (point_width, point_<key>); the path's attributes are string metadata. With follow, each Path2D has a PathFollow2D child named follower running the built-in script godotFollowScript.
+func godotScene2D(set *Set, follow *Follower) []byte {
+	var b strings.Builder
+	steps := len(set.Paths) + 1
+	if follow != nil {
+		steps++
+	}
+	fmt.Fprintf(&b, "[gd_scene load_steps=%d format=3]\n", steps)
+	for i := range set.Paths {
+		p := &set.Paths[i]
+		idx := godotIndices(p)
+		fmt.Fprintf(&b, "\n[sub_resource type=\"Curve2D\" id=\"Curve2D_%d\"]\n_data = {\n\"points\": PackedVector2Array(", i+1)
+		var nums []string
+		for _, k := range idx {
+			pt := p.Points[k]
+			for _, v := range [][3]float64{pt.In, pt.Out, pt.Pos} {
+				nums = append(nums, fnum(v[0]), fnum(v[1]))
+			}
+		}
+		b.WriteString(strings.Join(nums, ", "))
+		fmt.Fprintf(&b, ")\n}\npoint_count = %d\n", len(idx))
+	}
+	if follow != nil {
+		fmt.Fprintf(&b, "\n[sub_resource type=\"GDScript\" id=\"GDScript_follow\"]\nscript/source = %q\n", godotFollowScript)
+	}
+	fmt.Fprintf(&b, "\n[node name=%q type=\"Node2D\"]\n", godotName(set.Name)+"_paths2d")
+	names := uniqueNames(set, godotName)
+	for i := range set.Paths {
+		p := &set.Paths[i]
+		idx := godotIndices(p)
+		fmt.Fprintf(&b, "\n[node name=%q type=\"Path2D\" parent=\".\"]\ncurve = SubResource(\"Curve2D_%d\")\n", names[i], i+1)
+		fmt.Fprintf(&b, "metadata/closed = %t\n", p.Closed)
+		for _, k := range p.AttrKeys() {
+			fmt.Fprintf(&b, "metadata/%s = %s\n", identifier(k), strconv.Quote(p.Attrs[k]))
+		}
+		floats := func(key string, get func(Point) float64) {
+			vals := make([]float64, len(idx))
+			for j, k := range idx {
+				vals[j] = get(p.Points[k])
+			}
+			fmt.Fprintf(&b, "metadata/point_%s = PackedFloat32Array(%s)\n", identifier(key), joinNums(vals))
+		}
+		if p.HasWidth() {
+			floats("width", func(pt Point) float64 { return pt.Width })
+		}
+		for _, key := range p.DataKeys() {
+			floats(key, func(pt Point) float64 { return pt.Data[key] })
+		}
+		if follow != nil {
+			fmt.Fprintf(&b, "\n[node name=\"follower\" type=\"PathFollow2D\" parent=%q]\n", names[i])
+			fmt.Fprintf(&b, "rotates = %t\nloop = %t\nscript = SubResource(\"GDScript_follow\")\nspeed = %s\nping_pong = %t\n", follow.Rotates, follow.Mode == "loop", godotFloat(follow.Speed), follow.Mode == "pingpong")
+		}
+	}
+	return []byte(b.String())
+}
+
+// godotFloat is v as a Godot float literal, with a decimal point when it is whole.
+func godotFloat(v float64) string {
+	s := fnum(v)
+	if !strings.ContainsAny(s, ".eE") {
+		s += ".0"
+	}
+	return s
+}
