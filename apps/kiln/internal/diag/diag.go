@@ -274,6 +274,11 @@ const (
 	CodeCardfaceMissingString = "cardface-missing-string"
 	CodeCardfaceMissingGlyph  = "cardface-missing-glyph"
 	CodeCardfaceUnknownCard   = "cardface-unknown-card"
+
+	// dismemberment, kiln dismember
+	CodeDismemberWeakBoundary = "dismember-weak-boundary"
+	CodeDismemberNonManifold  = "dismember-non-manifold"
+	CodeDismemberCapOpen      = "dismember-cap-open"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
