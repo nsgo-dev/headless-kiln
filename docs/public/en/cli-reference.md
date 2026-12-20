@@ -11219,7 +11219,7 @@ kiln spriteframes [flags] <frames-dir|frame.png...|'glob'|anim.gif>
 | `-aseprite file` |  | write the flipbook as an Aseprite file (.aseprite or .ase) with its times and a tag |
 | `-dedupe` |  | merge identical consecutive frames into one frame shown for their total time |
 | `-despill strength` | `1` | strength (0-1) taking the key's colour out of the pixels within 2 of the matte's edge, which become the subject's colour nearby and as transparent as their share of the key |
-| `-format format` | `phaser` | atlas metadata format, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling or cocos2d; phaser, godot and json carry the frame times |
+| `-format format` | `phaser` | atlas metadata format, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling, cocos2d or nsgo; phaser, godot and json carry the frame times |
 | `-fps rate` |  | frame rate replacing the source's timing (default a GIF's delays, else a manifest.json's fps, else 12) |
 | `-gif GIF` |  | write a preview GIF with the frame times over a checkerboard, enlarged to at least 128 pixels high |
 | `-height pixels` |  | scale the frames to this many pixels high with nearest-neighbour sampling |
@@ -11334,7 +11334,7 @@ kiln psd [flags] <file.psd|file.ora>
 | --- | --- | --- |
 | `-atlas file` |  | atlas metadata file (default -o with the extension -format writes) |
 | `-extrude pixels` | `1` | pixels of each sprite's edge repeated around it |
-| `-format format` | `json` | atlas metadata format, as kiln texatlas writes it: json, phaser, godot, unity, libgdx, spine, starling, cocos2d |
+| `-format format` | `json` | atlas metadata format, as kiln texatlas writes it: json, phaser, godot, unity, libgdx, spine, starling, cocos2d, nsgo |
 | `-groups mode` | `parts` | what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -11618,7 +11618,7 @@ kiln cardface [flags] <cards.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-atlas` |  | also pack every face and the back into atlas.png with metadata naming each card id's rectangle |
-| `-atlas-format format` | `json` | atlas metadata format: json, phaser, godot, unity, libgdx, spine, starling, cocos2d |
+| `-atlas-format format` | `json` | atlas metadata format: json, phaser, godot, unity, libgdx, spine, starling, cocos2d, nsgo |
 | `-atlas-max-size pixels` | `4096` | largest atlas width and height in pixels |
 | `-bleed length` | `3mm` | print bleed length beyond the trim, mm, cm, in or pt |
 | `-cards ids` |  | comma-separated card ids to draw (default every card) |

@@ -103,6 +103,53 @@ func encodeSpriteLibGDXAtlas(pages []*SpriteAtlasResult, imageFiles []string, in
 	return EncodeLibGDXAtlas(out), nil
 }
 
+// nsgoAtlasFrame is one frame as NSGo Game's sprite.LoadAtlas reads it (packedFrame in nsgo-game v0.7.0 pkg/sprite/atlas.go:291): TexturePacker's JSON (Array) frame, named by filename, with its pivot as a fraction of the untrimmed picture. nsgo-game's pkg/sprite exports no encoder for this JSON, so kiln writes its own.
+type nsgoAtlasFrame struct {
+	Filename         string     `json:"filename"`
+	Frame            SpriteRect `json:"frame"`
+	Rotated          bool       `json:"rotated"`
+	Trimmed          bool       `json:"trimmed"`
+	SpriteSourceSize SpriteRect `json:"spriteSourceSize"`
+	SourceSize       SpriteSize `json:"sourceSize"`
+	Pivot            nsgoPivot  `json:"pivot"`
+}
+
+type nsgoPivot struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type nsgoAtlasManifest struct {
+	Frames []nsgoAtlasFrame `json:"frames"`
+	Meta   phaserMeta       `json:"meta"`
+}
+
+// encodeNSGoAtlas writes the atlas JSON NSGo Game's sprite.LoadAtlas loads: TexturePacker's JSON (Array) with each frame's filename, its trim offset and untrimmed size, and a pivot at the centre of the untrimmed picture, the point -format unity pivots on, which sprite.NewSprite puts the sprite's origin at. meta.scale is the variant's scale, which LoadAtlas divides the rectangles by. LoadAtlas holds one image, so each page of a multipack atlas is a file of its own.
+func encodeNSGoAtlas(res *SpriteAtlasResult, imageFile string) ([]byte, error) {
+	frames := make([]nsgoAtlasFrame, len(res.Entries))
+	for i, e := range res.Entries {
+		frames[i] = nsgoAtlasFrame{
+			Filename:         e.Name,
+			Frame:            e.Frame,
+			Trimmed:          e.Trimmed,
+			SpriteSourceSize: e.SpriteSourceSize,
+			SourceSize:       e.SourceSize,
+			Pivot:            nsgoPivot{X: 0.5, Y: 0.5},
+		}
+	}
+	return marshalIndentedJSON(nsgoAtlasManifest{
+		Frames: frames,
+		Meta: phaserMeta{
+			App:     "kiln",
+			Version: "1.0",
+			Image:   imageFile,
+			Format:  "RGBA8888",
+			Size:    SpriteSize{W: res.Width, H: res.Height},
+			Scale:   formatSpriteScale(res.Scale),
+		},
+	})
+}
+
 // encodeStarlingXML writes a Starling (Sparrow) texture atlas: a rotated SubTexture's width and height are its region on the sheet, which Starling turns back counter-clockwise, and frameX and frameY are the negated trim offsets.
 func encodeStarlingXML(res *SpriteAtlasResult, imageFile string) []byte {
 	var b strings.Builder
