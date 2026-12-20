@@ -818,6 +818,8 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
 | `-export engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal, mtlx, nsgo (comma-separated) instead of rendering a preview |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
+| `-height-depth metres` | `0.02` | -export nsgo -height-map: relief depth in metres, black to white, which each material's heightMap.scale converts to texture repeats by the material's texel scale on the model |
+| `-height-map glob=file` |  | -export nsgo: parallax height maps by material name, glob=file pairs such as 'Brick\*=bricks\_height.png' (PNG or JPEG, red white at the surface and black deepest, as kiln's tex\* commands write them), written as the NSGo Game materials' heightMap |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -export mtlx: openpbr or standard\_surface |

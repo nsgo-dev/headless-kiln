@@ -1,6 +1,8 @@
 package authornormal
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"image"
 	"image/color"
@@ -331,5 +333,148 @@ func TestExportMaterialsNSGoProjectRoot(t *testing.T) {
 	rm, _ := matxNSGoLoad(t, out, matxAsset(t, rep, "body", MatExportNSGo))
 	if !strings.HasPrefix(rm.Texture, "assets/props/textures/") || !strings.HasPrefix(rm.NormalMap.Texture, "assets/props/textures/") {
 		t.Errorf("body textures %q, %q are not from the project root", rm.Texture, rm.NormalMap.Texture)
+	}
+}
+
+// matxHeightGLB writes heights.glb beside a 4x4 albedo.png: one unit quad, 1 m square with UVs over [0, 1], drawn by three nodes with their own materials: wall scaled by 2 with its texture repeated 4 times by KHR_texture_transform, floor as it is, and ink, a toon look; spare draws nothing.
+func matxHeightGLB(t *testing.T, dir string) string {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "albedo.png"), matxSolidPNG(t, color.NRGBA{200, 150, 100, 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var bin bytes.Buffer
+	for _, part := range []any{
+		[]float32{-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0},
+		[]float32{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1},
+		[]float32{0, 1, 1, 1, 1, 0, 0, 0},
+		[]uint16{0, 1, 2, 0, 2, 3},
+	} {
+		if err := binary.Write(&bin, binary.LittleEndian, part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prim := func(mat int) map[string]any {
+		return map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": mat}}}
+	}
+	doc := map[string]any{
+		"asset":          map[string]any{"version": "2.0"},
+		"extensionsUsed": []string{"KHR_texture_transform"},
+		"scene":          0,
+		"scenes":         []any{map[string]any{"nodes": []int{0, 1, 2}}},
+		"nodes":          []any{map[string]any{"name": "wall", "mesh": 0, "scale": []float64{2, 2, 2}}, map[string]any{"name": "floor", "mesh": 1, "translation": []float64{3, 0, 0}}, map[string]any{"name": "ink", "mesh": 2, "translation": []float64{-3, 0, 0}}},
+		"meshes":         []any{prim(0), prim(1), prim(2)},
+		"images":         []any{map[string]any{"uri": "albedo.png"}},
+		"textures":       []any{map[string]any{"source": 0}},
+		"materials": []any{
+			map[string]any{"name": "wall", "pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0, "extensions": map[string]any{"KHR_texture_transform": map[string]any{"scale": []float64{4, 4}}}}, "metallicFactor": 0}},
+			map[string]any{"name": "floor", "pbrMetallicRoughness": map[string]any{"baseColorTexture": matxRef(0), "metallicFactor": 0}},
+			map[string]any{"name": "ink", "extras": map[string]any{scenefbx.ToonExtrasKey: matxNSGoLook}, "pbrMetallicRoughness": map[string]any{"baseColorTexture": matxRef(0), "metallicFactor": 0}},
+			map[string]any{"name": "spare", "pbrMetallicRoughness": map[string]any{"metallicFactor": 0}},
+		},
+		"buffers":     []any{map[string]any{"byteLength": bin.Len()}},
+		"bufferViews": []any{map[string]any{"buffer": 0, "byteOffset": 0, "byteLength": 48}, map[string]any{"buffer": 0, "byteOffset": 48, "byteLength": 48}, map[string]any{"buffer": 0, "byteOffset": 96, "byteLength": 32}, map[string]any{"buffer": 0, "byteOffset": 128, "byteLength": 12}},
+		"accessors": []any{
+			map[string]any{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": []float32{-0.5, -0.5, 0}, "max": []float32{0.5, 0.5, 0}},
+			map[string]any{"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"},
+			map[string]any{"bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2"},
+			map[string]any{"bufferView": 3, "componentType": 5123, "count": 6, "type": "SCALAR"},
+		},
+	}
+	jb, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for len(jb)%4 != 0 {
+		jb = append(jb, ' ')
+	}
+	for bin.Len()%4 != 0 {
+		bin.WriteByte(0)
+	}
+	var glb bytes.Buffer
+	le := func(v int) { _ = binary.Write(&glb, binary.LittleEndian, uint32(v)) }
+	glb.WriteString("glTF")
+	le(2)
+	le(12 + 8 + len(jb) + 8 + bin.Len())
+	le(len(jb))
+	glb.WriteString("JSON")
+	glb.Write(jb)
+	le(bin.Len())
+	glb.Write([]byte{'B', 'I', 'N', 0})
+	glb.Write(bin.Bytes())
+	p := filepath.Join(dir, "heights.glb")
+	if err := os.WriteFile(p, glb.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestExportMaterialsNSGoHeight exports height maps with the nsgo target and reads them back with NSGo Game: each lit material's heightMap.scale is the 5 cm depth over the metres one texture repeat spans on the model, and its layer counts one per texel of that depth in the 1024-texel map.
+func TestExportMaterialsNSGoHeight(t *testing.T) {
+	dir := t.TempDir()
+	model := matxHeightGLB(t, dir)
+	img := image.NewGray(image.Rect(0, 0, 1024, 16))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	heights := filepath.Join(dir, "bricks height.png")
+	if err := os.WriteFile(heights, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := ParseHeightMap("wall=" + heights + ", Floor=" + heights + ",ink=" + heights + ",spare=" + heights + ",roof*=" + filepath.Join(dir, "missing.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	rep, err := ExportMaterials(model, MaterialExportOptions{Targets: []string{MatExportNSGo}, OutDir: out, HeightMap: rules, HeightDepth: 0.05})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name               string
+		scale              float64
+		minLayers, maxLyrs int
+	}{{"wall", 0.05 * 4 / 2, 25, 103}, {"floor", 0.05, 13, 52}} {
+		a := matxAsset(t, rep, c.name, MatExportNSGo)
+		rm, _ := matxNSGoLoad(t, out, a)
+		h := rm.HeightMap
+		if h == nil || h.Scale == nil {
+			t.Fatalf("%s: heightMap %+v", c.name, h)
+		}
+		if h.Texture != "textures/height_bricks_height.png" || !slices.Contains(a.Textures, MatExportBinding{Property: "heightMap", File: h.Texture}) {
+			t.Errorf("%s: heightMap texture %q, bindings %+v", c.name, h.Texture, a.Textures)
+		}
+		if math.Abs(float64(*h.Scale)-c.scale) > 1e-6 || h.MinLayers != c.minLayers || h.MaxLayers != c.maxLyrs {
+			t.Errorf("%s: heightMap scale %g, layers %d..%d, want %g, %d..%d", c.name, *h.Scale, h.MinLayers, h.MaxLayers, c.scale, c.minLayers, c.maxLyrs)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(out, "textures", "height_bricks_height.png")); err != nil {
+		t.Error(err)
+	}
+	if rm, _ := matxNSGoLoad(t, out, matxAsset(t, rep, "ink", MatExportNSGo)); rm.HeightMap != nil || rm.Shading != "toon" {
+		t.Errorf("ink, a toon material NSGo Game draws no height map on, has heightMap %+v", rm.HeightMap)
+	}
+	if rm, _ := matxNSGoLoad(t, out, matxAsset(t, rep, "spare", MatExportNSGo)); rm.HeightMap == nil || rm.HeightMap.Scale != nil || rm.HeightMap.EffectiveScale() != resource.DefaultHeightScale {
+		t.Errorf("spare, which no triangle draws, has heightMap %+v, want NSGo Game's default depth", rm.HeightMap)
+	}
+	for _, want := range []string{"nsgo: ink: NSGo Game draws no height map on toon shading", "nsgo: spare: no textured triangle draws the material", "height map roof*=" + filepath.Join(dir, "missing.png") + " matches no material"} {
+		if !slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
+			t.Errorf("no note %q in %q", want, rep.Notes)
+		}
+	}
+
+	if _, err := ExportMaterials(model, MaterialExportOptions{Targets: []string{MatExportGodot}, OutDir: filepath.Join(dir, "godot"), HeightMap: rules}); err == nil || !strings.Contains(err.Error(), "height maps are written for nsgo") {
+		t.Errorf("height maps without the nsgo target: %v", err)
+	}
+	if _, err := ExportMaterials(model, MaterialExportOptions{Targets: []string{MatExportNSGo}, OutDir: filepath.Join(dir, "bad"), HeightMap: []HeightMapRule{{Glob: "wall", File: filepath.Join(dir, "albedo.png")}}, HeightDepth: -1}); err == nil {
+		t.Error("a negative height depth exports")
+	}
+	for _, bad := range []string{"", "wall", "=h.png", "wall=", "[=h.png"} {
+		if _, err := ParseHeightMap(bad); err == nil {
+			t.Errorf("ParseHeightMap(%q) parses", bad)
+		}
 	}
 }

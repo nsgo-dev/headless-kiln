@@ -71,6 +71,8 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		unity        clikit.UnityPackage
 		toon         bool
 		toonPack     string
+		heightMap    string
+		heightDepth  float64
 	)
 	clicore.AddDeviceFlag(fs, &device)
 	fs.Var(&sz, "size", "output preview size `WxH`")
@@ -100,12 +102,14 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	unity.Define(fs, "-export unity-urp or unity-hdrp: also pack the Unity materials and the textures they sample, each with its .meta, into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in, keeping their textures/ and unity-* subfolders (default Assets/Kiln/<model>)")
 	fs.BoolVar(&toon, "toon", false, "-export: write toon materials of kiln's engine toon shaders (as kiln shader -engine writes them) for "+strings.Join(authornormal.ToonExportTargets, ", ")+", binding each material's base colour, texture and toon look, instead of the engines' lit materials")
 	fs.StringVar(&toonPack, "toon-pack", "", "-export -toon: kiln shader -type pack output `dir` whose toon ramp, rim LUT and parameters the toon materials use (default: the default pack's)")
+	fs.StringVar(&heightMap, "height-map", "", "-export nsgo: parallax height maps by material name, `glob=file` pairs such as 'Brick*=bricks_height.png' (PNG or JPEG, red white at the surface and black deepest, as kiln's tex* commands write them), written as the NSGo Game materials' heightMap")
+	fs.Float64Var(&heightDepth, "height-depth", authornormal.DefaultHeightDepth, "-export nsgo -height-map: relief depth in `metres`, black to white, which each material's heightMap.scale converts to texture repeats by the material's texel scale on the model")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if set["export"] || set["out-dir"] || set["mtlx-shader"] || set["shading-map"] || set["unitypackage"] || set["unity-root"] || set["toon"] || set["toon-pack"] {
-			return runMaterialExport(a, set, materialExportFlags{exportStr, outDir, mtlxShader, shadingMap, &unity, toon || set["toon-pack"], toonPack}, asJSON, args)
+		if set["export"] || set["out-dir"] || set["mtlx-shader"] || set["shading-map"] || set["unitypackage"] || set["unity-root"] || set["toon"] || set["toon-pack"] || set["height-map"] || set["height-depth"] {
+			return runMaterialExport(a, set, materialExportFlags{exportStr, outDir, mtlxShader, shadingMap, heightMap, &unity, toon || set["toon-pack"], toonPack, heightDepth}, asJSON, args)
 		}
 		if presetStr != "" {
 			if len(args) != 0 {
@@ -385,18 +389,19 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 // materialExportFlags are the flags of material -export.
 type materialExportFlags struct {
-	export, outDir, mtlxShader, shadingMap string
-	unity                                  *clikit.UnityPackage
+	export, outDir, mtlxShader, shadingMap, heightMap string
+	unity                                             *clikit.UnityPackage
 	// toon is -toon, or -toon-pack, which implies it.
-	toon     bool
-	toonPack string
+	toon        bool
+	toonPack    string
+	heightDepth float64
 }
 
 // runMaterialExport is material -export: it writes the materials of one .glb as engine-native assets.
 func runMaterialExport(a *cliassemble2.App, set map[string]bool, f materialExportFlags, asJSON bool, args []string) error {
 	exportStr, outDir, mtlxShader, shadingMapStr := f.export, f.outDir, f.mtlxShader, f.shadingMap
 	if exportStr == "" {
-		for _, name := range []string{"out-dir", "shading-map", "unitypackage", "unity-root", "toon", "toon-pack"} {
+		for _, name := range []string{"out-dir", "shading-map", "unitypackage", "unity-root", "toon", "toon-pack", "height-map", "height-depth"} {
 			if set[name] {
 				return clicore.Usagef("-%s needs -export", name)
 			}
@@ -404,7 +409,7 @@ func runMaterialExport(a *cliassemble2.App, set map[string]bool, f materialExpor
 		return clicore.Usagef("-mtlx-shader needs -export mtlx")
 	}
 	for name := range set {
-		if !slices.Contains([]string{"export", "out-dir", "mtlx-shader", "shading-map", "unitypackage", "unity-root", "toon", "toon-pack", "json"}, name) {
+		if !slices.Contains([]string{"export", "out-dir", "mtlx-shader", "shading-map", "unitypackage", "unity-root", "toon", "toon-pack", "height-map", "height-depth", "json"}, name) {
 			return clicore.Usagef("-%s does not apply to -export", name)
 		}
 	}
@@ -453,7 +458,23 @@ func runMaterialExport(a *cliassemble2.App, set map[string]bool, f materialExpor
 			return clicore.Usagef("-shading-map: %v", err)
 		}
 	}
-	rep, err := authornormal.ExportMaterials(args[0], authornormal.MaterialExportOptions{Targets: targets, OutDir: outDir, MtlxShader: mtlxShader, ShadingMap: shadingMap, Toon: toon})
+	var heightMap []authornormal.HeightMapRule
+	switch {
+	case set["height-map"]:
+		if !slices.Contains(targets, authornormal.MatExportNSGo) {
+			return clicore.Usagef("-height-map needs nsgo among the -export targets")
+		}
+		if !(f.heightDepth > 0) || math.IsInf(f.heightDepth, 0) {
+			return clicore.Usagef("-height-depth must be a positive number of metres, got %g", f.heightDepth)
+		}
+		var err error
+		if heightMap, err = authornormal.ParseHeightMap(f.heightMap); err != nil {
+			return clicore.Usagef("-height-map: %v", err)
+		}
+	case set["height-depth"]:
+		return clicore.Usagef("-height-depth needs -height-map")
+	}
+	rep, err := authornormal.ExportMaterials(args[0], authornormal.MaterialExportOptions{Targets: targets, OutDir: outDir, MtlxShader: mtlxShader, ShadingMap: shadingMap, Toon: toon, HeightMap: heightMap, HeightDepth: f.heightDepth})
 	if err != nil {
 		return err
 	}
