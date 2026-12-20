@@ -4422,7 +4422,7 @@ Plugging the maps into an engine:
 
 ```sh
 kiln strokes -preset slash -seed 4 -emit slash.strokes.yaml -o slash.png -onion slash-onion.png
-kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg -lottie slash.json
+kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg -lottie slash.json -nsgo slash.scene.yaml
 ```
 
 - A point is `[x, y, pressure, strength]` in pixels from the top left: pressure scales the stroke's `thickness` and strength is its alpha. Lines are round-jointed with `round` or `flat` caps, and `material: fill` or `both` fills the polygon the points close.
@@ -4430,6 +4430,7 @@ kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg -lottie sla
 - Modifiers run in order on every frame, as Grease Pencil's do: `build` draws strokes on, erases them or fades them over `length` frames after each keyframe (or after `startFrame`, so tweens do not restart it); `noise` wobbles them and changes every `step` frames, like drawings on twos; `time` loops, reverses or ping-pongs the keyframes a layer shows.
 - Frames render in pure Go, the same on every machine of an architecture, into `kiln smokesim`'s flipbook layout and atlas. SVG frames approximate per-point strength by each stroke's mean.
 - `-lottie` writes the animation as vectors for lottie-web, lottie-android, lottie-ios and the engines' Lottie players: each keyframe is a shape layer, tweens are eased path, width and colour keys, and `build` becomes trim paths that draw strokes on or erase them, and opacity for `fade`. A Lottie stroke has one width, so each stroke is as wide as its thickness at its mean pressure and as opaque as its mean strength. Lottie cannot express noise that changes or `time`, so a layer with them is written frame by frame as still shapes, which the result's `lottieNotes` name, as it does the subtract and divide blends written as difference and color dodge.
+- `-nsgo` writes the last frame as an NSGo Game 2D scene of vectors at the file's size, a scene layer per layer: each fill is a `polygon2d` and each line a `line2d` drawn after it, whose `widthCurve` puts each point's pressure at its fraction of the line's length so it tapers as the raster does, and whose `gradient` carries strength and vertex colours. Lines have round joints and round or flat caps, cyclic strokes are closed, and a stroke of one point is a round `polygon2d` dot. NSGo Game 2D layers have no blend modes and do not apply a layer's opacity to these objects, so blends are written as regular and opacity goes into each stroke's colours, which the result's `nsgoNotes` name; translucent strokes darken where their triangles or other strokes overlap, and a self-crossing fill is triangulated as drawn rather than by the nonzero rule. The scene is a still: the flipbook and `-lottie` carry the animation.
 
 ### Bullet patterns
 
