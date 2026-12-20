@@ -3736,7 +3736,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3746,7 +3746,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -11334,6 +11334,26 @@ kiln spawnwaves [flags] <level.tmx|.tmj|.ldtk>
 | `-walkable names` |  | comma-separated names of the road enemies walk, as -solid takes them; when none is given and no tile matches path, road, lane or walkable, every tile that is not solid is walkable |
 | `-waves waves` |  | how many waves (default the preset's: td 10, survivors 10, arena 8) |
 | `-zoom tile` |  | -preview pixels a tile (default the most from 2 to 16 that keeps it within 1024 pixels) |
+
+## kiln cues
+
+Write an NSGo Game cue file (\*.cues.yaml) that maps gameplay events such as hit, pickup or death to presentation with no code, as Unreal's GameplayCue notifies and Unity's Feel feedbacks do: kiln emitter particles converted to NSGo Game's 2D emitter, kiln sfx sounds rendered beside their params, camera shakes, sprite flashes in kiln texspritetint's colours and animation states, from a \*.cuekit.yaml manifest or the action preset pack, with every flash run through kiln flashcheck's photosensitivity analysis, every shake held to a comfort limit on NSGo Game's own cue runner, and a contact sheet.
+
+```sh
+kiln cues [flags] [manifest.cuekit.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-shake units` | `12` | comfort limit: the largest camera offset in world units a shake may reach on NSGo Game's cue runner |
+| `-max-shake-time duration` | `500ms` | comfort limit: the longest duration a shake may last |
+| `-o file` |  | the cue file to write, with particles/ and sounds/ beside it (default the manifest's path with .cues.yaml, or \<preset>.cues.yaml) |
+| `-preset pack` |  | preset pack to write without a manifest: action (hit, crit, heal, pickup, death and levelup) |
+| `-preview file` |  | write a PNG file contact sheet: each cue's particles, flash and shake curve |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-root dir` |  | the game's asset root dir, which the cue file's paths are relative to and which must hold -o (default -o's directory) |
 
 ## kiln uikit
 

@@ -332,6 +332,12 @@ const (
 	CodeVCamTriggerTie    = "vcam-trigger-tie"
 	CodeVCamZoneUnreached = "vcam-zone-unreached"
 
+	// gameplay cue sets, kiln cues
+	CodeCueMissingSource = "cue-missing-source"
+	CodeCueUnmappedTag   = "cue-unmapped-tag"
+	CodeCueFlashHazard   = "cue-flash-hazard"
+	CodeCueShakeStrong   = "cue-shake-strong"
+
 	// Aseprite tag state machines, kiln aseprite import -states
 	CodeAsepriteStatesUnmappedTag = "aseprite-states-unmapped-tag"
 	CodeAsepriteStatesNoIdle      = "aseprite-states-no-idle"

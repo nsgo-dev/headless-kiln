@@ -4044,6 +4044,44 @@ kiln spawnwaves maps/field.tmj -preset survivors -max-live 300 -sim-seconds 600 
 - The run steps `spawn.Director` 20 times a second for `-sim-seconds` (300) around the map as the view, aiming rings at the goal or the map's middle: an enemy on a path dies on reaching its end at `-speed` tiles a second (2), and any other after `-lifetime` seconds (8). The report gives each wave's spawns, start, clear and peak, each curve's spawns, the spawns of every second, the peak live count against `maxLive`, and how many came out of each entrance; a second run with no cap measures `spawn-over-maxlive`, and an entrance nothing came out of is `spawn-unused-entrance`. An unreachable goal (`spawn-unreachable-goal`), a goal off the road or no entrance writes no schedule.
 - `-preview` draws the map at `-zoom` pixels a tile: walkable tiles green, blocked grey, the tiles each path walks darker with its waypoints joined in yellow, each entrance a coloured square, the goal a blue ring, and the run's spawns a red ring around each entrance and red dots elsewhere. NSGo Game's director places a `path` spawn at the path's first point and leaves walking it to the game, which looks the waypoints up by the spawn's `SpawnPoint` name.
 
+### Gameplay cues
+
+`kiln cues` gathers Kiln-made presentation into one NSGo Game cue file (`*.cues.yaml`, read by `cues.Parse` and played by `cuefx.Runner`), as Unreal's GameplayCue notifies and Unity's Feel feedbacks do, so gameplay events such as a hit, a pickup or a death fire their particles, sound, camera shake, sprite flash and animation state with no code.
+
+```sh
+kiln cues -preset action -o game/fx/action.cues.yaml -root game -preview cues.png
+kiln cues game.cuekit.yaml -json
+kiln cues game.cuekit.yaml -max-shake 8 -report sarif -report-out cues.sarif
+```
+
+A `*.cuekit.yaml` manifest (`kiln spec cuekit`) maps each cue tag to its sources, relative to the manifest; `preset: action` starts from the action pack and its own cues replace the pack's cues of the same tag:
+
+<!-- kiln: game.cuekit.yaml -->
+```yaml
+version: 1
+preset: action
+events: [cue.hit, cue.block, cue.status.burning]
+cues:
+  - tag: cue.hit
+    particles: {preset: sparks, scale: 0.5, attach: chest}
+    sound: {preset: hit, seed: 4}
+    shake: {preset: light}
+    flash: {preset: hit-flash, rate: 4, coverage: 0.2}
+    animation: hurt
+  - tag: cue.status.burning
+    whileActive: true
+    particles: {file: fx/burning.json}
+    sound: {file: sfx/burning.ogg, loop: true}
+```
+
+- `-preset action` (or `preset: action`) writes `cue.hit`, `cue.crit`, `cue.heal`, `cue.pickup`, `cue.death` and `cue.levelup`, each a one-shot with an emitter, a sound and, where they fit, a shake, a flash and an animation state (`hurt`, `death`, `celebrate`).
+- Particles are a `kiln emitter` preset with its `seed` and `scale`, or a file: a `kiln emitter` `.json` is converted, and an NSGo Game `.particles.yaml` or an `.effect.yaml` with inline emitters is copied. The conversion views Kiln's 3D emitter from the front as NSGo Game's 2D emitter: `unitsPerMetre` (32) world units a metre with Y down, drag as damping at the mean speed, the mean size in frames of `spriteSize` (8) world units, and notes in `-json` on what 2D leaves out (turbulence, streaks, additive blending). cuefx turns off a one-shot's rate, so a one-shot's initial burst and `emit` (300ms) of its rate become bursts every 50ms. `attach` and `offset` place it on the target.
+- Sounds are a `kiln sfx` preset with its `seed`, or a file: a `kiln sfx` params `.json` is rendered, `lufs` normalizes either, and the params file is written beside each WAV so `kiln sfx` renders it again; an audio clip is copied. `loop` keeps a while-active cue's sound playing.
+- Shakes are `light`, `medium` or `heavy` (2, 4 and 8 world units over 120, 220 and 400 ms), or an `amplitude` and `duration`. Flashes take the colour of a `kiln texspritetint` preset (`hit-flash`, `poison`, `frozen`, `burn`, `gold`, `ghost`, `shadow`), so a baked tint and the runtime flash agree, or a `color` and `duration`.
+- Generated files go to `particles/<tag>.particles.yaml` and `sounds/<tag>.wav` beside `-o`, and a source file already under `-root` (default `-o`'s directory, the game's asset root) is named where it lies. Every path in the cue file is relative to `-root`, as the `fs.FS` given to `cuefx.Config` resolves it. After writing, Kiln reads the file back with `cues.Parse` and fires every cue on a `cuefx.Runner` over `-root`, so each particle file loads and each sound exists. The same manifest writes the same bytes.
+- Every flash is fired on a `cuefx.Runner` `rate` times a second (1) for 3 seconds at 60 Hz, its `FlashState` drawn over `coverage` of the screen (all of it) on `background` (`#000000`), and the frames go through `kiln flashcheck`'s general and red flash tests; one that breaks the threshold is `cue-flash-hazard` and no file is written. Every shake is stepped on the runner's own `ShakeOffset` at 240 Hz; a peak over `-max-shake` (12 world units) or a duration over `-max-shake-time` (500ms) is `cue-shake-strong`. A source that is missing or unreadable is `cue-missing-source`, and a tag in `events` with no cue, or a cue with no part, is `cue-unmapped-tag`.
+- `-preview` draws a contact sheet with a row per cue: its parts, its particles at the frame they light most as the runner spawns them, its target sprite at the flash's start and halfway, and its shake's X and Y offsets against the comfort limit.
+
 ### Parallax backgrounds
 
 `kiln parallax` turns a 3D scene into the layers of a side-scroller's parallax background: it renders the scene from the side in camera-distance bands, each a transparent PNG that wraps horizontally, tinted toward `-haze-color` more the farther it is, with the scroll factor that keeps it moving with its content. `-image` and `-depth` cut a painted backdrop into the same kind of set by a depth or layer mask image instead.
@@ -4566,6 +4604,10 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `vcam-zone-too-small` | inspect | warning | A `kiln vcams` zone's walkable bounds are smaller than what its camera shows at `-min-distance` (3D) or `-max-zoom` (2D), so its confiner cannot keep the view inside the zone. The fix is merging or enlarging the zone, or a closer or narrower camera. |
 | `vcam-trigger-tie` | inspect | warning | Two `vcam_trigger` volumes overlap with the same priority, so where both hold the player NSGo Game's director keeps the vcam listed first in the scene, not the one entered last. The fix is a higher priority on one, or triggers that meet without overlapping. |
 | `vcam-zone-unreached` | inspect | warning | A `kiln vcams` zone's trigger covers no walkable floor, or triggers of higher priority cover all of it, so its camera never activates. The fix is moving the zone over the floor, or lowering the triggers that hide it. |
+| `cue-missing-source` | inspect | error | A `kiln cues` particle or sound file is not there, or is not a `kiln emitter` definition, a `kiln sfx` params file, or an NSGo Game emitter or effect Kiln can use, so no cue file is written. The fix is writing the source first, or the path, which is relative to the manifest. |
+| `cue-unmapped-tag` | inspect | warning or error | A tag in a `kiln cues` manifest's `events` has no cue, or a cue has no part, so the game shows nothing for it; an error when no cue is left to write. The fix is a cue with at least one part. |
+| `cue-flash-hazard` | sweep | error | A `kiln cues` flash, fired at its `rate` over its `coverage`, flashes more than three times a second over more than a quarter of the screen in `kiln flashcheck`'s analysis, which can trigger photosensitive seizures, so no cue file is written. The fix is a shorter flash, less contrast with the background, or a rate of 3 or less. |
+| `cue-shake-strong` | sweep | warning | A `kiln cues` shake moves NSGo Game's camera further than `-max-shake` or lasts longer than `-max-shake-time`, which can make players motion sick. The fix is a smaller or shorter shake, or a setting that scales shakes down. |
 | `aseprite-states-unmapped-tag` | anim | info | A tag of `kiln aseprite import -states` plays no role, because its name matches none or another tag took its role, so its state has no automatic transitions. The fix is a role in the `-states-map` file, or `SetState` from game code. |
 | `aseprite-states-no-idle` | anim | warning | No tag of `kiln aseprite import -states` plays idle, so the machine starts in the slowest ground state or the first tag and nothing returns to rest. The fix is a tag named idle, or an entry in the `-states-map` file. |
 | `aseprite-states-one-shot` | anim | info | A tag loops in Aseprite but plays a role that leaves when its clip ends, such as land, attack or hurt, so `kiln aseprite import -states` plays it once in its state. The fix is a repeat count in Aseprite, or `loop` in the `-states-map` file. |
