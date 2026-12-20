@@ -158,6 +158,7 @@ var (
 	matauditCommand     = cliassemble2.FromKit(cmdm.MatauditCommand)
 	MatchsetCommand     = cliassemble2.FromKit(cmdm.MatchsetCommand)
 	MechCommand         = cliassemble2.FromKit(cmdm.MechCommand)
+	MergesetCommand     = cliassemble2.FromKit(cmdm.MergesetCommand)
 	MineCommand         = cliassemble2.FromKit(cmdm.MineCommand)
 	mipchainCommand     = cliassemble2.FromKit(cmdm.MipchainCommand)
 	ModularCommand      = cliassemble2.FromKit(cmdm.ModularCommand)

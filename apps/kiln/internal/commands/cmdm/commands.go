@@ -13,6 +13,7 @@ var Commands = []*clikit.Command{
 	MatauditCommand,
 	MatchsetCommand,
 	MechCommand,
+	MergesetCommand,
 	MineCommand,
 	MipchainCommand,
 	ModularCommand,
