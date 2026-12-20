@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"maps"
+	"math"
 	"strings"
 	"testing"
 
@@ -173,17 +174,18 @@ func TestPackAtlasAndSheet(t *testing.T) {
 	}
 }
 
-// TestFrameBox frames the head alone, the bust down past the neck and as wide as the shoulders, and the whole model.
+// TestFrameBox frames the head alone, the bust down past the neck and as wide as the shoulders, and the whole model, in head heights from the Head joint so long hair does not loosen them.
 func TestFrameBox(t *testing.T) {
-	r := &Rig{HeadBox: math3d.AABB{Min: math3d.Vec3{X: -0.1, Y: 1.5, Z: -0.1}, Max: math3d.Vec3{X: 0.1, Y: 1.74, Z: 0.12}}}
+	r := &Rig{HeadPoint: math3d.Vec3{Y: 1.52}, HeadBox: math3d.AABB{Min: math3d.Vec3{X: -0.14, Y: 1.2, Z: -0.12}, Max: math3d.Vec3{X: 0.14, Y: 1.74, Z: 0.12}}}
 	model := math3d.AABB{Min: math3d.Vec3{X: -0.8, Y: 0, Z: -0.2}, Max: math3d.Vec3{X: 0.8, Y: 1.74, Z: 0.2}}
 	head, _ := r.FrameBox(FramingHead, model)
 	bust, _ := r.FrameBox(FramingBust, model)
 	full, _ := r.FrameBox(FramingFull, model)
-	if !(head.Min.Y < 1.5 && head.Max.Y > 1.74 && head.Max.X-head.Min.X < 0.3) {
+	near := func(a, b float32) bool { return math.Abs(float64(a-b)) < 1e-4 }
+	if !near(head.Min.Y, 1.52-0.3*0.22) || !near(head.Max.Y, 1.74+0.06*0.22) || !near(head.Max.X, 0.62*0.22) {
 		t.Errorf("head %v", head)
 	}
-	if !(bust.Min.Y < 1.3 && bust.Max.X-bust.Min.X > 0.55 && bust.Max.Y > 1.74) {
+	if !near(bust.Min.Y, 1.52-0.95*0.22) || !near(bust.Max.X-bust.Min.X, 2.2*0.22) {
 		t.Errorf("bust %v", bust)
 	}
 	if full != model {
@@ -191,5 +193,37 @@ func TestFrameBox(t *testing.T) {
 	}
 	if _, err := r.FrameBox("waist", model); err == nil {
 		t.Error("unknown framing passed")
+	}
+	if _, err := (&Rig{HeadPoint: math3d.Vec3{Y: 2}, HeadBox: r.HeadBox}).FrameBox(FramingBust, model); err == nil {
+		t.Error("a head below its joint was framed")
+	}
+}
+
+// TestCamera fits the framing box's corners inside the view, one of them close to its edge, from any yaw.
+func TestCamera(t *testing.T) {
+	box := math3d.AABB{Min: math3d.Vec3{X: -0.2, Y: 1.3, Z: -0.1}, Max: math3d.Vec3{X: 0.2, Y: 1.8, Z: 0.15}}
+	for _, yaw := range []float64{0, 30, -75} {
+		cam := Camera(box, yaw, 5, 30)
+		edge := 0.0
+		for i := range 8 {
+			p := box.Min
+			if i&1 != 0 {
+				p.X = box.Max.X
+			}
+			if i&2 != 0 {
+				p.Y = box.Max.Y
+			}
+			if i&4 != 0 {
+				p.Z = box.Max.Z
+			}
+			s, _, ok := cam.WorldToScreen(p, 100, 100)
+			if !ok {
+				t.Fatalf("yaw %v: corner %v is out of view", yaw, p)
+			}
+			edge = math.Max(edge, math.Max(math.Abs(float64(s.X)-50), math.Abs(float64(s.Y)-50)))
+		}
+		if edge < 44 || edge > 50 {
+			t.Errorf("yaw %v: the farthest corner is %.1f px from the centre, want 44 to 50", yaw, edge)
+		}
 	}
 }

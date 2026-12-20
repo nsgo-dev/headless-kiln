@@ -106,14 +106,14 @@ const (
 )
 
 type portraitOpts struct {
-	size, ss, outline       int
-	framing, headBone       string
-	yaw, pitch, fov         float64
-	outlineColor            color.RGBA
-	shadow, toon            bool
-	bg                      *color.RGBA
-	preset                  string
-	studioRotate            float64
+	size, ss, outline int
+	framing, headBone string
+	yaw, pitch, fov   float64
+	outlineColor      color.RGBA
+	shadow, toon      bool
+	bg                *color.RGBA
+	preset            string
+	studioRotate      float64
 }
 
 func definePortrait(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -428,7 +428,7 @@ func renderPortraits(a *cliassemble2.App, c *clicore.Common, path, id string, ex
 		return ch, nil, nil, fmt.Errorf("portrait %s: %w", path, err)
 	}
 	// One camera for every expression, fixed before any of them poses the model, so the portraits do not shift as a game swaps them.
-	cam := clicore.IconCamera(box, o.yaw, o.pitch, 0, o.fov)
+	cam := portrait.Camera(box, o.yaw, o.pitch, o.fov)
 	center := box.Center()
 	ch.Camera = PortraitCamera{Position: vec3(cam.Pos), Target: vec3(center), FOV: o.fov}
 	ch.Face = projectBox(cam, rig.HeadBox, o.size)
