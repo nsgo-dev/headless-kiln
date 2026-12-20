@@ -108,6 +108,7 @@ var (
 	ExcavationCommand   = cliassemble2.FromKit(cmde.ExcavationCommand)
 	ExtrudeCommand      = cliassemble2.FromKit(cmde.ExtrudeCommand)
 	factoryCommand      = cliassemble2.FromKit(cmdf.FactoryCommand)
+	FantasymapCommand   = cliassemble2.FromKit(cmdf.FantasymapCommand)
 	FarmCommand         = cliassemble2.FromKit(cmdf.FarmCommand)
 	FenceCommand        = cliassemble2.FromKit(cmdf.FenceCommand)
 	firestationCommand  = cliassemble2.FromKit(cmdf.FirestationCommand)
