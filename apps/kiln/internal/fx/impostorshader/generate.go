@@ -145,7 +145,7 @@ func Generate(target string, p Params) ([]File, error) {
 	case TargetGodot:
 		outputs = []output{{"godot", "kiln_impostor.gdshader", ""}}
 	case TargetWGSL:
-		outputs = []output{{"wgsl", "kiln_impostor.wgsl", ""}}
+		outputs = []output{{"wgsl", WGSLFile, ""}}
 	}
 	files := make([]File, 0, len(outputs))
 	for _, o := range outputs {

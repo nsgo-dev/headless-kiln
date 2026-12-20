@@ -96,8 +96,18 @@ func TestBillboardShaders(t *testing.T) {
 	}
 
 	wantNames := []string{"KilnImpostor.hlsl", "KilnImpostorVertex.hlsl", "KilnImpostorPixel.hlsl", "KilnImpostorUnreal.md", "kiln_impostor.gdshader", "kiln_impostor.wgsl"}
-	if len(doc.Shaders) != len(wantNames) || len(again.Shaders) != len(wantNames) {
+	// A -shader-out outside the NSGo Game project of -o gets a copy of the WGSL inside it for the material to name.
+	nsgoCopy := filepath.Join(dir, "shaded2", "shaders", "kiln_impostor.wgsl")
+	if len(doc.Shaders) != len(wantNames) || len(again.Shaders) != len(wantNames)+1 || again.Shaders[len(wantNames)] != nsgoCopy {
 		t.Fatalf("shaders = %v and %v, want %v", doc.Shaders, again.Shaders, wantNames)
+	}
+	if a, errA := os.ReadFile(doc.Shaders[len(wantNames)-1]); errA != nil {
+		t.Fatal(errA)
+	} else if b, errB := os.ReadFile(nsgoCopy); errB != nil || !bytes.Equal(a, b) {
+		t.Fatalf("the NSGo Game copy of the WGSL differs (%v)", errB)
+	}
+	if !strings.Contains(string(mustRead(t, filepath.Join(dir, "shaded2", climesh.ImpostorMaterialFile))), "shader: shaders/kiln_impostor.wgsl") {
+		t.Error("the material does not name the copy of the WGSL")
 	}
 	var m mediatexdelight.ImpostorManifest
 	raw, err := os.ReadFile(filepath.Join(withShaders, "impostor.json"))
