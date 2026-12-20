@@ -3705,6 +3705,11 @@ kiln budgetfit [flags] <model.glb>
 | `-max-passes passes` | `4` | most passes through the reduction steps per profile |
 | `-out-dir directory` |  | directory for \<stem>.\<profile>.glb and its \<stem>.\<profile>.json report |
 | `-profile profiles` |  | comma-separated platform profiles to fit: mobile, web, vr, nsgo, desktop, console or hero, or a profile the -budget file defines |
+| `-quality-atlases files` |  | comma-separated full-scale sprite atlas files (.json or .png) whose \<stem>@\<scale>x.png variants set each preset's atlas\_scale by texture memory, as NSGo Game's assets.WithAtlasScale loads them |
+| `-quality-config file` |  | also write an NSGo Game quality configuration (pkg/quality) to this YAML file: low, medium and high presets measured against the -quality-tiers profiles' budgets and device rules that start each -profile platform at the preset it fits |
+| `-quality-particles files` |  | comma-separated NSGo Game 3D particle files (\*.particles3d.yaml, or \*.effect.yaml whose emitters3d gate on minQuality) whose particle counts set each preset's particle\_scale by triangles |
+| `-quality-shadow-passes passes` | `1` | shadow map passes that draw every part again when a preset turns shadows on: 1 for one directional map, the cascade count for a cascaded one, 0 when nothing casts shadows |
+| `-quality-tiers tiers` |  | tiers low=\<profile>,medium=\<profile>,high=\<profile>: the -profile each preset must fit (default: the profiles from the tightest budget to the loosest, the middle one for medium) |
 
 ## kiln preview
 
