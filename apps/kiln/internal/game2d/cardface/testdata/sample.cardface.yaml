@@ -1,0 +1,21 @@
+version: 1
+size: [250, 350]
+strings: [names.csv]
+locale: en
+frame:
+  by: rarity
+  width: 9
+  colors: {starter: '#7d7d7d', common: '#4a7bb7', uncommon: '#3f9e5a', rare: '#c9962b'}
+art: {rect: [18, 56, 214, 136], path: 'art/{id}.png'}
+boxes:
+  - {name: title, text: '{name}', rect: [54, 14, 180, 34], font: bold, size: [10, 20], maxLines: 1}
+  - {name: cost, text: '{cost}', rect: [8, 8, 42, 42], shape: circle, fill: '#1d3557', stroke: frame, color: '#ffffff', font: bold, size: [12, 26]}
+  - {name: type, text: '{type|upper}', rect: [80, 182, 90, 22], shape: round, fill: frame, color: '#ffffff', size: [8, 12], maxLines: 1}
+  - {name: damage, text: '{effects.damage.amount}', rect: [8, 300, 40, 40], shape: circle, fill: '#9b2226', color: '#ffffff', font: bold, size: [10, 22]}
+  - {name: rules, text: '{rules}', rect: [26, 212, 198, 84], pad: 2, size: [8, 16]}
+  - {name: flavor, text: '{flavor}', rect: [56, 304, 168, 32], font: italic, color: '#6b5b45', size: [7, 11], overflow: warn}
+back: {text: STARTER, font: bold, size: [12, 36]}
+cards:
+  strike_plus: {art: 'art/strike.png'}
+  defend: {art: art/shield.cad.yaml, flavor: Hold the line.}
+  cataclysm: {flavor: 'The sky splits, the ground answers, and nothing that stood stands again.'}

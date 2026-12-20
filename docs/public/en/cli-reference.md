@@ -10941,6 +10941,32 @@ kiln cursor [flags] [image.png | file.glb | scene.yaml | file.cad.yaml | file.sc
 | `-target id` |  | optional object id (and descendants) of a model to frame instead of the whole scene |
 | `-yaw degrees` | `35` | model camera azimuth angle in degrees around world Y |
 
+## kiln cardface
+
+Draw a card game's faces from its NSGo Game card set through a \*.cardface.yaml layout: a frame coloured by a field, art from images or rendered models, a title, cost and stat badges and rules text that wraps and shrinks to fit, and a card back, as PNGs named by card id, with an optional packed atlas and print sheets with bleed and crop marks.
+
+```sh
+kiln cardface [flags] <cards.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas` |  | also pack every face and the back into atlas.png with metadata naming each card id's rectangle |
+| `-atlas-format format` | `json` | atlas metadata format: json, phaser, godot, unity, libgdx, spine, starling, cocos2d |
+| `-atlas-max-size pixels` | `4096` | largest atlas width and height in pixels |
+| `-bleed length` | `3mm` | print bleed length beyond the trim, mm, cm, in or pt |
+| `-cards ids` |  | comma-separated card ids to draw (default every card) |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-dpi resolution` | `300` | print sheet resolution, recorded in each PNG |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout file` |  | card layout file (\*.cardface.yaml; default the built-in layout, see -spec) |
+| `-locale locale` |  | locale of the string tables (default the layout's, else the tables' first) |
+| `-o directory` |  | output directory for \<id>.png per card and back.png (default out/\<deck>-cards) |
+| `-paper paper` | `a4` | print paper: a3, a4, letter |
+| `-print` |  | also write print-\<n>.png pages of faces with bleed and crop marks, and print-back-\<n>.png pages mirrored for long-edge duplex |
+| `-spec` |  | print the \*.cardface.yaml language reference and exit |
+| `-strings file` |  | string table file (.csv, .po, .xlf) translating card names, after the layout's; repeatable |
+
 ## kiln portrait
 
 Draw a rigged character's expression portraits, neutral, smile, angry, sad, surprised and blink or your own morph weights and head and eye turns, all through one camera framed on the head, bust or whole model, into a packed atlas with its JSON sidecar, an NSGo Game visual novel cast file and a contact sheet; a \*.portrait.yaml puts several characters in one atlas and cast.

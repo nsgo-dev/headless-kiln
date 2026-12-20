@@ -3597,6 +3597,43 @@ kiln portrait cast.portrait.yaml -size 384 -ss 2 -o assets/portraits
 - Every portrait shares one studio light rig (`-studio-preset 3-point` by default). The background is transparent unless `-bg` fills it; `-outline` and `-shadow` add `kiln icon`'s ink outline and drop shadow, and `-toon` draws the anime look of `kiln views -shading anime`. `-preview` writes a contact sheet, a row per character, each portrait labelled with its frame.
 - `-json` reports each character's camera and the head's box in the portrait, and each expression's weights, frame, pixel hash and where the `Head` joint projects, the same for every expression. Rendering defaults to `-device cpu`, so a run gives the same bytes every time within one `GOARCH`.
 
+### Card faces
+
+`kiln cardface` draws a card game's faces from its NSGo Game card set, the YAML `deck.ParseCardSet` reads, so the art comes straight from the data, as nanDECK, Squib and Component.Studio merge a spreadsheet into a template. A `*.cardface.yaml` layout (`kiln spec cardface` lists its keys) places the frame, the art and the text boxes; without `-layout` a built-in one draws a frame by rarity, `art/<id>.png` beside the deck, the name, a cost badge, the type and the rules.
+
+<!-- kiln: cards.cardface.yaml -->
+```yaml
+version: 1
+size: [250, 350]
+strings: [names.csv]
+frame:
+  by: rarity
+  colors: {common: '#4a7bb7', rare: '#c9962b'}
+art: {rect: [18, 56, 214, 136], path: 'art/{id}.png'}
+boxes:
+  - {name: title, text: '{name}', rect: [54, 14, 180, 34], font: bold, size: [10, 20], maxLines: 1}
+  - {name: cost, text: '{cost}', rect: [8, 8, 42, 42], shape: circle, fill: '#1d3557', stroke: frame, color: '#ffffff', font: bold}
+  - {name: damage, text: '{effects.damage.amount}', rect: [8, 300, 40, 40], shape: circle, fill: '#9b2226', color: '#ffffff'}
+  - {name: rules, text: '{rules}', rect: [26, 212, 198, 84], size: [8, 16]}
+back: {text: STARTER, font: bold}
+cards:
+  defend: {art: art/shield.cad.yaml, rules: 'Gain 5 Block. Retain.'}
+```
+
+```sh
+kiln cardface cards/starter.yaml -layout cards.cardface.yaml -o out/cards -atlas
+kiln cardface cards/starter.yaml -layout cards.cardface.yaml -o out/print -print -bleed 3mm -dpi 300 -paper a4
+```
+
+- A template writes `{field}`, or `{field|upper}`, `|lower` or `|title`: the card's `id`, `name`, `cost`, `type`, `rarity`, `target`, `keywords`, `upgrade`, `rules`, any `effects.<op>.<arg>` of its first effect with that operation, or a field the layout's `cards` sets for some cards, such as a flavour line. A box whose text comes out empty is left out, so a damage badge shows only on cards that deal damage.
+- `rules` is written from the effects: "Deal 6 damage.", "Gain 5 Block.", "Draw 2 cards.", "Apply 2 Vulnerable.", then the keywords. A card's `rules` in `cards` replaces it, and its `art` replaces the art path.
+- `name` is looked up in the layout's `strings` and `-strings` tables (`.csv`, `.po` or `.xlf`, as `kiln localize` reads them) for `-locale`, so a set that names its cards by keys such as `card.strike` shows their translations; a key a table lacks is a `cardface-missing-string` warning and shows as written.
+- The frame takes its colour from `frame.colors` by the value of the `frame.by` field, such as rarity, type, or a faction set in `cards`; `frame` as a box's `fill`, `stroke` or `color` is that colour.
+- Each box wraps its text at spaces and shrinks it in half-pixel steps from the largest `size` to the smallest until it fits, as `kiln localize` does. Text that does not fit at the smallest is `cardface-overflow`, an error unless the box or file says `overflow: warn`, located at the box in the layout (at the card in the deck with the built-in layout).
+- Art is a PNG or JPEG filling `art.rect` by `fit` (`cover` crops, `contain` letterboxes), or a `.glb`, `*.scene.yaml` or Kiln model file rendered as `kiln icon` frames it, on `-device cpu` by default. A card with no art file shows a cross and is a `cardface-art-missing` warning.
+- The output directory gets `<id>.png` per card and `back.png`. `-atlas` packs them into `atlas.png` with metadata in `-atlas-format`, `json` by default, naming each card id's rectangle. `-cards` draws only some ids.
+- `-print` lays the faces on `-paper` (`a4`, `a3` or `letter`) at `-dpi`, drawn again at that resolution with square corners and extended by `-bleed` past the layout's `trim` (63x88 mm by default), with crop marks at every trim line in a 10 mm margin, as `print-<n>.png`; the backs go on `print-back-<n>.png` with the columns mirrored for long-edge duplex. The pages record their DPI. With 3 mm of bleed, poker cards fit two by two on A4; `-bleed 0` fits three by three.
+
 ### Tile maps
 
 `kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), an LDtk project (`-ldtk`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
@@ -4028,5 +4065,10 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `localize-overflow` | build | error or warning | A `kiln localize` box's text does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
 | `localize-missing-string` | build | error | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. |
 | `localize-missing-glyph` | build | error | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. |
+| `cardface-overflow` | build | error or warning | A `kiln cardface` box's text does not fit at its minimum size on one card: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size or a shorter text. |
+| `cardface-art-missing` | build | warning | A `kiln cardface` card's art file, or the back's image, does not exist, or its model drew nothing; the art region shows a cross. |
+| `cardface-missing-string` | build | warning | A `kiln cardface` string table has no text for a card's name in the locale; the card shows the name as the deck writes it. |
+| `cardface-missing-glyph` | build | error | No font of a `kiln cardface` box has some runes of its text, named with their scripts; they are left out. The fix is a `fallback` font that covers them. |
+| `cardface-unknown-card` | parse | warning | A `kiln cardface` layout's `cards` names an id the deck does not have. |
 | `store-art-rule` | export | warning | A `kiln storeart` asset breaks a rule of its store an image can show: a Steam capsule without the logo, a logo or text on the library hero, a library logo with no logo or an opaque one, or alpha on Google Play's feature graphic. The fix is `-logo` or `-title`, or a logo PNG with a transparent background. |
 | `store-art-safe-area` | export | warning | A `kiln storeart` asset's logo or subject leaves its safe area, the small capsule's logo does not nearly fill it, or the library logo is neither 1280 wide nor 720 tall. The fix is a logo closer to the asset's shape, or a tighter `-target`. |

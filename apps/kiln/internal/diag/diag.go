@@ -267,6 +267,13 @@ const (
 	// store art
 	CodeStoreArtRule     = "store-art-rule"
 	CodeStoreArtSafeArea = "store-art-safe-area"
+
+	// card faces, kiln cardface
+	CodeCardfaceOverflow      = "cardface-overflow"
+	CodeCardfaceArtMissing    = "cardface-art-missing"
+	CodeCardfaceMissingString = "cardface-missing-string"
+	CodeCardfaceMissingGlyph  = "cardface-missing-glyph"
+	CodeCardfaceUnknownCard   = "cardface-unknown-card"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
