@@ -206,7 +206,7 @@ func Stem(name string, scale int) string {
 
 // ---- Atlas JSON ----
 //
-// The atlas JSON is TexturePacker's JSON (Array), which NSGo Game's sprite.LoadAtlas reads, dividing frames by meta.scale so every scale measures them in points. meta.layout names the touch layout and meta.controls each control's regions, since a touch layout has no field that names art.
+// The atlas JSON is TexturePacker's JSON (Array), which NSGo Game's sprite.LoadAtlas reads, dividing frames by meta.scale so every scale measures them in points. meta.layout names the touch layout and meta.controls each control's regions, since a touch layout has no field that names art. https://github.com/nsgo-dev/nsgo-game/issues/4161
 
 type tpRect struct {
 	X int `json:"x"`
