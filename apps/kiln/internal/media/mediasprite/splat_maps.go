@@ -69,6 +69,19 @@ func parseSplatMapCondition(field string) (SplatMapCondition, error) {
 	return SplatMapCondition{Map: m, Above: field[i] == '>', Threshold: t}, nil
 }
 
+// ParseSplatMapCondition parses one data map condition as a layer rule's trailing fields take it, "map>t" or "map<t" with 0 < t < 1.
+func ParseSplatMapCondition(s string) (SplatMapCondition, error) {
+	if !isSplatMapCondition(s) {
+		return SplatMapCondition{}, fmt.Errorf("condition %q: want map>t or map<t with 0 < t < 1", s)
+	}
+	return parseSplatMapCondition(s)
+}
+
+// Match is how strongly a data map value v in [0, 1] meets c, softened by falloff on each side of the threshold as a layer rule's bands are; a falloff of 0 gives a hard cut.
+func (c SplatMapCondition) Match(v, falloff float64) float64 {
+	return c.match(v, falloff)
+}
+
 func (c SplatMapCondition) match(v, falloff float64) float64 {
 	if c.Above {
 		return bandMatch(v, c.Threshold, 1, falloff)

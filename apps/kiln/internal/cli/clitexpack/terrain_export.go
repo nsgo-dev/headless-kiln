@@ -10,17 +10,19 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterrainfoliage"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // parseTerrainExport validates the kiln terrain -export flags and returns nil when no export is requested.
-func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMaps bool, collider string, layerArray bool) (*sceneterraingen.TerrainExportOptions, error) {
+func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMaps bool, collider string, layerArray bool, foliage string) (*sceneterraingen.TerrainExportOptions, error) {
 	if format == "" {
-		if outDir != "" || layerBiome != "" || layerRules != "" || weightMaps || collider != "" || layerArray {
-			return nil, clicore.Usagef("-out-dir, -layer-biome, -layer-rules, -weightmaps, -collider and -layer-array need -export")
+		if outDir != "" || layerBiome != "" || layerRules != "" || weightMaps || collider != "" || layerArray || foliage != "" {
+			return nil, clicore.Usagef("-out-dir, -layer-biome, -layer-rules, -weightmaps, -collider, -layer-array and -foliage need -export")
 		}
 		return nil, nil
 	}
@@ -37,19 +39,54 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 	if collider != "" && collider != "heightfield" {
 		return nil, clicore.Usagef("-collider must be heightfield, got %q", collider)
 	}
-	if f != sceneterraingen.TerrainExportNSGo && (collider != "" || weightMaps) {
-		return nil, clicore.Usagef("-collider and -weightmaps apply to -export nsgo only")
+	if f != sceneterraingen.TerrainExportNSGo && (collider != "" || weightMaps || foliage != "") {
+		return nil, clicore.Usagef("-collider, -weightmaps and -foliage apply to -export nsgo only")
 	}
 	if layerBiome != "" {
 		if _, err := mediasprite.ParseSplatBiome(layerBiome); err != nil {
 			return nil, clicore.Usagef("-layer-biome: %v", err)
 		}
 	}
-	return &sceneterraingen.TerrainExportOptions{Format: f, LayerWeightMaps: weightMaps, Collider: collider != ""}, nil
+	return &sceneterraingen.TerrainExportOptions{Format: f, LayerWeightMaps: weightMaps, Collider: collider != "", Scene: foliage != ""}, nil
 }
 
-// writeTerrainExport exports res for an engine into outDir. -layer-biome and -layer-rules regenerate the layers exactly as kiln splat -heightmap would from the terrain's 16-bit heightmap and erosion maps with default settings.
-func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen.TerrainExportOptions, outDir, layerBiome, layerRules string, layerArray bool) (*sceneterraingen.TerrainExport, error) {
+// terrainFoliage is what -foliage asked for: a preset's or a rules file's layers.
+type terrainFoliage struct {
+	rules *sceneterrainfoliage.Rules
+	opts  sceneterrainfoliage.Options
+}
+
+// parseTerrainFoliage reads -foliage, a preset name or a rules file, and returns nil without it.
+func parseTerrainFoliage(spec string, budget int, seed int64) (*terrainFoliage, error) {
+	if budget < 1 {
+		return nil, clicore.Usagef("-foliage-budget must be > 0, got %d", budget)
+	}
+	if spec == "" {
+		return nil, nil
+	}
+	tf := &terrainFoliage{opts: sceneterrainfoliage.Options{Rules: spec, Seed: seed, Budget: budget}}
+	if slices.Contains(sceneterrainfoliage.Presets(), spec) {
+		rules, err := sceneterrainfoliage.Preset(spec)
+		if err != nil {
+			return nil, err
+		}
+		tf.rules = rules
+		return tf, nil
+	}
+	data, err := os.ReadFile(spec)
+	if err != nil {
+		return nil, clicore.Usagef("-foliage must be %s or a rules file: %v", strings.Join(sceneterrainfoliage.Presets(), ", "), err)
+	}
+	rules, err := sceneterrainfoliage.ParseRules(data)
+	if err != nil {
+		return nil, clicore.Usagef("-foliage %s: %v", spec, err)
+	}
+	tf.rules, tf.opts.IsFile = rules, true
+	return tf, nil
+}
+
+// writeTerrainExport exports res for an engine into outDir, with foliage's layers when it is set. -layer-biome and -layer-rules regenerate the layers exactly as kiln splat -heightmap would from the terrain's 16-bit heightmap and erosion maps with default settings.
+func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen.TerrainExportOptions, outDir, layerBiome, layerRules string, layerArray bool, foliage *terrainFoliage) (*sceneterraingen.TerrainExport, *sceneterrainfoliage.Report, []diag.Diagnostic, error) {
 	biome := mediasprite.DefaultSplatBiome
 	if layerBiome != "" || layerRules != "" {
 		if layerBiome != "" {
@@ -57,7 +94,7 @@ func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen
 		}
 		rules, err := terrainLayerRules(layerBiome, layerRules)
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		gen, err := mediasprite.GenerateSplatmap(mediasprite.SplatGenerateOptions{
 			Heightmap:   res.HeightImage,
@@ -70,10 +107,10 @@ func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen
 			Maps:        terrainSplatMaps(res.ErosionMaps),
 		})
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		if layerArray && len(gen.LayerNames) > 4 {
-			return nil, clicore.Usagef("-layer-array: layers 5-%d from -layer-rules have no biome textures; only layers 1-4 do", len(gen.LayerNames))
+			return nil, nil, nil, clicore.Usagef("-layer-array: layers 5-%d from -layer-rules have no biome textures; only layers 1-4 do", len(gen.LayerNames))
 		}
 		layers := &sceneterraingen.TerrainLayerWeights{Names: gen.LayerNames, Maps: []*image.NRGBA{gen.Splatmap}}
 		if gen.Splatmap1 != nil {
@@ -83,22 +120,33 @@ func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen
 	}
 	export, err := sceneterraingen.ExportTerrain(res, opts)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	if layerArray {
 		if err := addTerrainLayerArrays(export, biome, opts.Name); err != nil {
-			return nil, err
+			return nil, nil, nil, err
+		}
+	}
+	var report *sceneterrainfoliage.Report
+	var ds []diag.Diagnostic
+	if foliage != nil {
+		report, ds, err = sceneterrainfoliage.Export(res, opts.Layers, export, foliage.rules, foliage.opts)
+		if err != nil {
+			return nil, nil, nil, err
 		}
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return nil, fmt.Errorf("create output directory %s: %w", outDir, err)
+		return nil, nil, nil, fmt.Errorf("create output directory %s: %w", outDir, err)
 	}
 	for _, f := range export.Files {
 		if err := mediaexr.WriteFile(filepath.Join(outDir, f.Name), f.Data); err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 	}
-	return export, nil
+	if report != nil {
+		ds = append(ds, sceneterrainfoliage.CheckMeshes(os.DirFS(outDir), report, foliage.opts)...)
+	}
+	return export, report, ds, nil
 }
 
 // addTerrainLayerArrays adds the albedo, normal and ORM sheets of the export's layers to its files: layer i takes the biome's procedural material i, as kiln splat -bake does for a layer without its own textures, so slice i matches weight channel i.

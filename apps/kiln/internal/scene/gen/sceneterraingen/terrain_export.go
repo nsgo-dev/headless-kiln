@@ -61,6 +61,8 @@ type TerrainExportOptions struct {
 	LayerWeightMaps bool
 	// Collider adds an NSGo Game scene whose terrain object carries a heightfield collider3d (nsgo only).
 	Collider bool
+	// Scene adds an NSGo Game scene that places the terrain, as Collider does without the collider (nsgo only).
+	Scene bool
 }
 
 // TerrainExportFile is one file of an engine export, named relative to the export directory.
@@ -166,8 +168,8 @@ func ExportTerrain(res *TerrainResult, opts TerrainExportOptions) (*TerrainExpor
 			return nil, fmt.Errorf("terrain export: layer map %d is %dx%d, want the heightfield's %dx%d", i, b.Dx(), b.Dy(), resX, resZ)
 		}
 	}
-	if opts.Format != TerrainExportNSGo && (opts.Collider || opts.LayerWeightMaps) {
-		return nil, fmt.Errorf("terrain export: heightfield colliders and per-layer weight maps are NSGo options")
+	if opts.Format != TerrainExportNSGo && (opts.Collider || opts.Scene || opts.LayerWeightMaps) {
+		return nil, fmt.Errorf("terrain export: scenes, heightfield colliders and per-layer weight maps are NSGo options")
 	}
 	out := &TerrainExport{
 		Format:           string(opts.Format),
@@ -240,8 +242,11 @@ func exportTerrainNSGo(out *TerrainExport, res *TerrainResult, layers *TerrainLa
 	}
 	terrainFile := name + ".terrain.yaml"
 	files = append(files, TerrainExportFile{Name: terrainFile, Role: "terrain", Data: yamlData})
-	if opts.Collider {
-		scene := fmt.Sprintf("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: terrain\n        terrain: %s\n        components:\n          collider3d:\n            version: 1\n            shape: heightfield\n", terrainFile)
+	if opts.Collider || opts.Scene {
+		scene := fmt.Sprintf("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: terrain\n        terrain: %s\n", terrainFile)
+		if opts.Collider {
+			scene += "        components:\n          collider3d:\n            version: 1\n            shape: heightfield\n"
+		}
 		files = append(files, TerrainExportFile{Name: name + ".scene.yaml", Role: "scene", Data: []byte(scene)})
 	}
 	out.Files = files
