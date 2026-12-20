@@ -17,6 +17,9 @@ type BakeOptions struct {
 	LoopFrames int
 	// Volume, when set, also keeps output frames as 3D grids; a loop crossfades them as it does the images.
 	Volume *VolumeOptions
+
+	// Inspect, when set, is called with each output frame's index and the simulation after the frame renders, before a loop crossfades it.
+	Inspect func(frame int, s *Sim)
 }
 
 // BakeResult is the rendered frames and what the run did.
@@ -85,6 +88,9 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 			res.PeakDensity = max(res.PeakDensity, float64(d))
 		}
 		res.Frames = append(res.Frames, fr)
+		if i := len(res.Frames) - 1; o.Inspect != nil && i < o.Frames {
+			o.Inspect(i, s)
+		}
 		if v := o.Volume; v != nil {
 			i := len(res.Frames) - 1
 			if j := i - o.Frames; j < 0 && i%v.Every == 0 || j >= 0 && j%v.Every == 0 {

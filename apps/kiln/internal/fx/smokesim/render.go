@@ -225,6 +225,9 @@ func linearToSRGB(c float64) float64 {
 	return 1.055*math.Pow(c, 1/2.4) - 0.055
 }
 
+// Blackbody is the flame colour kiln smokesim glows with, linear RGB for flame in [0, 1].
+func Blackbody(t float64) [3]float64 { return blackbody(t) }
+
 // blackbody is a linear colour ramp from a dying ember through red and orange to a yellow core, for flame in [0, 1].
 func blackbody(t float64) [3]float64 {
 	stops := [...]struct {

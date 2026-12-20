@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/smokensgo"
 )
 
 type SmokesimResult struct {
@@ -44,6 +45,9 @@ type SmokesimResult struct {
 	MS          int64   `json:"ms"`
 	// Volume reports the grids -volume wrote.
 	Volume *smokeVolumeReport `json:"volume,omitempty"`
+
+	// NSGo reports the scene -engine nsgo wrote.
+	NSGo *smokensgo.Report `json:"nsgo,omitempty"`
 }
 
 // parseSmokeSize reads one positive size or a positive x,y,z.

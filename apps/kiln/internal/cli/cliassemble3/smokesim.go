@@ -8,6 +8,7 @@ import (
 	"math"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,10 +18,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/motionvec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/smokensgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/smokesim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // smokesimCommand bakes a Mantaflow-style smoke and fire simulation into a flipbook sprite sheet.
@@ -48,7 +52,8 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		volumeVelocity                          bool
 		seed                                    int64
 		selfShadow, normals, motion, loop       bool
-		sixWay                                  bool
+		sixWay, fogFit                          bool
+		engine, fogFrame                        string
 		asJSON                                  bool
 	)
 	fs.StringVar(&out, "o", "", "output sprite sheet `.png`; the atlas JSON, import sidecar and any _normal.png and _motion.png are written beside it (required)")
@@ -99,6 +104,9 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&volumeEvery, "volume-every", 1, "write a volume every `N` frames of the sheet, from the first")
 	fs.IntVar(&volumeRes, "volume-res", 0, "box-filter the volumes down to `N` cells along the domain's longest side (default the simulation's)")
 	fs.BoolVar(&volumeVelocity, "volume-velocity", false, "also write the velocity at cell centres in m/s, which kiln vectorfield -from-smokesim reads")
+	fs.StringVar(&engine, "engine", "", "also write the gas for an `engine` beside -o: nsgo (<stem>.scene.yaml, an NSGo Game scene whose smokeDomain object runs the simulation live, its source rate calibrated by running it, with a report of the settings it carries approximately or not at all)")
+	fs.BoolVar(&fogFit, "fog-fit", false, "with -engine nsgo, also fit a fogVolume (box, ellipsoid or cylinder, whichever fits best) to the simulated density by least squares and add it to the scene hidden, a static haze for distant or low-end views")
+	fs.StringVar(&fogFrame, "fog-frame", "mean", "density -fog-fit fits: mean (averaged over every frame), last, or a sheet frame `N` from 0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -186,6 +194,29 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			return clicore.Usagef("-loop-frames needs -loop")
 		}
 
+		if engine != "" && engine != "nsgo" {
+			return clicore.Usagef("-engine takes nsgo, got %q", engine)
+		}
+		if fogFit && engine == "" {
+			return clicore.Usagef("-fog-fit needs -engine nsgo")
+		}
+		fogIndex, fogMean := frames-1, true
+		fogFrameSet := false
+		fs.Visit(func(f *flag.Flag) { fogFrameSet = fogFrameSet || f.Name == "fog-frame" })
+		if fogFrameSet && !fogFit {
+			return clicore.Usagef("-fog-frame needs -fog-fit")
+		}
+		switch fogFrame {
+		case "mean":
+		case "last":
+			fogMean = false
+		default:
+			n, err := strconv.Atoi(fogFrame)
+			if err != nil || n < 0 || n >= frames {
+				return clicore.Usagef("-fog-frame takes a frame from 0 to %d, last or mean, got %q", frames-1, fogFrame)
+			}
+			fogIndex, fogMean = n, false
+		}
 		em := smokesim.Emitter{Shape: emitter, Center: pos, Size: size, Velocity: vel, Temperature: temperature, Density: density, FuelAmount: flameRate, Burst: burst}
 		if file, ok := strings.CutPrefix(emitter, "mesh:"); ok {
 			if file == "" {
@@ -252,6 +283,31 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				return clicore.Usagef("%d volumes of %dx%dx%d cells need %d MiB, more than %d MiB; raise -volume-every or lower -volume-res", count, dims[0], dims[1], dims[2], b>>20, clispatial.SmokeVolumeMaxBytes>>20)
 			}
 		}
+		var masses, glow, fogSum []float64
+		var inspect func(int, *smokesim.Sim)
+		if engine != "" {
+			masses = make([]float64, frames)
+			if flow != smokesim.FlowSmoke {
+				glow = make([]float64, frames)
+			}
+			inspect = func(i int, s *smokesim.Sim) {
+				d := s.Density()
+				for _, x := range d {
+					masses[i] += float64(x)
+				}
+				if glow != nil {
+					glow[i] = smokensgo.FlameGlow(s.Flame)
+				}
+				if fogFit && (fogMean || i == fogIndex) {
+					if fogSum == nil {
+						fogSum = make([]float64, len(d))
+					}
+					for c, x := range d {
+						fogSum[c] += float64(x)
+					}
+				}
+			}
+		}
 		baked, err := smokesim.Bake(smokesim.BakeOptions{
 			Sim: simOpts,
 			Render: smokesim.RenderOptions{
@@ -259,7 +315,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				SmokeColor:     [3]float64{clispatial.SrgbToLinear(col.R), clispatial.SrgbToLinear(col.G), clispatial.SrgbToLinear(col.B)},
 				FlameIntensity: flameIntensity, Normals: normals, Motion: motion, MotionRange: motionRange, SixWay: sixWay,
 			},
-			Frames: frames, Warmup: warmup, Substeps: substeps, FPS: float64(fps), Loop: loop, LoopFrames: loopFrames, Volume: volume,
+			Frames: frames, Warmup: warmup, Substeps: substeps, FPS: float64(fps), Loop: loop, LoopFrames: loopFrames, Volume: volume, Inspect: inspect,
 		})
 		if err != nil {
 			return clicore.Usagef("%v", err)
@@ -306,6 +362,37 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				return err
 			}
 		}
+		if engine == "nsgo" {
+			o := smokensgo.Options{
+				Name: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Sim: simOpts, FPS: fps, Substeps: substeps, Frames: frames, Warmup: warmup, Loop: loop,
+				Look:   smokensgo.Look{Absorption: absorption, SmokeColor: fmt.Sprintf("#%02x%02x%02x", col.R, col.G, col.B), FlameIntensity: flameIntensity, SelfShadow: selfShadow, Light: light},
+				Masses: masses, Glow: glow,
+			}
+			if fogFit {
+				label := fogFrame
+				if fogMean {
+					for c := range fogSum {
+						fogSum[c] /= float64(frames)
+					}
+				} else {
+					label = strconv.Itoa(fogIndex)
+				}
+				o.Fog, o.FogFrame = &smokensgo.Grid{Dims: baked.Grid, DX: baked.DX, Density: fogSum}, label
+			}
+			scene, rep, err := smokensgo.Build(o)
+			if err != nil {
+				return err
+			}
+			data, err := sceneformat.Encode(scene)
+			if err != nil {
+				return err
+			}
+			rep.Scene = strings.TrimSuffix(out, filepath.Ext(out)) + ".scene.yaml"
+			if err := mediaexr.WriteFile(rep.Scene, data); err != nil {
+				return err
+			}
+			doc.NSGo = rep
+		}
 		doc.MS = time.Since(t0).Milliseconds()
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			fmt.Fprintf(w, "%s (%dx%d, %d frames of %dx%d, grid %dx%dx%d, %d steps)\n%s\n", out, doc.Width, doc.Height, frames, cw, ch,
@@ -317,6 +404,16 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 			if v := doc.Volume; v != nil {
 				fmt.Fprintf(w, "%s (%d volumes of %dx%dx%d cells, %d files)\n", v.Meta, v.Frames, v.Resolution[0], v.Resolution[1], v.Resolution[2], v.Files)
+			}
+			if r := doc.NSGo; r != nil {
+				fmt.Fprintf(w, "%s (smokeDomain %q, %d cells along its longest side at %g steps/s, source rate %v, smoke %gx kiln's", r.Scene, r.Domain, r.Resolution, r.StepRate, r.Rates, r.MassRatio)
+				if f := r.Fog; f != nil {
+					fmt.Fprintf(w, "; fogVolume %q, a %s of density %g fitted to frame %s, error %g", f.Object, f.Shape, f.Density, f.Frame, f.Error)
+				}
+				fmt.Fprintln(w, ")")
+				for _, u := range r.Unmapped {
+					fmt.Fprintf(w, "  %s %s (%s): %s\n", u.Flag, u.Value, u.Mapping, u.Note)
+				}
 			}
 		})
 	}
