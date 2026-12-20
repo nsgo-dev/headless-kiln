@@ -3919,6 +3919,28 @@ kiln heatmap [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml|minimap.png>
 | `-top int` | `10` | hotspots listed per type |
 | `-type types` |  | comma-separated event types to draw, in legend order (default every type, sorted) |
 
+## kiln fantasymap
+
+Generate an illustrated fantasy world map, as Azgaar's Fantasy Map Generator and Wonderdraft do: continents from kiln terrain's generators or a heightmap, rivers draining to the sea, biomes, kingdoms with dashed borders and named settlements, drawn as parchment, atlas or ink with coastline ripples, mountain and tree glyphs, a compass rose and a scale bar, with the kingdoms, settlements and rivers as JSON and optional data layers and an NSGo Game worldmap file.
+
+```sh
+kiln fantasymap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-from file` |  | heightmap file to draw instead of generating one: a 8- or 16-bit PNG, such as kiln terrain's, or an elevation grid kiln terrain -heightmap reads |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kingdoms number` | `6` | number of kingdoms, each grown from a capital (1..24) |
+| `-layers dir` |  | dir to also write land.png, biome.png, region.png (16-bit kingdom ID + 1), height.png and labels.png aligned with the map |
+| `-o file` | `fantasymap.png` | output PNG file |
+| `-sea share` | `0.55` | share of the map under water, which sets the sea level |
+| `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
+| `-size WxH` | `1536x1024` | image size WxH in pixels; with -from and no -size, the heightmap's aspect at 1536 pixels across its longer side |
+| `-style style` | `parchment` | drawing style: parchment, atlas, ink |
+| `-towns number` | `24` | number of towns and villages besides the capitals (0..400) |
+| `-worldmap file` |  | also write the settlements as an NSGo Game worldmap YAML file: one room and marker per settlement |
+
 ## kiln trimpack
 
 Generate horizontally tileable procedural PBR trim-sheet maps and UV band manifest for kiln trim.
