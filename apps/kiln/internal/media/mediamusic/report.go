@@ -14,6 +14,7 @@ import (
 type LoopPoints struct {
 	StartFrame   int     `json:"startFrame"`
 	EndFrame     int     `json:"endFrame"`
+	// StartSeconds is the loopStart a game passes to Music.PlayLooped, since NSGo Game does not read the WAV smpl loop at runtime: https://github.com/nsgo-dev/nsgo-game/issues/4151
 	StartSeconds float64 `json:"startSeconds"`
 	EndSeconds   float64 `json:"endSeconds"`
 	// StartBeat is the beat of the beat map the loop starts on.
