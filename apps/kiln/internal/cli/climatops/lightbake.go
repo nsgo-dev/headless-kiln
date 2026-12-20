@@ -1,10 +1,12 @@
 package climatops
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,7 +16,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var LightbakeCommand = &cliassemble2.Command{
@@ -30,6 +36,8 @@ type LightbakeResult struct {
 	File       string `json:"file,omitempty"`
 	AOFile     string `json:"aoFile,omitempty"`
 	DirectFile string `json:"directFile,omitempty"`
+	// GLBFile is the -glb model carrying its UV2 set and the lightmap.
+	GLBFile string `json:"glbFile,omitempty"`
 	// OverlayFile is the -leak-overlay debug image of the leak findings.
 	OverlayFile string `json:"overlayFile,omitempty"`
 	authormeshbook.LightmapBakeReport
@@ -40,6 +48,7 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		out          string
 		aoOut        string
 		directOut    string
+		glbOut       string
 		size         int
 		autoUV2      bool
 		sunDirStr    string
@@ -66,6 +75,7 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&out, "o", "", "output lightmap PNG `file` (default out/<name>-lightmap.png)")
 	fs.StringVar(&aoOut, "ao", "", "optional standalone grayscale ambient occlusion PNG `file`")
 	fs.StringVar(&directOut, "direct", "", "optional standalone direct sun shadow map PNG `file`")
+	fs.StringVar(&glbOut, "glb", "", "also write the model with its UV2 (TEXCOORD_1) set and the lightmap embedded on every material as MOZ_lightmap to GLB `file`")
 	fs.IntVar(&size, "size", authormeshbook.DefaultLightmapSize, fmt.Sprintf("square lightmap resolution in `pixels` (%d..%d)", authormeshbook.MinLightmapSize, authormeshbook.MaxLightmapSize))
 	fs.BoolVar(&autoUV2, "auto-uv2", false, "generate non-overlapping UV2 (TEXCOORD_1) lightmap charts before baking")
 	fs.StringVar(&sunDirStr, "sun-dir", "0.4,0.85,0.35", "world-space direction vector pointing toward the sun `x,y,z`")
@@ -160,6 +170,9 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if directOut != "" && strings.ToLower(filepath.Ext(directOut)) != ".png" {
 			return clicore.Usagef("-direct %q must end with .png", directOut)
 		}
+		if glbOut != "" && strings.ToLower(filepath.Ext(glbOut)) != ".glb" {
+			return clicore.Usagef("-glb %q must end with .glb", glbOut)
+		}
 
 		doc := LightbakeResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "lightbake"},
@@ -173,6 +186,10 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		doc.Diagnostics = append(doc.Diagnostics, ids...)
 		if diag.HasErrors(ids) || inScene == nil || inScene.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		if glbOut != "" && !autoUV2 && !lightbakeHasUV2(inScene.Built) {
+			return clicore.Usagef("-glb needs a TEXCOORD_1 (UV2) set on every visible mesh of %s to map the lightmap onto; pass -auto-uv2 to generate one", inPath)
 		}
 
 		res, err := authormeshbook.BakeLightmap(inScene.Built, authormeshbook.LightmapBakeOptions{
@@ -229,6 +246,13 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			doc.DirectFile = directOut
 		}
 
+		if glbOut != "" {
+			if err := writeLightbakeGLB(glbOut, inScene.Built, res, linear); err != nil {
+				return err
+			}
+			doc.GLBFile = glbOut
+		}
+
 		if overlayOut != "" && res.Overlay != nil {
 			if err := climesh.WritePNGFile(overlayOut, res.Overlay); err != nil {
 				return err
@@ -273,6 +297,9 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			if doc.DirectFile != "" {
 				fmt.Fprintf(w, "  direct: %s\n", doc.DirectFile)
 			}
+			if doc.GLBFile != "" {
+				fmt.Fprintf(w, "  glb:    %s (%s)\n", doc.GLBFile, sceneexportglb.LightmapExtension)
+			}
 			if s := rep.Seams; s != nil {
 				fmt.Fprintf(w, "  seams:  %d edges, %d texels stitched, max error %.4g -> %.4g\n", s.Edges, s.Texels, s.MaxErrorBefore, s.MaxErrorAfter)
 			}
@@ -285,4 +312,59 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 		})
 	}
+}
+
+// lightbakeHasUV2 reports whether every visible mesh part BakeLightmap reads has a TEXCOORD_1 (UV2) set, so the baked lightmap maps onto the model it is written into.
+func lightbakeHasUV2(built *scenemodel.Built) bool {
+	for _, d := range built.Drawables {
+		if d == nil || d.Node == nil || !authormeshbook.LbNodeVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			if n := len(d.Parts[pi].Mesh.Positions); n >= 3 && len(d.Parts[pi].Mesh.UV2s) != n {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// writeLightbakeGLB writes built, with the UV2 set the bake used, to path as a GLB whose materials carry the baked lightmap on texCoord 1 at intensity 1.
+func writeLightbakeGLB(path string, built *scenemodel.Built, res authormeshbook.LightmapBakeResult, linear bool) error {
+	// glTF numbers texture coordinate sets from 0, so NSGo Game's exporter writes TEXCOORD_1 only beside a TEXCOORD_0; a part with UV2 but no UVs gets the UV2 set as its UVs too, as -auto-uv2 does.
+	for _, d := range built.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			m := &d.Parts[pi].Mesh
+			if n := len(m.Positions); len(m.UV2s) == n && len(m.UVs) != n {
+				m.UVs = append(m.UVs[:0:0], m.UV2s...)
+			}
+		}
+	}
+	var anims []scenemodel.GLBAnimation
+	clips, _ := scenefbx.ModelClips(built, 30)
+	for _, c := range clips {
+		anims = append(anims, c.Animation)
+	}
+	glb, _, err := sceneexportglb.ExportGLB(built, anims)
+	if err != nil {
+		return fmt.Errorf("lightbake -glb: %w", err)
+	}
+	var pngBuf bytes.Buffer
+	if err := mediaexr.EncodePNG(&pngBuf, res.Lightmap); err != nil {
+		return fmt.Errorf("lightbake -glb: %w", err)
+	}
+	encoding := "srgb"
+	if linear {
+		encoding = "linear"
+	}
+	if glb, err = sceneexportglb.AttachLightmap(glb, pngBuf.Bytes(), 1, encoding); err != nil {
+		return fmt.Errorf("lightbake -glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return mediaexr.WriteFile(path, glb)
 }

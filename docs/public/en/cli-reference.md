@@ -4345,6 +4345,7 @@ kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-dilate pixels` | `4` | UV chart edge dilation radius in pixels (0..64) |
 | `-direct file` |  | optional standalone direct sun shadow map PNG file |
 | `-fix-leaks` |  | move the samples of texels inside geometry out to the nearest outside face, or fill them from valid neighbours (implies -leaks) |
+| `-glb file` |  | also write the model with its UV2 (TEXCOORD\_1) set and the lightmap embedded on every material as MOZ\_lightmap to GLB file |
 | `-ground-color #rrggbb` | `#3b352e` | lower hemisphere ground bounce sRGB color #rrggbb |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leak-distance units` |  | ray length in world units within which a back face makes a texel's sample inside geometry (0 picks 10% of the scene diagonal) |
