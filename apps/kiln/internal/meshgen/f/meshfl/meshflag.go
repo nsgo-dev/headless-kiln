@@ -20,6 +20,7 @@ var MeshflagCommand = &clikit.Command{
 type mflgResult struct {
 	clikit.Result
 	authormeshglobe.MeshFlagReport
+	NSGo *authormeshglobe.MeshFlagNSGoReport `json:"nsgo,omitempty"`
 }
 
 func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -34,6 +35,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		windColors bool
 		poleColor  string
 		clothColor string
+		engine     string
 		asJSON     bool
 	)
 
@@ -46,6 +48,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 cloth flutter weights (0 at pinned edge to 1 at free edge)")
 	fs.StringVar(&poleColor, "pole-color", defaults.PoleColor, "pole/hardware material `color` in #RRGGBB hex")
 	fs.StringVar(&clothColor, "cloth-color", defaults.ClothColor, "cloth material `color` in #RRGGBB hex")
+	fs.StringVar(&engine, "engine", "", "also write the flag for an `engine`: nsgo writes <name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the pole from the .glb and simulating the cloth as a cloth3d sheet pinned along its hoist or rod edge, in a wind taken from -wave")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -76,6 +79,9 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(waveAmp) || math.IsInf(waveAmp, 0) || waveAmp < 0 || waveAmp > 1 {
 			return clikit.Usagef("-wave must be in [0, 1], got %v", waveAmp)
 		}
+		if engine != "" && engine != "nsgo" {
+			return clikit.Usagef("-engine must be nsgo, got %q", engine)
+		}
 
 		opts := authormeshglobe.MeshFlagOptions{
 			Style:      style,
@@ -97,9 +103,20 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshflag"},
 			MeshFlagReport: rep,
 		}
+		if engine == "nsgo" {
+			if doc.NSGo, err = authormeshglobe.WriteMeshFlagNSGo(outPath, opts); err != nil {
+				return err
+			}
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (style=%s, height=%.2f, flag=%.2fx%.2f, wave=%.2f, submeshes=%d, verts=%d, tris=%d)\n",
 				rep.Output, rep.Style, rep.Height, rep.FlagWidth, rep.FlagHeight, rep.WaveAmp, rep.Submeshes, rep.Vertices, rep.Triangles)
+			if n := doc.NSGo; n != nil {
+				fmt.Fprintf(a.Stdout, "nsgo: %s (cloth3d %dx%d, pins %s, mass %g kg, wind %g,%g,%g m/s^2)\n", n.Scene, n.Cols, n.Rows, strings.Join(n.Pins, ","), n.Mass, n.Wind[0], n.Wind[1], n.Wind[2])
+				for _, note := range n.Notes {
+					fmt.Fprintf(a.Stdout, "  %s %s: %s\n", note.Handling, note.Value, note.Detail)
+				}
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

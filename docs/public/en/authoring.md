@@ -3172,6 +3172,14 @@ kiln physprop gate.glb -joint hinge:Door,to=Frame,axis=auto,limits=0,110 -mass D
 - `-buoyancy` floats each body upright in still water of `-fluid-density` (1000 fresh, 1025 sea): the waterline where the water it displaces weighs its mass, its draft and freeboard, or that it sinks, the centre of buoyancy and the metacentric height (GM) for rolling about the waterplane's long axis and pitching about its short one, stable when both are positive. A ship's heel and trim are left out: it floats as modelled.
 - Its `-pontoons` (4 to 8 by the waterplane's length over width by default) split the hull below the waterline into a grid, each at its cell's centre of buoyancy with that cell's share of the force, as Unreal Water's `BuoyancyComponent` pontoons and Unity float points take them. They are added under the body in the `.glb` as `<body>_pontoon<n>` nodes with their radius in their extras and listed in every sidecar; the engine files leave applying them to the engine's water, as `manual` says.
 
+### Flags as NSGo Game cloth
+
+`kiln meshflag -style banner -engine nsgo -o out/banner.glb` also writes `out/banner.cloth.scene.yaml`, an NSGo Game scene that draws the pole from the `.glb` (`modelNode: flag_pole`) and simulates the cloth as a `cloth3d` sheet, tinted `-cloth-color`, over the cloth's rest rectangle with its subdivisions.
+
+- A flagpole flag or pennant is pinned along its hoist (`left`) and flies out from the pole in a wind of 9.81 × (0.5 + 5 × `-wave`) m/s² along +X with a quarter of that across its face; a banner, tapestry or standard is pinned along its rod (`top`) and pushed through its face (+Z) at 2 × 9.81 × `-wave` m/s², so at `-wave 0` it hangs still.
+- Mass is the rectangle's area times 0.2 kg/m² for flags and pennants, 0.35 for banners and standards and 0.8 for tapestries, whose bending compliance is also lower (0.02, 0.01 and 0.004).
+- `cloth3d` is a flat rectangular grid with a constant wind and a fixed 0.02 per second damping, so a banner's fork, a standard's point and a pennant's triangle are simulated as their rectangle, the sheet starts without the `-wave` ripple, and it swings out and settles rather than flutters; `-json`'s `nsgo.notes` lists each of these.
+
 ### Impact events
 
 `kiln rigidbody -contact-events` adds a `contact` event to the baked clip each time an active body strikes another body or the ground, so a baked collapse plays its impact sounds and debris effects on cue.
