@@ -358,6 +358,11 @@ const (
 	CodeAudioBusNoDuck      = "audio-bus-no-duck"
 	CodeAudioBusEffectRange = "audio-bus-effect-range"
 
+	// NSGo Game sound zones, kiln acoustics -engine nsgo
+	CodeAcousticsZoneOverlap      = "acoustics-zone-overlap"
+	CodeAcousticsSendBusUndefined = "acoustics-send-bus-undefined"
+	CodeAcousticsRT60Range        = "acoustics-rt60-range"
+
 	// match-3 tile art and levels, kiln matchset
 	CodeMatchsetColorsConfusable = "matchset-colors-confusable"
 	CodeMatchsetLevelTooHard     = "matchset-level-too-hard"

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 )
 
 // The constants of NSGo Game's reverb (sound.Reverb, pkg/sound/dsp.go): a Freeverb whose eight comb filters feed back offsetRoom + scaleRoom·roomSize through a one-pole low-pass with pole scaleDamp·damping.
@@ -21,8 +23,11 @@ const (
 	highHz = 11313.708498984761
 )
 
-// ReverbWet is the wet level of the effects bus reverb, a light send: NSGo Game's reverb has no send buses, so it mixes dry·(1-wet) with the reverb·3·wet on the bus itself.
-const ReverbWet = 0.15
+// ReverbWet is the wet level of the reverb on a send bus: fully wet, so the bus returns only the reverb, as an auxiliary send bus does, and a sound zone's reverbSend alone sets how much of it a sound gets. NSGo Game's reverb mixes dry·(1-wet) with the reverb·3·wet, so a lower wet would also send the dry sound back into the mix.
+const ReverbWet = 1.0
+
+// MixRate is the rate in Hz the reverbs are fitted at: NSGo Game's SoftwareMixer runs its bus effects at its own rate, 48 kHz by default, whatever the clips' rate.
+const MixRate = 48000
 
 // ReverbFit is the reverb FitReverb fitted to a room. RT60 is the room's low, mid and high band RT60 in seconds, as the report gives it, and Decay the times NSGo Game's reverb decays in with the rounded parameters.
 type ReverbFit struct {
@@ -55,7 +60,7 @@ func decayOf(g float64) float64 {
 	return -3 * combDelay / math.Log10(g)
 }
 
-// FitReverb finds NSGo Game reverb parameters whose comb filters decay by 60 dB in the room's mid-band RT60 at the mid band and in its high-band RT60 at the high band, for clips at rate Hz. Freeverb has no control of its own over the low band, which decays at the undamped comb gain, a little longer than the mid band. A decay the reverb cannot reach is clamped to its range and reported in Clamped.
+// FitReverb finds NSGo Game reverb parameters whose comb filters decay by 60 dB in the room's mid-band RT60 at the mid band and in its high-band RT60 at the high band, for a mixer at rate Hz. Freeverb has no control of its own over the low band, which decays at the undamped comb gain, a little longer than the mid band. A decay the reverb cannot reach is clamped to its range and reported in Clamped.
 func FitReverb(room string, rt60 [3]float64, rate int) (*ReverbFit, error) {
 	for _, v := range rt60[1:] {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
@@ -76,7 +81,7 @@ func FitReverb(room string, rt60 [3]float64, rate int) (*ReverbFit, error) {
 		if ratio(scaleDamp) > want {
 			pole = scaleDamp
 			strongest := decayOf(gm * loopMag(wh, scaleDamp) / loopMag(wm, scaleDamp))
-			fit.Clamped = append(fit.Clamped, Clamp{Param: "damping", Message: fmt.Sprintf("room %q loses its highs in %.2f s, faster than NSGo Game's reverb at its strongest damping of 1, which takes %.2f s against its %.2f s mid band, so the reverb sounds brighter than the room", room, rt60[2], strongest, rt60[1]), Fix: "accept damping 1, or add a lowPass after the reverb on the effects bus"})
+			fit.Clamped = append(fit.Clamped, Clamp{Param: "damping", Message: fmt.Sprintf("room %q loses its highs in %.2f s, faster than NSGo Game's reverb at its strongest damping of 1, which takes %.2f s against its %.2f s mid band, so the reverb sounds brighter than the room", room, rt60[2], strongest, rt60[1]), Fix: "accept damping 1, or add a lowPass after the reverb on its bus"})
 		} else {
 			lo, hi := 0.0, scaleDamp
 			for range 60 {
@@ -95,7 +100,7 @@ func FitReverb(room string, rt60 [3]float64, rate int) (*ReverbFit, error) {
 	switch {
 	case size < 0:
 		size = 0
-		fit.Clamped = append(fit.Clamped, Clamp{Param: "roomSize", Message: fmt.Sprintf("room %q's mid-band RT60 of %.2f s is shorter than the %.2f s NSGo Game's reverb decays in at its smallest roomSize of 0", room, rt60[1], decayOf(offsetRoom*loopMag(wm, pole))), Fix: "accept roomSize 0, or lower wet so the longer tail is quieter"})
+		fit.Clamped = append(fit.Clamped, Clamp{Param: "roomSize", Message: fmt.Sprintf("room %q's mid-band RT60 of %.2f s is shorter than the %.2f s NSGo Game's reverb decays in at its smallest roomSize of 0", room, rt60[1], decayOf(offsetRoom*loopMag(wm, pole))), Fix: "accept roomSize 0: the sound zones' sends level the longer tail to the room's reverberant energy"})
 	case size > 1:
 		size = 1
 		fit.Clamped = append(fit.Clamped, Clamp{Param: "roomSize", Message: fmt.Sprintf("room %q's mid-band RT60 of %.2f s is longer than the %.2f s NSGo Game's reverb decays in at its largest roomSize of 1", room, rt60[1], decayOf((offsetRoom+scaleRoom)*loopMag(wm, pole))), Fix: "accept roomSize 1, or render the room's tail with kiln acoustics -ir and play it as a sound"})
@@ -106,4 +111,22 @@ func FitReverb(room string, rt60 [3]float64, rate int) (*ReverbFit, error) {
 	pr := scaleDamp * fit.Damping
 	fit.Decay = [3]float64{round(decayOf(gr), 3), round(decayOf(gr*loopMag(wm, pr)), 3), round(decayOf(gr*loopMag(wh, pr)), 3)}
 	return fit, nil
+}
+
+// ReverbEnergy is the energy NSGo Game's reverb with these parameters returns for a unit impulse, run as its SoftwareMixer runs it at rate Hz on one channel: the sum of the squared samples after the first, which holds only the dry part, until even the slowest comb has fallen over 75 dB. A sound zone's reverbSend scales the reverb's amplitude, so the reverb returns reverbSend² times this energy for the sound's own.
+func ReverbEnergy(roomSize, damping, wet float64, rate int) float64 {
+	fx, ok := sound.Reverb(roomSize, damping, wet).(sound.StatefulBusEffect)
+	if !ok || rate <= 0 {
+		return 0
+	}
+	g := offsetRoom + scaleRoom*min(max(roomSize, 0), 1)
+	secs := min(1.5*decayOf(g)+0.1, 30)
+	buf := make([]float32, int(secs*float64(rate)))
+	buf[0] = 1
+	fx.Instance(rate, 1).Process(buf)
+	var e float64
+	for _, v := range buf[1:] {
+		e += float64(v) * float64(v)
+	}
+	return e
 }

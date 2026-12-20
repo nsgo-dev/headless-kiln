@@ -5059,7 +5059,7 @@ kiln physprop [flags] <model.glb>
 
 ## kiln acoustics
 
-Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal.
+Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal, and NSGo Game sound zones in the level scene.
 
 ```sh
 kiln acoustics [flags] <level.scene.yaml|model.glb>
@@ -5068,9 +5068,10 @@ kiln acoustics [flags] <level.scene.yaml|model.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-buses file` |  | -engine nsgo: check the zones' send buses against this kiln audiopack -buses file and level the sends against its reverbs |
 | `-cell-size metres` | `0.5` | voxel edge in metres the rooms and doorways are found at |
 | `-drop-smaller-than metres` | `0.3` | leave out of the acoustic mesh every connected piece whose bounds are under this many metres on all three axes (0 keeps all) |
-| `-engine engines` |  | engines, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them) or unreal (ReverbEffect and AudioVolume settings and a script placing them) |
+| `-engine engines` |  | engines, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them), unreal (ReverbEffect and AudioVolume settings and a script placing them) or nsgo (an NSGo Game soundZone per room added to the scene, sending to the reverb buses of kiln audiopack -buses -acoustics, and a top-down picture of them) |
 | `-ir directory` |  | also write a convolution reverb impulse response WAV per room, \<level>.\<room>.ir.wav, to this directory: the direct sound, image-source early reflections off the room's walls and a late tail decaying at the room's RT60 in each band; the engine files and the JSON name them |
 | `-ir-bits bits` | `24` | -ir WAV bits per sample, 16 or 24 |
 | `-ir-channels channels` | `2` | -ir channels: 1 for mono or 2 for stereo with decorrelated tails |
@@ -5078,12 +5079,14 @@ kiln acoustics [flags] <level.scene.yaml|model.glb>
 | `-ir-rate rate` | `48000` | -ir sample rate in Hz, 32000 to 192000 |
 | `-ir-seconds seconds` |  | -ir length in seconds, up to 30 (default 1.5 times the room's longest band RT60, 0.1 to 10 s) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-listener-speed m/s` | `1.4` | -engine nsgo: the walking speed in m/s a zone's fade is the time to cross its doorway at |
 | `-material-map glob=preset` |  | glob=preset pairs separated by commas, such as 'Wall\*=plaster,Rug\*=carpet', that give the materials whose names match an acoustic preset (generic, brick, concrete, ceramic, gravel, carpet, glass, plaster, wood, metal, rock), ahead of their surface type |
 | `-max-error metres` | `0.1` | how far in metres simplifying the acoustic mesh may move a surface |
 | `-max-portal-width metres` | `4` | widest doorway in metres; a wider opening joins two spaces into one room |
 | `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
 | `-out-dir directory` | `out` | output directory for \<level>.acoustics.json, the acoustic mesh \<level>.acoustics.glb, the debug model \<level>.acoustics-debug.glb and the engine files |
 | `-seed seed` | `1` | -ir noise seed; the same seed writes the same bytes |
+| `-send-distance metres` |  | -engine nsgo: the source distance in metres whose diffuse to direct energy ratio each zone's reverbSend reproduces (default the distance at which the most reverberant room's send reaches 1) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<level name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity reverb zones and their editor script into this .unitypackage file |
 
@@ -9843,8 +9846,8 @@ kiln audiopack [flags] <file.wav|dir>...
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-acoustics report` |  | with -buses, give the effects bus a reverb whose decay fits a room's RT60 in this kiln acoustics report (\<level>.acoustics.json) |
-| `-acoustics-room room` |  | the room of -acoustics whose RT60 the reverb fits (default the largest by volume) |
+| `-acoustics report` |  | with -buses, add the auxiliary reverb buses the sound zones of kiln acoustics -engine nsgo send to, from this kiln acoustics report (\<level>.acoustics.json): one fully wet reverb bus, reverb, when the rooms share a room class, else reverb\_small, reverb\_medium and reverb\_large, each fitted to its largest room's RT60 |
+| `-acoustics-room room` |  | instead of a bus per room class, add one reverb bus, reverb, fitted to this room of -acoustics |
 | `-buses file` |  | also write the audio section of an NSGo Game game.yaml to this file (.yaml): a bus per group of clips (music, effects, voice, ambience, ui, from their folder or file name prefix) with a volume that sets the groups at fixed levels from their measured loudness, music and ambience ducked under voice, and the bus of each clip's .sound.yaml in -o |
 | `-captions` |  | write an NSGo Game \<name>.sound.yaml with an accessibility caption beside each clip in -o, updating only the caption of one already there, and the caption text as the string table captions.en.yaml |
 | `-captions-derive` | `true` | derive a caption from the file name for a clip the table and its .sound.yaml do not caption; false leaves it uncaptioned and reported |

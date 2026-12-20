@@ -26,12 +26,13 @@ type audiopackDuck struct {
 	ReleaseMs int64   `json:"releaseMs"`
 }
 
+// audiopackBuses is the report of -buses. Reverbs are the auxiliary reverb buses -acoustics added, which the sound zones of kiln acoustics -engine nsgo send to.
 type audiopackBuses struct {
-	File   string                 `json:"file"`
-	Buses  []mediabuses.BusReport `json:"buses"`
-	Duck   []audiopackDuck        `json:"duck"`
-	Reverb *mediabuses.ReverbFit  `json:"reverb,omitempty"`
-	Notes  []string               `json:"notes,omitempty"`
+	File    string                 `json:"file"`
+	Buses   []mediabuses.BusReport `json:"buses"`
+	Duck    []audiopackDuck        `json:"duck"`
+	Reverbs []mediabuses.ReverbBus `json:"reverbs,omitempty"`
+	Notes   []string               `json:"notes,omitempty"`
 }
 
 // busFlags are audiopack's -buses flags.
@@ -44,8 +45,8 @@ type busFlags struct {
 func defineBusFlags(fset *flag.FlagSet) *busFlags {
 	b := &busFlags{}
 	fset.StringVar(&b.out, "buses", "", "also write the audio section of an NSGo Game game.yaml to this `file` (.yaml): a bus per group of clips (music, effects, voice, ambience, ui, from their folder or file name prefix) with a volume that sets the groups at fixed levels from their measured loudness, music and ambience ducked under voice, and the bus of each clip's .sound.yaml in -o")
-	fset.StringVar(&b.acoustics, "acoustics", "", "with -buses, give the effects bus a reverb whose decay fits a room's RT60 in this kiln acoustics `report` (<level>.acoustics.json)")
-	fset.StringVar(&b.room, "acoustics-room", "", "the `room` of -acoustics whose RT60 the reverb fits (default the largest by volume)")
+	fset.StringVar(&b.acoustics, "acoustics", "", "with -buses, add the auxiliary reverb buses the sound zones of kiln acoustics -engine nsgo send to, from this kiln acoustics `report` (<level>.acoustics.json): one fully wet reverb bus, reverb, when the rooms share a room class, else reverb_small, reverb_medium and reverb_large, each fitted to its largest room's RT60")
+	fset.StringVar(&b.room, "acoustics-room", "", "instead of a bus per room class, add one reverb bus, reverb, fitted to this `room` of -acoustics")
 	return b
 }
 
@@ -102,7 +103,7 @@ func writeBuses(doc *audiopackResult, clips []mediabuses.Clip, o *mediabuses.Opt
 	if err := mediaexr.WriteFileAtomic(out, func(w io.Writer) error { _, err := w.Write(data); return err }); err != nil {
 		return err
 	}
-	sum := &audiopackBuses{File: out, Buses: l.Buses, Duck: []audiopackDuck{}, Reverb: l.Reverb, Notes: l.Notes}
+	sum := &audiopackBuses{File: out, Buses: l.Buses, Duck: []audiopackDuck{}, Reverbs: l.Reverbs, Notes: l.Notes}
 	if sum.Buses == nil {
 		sum.Buses = []mediabuses.BusReport{}
 	}
@@ -213,8 +214,8 @@ func busesSummary(w io.Writer, b *audiopackBuses) {
 	for _, d := range b.Duck {
 		fmt.Fprintf(w, "; %s ducked %g under %s", d.Bus, d.Amount, d.By)
 	}
-	if r := b.Reverb; r != nil {
-		fmt.Fprintf(w, "; effects reverb roomSize %g damping %g wet %g for room %q (RT60 %.2f s, reverb %.2f s)", r.RoomSize, r.Damping, r.Wet, r.Room, r.RT60[1], r.Decay[1])
+	for _, r := range b.Reverbs {
+		fmt.Fprintf(w, "; %s reverb roomSize %g damping %g for room %q (RT60 %.2f s, reverb %.2f s)", r.Name, r.Fit.RoomSize, r.Fit.Damping, r.Fit.Room, r.Fit.RT60[1], r.Fit.Decay[1])
 	}
 	fmt.Fprintf(w, " -> %s\n", b.File)
 	for _, n := range b.Notes {

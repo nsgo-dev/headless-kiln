@@ -7,18 +7,24 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/acoustics"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediabuses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
@@ -135,6 +141,11 @@ func TestAcousticsCLIUsageErrors(t *testing.T) {
 		{"acoustics", "a.glb", "-ir", "ir", "-ir-rate", "8000"},
 		{"acoustics", "a.glb", "-ir", "ir", "-ir-bits", "32"},
 		{"acoustics", "a.glb", "-ir", "ir", "-ir-seconds", "-1"},
+		{"acoustics", "a.glb", "-engine", "nsgo"},
+		{"acoustics", "a.glb", "-listener-speed", "2"},
+		{"acoustics", "a.glb", "-engine", "wwise", "-buses", "audio.yaml"},
+		{"acoustics", "a.scene.yaml", "-engine", "nsgo", "-listener-speed", "0"},
+		{"acoustics", "a.scene.yaml", "-engine", "nsgo", "-send-distance", "-1"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
@@ -241,5 +252,164 @@ func TestAcousticsCLIImpulseResponses(t *testing.T) {
 	}
 	if buf, err := audioconv.DecodeWAV(bytes.NewReader(data)); err != nil || buf.Channels != 1 || data[34] != 16 || buf.Frames() != 24000 {
 		t.Errorf("mono 16-bit 0.5 s WAV: %v, header %v", err, data[20:36])
+	}
+}
+
+// acousticsHall is three rooms in a row behind 0.5 m walls, 8 m deep and 2.5 m tall inside, joined by 2 m doorways in 1 m partitions: a carpeted 3 m booth, a bare concrete 6 m room and a bare concrete 12 m hall, which ring for a third of a second, about one and about two.
+var acousticsHall = strings.Join([]string{
+	"version: 4",
+	"name: three_rooms",
+	"layers:",
+	"  - name: main",
+	"    objects:",
+	"      - {id: booth_floor, mesh: box, x: 2.25, \"y\": 0.25, posZ: 4.5, scaleX: 4.5, scaleY: 0.5, scaleZ: 9, material: carpet.material.yaml}",
+	"      - {id: floor, mesh: box, x: 14.25, \"y\": 0.25, posZ: 4.5, scaleX: 19.5, scaleY: 0.5, scaleZ: 9, material: concrete.material.yaml}",
+	"      - {id: ceiling, mesh: box, x: 12, \"y\": 3.25, posZ: 4.5, scaleX: 24, scaleY: 0.5, scaleZ: 9, material: concrete.material.yaml}",
+	"      - {id: wall_west, mesh: box, x: 0.25, \"y\": 1.75, posZ: 4.5, scaleX: 0.5, scaleY: 2.5, scaleZ: 9, material: carpet.material.yaml}",
+	"      - {id: wall_east, mesh: box, x: 23.75, \"y\": 1.75, posZ: 4.5, scaleX: 0.5, scaleY: 2.5, scaleZ: 9, material: concrete.material.yaml}",
+	"      - {id: booth_north, mesh: box, x: 2, \"y\": 1.75, posZ: 0.25, scaleX: 3, scaleY: 2.5, scaleZ: 0.5, material: carpet.material.yaml}",
+	"      - {id: booth_south, mesh: box, x: 2, \"y\": 1.75, posZ: 8.75, scaleX: 3, scaleY: 2.5, scaleZ: 0.5, material: carpet.material.yaml}",
+	"      - {id: wall_north, mesh: box, x: 13.75, \"y\": 1.75, posZ: 0.25, scaleX: 20.5, scaleY: 2.5, scaleZ: 0.5, material: concrete.material.yaml}",
+	"      - {id: wall_south, mesh: box, x: 13.75, \"y\": 1.75, posZ: 8.75, scaleX: 20.5, scaleY: 2.5, scaleZ: 0.5, material: concrete.material.yaml}",
+	"      - {id: a_north, mesh: box, x: 4, \"y\": 1.75, posZ: 2, scaleX: 1, scaleY: 2.5, scaleZ: 3, material: concrete.material.yaml}",
+	"      - {id: a_south, mesh: box, x: 4, \"y\": 1.75, posZ: 7, scaleX: 1, scaleY: 2.5, scaleZ: 3, material: concrete.material.yaml}",
+	"      - {id: a_lintel, mesh: box, x: 4, \"y\": 2.75, posZ: 4.5, scaleX: 1, scaleY: 0.5, scaleZ: 2, material: concrete.material.yaml}",
+	"      - {id: b_north, mesh: box, x: 11, \"y\": 1.75, posZ: 2, scaleX: 1, scaleY: 2.5, scaleZ: 3, material: concrete.material.yaml}",
+	"      - {id: b_south, mesh: box, x: 11, \"y\": 1.75, posZ: 7, scaleX: 1, scaleY: 2.5, scaleZ: 3, material: concrete.material.yaml}",
+	"      - {id: b_lintel, mesh: box, x: 11, \"y\": 2.75, posZ: 4.5, scaleX: 1, scaleY: 0.5, scaleZ: 2, material: concrete.material.yaml}",
+	"",
+}, "\n")
+
+// TestAcousticsCLINSGo adds the three rooms' sound zones to the level scene, which still loads and holds them as NSGo Game soundZone objects; a rerun replaces them with the same bytes, and the zones find their send buses in the layout kiln audiopack -buses -acoustics writes from the same report, but not in one -acoustics-room fits to one room.
+func TestAcousticsCLINSGo(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"level.scene.yaml":       acousticsHall,
+		"carpet.material.yaml":   "type: material\nversion: 1\nname: Carpet\nbaseColor: '#803030'\n",
+		"concrete.material.yaml": "type: material\nversion: 1\nname: Concrete\nbaseColor: '#909090'\n",
+	}
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scene, out := filepath.Join(dir, "level.scene.yaml"), filepath.Join(dir, "out")
+	type report struct {
+		acoustics.Level
+		OK          bool                  `json:"ok"`
+		Files       []string              `json:"files"`
+		Scene       string                `json:"scene"`
+		SoundZones  *acoustics.SoundZones `json:"soundZones"`
+		Diagnostics []diag.Diagnostic     `json:"diagnostics"`
+	}
+	run := func(want int, extra ...string) (report, []byte) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		code := cliassetgraph.Run(append([]string{"acoustics", scene, "-engine", "nsgo", "-out-dir", out, "-json"}, extra...), nil, &stdout, &stderr)
+		if code != want {
+			t.Fatalf("exit %d, want %d: %s\n%s", code, want, stderr.String(), stdout.String())
+		}
+		var doc report
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("%v\n%s", err, stdout.String())
+		}
+		data, err := os.ReadFile(scene)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc, data
+	}
+	doc, written := run(clicore.ExitOK)
+	zs := doc.SoundZones
+	if !doc.OK || len(doc.Rooms) != 3 || len(doc.Portals) != 2 || zs == nil || len(zs.Zones) != 4 || doc.Scene != scene {
+		t.Fatalf("ok %v, %d rooms, %d portals, zones %+v; want three rooms and their zones in %s", doc.OK, len(doc.Rooms), len(doc.Portals), zs, scene)
+	}
+	// The booth, the room and the hall are a small, a medium and a large room, each with a reverb bus of its own.
+	var classes []string
+	for _, b := range zs.Reverbs {
+		classes = append(classes, b.Class)
+	}
+	if !slices.Equal(classes, []string{"small", "medium", "large"}) {
+		t.Errorf("reverb classes %q, want one bus per class", classes)
+	}
+	for _, z := range zs.Zones[1:] {
+		if z.SendBus != mediabuses.ReverbBusOf(zs.Reverbs, z.Room) || !(z.ReverbSend > 0 && z.ReverbSend <= 1) || z.Fade <= 0 {
+			t.Errorf("zone %+v", z)
+		}
+	}
+	if n := strings.Count(string(written), "soundZone:"); n != 4 || !strings.Contains(string(written), "kiln-acoustics") || !strings.Contains(string(written), "id: booth_floor") {
+		t.Errorf("the scene holds %d sound zones:\n%s", n, written)
+	}
+	sc, ds, err := climesh.LoadProjectScene(scene, "", "")
+	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		t.Fatalf("the scene with its zones does not load: %v %v", err, ds)
+	}
+	if got := sceneformat.ExtractSoundZones3D(sc.Doc); len(got) != 4 {
+		t.Errorf("NSGo Game reads %d zones from the scene, want 4", len(got))
+	}
+	img, err := os.ReadFile(filepath.Join(out, acoustics.ZonesPreviewFile("level")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := png.Decode(bytes.NewReader(img)); err != nil || !slices.Contains(doc.Files, filepath.Join(out, "level.soundzones.png")) {
+		t.Errorf("preview: %v, files %v", err, doc.Files)
+	}
+	if p := os.Getenv("KILN_ACOUSTICS_ZONES_PREVIEW"); p != "" {
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(p, "three-rooms.soundzones.png"), img, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The rerun analyses the same geometry, since the zones have none, and writes the same scene.
+	again, rewritten := run(clicore.ExitOK)
+	if !bytes.Equal(rewritten, written) || !reflect.DeepEqual(again.SoundZones, zs) {
+		t.Errorf("a rerun changed the scene or the zones:\n%s", rewritten)
+	}
+
+	layout := func(room string) string {
+		data, err := os.ReadFile(filepath.Join(out, "level.acoustics.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := mediabuses.ReadAcoustics("level.acoustics.json", data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := mediabuses.Build(nil, mediabuses.Options{Acoustics: a, Room: room})
+		if err != nil {
+			t.Fatal(err)
+		}
+		enc, err := mediabuses.Encode(&l.Audio)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(dir, "audio"+room+".yaml")
+		if err := os.WriteFile(p, enc, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	checked, _ := run(clicore.ExitOK, "-buses", layout(""))
+	for _, d := range checked.Diagnostics {
+		if d.Code == diag.CodeAcousticsSendBusUndefined {
+			t.Errorf("the level's own layout: %+v", d)
+		}
+	}
+	if !reflect.DeepEqual(checked.SoundZones.Zones, zs.Zones) {
+		t.Errorf("the level's own layout levels the sends differently: %+v", checked.SoundZones.Zones)
+	}
+	hall := doc.Rooms[2].Name
+	one, _ := run(clicore.ExitFailed, "-buses", layout(hall))
+	var undefined int
+	for _, d := range one.Diagnostics {
+		if d.Code == diag.CodeAcousticsSendBusUndefined && d.File == scene {
+			undefined++
+		}
+	}
+	if undefined != 3 {
+		t.Errorf("%d undefined send buses with one reverb fitted to %s, want 3: %+v", undefined, hall, one.Diagnostics)
 	}
 }

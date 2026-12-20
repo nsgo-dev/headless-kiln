@@ -1,8 +1,7 @@
-// Package mediabuses lays out the mixer buses of kiln audiopack -buses, as FMOD and Wwise mixer buses and Unity AudioMixer snapshots do: it sorts clips into music, effects, voice, ambience and UI groups by folder or file name, sets each group's bus volume from the clips' measured loudness so the groups sit at fixed relative levels, ducks music and ambience under voice, and fits a reverb on the effects bus to a kiln acoustics room's RT60. It writes the audio section of an NSGo Game game.yaml and checks it with NSGo Game's own parser.
+// Package mediabuses lays out the mixer buses of kiln audiopack -buses, as FMOD and Wwise mixer buses and Unity AudioMixer snapshots do: it sorts clips into music, effects, voice, ambience and UI groups by folder or file name, sets each group's bus volume from the clips' measured loudness so the groups sit at fixed relative levels, ducks music and ambience under voice, and lays out the auxiliary reverb buses the sound zones of kiln acoustics -engine nsgo send to, each fitted to a room class's RT60. It writes the audio section of an NSGo Game game.yaml and checks it with NSGo Game's own parser.
 package mediabuses
 
 import (
-	"cmp"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -85,7 +84,7 @@ func GroupOf(path string) (group, rule string, ok bool) {
 	return "", "", false
 }
 
-// Clip is one processed clip: its name, input, integrated loudness in LUFS (-Inf when silent) and sample rate, which the reverb fit uses.
+// Clip is one processed clip: its name, input, integrated loudness in LUFS (-Inf when silent) and sample rate.
 type Clip struct {
 	Name  string
 	Input string
@@ -93,7 +92,7 @@ type Clip struct {
 	Rate  int
 }
 
-// Options configures Build. Acoustics, when set, gives the effects bus a reverb fitted to the RT60 of the room named Room, or of its largest room when Room is empty.
+// Options configures Build. Acoustics, when set, adds the reverb send buses of its rooms (PlanReverbs), or with Room set one SendBus bus fitted to the RT60 of the room it names.
 type Options struct {
 	Acoustics *Acoustics
 	Room      string
@@ -114,7 +113,7 @@ type BusReport struct {
 type Layout struct {
 	Audio       project.Audio
 	Buses       []BusReport
-	Reverb      *ReverbFit
+	Reverbs     []ReverbBus
 	Assign      map[string]string
 	Rules       map[string]string
 	Notes       []string
@@ -141,7 +140,7 @@ func duckAmount(db float64) float32 {
 	return float32(round(1-math.Pow(10, db/20), 3))
 }
 
-// Build sorts clips into groups and lays out their buses, ducking and reverb, with diagnostics: audio-bus-unassigned for a clip in no group, audio-bus-spread for a group too uneven for one volume, audio-bus-no-duck for a voice bus nothing ducks under and audio-bus-effect-range for a reverb the runtime cannot reach.
+// Build sorts clips into groups and lays out their buses, ducking and reverb, with diagnostics: audio-bus-unassigned for a clip in no group, audio-bus-spread for a group too uneven for one volume, audio-bus-no-duck for a voice bus nothing ducks under and audio-bus-effect-range for a reverb bus the runtime cannot fit to its room.
 func Build(clips []Clip, o Options) (*Layout, error) {
 	l := &Layout{Assign: map[string]string{}, Rules: map[string]string{}}
 	add := func(sev, code, file, object, field, msg, fix string) {
@@ -223,33 +222,48 @@ func Build(clips []Clip, o Options) (*Layout, error) {
 	}
 
 	if a := o.Acoustics; a != nil {
-		if len(members[Effects]) == 0 {
-			l.Notes = append(l.Notes, fmt.Sprintf("no clip is on bus %q, so -acoustics adds no reverb", Effects))
-		} else {
-			room, err := a.Pick(o.Room)
-			if err != nil {
-				return nil, err
-			}
-			if room == nil {
-				l.Notes = append(l.Notes, fmt.Sprintf("%s has no enclosed room, so bus %q gets no reverb", a.File, Effects))
-			} else {
-				fit, err := FitReverb(room.Name, room.RT60, cmp.Or(members[Effects][0].Rate, 48000))
-				if err != nil {
-					return nil, fmt.Errorf("%s: room %q: %w", a.File, room.Name, err)
-				}
-				l.Reverb = fit
-				for i := range l.Audio.Buses {
-					if l.Audio.Buses[i].Name != Effects {
-						continue
-					}
-					l.Audio.Buses[i].Effects = []project.Effect{{Reverb: &project.Reverb{RoomSize: fit.RoomSize, Damping: fit.Damping, Wet: fit.Wet}}}
-					// The finding is on the written file, which the caller names.
-					for _, p := range fit.Clamped {
-						add(diag.Warning, diag.CodeAudioBusEffectRange, "", Effects, fmt.Sprintf("audio.buses[%d].effects[0].reverb.%s", i, p.Param), p.Message, p.Fix)
-					}
-				}
+		buses, err := reverbBuses(a, o.Room)
+		if err != nil {
+			return nil, err
+		}
+		if len(buses) == 0 {
+			l.Notes = append(l.Notes, fmt.Sprintf("%s has no enclosed room with a reverberation time, so -acoustics adds no reverb bus", a.File))
+		}
+		for _, b := range buses {
+			i := len(l.Audio.Buses)
+			l.Audio.Buses = append(l.Audio.Buses, project.Bus{Name: b.Name, Effects: []project.Effect{{Reverb: &project.Reverb{RoomSize: b.Fit.RoomSize, Damping: b.Fit.Damping, Wet: b.Fit.Wet}}}})
+			// The finding is on the written file, which the caller names.
+			for _, p := range b.Fit.Clamped {
+				add(diag.Warning, diag.CodeAudioBusEffectRange, "", b.Name, fmt.Sprintf("audio.buses[%d].effects[0].reverb.%s", i, p.Param), p.Message, p.Fix)
 			}
 		}
+		l.Reverbs = buses
 	}
 	return l, nil
+}
+
+// reverbBuses are the reverb send buses of a: one per room class (PlanReverbs), or with room set one SendBus bus fitted to that room for every room.
+func reverbBuses(a *Acoustics, room string) ([]ReverbBus, error) {
+	if room == "" {
+		buses, err := PlanReverbs(a.Rooms, MixRate)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", a.File, err)
+		}
+		return buses, nil
+	}
+	r, err := a.Pick(room)
+	if err != nil {
+		return nil, err
+	}
+	fit, err := FitReverb(r.Name, r.RT60, MixRate)
+	if err != nil {
+		return nil, fmt.Errorf("%s: room %q: %w", a.File, r.Name, err)
+	}
+	b := ReverbBus{Name: SendBus, Fit: fit}
+	for i := range a.Rooms {
+		if reverberant(&a.Rooms[i]) {
+			b.Rooms = append(b.Rooms, a.Rooms[i].Name)
+		}
+	}
+	return []ReverbBus{b}, nil
 }
