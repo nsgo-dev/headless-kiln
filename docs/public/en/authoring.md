@@ -769,6 +769,17 @@ layers:
 - Layers are placed in order, so a zone names only an earlier layer, and `minDist` spaces points within a layer. Each layer's random sequence comes from `-seed` and its name, so adding or editing a later layer leaves the earlier ones where they were.
 - The `.glb` holds every layer's instances, one shared mesh per asset file; `-json` gives each point its `layer` and each layer its stats, with `allowedArea` the eligible area its zones leave open.
 
+### Scattering as an NSGo Game placement
+
+`kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -engine nsgo -apply -o out/forest.placement.yaml` writes the layers as an NSGo Game procedural placement instead of baked instances, which the game re-runs on its terrain and per streamed cell (`procgen.Placement.PointsForCell`, `sceneformat.RunPlacementForCell`), as Unreal PCG does. The per-layer flags work too, as one layer named `scatter`.
+
+- Each layer becomes a `surface` sampler (`minDistance` from `minDist`, else `density`), then `slope`, `height`, a `subtract` of its keep-out zones, `distanceTo` filters for `layer` zones and a `density` filter when needed; the last step is named after the layer and carries `rotation` (`yawRandom`), `scale`, `alignToNormal` (`normalAlign`) and the weighted `spawn`.
+- Zones are written exactly as circles and polygons: a grown polygon or mesh adds a rectangle along and a circle at each end of its outline edges, and a spline a rectangle and end circles per segment. A `layer` zone keeps `footprint` times the layer's largest scale plus `distance`.
+- The surface is baked top-down to `<name>.terrain.yaml` and `<name>.height.png` (`-heightmap-res`, 257 samples along its longer side). Each asset becomes `<name>.<asset>.glb`, which the placement spawns by file name. `densityAttr` is baked into `<name>.<layer>.density.png`, and samples off the surface into `<name>.coverage.density.png`; NSGo Game's scene runner loads no density map files, so a game passes them in `PlacementInput.DensityMaps` under the names `-json` lists.
+- `count` and `density` are calibrated: kiln scatters the rules itself, and each layer's density, or the share a Poisson layer's density filter keeps, is tuned until NSGo Game places as many points on this terrain.
+- `tiltMax`, `sink` and `near` zones other than layers have no equivalent and are dropped; `-json` and the summary list every dropped or approximated option, and each layer's `streaming` says whether its cells join seamlessly. A Poisson layer resamples each cell, and `distanceTo` sees only the cell's points, so their rules hold within a cell.
+- `-apply` writes `<name>.scene.yaml`, the terrain with the placement applied by `sceneformat.ApplyPlacement`, to compare with the `.glb` kiln bakes from the same rules.
+
 ### Road networks
 
 `kiln roadnet town.roadnet.yaml -terrain hills.glb -include-terrain -lane-graph out/town.lanes.json -o out/town.glb` builds a network's roads, the junctions between them and the lanes traffic drives in one pass (`kiln spec roadnet` lists a network file's keys).

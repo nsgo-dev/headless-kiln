@@ -184,6 +184,23 @@ func ScatterByRules(surface *sceneclothedit1.Scene, rules *ScatterRules, seed in
 	return out, nil
 }
 
+// ScatterZonePrims turns the zones that are not layer zones into XZ primitives, reading each mesh and navmesh file once; layer zones, which need the layers placed before them, are skipped.
+func ScatterZonePrims(surface *sceneclothedit1.Scene, zones []scenescatter.ScatterZone, load ScatterRuleLoader) ([][]scenescatter.ScatterZonePrim, error) {
+	zb := scatterZoneBuilder{surface: surface, load: load, meshes: map[string][]scenescatter.ScatterZonePrim{}, navmeshes: map[string]*scenescatter.NavMeshData{}, layers: map[string][]scenescatter.ScatterDisc{}}
+	out := make([][]scenescatter.ScatterZonePrim, len(zones))
+	for i, z := range zones {
+		if z.Layer != "" {
+			continue
+		}
+		ps, err := zb.zone(z)
+		if err != nil {
+			return nil, fmt.Errorf("scene: scatter zone %d: %w", i, err)
+		}
+		out[i] = ps
+	}
+	return out, nil
+}
+
 func (l ScatterLayerSpec) ScatterOptions(load ScatterRuleLoader) (scenescatter.ScatterOptions, error) {
 	rule := scenescatter.ScatterLayerRule{MinSpacing: l.MinDist, MinSlopeDeg: l.MinSlope, MaxSlopeDeg: 90, NormalAlign: l.NormalAlign}
 	if l.MaxSlope != nil {

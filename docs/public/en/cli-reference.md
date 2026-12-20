@@ -1961,11 +1961,14 @@ kiln scatter [flags] <surface>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-apply` |  | with -engine nsgo, also write \<name>.scene.yaml: the baked terrain with the placement applied by NSGo Game, to compare with kiln's own scatter |
 | `-count N` |  | target number N of placed instances (defaults to 100 when neither -count nor -density is set) |
 | `-density pts/m^2` |  | target instance density in pts/m^2 of eligible surface area (excludes -count) |
 | `-density-attr attribute` |  | scale density per point by a surface attribute in \[0, 1\]: color:\<r\|g\|b\|a> (COLOR\_0), weight:\<joint> (skin weight) or texture:\<r\|g\|b\|a> (-density-texture through TEXCOORD\_0) |
 | `-density-texture file` |  | density mask image file sampled by -density-attr texture:\<channel> |
 | `-density-threshold t` |  | drop points whose -density-attr factor is below t in \[0, 1\] |
+| `-engine engine` |  | write the layers for an engine instead of baking them: nsgo writes -o \<name>.placement.yaml, an NSGo Game procedural placement the game re-runs per streamed cell, beside a prototype .glb per instance and the surface baked to a terrain |
+| `-heightmap-res samples` | `257` | with -engine nsgo, heightmap samples along the longer side of the surface |
 | `-include-surface` |  | include the base surface mesh in the exported .glb |
 | `-instance file` |  | instance mesh files (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |
