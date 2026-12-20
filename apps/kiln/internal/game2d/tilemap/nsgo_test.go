@@ -182,7 +182,7 @@ func TestNSGoSceneLights(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := m.NSGo("level", "level.tileset.yaml")
+	data, err := m.NSGo("level", "level.tileset.yaml", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
