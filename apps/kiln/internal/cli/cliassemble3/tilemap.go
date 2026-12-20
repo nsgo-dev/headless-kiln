@@ -9,10 +9,12 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -75,6 +77,19 @@ type TilemapResult struct {
 	// SceneTileset is the NSGo Game YAML tileset the scene's grid places.
 	SceneTileset string            `json:"sceneTileset,omitempty"`
 	Navmesh      *navmesh2d.Report `json:"navmesh,omitempty"`
+	Chunks       *tilemapChunksDoc `json:"chunks,omitempty"`
+}
+
+// tilemapChunksDoc reports -chunks: Columns by Rows chunks of Size tiles cover the map, Dir holds the scene's chunk stores, one directory of Files chunk_<x>_<y>.yaml files in all per tile layer, World is the Tiled .world placing Maps maps, the objects map included, and Empty lists the chunks without a tile, left out of both.
+type tilemapChunksDoc struct {
+	Size    int      `json:"size"`
+	Columns int      `json:"columns"`
+	Rows    int      `json:"rows"`
+	Dir     string   `json:"dir,omitempty"`
+	Files   int      `json:"files,omitempty"`
+	World   string   `json:"world,omitempty"`
+	Maps    int      `json:"maps,omitempty"`
+	Empty   [][2]int `json:"empty"`
 }
 
 func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -86,7 +101,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		navRadius                                       float64
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
-		rooms                                           int
+		rooms, chunks                                   int
 		flip, nav, occluders, asJSON                    bool
 	)
 	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east (\"hex\": \"pointy\") or north (\"flat\"), that border the terrain")
@@ -110,6 +125,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&navmeshOut, "navmesh", "", "bake a 2D navigation mesh of the open cells into an NSGo Game navmesh `file` (.yaml, as navbake.Parse reads), as Godot's NavigationPolygon bake does: shrunk by -nav-radius and cut into convex polygons, the door markers' cells tagged with area door and flags walk and door; on every grid")
 	fs.Float64Var(&navRadius, "nav-radius", 0, fmt.Sprintf("agent radius in `pixels` (0-%d) -navmesh keeps paths from the walls and the map's edge", navmesh2d.MaxRadius))
 	fs.StringVar(&navmeshPreview, "navmesh-preview", "", "write a PNG `file` of the map's cells with the -navmesh polygons and the longest path from the player start (or the first polygon) drawn over them")
+	fs.IntVar(&chunks, "chunks", 0, fmt.Sprintf("split an orthogonal map into chunks of `N` tiles a side, a power of two from %d to %d, for NSGo Game's tilemap chunk streaming, as Tiled's infinite maps and .world files and LDtk's multi-level worlds split a large map: the scene (-o) keeps its collision and decor layers and leaves its tiles to <scene>.chunks/<layer>/chunk_<x>_<y>.yaml, one DirChunkStore of NSGo Game's chunk YAML per tile layer, and the Tiled map (-tmx) becomes a .world of the same name placing <map>.chunks/<map>_<x>_<y> per chunk and <map>_objects with the object groups whole; the last chunks of a map they do not divide overhang it with empty cells (the scene's) or are cut at its edge (Tiled's), and chunks without a tile are left out, since the stream loads a missing chunk empty; the LDtk project, Godot scene and navmesh stay whole", gametilemap.MinChunkSize, gametilemap.MaxChunkSize))
 	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -185,6 +201,14 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if out != "" && !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
 		}
+		chunkSet := false
+		fs.Visit(func(f *flag.Flag) { chunkSet = chunkSet || f.Name == "chunks" })
+		if chunkSet && !gametilemap.ValidChunkSize(chunks) {
+			return clicore.Usagef("-chunks must be a power of two from %d to %d tiles, as NSGo Game's chunks are, got %d", gametilemap.MinChunkSize, gametilemap.MaxChunkSize, chunks)
+		}
+		if chunkSet && !slices.Contains(layers, tilemap.Ground) && !slices.Contains(layers, tilemap.Walls) {
+			return clicore.Usagef("-chunks splits the tile layers; add ground or walls to -layers")
+		}
 
 		doc := TilemapResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "tilemap", Diagnostics: []diag.Diagnostic{}},
@@ -227,6 +251,12 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				tmxOut = filepath.Join("out", "tilemap.tmx")
 				out = ""
 			}
+		}
+		if chunkSet && !ortho {
+			return clicore.Usagef("-chunks splits orthogonal maps only: NSGo Game's chunk stream and a Tiled world lay chunks out as rectangles, which a %s map's are not", grid.Orientation)
+		}
+		if chunkSet && out == "" && tmxOut == "" {
+			return clicore.Usagef("-chunks splits the NSGo Game scene (-o) and the Tiled map (-tmx); name one of them")
 		}
 		if out != "" && !ortho {
 			// NSGo Game's inline TilemapDoc has no orientation fields yet (https://github.com/nsgo-dev/nsgo-game/issues/4113), so non-orthogonal maps go to a .tmx the scene loads through tilemap.source.
@@ -308,18 +338,24 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return err
 			}
-			write := m.TMX
-			if ext := strings.ToLower(filepath.Ext(tmxOut)); ext == ".tmj" || ext == ".json" {
-				write = m.TMJ
+			if chunkSet {
+				if err := writeTiledChunks(m, tmxOut, chunks, ts, &doc); err != nil {
+					return fail(err)
+				}
+			} else {
+				write := m.TMX
+				if ext := strings.ToLower(filepath.Ext(tmxOut)); ext == ".tmj" || ext == ".json" {
+					write = m.TMJ
+				}
+				data, err := write(tsRef, imgRef)
+				if err != nil {
+					return fail(err)
+				}
+				if err := clibakemaps.WriteTilesetFile(tmxOut, data); err != nil {
+					return err
+				}
+				doc.TMX = tmxOut
 			}
-			data, err := write(tsRef, imgRef)
-			if err != nil {
-				return fail(err)
-			}
-			if err := clibakemaps.WriteTilesetFile(tmxOut, data); err != nil {
-				return err
-			}
-			doc.TMX = tmxOut
 		}
 		if ldtkOut != "" {
 			imgRef, err := clibakemaps.TilesetImageRef(ldtkOut, ts.Image)
@@ -373,6 +409,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return fail(err)
 			}
 			data, err := m.NSGo(clicore.SceneBase(out), tsFile)
+			if chunkSet {
+				data, err = m.NSGoChunked(clicore.SceneBase(out))
+			}
 			if err != nil {
 				return fail(err)
 			}
@@ -383,6 +422,14 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			doc.Scene, doc.SceneTileset = out, tsOut
+			if chunkSet {
+				if err := writeStreamChunks(m, strings.TrimSuffix(out, out[len(out)-len(".scene.yaml"):])+".chunks", chunks, &doc); err != nil {
+					return fail(err)
+				}
+			}
+		}
+		if c := doc.Chunks; c != nil && len(c.Empty) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, chunkEmptyDiagnostic(c.Empty))
 		}
 		if navmeshOut != "" {
 			if err := writeTilemapNavmesh(m, navmeshOut, navmeshPreview, navRadius, &doc); err != nil {
@@ -401,6 +448,14 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					fmt.Fprintln(a.Stdout, p)
 				}
 			}
+			if c := doc.Chunks; c != nil {
+				fmt.Fprintf(a.Stdout, "%dx%d chunks of %d tiles, %d without a tile left out\n", c.Columns, c.Rows, c.Size, len(c.Empty))
+				for _, p := range []string{c.Dir, c.World} {
+					if p != "" {
+						fmt.Fprintln(a.Stdout, p)
+					}
+				}
+			}
 			if n := doc.Navmesh; n != nil {
 				fmt.Fprintf(a.Stdout, "%s (%d polygons, %d doors, %d island(s), radius %g)\n", n.File, n.Polygons, n.Doors, n.Islands, n.Radius)
 				if n.Preview != "" {
@@ -409,6 +464,107 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}
+
+// chunksDoc is doc's -chunks report for chunks of size tiles, made on first use.
+func chunksDoc(m *tilemap.Map, size int, doc *TilemapResult) *tilemapChunksDoc {
+	if doc.Chunks == nil {
+		cols, rows := m.ChunkGrid(size)
+		doc.Chunks = &tilemapChunksDoc{Size: size, Columns: cols, Rows: rows, Empty: [][2]int{}}
+	}
+	return doc.Chunks
+}
+
+// streamChunkFile matches the names NSGo Game's DirChunkStore gives YAML chunk files.
+var streamChunkFile = regexp.MustCompile(`^chunk_-?[0-9]+_-?[0-9]+\.yaml$`)
+
+// writeStreamChunks writes m's tile layers as chunks of size tiles into dir, one NSGo Game DirChunkStore per layer, and removes the chunk files an earlier run left there that this one did not write, which the stream would otherwise load in place of empty chunks.
+func writeStreamChunks(m *tilemap.Map, dir string, size int, doc *TilemapResult) error {
+	chunks, empty, err := m.StreamChunks(size)
+	if err != nil {
+		return err
+	}
+	written := map[string]bool{}
+	for _, c := range chunks {
+		store := gametilemap.NewDirChunkStore(filepath.Join(dir, c.Layer), gametilemap.ChunkFormatYAML)
+		coord := gametilemap.ChunkCoord{X: c.X, Y: c.Y}
+		if err := store.SaveChunk(coord, c.YAML); err != nil {
+			return err
+		}
+		written[store.Path(coord)] = true
+	}
+	for _, l := range m.Layers {
+		ents, err := os.ReadDir(filepath.Join(dir, l.Name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, e := range ents {
+			p := filepath.Join(dir, l.Name, e.Name())
+			if streamChunkFile.MatchString(e.Name()) && !written[p] {
+				if err := os.Remove(p); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	c := chunksDoc(m, size, doc)
+	c.Dir, c.Files, c.Empty = dir, len(chunks), empty
+	return nil
+}
+
+// writeTiledChunks writes m as a Tiled world of chunks of size tiles: tmxOut's name with .world, placing the chunk maps and the objects map in the directory of its name with .chunks, in tmxOut's format.
+func writeTiledChunks(m *tilemap.Map, tmxOut string, size int, ts *tilemap.Tileset, doc *TilemapResult) error {
+	ext := filepath.Ext(tmxOut)
+	base := strings.TrimSuffix(filepath.Base(tmxOut), ext)
+	world := strings.TrimSuffix(tmxOut, ext) + ".world"
+	dir := base + ".chunks"
+	// The chunk maps name the tileset or its sheet from their own directory.
+	inDir := filepath.Join(filepath.Dir(tmxOut), dir, base+ext)
+	var tsRef, imgRef string
+	var err error
+	if ts.TSX {
+		tsRef, err = clibakemaps.TilesetImageRef(inDir, ts.Path)
+	} else {
+		imgRef, err = clibakemaps.TilesetImageRef(inDir, ts.Image)
+	}
+	if err != nil {
+		return err
+	}
+	files, data, empty, err := m.TiledChunks(size, dir, base, strings.ToLower(ext), tsRef, imgRef)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		if err := clibakemaps.WriteTilesetFile(filepath.Join(filepath.Dir(world), filepath.FromSlash(f.Name)), f.Data); err != nil {
+			return err
+		}
+	}
+	if err := clibakemaps.WriteTilesetFile(world, data); err != nil {
+		return err
+	}
+	c := chunksDoc(m, size, doc)
+	c.World, c.Maps, c.Empty = world, len(files), empty
+	return nil
+}
+
+// chunkEmptyDiagnostic reports the chunks -chunks left out for holding no tile, naming the first eight.
+func chunkEmptyDiagnostic(empty [][2]int) diag.Diagnostic {
+	at := ""
+	for i, c := range empty {
+		if i == 8 {
+			at += fmt.Sprintf(" and %d more", len(empty)-8)
+			break
+		}
+		at += fmt.Sprintf(" (%d, %d)", c[0], c[1])
+	}
+	return diag.Diagnostic{
+		Severity: diag.Info, Code: diag.CodeTilemapChunkEmpty, Stage: diag.StageExport,
+		Message: fmt.Sprintf("%d chunk(s) hold no tile on any layer and were not written, since NSGo Game's chunk stream loads a chunk its store does not hold as an empty one, and the Tiled world leaves them out: at%s", len(empty), at),
+		Fix:     "nothing to fix when the area is meant to be empty, which a game streams as empty chunks; a plan that reaches it, or larger chunks, fills them",
 	}
 }
 

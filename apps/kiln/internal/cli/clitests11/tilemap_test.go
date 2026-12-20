@@ -2,6 +2,7 @@ package clitests11
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind/navbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -159,6 +161,176 @@ func TestTilemapFromTileset(t *testing.T) {
 	}
 	if err := json.Unmarshal(data, &jm); err != nil || jm.Type != "map" || len(jm.Tilesets) != 1 || jm.Tilesets[0].Source != "../tiles/ground.tsx" {
 		t.Errorf("the Tiled JSON map does not name the .tsx: %v\n%.400s", err, data)
+	}
+}
+
+// TestTilemapChunks paints a dungeon 16-tile chunks do not divide as a chunked NSGo Game scene and a chunked Tiled map: NSGo Game's ChunkStream streams the chunk files back to the tiles of the same map's unchunked scene cell for cell, the scene keeps the collision and decor layers whole, NSGo Game's LoadTiledWorld loads the .world's maps, a second run writes the same bytes and removes a stale chunk file, and a plan whose open cells reach only some chunks reports the others as tilemap-chunk-empty.
+func TestTilemapChunks(t *testing.T) {
+	const size = 16
+	dir := t.TempDir()
+	kit := filepath.Join(dir, "kit")
+	if err := os.Mkdir(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTilesetKit(t, kit)
+	meta := filepath.Join(dir, "tiles", "ground.json")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tileset", "-size", "16x16", "-ss", "1", "-o", filepath.Join(dir, "tiles", "ground.png"), kit); code != clicore.ExitOK {
+		t.Fatalf("tileset failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	flags := []string{"tilemap", "-tileset", meta, "-size", "40x24", "-seed", "3", "-layers", "ground,walls,decor", "-flip", "-json"}
+	whole := filepath.Join(dir, "whole.scene.yaml")
+	if code, stdout, stderr := clitest1.RunCapture(t, append(flags, "-o", whole)...); code != clicore.ExitOK {
+		t.Fatalf("tilemap failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	sceneOut, tmx := filepath.Join(dir, "level.scene.yaml"), filepath.Join(dir, "maps", "level.tmx")
+	chunked := append(flags, "-chunks", "16", "-o", sceneOut, "-tmx", tmx)
+	code, stdout, stderr := clitest1.RunCapture(t, chunked...)
+	if code != clicore.ExitOK {
+		t.Fatalf("tilemap -chunks failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	var doc cliassemble3.TilemapResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	chunkDir, world := filepath.Join(dir, "level.chunks"), filepath.Join(dir, "maps", "level.world")
+	c := doc.Chunks
+	if !doc.OK || c == nil || c.Size != size || c.Columns != 3 || c.Rows != 2 || c.Dir != chunkDir || c.Files == 0 || c.World != world || c.Maps != 7 || len(c.Empty) != 0 || doc.TMX != "" || len(doc.Diagnostics) != 0 {
+		t.Fatalf("unexpected report: %s", stdout)
+	}
+
+	ws, ds, err := scene2d.Load2D(whole)
+	if err != nil {
+		t.Fatalf("the whole scene does not load: %v %v", err, ds)
+	}
+	var ref *gametilemap.Tilemap
+	for _, l := range ws.Built2D.Layers {
+		if l.Map != nil {
+			ref = l.Map
+		}
+	}
+	if ref == nil {
+		t.Fatal("the whole scene built no tilemap")
+	}
+	cs, ds, err := scene2d.Load2D(sceneOut)
+	if err != nil {
+		t.Fatalf("the chunked scene does not load: %v %v", err, ds)
+	}
+	for _, l := range cs.Built2D.Layers {
+		if l.Map != nil {
+			t.Fatal("the chunked scene still holds the tile grid")
+		}
+	}
+	sd, err := os.ReadFile(sceneOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sdoc, err := sceneformat.Parse(sd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sdoc.Layers) != 2 || sdoc.Layers[0].Name != "collision" || len(sdoc.Layers[0].Objects) != doc.Collision || len(sdoc.Layers[1].Objects) != doc.Markers {
+		t.Fatalf("the chunked scene's layers: %+v", sdoc.Layers)
+	}
+
+	gm := gametilemap.NewInfinite(16, 16)
+	for _, l := range ref.Layers {
+		gm.Layers = append(gm.Layers, gametilemap.NewChunkedTileLayer(l.Name, size))
+	}
+	for i, l := range gm.Layers {
+		s := gametilemap.NewChunkStream(gametilemap.ChunkStreamConfig{
+			Map: gm, LayerIndex: i, LoadRadius: 3,
+			Store:   gametilemap.NewDirChunkStore(filepath.Join(chunkDir, l.Name), gametilemap.ChunkFormatYAML),
+			OnError: func(coord gametilemap.ChunkCoord, err error) { t.Errorf("layer %s chunk %v: %v", l.Name, coord, err) },
+		})
+		s.Update(core.Point{X: 8, Y: 8})
+	}
+	for i, l := range ref.Layers {
+		for y := range ref.Height {
+			for x := range ref.Width {
+				if got, want := gm.TileAt(i, x, y), ref.TileAt(i, x, y); got != want {
+					t.Fatalf("layer %s cell %d,%d streams as %#x, the whole scene has %#x", l.Name, x, y, got, want)
+				}
+			}
+		}
+	}
+
+	wd, err := os.ReadFile(world)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lw, err := gametilemap.LoadTiledWorld(wd, gametilemap.TiledWorldLoader{LoadMap: func(name string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(filepath.Dir(world), filepath.FromSlash(name)))
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lw.Levels) != c.Maps {
+		t.Fatalf("the world holds %d levels, want %d", len(lw.Levels), c.Maps)
+	}
+	for _, lv := range lw.Levels[1:] {
+		m, err := lv.Load()
+		if err != nil {
+			t.Fatalf("%s: %v", lv.FileName, err)
+		}
+		x0, y0 := int(m.Origin.X)/16, int(m.Origin.Y)/16
+		for i := range ref.Layers {
+			for y := range m.Height {
+				for x := range m.Width {
+					if got, want := m.TileAt(i, x, y), ref.TileAt(i, x0+x, y0+y); got != want {
+						t.Fatalf("%s cell %d,%d is %#x, the whole scene has %#x", lv.FileName, x, y, got, want)
+					}
+				}
+			}
+		}
+	}
+
+	// A second run writes the same bytes and removes the chunk file an earlier run left.
+	snapshot := func() map[string]string {
+		files := map[string]string{}
+		for _, root := range []string{chunkDir, filepath.Join(dir, "maps")} {
+			if err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				data, err := os.ReadFile(p)
+				files[p] = string(data)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return files
+	}
+	first := snapshot()
+	stale := filepath.Join(chunkDir, "ground", "chunk_9_9.yaml")
+	if err := os.WriteFile(stale, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, chunked...); code != clicore.ExitOK {
+		t.Fatalf("second run failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Errorf("the stale chunk file is still there: %v", err)
+	}
+	if second := snapshot(); !maps.Equal(first, second) {
+		t.Error("a second run wrote other files or bytes")
+	}
+
+	// Open cells in the first 8 columns of a 20-column map leave chunk columns 1 and 2 without a ground tile.
+	asciiMap := filepath.Join(dir, "west.txt")
+	if err := os.WriteFile(asciiMap, []byte("####################\n#@.....#############\n#......#############\n####################\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr = clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-map", asciiMap, "-layers", "ground", "-chunks", "8", "-o", filepath.Join(dir, "west.scene.yaml"), "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("tilemap -chunks 8 failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	doc = cliassemble3.TilemapResult{}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	if c := doc.Chunks; c == nil || c.Files != 1 || !slices.Equal(c.Empty, [][2]int{{1, 0}, {2, 0}}) || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeTilemapChunkEmpty || doc.Diagnostics[0].Severity != diag.Info {
+		t.Fatalf("unexpected report: %s", stdout)
 	}
 }
 
@@ -362,6 +534,9 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-navmesh-preview", "nav.png"},
 		{"tilemap", "-tileset", "x.json", "-navmesh", "nav.json"},
 		{"tilemap", "-tileset", "x.json", "-navmesh", "nav.yaml", "-nav-radius", "-1"},
+		{"tilemap", "-tileset", "x.json", "-chunks", "12"},
+		{"tilemap", "-tileset", "x.json", "-chunks", "512"},
+		{"tilemap", "-tileset", "x.json", "-chunks", "16", "-layers", "decor"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d", args, code, clicore.ExitUsage)
