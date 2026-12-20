@@ -499,6 +499,26 @@ kiln audiobake -sound song.wav -beatmap out/song.osu.txt -format osu
 - `-format osu` writes only the `[TimingPoints]` section of an osu! beatmap (file format v14): an uninherited point per tempo at a whole millisecond, with the meter, the default sample set and full volume. Paste it into the `.osu` file.
 - `-click` writes the track at half level with a click on every beat, higher on downbeats, as a 16-bit WAV to check the grid by ear. Every output is the same bytes on every run.
 
+### Engine loops by RPM
+
+`kiln enginesound` synthesizes a vehicle's engine as a set of seamless loops at RPM steps, as the engine designers of FMOD and Wwise and REV-style loop sets do, so a game crossfades them by RPM instead of pitching one recording across the whole range.
+
+```sh
+kiln enginesound -preset v8 -steps 8 -load both -out audio/engine
+kiln enginesound -preset motorbike -idle-rpm 1400 -max-rpm 10500 -seed 3 -out audio/bike
+kiln enginesound -preset inline4 -cylinders 6 -name inline6 -loop-ms 3000 -json -out audio/inline6
+```
+
+- The presets are `inline4`, `v8` (cross-plane, firing 1-8-4-3-6-5-7-2), `motorbike` (a 90-degree V-twin firing at 0 and 270 degrees), `electric` (a four-pole-pair motor with gear whine) and `prop-plane` (a nine-cylinder radial turning a three-blade propeller at half speed). `-cylinders` sets the count, the pole pairs for `electric`, and fires a count other than the preset's evenly. `-idle-rpm` and `-max-rpm` override the range.
+- The `-steps` (8) RPM steps run from idle to max at equal pitch ratios, rounded to whole RPM. A four-stroke engine fires at rpm/60 x cylinders/2. Each loop aims at `-loop-ms` (2000) and holds a whole number of engine cycles in a whole number of samples, so it is built at an RPM a fraction away from its step, which the manifest records.
+- Each firing is a combustion pulse with per-cylinder gain and random timing and strength. The pulses pass through the exhaust's resonances and a low-pass that opens with RPM, under band-limited intake noise and mechanical ticks that breathe with each firing. `-load on` (the default) is the open throttle, `off` the coasting engine with weaker, darker pulses and afterfire pops, and `both` writes the two sets.
+- Every part is rendered and filtered around a circle of the loop's length, so the end flows into the start. Each loop starts at a rising zero crossing and carries a WAV `smpl` loop over all of its frames.
+- One gain normalizes the whole set to a -1 dBFS peak, so the loops keep their relative loudness. The same flags and `-seed` write the same bytes.
+- Output is 16-bit mono WAV at `-rate` (44100), `<name>-<load>-<rpm>.wav` with the RPM zero-padded to five digits, and `<name>.engine.yaml`. `-name` defaults to the preset.
+- NSGo Game has no RPM-layered sound or blend container, so the manifest is Kiln's own. It lists the engine, then each loop's file, load, step and exact RPM, frames, cycles, firings and firing frequency. It gives the RPM range each loop plays over with the playback rates at its ends, and the `crossfades` between neighbours of one load. Each crossfade spans the middle `-crossfade` (0.5) of the two steps' pitch interval around its geometric mean, with an equal-power curve.
+- A game plays each loop at rate rpm/<loop rpm>. NSGo's `Playback.SetRate` takes 0.5 to 2, and the command notes any loop whose range needs more; add steps for those. Blend the on- and off-load loops of one RPM by throttle.
+- `-json` reports the manifest's contents and its path.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.

@@ -9684,6 +9684,30 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 | `-sprite file` |  | also pack the sounds into this audio sprite file (.wav), with \<name>.json, \<name>.howler.json and \<name>.phaser.json beside it, as kiln audiopack -sprite does |
 | `-variants N` | `1` | write N sounds, \<name>-1 to \<name>-N with the numbers zero-padded to one width: the first is the sound itself and the rest are seeded mutations of it |
 
+## kiln enginesound
+
+Synthesize a set of seamless vehicle engine loops at RPM steps for runtime crossfading, as FMOD and Wwise engine designers and REV-style loop sets do: firing pulses with per-cylinder jitter through exhaust resonances, with intake and mechanical noise, each loop a whole number of engine cycles, written as 16-bit WAVs with loop points and a YAML manifest of each loop's RPM and the crossfade ranges between neighbours.
+
+```sh
+kiln enginesound [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crossfade share` | `0.5` | share of each pitch interval between neighbouring steps that they crossfade over (0..1) |
+| `-cylinders count` |  | cylinder count (pole pairs for electric); 0 keeps the preset's, another count fires evenly |
+| `-idle-rpm rpm` |  | lowest step's rpm; 0 keeps the preset's |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-load load` | `on` | load of the loops: on (throttle open), off (coasting, with afterfire pops) or both |
+| `-loop-ms ms` | `2000` | length each loop aims at in ms, rounded to whole engine cycles |
+| `-max-rpm rpm` |  | highest step's rpm; 0 keeps the preset's |
+| `-name prefix` |  | file name prefix of the loops and manifest; empty uses the preset's name |
+| `-out dir` | `.` | output dir for the loops and \<name>.engine.yaml |
+| `-preset name` | `inline4` | engine name: inline4, v8, motorbike, electric, prop-plane |
+| `-rate Hz` | `44100` | sample rate in Hz |
+| `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
+| `-steps number` | `8` | number of RPM steps from idle to max, spaced by equal pitch ratios |
+
 ## kiln rumble
 
 Derive controller rumble and haptic patterns from sound effects, as Core Haptics export tools, Nice Vibrations and Wwise motion do: the heavy and light motors follow the sound's low and high band envelopes with pulses at its transients, written as NSGo Game rumble steps (JSON and Go), Apple AHAP or Nice Vibrations .haptic, with a preview plot.
