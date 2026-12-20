@@ -4498,13 +4498,15 @@ kiln sign [flags]
 | `-bg-color #rrggbb` |  | display background sRGB #rrggbb color (default per sign type) |
 | `-depth-layer layer` |  | write the sign\_display material's glTF extras.depthLayer, the coplanar draw layer (-16 to 16) NSGo Game draws the display face on over the board's 0, beside its few-millimetre lift (0 writes none) |
 | `-emissive strength` |  | emissive strength for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset) |
+| `-engine engine` |  | also write the sign for an engine: nsgo writes \<stem>.scene.yaml beside -o, an NSGo Game prefab drawing the .glb with a blank display face and the -text as a label3d child on each face, centred on the box the text would be baked in, its size fitted to that box, and in -fg-color through the object's selfModulate, so a game can change or translate it |
 | `-fg-color #rrggbb` |  | display foreground/text sRGB #rrggbb color (default per sign type) |
+| `-font file` |  | with -engine nsgo, the .ttf, .otf, or SDF .json or .fnt font file inside the NSGo Game project that the label3d draws in (default Go Regular) |
 | `-height height` |  | sign display height in meters (0 uses sign-type default) |
 | `-icon icon` | `none` | emblem icon: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-text text` |  | display text rendered onto the sign face |
+| `-text text` |  | display text rendered onto the sign face (with -engine nsgo, drawn over it as a label3d) |
 | `-type type` | `road-sign` | sign type: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone |
 | `-width width` |  | sign display width in meters (0 uses sign-type default) |
 

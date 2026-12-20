@@ -93,6 +93,26 @@ type SignStats struct {
 	HasWindColors      bool           `json:"hasWindColors"`
 	TextureWidth       int            `json:"textureWidth"`
 	TextureHeight      int            `json:"textureHeight"`
+	FgColor            string         `json:"fgColor"`
+	Faces              []SignFace     `json:"faces,omitempty"`
+	TextBox            [4]float64     `json:"textBox"`
+}
+
+// SignFace is a flat display face of a sign in its model space: the texture point (u, v), with v down from the top, lies at TopLeft + u*U + v*V, and Normal is the unit direction the face is read from. A curved face (war-banner's cloth) is the plane in front of its furthest point.
+type SignFace struct {
+	TopLeft [3]float64 `json:"topLeft"`
+	U       [3]float64 `json:"u"`
+	V       [3]float64 `json:"v"`
+	Normal  [3]float64 `json:"normal"`
+}
+
+// Point returns the model-space point of the face at texture coordinates (u, v).
+func (f SignFace) Point(u, v float64) [3]float64 {
+	var p [3]float64
+	for i := range p {
+		p[i] = f.TopLeft[i] + u*f.U[i] + v*f.V[i]
+	}
+	return p
 }
 
 type signTypeDefaults struct {
@@ -278,6 +298,7 @@ func DefaultClampSampler() render3d.SamplerOptions {
 type signMeshBuilder struct {
 	PropMeshBuilder
 	colors []math3d.Vec4
+	faces  []SignFace
 }
 
 // addDisplayQuad emits a planar display quad with explicit [0..1]x[0..1] UVs:
@@ -299,6 +320,8 @@ func (b *signMeshBuilder) addDisplayQuad(p0, p1, p2, p3, n [3]float64) {
 		math3d.Vec2{X: 0, Y: 0},
 	)
 	b.Idx = append(b.Idx, base, base+1, base+2, base, base+2, base+3)
+	sub := func(a, c [3]float64) [3]float64 { return [3]float64{a[0] - c[0], a[1] - c[1], a[2] - c[2]} }
+	b.faces = append(b.faces, SignFace{TopLeft: p3, U: sub(p2, p3), V: sub(p0, p3), Normal: n})
 }
 
 // addTaperedBox emits a frustum box whose bottom rect (bx0..bx1, bz0..bz1) at y0
@@ -601,6 +624,12 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 		HasWindColors:      hasWindColors,
 		TextureWidth:       texSet.Width,
 		TextureHeight:      texSet.Height,
+		FgColor:            fmt.Sprintf("#%02x%02x%02x", norm.fgNRGBA.R, norm.fgNRGBA.G, norm.fgNRGBA.B),
+		Faces:              displayB.faces,
+	}
+	if r := texSet.TextRect; !r.Empty() {
+		tw, th := float64(texSet.Width), float64(texSet.Height)
+		stats.TextBox = [4]float64{float64(r.Min.X) / tw, float64(r.Min.Y) / th, float64(r.Max.X) / tw, float64(r.Max.Y) / th}
 	}
 	return sc, stats, nil
 }
@@ -937,6 +966,13 @@ func buildSignWarBanner(wood, metal, display *signMeshBuilder, w, h float64, rng
 			gridNrm[r*(cols+1)+c] = n
 		}
 	}
+
+	// The cloth's face for a flat overlay: the plane in front of its furthest point, spanning its width and, so text centred on it lands where the texture puts it, the height of its centre column above the notch.
+	front := clothZ
+	for _, p := range gridPos {
+		front = max(front, p[2])
+	}
+	display.faces = append(display.faces, SignFace{TopLeft: [3]float64{-w * 0.5, bannerTopY, front}, U: [3]float64{w, 0, 0}, V: [3]float64{0, -(h - notchDepth), 0}, Normal: [3]float64{0, 0, 1}})
 
 	base := uint32(len(display.Pos))
 	for i := range gridPos {
