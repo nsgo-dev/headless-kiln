@@ -17,4 +17,5 @@ var Commands = []*clikit.Command{
 	ModularCommand,
 	MonasteryCommand,
 	MuseumCommand,
+	MusicCommand,
 }

@@ -1,0 +1,201 @@
+package cmdm
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
+	"github.com/nsgo-dev/nsgo-game/pkg/rhythm"
+	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
+)
+
+func runMusic(t *testing.T, args ...string) musicResult {
+	t.Helper()
+	var out, errBuf bytes.Buffer
+	if code := Run(append([]string{"music"}, append(args, "-json")...), bytes.NewReader(nil), &out, &errBuf); code != ExitOK {
+		t.Fatalf("music %v exited %d: %s %s", args, code, errBuf.String(), out.String())
+	}
+	var doc musicResult
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatalf("decode json: %v\n%s", err, out.String())
+	}
+	if !doc.OK {
+		t.Fatalf("ok false: %s", out.String())
+	}
+	return doc
+}
+
+func readWAV(t *testing.T, path string) *audioconv.Buffer {
+	t.Helper()
+	buf, err := audioconv.ReadWAVFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return buf
+}
+
+func TestMusicEndToEnd(t *testing.T) {
+	dir := t.TempDir()
+	stems := filepath.Join(dir, "stems")
+	doc := runMusic(t, "-mood", "dungeon", "-bars", "8", "-intro-bars", "2", "-bpm", "110", "-wave", "-stems", stems, "-midi", "-name", "crypt", "-o", dir)
+	if doc.Command != "music" || doc.Mood != "dungeon" || doc.Key != "A" || doc.Scale != "phrygian" || doc.BPM != 110 || doc.Bars != 8 || doc.IntroBars != 2 || doc.SampleRate != 44100 || doc.Seed != 1 {
+		t.Fatalf("report %+v", doc)
+	}
+	frames := int(math.Round(10 * 4 * 60 / 110.0 * 44100))
+	loopStart := int(math.Round(2 * 4 * 60 / 110.0 * 44100))
+	if doc.Frames != frames || doc.Loop.StartFrame != loopStart || doc.Loop.EndFrame != frames || doc.Loop.StartBeat != 8 {
+		t.Fatalf("frames %d loop %+v, want %d from %d", doc.Frames, doc.Loop, frames, loopStart)
+	}
+	if len(doc.Chords) != 10 || len(doc.Sections) != 5 || doc.Sections[0].Name != "intro" || doc.Sections[1].StartFrame != loopStart || len(doc.Channels) != 5 {
+		t.Fatalf("chords %v sections %v channels %v", doc.Chords, doc.Sections, doc.Channels)
+	}
+	if doc.LUFS == nil || math.Abs(*doc.LUFS+16) > 0.3 || doc.TruePeak == nil || *doc.TruePeak > -1 {
+		t.Errorf("lufs %v true peak %v", doc.LUFS, doc.TruePeak)
+	}
+
+	mix := readWAV(t, doc.Files.Audio)
+	if doc.Files.Audio != filepath.Join(dir, "crypt.wav") || mix.Frames() != frames || mix.SampleRate != 44100 || mix.Channels != 1 {
+		t.Fatalf("%s: %d frames at %d Hz, %d channels", doc.Files.Audio, mix.Frames(), mix.SampleRate, mix.Channels)
+	}
+	if mix.Loop == nil || mix.Loop.Start != loopStart || mix.Loop.End != frames {
+		t.Fatalf("smpl loop %+v, want %d..%d", mix.Loop, loopStart, frames)
+	}
+	// No click at the seam: the jump from the loop's last frame to its first is no larger than the steps within the loop.
+	x := mix.Samples
+	seam := math.Abs(x[loopStart] - x[frames-1])
+	var within float64
+	for i := loopStart + 1; i < frames; i++ {
+		within = max(within, math.Abs(x[i]-x[i-1]))
+	}
+	if seam > within {
+		t.Errorf("the seam steps by %g, more than any step within the loop (%g)", seam, within)
+	}
+	if s := mediaaudioprep.Seam(mix, loopStart, frames); s.Seam > 50*s.Typical {
+		t.Errorf("seam %g against a typical %g", s.Seam, s.Typical)
+	}
+
+	// The stems are aligned with the mix and, at its gain, sum to it within the limiter and 16-bit rounding.
+	if len(doc.Files.Stems) != 5 {
+		t.Fatalf("stems %v", doc.Files.Stems)
+	}
+	sum := make([]float64, frames)
+	for _, ch := range []string{"pulse1", "pulse2", "triangle", "noise", "wave"} {
+		p := doc.Files.Stems[ch]
+		if p != filepath.Join(stems, "crypt-"+ch+".wav") {
+			t.Fatalf("stem %s at %q", ch, p)
+		}
+		b := readWAV(t, p)
+		if b.Frames() != frames || b.Loop == nil || b.Loop.Start != loopStart {
+			t.Fatalf("stem %s: %d frames, loop %+v", ch, b.Frames(), b.Loop)
+		}
+		for i, v := range b.Samples {
+			sum[i] += v
+		}
+	}
+	var worst float64
+	for i := range sum {
+		worst = max(worst, math.Abs(sum[i]-x[i]))
+	}
+	if worst > 0.002 {
+		t.Errorf("the stems sum to the mix within %g", worst)
+	}
+
+	data, err := os.ReadFile(doc.Files.BeatMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := rhythm.ParseBeatMap(data)
+	if err != nil || len(m.Tempos) != 1 || m.Tempos[0].BPM != 110 || m.Title != "crypt" {
+		t.Fatalf("beat map %+v: %v", m, err)
+	}
+	if midi, err := os.ReadFile(doc.Files.MIDI); err != nil || !bytes.HasPrefix(midi, []byte("MThd")) || doc.Files.MIDI != filepath.Join(dir, "crypt.mid") {
+		t.Fatalf("midi %s: %v", doc.Files.MIDI, err)
+	}
+
+	// The same flags write the same bytes.
+	again := t.TempDir()
+	runMusic(t, "-mood", "dungeon", "-bars", "8", "-intro-bars", "2", "-bpm", "110", "-wave", "-stems", filepath.Join(again, "stems"), "-midi", "-name", "crypt", "-o", again)
+	for _, f := range []string{"crypt.wav", "crypt.beatmap.yaml", "crypt.mid", "stems/crypt-pulse1.wav", "stems/crypt-noise.wav"} {
+		a, _ := os.ReadFile(filepath.Join(dir, f))
+		b, _ := os.ReadFile(filepath.Join(again, f))
+		if len(a) == 0 || !bytes.Equal(a, b) {
+			t.Errorf("%s differs between runs", f)
+		}
+	}
+	other := runMusic(t, "-mood", "dungeon", "-bars", "8", "-intro-bars", "2", "-bpm", "110", "-seed", "2", "-o", t.TempDir())
+	a, _ := os.ReadFile(doc.Files.Audio)
+	b, _ := os.ReadFile(other.Files.Audio)
+	if bytes.Equal(a, b) {
+		t.Error("seeds 1 and 2 write the same audio")
+	}
+}
+
+func TestMusicSplit(t *testing.T) {
+	dir := t.TempDir()
+	one := runMusic(t, "-intro-bars", "1", "-bars", "4", "-o", t.TempDir())
+	doc := runMusic(t, "-intro-bars", "1", "-bars", "4", "-split", "-o", dir)
+	if doc.Files.Audio != "" || doc.Files.Intro != filepath.Join(dir, "heroic-intro.wav") || doc.Files.Loop != filepath.Join(dir, "heroic-loop.wav") {
+		t.Fatalf("files %+v", doc.Files)
+	}
+	whole := readWAV(t, one.Files.Audio)
+	intro, loop := readWAV(t, doc.Files.Intro), readWAV(t, doc.Files.Loop)
+	if intro.Loop != nil || intro.Frames() != doc.Loop.StartFrame || loop.Frames() != doc.Frames-doc.Loop.StartFrame {
+		t.Fatalf("intro %d frames (loop %v), loop %d frames", intro.Frames(), intro.Loop, loop.Frames())
+	}
+	if loop.Loop == nil || loop.Loop.Start != 0 || loop.Loop.End != loop.Frames() {
+		t.Fatalf("loop file's loop %+v", loop.Loop)
+	}
+	joined := append(append([]float64{}, intro.Samples...), loop.Samples...)
+	for i, v := range whole.Samples {
+		if joined[i] != v {
+			t.Fatalf("frame %d of intro+loop is %g, of the single file %g", i, joined[i], v)
+		}
+	}
+}
+
+func TestMusicText(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := Run([]string{"music", "-mood", "calm", "-bars", "4", "-o", t.TempDir()}, bytes.NewReader(nil), &out, &errBuf); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, errBuf.String())
+	}
+	for _, want := range []string{"calm: F major at 92 bpm, 4 bars of loop after 0 of intro", "chords: F ", "loop: frames 0..", "calm.wav", "calm.beatmap.yaml"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestMusicFlagErrors(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"extra"}, "no arguments"},
+		{[]string{"-mood", "jazzy"}, "-mood must be one of"},
+		{[]string{"-key", "H"}, "-key must be one of"},
+		{[]string{"-scale", "blues"}, "-scale must be one of"},
+		{[]string{"-bars", "6"}, "-bars must be a multiple of 4"},
+		{[]string{"-bpm", "500"}, "-bpm must be"},
+		{[]string{"-intro-bars", "-2"}, "-intro-bars must be"},
+		{[]string{"-rate", "100"}, "-rate must be"},
+		{[]string{"-lufs", "-2"}, "-lufs must be"},
+		{[]string{"-split"}, "-split needs an intro"},
+		{[]string{"-name", "a/b"}, "-name must be a plain file name"},
+	} {
+		var out, errBuf bytes.Buffer
+		code := Run(append([]string{"music", "-o", t.TempDir(), "-json"}, c.args...), bytes.NewReader(nil), &out, &errBuf)
+		if code != ExitUsage {
+			t.Errorf("%v: exit %d, want %d", c.args, code, ExitUsage)
+			continue
+		}
+		var doc musicResult
+		if err := json.Unmarshal(out.Bytes(), &doc); err != nil || doc.OK || !strings.Contains(doc.Error, c.want) {
+			t.Errorf("%v: error %q (%v), want %q", c.args, doc.Error, err, c.want)
+		}
+	}
+}
