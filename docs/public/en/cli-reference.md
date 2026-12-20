@@ -5291,26 +5291,36 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln fontatlas
 
-Bake a font into an alpha, SDF, MSDF or MTSDF glyph atlas with BMFont and msdf-atlas-gen layouts.
+Bake a font into an alpha, SDF, MSDF or MTSDF glyph atlas, or a pixel font sheet into a bitmap font, with BMFont and msdf-atlas-gen layouts.
 
 ```sh
-kiln fontatlas [flags] <font.ttf|.otf>
+kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-charset string` |  | characters: comma-separated presets (ascii, kana, latin1), code points and ranges such as 32-126 or U+3000-U+303F (default ascii unless -charset-file is set) |
-| `-charset-file file` |  | UTF-8 text file whose characters join the charset |
+| `-baseline row` | `-1` | with -image, the row glyphs stand on, from 0 at the top of their cell (default the row most glyphs end on) |
+| `-cell WxH` |  | with -image, cut the sheet into cells of WxH pixels |
+| `-charset string` |  | characters: comma-separated presets (ascii, kana, latin1), code points and ranges such as 32-126 or U+3000-U+303F (default ascii unless -charset-file is set); with -image, in the order of the sheet's cells |
+| `-charset-file file` |  | UTF-8 text file whose characters join the charset, with -image in the order they appear, line breaks left out |
 | `-em-size pixels` | `32` | glyph scale in pixels per em |
+| `-grid CxR` |  | with -image, split the sheet into CxR columns and rows of cells |
+| `-image PNG` |  | build a bitmap font from this hand-drawn glyph sheet PNG instead of a font file, copying its pixels |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-letter-spacing pixels` | `1` | with -image, pixels added to each glyph's width for its advance |
+| `-margin pixels` |  | with -grid or -cell, pixels around the cells |
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
+| `-monospace` |  | with -image, advance every glyph as far as the widest, narrower ones centred |
 | `-name name` |  | base name of the output files (default: the font file's name) |
 | `-out-dir directory` |  | output directory for \<name>.png, \<name>.fnt and \<name>.json (required) |
 | `-padding pixels` | `1` | empty pixels between packed glyphs |
 | `-pow2` |  | round the atlas up to power-of-two sides |
 | `-preview text` |  | also write \<name>\_preview.png, this text drawn from the atlas at four times the em size |
 | `-px-range pixels` | `4` | distance field range in pixels, across both sides of the outline; the shader needs it |
-| `-type type` | `msdf` | atlas type: alpha (coverage bitmap), sdf, msdf or mtsdf (msdf with the true SDF in alpha) |
+| `-separator #rrggbb` |  | with -image, the guide #rrggbb colour: without -grid or -cell the cells lie between its full rows and columns (default the top-left pixel's colour, or transparent gaps when that pixel is transparent); with them, background cleared from the cells |
+| `-space-width pixels` | `-1` | with -image, the space's advance in pixels (default half the widest glyph, rounded up, plus -letter-spacing; the common advance with -monospace) |
+| `-spacing pixels` |  | with -grid or -cell, pixels between cells |
+| `-type type` | `msdf` | atlas type: alpha (coverage bitmap), sdf, msdf or mtsdf (msdf with the true SDF in alpha); with -image, pixel (hard-edged, the default) or alpha (soft edges kept) |
 
 ## kiln cloud
 

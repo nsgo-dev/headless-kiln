@@ -279,6 +279,12 @@ const (
 	CodeDismemberWeakBoundary = "dismember-weak-boundary"
 	CodeDismemberNonManifold  = "dismember-non-manifold"
 	CodeDismemberCapOpen      = "dismember-cap-open"
+
+	// image fonts, kiln fontatlas -image
+	CodeFontatlasEmptyCell    = "fontatlas-empty-cell"
+	CodeFontatlasGlyphCount   = "fontatlas-glyph-count"
+	CodeFontatlasCellOverflow = "fontatlas-cell-overflow"
+	CodeFontatlasSoftAlpha    = "fontatlas-soft-alpha"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
