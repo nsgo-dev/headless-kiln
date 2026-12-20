@@ -47,6 +47,9 @@ const (
 	vantageMinElevationAdv   = 1.4
 	vantageMinVisiblePercent = 15.0
 	maxVantageSampleTargets  = 240
+
+	// tacticalAgentRadius is the smallest clearance a walkable region detached from the main floor needs to hold an agent; narrower ones, such as wall and pillar tops, are dropped.
+	tacticalAgentRadius = 0.45
 )
 
 // TacticalAIOptions configures walkable surface rasterization and tactical AI feature extraction.
@@ -318,6 +321,7 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 	rayStartY := bMax[1] + 1.0
 	raySpan := (bMax[1] - bMin[1]) + 2.0
 	downDir := [3]float64{0, -1, 0}
+	xzSpan := (bMax[0] - bMin[0]) + (bMax[2] - bMin[2]) + 1.0
 
 	for iz := range nz {
 		cz := bMin[2] + (float64(iz)+0.5)*cs
@@ -375,6 +379,10 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 					if blocked {
 						continue
 					}
+				}
+				// A floor under a solid taller than the agent (a wall or pillar standing on it) passes the headroom check, because the solid's bottom is coplanar with the floor and its top is out of reach; reject it when the face above is the solid's top seen from inside.
+				if i+1 < len(hits) && triNormals[hits[i+1].ti][1] > 0 && tacticalInsideSolid(bvh, triNormals, [3]float64{cx, h.y + 0.1, cz}, xzSpan) {
+					continue
 				}
 				cid := len(cells)
 				cells = append(cells, tacticalCell{
@@ -455,6 +463,7 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 
 	// 4. Obstacle clearance distance transform via multi-source Dijkstra.
 	computeCellClearance(cells, cs)
+	cells, colCells, regionSizes = dropNarrowDetachedRegions(cells, colCells, regionSizes)
 
 	// 5. Extract Cover Points (low-cover & high-cover).
 	coverPoints := detectCoverPoints(cells, bvh, triNormals, bMax[1], cfg)
@@ -561,6 +570,73 @@ func assignTacticalRegions(cells []tacticalCell) []int {
 		}
 	}
 	return sizes
+}
+
+// tacticalInsideSolid reports whether p is enclosed by a closed solid: the first face hit in every horizontal cardinal direction is seen from its back side.
+func tacticalInsideSolid(bvh *scenecore7.SurfaceBVH, triNormals [][3]float64, p [3]float64, span float64) bool {
+	for _, d := range cardinalDirs2D {
+		dir := [3]float64{float64(d[0]), 0, float64(d[1])}
+		_, ti, ok := rayClosestHit(bvh, p, dir, 1e-4, span)
+		if !ok {
+			return false
+		}
+		n := triNormals[ti]
+		if n[0]*dir[0]+n[2]*dir[2] <= 1e-6 {
+			return false
+		}
+	}
+	return true
+}
+
+// dropNarrowDetachedRegions removes every walkable region other than the largest whose widest point cannot hold an agent of tacticalAgentRadius, such as the tops of walls and pillars, and renumbers the remaining cells and regions in their original order.
+func dropNarrowDetachedRegions(cells []tacticalCell, colCells [][]int, regionSizes []int) ([]tacticalCell, [][]int, []int) {
+	maxClear := make([]float64, len(regionSizes))
+	for i := range cells {
+		maxClear[cells[i].regionID] = math.Max(maxClear[cells[i].regionID], cells[i].clearance)
+	}
+	regionMap := make([]int, len(regionSizes))
+	keptSizes := make([]int, 0, len(regionSizes))
+	for rid := range regionSizes {
+		if rid > 0 && maxClear[rid] < tacticalAgentRadius-1e-9 {
+			regionMap[rid] = -1
+			continue
+		}
+		regionMap[rid] = len(keptSizes)
+		keptSizes = append(keptSizes, regionSizes[rid])
+	}
+	if len(keptSizes) == len(regionSizes) {
+		return cells, colCells, regionSizes
+	}
+	idMap := make([]int, len(cells))
+	kept := make([]tacticalCell, 0, len(cells))
+	for i := range cells {
+		if regionMap[cells[i].regionID] < 0 {
+			idMap[i] = -1
+			continue
+		}
+		idMap[i] = len(kept)
+		kept = append(kept, cells[i])
+	}
+	for i := range kept {
+		c := &kept[i]
+		c.id = i
+		c.regionID = regionMap[c.regionID]
+		for k, nb := range c.nbr {
+			if nb >= 0 {
+				c.nbr[k] = idMap[nb]
+			}
+		}
+	}
+	for col, ids := range colCells {
+		out := ids[:0]
+		for _, id := range ids {
+			if idMap[id] >= 0 {
+				out = append(out, idMap[id])
+			}
+		}
+		colCells[col] = out
+	}
+	return kept, colCells, keptSizes
 }
 
 type clearItem struct {

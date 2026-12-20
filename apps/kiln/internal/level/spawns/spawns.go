@@ -761,14 +761,15 @@ func (p *placer) pickTeam(kind Kind, t, index int, target float64) bool {
 		}
 		return cmp.Compare(a.v, b.v)
 	})
-	// Where every candidate is in view, as across an open arena, each sightline costs as much as 2 m off the target distance, so the teams stay balanced.
+	// Where every candidate is in view, as across an open arena, each sightline costs as much as 2 m off the target distance, so the teams stay balanced. A candidate out of sight wins outright only within half the balance tolerance of the target distance, so hiding never costs the balance.
+	band := 0.5 * p.o.Tolerance * target
 	fallback, fallbackSeen, fallbackScore := -1, 0, math.Inf(-1)
 	for _, c := range cands {
 		if !p.reachable(c.v) {
 			continue
 		}
 		seen := p.sightlines(c.v, t)
-		if seen == 0 {
+		if seen == 0 && math.Abs(p.dObj[c.v]-target) <= band+1e-9 {
 			p.add(c.v, kind, t, index)
 			return true
 		}
@@ -780,7 +781,9 @@ func (p *placer) pickTeam(kind Kind, t, index int, target float64) bool {
 		return false
 	}
 	p.add(fallback, kind, t, index)
-	p.notes = append(p.notes, fmt.Sprintf("%s: every candidate left for team %d sees another team's spawn; this one sees %d", p.markers[len(p.markers)-1].Name, t, fallbackSeen))
+	if fallbackSeen > 0 {
+		p.notes = append(p.notes, fmt.Sprintf("%s: every candidate left for team %d sees another team's spawn; this one sees %d", p.markers[len(p.markers)-1].Name, t, fallbackSeen))
+	}
 	return true
 }
 
