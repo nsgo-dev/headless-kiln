@@ -4567,6 +4567,25 @@ kiln matchset -colors 3 -palette ruby=d01c3a,jade=1fa35b,gold=f2c230 -threshold 
 - `-preview` draws the level's board, or a sample 8x8 board with every special and blocker, filled from `-seed`, with the hint's two pieces mid-pulse. A special match3's default rules do not define, which a layout may still name, has no frame and is left out and listed.
 - `-json` reports the colours with their silhouettes, every still frame with its `match3.Piece` or blocker kind and hit points, the animations, the closest pair under each vision and the play-test.
 
+### Merge-game item art
+
+`kiln mergeset` draws the item art of a merge-2 game, as Merge Mansion and Travel Town play it, in NSGo Game's own terms (`pkg/mergegame`, experimental in NSGo Game 0.7): per chain a ladder of tiers whose icons grow with each merge, a generator per chain that drops its low tiers, and the chains and generators YAML the game loads.
+
+```sh
+kiln mergeset -chains plant,coin,gem -tiers 5 -o art -preview board.png
+kiln mergeset -chains herb=plant:6,coin:4,star -gen-levels 3 -charges 8 -recharge 90s -extras order,crate -name garden -o data
+kiln mergeset -chains gem:8 -style pixel -size 32 -gen-levels 0 -o gems
+```
+
+- `-chains` (`plant,coin,gem`) lists `id[=theme][:tiers]` entries. The themes are `plant` (seed to garden), `coin` (copper to hoard), `gem` (shard to treasure), `potion` (drop to fountain) and `star` (spark to cosmos); another id draws in one with `=theme`. A chain has `-tiers` (5) tiers, 2 to 8, since mergegame needs at least two.
+- Each tier's icon is larger than the one below, with an inner ring from tier 2, companions behind it from tier 3, glints from tier 4, a crown from tier 5 and a glow on the top tier, its colour ramping along the theme. A tier's sell value is the theme's base times 2^tier-1, so a merge always pays more than the two items it took.
+- A chain's generator is a mergegame chain of its own, `<chain>_gen`, whose `-gen-levels` (2; 0 for none, else 2 to 4) levels merge up like any item, since mergegame generators are board items. Level k drops the chain's tiers 1 to k, below the top, each half as likely as the one under it, spends `-energy` (1) a tap and holds k times `-charges` (12), regaining one every `-recharge` (2m).
+- Frames are named by mergegame tier ID, so a game binds an item to its art by its tier: `<chain>_<tier>` from 1 and `<chain>_gen_<level>`. NSGo Game's `Tier` has no icon field. `-extras` adds `order`, an order board's card with three slots, and `crate`, a crate for unopened cells.
+- The files go to `-o` (`mergeset`) under `-name` (`mergeset`): `<name>.png`, a grid `-columns` wide with a 2-pixel gutter, `<name>.json`, a TexturePacker atlas `sprite.LoadAtlas` reads, `<name>.merge.yaml`, which `mergegame.Parse` reads, and `<name>.generators.yaml`, which `mergegame.ParseGenerators` reads and `Generators.Check` holds to the chains. Both are written with mergegame's own encoders.
+- `-style` and `-size` work as in `kiln matchset`. It draws in pure Go, the same bytes for the same flags and seed on one architecture.
+- `-preview` places each chain's level-1 generator in the middle row of a board and taps each up to 4 times in turn with mergegame's `Board.Tap`, which picks the drops from `-seed`; with the `crate` extra the corners are locked and drawn as crates.
+- `-json` reports each chain with its tiers' IDs, names and values, each generator with its charges and outputs, and the files written.
+
 ### Colour-blind palette check
 
 `kiln palettecheck` checks a game's gameplay colour sets for colour-blind players, as Xbox Accessibility Guidelines 102 and 103, Color Oracle and Coblis do, and suggests the nearest colours that pass. A `*.palette.yaml` file (`kiln spec palette`) names its sets: a `distinct` set lists colours every pair of which must stay apart, such as team colours, rarity tiers, gem colours or a map legend; a `contrast` set lists `fg` on `bg` pairs, such as text or icons on their fills.

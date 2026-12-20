@@ -10219,6 +10219,32 @@ kiln matchset [flags]
 | `-threshold float` | `40` | smallest a11y.ColorDistance (sRGB, 0 to 441) two colours may have after a11y.Simulate under normal vision, protanopia, deuteranopia or tritanopia; closer pairs are matchset-colors-confusable |
 | `-trials int` | `100` | with -level, playthroughs to simulate |
 
+## kiln mergeset
+
+Draw the item art of a merge-2 game (as Merge Mansion and Travel Town play it) in NSGo Game's mergegame terms: per chain a ladder of tiers whose icons grow in size, detail and value, from built-in plant, coin, gem, potion and star themes; a generator per chain level that drops the chain's low tiers; and optional order-board and crate frames, in flat or pixel style, packed into a TexturePacker atlas sprite.LoadAtlas reads with frames named by tier ID; write the chains and generators YAML mergegame.Parse and mergegame.ParseGenerators read; and draw a sample board filled by tapping the generators.
+
+```sh
+kiln mergeset [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chains chains` | `plant,coin,gem` | comma-separated chains, each id\[=theme\]\[:tiers\]: a theme of plant, coin, gem, potion, star, or another id drawn in one with =theme, such as herb=plant:6 |
+| `-charges taps` | `12` | taps a level-1 generator holds when full, at least 1; level k holds k times as many |
+| `-columns row` |  | frames a row of the sheet (default a square grid) |
+| `-energy energy` | `1` | energy a generator tap spends, 0 or more |
+| `-extras frames` |  | comma-separated extra frames to draw: order, crate (an order board's card and a crate over unopened cells) |
+| `-gen-levels levels` | `2` | levels of each chain's generator, a chain \<chain>\_gen whose levels merge up; 0 draws none, else 2 to 4 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` | `mergeset` | base name of the files written to -o |
+| `-o dir` | `mergeset` | dir to write the sheet \<name>.png, its TexturePacker atlas \<name>.json, the chains \<name>.merge.yaml and the generators \<name>.generators.yaml to |
+| `-preview PNG` |  | write a PNG of a sample board: each chain's level-1 generator tapped 4 times with mergegame's Board.Tap |
+| `-recharge time` | `2m0s` | time a generator takes to regain a charge, a positive whole number of seconds |
+| `-seed seed` | `1` | random seed of the preview board's generator taps; the same flags and seed write the same bytes |
+| `-size pixels` | `64` | frame width and height in pixels, 16 to 256 |
+| `-style style` | `flat` | drawing style: flat (antialiased, shaded, glossy) or pixel (hard-edged pixel art on a grid a quarter of -size) |
+| `-tiers tiers` | `5` | tiers of a chain without :tiers, 2 to 8 |
+
 ## kiln palettecheck
 
 Check a game's gameplay colour sets for colour-blind players, as Xbox Accessibility Guidelines 102 and 103, Color Oracle and Coblis do: every pair of a distinct set (team colours, rarity tiers, gem colours, a map legend) stays a CIEDE2000 difference apart, and every foreground of a contrast set keeps its WCAG ratio on its background, under normal vision and NSGo Game's simulated protanopia, deuteranopia and tritanopia (and achromatopsia), suggesting the nearest colours that pass, with a swatch sheet, a fixed palette file and JUnit or SARIF reports for CI.
