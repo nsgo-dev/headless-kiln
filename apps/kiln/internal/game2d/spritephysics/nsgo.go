@@ -13,7 +13,7 @@ import (
 // EngineNSGo writes an NSGo Game atlas whose frames carry their convex pieces as shapes, and a 2D scene that gives each frame a body whose collider follows them.
 const EngineNSGo = "nsgo"
 
-// NSGo Game's physics.NewPolygon silently refuses a piece of more than physics.MaxPolygonVertices vertices, and the sprite collider builder then drops it (nsgo-game v0.7.0 pkg/sceneformat/physics_sprite.go:159), so -piece-verts may never exceed it; this constant fails to compile if MaxPieceVerts ever grows past it.
+// NSGo Game's physics.NewPolygon silently refuses a piece of more than physics.MaxPolygonVertices vertices, and the sprite collider builder then drops it (nsgo-game v0.7.0 pkg/sceneformat/physics_sprite.go:159), so -piece-verts may never exceed it; this constant fails to compile if MaxPieceVerts ever grows past it (https://github.com/nsgo-dev/nsgo-game/issues/4231).
 const _ = uint(physics.MaxPolygonVertices - MaxPieceVerts)
 
 // nsgoSceneVersion is the NSGo Game scene format version EncodeNSGoScene writes; version 1 already has sprites and the 2D physics components.
@@ -118,7 +118,7 @@ func NSGoLayout(s *Sheet) (frames []FrameShapes, x, y []float64, width, height f
 	return frames, x, y, cursor, height
 }
 
-// EncodeNSGoScene writes an NSGo Game 2D scene named name with one object per frame that has shapes, laid out as NSGoLayout says: the frame of atlas as its sprite, its origin at the frame's pivot, a body2d of o.Body and a collider2d of shape sprite, which builds a body part per convex piece. NSGo Game gives a dynamic body only the convex hull of its pieces (nsgo-game v0.7.0 pkg/sceneformat/physics.go:1272 and physics_sprite.go:168); static and kinematic bodies collide with every piece.
+// EncodeNSGoScene writes an NSGo Game 2D scene named name with one object per frame that has shapes, laid out as NSGoLayout says: the frame of atlas as its sprite, its origin at the frame's pivot, a body2d of o.Body and a collider2d of shape sprite, which builds a body part per convex piece. NSGo Game gives a dynamic body only the convex hull of its pieces (nsgo-game v0.7.0 pkg/sceneformat/physics.go:1272 and physics_sprite.go:168); static and kinematic bodies collide with every piece (https://github.com/nsgo-dev/nsgo-game/issues/4231).
 func EncodeNSGoScene(s *Sheet, name, atlas string, o EngineOptions) ([]byte, error) {
 	kind := o.Body
 	if kind == "" {
