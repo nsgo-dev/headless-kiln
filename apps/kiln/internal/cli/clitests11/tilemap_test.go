@@ -2,7 +2,12 @@ package clitests11
 
 import (
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,12 +17,14 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind/navbake"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
+	"github.com/nsgo-dev/nsgo-game/pkg/tilemap/tileshape"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scene2d"
 )
 
@@ -537,9 +544,211 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-chunks", "12"},
 		{"tilemap", "-tileset", "x.json", "-chunks", "512"},
 		{"tilemap", "-tileset", "x.json", "-chunks", "16", "-layers", "decor"},
+		{"tilemap", "-tileset", "x.json", "-one-way", "-tmx", "m.tmx"},
+		{"tileset", "-one-way", "kit"},
+		{"tileset", "-one-way", "-layout", "wang-corner", "-tiled", "t.tsx", "kit"},
+		{"tileset", "-nsgo", "t.yaml", "kit"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d", args, code, clicore.ExitUsage)
+		}
+	}
+}
+
+// ledgeMap is a side-view room of kiln dungeon's characters with floating ledges one tile thick and a light.
+const ledgeMap = `##############
+#............#
+#..L.........#
+#.....###....#
+#............#
+#..###....##.#
+#............#
+#.@..........#
+##############
+`
+
+// TestTilesetNSGoPhysics renders the slab kit's blob tileset with -nsgo, -tiled and -one-way and paints a side-view room with it: the YAML tileset and the .tsx carry the traced shapes, the scene's occluder2d casts the walls' shapes and its light marker lights them, and NSGo Game's tileshape builds the walls' outline from the collision layer. With KILN_TILESET_NSGO_PREVIEW set to a directory it draws the room before (the box colliders of whole solid cells) and after (the outline and one-way tops tileshape derives from the tileset) there.
+func TestTilesetNSGoPhysics(t *testing.T) {
+	dir := t.TempDir()
+	kit := filepath.Join(dir, "kit")
+	if err := os.Mkdir(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTilesetKit(t, kit)
+	sheet := filepath.Join(dir, "tiles", "ground.png")
+	tsx := filepath.Join(dir, "tiles", "ground.tsx")
+	own := filepath.Join(dir, "tiles", "ground.tileset.yaml")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tileset", "-size", "16x16", "-ss", "1", "-tiled", tsx, "-nsgo", own, "-one-way", "-o", sheet, kit); code != clicore.ExitOK {
+		t.Fatalf("tileset failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	data, err := os.ReadFile(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tsDoc, err := gametilemap.ParseTileset(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	ledges := 0
+	for _, td := range tsDoc.Tiles {
+		if td.Physics[tileset.NSGoPhysicsLayer].OneWay {
+			ledges++
+		}
+	}
+	if tsDoc.Image != "ground.png" || len(tsDoc.Tiles) != 47 || len(tsDoc.Terrains) != 1 || len(tsDoc.NavigationLayers) != 1 || ledges != 4 {
+		t.Fatalf("tileset: image %q, %d tiles, terrains %+v, %d ledges", tsDoc.Image, len(tsDoc.Tiles), tsDoc.Terrains, ledges)
+	}
+	if raw, err := os.ReadFile(tsx); err != nil || strings.Count(string(raw), "<objectgroup") != 47 || strings.Count(string(raw), `name="oneWay"`) != 4 {
+		t.Fatalf("the .tsx lacks collision objects: %v", err)
+	}
+
+	mapFile := filepath.Join(dir, "room.txt")
+	if err := os.WriteFile(mapFile, []byte(ledgeMap), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sceneOut := filepath.Join(dir, "room.scene.yaml")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", filepath.Join(dir, "tiles", "ground.json"), "-map", mapFile, "-layers", "ground,walls,decor", "-one-way", "-o", sceneOut); code != clicore.ExitOK {
+		t.Fatalf("tilemap failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	s, ds, err := scene2d.Load2D(sceneOut)
+	if err != nil || s.Built2D == nil {
+		t.Fatalf("%v\n%v", err, ds)
+	}
+	var gm *gametilemap.Tilemap
+	for _, l := range s.Built2D.Layers {
+		if l.Map != nil {
+			gm = l.Map
+		}
+	}
+	if gm == nil {
+		t.Fatal("the scene built no tilemap")
+	}
+	ls, err := sceneformat.BuildLights2D(s.Built2D)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ls == nil || len(ls.Lights) != 1 || len(ls.Occluders) == 0 {
+		t.Fatalf("lights2d: %+v", ls)
+	}
+	v := tileshape.New(gm, tileshape.Options{LayerNames: []string{"walls"}, PhysicsLayer: tileset.NSGoPhysicsLayer})
+	outline := v.Outline()
+	// A one-way ledge's tops are slopes but never part of the solid outline.
+	walls := slices.IndexFunc(gm.Layers, func(l gametilemap.TileLayer) bool { return l.Name == "walls" })
+	var tops [][2]core.Point
+	for _, sl := range v.Slopes() {
+		gid := gm.TileAt(walls, int(sl.A.X+sl.B.X)/32, int(sl.A.Y)/16)
+		if tp, ok := gm.TilePhysics(gid, tileset.NSGoPhysicsLayer); ok && tp.OneWay && sl.A.Y == sl.B.Y {
+			tops = append(tops, [2]core.Point{sl.A, sl.B})
+		}
+	}
+	if len(outline) == 0 || len(tops) == 0 {
+		t.Fatalf("tileshape: %d outline segments, %d one-way tops", len(outline), len(tops))
+	}
+
+	out := os.Getenv("KILN_TILESET_NSGO_PREVIEW")
+	if out == "" {
+		return
+	}
+	tiles := decodeTilesetSheet(t, sheet)
+	const scale = 4
+	room := image.NewNRGBA(image.Rect(0, 0, gm.Width*16*scale, gm.Height*16*scale))
+	draw.Draw(room, room.Bounds(), &image.Uniform{color.NRGBA{24, 26, 34, 255}}, image.Point{}, draw.Src)
+	for li := range gm.Layers {
+		for row := range gm.Height {
+			for col := range gm.Width {
+				gid := gm.TileAt(li, col, row) & gametilemap.TileIDMask
+				if gid == 0 {
+					continue
+				}
+				id := int(gid - 1)
+				sx, sy := id%8*16, id/8*16
+				for y := range 16 * scale {
+					for x := range 16 * scale {
+						c := tiles.NRGBAAt(sx+x/scale, sy+y/scale)
+						if li == walls {
+							// The walls layer paints the same terrain; stone-tint it apart from the floor.
+							c.R, c.G, c.B = uint8(float64(c.G)*0.75), uint8(float64(c.G)*0.62), uint8(float64(c.G)*0.5)
+						}
+						if c.A > 0 {
+							room.SetNRGBA(col*16*scale+x, row*16*scale+y, c)
+						}
+					}
+				}
+			}
+		}
+	}
+	before := image.NewNRGBA(room.Bounds())
+	copy(before.Pix, room.Pix)
+	raw, err := os.ReadFile(sceneOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blue := color.NRGBA{80, 160, 255, 255}
+	for _, l := range doc.Layers {
+		if l.Name != "collision" {
+			continue
+		}
+		for _, o := range l.Objects {
+			c := o.Components[sceneformat.Collider2DComponentName].(map[string]any)
+			w, h := previewNum(c["width"]), previewNum(c["height"])
+			x0, y0, x1, y1 := float64(o.X)-w/2, float64(o.Y)-h/2, float64(o.X)+w/2, float64(o.Y)+h/2
+			for _, e := range [][4]float64{{x0, y0, x1, y0}, {x1, y0, x1, y1}, {x1, y1, x0, y1}, {x0, y1, x0, y0}} {
+				previewLine(before, e[0]*scale, e[1]*scale, e[2]*scale, e[3]*scale, blue)
+			}
+		}
+	}
+	after := room
+	for _, sg := range outline {
+		previewLine(after, float64(sg.A.X)*scale, float64(sg.A.Y)*scale, float64(sg.B.X)*scale, float64(sg.B.Y)*scale, color.NRGBA{255, 70, 70, 255})
+	}
+	for _, sl := range tops {
+		for d := 1.0; d <= 7; d += 2 {
+			previewLine(after, float64(sl[0].X)*scale, float64(sl[0].Y)*scale-d, float64(sl[1].X)*scale, float64(sl[1].Y)*scale-d, color.NRGBA{255, 220, 60, 255})
+		}
+	}
+	for _, l := range ls.Lights {
+		for k := range 64 {
+			a := float64(k) * 2 * math.Pi / 64
+			previewLine(after, float64(l.X)*scale, float64(l.Y)*scale, (float64(l.X)+5*math.Cos(a))*scale, (float64(l.Y)+5*math.Sin(a))*scale, color.NRGBA{255, 200, 120, 255})
+		}
+	}
+	for name, img := range map[string]*image.NRGBA{"before.png": before, "after.png": after} {
+		f, err := os.Create(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, img); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+}
+
+// previewNum reads a number a scene's component map holds.
+func previewNum(v any) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case int:
+		return float64(n)
+	}
+	return 0
+}
+
+// previewLine draws a two-pixel line from (x0, y0) to (x1, y1) on img.
+func previewLine(img *image.NRGBA, x0, y0, x1, y1 float64, c color.NRGBA) {
+	n := int(math.Max(math.Abs(x1-x0), math.Abs(y1-y0))) + 1
+	for i := 0; i <= n; i++ {
+		f := float64(i) / float64(n)
+		x, y := int(x0+(x1-x0)*f), int(y0+(y1-y0)*f)
+		for _, d := range [][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+			if image.Pt(x+d[0], y+d[1]).In(img.Rect) {
+				img.SetNRGBA(x+d[0], y+d[1], c)
+			}
 		}
 	}
 }

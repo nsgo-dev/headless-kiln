@@ -23,19 +23,22 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 )
 
 // tilesetCommand renders a 2D autotile sheet from the four base pieces of a modular 3D kit.
 var TilesetCommand = &cliassemble2.Command{
 	Name:    "tileset",
 	Args:    "<kit dir>",
-	Summary: "Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files",
+	Summary: "Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files and an NSGo Game tileset of traced collision, terrain and navigation",
 	Define:  defineTileset,
 }
 
 func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, godotOut, tiledOut string
+		nsgoOut                 string
+		oneWay                  bool
 		layoutStr, view         string
 		cell                    clicore.Size
 		cellMetres              float64
@@ -55,7 +58,9 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.IntVar(&columns, "columns", 0, "tiles per sheet row (default 8 for blob, 4 for the Wang layouts)")
 	fs.StringVar(&terrain, "terrain", "ground", "terrain `name` in the Godot and Tiled files")
 	fs.StringVar(&godotOut, "godot", "", "also write a Godot 4 TileSet `file` (.tres) with terrain peering bits")
-	fs.StringVar(&tiledOut, "tiled", "", "also write a Tiled tileset `file` (.tsx) with a wangset")
+	fs.StringVar(&tiledOut, "tiled", "", "also write a Tiled tileset `file` (.tsx) with a wangset and each tile's collision polygons, traced from its alpha, as Tiled's collision editor saves them")
+	fs.StringVar(&nsgoOut, "nsgo", "", "also write a version 2 NSGo Game YAML tileset `file` (.tileset.yaml) naming the sheet by its path from the project (the nearest directory above holding game.yaml): each tile's collision polygons traced from its alpha on physics layer collision and as its default shapes, a blob or cardinal terrain NSGo Game's ApplyAutotile places as kiln tilemap does (none for wang-corner, which NSGo Game cannot autotile), navigation polygons on layer walk for -view top and a surface custom data layer of -terrain")
+	fs.BoolVar(&oneWay, "one-way", false, "make the ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game in the -nsgo and -tiled files; blob and wang-edge layouts")
 	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetOutdoor, "studio lighting `preset`, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.IntVar(&ss, "ss", 2, fmt.Sprintf("supersampling factor `N` (1-%d); it smooths edges without letting the transparent background into a tile's border pixels", clicore.MaxSS))
@@ -113,6 +118,15 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if msaa != 0 && msaa != 1 && msaa != 4 {
 			return clicore.Usagef("-msaa must be 0, 1 or 4, got %d", msaa)
+		}
+		if oneWay && layout == tileset.WangCorner {
+			return clicore.Usagef("-one-way finds ledges by their sides, which wang-corner tiles do not match; use -layout blob or wang-edge")
+		}
+		if oneWay && nsgoOut == "" && tiledOut == "" {
+			return clicore.Usagef("-one-way marks ledges in the -nsgo or -tiled file; name one of them")
+		}
+		if nsgoOut != "" && !strings.HasSuffix(strings.ToLower(nsgoOut), ".tileset.yaml") {
+			return clicore.Usagef("-nsgo %q must end with .tileset.yaml", nsgoOut)
 		}
 		if strings.TrimSpace(terrain) == "" {
 			return clicore.Usagef("-terrain must not be empty")
@@ -192,7 +206,33 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 
 		sh := tileset.Sheet{
 			Layout: layout, Iso: iso, TileWidth: cell.W, TileHeight: cell.H, Columns: columns, Tiles: tiles,
-			ImageWidth: sheet.Rect.Dx(), ImageHeight: sheet.Rect.Dy(), Terrain: terrain,
+			ImageWidth: sheet.Rect.Dx(), ImageHeight: sheet.Rect.Dy(), Terrain: terrain, OneWay: oneWay,
+		}
+		if tiledOut != "" || nsgoOut != "" {
+			if sh.Shapes, err = tileset.TraceShapes(sheet, cell.W, cell.H, columns, len(tiles)); err != nil {
+				return err
+			}
+		}
+		if nsgoOut != "" {
+			img, err := projectPath(tilemapProjectRoot(filepath.Dir(nsgoOut)), out)
+			if err != nil {
+				return clicore.Usagef("-nsgo: the sheet: %v", err)
+			}
+			tsDoc, err := tileset.NSGoTileset(tileset.NSGoSpec{
+				Name: terrain, Layout: layout, Image: img, TileWidth: cell.W, TileHeight: cell.H, Columns: columns,
+				Masks: sh.SheetMasks(), Shapes: sh.Shapes, TopDown: !iso, OneWay: oneWay,
+			})
+			if err != nil {
+				return err
+			}
+			data, err := gametilemap.EncodeTileset(tsDoc)
+			if err != nil {
+				return err
+			}
+			if err := clibakemaps.WriteTilesetFile(nsgoOut, data); err != nil {
+				return err
+			}
+			doc.NSGo = nsgoOut
 		}
 		if godotOut != "" {
 			if sh.Image, err = clibakemaps.TilesetImageRef(godotOut, out); err != nil {
@@ -217,7 +257,7 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			doc.Tiled = tiledOut
 		}
 		if !jsonOut {
-			for _, p := range []string{out, metaPath, doc.Godot, doc.Tiled} {
+			for _, p := range []string{out, metaPath, doc.Godot, doc.Tiled, doc.NSGo} {
 				if p != "" {
 					fmt.Fprintln(a.Stdout, p)
 				}

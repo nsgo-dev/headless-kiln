@@ -102,7 +102,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
 		rooms, chunks                                   int
-		flip, nav, occluders, asJSON                    bool
+		flip, nav, occluders, oneWay, asJSON            bool
 	)
 	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east (\"hex\": \"pointy\") or north (\"flat\"), that border the terrain")
 	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map")
@@ -126,7 +126,8 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&navRadius, "nav-radius", 0, fmt.Sprintf("agent radius in `pixels` (0-%d) -navmesh keeps paths from the walls and the map's edge", navmesh2d.MaxRadius))
 	fs.StringVar(&navmeshPreview, "navmesh-preview", "", "write a PNG `file` of the map's cells with the -navmesh polygons and the longest path from the player start (or the first polygon) drawn over them")
 	fs.IntVar(&chunks, "chunks", 0, fmt.Sprintf("split an orthogonal map into chunks of `N` tiles a side, a power of two from %d to %d, for NSGo Game's tilemap chunk streaming, as Tiled's infinite maps and .world files and LDtk's multi-level worlds split a large map: the scene (-o) keeps its collision and decor layers and leaves its tiles to <scene>.chunks/<layer>/chunk_<x>_<y>.yaml, one DirChunkStore of NSGo Game's chunk YAML per tile layer, and the Tiled map (-tmx) becomes a .world of the same name placing <map>.chunks/<map>_<x>_<y> per chunk and <map>_objects with the object groups whole; the last chunks of a map they do not divide overhang it with empty cells (the scene's) or are cut at its edge (Tiled's), and chunks without a tile are left out, since the stream loads a missing chunk empty; the LDtk project, Godot scene and navmesh stay whole", gametilemap.MinChunkSize, gametilemap.MaxChunkSize))
-	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
+	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its version 2 YAML tileset beside it (.tileset.yaml), orthogonal maps only: the tileset carries each tile's collision polygons traced from the sheet's alpha on physics layer collision, a terrain NSGo Game's ApplyAutotile places as kiln does (blob and wang-edge tilesets), navigation polygons on layer walk when the map has no walls layer, and the surface custom data; the scene adds an occluder2d of shape tilemap over the walls layer and a light2d per light marker; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
+	fs.BoolVar(&oneWay, "one-way", false, "make the -o tileset's ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game; blob and wang-edge tilesets")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -198,6 +199,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if !(navRadius >= 0) || navRadius > navmesh2d.MaxRadius {
 			return clicore.Usagef("-nav-radius must be from 0 to %d pixels, got %v", navmesh2d.MaxRadius, navRadius)
 		}
+		if oneWay && out == "" {
+			return clicore.Usagef("-one-way marks ledges in the NSGo Game tileset; name the scene with -o")
+		}
 		if out != "" && !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
 		}
@@ -265,6 +269,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		ownTileset := godotOut != "" && (!ortho || occluders)
 		if ownTileset && godotTileset != "" {
 			return clicore.Usagef("a %s map%s gets a TileSet of its own grid beside the Godot scene; leave out -godot-tileset", grid.Orientation, map[bool]string{true: " with -occluders", false: ""}[occluders])
+		}
+		if oneWay && ts.Layout != tileset.Blob && ts.Layout != tileset.WangEdge {
+			return clicore.Usagef("-one-way finds ledges by their sides, which a %s tileset does not match; use a blob or wang-edge tileset", ts.Layout)
 		}
 		doc.Layout, doc.TileWidth, doc.TileHeight = string(ts.Layout), ts.TileWidth, ts.TileHeight
 		if godotOut != "" && !ownTileset && godotTileset == "" {
@@ -404,7 +411,11 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return fail(fmt.Errorf("the tileset's sheet: %w", err))
 			}
-			tsData, err := m.NSGoTileset(img)
+			sheet, err := readTilesetSheet(ts.Image)
+			if err != nil {
+				return fail(err)
+			}
+			tsData, err := m.NSGoTileset(img, sheet, oneWay)
 			if err != nil {
 				return fail(err)
 			}

@@ -619,7 +619,7 @@ func TestNSGoSceneLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := build(t, ts, p, Options{Layers: []string{Ground, Walls, Decor}, Flip: true, Seed: 4})
-	tsData, err := m.NSGoTileset("sheet.png")
+	tsData, err := m.NSGoTileset("sheet.png", sheet, false)
 	if err != nil {
 		t.Fatal(err)
 	}
