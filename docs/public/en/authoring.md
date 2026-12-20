@@ -4531,6 +4531,22 @@ kiln bullets boss.bullets.yaml -pattern ring -near 40 -report sarif -report-out 
 - `-sprites` writes each frame the patterns use, `orb`, `needle` (pointing along +X, for `faceHeading`) or `star`, sized four hit radii, as straight-alpha PNGs fading to clear at the border, bright enough to draw additively, with a TexturePacker atlas `bullets.png` and `bullets.json` that `sprite.LoadAtlas` reads. Previews draw with these sprites in Kiln, since NSGo Game's `Field.Draw` needs a canvas.
 - `-json` reports the patterns with their lines and seeds, the peak count, the tightest gap, the windows and a timeline of each tenth of a second.
 
+### Farming crop art
+
+`kiln cropset` draws a farming game's crop art as Stardew Valley-style crop sheets do, with the crops as NSGo Game's `farming.CropKind`: each crop's growth stages, a withered frame and the soil tiles it grows on.
+
+```sh
+kiln cropset -scale 4 -o farm
+kiln cropset -crops tomato,corn,pumpkin -growing 4 -days 2 -style flat -size 64 -package farmart -o farm
+```
+
+- `-crops` (all) picks built-in crops in order: `wheat`, `carrot`, `tomato`, `corn`, `pumpkin` and `strawberry`. Each is drawn in a 3/4 view at `seed`, `sprout`, `growing1` to `growing<N>` (`-growing`, 2; 1 to 6) and `ripe`, growing taller with more leaves each stage; the last growing stage of tomato, corn, pumpkin and strawberry flowers, and ripe shows the produce: wheat ears, a carrot's orange shoulder, tomatoes, a corn cob, a pumpkin, strawberries. `withered` droops the ripe plant and browns it.
+- Soil tiles are `soil_tilled` (dry furrows), `soil_watered` (darker, wet furrows) and `soil_untilled`, opaque and seamless.
+- `-style pixel` draws hard-edged pixel art at `-size` (32) pixels with banded shading and a dark outline, enlarged `-scale` (1) times without smoothing; `flat` draws antialiased shapes at the full size. The leaves' jitter and the soil's speckles come from `-seed`; it draws in pure Go, the same bytes for the same flags and seed on one architecture.
+- `-o` (`cropset`) gets `cropset.png`, one crop a row by default (`-columns`), and `cropset.json`, a TexturePacker atlas `sprite.LoadAtlas` reads with frames `<crop>_<stage>` and `soil_<state>`, crop frames pivoted where the plant meets the ground.
+- NSGo Game's `farming` package has no file format or loader for crop kinds, only the `CropKind` struct, so `crops.json` writes each crop with `CropKind`'s own field names `ID`, `Stages` and `DaysPerStage`, which decode straight into one, beside its `frames` by `farming.Crop.Stage`, its `withered` frame and its `produce` colour. `Stages` is the frame count from seed to ripe, ripe being the last stage `Crop.WateredDay` reaches; `DaysPerStage` is each crop's own (wheat, carrot and strawberry 1, tomato and corn 2, pumpkin 3) or `-days`. `crops.go`, in package `-package` (`crops`), declares the same as `farming.CropKind` values with `Frames`, `Withered`, the soil frames and `Frame(farming.Crop)`.
+- 3D crop models are not drawn: the sprites are 2D shapes, not renders of `kiln farm`'s meshes.
+
 ### Match-3 tile art
 
 `kiln matchset` draws the tile art of a match-3 game in NSGo Game's own terms (`pkg/match3`), as Candy Crush-style art packs and Match-3 Kit generators do, checks that its colours stay apart for colour-blind players and play-tests a level with match3's own simulator.

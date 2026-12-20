@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdco"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdcr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdcu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmde"
@@ -94,6 +95,7 @@ var (
 	CoralCommand        = cliassemble2.FromKit(cmdc.CoralCommand)
 	CourtroomCommand    = cliassemble2.FromKit(cmdc.CourtroomCommand)
 	CreatureCommand     = cliassemble2.FromKit(cmdc.CreatureCommand)
+	CropsetCommand      = cliassemble2.FromKit(cmdcr.CropsetCommand)
 	CrystalCommand      = cliassemble2.FromKit(cmdc.CrystalCommand)
 	CuesCommand         = cliassemble2.FromKit(cmdcu.CuesCommand)
 	CyberCommand        = cliassemble2.FromKit(cmdc.CyberCommand)

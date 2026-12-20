@@ -11548,6 +11548,28 @@ kiln cues [flags] [manifest.cuekit.yaml]
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-root dir` |  | the game's asset root dir, which the cue file's paths are relative to and which must hold -o (default -o's directory) |
 
+## kiln cropset
+
+Draw a farming game's crop art as Stardew Valley-style crop sheets do: each crop's growth stages from seed and sprout through growing to ripe with its produce showing, a browned, drooping withered frame, and tilled, watered and untilled soil tiles, as pixel art or flat shapes in a 3/4 view, packed into a TexturePacker atlas sprite.LoadAtlas reads with frames \<crop>\_\<stage> and soil\_\<state>; with the crops as NSGo Game farming.CropKind values in a JSON data file and a Go file, one stage a frame up to ripe.
+
+```sh
+kiln cropset [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-columns row` |  | frames a row of the sheet (default one crop a row) |
+| `-crops crops` | `wheat,carrot,tomato,corn,pumpkin,strawberry` | comma-separated built-in crops to draw, in order |
+| `-days days` |  | watered days a stage takes, farming.CropKind.DaysPerStage, for every crop (default each crop's own) |
+| `-growing stages` | `2` | growing stages between sprout and ripe, 1 to 6; each crop has this plus three farming stages (seed, sprout, ripe) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` | `cropset` | dir to write the sheet cropset.png, its TexturePacker atlas cropset.json, the crop data crops.json and the Go file crops.go to |
+| `-package package` | `crops` | Go package name of crops.go |
+| `-scale times` | `1` | times each art pixel is enlarged, 1 to 8 |
+| `-seed seed` | `1` | random seed of the leaves' jitter and the soil's speckles; the same flags and seed write the same bytes |
+| `-size pixels` | `32` | frame side in art pixels, a multiple of 4 from 16 to 128 |
+| `-style style` | `pixel` | drawing style: pixel (hard-edged, banded shading, dark outline, enlarged by -scale without smoothing) or flat (antialiased, smooth shading) |
+
 ## kiln uikit
 
 Draw a game UI skin (buttons, panels, sliders, checkboxes, toggles, progress bars, scrollbars, tabs, tooltips and text fields in their states) as 9-slice sprites in one atlas, with Godot, Unity, Unreal and NSGo Game theme files.
