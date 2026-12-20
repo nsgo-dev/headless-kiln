@@ -717,6 +717,31 @@ kiln storeart [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml 
 | `-title-outline #rrggbb` | `#14181f` | hex #rrggbb edge around the -title letters |
 | `-yaw degrees` | `30` | camera azimuth angle in degrees around world Y |
 
+## kiln storeshots
+
+Lay game frames, or a scene's cameras rendered by Kiln, out as App Store and Google Play screenshot sets: each frame under an auto-fitted caption, optionally in a plain device bezel, at the exact sizes of every iPhone, iPad, phone and tablet class, per locale, with a manifest and store count and size diagnostics.
+
+```sh
+kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | file.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cameras ids` |  | with a scene, comma-separated camera object ids to render, one frame each (default the scene's current camera) |
+| `-captions file` |  | captions file: YAML with background, device, color and subtitleColor defaults and a shots list, one entry per frame in order, each with an optional id, caption, subtitle and its own background, device and colours (default no captions, the default background and a device bezel) |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-font file` | `bold` | caption font file, or an embedded Go font (regular, bold, italic, bolditalic, mono, monobold) |
+| `-font-fallback file` |  | fallback font file for runes the fonts before it lack; repeatable |
+| `-frame-size WxH` | `1080x1920` | with a scene, the WxH each camera renders at |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-locales locales` |  | comma-separated locales of -strings to write (default every locale of the tables) |
+| `-o directory` |  | output directory (default out/storeshots) |
+| `-orientation orientation` | `auto` | screenshot orientation: auto (the first frame's), portrait, landscape or both |
+| `-preview sheet` |  | also write a PNG contact sheet of every screenshot with its text margin outlined |
+| `-strings file` |  | string table file (.csv, .po, .xlf or .xliff, as kiln localize reads) with \<id>.caption and \<id>.subtitle per shot, writing one set per locale; repeatable |
+| `-targets classes` | `appstore,play` | comma-separated device classes: iphone-6.9, iphone-6.5, ipad-13, play-phone, play-tablet-7, play-tablet-10, or appstore or play for all of a store's |
+
 ## kiln sky
 
 Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png).

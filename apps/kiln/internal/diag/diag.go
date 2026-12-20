@@ -283,6 +283,7 @@ const (
 	// store art
 	CodeStoreArtRule     = "store-art-rule"
 	CodeStoreArtSafeArea = "store-art-safe-area"
+	CodeStoreShotsRule   = "store-shots-rule"
 
 	// card faces, kiln cardface
 	CodeCardfaceOverflow      = "cardface-overflow"

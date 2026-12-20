@@ -189,6 +189,8 @@ func storeTitle(store string) string {
 		return "itch.io"
 	case Play:
 		return "Google Play"
+	case "appstore":
+		return "App Store"
 	}
 	return store
 }
