@@ -146,7 +146,7 @@ func FromAseprite(f *aseprite.File, o AsepriteOptions) (*Atlas, *image.NRGBA, er
 		}
 		at.Layers = append(at.Layers, li)
 	}
-	sheet, _, _, _ := layoutSheets(grid, nil, nil, nil, at, o.Trim, o.POT)
+	sheet, _ := layoutSheets(grid, at, o.Trim, o.POT)
 	return at, &image.NRGBA{Pix: sheet.Pix, Stride: sheet.Stride, Rect: sheet.Rect}, nil
 }
 

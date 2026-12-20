@@ -95,6 +95,9 @@ type Options struct {
 	// NormalMap and DepthMap bake pixel-aligned companion camera-space normal and linear depth atlases alongside the beauty sheet.
 	NormalMap bool
 	DepthMap  bool
+	// EmissionMap bakes a pixel-aligned companion of the emission pass (black where nothing glows); MaskMap one packed as MaskChannels.
+	EmissionMap bool
+	MaskMap     bool
 	// Motion bakes a companion sheet of each frame's screen-space motion to the next frame of its clip, encoded by motionvec.Encode with range MotionRange, as a fraction of the cell (0 for the smallest that holds every offset).
 	Motion      bool
 	MotionRange float64
@@ -115,6 +118,9 @@ type Result struct {
 	Sheet       *image.RGBA
 	NormalSheet *image.RGBA
 	DepthSheet  *image.RGBA
+	// EmissionSheet and MaskSheet are the -emission-map and -mask-map companions.
+	EmissionSheet *image.RGBA
+	MaskSheet     *image.RGBA
 	// MotionSheet holds screen-space motion vectors for frame blending.
 	MotionSheet *image.RGBA
 	Atlas       *Atlas
@@ -730,7 +736,7 @@ func Bake(o Options) (*Result, error) {
 		}
 	}
 	grid := image.NewRGBA(image.Rect(0, 0, cols*o.W, (rendered+cols-1)/cols*o.H))
-	var normalGrid, depthGrid, motionGrid *image.RGBA
+	var normalGrid, depthGrid, emissionGrid, maskGrid, motionGrid *image.RGBA
 	var motion *motionCells
 	if o.Motion {
 		motion = &motionCells{}
@@ -755,6 +761,24 @@ func Bake(o Options) (*Result, error) {
 		} else {
 			at.DepthAtlas = "depth.png"
 		}
+	}
+	if o.EmissionMap {
+		emissionGrid = image.NewRGBA(grid.Rect)
+		if o.Image != "" {
+			at.EmissionAtlas = EmissionAtlasPath(o.Image)
+		} else {
+			at.EmissionAtlas = "emission.png"
+		}
+	}
+	if o.MaskMap {
+		maskGrid = image.NewRGBA(grid.Rect)
+		if o.Image != "" {
+			at.MaskAtlas = MaskAtlasPath(o.Image)
+		} else {
+			at.MaskAtlas = "mask.png"
+		}
+		channels := MaskChannels
+		at.MaskChannels = &channels
 	}
 
 	scale := 1
@@ -788,7 +812,7 @@ func Bake(o Options) (*Result, error) {
 				cells = append(cells, i)
 			}
 		}
-		err = o.renderCells(p, cells, &pool, &rOpts, &deviceSet, res, at, grid, normalGrid, depthGrid, motion, scale)
+		err = o.renderCells(p, cells, &pool, &rOpts, &deviceSet, res, at, grid, companionGrids{normalGrid, depthGrid, emissionGrid, maskGrid}, motion, scale)
 		restore()
 		if err != nil {
 			return res, err
@@ -811,7 +835,9 @@ func Bake(o Options) (*Result, error) {
 		}
 		motionGrid = motion.draw(grid.Rect, at.MotionRange)
 	}
-	res.Sheet, res.NormalSheet, res.DepthSheet, res.MotionSheet = layoutSheets(grid, normalGrid, depthGrid, motionGrid, at, o.Trim, o.POT)
+	var packed []*image.RGBA
+	res.Sheet, packed = layoutSheets(grid, at, o.Trim, o.POT, normalGrid, depthGrid, emissionGrid, maskGrid, motionGrid)
+	res.NormalSheet, res.DepthSheet, res.EmissionSheet, res.MaskSheet, res.MotionSheet = packed[0], packed[1], packed[2], packed[3], packed[4]
 	res.Atlas = at
 	return res, nil
 }
@@ -957,8 +983,13 @@ func projectAnchorPivot(cam *scene3d.Camera, anchor math3d.Vec3, w, h int) (floa
 	return round4(float64(float32(u))), round4(float64(float32(v)))
 }
 
-// renderCells renders the cells of p, which pool's first world holds posed at rest with p's visibility, side by side on that world and replicas of it, and blits them into grid (and any companion normal/depth grids). The first session fixes the device every later one opens on.
-func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rendercore.Options, deviceSet *bool, res *Result, at *Atlas, grid, normalGrid, depthGrid *image.RGBA, motion *motionCells, scale int) error {
+// companionGrids are the companion grids renderCells blits each cell's companions into; nil ones are not baked.
+type companionGrids struct {
+	normal, depth, emission, mask *image.RGBA
+}
+
+// renderCells renders the cells of p, which pool's first world holds posed at rest with p's visibility, side by side on that world and replicas of it, and blits them into grid (and any companion grids). The first session fixes the device every later one opens on.
+func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rendercore.Options, deviceSet *bool, res *Result, at *Atlas, grid *image.RGBA, comp companionGrids, motion *motionCells, scale int) error {
 	if len(cells) == 0 {
 		return nil
 	}
@@ -1041,8 +1072,7 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 	}
 	type cell struct {
 		img    *image.RGBA
-		normal *image.RGBA
-		depth  *image.RGBA
+		comp   companionCells
 		motion *motionvec.Field
 		err    error
 	}
@@ -1068,15 +1098,12 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 			img = mediacore.Downsample(img, scale, o.PixelArt.Filter == "nearest")
 			mediacore.HardAlpha(img, img.Rect)
 		}
-		var nImg, dImg *image.RGBA
-		if o.NormalMap || o.DepthMap {
-			nImg, dImg = renderCompanionCell(x.w.sc.Built, &cam, img, p.sphereCenter, p.sphereRadius, o.W, o.H, o.Transparent, o.NormalMap, o.DepthMap)
-		}
+		cc := renderCompanionCells(x.w.sc.Built, &cam, img, p.sphereCenter, p.sphereRadius, o.W, o.H, o.Transparent, companionWant{normal: o.NormalMap, depth: o.DepthMap, emission: o.EmissionMap, mask: o.MaskMap})
 		var mv *motionvec.Field
 		if snap != nil {
 			mv = motionCell(x.w.sc.Built, &cam, snap, img, o.W, o.H, o.Transparent)
 		}
-		return cell{img: img, normal: nImg, depth: dImg, motion: mv}
+		return cell{img: img, comp: cc, motion: mv}
 	}, func(k int, r cell) bool {
 		if r.err != nil {
 			renderErr = r.err
@@ -1084,11 +1111,10 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		}
 		f := at.Frames[cells[k]]
 		blit(grid, f.X, f.Y, r.img)
-		if normalGrid != nil {
-			blit(normalGrid, f.X, f.Y, r.normal)
-		}
-		if depthGrid != nil {
-			blit(depthGrid, f.X, f.Y, r.depth)
+		for _, c := range [...]struct{ grid, cell *image.RGBA }{{comp.normal, r.comp.normal}, {comp.depth, r.comp.depth}, {comp.emission, r.comp.emission}, {comp.mask, r.comp.mask}} {
+			if c.grid != nil {
+				blit(c.grid, f.X, f.Y, c.cell)
+			}
 		}
 		if motion != nil {
 			motion.put(f.X, f.Y, r.motion)

@@ -55,24 +55,38 @@ type Frame struct {
 	loop bool
 }
 
+// MaskChannels is the channel layout of the -mask-map sheet, recorded in the atlas JSON as maskChannels: R is the metallic pass, G the roughness pass, B the material id (the index + 1 of the material among those of its scene file, 0 where nothing is drawn, 255 from index 254 up) and A the beauty sheet's alpha.
+var MaskChannels = Channels{R: "metallic", G: "roughness", B: "material-id", A: "alpha"}
+
+// Channels names what each channel of a companion sheet holds.
+type Channels struct {
+	R string `json:"r"`
+	G string `json:"g"`
+	B string `json:"b"`
+	A string `json:"a"`
+}
+
 // Atlas is the atlas JSON in Kiln's format. MotionRange is the offset, as a fraction of the cell, at the edge of the motion atlas's encoding (motionvec.Encode).
 type Atlas struct {
-	Version      int     `json:"version"`
-	Image        string  `json:"image"`
-	NormalAtlas  string  `json:"normalAtlas,omitempty"`
-	DepthAtlas   string  `json:"depthAtlas,omitempty"`
-	MotionAtlas  string  `json:"motionAtlas,omitempty"`
-	MotionRange  float64 `json:"motionRange,omitempty"`
-	Width        int     `json:"width"`
-	Height       int     `json:"height"`
-	CellWidth    int     `json:"cellWidth"`
-	CellHeight   int     `json:"cellHeight"`
-	Directions   int     `json:"directions"`
-	FramesPerDir int     `json:"framesPerDir"`
-	FPS          int     `json:"fps,omitempty"`
-	Loop         bool    `json:"loop,omitempty"`
-	Ortho        bool    `json:"ortho"`
-	Elevation    float64 `json:"elevation"`
+	Version       int       `json:"version"`
+	Image         string    `json:"image"`
+	NormalAtlas   string    `json:"normalAtlas,omitempty"`
+	DepthAtlas    string    `json:"depthAtlas,omitempty"`
+	EmissionAtlas string    `json:"emissionAtlas,omitempty"`
+	MaskAtlas     string    `json:"maskAtlas,omitempty"`
+	MaskChannels  *Channels `json:"maskChannels,omitempty"`
+	MotionAtlas   string    `json:"motionAtlas,omitempty"`
+	MotionRange   float64   `json:"motionRange,omitempty"`
+	Width         int       `json:"width"`
+	Height        int       `json:"height"`
+	CellWidth     int       `json:"cellWidth"`
+	CellHeight    int       `json:"cellHeight"`
+	Directions    int       `json:"directions"`
+	FramesPerDir  int       `json:"framesPerDir"`
+	FPS           int       `json:"fps,omitempty"`
+	Loop          bool      `json:"loop,omitempty"`
+	Ortho         bool      `json:"ortho"`
+	Elevation     float64   `json:"elevation"`
 	// Trimmed says each frame was cropped to its opaque pixels and packed: x, y, w and h are the packed rectangle and trim its place [x, y, w, h] in the cellWidth x cellHeight cell; without it every frame is a whole cell of the grid.
 	Trimmed bool `json:"trimmed,omitempty"`
 	// PowerOfTwo says width and height were rounded up to powers of two (-pot).
@@ -178,12 +192,12 @@ func (f *Frame) Rendered() bool { return !f.FlipX }
 
 // Layout lays the cells of grid, whose rendered frames a lists at their grid places, out on the sheet it returns, and sets each frame's place and trim and the sheet's size in a. Without trim the sheet is the grid and trim is each cell's opaque bounding box; with it each frame is cropped to that box (a 1x1 pixel for an empty frame) and the frames are packed in order into rows as wide as the grid. pot rounds the sheet's sides up to powers of two. A mirrored frame takes the place and trim of the frame it mirrors.
 func Layout(grid *image.RGBA, a *Atlas, trim, pot bool) *image.RGBA {
-	sheet, _, _, _ := layoutSheets(grid, nil, nil, nil, a, trim, pot)
+	sheet, _ := layoutSheets(grid, a, trim, pot)
 	return sheet
 }
 
-// layoutSheets runs Layout on grid and packs any companion normal, depth and motion grids using the exact same packed rectangles and sheet dimensions.
-func layoutSheets(grid, normalGrid, depthGrid, motionGrid *image.RGBA, a *Atlas, trim, pot bool) (sheet, normalSheet, depthSheet, motionSheet *image.RGBA) {
+// layoutSheets runs Layout on grid and packs the companion grids (normal, depth, emission, mask, motion; nil ones stay nil) using the exact same packed rectangles and sheet dimensions, in their order.
+func layoutSheets(grid *image.RGBA, a *Atlas, trim, pot bool, companions ...*image.RGBA) (sheet *image.RGBA, packed []*image.RGBA) {
 	type placed struct{ src, dst image.Rectangle }
 	parts := make([]placed, 0, len(a.Frames))
 	rowW := grid.Rect.Dx()
@@ -232,7 +246,7 @@ func layoutSheets(grid, normalGrid, depthGrid, motionGrid *image.RGBA, a *Atlas,
 	}
 	a.Width, a.Height = w, h
 	if !trim && !pot {
-		return grid, normalGrid, depthGrid, motionGrid
+		return grid, companions
 	}
 	pack := func(src *image.RGBA) *image.RGBA {
 		if src == nil {
@@ -248,7 +262,11 @@ func layoutSheets(grid, normalGrid, depthGrid, motionGrid *image.RGBA, a *Atlas,
 		}
 		return out
 	}
-	return pack(grid), pack(normalGrid), pack(depthGrid), pack(motionGrid)
+	packed = make([]*image.RGBA, len(companions))
+	for i, c := range companions {
+		packed[i] = pack(c)
+	}
+	return pack(grid), packed
 }
 
 // NextPow2 returns the smallest power of two at least n (1 for n <= 1).
@@ -355,20 +373,23 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		Data      string `json:"data,omitempty"`
 	}
 	type meta struct {
-		App         string        `json:"app"`
-		Version     string        `json:"version"`
-		Image       string        `json:"image"`
-		NormalAtlas string        `json:"normalAtlas,omitempty"`
-		DepthAtlas  string        `json:"depthAtlas,omitempty"`
-		MotionAtlas string        `json:"motionAtlas,omitempty"`
-		MotionRange float64       `json:"motionRange,omitempty"`
-		Format      string        `json:"format"`
-		Size        wh            `json:"size"`
-		Scale       string        `json:"scale"`
-		FrameTags   []tag         `json:"frameTags,omitempty"`
-		Layers      []layer       `json:"layers,omitempty"`
-		Slices      []slice       `json:"slices,omitempty"`
-		Impostor    *ImpostorInfo `json:"impostor,omitempty"`
+		App           string        `json:"app"`
+		Version       string        `json:"version"`
+		Image         string        `json:"image"`
+		NormalAtlas   string        `json:"normalAtlas,omitempty"`
+		DepthAtlas    string        `json:"depthAtlas,omitempty"`
+		EmissionAtlas string        `json:"emissionAtlas,omitempty"`
+		MaskAtlas     string        `json:"maskAtlas,omitempty"`
+		MaskChannels  *Channels     `json:"maskChannels,omitempty"`
+		MotionAtlas   string        `json:"motionAtlas,omitempty"`
+		MotionRange   float64       `json:"motionRange,omitempty"`
+		Format        string        `json:"format"`
+		Size          wh            `json:"size"`
+		Scale         string        `json:"scale"`
+		FrameTags     []tag         `json:"frameTags,omitempty"`
+		Layers        []layer       `json:"layers,omitempty"`
+		Slices        []slice       `json:"slices,omitempty"`
+		Impostor      *ImpostorInfo `json:"impostor,omitempty"`
 		Renderer
 	}
 	duration := 0
@@ -479,7 +500,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		slices = append(slices, s)
 	}
 	buf.WriteString("\n  },\n  \"meta\": ")
-	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, MotionAtlas: a.MotionAtlas, MotionRange: a.MotionRange, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Layers: layers, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
+	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, EmissionAtlas: a.EmissionAtlas, MaskAtlas: a.MaskAtlas, MaskChannels: a.MaskChannels, MotionAtlas: a.MotionAtlas, MotionRange: a.MotionRange, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Layers: layers, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}
