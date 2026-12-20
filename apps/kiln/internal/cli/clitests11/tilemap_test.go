@@ -8,11 +8,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind/navbake"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
+	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scene2d"
 )
 
@@ -88,6 +91,41 @@ func TestTilemapFromTileset(t *testing.T) {
 	// kiln render draws the grid's tiles from the sheet; a scene that drew nothing would fail with empty-render.
 	if code, stdout, stderr := clitest1.RunCapture(t, "render", sceneOut, "-size", "192x128", "-o", filepath.Join(dir, "level.png")); code != clicore.ExitOK {
 		t.Errorf("render failed (%d): %s\n%s", code, stderr, stdout)
+	}
+
+	// -navmesh bakes the ASCII map's open cells into a navmesh NSGo Game parses, with the door tagged, the walled-off pocket reported and a preview drawn.
+	asciiMap := filepath.Join(dir, "rooms.txt")
+	if err := os.WriteFile(asciiMap, []byte("############\n#@...#.....#\n#....D.....#\n#....#.....#\n############\n#..#########\n#..#########\n############\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	navOut, navPNG := filepath.Join(dir, "nav", "rooms.navmesh.yaml"), filepath.Join(dir, "nav", "rooms.png")
+	code, stdout, stderr = clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-map", asciiMap, "-navmesh", navOut, "-nav-radius", "4", "-navmesh-preview", navPNG, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("tilemap -navmesh failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	var nd cliassemble3.TilemapResult
+	if err := json.Unmarshal([]byte(stdout), &nd); err != nil {
+		t.Fatalf("%v\n%s", err, stdout)
+	}
+	if nd.Navmesh == nil || nd.Navmesh.File != navOut || nd.Navmesh.Radius != 4 || nd.Navmesh.Doors == 0 || nd.Navmesh.Islands != 2 || nd.Navmesh.Preview != navPNG || nd.Scene != "" {
+		t.Fatalf("unexpected navmesh report: %s", stdout)
+	}
+	if len(nd.Diagnostics) != 1 || nd.Diagnostics[0].Code != diag.CodeNavmeshIslands {
+		t.Errorf("diagnostics %+v, want navmesh-islands for the pocket", nd.Diagnostics)
+	}
+	data, err = os.ReadFile(navOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, err := navbake.Parse(data)
+	if err != nil {
+		t.Fatalf("navbake.Parse: %v\n%s", err, data)
+	}
+	if _, ok := mesh.NavMesh().FindPath(core.Point{X: 24, Y: 24}, core.Point{X: 152, Y: 40}); !ok {
+		t.Error("no path through the door of the written navmesh")
+	}
+	if _, err := os.Stat(navPNG); err != nil {
+		t.Error(err)
 	}
 
 	// Through the .tsx, the map names the tileset instead of embedding it.
@@ -320,6 +358,10 @@ func TestTilemapUsage(t *testing.T) {
 		{"tilemap", "-tileset", "x.json", "-o", "map.yaml"},
 		{"tilemap", "-tileset", "x.json", "-ldtk", "map.json"},
 		{"tilemap", "-tileset", "x.json", "-ldtk", "map.ldtk", "-flip"},
+		{"tilemap", "-tileset", "x.json", "-nav-radius", "4"},
+		{"tilemap", "-tileset", "x.json", "-navmesh-preview", "nav.png"},
+		{"tilemap", "-tileset", "x.json", "-navmesh", "nav.json"},
+		{"tilemap", "-tileset", "x.json", "-navmesh", "nav.yaml", "-nav-radius", "-1"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d", args, code, clicore.ExitUsage)

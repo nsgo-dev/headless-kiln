@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/png"
 	"os"
 	"path/filepath"
@@ -12,13 +13,16 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/navmesh2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tilemap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
@@ -26,7 +30,7 @@ import (
 // TilemapCommand paints a 2D tile map from a dungeon or cave plan with a tileset kiln tileset rendered.
 var TilemapCommand = &cliassemble2.Command{
 	Name:    "tilemap",
-	Summary: "Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene",
+	Summary: "Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene, with an NSGo Game navmesh shrunk by an agent radius",
 	Define:  defineTilemap,
 }
 
@@ -69,7 +73,8 @@ type TilemapResult struct {
 	GodotTileset string `json:"godotTileset,omitempty"`
 	Scene        string `json:"scene,omitempty"`
 	// SceneTileset is the NSGo Game YAML tileset the scene's grid places.
-	SceneTileset string `json:"sceneTileset,omitempty"`
+	SceneTileset string            `json:"sceneTileset,omitempty"`
+	Navmesh      *navmesh2d.Report `json:"navmesh,omitempty"`
 }
 
 func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -77,6 +82,8 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		tilesetPath, gen, mapPath, layersStr, caveStyle string
 		orientation, staggerAxis, staggerIndex          string
 		tmxOut, ldtkOut, godotOut, godotTileset, out    string
+		navmeshOut, navmeshPreview                      string
+		navRadius                                       float64
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
 		rooms                                           int
@@ -100,6 +107,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres")
 	fs.BoolVar(&nav, "nav", false, "add a NavigationRegion2D over the open cells to the Godot scene")
 	fs.BoolVar(&occluders, "occluders", false, "give every walls tile a light occluder, the outline of its opaque pixels as kiln spritephysics traces it: an OccluderPolygon2D on the Godot TileSet's occlusion layer (the ground layer casting none) and an \"occluders\" object group of polygons in the Tiled map; needs the walls layer")
+	fs.StringVar(&navmeshOut, "navmesh", "", "bake a 2D navigation mesh of the open cells into an NSGo Game navmesh `file` (.yaml, as navbake.Parse reads), as Godot's NavigationPolygon bake does: shrunk by -nav-radius and cut into convex polygons, the door markers' cells tagged with area door and flags walk and door; on every grid")
+	fs.Float64Var(&navRadius, "nav-radius", 0, fmt.Sprintf("agent radius in `pixels` (0-%d) -navmesh keeps paths from the walls and the map's edge", navmesh2d.MaxRadius))
+	fs.StringVar(&navmeshPreview, "navmesh-preview", "", "write a PNG `file` of the map's cells with the -navmesh polygons and the longest path from the player start (or the first polygon) drawn over them")
 	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -161,6 +171,17 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if staggerIndex != tilemap.Odd && staggerIndex != tilemap.Even {
 			return clicore.Usagef("-stagger-index must be odd or even, got %q", staggerIndex)
 		}
+		if navmeshOut != "" && !strings.HasSuffix(strings.ToLower(navmeshOut), ".yaml") {
+			return clicore.Usagef("-navmesh %q must end with .yaml", navmeshOut)
+		}
+		navSet := false
+		fs.Visit(func(f *flag.Flag) { navSet = navSet || f.Name == "nav-radius" })
+		if navmeshOut == "" && (navSet || navmeshPreview != "") {
+			return clicore.Usagef("-nav-radius and -navmesh-preview go with -navmesh")
+		}
+		if !(navRadius >= 0) || navRadius > navmesh2d.MaxRadius {
+			return clicore.Usagef("-nav-radius must be from 0 to %d pixels, got %v", navmesh2d.MaxRadius, navRadius)
+		}
 		if out != "" && !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
 		}
@@ -200,7 +221,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if ldtkOut != "" && !ortho {
 			return clicore.Usagef("-ldtk writes an LDtk project, whose levels lie on square grids only; write the %s map with -tmx", grid.Orientation)
 		}
-		if tmxOut == "" && ldtkOut == "" && godotOut == "" && out == "" {
+		if tmxOut == "" && ldtkOut == "" && godotOut == "" && out == "" && navmeshOut == "" {
 			out = filepath.Join("out", "tilemap.scene.yaml")
 			if !ortho {
 				tmxOut = filepath.Join("out", "tilemap.tmx")
@@ -363,6 +384,11 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			doc.Scene, doc.SceneTileset = out, tsOut
 		}
+		if navmeshOut != "" {
+			if err := writeTilemapNavmesh(m, navmeshOut, navmeshPreview, navRadius, &doc); err != nil {
+				return fail(err)
+			}
+		}
 		if !asJSON {
 			for _, l := range doc.Layers {
 				if l.Unmatched > 0 {
@@ -375,9 +401,66 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					fmt.Fprintln(a.Stdout, p)
 				}
 			}
+			if n := doc.Navmesh; n != nil {
+				fmt.Fprintf(a.Stdout, "%s (%d polygons, %d doors, %d island(s), radius %g)\n", n.File, n.Polygons, n.Doors, n.Islands, n.Radius)
+				if n.Preview != "" {
+					fmt.Fprintln(a.Stdout, n.Preview)
+				}
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// navOpen and navSolid colour the open and solid cells of a -navmesh-preview.
+var (
+	navOpen  = color.NRGBA{232, 226, 210, 255}
+	navSolid = color.NRGBA{70, 72, 82, 255}
+)
+
+// writeTilemapNavmesh bakes m's navigation mesh for an agent of radius pixels, writes it to file and, when preview is set, its picture, and reports both and the mesh's diagnostics in doc.
+func writeTilemapNavmesh(m *tilemap.Map, file, preview string, radius float64, doc *TilemapResult) error {
+	r, err := navmesh2d.Bake(m.NavSource(), radius)
+	if err != nil {
+		return err
+	}
+	if err := clibakemaps.WriteTilesetFile(file, r.YAML); err != nil {
+		return err
+	}
+	doc.Navmesh = r.Report(file)
+	doc.Diagnostics = append(doc.Diagnostics, navmesh2d.Diagnostics(r, "-nav-radius")...)
+	if preview == "" {
+		return nil
+	}
+	var shapes []navmesh2d.Shape
+	for y := range m.SolidHeight {
+		for x := range m.SolidWidth {
+			c := navOpen
+			if m.Solid[y*m.SolidWidth+x] {
+				c = navSolid
+			}
+			shapes = append(shapes, navmesh2d.Shape{Points: m.CellPolygon(x, y), Fill: c})
+		}
+	}
+	var path []core.Point
+	if len(r.Islands) > 0 {
+		start := navmesh2d.Centroid(r.Nav, r.Islands[0][0])
+		for _, mk := range m.Markers {
+			if mk.Kind == "player" {
+				start = core.Point{X: core.Points(mk.X), Y: core.Points(mk.Y)}
+				break
+			}
+		}
+		path, _ = navmesh2d.LongestPath(r.Nav, start)
+	}
+	if err := os.MkdirAll(filepath.Dir(preview), 0o755); err != nil {
+		return err
+	}
+	if err := mediaexr.WritePNG(preview, navmesh2d.Preview(m.NavBounds(), shapes, r.Nav, path)); err != nil {
+		return err
+	}
+	doc.Navmesh.Preview = preview
+	return nil
 }
 
 // readTilesetSheet decodes the tileset's sheet, whose pixels the occluders are traced from.

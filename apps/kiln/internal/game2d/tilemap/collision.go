@@ -218,31 +218,34 @@ func (m *Map) navMesh() (verts [][2]float64, polys [][]int) {
 		}
 		polys = append(polys, p)
 	}
-	g := m.Grid
 	for y := range m.SolidHeight {
 		for x := range m.SolidWidth {
-			if m.Solid[y*m.SolidWidth+x] {
-				continue
-			}
-			switch g.Orientation {
-			case Hexagonal:
-				var pts [][2]float64
-				for k := range 6 {
-					pts = append(pts, m.hexCorner(x, y, k))
-				}
-				poly(pts...)
-			case Staggered:
-				a, b := g.Lattice(x, y)
-				fa, fb := float64(a), float64(b)
-				poly(m.latticePoint(fa, fb), m.latticePoint(fa+1, fb), m.latticePoint(fa+1, fb+1), m.latticePoint(fa, fb+1))
-			default:
-				u := m.Unit
-				fa, fb := float64(x)*u, float64(y)*u
-				poly(m.latticePoint(fa, fb), m.latticePoint(fa+u, fb), m.latticePoint(fa+u, fb+u), m.latticePoint(fa, fb+u))
+			if !m.Solid[y*m.SolidWidth+x] {
+				poly(m.CellPolygon(x, y)...)
 			}
 		}
 	}
 	return verts, polys
+}
+
+// CellPolygon is collision cell (x, y), of the SolidWidth by SolidHeight grid Solid marks, in pixels of the map's frame, clockwise on screen: a square or a quarter tile on an orthogonal map, a diamond on an isometric or staggered one and a hexagon on a hexagonal one.
+func (m *Map) CellPolygon(x, y int) [][2]float64 {
+	g := m.Grid
+	switch g.Orientation {
+	case Hexagonal:
+		pts := make([][2]float64, 6)
+		for k := range 6 {
+			pts[k] = m.hexCorner(x, y, k)
+		}
+		return pts
+	case Staggered:
+		a, b := g.Lattice(x, y)
+		fa, fb := float64(a), float64(b)
+		return [][2]float64{m.latticePoint(fa, fb), m.latticePoint(fa+1, fb), m.latticePoint(fa+1, fb+1), m.latticePoint(fa, fb+1)}
+	}
+	u := m.Unit
+	fa, fb := float64(x)*u, float64(y)*u
+	return [][2]float64{m.latticePoint(fa, fb), m.latticePoint(fa+u, fb), m.latticePoint(fa+u, fb+u), m.latticePoint(fa, fb+u)}
 }
 
 // rectPixels is collision rectangle r of an orthogonal map in pixels: its top-left corner and size.
