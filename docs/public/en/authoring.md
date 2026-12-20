@@ -3276,6 +3276,7 @@ kiln fur zoo.scene.yaml -object cat -format nsgo -length-map cat-length.png -den
 - The sign is the generalized winding number, so a mesh with holes, open seams or overlapping shells still reads inside as inside, where ray parity would flip whole regions.
 - `-format slices-png` (the default) writes the Z slices as one 16-bit grayscale atlas, the single texture Unity imports as a 3D texture (Texture Shape 3D, columns and rows) and Unreal turns into a volume texture from its tile size; slice `k` is tile `(k mod columns, k / columns)` from the top-left, Y runs up inside a tile, and Z grows to fill the last row. `raw16` and `raw-float` write a dense little-endian array, X fastest.
 - The 16-bit encodings spend their range on `±narrow-band`, or on the volume's diagonal without one; `unormScale` replaces `scale` for a texture sampled as 0 to 1.
+- `-format nsgo` writes `sdf.particles3d.yaml`, an NSGo Game particles3d emitter whose `sdf` collider holds the float distances, with NSGo Game's own encoder and read back by its strict parser. NSGo Game samples nodes, so the grid runs from the first voxel centre to the last, half a voxel inside `sdf.json`'s bounds, and it stays in world space: the collider's position and rotation do not move it. The default emitter drops particles under gravity onto the mesh from above; copy its `colliders` entry into your own emitter.
 
 ### Particle emitters in engines
 

@@ -1312,7 +1312,7 @@ kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-format encoding` | `slices-png` | volume encoding: slices-png, raw16, raw-float; slices-png is one 16-bit grayscale atlas of the Z slices |
+| `-format encoding` | `slices-png` | volume encoding: slices-png, raw16, raw-float, nsgo; slices-png is one 16-bit grayscale atlas of the Z slices, nsgo an NSGo Game particles3d emitter with the volume as its sdf collider |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-narrow-band metres` |  | clamp distances to ±metres around the surface and spend the 16-bit range on that band (0 keeps the full distance) |
 | `-o directory` |  | output directory for the volume and sdf.json (default out/\<name>-sdf) |

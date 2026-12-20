@@ -11,6 +11,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
@@ -40,6 +43,42 @@ func readSDFMeta(t *testing.T, dir string) clispatial.SdfMeta {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// TestSDFBakeCLINSGo bakes the test cube for NSGo Game and reads the emitter back with NSGo Game: its sdf collider holds the raw-float volume's distances on the voxel centres.
+func TestSDFBakeCLINSGo(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "cube.glb")
+	clitest2.WriteRemeshTestGLB(t, in, false)
+	res := runSDFBake(t, in, "-resolution", "20", "-format", "nsgo", "-o", filepath.Join(dir, "nsgo"))
+	if filepath.Base(res.File) != "sdf.particles3d.yaml" || res.Resolution != [3]int{20, 20, 20} {
+		t.Fatalf("result = %+v", res)
+	}
+	cfg, err := particles.LoadConfig3DFile(res.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Colliders) != 1 || cfg.Colliders[0].Kind != particles.Collider3DSDF || cfg.Colliders[0].SDF == nil {
+		t.Fatalf("colliders = %+v", cfg.Colliders)
+	}
+	g := cfg.Colliders[0].SDF
+	// The cube spans ±0.5 m inside 20 voxels of 1/16 m, so the voxel centres run ±(0.625 - 1/32).
+	if g.SizeX != 20 || g.SizeY != 20 || g.SizeZ != 20 || g.Min != (math3d.Vec3{X: -0.59375, Y: -0.59375, Z: -0.59375}) || g.Max != (math3d.Vec3{X: 0.59375, Y: 0.59375, Z: 0.59375}) {
+		t.Fatalf("grid %dx%dx%d over %v-%v", g.SizeX, g.SizeY, g.SizeZ, g.Min, g.Max)
+	}
+	runSDFBake(t, in, "-resolution", "20", "-format", "raw-float", "-o", filepath.Join(dir, "float"))
+	raw, err := os.ReadFile(filepath.Join(dir, "float", "sdf.raw"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, d := range g.Distances {
+		if want := math.Float32frombits(binary.LittleEndian.Uint32(raw[4*i:])); d != want {
+			t.Fatalf("distance %d is %v, raw-float has %v", i, d, want)
+		}
+	}
+	if m := readSDFMeta(t, filepath.Join(dir, "nsgo")); m.Format != "nsgo" || m.File != "sdf.particles3d.yaml" || m.Encoding.Type != "float32" {
+		t.Errorf("meta = %+v", m)
+	}
 }
 
 // TestSDFBakeCLIFormats bakes the test cube in every format and checks sdf.json against the files: sizes, encodings, the atlas layout, and that the 16-bit values decode to the float volume within one step.
