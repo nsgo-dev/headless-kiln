@@ -100,10 +100,10 @@ func Load(file, level string) (*Source, error) {
 	}
 	m := s.Map
 	if m.Orientation != gametilemap.OrientationOrthogonal {
-		return nil, fmt.Errorf("%s: tilemap3d builds orthogonal maps only", file)
+		return nil, fmt.Errorf("%s: only orthogonal maps are supported", file)
 	}
 	if m.Infinite {
-		return nil, fmt.Errorf("%s: tilemap3d builds fixed-size maps only; turn off Infinite in Tiled", file)
+		return nil, fmt.Errorf("%s: only fixed-size maps are supported; turn off Infinite in Tiled", file)
 	}
 	if m.Width < 1 || m.Height < 1 || m.Width > 4096 || m.Height > 4096 {
 		return nil, fmt.Errorf("%s: a %dx%d map: want 1 to 4096 cells a side", file, m.Width, m.Height)
