@@ -89,7 +89,7 @@ type FogReport struct {
 	FogFit
 }
 
-// Build maps o to a version 4 NSGo Game scene: emitter objects, then the domain object naming them, since scenemodel resolves a domain's sources among the objects built before it and silently drops later ones (nsgo-game v0.7.0 pkg/scenemodel/build.go:1226, smoke_domains.go:108), then, with o.Fog, the hidden fitted fog. It runs the scene's domain on scenemodel to calibrate its source rates, so the scene it returns is one NSGo Game builds and steps.
+// Build maps o to a version 4 NSGo Game scene: emitter objects, then the domain object naming them, since scenemodel resolves a domain's sources among the objects built before it and silently drops later ones (nsgo-game v0.7.0 pkg/scenemodel/build.go:1226, smoke_domains.go:108), then, with o.Fog, the hidden fitted fog. It runs the scene's domain on scenemodel to calibrate its source rates, so the scene it returns is one NSGo Game builds and steps. https://github.com/nsgo-dev/nsgo-game/issues/4173
 func Build(o Options) (*sceneformat.SceneDoc, *Report, error) {
 	s := o.Sim
 	if err := s.Validate(); err != nil {
@@ -141,7 +141,7 @@ func Build(o Options) (*sceneformat.SceneDoc, *Report, error) {
 			life = max(life, e.FuelAmount/s.Burn)
 		}
 		if life > 0 {
-			// smokeDomain passes no fuel or reaction speed to fluid3d (nsgo-game v0.7.0 pkg/scenemodel/smoke_domains.go:72), so fire is heat alone. Kiln's fuel burns out flame-rate/burn seconds after leaving the emitter; cooling brings the flame core's heat down to the ignition heat in that time.
+			// smokeDomain passes no fuel or reaction speed to fluid3d (nsgo-game v0.7.0 pkg/scenemodel/smoke_domains.go:72), so fire is heat alone. Kiln's fuel burns out flame-rate/burn seconds after leaving the emitter; cooling brings the flame core's heat down to the ignition heat in that time. https://github.com/nsgo-dev/nsgo-game/issues/4173
 			if s.IgnitionTemp > 0 {
 				domain.Cooling = f32(math.Log(top/s.IgnitionTemp) / life)
 			} else {
@@ -231,7 +231,7 @@ func emitterBox(e smokesim.Emitter, dx float64) (center, scale [3]float64, shape
 	return center, e.Size, shape
 }
 
-// calibrate sets each source's rate to its base times a factor that makes the domain's smoke, summed over kiln's output frames, match kiln's: fluid3d sources add density at a rate, where kiln's emitters hold it at a value, and smokeSource has no field for fluid3d's EmitReplace (scenemodel always adds, nsgo-game v0.7.0 pkg/scenemodel/smoke_domains.go:244), so the factor is found by running the domain and scaling by the mass ratio. A fire's intensity is then scaled so its glow, summed the same way, matches kiln's: the emitter blends heat in where kiln's burn sets it, so less of the domain glows.
+// calibrate sets each source's rate to its base times a factor that makes the domain's smoke, summed over kiln's output frames, match kiln's: fluid3d sources add density at a rate, where kiln's emitters hold it at a value, and smokeSource has no field for fluid3d's EmitReplace (scenemodel always adds, nsgo-game v0.7.0 pkg/scenemodel/smoke_domains.go:244), so the factor is found by running the domain and scaling by the mass ratio. A fire's intensity is then scaled so its glow, summed the same way, matches kiln's: the emitter blends heat in where kiln's burn sets it, so less of the domain glows. https://github.com/nsgo-dev/nsgo-game/issues/4173
 func calibrate(doc *sceneformat.SceneDoc, o Options, base []float64, rep *Report) error {
 	domain := doc.Layers[0].Objects[len(doc.Layers[0].Objects)-1].SmokeDomain
 	want, wantGlow := sum(o.Masses), sum(o.Glow)
