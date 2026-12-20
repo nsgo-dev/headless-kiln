@@ -624,6 +624,26 @@ kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | fi
 | `-trim` | `true` | auto-crop empty alpha margin and scale/center the item inside (1 - 2\*pad) of the canvas |
 | `-yaw degrees` | `35` | camera azimuth angle in degrees around world Y |
 
+## kiln abilityicons
+
+Draw a game's ability and status-effect icons from a YAML spec, as action bars and buff rows show them: each ability's glyph (sword, shield, flame, frost, bolt, heal, poison, haste, slow, stun or shield-break) in its element's colours in a round, square or hex frame, with a cooldown sweep, a gray disabled state and a blue not-enough-resource tint, and each status with a buff or debuff border that doubles as its duration ring and a stack-count badge, packed into a TexturePacker atlas sprite.LoadAtlas reads with frames named by ability ID; and write the abilities as an NSGo Game ability set ability.Parse reads and the statuses as stats effects stats.Parse reads.
+
+```sh
+kiln abilityicons [flags] <spec.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-columns row` |  | frames a row of the sheet (default one row per ability, the statuses after) |
+| `-cooldown fraction` | `0.6` | fraction of its cooldown an ability's cooldown frame shows left, above 0 and below 1 |
+| `-frame shape` | `square` | icon frame shape: round, square (with rounded corners) or hex |
+| `-icons` |  | also write each frame as \<name>/\<frame>.png in -o |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` | `abilityicons` | base name of the files written to -o |
+| `-o dir` | `abilityicons` | dir to write the sheet \<name>.png, its TexturePacker atlas \<name>.json, the ability set \<name>.abilities.yaml and the status effects \<name>.stats.yaml to |
+| `-size pixels` | `64` | icon width and height in pixels: 32, 48, 64 or 128 |
+| `-step-rate steps` | `60` | fixed steps a second a status's duration is written in, as its stats effect's steps |
+
 ## kiln appicon
 
 Render an app icon set from a model: the shared 1024 PNG, a macOS tile and .icns, watchOS, Windows, Linux, Android adaptive layers with monochrome and legacy bitmaps, Apple TV brand assets, and the nsgo.yaml icon section naming them.

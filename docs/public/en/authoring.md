@@ -4337,6 +4337,36 @@ kiln icon -catalog items.yaml -model-map items.models.yaml -out-dir resources -r
 - An item with no model gets no icon, warns `icon-model-missing` at its line, and is listed under `missing` in `-json`. Items that share an icon path share its model too, which is baked once; two models for one path is an error.
 - `-rewrite` writes the catalog, comments kept, with each baked item's missing `icon` set to its `asset:` URI, and may be the catalog itself. The camera, lighting, outline, shadow and rarity flags apply to every item, and rendering defaults to `-device cpu`, so a catalog gives the same bytes on every run within one `GOARCH`.
 
+### Ability and status-effect icons
+
+`kiln abilityicons` draws a game's ability and status-effect icons from a YAML spec, as action bars and buff rows show them, and writes them as NSGo Game data (`pkg/ability` and `pkg/stats`, both experimental in NSGo Game 0.7): an ability set whose abilities find their icons by ID, and the statuses as stats effects.
+
+```sh
+kiln abilityicons hud.abilityicons.yaml -o art -name hud
+kiln abilityicons hud.abilityicons.yaml -size 32 -frame hex -cooldown 0.25 -icons
+```
+
+<!-- kiln: hud.abilityicons.yaml -->
+```yaml
+abilities:
+  - id: fireball
+    element: fire
+    glyph: flame
+    action: cast
+    costs: [{resource: mana, amount: 20}]
+    cooldown: 6s
+    effects: [{effect: burn, to: target}]
+statuses:
+  - {id: burn, kind: debuff, element: fire, glyph: flame, duration: 6s, maxStacks: 5, stacks: 3, remaining: 0.4}
+```
+
+- An ability is an NSGo Game version 2 `ability.Def` in its own YAML fields (`costs`, `cooldown`, `charges`, `recharge`, `castTime`, `tags`, `requires`, `blockedBy`, `effects`, `cues`, `params` and the rest), checked by `ability.Validate`, plus `element` and `glyph`. IDs are a letter then letters, digits, `_` and `-`, unique across abilities and statuses.
+- `glyph` is `sword`, `shield`, `flame`, `frost`, `bolt`, `heal`, `poison`, `haste`, `slow`, `stun` or `shield-break`; `element` (`physical` by default) is `fire`, `frost`, `lightning`, `nature`, `poison`, `holy`, `arcane` or `shadow` and colours the backdrop and the glyph. The glyph goes through `kiln icon`'s outline and drop shadow and onto `kiln icon -achievement`'s bevelled backdrop, in a `-frame` of `round`, `square` (rounded corners) or `hex`.
+- Each ability gets a ready frame named by its ID, `<id>.disabled` in gray, `<id>.cooldown` with the part still cooling down darkened, `-cooldown` (0.6) of a turn ending at twelve o'clock, when it has a cooldown or a recharge, and `<id>.noresource` tinted blue when it has costs.
+- A status (`kind` `buff` or `debuff`) gets one frame named by its ID: a green or red border that is also its duration ring, bright over the `remaining` fraction (1) of a turn from twelve o'clock and dim after, and a badge with `stacks` when it is above 1. It is written as a stats effect of that name, timed for `duration` in `-step-rate` (60) steps a second, rounded up, or infinite without one, tagged `element.<element>`, granting `status.<kind>.<id>` and stacking to `maxStacks`. The effects change no stats, since the spec names none; a game adds their modifiers.
+- The files go to `-o` under `-name`: `<name>.png`, one row per ability's states and the statuses after (`-columns` packs a plain grid), `<name>.json`, a TexturePacker atlas `sprite.LoadAtlas` reads, `<name>.abilities.yaml`, written with `ability.Encode` with each ability's `element.<element>` tag added, and `<name>.stats.yaml`, written with `stats.Encode`. Both are parsed back before they are written. `-icons` also writes each frame to `<name>/<frame>.png`.
+- NSGo Game's `ability.Def` has no icon field, so the atlas frame named by the ability's ID is its icon. It draws in pure Go, the same bytes for the same spec and flags on one architecture.
+
 ### Visual novel portraits
 
 `kiln portrait` draws a speaking character's expression portraits, as Ren'Py side images or Live2D and VRoid expression exports are used, into one packed atlas and an NSGo Game visual novel cast file whose expressions name its frames.

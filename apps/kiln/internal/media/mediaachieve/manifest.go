@@ -21,6 +21,8 @@ const (
 	FrameSquare = "square"
 	FrameRound  = "round"
 	FrameCircle = "circle"
+	// FrameHex is a pointy-top hexagon. kiln abilityicons draws it; the achievement manifest does not offer it, so Frames leaves it out.
+	FrameHex = "hex"
 )
 
 // Frames lists the frame shapes.
