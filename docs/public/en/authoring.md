@@ -3455,6 +3455,26 @@ kiln prompts -tokens space,e,south,west,start -font fonts/Inter-Bold.ttf -o ui/h
 - The wheel, the moving mouse, a whole d-pad and stick directions get entries such as `wheel_up`, `dpad` and `left_stick_up` that a game looks up with `GlyphSet.Lookup`, since NSGo Game binds no such inputs. Pressed sprites are in the atlas only, as a glyph-set entry holds one icon.
 - `-devices` picks keyboard, mouse and gamepad, and `-tokens` keeps only the entries for some input tokens or sprite names.
 
+### Mouse cursors
+
+`kiln cursor` makes a PC game's cursor set: every cursor at 1x, 2x and 3x with its hotspot, as PNGs, Windows cursor files and a Go file an NSGo app imports.
+
+```sh
+kiln cursor -style 3d -o assets/cursors -preview cursors-sheet.png
+kiln cursor -shapes arrow,pointer,attack,busy -style outline -fg ffd166 -bg 1b1f27 -size 24 -scales 1,2
+kiln cursor sword.glb -name attack -hotspot 2,2 -o assets/cursors-sword
+kiln cursor gem.png -hotspot 16,16 -scales 1,2
+```
+
+- With no file, it draws the built-in `arrow`, `pointer` (a pointing hand), `grab`, `grabbing`, `crosshair`, `attack` (a sword), `interact` (an arrow with a badge), `text` (an I-beam), `busy` (an animated spinner), `forbidden`, `resize-ew`, `resize-ns`, `resize-nwse`, `resize-nesw` and `move`; `-shapes` picks some. They are drawn as `kiln prompts` draws its glyphs: `-style flat` fills the body in `-bg`, `outline` leaves it hollow inside a `-fg` border, and `3d` adds a bevel, a base and a shadow, with details in `-fg` and the border in `-outline` (default `-fg`).
+- A PNG is fitted into the square, centred, and a model is rendered and framed as `kiln icon` does (`-yaw`, `-pitch`, `-fov`, `-render-size` and the studio flags), with a silhouette outline one pixel wide at 1x and, in the `3d` style, a drop shadow.
+- `-size` is the edge at 1x (32 by default) and `-scales` the integer scales, 1 among them and each at most 256 pixels. `-hotspot x,y` is in pixels at 1x and scales with each image; built-in cursors default to their point, such as the arrow's tip, the fingertip, the sword's tip or a crosshair's centre, and a PNG or model to `0,0`.
+- The output directory holds `<name>.png` and `<name>@<k>x.png` for each scale, `<name>.cur` with one entry per scale and its hotspot, and `cursors.json`, which lists every cursor's files and its hotspot at each scale. `.cur` entries are 32-bit bitmaps with alpha and an AND mask, which every Windows version and cursor loader reads, rather than the PNG entries only Windows Vista and later accept.
+- The busy cursor has `-frames` frames (8 by default), `busy-<i>.png` after the first, and `busy.ani`, an animated Windows cursor showing each frame for `-rate` sixtieths of a second (6, a tenth of a second, by default).
+- `cursors.go` embeds the PNGs and declares each cursor as an NSGo `*core.CustomCursor` with its 1x `Image`, its 2x `Image2x`, its hotspot in points and the named cursor to fall back on; the package is named after the directory unless `-go-package` names it. Set one on a view with `core.Style{CursorImage: cursors.Pointer}`. NSGo's custom cursors have no 3x image and do not animate, so the busy cursor also gets `BusyFrames` and `BusyFrameTime` for the app to swap on a timer.
+- Godot takes a cursor with `Input.set_custom_mouse_cursor(load("res://cursors/pointer.png"), Input.CURSOR_POINTING_HAND, Vector2(11, 1))` and Unity with `Cursor.SetCursor(pointer, new Vector2(11, 1), CursorMode.Auto)`, the hotspot read from `cursors.json` for the scale loaded.
+- `-preview` draws a contact sheet at true size, a row per scale, with each hotspot marked by a red cross.
+
 ### Achievement and trophy icons
 
 `kiln icon -achievement` draws a game's achievement icons, an unlocked and a locked icon per achievement at a store's sizes, from a YAML or JSON manifest (`kiln spec achievements` lists its keys). Each entry has an `id`, which names its files, a `name`, and one of `model`, `scene` or `image` (2D art framed as it is), with optional `rarity`, `frame` (`none`, `square`, `round` or `circle`) and `bg` colour. `hidden: true` marks a secret achievement.
