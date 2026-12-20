@@ -30,6 +30,7 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out       string
 		intensity = 1.0
 		fog       = 1.0
+		post      string
 		list      bool
 		asJSON    bool
 	)
@@ -38,6 +39,7 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default out/<name>-<preset>.scene.yaml; '-' writes YAML to stdout; may be the input path for atomic in-place rewrite)")
 	fs.Float64Var(&intensity, "intensity", 1.0, "light and ambient intensity `multiplier` (>= 0)")
 	fs.Float64Var(&fog, "fog", 1.0, "fog strength `multiplier` (>= 0; 0 disables fog)")
+	fs.StringVar(&post, "post", "none", "post-processing `level`: none keeps the scene's own, preset writes the preset's calibrated profile (colour grade LUT, glow, vignette, lens), subtle and strong scale it ("+strings.Join(scenelighting.MoodPostNames(), ", ")+")")
 	fs.BoolVar(&list, "list", false, "list available atmosphere presets and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -78,6 +80,9 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(fog) || math.IsInf(fog, 0) || fog < 0 {
 			return clicore.Usagef("-fog must be finite and >= 0, got %v", fog)
 		}
+		if err := scenelighting.ValidateMoodPost(post); err != nil {
+			return clicore.Usagef("-%v", err)
+		}
 
 		scenePath := args[0]
 		out = strings.TrimSpace(out)
@@ -86,6 +91,17 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if out == "-" && asJSON {
 			return clicore.Usagef("-o - cannot be combined with -json")
+		}
+		lut, err := scenelighting.MoodPostLUT(resolvedPreset.Name, post)
+		if err != nil {
+			return err
+		}
+		lutName := ""
+		if lut != nil {
+			if out == "-" {
+				return clicore.Usagef("-post %s writes a colour grade LUT beside the output scene, so it needs -o <file>, not -o -", post)
+			}
+			lutName = clicore.MoodSceneStem(out) + ".grade.cube"
 		}
 
 		raw, err := os.ReadFile(scenePath)
@@ -100,6 +116,8 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		report, err := scenelighting.ApplyMood(doc, resolvedPreset.Name, scenelighting.MoodOptions{
 			Intensity: intensity,
 			Fog:       fog,
+			Post:      post,
+			LUT:       lutName,
 		})
 		if err != nil {
 			return err
@@ -118,6 +136,11 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
+		if lut != nil {
+			if err := mediaexr.WriteFile(filepath.Join(filepath.Dir(out), lutName), lut); err != nil {
+				return err
+			}
+		}
 		if err := mediaexr.WriteFile(out, encoded); err != nil {
 			return err
 		}
@@ -129,9 +152,13 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Report:     report,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (preset=%s, intensity=%.2g, fog=%s/%.2g, tonemap=%s, exposure=%.2g, lights=%d)\n",
+			postNote := ""
+			if report.Post != "" {
+				postNote = fmt.Sprintf(", post=%s/%d fields", report.Post, len(report.PostFields))
+			}
+			fmt.Fprintf(a.Stdout, "%s (preset=%s, intensity=%.2g, fog=%s/%.2g, tonemap=%s, exposure=%.2g, lights=%d%s)\n",
 				out, report.Preset, report.IntensityScale, report.FogMode, report.FogScale,
-				report.Tonemapping, report.Exposure, len(report.LightsAdded))
+				report.Tonemapping, report.Exposure, len(report.LightsAdded), postNote)
 		}
 		return a.Finish(asJSON, &res, &res.JSONResult)
 	}

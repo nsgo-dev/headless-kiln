@@ -739,6 +739,7 @@ kiln mood [flags] [scene.yaml]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-list` |  | list available atmosphere presets and exit |
 | `-o file` |  | output scene YAML file (default out/\<name>-\<preset>.scene.yaml; '-' writes YAML to stdout; may be the input path for atomic in-place rewrite) |
+| `-post level` | `none` | post-processing level: none keeps the scene's own, preset writes the preset's calibrated profile (colour grade LUT, glow, vignette, lens), subtle and strong scale it (none, subtle, preset, strong) |
 | `-preset preset` |  | atmosphere preset: dungeon, forest, desert, cyberpunk, snow, sunset, horror |
 
 ## kiln ibl
