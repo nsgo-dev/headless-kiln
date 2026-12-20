@@ -15,7 +15,7 @@ import (
 // Vision is a colour vision a colour is seen with.
 type Vision string
 
-// The visions colours are checked under. Normal and the three dichromacies are NSGo Game's a11y modes; a11y has no achromatopsia, so Kiln simulates it as kiln texcolorblind does, with Rec. 709 luminance in linear RGB.
+// The visions colours are checked under. Normal and the three dichromacies are NSGo Game's a11y modes; a11y has no achromatopsia, so Kiln simulates it as kiln texcolorblind does, with Rec. 709 luminance in linear RGB. NSGo Game issue: https://github.com/nsgo-dev/nsgo-game/issues/4154
 const (
 	Normal        Vision = "normal"
 	Protanopia    Vision = "protanopia"
