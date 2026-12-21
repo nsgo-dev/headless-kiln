@@ -132,6 +132,18 @@ func TestSkillInstall(t *testing.T) {
 	if got := installedSkill(t, claude); !maps.Equal(got, want) {
 		t.Errorf("after a refresh %s holds %v, want only the files kiln skill ships", claude, slices.Sorted(maps.Keys(got)))
 	}
+	// The refresh stages the new copy and moves the old one aside in the skills directory, and leaves neither behind.
+	entries, err := os.ReadDir(filepath.Dir(claude))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "kiln" {
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Errorf("after a refresh %s holds %q, want only kiln", filepath.Dir(claude), names)
+	}
 
 	// The agents' environment variables move their skills directories, and a path installs where it says.
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "claude-config"))
