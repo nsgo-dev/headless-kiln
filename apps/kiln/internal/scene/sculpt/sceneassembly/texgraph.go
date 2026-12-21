@@ -282,17 +282,25 @@ func compileGraph(doc TextureDoc, st *TextureStack, errs []texErr) (*TextureStac
 			}
 		}
 		if next < 0 {
-			var cyc []string
-			first := -1
-			for i, n := range g.Nodes {
-				if !placed[i] {
-					cyc = append(cyc, n.Name)
-					if first < 0 {
-						first = i
-					}
+			// Every unplaced node reads an unplaced node, so walking those reads from any of them revisits a node; the walk from there on is a cycle, which excludes the nodes that only sit downstream of it.
+			seen := map[int]int{}
+			var walk []int
+			i := slices.Index(placed, false)
+			for {
+				if k, ok := seen[i]; ok {
+					walk = walk[k:]
+					break
 				}
+				seen[i] = len(walk)
+				walk = append(walk, i)
+				i = deps[i][slices.IndexFunc(deps[i], func(j int) bool { return !placed[j] })]
 			}
-			at("graph.nodes", first, "name", fmt.Sprintf("nodes %s read each other in a cycle", strings.Join(cyc, ", ")), "make one of them read a node outside the cycle")
+			slices.Sort(walk)
+			cyc := make([]string, len(walk))
+			for k, j := range walk {
+				cyc[k] = g.Nodes[j].Name
+			}
+			at("graph.nodes", walk[0], "name", fmt.Sprintf("nodes %s read each other in a cycle", strings.Join(cyc, ", ")), "make one of them read a node outside the cycle")
 			return nil, errs
 		}
 		placed[next] = true
@@ -410,10 +418,27 @@ func compileGraph(doc TextureDoc, st *TextureStack, errs []texErr) (*TextureStac
 		if l.Vec && (l.HasLevels || l.HasMapRange || l.MathOp != MathNone || l.Pow != 0 || l.Steps != 0 || l.Invert) {
 			where("node", fmt.Sprintf("node %s is a vector; levels, mapRange, math, pow, steps and invert shape fields", l.name), "separate a component first, or shape the fields a combine node reads")
 		}
+	}
+	// A graph is spatial when a node the maps read samples position or normal; a node nothing reads leaves a flat graph flat.
+	read := make([]bool, len(st.Layers))
+	var mark func(r int)
+	mark = func(r int) {
+		if r < 0 || read[r] {
+			return
+		}
+		read[r] = true
+		l := &st.Layers[r]
 		if l.Kind == PatPosition || l.Kind == PatNormal || Is3DSampler(l.Kind) && l.Vector == RefNone {
 			st.Spatial = true
 		}
+		for _, o := range slices.Concat(l.Of, []int{l.Mask, l.Warp, l.MathWith, l.Vector}) {
+			mark(o)
+		}
 	}
+	for li := nodes; li < len(st.Layers); li++ {
+		mark(li)
+	}
+	mark(st.Tone)
 	if st.Tone >= 0 && st.Layers[st.Tone].Vec {
 		top("tone", fmt.Sprintf("tone %s is a vector where a field is needed", doc.Tone), "name a node whose value is a field")
 	}
