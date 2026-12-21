@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -143,5 +146,156 @@ func TestStackCLIValidationErrors(t *testing.T) {
 	var res clicore.JSONResult
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil || res.OK {
 		t.Fatalf("expected JSON failure envelope, got err=%v body=%s", err, stdout.String())
+	}
+}
+
+// TestStackEngineStepsMatchCommands runs each engine step alone and checks that kiln stack writes the same .glb bytes as its standalone command with the same parameters.
+func TestStackEngineStepsMatchCommands(t *testing.T) {
+	dir := t.TempDir()
+	cube := filepath.Join(dir, "cube.glb")
+	cutter := filepath.Join(dir, "cutter.glb")
+	ground := filepath.Join(dir, "ground.glb")
+	clitest3.WriteTestGLB(t, cube, "cube", clitest1.MakeCLISharpCube(1), nil)
+	clitest3.WriteTestGLB(t, cutter, "cutter", clitest1.MakeCLISharpCube(0.6), nil)
+	// A cube with tangents, which the engines regenerate themselves.
+	tcube := filepath.Join(dir, "tcube.glb")
+	tm := clitest1.MakeCLISharpCube(1)
+	if err := scenemesh.GltfTangents(&tm); err != nil {
+		t.Fatal(err)
+	}
+	clitest3.WriteTestGLB(t, tcube, "tcube", tm, nil)
+	clitest3.WriteTestGLB(t, ground, "ground", render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -2, Z: -2}, {X: -2, Z: 2}, {X: 2, Z: 2}, {X: 2, Z: -2}},
+		Normals:   []math3d.Vec3{{Y: 1}, {Y: 1}, {Y: 1}, {Y: 1}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}, nil)
+
+	for _, tc := range []struct {
+		name  string
+		cmd   []string
+		input string
+		step  string
+	}{
+		{"boolean", []string{"boolean", cube, cutter, "-op", "difference", "-offset", "0.4,0.4,0.4", "-cut-color", "#cc3322"}, cube,
+			"type: boolean\n    boolean: {cutter: cutter.glb, op: difference, offset: [0.4, 0.4, 0.4], cutColor: '#cc3322'}"},
+		{"boolean-defaults", []string{"boolean", cube, cutter}, cube, "type: boolean\n    boolean: {cutter: cutter.glb}"},
+		{"bevel", []string{"bevel", cube, "-width", "0.05", "-segments", "3"}, cube, "type: bevel\n    bevel: {width: 0.05, segments: 3}"},
+		{"bevel-defaults", []string{"bevel", cube}, cube, "type: bevel"},
+		{"bevel-tangents", []string{"bevel", tcube, "-segments", "2"}, tcube, "type: bevel\n    bevel: {segments: 2}"},
+		{"catmull_clark-tangents", []string{"subdiv", tcube, "-scheme", "catmull"}, tcube, "type: catmull_clark"},
+		{"wireframe-tangents", []string{"wire", tcube, "-replace=false"}, tcube, "type: wireframe\n    wireframe: {replace: false}"},
+		{"remesh", []string{"remesh", cube, "-resolution", "16", "-smooth", "1"}, cube, "type: remesh\n    remesh: {resolution: 16, smooth: 1}"},
+		{"remesh-defaults", []string{"remesh", cube}, cube, "type: remesh"},
+		{"wireframe", []string{"wire", cube, "-thickness", "0.02", "-sides", "4", "-replace=false"}, cube, "type: wireframe\n    wireframe: {thickness: 0.02, sides: 4, replace: false}"},
+		{"wireframe-defaults", []string{"wire", cube}, cube, "type: wireframe"},
+		{"catmull_clark", []string{"subdiv", cube, "-scheme", "catmull", "-levels", "2", "-crease-angle", "60"}, cube, "type: catmull_clark\n    catmullClark: {levels: 2, creaseAngle: 60}"},
+		{"catmull_clark-defaults", []string{"subdiv", cube, "-scheme", "catmull"}, cube, "type: catmull_clark"},
+		{"scatter", []string{"scatter", ground, "-instance", cutter, "-count", "12", "-seed", "5", "-scale-range", "0.5,1.5", "-include-surface"}, ground,
+			"type: scatter\n    scatter: {instances: [cutter.glb], count: 12, seed: 5, scaleRange: [0.5, 1.5], includeSurface: true}"},
+		{"scatter-defaults", []string{"scatter", ground, "-instance", cutter}, ground, "type: scatter\n    scatter: {instances: [cutter.glb]}"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := filepath.Join(dir, tc.name+"-command.glb")
+			got := filepath.Join(dir, tc.name+"-stack.glb")
+			stackPath := filepath.Join(dir, tc.name+".modifiers.yaml")
+			if err := os.WriteFile(stackPath, []byte("modifiers:\n  - "+tc.step+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			if code := cliassetgraph.Run(append(tc.cmd, "-o", want), nil, &stdout, &stderr); code != clicore.ExitOK {
+				t.Fatalf("%v exit=%d stderr=%s stdout=%s", tc.cmd, code, stderr.String(), stdout.String())
+			}
+			stdout.Reset()
+			stderr.Reset()
+			if code := cliassetgraph.Run([]string{"stack", tc.input, "-stack", stackPath, "-o", got}, nil, &stdout, &stderr); code != clicore.ExitOK {
+				t.Fatalf("stack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+			}
+			wantBytes, err := os.ReadFile(want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotBytes, err := os.ReadFile(got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(wantBytes, gotBytes) {
+				t.Fatalf("stack wrote %d bytes that differ from the %d bytes kiln %s writes", len(gotBytes), len(wantBytes), tc.cmd[0])
+			}
+		})
+	}
+}
+
+// TestStackAttributeAndEngineDeterminism runs a stack that mixes attributes, masks and engine steps twice and checks that it writes the same bytes, and that its JSON reports the attribute.
+func TestStackAttributeAndEngineDeterminism(t *testing.T) {
+	dir := t.TempDir()
+	cube := filepath.Join(dir, "cube.glb")
+	clitest3.WriteTestGLB(t, cube, "cube", clitest1.MakeCLISharpCube(1), nil)
+	stackPath := filepath.Join(dir, "mix.modifiers.yaml")
+	stackYAML := `modifiers:
+  - type: catmull_clark
+    catmullClark: {levels: 2}
+  - type: attribute
+    attribute: {name: wear, op: curvature}
+  - type: attribute
+    attribute: {name: grit, op: noise, scale: 4, seed: 3}
+  - type: attribute
+    attribute: {name: mix, op: math, math: multiply, a: wear, b: grit}
+  - type: displace
+    mask: attr:mix
+    strength: 0.05
+    scale: 3
+  - type: bevel
+    bevel: {width: 0.01}
+`
+	if err := os.WriteFile(stackPath, []byte(stackYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var outs [2][]byte
+	for i := range outs {
+		out := filepath.Join(dir, "mix.glb")
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{"stack", cube, "-stack", stackPath, "-o", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("stack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		}
+		var res clitintmask.StackResult
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		if len(res.Steps) != 6 || res.Steps[3].Attribute == nil || res.Steps[3].Attribute.Name != "mix" || res.Steps[4].Mask != "attr:mix" {
+			t.Fatalf("steps = %+v", res.Steps)
+		}
+		var err error
+		if outs[i], err = os.ReadFile(out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(outs[0], outs[1]) {
+		t.Fatal("two runs of the same stack wrote different bytes")
+	}
+}
+
+func TestStackEngineStepValidation(t *testing.T) {
+	dir := t.TempDir()
+	cube := filepath.Join(dir, "cube.glb")
+	clitest3.WriteTestGLB(t, cube, "cube", clitest1.MakeCLISharpCube(1), nil)
+	for _, tc := range []struct {
+		step, want string
+	}{
+		{"type: bevel\n    bevel: {segments: 9}", "segments must be between"},
+		{"type: remesh\n    remesh: {resolution: 32, voxelSize: 0.1}", "mutually exclusive"},
+		{"type: wireframe\n    wireframe: {color: red}", "hex colour"},
+		{"type: catmull_clark\n    catmullClark: {levels: 9}", "levels must be between"},
+		{"type: boolean\n    boolean: {cutter: cutter.glb, op: xor}", "unknown boolean op"},
+		{"type: scatter\n    scatter: {instances: [a.glb], count: 3, density: 1}", "mutually exclusive"},
+		{"type: boolean\n    boolean: {cutter: missing.glb}", "missing.glb"},
+	} {
+		stackPath := filepath.Join(dir, "bad.modifiers.yaml")
+		if err := os.WriteFile(stackPath, []byte("modifiers:\n  - "+tc.step+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{"stack", cube, "-stack", stackPath, "-o", filepath.Join(dir, "bad.glb")}, nil, &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), tc.want) {
+			t.Errorf("%q: exit=%d stderr=%s, want %q", tc.step, code, stderr.String(), tc.want)
+		}
 	}
 }

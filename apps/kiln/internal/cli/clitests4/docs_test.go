@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
@@ -161,6 +162,20 @@ func TestAuthoringSnippets(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := scenewaterbody.ParseScatterRules(data); err != nil {
+				t.Errorf("authoring.md:%d: %s: %v", s.line, s.file, err)
+			}
+			continue
+		case strings.HasSuffix(s.file, ".modifiers.yaml"):
+			// A kiln stack file is parsed strictly; the cutters and instances it names need not exist.
+			if s.scene != "" || s.flags != nil || s.expect != nil {
+				t.Fatalf("authoring.md:%d: stack file %s takes no scene, flags or expect", s.line, s.file)
+			}
+			checked++
+			data, err := os.ReadFile(s.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := sceneclothproxy.ParseModifierStackYAML(data); err != nil {
 				t.Errorf("authoring.md:%d: %s: %v", s.line, s.file, err)
 			}
 			continue
