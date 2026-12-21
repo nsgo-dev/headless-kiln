@@ -364,3 +364,62 @@ func TestDissolveLoopSeedAlsoListedAsEdge(t *testing.T) {
 		t.Fatalf("%d boundary and %d non-manifold edges with area %.6f, want 10 outline edges round 9", b, nm, area)
 	}
 }
+
+// dissolveCube is a closed cube from -1 to 1 with one quad per face, each face with its own vertices.
+func dissolveCube() render3d.Mesh {
+	var m render3d.Mesh
+	for axis := range 3 {
+		for _, s := range []float32{-1, 1} {
+			// u, v span the face so that u x v points out along s on axis.
+			u, v := (axis+1)%3, (axis+2)%3
+			if s < 0 {
+				u, v = v, u
+			}
+			base := uint32(len(m.Positions))
+			for _, c := range [][2]float32{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}} {
+				var p, n [3]float32
+				p[axis], p[u], p[v] = s, c[0], c[1]
+				n[axis] = s
+				m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
+				m.Normals = append(m.Normals, math3d.Vec3{X: n[0], Y: n[1], Z: n[2]})
+			}
+			m.Indices = append(m.Indices, base, base+1, base+2, base, base+2, base+3)
+		}
+	}
+	return m
+}
+
+func TestDissolveNeverCutsThroughTheSolid(t *testing.T) {
+	// Three neighbouring vertical loops on an octagonal cylinder: the loops at 0 and 90 degrees each merge their two side columns into one flat face per row and the vertices left between two edges go too, while the loop at 45 degrees is kept, since merging across it would wrap the face half way round. That leaves the prism over the pentagon at -90, -45, 45, 135 and 180 degrees, with no triangle across a cap.
+	cyl := dissolveCylinder(8, []float32{0, 0.5, 1, 1.5, 2})
+	var loops []authormeshselect.Edge
+	for s := range 3 {
+		th := 2 * math.Pi * float64(s) / 8
+		x, y := math.Cos(th), math.Sin(th)
+		loops = append(loops, authormeshselect.Edge{ByPos: true, Pos: [2][3]float64{{x, y, 0.5}, {x, y, 1}}})
+	}
+	pentagon := 0.5 * (2*math.Sin(math.Pi/4) + 3)
+	// A cube face bent round an edge or a corner has no triangulation on the surface, so the edges and the corner are kept rather than cut the cube or reuse an edge a neighbouring face has.
+	l := edgeAt([3]float64{-1, -1, 1}, [3]float64{1, -1, 1})
+	l[0].Edges = append(l[0].Edges, authormeshselect.Edge{ByPos: true, Pos: [2][3]float64{{1, -1, 1}, {1, 1, 1}}})
+	for _, c := range []struct {
+		name   string
+		in     render3d.Mesh
+		opts   DissolveOptions
+		volume float64
+		kept   int
+	}{
+		{"three neighbouring cylinder loops", cyl, DissolveOptions{Loops: []authormeshselect.EdgeList{{File: "loops.txt", Edges: loops}}}, 2 * pentagon, 4},
+		{"one cube edge", dissolveCube(), DissolveOptions{Edges: edgeAt([3]float64{-1, -1, 1}, [3]float64{1, -1, 1})}, 8, 1},
+		{"two neighbouring cube edges", dissolveCube(), DissolveOptions{Edges: l}, 8, 2},
+		{"a cube corner", dissolveCube(), DissolveOptions{Vertices: []authormeshselect.VertexList{{File: "v.txt", Vertices: []authormeshselect.Vertex{{ByPos: true, Pos: [3]float64{1, 1, 1}}}}}}, 8, 1},
+	} {
+		out, rep, err := DissolveMesh(c.in, c.opts)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if _, bd, nm, vol, _ := weldedStats(out); bd != 0 || nm != 0 || math.Abs(vol-c.volume) > 1e-4 || rep.KeptEdges+rep.KeptVertices != c.kept {
+			t.Errorf("%s: report %+v, %d boundary and %d non-manifold edges, volume %.4f, want a closed manifold of volume %.4f with %d edges or vertices kept", c.name, rep, bd, nm, vol, c.volume, c.kept)
+		}
+	}
+}
