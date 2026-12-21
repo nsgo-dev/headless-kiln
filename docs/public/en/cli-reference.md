@@ -1419,6 +1419,8 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds.
 
+Preferred over `kiln meshlod`.
+
 ```sh
 kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 ```

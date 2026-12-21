@@ -115,7 +115,7 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 
 ### Duplicate mesh commands
 
-Some mesh operations have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`. Run the preferred one in the left column: it does the job of the commands beside it, and most preferred commands read any model or scene and write every mesh format where their `mesh…` duplicates take only `.glb`. `kiln help` ends each duplicate's line with the command to prefer, and `kiln help <command>` and the [command reference](cli-reference.md) say why and what a duplicate still offers on its own. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, are not duplicates.
+Some mesh operations have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`. Run the preferred one in the left column: it does the job of the commands beside it, and most preferred commands read any model or scene and write every mesh format where their `mesh…` duplicates take only `.glb`. `kiln help` ends each duplicate's line with the command to prefer, and `kiln help <command>` and the [command reference](cli-reference.md) say why and what a duplicate still offers on its own. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, are not duplicates, and generators are not listed: two generators of one subject, such as `stairs` and `meshstairs` or `terrain` and `meshterrain`, build different styles with different options, so neither does the job of the other.
 
 | Run | Instead of |
 | --- | --- |
@@ -143,6 +143,7 @@ Some mesh operations have two or more commands, often a plain name and a `mesh�
 | `split` | `meshsplit` |
 | `meshexplode` | `explode` |
 | `optimize` | `meshoptimize` |
+| `lodgen` | `meshlod` |
 | `pivot` | `meshpivot` and `meshcenter` |
 | `meshtransform` | `meshscale` and `meshrot` |
 | `navmesh` | `meshnavmesh` |

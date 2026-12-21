@@ -1207,6 +1207,8 @@ kiln meshtangent [flags] <input.glb>
 
 Generate a multi-level LOD GLB chain (LOD0..LODn) via QEM edge-collapse decimation and write a screen-height manifest.
 
+Prefer `kiln lodgen`: it calibrates each level's screen size from its surface deviation or rendered pops, optimizes every level for the GPU, adds ratio presets, an error bound, a far billboard level, material and bone LODs and a combined output, and reads any model or scene; use meshlod only to lock open borders so modular tiles do not crack or to set a per-level triangle floor.
+
 ```sh
 kiln meshlod [flags] <input.glb>
 ```
