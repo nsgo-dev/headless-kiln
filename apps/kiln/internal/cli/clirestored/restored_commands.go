@@ -98,7 +98,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	theaterCommand,
 	topoCommand,
 	trimtexCommand,
-	trussCommand,
 	unwrapCommand,
 	uvxformCommand,
 	vtxbakeCommand,

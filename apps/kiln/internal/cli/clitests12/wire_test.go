@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func TestWireCLICubeJSONRoundTripAndDeterminism(t *testing.T) {
@@ -177,6 +178,8 @@ func TestWireCLIUsageErrors(t *testing.T) {
 		{"roughness out of range", []string{"wire", "a.glb", "-roughness", "-0.1"}},
 		{"negative emissive", []string{"wire", "a.glb", "-emissive", "-0.5"}},
 		{"bad color", []string{"wire", "a.glb", "-color", "notacolor"}},
+		{"joint-scale too small", []string{"wire", "a.glb", "-joint-scale", "0.1"}},
+		{"joint-scale too large", []string{"wire", "a.glb", "-joint-scale", "4"}},
 		{"bad output ext", []string{"wire", "a.glb", "-o", "out.png"}},
 	}
 	for _, tc := range cases {
@@ -187,5 +190,50 @@ func TestWireCLIUsageErrors(t *testing.T) {
 				t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", tc.args, code, clicore.ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+// TestWireCLIBoundaryOnlyAndJointScale wires an open 2x2 square of two triangles: -boundary-only keeps its four border edges and drops the diagonal, and -joint-scale grows the joint hubs past the struts.
+func TestWireCLIBoundaryOnlyAndJointScale(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "quad.glb")
+	quad := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -1, Z: -1}, {X: 1, Z: -1}, {X: 1, Z: 1}, {X: -1, Z: 1}},
+		Normals:   []math3d.Vec3{{Y: 1}, {Y: 1}, {Y: 1}, {Y: 1}},
+		Indices:   []uint32{0, 2, 1, 0, 3, 2},
+	}
+	clitest2.WriteTransformedTestGLB(t, inPath, "quad", quad, math3d.TransformIdentity())
+
+	run := func(name string, args ...string) clitexpack.WireResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		argv := append([]string{"wire", inPath, "-skip-diagonals=false", "-thickness", "0.05", "-o", filepath.Join(dir, name+".glb"), "-json"}, args...)
+		if code := cliassetgraph.Run(argv, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln wire %v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		var doc clitexpack.WireResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	all := run("all")
+	if all.Struts != 5 || all.FilteredEdges != 0 {
+		t.Fatalf("all edges: %d struts, %d filtered, want 5 and 0", all.Struts, all.FilteredEdges)
+	}
+	border := run("border", "-boundary-only")
+	if border.Struts != 4 || border.FilteredEdges != 1 || border.Joints != 4 {
+		t.Fatalf("-boundary-only: %d struts, %d filtered, %d joints, want 4, 1 and 4", border.Struts, border.FilteredEdges, border.Joints)
+	}
+
+	// The hubs sit on the square's corners, so the hub radius alone sets how far the wireframe reaches past them.
+	small := run("small", "-boundary-only", "-joint-scale", "1")
+	big := run("big", "-boundary-only", "-joint-scale", "3")
+	if got, want := small.After.BoundsMax[0], 1+0.05; got > want+1e-3 {
+		t.Fatalf("hubs of 1x the thickness reach x=%g, want at most %g", got, want)
+	}
+	if got, want := big.After.BoundsMax[0], 1+0.15; got < want-0.01 {
+		t.Fatalf("hubs of 3x the thickness reach x=%g, want about %g", got, want)
 	}
 }

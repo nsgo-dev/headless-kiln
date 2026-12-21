@@ -17,8 +17,6 @@ type Duplicate struct {
 
 // Duplicates are the mesh commands that do the job of another, each named once. A preferred command never duplicates another, so following a pointer always ends at the command to run. Two commands of one name and different subjects, such as the bakery interior props of kiln bakery and the shopfront buildings of kiln meshbakery, are not duplicates, nor are the commands that run several operations in one pass (mesh, stack, deform, topo, seam, uv). The table covers operations on a model, not generators: two generators of one subject, such as kiln stairs and kiln meshstairs or kiln terrain and kiln meshterrain, build different styles with different options, so neither does the job of the other. Image commands are out of scope too: kiln diff and kiln texdiff both compare two images, but neither is a mesh command.
 var Duplicates = []Duplicate{
-	{"meshwireframe", "wire", "it sets the strut material, reads any model or scene and writes every mesh format; use meshwireframe only for struts on the open boundary edges alone"},
-	{"truss", "wire", "it adds glowing struts, reads any model or scene and writes every mesh format; use truss only to size its joint nodes apart from the struts"},
 	{"meshweld", "weld", "it keeps hard-edge normals and UV seams by default and recomputes tangents; meshweld does the same weld with other defaults"},
 	{"meshrepair", "meshclean", "it also drops empty primitives and unused materials and names its own output; use meshrepair only to replace NaN or zero normals"},
 	{"meshcap", "cap", "it can recompute tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding"},
@@ -89,6 +87,8 @@ var MergedCommands = []Merged{
 	{"meshscrew", "screw", "run it with the same flags and -preset vase, its default; its bottle and nozzle presets are wine-bottle and ribbed-nozzle"},
 	{"mesharray", "array", "-ox, -oy and -oz are -offset x,y,z, -rx, -ry and -rz are -relative x,y,z, -arc is -sweep, -align-tangent is -align, -step-rot-y is -rot-step 0,y,0, -step-scale is -scale-step s,s,s, -cols and -rows are -grid cols,1,rows, and -radius defaults to 0 instead of 2"},
 	{"meshbevel", "bevel", "run it with the same flags and -flat-normals for its default flat shading, or with -weighted-normals=false for -smooth-normals; -width defaults to 0.02 instead of 0.05"},
+	{"meshwireframe", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -crease is -min-angle and -hubs is -joints, and -boundary-only and -replace keep their names"},
+	{"truss", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -feature-angle is -min-angle, -nodes is -joints, -node-scale is -joint-scale and -keep-original is -replace=false"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

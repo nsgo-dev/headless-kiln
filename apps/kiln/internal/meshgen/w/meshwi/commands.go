@@ -10,6 +10,5 @@ var Commands = []*clikit.Command{
 	MeshwindturbineCommand,
 	MeshwinepressCommand,
 	MeshwinerackCommand,
-	MeshwireframeCommand,
 	MeshwizarddeskCommand,
 }
