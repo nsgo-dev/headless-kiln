@@ -4,10 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
-	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -121,30 +118,13 @@ func mshwWrapMeshInScene(name string, m render3d.Mesh) *scenemodel.Built {
 	}
 }
 
-func mshwWriteBuiltGLB(t *testing.T, path string, b *scenemodel.Built) {
+func mshwExportBuiltGLB(t *testing.T, b *scenemodel.Built) []byte {
 	t.Helper()
 	raw, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
-		t.Fatalf("export glb %s: %v", path, err)
+		t.Fatalf("export glb: %v", err)
 	}
-	if err := os.WriteFile(path, raw, 0o644); err != nil {
-		t.Fatalf("write glb %s: %v", path, err)
-	}
-}
-
-func mshwWritePNG(t *testing.T, path string, img image.Image) {
-	t.Helper()
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create png %s: %v", path, err)
-	}
-	if err := png.Encode(f, img); err != nil {
-		_ = f.Close()
-		t.Fatalf("encode png %s: %v", path, err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatalf("close png %s: %v", path, err)
-	}
+	return raw
 }
 
 func TestMeshShrinkwrapNearestGLBWithOffset(t *testing.T) {
@@ -274,59 +254,38 @@ func TestMeshShrinkwrapStrengthBlend(t *testing.T) {
 }
 
 func TestMeshShrinkwrapDeterminismAndInvalidOptions(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "quad.glb")
-	tgtPath := filepath.Join(dir, "box.glb")
-	hmPath := filepath.Join(dir, "hm.png")
-	outA := filepath.Join(dir, "outA.glb")
-	outB := filepath.Join(dir, "outB.glb")
-
-	mshwWriteBuiltGLB(t, inPath, mshwBuildQuadScene(-0.5, 0.5, -0.5, 0.5, 1.5))
-	mshwWriteBuiltGLB(t, tgtPath, mshwBuildBoxScene(-1, 1, -1, 0, -1, 1))
-	img := image.NewNRGBA(image.Rect(0, 0, 4, 4))
-	mshwWritePNG(t, hmPath, img)
-
 	opts := DefaultMeshShrinkwrapOptions()
-	opts.TargetPath = tgtPath
 	opts.Offset = 0.05
 
-	if _, err := ShrinkwrapMeshGLB(inPath, outA, opts); err != nil {
-		t.Fatalf("run A: %v", err)
+	run := func() []byte {
+		src := mshwBuildQuadScene(-0.5, 0.5, -0.5, 0.5, 1.5)
+		if _, err := ShrinkwrapMeshBuilt(src, mshwBuildBoxScene(-1, 1, -1, 0, -1, 1), nil, opts); err != nil {
+			t.Fatalf("ShrinkwrapMeshBuilt: %v", err)
+		}
+		return mshwExportBuiltGLB(t, src)
 	}
-	if _, err := ShrinkwrapMeshGLB(inPath, outB, opts); err != nil {
-		t.Fatalf("run B: %v", err)
-	}
-	rawA, err := os.ReadFile(outA)
-	if err != nil {
-		t.Fatalf("read outA: %v", err)
-	}
-	rawB, err := os.ReadFile(outB)
-	if err != nil {
-		t.Fatalf("read outB: %v", err)
-	}
-	if !bytes.Equal(rawA, rawB) {
-		t.Fatalf("ShrinkwrapMeshGLB output is not deterministic")
+	if !bytes.Equal(run(), run()) {
+		t.Fatalf("ShrinkwrapMeshBuilt output is not deterministic")
 	}
 
+	src := mshwBuildQuadScene(-0.5, 0.5, -0.5, 0.5, 1.5)
+	tgt := mshwBuildBoxScene(-1, 1, -1, 0, -1, 1)
+	img := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+
 	// Invalid options: neither target nor heightmap.
-	badNone := DefaultMeshShrinkwrapOptions()
-	if _, err := ShrinkwrapMeshGLB(inPath, outA, badNone); err == nil {
+	if _, err := ShrinkwrapMeshBuilt(src, nil, nil, DefaultMeshShrinkwrapOptions()); err == nil {
 		t.Fatalf("expected error when neither target nor heightmap is set")
 	}
 
 	// Invalid options: both target and heightmap.
-	badBoth := DefaultMeshShrinkwrapOptions()
-	badBoth.TargetPath = tgtPath
-	badBoth.HeightmapPath = hmPath
-	if _, err := ShrinkwrapMeshGLB(inPath, outA, badBoth); err == nil {
+	if _, err := ShrinkwrapMeshBuilt(src, tgt, img, DefaultMeshShrinkwrapOptions()); err == nil {
 		t.Fatalf("expected error when both target and heightmap are set")
 	}
 
 	// Invalid strength.
 	badStrength := DefaultMeshShrinkwrapOptions()
-	badStrength.TargetPath = tgtPath
 	badStrength.Strength = 1.5
-	if _, err := ShrinkwrapMeshGLB(inPath, outA, badStrength); err == nil {
+	if _, err := ShrinkwrapMeshBuilt(src, tgt, nil, badStrength); err == nil {
 		t.Fatalf("expected error for strength > 1")
 	}
 }

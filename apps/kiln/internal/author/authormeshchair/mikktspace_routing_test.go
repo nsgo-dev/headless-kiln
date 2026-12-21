@@ -120,19 +120,6 @@ func TestMikkRouteStripFixture(t *testing.T) {
 	}
 }
 
-func TestMikkRouteTwistModifier(t *testing.T) {
-	b := mikkRouteStripBuilt()
-	opts := DefaultMeshTwistOptions()
-	opts.Axis = "x"
-	opts.Angle = 60
-	if _, err := TwistMeshBuilt(b, opts); err != nil {
-		t.Fatal(err)
-	}
-	if mikkRouteCheck(t, "twist", &b.Drawables[0].Parts[0].Mesh) == 0 {
-		t.Fatal("twist: no mirrored vertex kept W = -1")
-	}
-}
-
 func TestMikkRouteRemesh(t *testing.T) {
 	b := mikkRouteStripBuilt()
 	opts := DefaultMeshRemeshOptions()

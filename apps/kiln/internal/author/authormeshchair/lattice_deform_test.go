@@ -10,9 +10,94 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
+// latdMakePrismBuilt builds a subdivided square prism along axisIdx (x=0, y=1, z=2) spanning [axisStart, axisStart+length] with `steps` segments and a square cross-section centred at (cU, cV) with half-width `halfW`.
+func latdMakePrismBuilt(axisIdx int, axisStart, length, cU, cV, halfW float64, steps int) *scenemodel.Built {
+	uIdx := (axisIdx + 1) % 3
+	vIdx := (axisIdx + 2) % 3
+
+	corners := [4][2]float64{
+		{-halfW, -halfW},
+		{+halfW, -halfW},
+		{+halfW, +halfW},
+		{-halfW, +halfW},
+	}
+
+	positions := make([]math3d.Vec3, 0, (steps+1)*4)
+	uvs := make([]math3d.Vec2, 0, (steps+1)*4)
+	for s := 0; s <= steps; s++ {
+		frac := float64(s) / float64(steps)
+		aVal := axisStart + frac*length
+		for c := range 4 {
+			var p [3]float64
+			p[axisIdx] = aVal
+			p[uIdx] = cU + corners[c][0]
+			p[vIdx] = cV + corners[c][1]
+			positions = append(positions, math3d.Vec3{
+				X: float32(p[0]),
+				Y: float32(p[1]),
+				Z: float32(p[2]),
+			})
+			uvs = append(uvs, math3d.Vec2{
+				X: float32(c) / 4.0,
+				Y: float32(frac),
+			})
+		}
+	}
+
+	var indices []uint32
+	for s := 0; s < steps; s++ {
+		base := uint32(s * 4)
+		next := uint32((s + 1) * 4)
+		for c := range 4 {
+			cNext := uint32((c + 1) % 4)
+			v0 := base + uint32(c)
+			v1 := base + cNext
+			v2 := next + cNext
+			v3 := next + uint32(c)
+			indices = append(indices, v0, v1, v2, v0, v2, v3)
+		}
+	}
+
+	mesh := render3d.Mesh{
+		Positions: positions,
+		UVs:       uvs,
+		Indices:   indices,
+	}
+	msphRecalcSmoothNormals(&mesh)
+	_ = mesh.GenerateTangents()
+
+	root := scene3d.NewNode("root")
+	node := scene3d.NewNode("prism")
+	root.AddChild(node)
+	return &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: map[string]*scene3d.Node{"prism": node},
+		Drawables: []*scenemodel.Drawable{
+			{
+				Node:   node,
+				Object: "prism",
+				Parts: []scenemodel.Part{
+					{
+						Mesh:       mesh,
+						MeshID:     0,
+						MaterialID: 0,
+						Material: scenemodel.Material{
+							Name:      "pillar",
+							BaseColor: math3d.Vec4{X: 0.7, Y: 0.7, Z: 0.7, W: 1},
+							Roughness: 0.6,
+						},
+					},
+				},
+			},
+		},
+		Meshes:    1,
+		Materials: 1,
+	}
+}
+
 func latdTestPrism() *scenemodel.Built {
 	// Square prism along y spanning [0, 2] with half-width 0.5 and 8 segments.
-	return mtwsMakePrismBuilt(1, 0, 2, 0, 0, 0.5, 8)
+	return latdMakePrismBuilt(1, 0, 2, 0, 0, 0.5, 8)
 }
 
 func latdPositions(b *scenemodel.Built) []math3d.Vec3 {
@@ -222,7 +307,7 @@ func TestLatticeDeterministic(t *testing.T) {
 
 func TestLatticeGroupMask(t *testing.T) {
 	b := latdTestPrism()
-	other := mtwsMakePrismBuilt(1, 0, 2, 3, 0, 0.5, 2)
+	other := latdMakePrismBuilt(1, 0, 2, 3, 0, 0.5, 2)
 	other.Drawables[0].Object = "wall"
 	other.Drawables[0].Node.Name = "wall"
 	b.Drawables = append(b.Drawables, other.Drawables[0])
