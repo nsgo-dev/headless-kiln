@@ -8,9 +8,10 @@ import (
 	"strings"
 )
 
-// Read parses the subset of Ogawa archives Encode writes, enough to check one: the object hierarchy with its metadata, the property headers and every sample's bytes. It follows the same AbcCoreOgawa sources as the writer (ReadUtil.cpp, ArImpl.cpp, OrData.cpp, CprData.cpp) and rejects what it does not understand.
+// Read parses an Ogawa archive: the object hierarchy with its metadata, the property headers and every sample's bytes. It follows the same AbcCoreOgawa sources as the writer (ReadUtil.cpp, ArImpl.cpp, OrData.cpp, CprData.cpp), reads the archives Alembic's own library writes as well as those Encode writes, and rejects what it does not understand with an error: a malformed or hostile file never panics, loops or reads past its end.
 func Read(data []byte) (*ArchiveInfo, error) {
-	r := &reader{data: data}
+	// Each group of a well-formed archive is read once and its child offsets take 8 bytes of the file each, so more children than the file has room for means groups that overlap or loop.
+	r := &reader{data: data, budget: uint64(len(data)) / 8}
 	if len(data) < 16 || string(data[:5]) != "Ogawa" {
 		return nil, errors.New("alembic: not an Ogawa file")
 	}
@@ -49,11 +50,12 @@ func Read(data []byte) (*ArchiveInfo, error) {
 			return nil, errors.New("alembic: truncated time sampling")
 		}
 		ts := TimeSampling{MaxSamples: binary.LittleEndian.Uint32(b), TimePerCycle: math.Float64frombits(binary.LittleEndian.Uint64(b[4:]))}
-		n := int(binary.LittleEndian.Uint32(b[12:]))
+		n64 := uint64(binary.LittleEndian.Uint32(b[12:]))
 		b = b[16:]
-		if len(b) < 8*n {
+		if uint64(len(b))/8 < n64 {
 			return nil, errors.New("alembic: truncated time sampling")
 		}
+		n := int(n64)
 		for i := range n {
 			ts.Times = append(ts.Times, math.Float64frombits(binary.LittleEndian.Uint64(b[8*i:])))
 		}
@@ -72,7 +74,7 @@ func Read(data []byte) (*ArchiveInfo, error) {
 		r.meta = append(r.meta, string(b[1:1+n]))
 		b = b[1+n:]
 	}
-	if a.Top, err = r.object(root[2], "ABC", a.Meta); err != nil {
+	if a.Top, err = r.object(root[2], "ABC", a.Meta, 0); err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -234,7 +236,12 @@ func (p *Property) Int32s(i int) ([]int32, error) {
 type reader struct {
 	data []byte
 	meta []string
+	// budget is how many more group children the file has room for.
+	budget uint64
 }
+
+// maxDepth bounds how deeply objects and compound properties nest, far past any scene's hierarchy, so a file cannot exhaust the stack.
+const maxDepth = 1024
 
 func (r *reader) u64(pos uint64) (uint64, error) {
 	if pos > uint64(len(r.data)) || uint64(len(r.data))-pos < 8 {
@@ -255,9 +262,10 @@ func (r *reader) group(ref uint64) ([]uint64, error) {
 	if err != nil {
 		return nil, err
 	}
-	if n > uint64(len(r.data))/8 {
-		return nil, fmt.Errorf("alembic: group at %d claims %d children", ref, n)
+	if n > r.budget {
+		return nil, fmt.Errorf("alembic: group at %d claims %d children, more than the file holds", ref, n)
 	}
+	r.budget -= n
 	out := make([]uint64, n)
 	for i := range out {
 		if out[i], err = r.u64(ref + 8 + 8*uint64(i)); err != nil {
@@ -299,7 +307,10 @@ func parseMeta(s string) map[string]string {
 }
 
 // object reads an object group: its properties, its children and, last, their headers followed by four hash words (OwData::writeHeaders).
-func (r *reader) object(ref uint64, name string, meta map[string]string) (*Object, error) {
+func (r *reader) object(ref uint64, name string, meta map[string]string, depth int) (*Object, error) {
+	if depth > maxDepth {
+		return nil, fmt.Errorf("alembic: objects nest more than %d deep", maxDepth)
+	}
 	kids, err := r.group(ref)
 	if err != nil {
 		return nil, err
@@ -308,7 +319,7 @@ func (r *reader) object(ref uint64, name string, meta map[string]string) (*Objec
 		return nil, fmt.Errorf("alembic: object %s has %d children", name, len(kids))
 	}
 	o := &Object{Name: name, Meta: meta}
-	if o.Props, err = r.compound(kids[0]); err != nil {
+	if o.Props, err = r.compound(kids[0], depth); err != nil {
 		return nil, fmt.Errorf("alembic: object %s: %w", name, err)
 	}
 	h, err := r.block(kids[len(kids)-1])
@@ -324,11 +335,12 @@ func (r *reader) object(ref uint64, name string, meta map[string]string) (*Objec
 		if pos+4 > len(h) {
 			return nil, fmt.Errorf("alembic: object %s has more children than headers", name)
 		}
-		n := int(binary.LittleEndian.Uint32(h[pos:]))
+		n64 := uint64(binary.LittleEndian.Uint32(h[pos:]))
 		pos += 4
-		if pos+n+1 > len(h) {
+		if n64+1 > uint64(len(h)-pos) {
 			return nil, fmt.Errorf("alembic: object %s has a truncated child header", name)
 		}
+		n := int(n64)
 		cname := string(h[pos : pos+n])
 		pos += n
 		idx := uint32(h[pos])
@@ -337,7 +349,7 @@ func (r *reader) object(ref uint64, name string, meta map[string]string) (*Objec
 		if err != nil {
 			return nil, err
 		}
-		c, err := r.object(kids[i], cname, md)
+		c, err := r.object(kids[i], cname, md, depth+1)
 		if err != nil {
 			return nil, err
 		}
@@ -361,7 +373,7 @@ func (r *reader) metaAt(b []byte, pos *int, idx uint32, sizeBytes int) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	if *pos+int(n) > len(b) {
+	if uint64(n) > uint64(len(b)-*pos) {
 		return nil, errors.New("alembic: truncated inline metadata")
 	}
 	s := string(b[*pos : *pos+int(n)])
@@ -387,7 +399,10 @@ func hinted(b []byte, pos *int, size int) (uint32, error) {
 }
 
 // compound reads a compound property's group: its properties' groups, then their headers (ReadPropertyHeaders).
-func (r *reader) compound(ref uint64) ([]*Property, error) {
+func (r *reader) compound(ref uint64, depth int) ([]*Property, error) {
+	if depth > maxDepth {
+		return nil, fmt.Errorf("alembic: properties nest more than %d deep", maxDepth)
+	}
 	kids, err := r.group(ref)
 	if err != nil || len(kids) == 0 {
 		return nil, err
@@ -435,6 +450,12 @@ func (r *reader) compound(ref uint64) ([]*Property, error) {
 			default:
 				p.FirstChanged, p.LastChanged = 1, p.NumSamples-1
 			}
+			// A property of fewer than two samples cannot change; otherwise the changes must lie among its samples, after the first.
+			if p.NumSamples < 2 {
+				p.FirstChanged, p.LastChanged = 0, 0
+			} else if !p.Constant() && (p.FirstChanged < 1 || p.FirstChanged > p.LastChanged || p.LastChanged >= p.NumSamples) {
+				return nil, fmt.Errorf("alembic: a property changes from sample %d to %d of %d", p.FirstChanged, p.LastChanged, p.NumSamples)
+			}
 			if info&0x0100 != 0 {
 				t, err := hinted(h, &pos, size)
 				if err != nil {
@@ -447,7 +468,7 @@ func (r *reader) compound(ref uint64) ([]*Property, error) {
 		if err != nil {
 			return nil, err
 		}
-		if pos+int(n) > len(h) {
+		if uint64(n) > uint64(len(h)-pos) {
 			return nil, errors.New("alembic: truncated property name")
 		}
 		p.Name = string(h[pos : pos+int(n)])
@@ -457,7 +478,7 @@ func (r *reader) compound(ref uint64) ([]*Property, error) {
 			return nil, err
 		}
 		if p.Compound {
-			if p.Props, err = r.compound(kids[i]); err != nil {
+			if p.Props, err = r.compound(kids[i], depth+1); err != nil {
 				return nil, err
 			}
 		} else if p.children, err = r.group(kids[i]); err != nil {
