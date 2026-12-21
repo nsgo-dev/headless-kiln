@@ -11822,6 +11822,26 @@ kiln cardface [flags] <cards.yaml>
 | `-spec` |  | print the \*.cardface.yaml language reference and exit |
 | `-strings file` |  | string table file (.csv, .po, .xlf) translating card names, after the layout's; repeatable |
 
+## kiln cardtable
+
+Lay out a card game's table as an NSGo Game board file (pkg/cards BoardDoc) from a preset (solitaire, duel, tabletop, poker) or a zone list, and draw its playmat at the slot rectangles the board's layouts use: felt, per-player areas, card-sized slots and labels, with an optional preview dealing kiln cardface images into the slots.
+
+```sh
+kiln cardtable [flags] [zones.cardtable.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-card-size WxH` | `250x350` | card WxH in board units, which are playmat pixels; the default is kiln cardface's face, so its images fill the slots (a zone list's card\_size unless set) |
+| `-felt colour` | `#1f5e3d` | playmat felt colour, '#rrggbb' |
+| `-field cards` |  | cards in each player's field row for -preset duel (default 5) or tabletop (default 4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o directory` |  | output directory for board.yaml, table.cardtable.yaml, playmat.png and preview.png (default out/\<preset or zone list>-table) |
+| `-players count` |  | count of players for -preset: duel 2, tabletop 1 to 4 (default 2), poker 2 to 9 (default 6) |
+| `-preset name` |  | table name to lay out without a zone list: solitaire, duel, tabletop, poker |
+| `-table-size WxH` |  | table and playmat WxH in pixels (default the smallest table that holds the preset, or the zone list's table\_size, else its zones' extent) |
+| `-with-cards directory` |  | kiln cardface output directory to deal into the slots as preview.png: its \<id>.png faces in name order and back.png for face-down cards |
+
 ## kiln portrait
 
 Draw a rigged character's expression portraits, neutral, smile, angry, sad, surprised and blink or your own morph weights and head and eye turns, all through one camera framed on the head, bust or whole model, into a packed atlas with its JSON sidecar, an NSGo Game visual novel cast file and a contact sheet; a \*.portrait.yaml puts several characters in one atlas and cast.

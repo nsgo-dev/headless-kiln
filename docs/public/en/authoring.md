@@ -4465,6 +4465,36 @@ kiln cardface cards/starter.yaml -layout cards.cardface.yaml -o out/print -print
 - The output directory gets `<id>.png` per card and `back.png`. `-atlas` packs them into `atlas.png` with metadata in `-atlas-format`, `json` by default, naming each card id's rectangle. `-cards` draws only some ids.
 - `-print` lays the faces on `-paper` (`a4`, `a3` or `letter`) at `-dpi`, drawn again at that resolution with square corners and extended by `-bleed` past the layout's `trim` (63x88 mm by default), with crop marks at every trim line in a 10 mm margin, as `print-<n>.png`; the backs go on `print-back-<n>.png` with the columns mirrored for long-edge duplex. The pages record their DPI. With 3 mm of bleed, poker cards fit two by two on A4; `-bleed 0` fits three by three.
 
+### Card tables
+
+`kiln cardtable` lays out the table a card game is played on as an NSGo Game board file, the `cards.BoardDoc` that `cards.ParseBoardDoc` and `cards.LoadBoard` read, and draws a playmat with every slot at the rectangle the board holds. `-preset` lays out `solitaire` (Klondike: stock, a waste showing three cards, four foundations of 13 and seven tableau columns), `duel` (two players, each with a hand, a graveyard, a field of `-field` cells and a deck, the second player's side turned half a turn), `tabletop` (a draw pile, discard and market in the middle and a hand and play row for each of one to four `-players`, half of them across the table) or `poker` (a deck, five community cells and a muck, and two hole cards for each of two to nine seats on an ellipse, mirrored left to right). A zone list lays out your own table instead:
+
+<!-- kiln: market.cardtable.yaml -->
+```yaml
+version: 1
+card_size: [125, 175]
+table_size: [1000, 640]
+zones:
+  - {id: draw-pile, kind: deck, rect: [40, 228]}
+  - {id: discard, kind: pile, rect: [193, 228], accepts: [red, black]}
+  - {id: market, kind: row, rect: [360, 228], cards: 4, deal: 3, grab: none}
+  - {id: p1.hand, kind: hand, player: 1, rect: [200, 425]}
+  - {id: p2.hand, kind: hand, player: 2, rect: [200, 10], hidden: true}
+```
+
+```sh
+kiln cardtable -preset duel -o out/duel
+kiln cardface cards/starter.yaml -o out/cards
+kiln cardtable -preset poker -players 8 -with-cards out/cards -o out/poker
+kiln cardtable market.cardtable.yaml -card-size 100x140 -table-size 1100x700 -o out/market
+```
+
+- A zone's `kind` picks its slot's layout, sized for `cards` cards of `-card-size`: `deck` a Stack stepping down and right, grabbed from the top and dealt face down; `pile` a Stack, spread to the right when it shows several cards; `column` a Stack whose cards all show, as a tableau; `hand` a Fan with room for its end cards' tilt and sag; `row` a Grid of `columns` cells, its capacity its cells. `rect` is `[x, y]`, or `[x, y, w, h]` no smaller than that, in board units, which are playmat pixels.
+- `accepts`, `capacity` and `grab` (`any`, `top` or `none`) go into the board file as the slot's rules. `label`, `player`, `deal`, `down` and `hidden` are Kiln's: the playmat writes the label (by default the id without its `p<n>.` prefix), tints each player's area, and the preview deals `deal` cards, the first `down` of them, and all of a `hidden` zone's, face down. A board file holds only slots, so a game reads ownership from the `p<n>.` ids.
+- Zones may not overlap or leave the table; a preset on a `-table-size` too small for it says the size it needs. Without `-table-size` a preset takes the smallest table that holds it and a zone list its `table_size`, else its zones' extent with the same margin on every side; `-card-size` defaults to `kiln cardface`'s 250x350 face, so its images fill the slots exactly.
+- The output directory gets `board.yaml`, written by `cards.EncodeBoardDoc` and checked by parsing and loading it back, `table.cardtable.yaml`, the zone list with every default filled in, which lays out the same table again, and `playmat.png`: felt in `-felt` with a soft light and grain, the players' areas, each zone's outline and its card-sized slots at the poses the slot's layout gives. `-with-cards` takes a `kiln cardface` output directory and writes `preview.png`, adding its faces in name order and `back.png` for face-down cards to the board with `Board.Add` and drawing them in `Board.DrawOrder` at their poses.
+- Everything is drawn on the CPU, so a run writes the same bytes every time within one `GOARCH`; `-json` reports every slot's rectangle, layout and rules, the players' areas and the images' pixel hashes.
+
 ### Tile maps
 
 `kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), an LDtk project (`-ldtk`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
