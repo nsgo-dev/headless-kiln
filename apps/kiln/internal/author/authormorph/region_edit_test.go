@@ -428,3 +428,74 @@ func TestRegionEditCarriesMorphTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestRegionEditLeavesUnselectedPartsAlone(t *testing.T) {
+	other := rgnTestGridBox(3)
+	for i := range other.Positions {
+		other.Positions[i] = other.Positions[i].Add(math3d.Vec3{X: 10})
+	}
+	// Authored tangents and a vertex no triangle uses: rebuilding the part would regenerate the first and drop the second.
+	other.Positions = append(other.Positions, math3d.Vec3{X: 20})
+	other.Normals = append(other.Normals, math3d.Vec3{Y: 1})
+	other.UVs = append(other.UVs, math3d.Vec2{})
+	other.Tangents = make([]math3d.Vec4, len(other.Positions))
+	for i := range other.Tangents {
+		other.Tangents[i] = math3d.Vec4{X: 0.6, Y: 0.8, W: -1}
+	}
+	want := other
+	want.Positions = slices.Clone(other.Positions)
+	want.Indices = slices.Clone(other.Indices)
+	want.Tangents = slices.Clone(other.Tangents)
+	sel, err := ParseFaceSelector("material:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, opts := range []RegionEditOptions{
+		{Operation: RegionExtrude, Faces: sel, Depth: 0.5},
+		{Operation: RegionInset, Faces: sel, Width: 0.1},
+	} {
+		b := rgnTestBuilt(rgnTestGridBox(4), other)
+		rep, err := RegionEditBuilt(b, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := b.Drawables[0].Parts[1].Mesh
+		if !slices.Equal(got.Positions, want.Positions) || !slices.Equal(got.Indices, want.Indices) || !slices.Equal(got.Tangents, want.Tangents) {
+			t.Fatalf("%s: the unselected part changed", opts.Operation)
+		}
+		if rep.VerticesAfter != len(b.Drawables[0].Parts[0].Mesh.Positions)+len(want.Positions) || rep.TrianglesBefore != 6*16*2+6*9*2 {
+			t.Fatalf("%s: report %+v does not count the unselected part", opts.Operation, rep)
+		}
+	}
+}
+
+// rgnTestStrip is a flat strip from x0 to x1 on the y = 0 plane, one unit deep, made of one quad facing up.
+func rgnTestStrip(x0, x1 float32) render3d.Mesh {
+	return render3d.Mesh{
+		Positions: []math3d.Vec3{{X: x0}, {X: x1}, {X: x1, Z: -1}, {X: x0, Z: -1}},
+		Normals:   []math3d.Vec3{{Y: 1}, {Y: 1}, {Y: 1}, {Y: 1}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+}
+
+func TestRegionEditWeldsSeamsOneFloatStepApart(t *testing.T) {
+	sel, err := ParseFaceSelector("all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, offset := range []float32{0, 1000} {
+		for k := range 64 {
+			seam := 1 + float32(k)*0.0137
+			// The second part's seam vertices sit one float32 step past the first part's, as two node transforms of the same point can leave them.
+			b := rgnTestBuilt(rgnTestStrip(0, seam), rgnTestStrip(math.Nextafter32(seam, 3), 3))
+			b.Drawables[0].Node.SetPosition(math3d.Vec3{X: offset})
+			rep, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 0.5})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.Regions != 1 || rep.BoundaryEdges != 6 {
+				t.Fatalf("offset %v seam %v: %d regions with %d outline edges, want 1 region with 6", offset, seam, rep.Regions, rep.BoundaryEdges)
+			}
+		}
+	}
+}
