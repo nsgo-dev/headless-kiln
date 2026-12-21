@@ -27,8 +27,8 @@ type Skip struct {
 	Detail string
 }
 
-// Schemas Decode reads beyond those Encode writes (AbcGeom/SchemaInfoDeclarations.h).
 const (
+	// subDSchema is the one schema Decode reads beyond those Encode writes (AbcGeom/SchemaInfoDeclarations.h).
 	subDSchema = "AbcGeom_SubD_v1"
 	// acyclicTimePerCycle is TimeSamplingType::AcyclicTimePerCycle, the time per cycle of a sampling that lists every sample's time.
 	acyclicTimePerCycle = math.MaxFloat64 / 32
@@ -274,7 +274,7 @@ func (d *decoder) children(o *Object, path string, parent *Xform, world [][16]fl
 			}
 			d.skip("object", cpath, detail+" is not read; its children are")
 		}
-		if len(c.Children) > 0 && schema != "" && (schema == polyMeshSchema || schema == subDSchema || schema == curvesSchema) {
+		if len(c.Children) > 0 && (schema == polyMeshSchema || schema == subDSchema || schema == curvesSchema) {
 			d.skip("hierarchy", cpath, "the geometry's children are read as its Xform's")
 		}
 		if err := d.children(c, cpath, parent, world, xforms); err != nil {

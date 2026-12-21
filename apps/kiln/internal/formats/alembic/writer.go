@@ -1,4 +1,4 @@
-// Package alembic writes Alembic (.abc) archives in the Ogawa container, the subset Kiln exports: AbcGeom Xform, PolyMesh and Curves objects sampled on one uniform time sampling.
+// Package alembic writes Alembic (.abc) archives in the Ogawa container, the subset Kiln exports: AbcGeom Xform, PolyMesh and Curves objects sampled on one uniform time sampling. It reads them back (reader.go, decode.go), along with the Xform, PolyMesh and SubD caches other tools write.
 //
 // The byte layout follows the Alembic 1.8 sources (github.com/alembic/alembic, lib/Alembic):
 //   - Ogawa/OStream.cpp, OGroup.cpp, OData.cpp: the 16-byte header ("Ogawa", the frozen byte, version 0x0001, the root group's offset), data blocks as a uint64 size and the bytes, groups as a uint64 child count and uint64 child offsets with the top bit marking data, 0 an empty group and 0x8000000000000000 empty data.
