@@ -150,6 +150,7 @@ var (
 	libraryCommand      = cliassemble2.FromKit(cmdl.LibraryCommand)
 	LighthouseCommand   = cliassemble2.FromKit(cmdl.LighthouseCommand)
 	LootCommand         = cliassemble2.FromKit(cmdl.LootCommand)
+	LoottableCommand    = cliassemble2.FromKit(cmdl.LoottableCommand)
 	LumberyardCommand   = cliassemble2.FromKit(cmdl.LumberyardCommand)
 	MagicshopCommand    = cliassemble2.FromKit(cmdm.MagicshopCommand)
 	mallCommand         = cliassemble2.FromKit(cmdm.MallCommand)

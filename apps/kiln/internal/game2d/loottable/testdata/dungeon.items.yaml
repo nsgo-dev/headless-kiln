@@ -1,0 +1,13 @@
+version: 1
+items:
+  - id: gold
+    maxStack: 999
+  - id: potion
+    maxStack: 20
+  - id: arrow
+    maxStack: 99
+  - id: gold-ring
+    equip: ring
+  - id: dragon-scale
+  - id: crown
+    equip: head

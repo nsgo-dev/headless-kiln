@@ -1,0 +1,39 @@
+version: 1
+tables:
+  - name: chest
+    rolls: {min: 1, max: 2}
+    guaranteed:
+      - item: gold
+        count: {min: 5, max: 25}
+    entries:
+      - table: common-loot
+        percent: 60
+      - table: rare-loot
+        percent: 9.5
+      - item: crown
+        rarity: legendary
+        percent: 0.5
+      - nothing: true
+        percent: 30
+    pity:
+      - name: crown
+        item: crown
+        softFrom: 60
+        softStep: 0.5
+        guaranteeAt: 80
+  - name: common-loot
+    entries:
+      - item: potion
+        weight: 3
+        count: {min: 1, max: 3}
+      - item: arrow
+        weight: 1
+        count: 10
+  - name: rare-loot
+    entries:
+      - item: gold-ring
+        rarity: rare
+        percent: 70
+      - item: dragon-scale
+        rarity: epic
+        percent: 30

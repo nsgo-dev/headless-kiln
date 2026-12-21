@@ -4271,6 +4271,48 @@ combos:
 - `-o` (`<list>.moves.yaml`) is written with `fighting.Encode` and parsed back with `fighting.Parse` before it is kept. `-sheet` (`<list>.movelist.png`) draws each move's name and its input as arrows and buttons, a charge in brackets, and combos joined by `>`, with `kiln prompts`' shapes in its `-style` at `-size` pixels a glyph; buttons take pink, blue, green, red, orange, purple, teal and olive in order unless `buttons` sets a colour. The same file and flags draw the same bytes.
 - `-framedata` reads the JSON `kiln framedata` writes and matches each move's `clip` (its name by default) to a clip, ignoring case and treating spaces and dashes as `_`: a move with no clip is `movelist-no-framedata`, a clip no move plays `movelist-framedata-unused`, and `-json` adds each matched move's startup, active and recovery frames. `-report junit|sarif` writes the findings for CI.
 
+### Loot tables
+
+`kiln loottable` writes a game's drop tables as an NSGo Game loot document (`*.loot.yaml`, read by `loot.Parse` and rolled by `loot.Roller`) from rarity tiers and target drop rates, and rolls it on NSGo Game's own `loot.Roller` to show that the rates and pity rules do what the table says.
+
+```sh
+kiln loottable dungeon.loottable.yaml -items dungeon.items.yaml
+kiln loottable dungeon.loottable.yaml -simulate 100000 -seed 7 -chart chest-drops.png -json
+kiln loottable gacha.loottable.yaml -simulate 1000000 -table banner -report sarif -report-out loot.sarif
+```
+
+<!-- kiln: dungeon.loottable.yaml -->
+```yaml
+version: 1
+tables:
+  - name: chest
+    rolls: {min: 1, max: 2}
+    guaranteed:
+      - item: gold
+        count: {min: 5, max: 25}
+    entries:
+      - {table: common-loot, percent: 60}
+      - {table: rare-loot, percent: 9.5}
+      - {item: crown, rarity: legendary, percent: 0.5}
+      - {nothing: true, percent: 30}
+    pity:
+      - {name: crown, item: crown, softFrom: 60, softStep: 0.5, guaranteeAt: 80}
+  - name: common-loot
+    entries:
+      - {item: potion, weight: 3, count: {min: 1, max: 3}}
+      - {item: arrow, weight: 1, count: 10}
+  - name: rare-loot
+    entries:
+      - {item: gold-ring, rarity: rare, percent: 70}
+      - {item: dragon-scale, rarity: epic, percent: 30}
+```
+
+- Tables, `rolls`, `guaranteed`, `count` ranges, nested `table` entries, `nothing` entries and `pity` rules are NSGo Game's, written as its loot documentation describes. A table's entries give either a `weight` each or a `percent` each; percentages must add up to 100 and become integer weights in the same ratios, exactly when every percentage has at most 6 decimals (60, 9.5, 0.5 and 30 become 120, 19, 1 and 60) and rounded at 6 decimals by largest remainder otherwise. `-json` lists each entry's percentage, weight and resulting chance, and each table's rounding error in percentage points.
+- `rarity` is common, uncommon, rare, epic or legendary, coloured grey, green, blue, purple and orange; `rarities` replaces them with a list of `{name, color}`, rarest last. An entry without one takes its table's `rarity`, and then the first tier. An item keeps one rarity in every table.
+- `-items` names an NSGo Game inventory catalog, and every item of the tables must be one of its IDs. `-o` (`<file>.loot.yaml`) is written with `loot.Encode` and kept only when `loot.Parse` reads it back unchanged.
+- `-simulate N` rolls every table with weighted entries N times as single picks, then the `-table` (the first table no other names) N times whole, on streams of `random.NewStreams(-seed)`, so one seed always prints the same report. Each entry's share of its table's picks is checked against its expected rate with pity applied, solved exactly from the pity counters' Markov chain, and each item's drops and quantity per roll against the rates multiplied through nested tables, rolls and counts. Every check carries a 95% interval; one in twenty lands outside by chance, so a `loottable-rate-outside` warning that persists across seeds means a conversion or a rule is wrong. Each pity rule reports how often it forced a pick and the longest wait for its target, and a hard rule whose target waits past `guaranteeAt` is `loottable-pity-limit`. Players starting from fresh pity counters roll the table until the rarest tier drops, for the mean rolls to the first legendary.
+- `-chart` draws the expected and observed drops per roll of each rarity tier, the expected bar outlined with its interval and the observed bar solid, each tier on its own scale so the rarest stays readable.
+
 ### Touch controls
 
 `kiln touchkit` draws a mobile game's on-screen controls, as Unity's On-Screen Stick and Button, Godot's TouchScreenButton and Unreal's Touch Interface give them, packs them into one atlas per scale, and writes the NSGo Game touch layout (`*.touch.yaml`, read by `input.ParseTouchLayout` and built by `input.NewTouchControls`) that places them.
@@ -5218,6 +5260,11 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `movelist-no-framedata` | lint | warning | A `kiln movelist -framedata` move matches no clip of the frame data report. Set the move's `clip` to the clip it plays, or add hit events to that clip and rerun `kiln framedata`. |
 | `movelist-framedata-unused` | lint | warning | A clip of the `kiln movelist -framedata` report is played by no move of the list. Add the move, or set `clip` on the move that plays it. |
 | `movelist-shadowed` | lint | warning | A `kiln movelist` move has the same input and timing as an earlier move of at least its priority, so NSGo Game's recognizer always ranks that one first and a game never performs this one. Give it its own input, or a higher priority. |
+| `loottable-item-unknown` | lint | error | A `kiln loottable` entry names an item the `-items` inventory catalog does not define. Fix the item ID, or add the item to the catalog. |
+| `loottable-weight` | lint | error | A `kiln loottable` table mixes `weight` and `percent` entries, leaves an entry without either, gives a percentage outside (0, 100] or too small for an integer weight, or its percentages do not add up to 100. A `nothing` entry can take up the rest. |
+| `loottable-rarity` | lint | error | A `kiln loottable` entry or table names a rarity tier the file does not have, an item has two rarities, or a `rarities` tier is unnamed, repeated or has no `#rrggbb` colour. |
+| `loottable-rate-outside` | inspect | warning | An entry's share of picks, an item's drops or quantity per roll, or a pity rule's forced share in `kiln loottable -simulate` lies outside its 95% interval. One check in twenty does so by chance; rerun with another `-seed` or more rolls, and a miss that persists means a weight conversion or a pity rule does not do what the table says. |
+| `loottable-pity-limit` | inspect | error | A hard pity rule's target took more picks than `guaranteeAt` in `kiln loottable -simulate`, beyond the one extra pick per other hard rule of the table that forcing the same pick allows. |
 | `footprint-empty` | inspect | error | `kiln footprint`: no cell is covered by `-coverage` or more of its area, as for a model with no triangles, one thinner than a cell, or one `-height-min` cuts away. The fix is a smaller `-coverage` or `-cell`, or a larger `-height-min`. |
 | `footprint-too-large` | inspect | error | `kiln footprint`: the mask would be more than 64 cells across, placement's `MaxMaskSize`. The fix is a larger `-cell`, splitting the model, or checking its scale. |
 | `footprint-pivot-outside` | inspect | info | `kiln footprint`: the pivot cell is not covered, so the mask was widened to hold it, as when the model's origin lies off its base. The fix is moving the origin onto the base, or `-pivot center` or `bottom-center`. |
