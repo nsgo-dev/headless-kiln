@@ -534,6 +534,24 @@ kiln footprint -sprite -sprite-cell 16 -sprite-base 32 sprites/well.png sprites/
 - `-o` merges into the document already there, keeping other footprints and replacing those of the same names, sorted by name and validated by placement; without `-o` the document is printed. A run with an error writes none. Errors are `footprint-empty` and `footprint-too-large` (over placement's 64 cells across), and a door with no free cell next to it warns `footprint-door-enclosed`.
 - `-preview` draws each footprint's cells in green over the silhouette, overhangs left out by `-height-min` faint, each door's cell outlined and the cell in front filled in orange, and the pivot as a magenta dot.
 
+### RTS and fog grids
+
+`kiln rtsmap` samples a level into the grids an RTS or tactics game on NSGo Game runs on: walkable and buildable cells, cliff levels, start and resource locations and the cells that block vision, from the same geometry the game renders.
+
+```sh
+kiln rtsmap arena.glb -o out/maps
+kiln rtsmap arena.scene.yaml -terrain "ground,plateau*" -cell 2 -navmesh out/arena.navmesh.json -o out/maps -name arena
+```
+
+- The level is seen from above with X as the column and Z as the row, `-cell` wide, on a grid aligned to multiples of `-cell` around the level and its markers. Each cell casts `-samples` by `-samples` vertical rays: the ground is the lowest upward face a ray meets, and anything between `-obstacle-height` and `-agent-height` above it is an obstacle, so a crate or a wall blocks its cells and a tree canopy or a bridge does not. Faces close to vertical, such as a fence modelled as one quad, are clipped to each cell so no ray has to hit them.
+- `-terrain` names the objects that are the ground: their highest upward face is the ground and every other object stands on it, so a plateau built as a box becomes a cliff level instead of an obstacle.
+- Ground steeper than `-walk-slope` (40°) is a cliff, as is a rise between neighbouring rays taller than `-step` and steeper than `-walk-slope`; the cliff is the cell on the higher side. Walkable ground steeper than `-build-slope` (12°) is not buildable, and stairs are walkable but not buildable. Each cell's cliff level is its mean ground height above the lowest cell's in `-level-height` steps.
+- An obstacle reaching `-blocker-height` above the ground blocks vision. `-navmesh` takes a `kiln navmesh -o` file and keeps a cell walkable only when its centre lies on the navigation mesh.
+- Nodes `-starts` names (`start`, `start_*`, `player_start*` and the like) are start locations and those `-resources` names (`resource`, `resource_*` and the like) resource locations; a matching node's children are not searched. A start in a cell that is not walkable warns `rtsmap-start-blocked`.
+- `-o` gets `<name>.tmj`, an NSGo Game Tiled map with one tile per cell in world units: the `pathing` layer's tile flags are blocked (`tilemap.TileSolid`), buildable (`1<<2`), vision blocker (`1<<3`), cliff (`1<<4`) and obstacle (`1<<5`), also as bool tile properties; the `levels` layer's tiles have an int `level` property; the `markers` object layer has a point per marker with `col`, `row` and `height`; and the map's `cell`, `origin_x`, `origin_z`, `base_height` and `level_height` properties hold what Tiled leaves out. NSGo Game's `pkg/rts` has no map file of its own, so a game builds its `pathfind.Grid` from `FlagsAt(col, row)&tilemap.TileSolid == 0` and sets the map's `Origin` from `origin_x` and `origin_z`.
+- `<name>.fog.json` is the `fog.Fog` snapshot `fog.NewFromTilemap` gives for the map with the vision blocker flag, which `json.Unmarshal` reads back. `<name>.minimap.png` draws the grid `-minimap-cell` pixels a cell, row 0 at the top: ground brighter on each higher level and yellowed where unbuildable, cliffs brown, obstacles grey, vision blockers dark, a line where the level changes, each start a disc in its player's colour and each resource a gold one.
+- Output is deterministic; there is no GPU path.
+
 ### Playtest heatmaps
 
 `kiln heatmap level.glb -events playtest.csv -type death,idle -radius 1.5 -paths -summary out/heat.json -o out/heat.png` draws where players died, idled or picked things up over the level's `kiln minimap`, as Unity Analytics and GameAnalytics heatmaps do. NSGo Game records no gameplay positions yet, so the game writes the log itself ([nsgo-game#4140](https://github.com/nsgo-dev/nsgo-game/issues/4140)).
@@ -5328,6 +5346,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `footprint-too-large` | inspect | error | `kiln footprint`: the mask would be more than 64 cells across, placement's `MaxMaskSize`. The fix is a larger `-cell`, splitting the model, or checking its scale. |
 | `footprint-pivot-outside` | inspect | info | `kiln footprint`: the pivot cell is not covered, so the mask was widened to hold it, as when the model's origin lies off its base. The fix is moving the origin onto the base, or `-pivot center` or `bottom-center`. |
 | `footprint-door-enclosed` | inspect | warning | `kiln footprint`: a door's cell has covered cells on every side, so no cell lies in front of it. The fix is moving the door node to the building's outer wall. |
+| `rtsmap-start-blocked` | inspect | warning | `kiln rtsmap`: a start location lies in a cell that is not walkable, under an obstacle, on a cliff or off the navigation mesh. The fix is moving the marker onto open ground, or a larger `-obstacle-height` or `-walk-slope` when the cell should be walkable. |
 | `spritelight-flat-normals` | bake | info | `kiln texspritelight`: fewer than 2% of the sprite's pixels have a normal leaning more than 10°, so 2D lights shade it almost evenly and it looks unlit. The fix is a larger `-bevel` or `-depth`, `-profile pillow`, `-relief`, or a `-height-mask`. |
 | `spritelight-green-up` | bake | info | `kiln texspritelight -preview` shaded the green-down normals NSGo Game's `lights2d` decodes, but `-engine` wrote the normal map green up, so `lights2d` would light it from the opposite side vertically. The fix is `-engine nsgo` for NSGo Game. |
 | `icon-model-missing` | build | warning | A `kiln icon -catalog` item has no `<id>` model in `-models` and no `-model-map` entry, so it gets no icon. The fix is adding the model or mapping the item to it. |

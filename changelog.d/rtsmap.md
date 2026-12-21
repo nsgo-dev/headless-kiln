@@ -1,0 +1,3 @@
+### Added
+
+- Add `kiln rtsmap`: walkable and buildable cells, cliff levels, start and resource locations and vision blockers sampled from a 3D level, written as an NSGo Game Tiled map with its `pkg/fog` snapshot and a top-down minimap. (#2734 by @houko)
