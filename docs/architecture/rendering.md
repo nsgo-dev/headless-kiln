@@ -37,6 +37,13 @@ Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scen
 - Transparent backgrounds that keep sky IBL lighting, and CPU FXAA independent of the scene's `environment.antialiasing`.
 - LOD and visibility-range history cleared before every pass (see below), and the culling and draw statistics the `empty-render` guard and `inspect -render` read.
 
+## HDR glare
+
+- `-glare` sets `rendercore.Options.Glare`, which routes every format through the RGBA16Float target (`Options.FloatPath`), as `png16`, `hdr`, `exr` and false colour do.
+- `Frame16` computes the glare on the CPU (`rendercore.ComputeGlare`) from the supersampled linear readback, before tone mapping and supersample averaging, so it is the same on every device; each output pixel depends only on the input, so its row bands run in parallel without changing a bit.
+- `resolvePNG16` adds it to the linear colour before tone mapping; over the display-referred clear colour it adds what tone mapping makes of the glare on top of that colour's linear light, so a pixel without glare keeps the clear colour exactly. `resolveLinear` adds it to `hdr` and `exr`, weighted by coverage when transparent.
+- A glared `png` gets the lens chain, screen effects and cavity of the 8-bit path through `finishLDR`; `png16` keeps skipping them.
+
 ## Concurrency and performance model
 
 - NSGo's software device rasterizes each draw across all CPU cores and shades vertices in parallel, but small targets rasterize on one goroutine, so a small frame still keeps about one core busy.
