@@ -2900,6 +2900,16 @@ seams:
 - The output is skinned to the body's skeleton, its weights carried from the nearest body face, so it animates with the body; `-merge` writes the body into the same file. A panel's UVs are its pattern coordinates, packed as one island per panel and scaled by `-texel-density` pixels per centimetre on a `-texture-size` texture, so a print drawn on the pattern lands on the cloth.
 - The run is deterministic, and `-json` reports the panels, seams, vertices, `sewGap` (the widest gap the welds closed), `maxSeamGap` after welding, `maxPenetration` into the body, `maxStretch` (the longest edge over its pattern length) and the steps it took.
 
+### Cloth on an animated body
+
+`kiln clothbake skirt.glb -body walk.glb -clip walk -pin top -o out/skirt-walk.glb` simulates cloth against a character playing a clip, so a skirt, cape or sleeve swings with the walk instead of following its skin weights rigidly. `-body` is a skinned model whose embedded clip `-clip` (default the first) drives it; the cloth is authored round the body's rest pose, as `kiln garment` writes it.
+
+- The body is posed at every frame of the clip, and the bake keys one morph target or VAT row per clip frame at `-fps`, both ends included, so its `cloth_bake` clip lasts exactly as long as the body's and plays beside it on the same timeline. `-frames` does not apply; `-warmup` frames move the body from its rest pose to the clip's first frame while the cloth settles.
+- The cloth collides with capsules fitted to the bones: one from each joint to each child joint, or along a leaf joint's direction to its farthest skin vertex, wide enough to enclose 90% of the skin vertices that bone weighs most. The free vertices keep `-thickness` metres outside them.
+- Pinned vertices (`-pin`, including painted `vcolor` pins) follow a joint rigidly: `-pin-joint` names it, and by default each follows the heaviest joint of the body's nearest skin vertex. `-loop` cross-fades only the free vertices.
+- `-simbones N` converts the morph bake into a skinned mesh of N fitted bones, as `kiln simbones` does, for engines that play skeletons but not vertex animation.
+- `-json` adds a `body` report: the clip, its duration, the joints and capsules, the joints the pins follow and `maxPenetration`, the deepest a free vertex sits inside a capsule at a captured frame.
+
 ### Params, seeds and variants
 
 A sculpt or assembly file can name its numbers under `params:` and write any number as an expression of them, so one file yields a family of models. A param is a number or an expression of `seed` and the params before it; any number in the file can then be an expression too, in a string where it holds a comma inside a `[...]` list. Expressions take CAD's operators and functions plus `rand(lo, hi)`, a number in `[lo, hi)`, `randint(lo, hi)`, a whole number in `[lo, hi]`, and `jitter(x, amount)`, `x` moved by up to `amount` either way. Their values follow from `seed` (0 unless set) and the field they are written in, with list items named by their `name` or `id`, so inserting or editing other lines never moves them, and they are the same on every architecture.

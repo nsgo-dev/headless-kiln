@@ -4557,6 +4557,8 @@ kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-body file` |  | skinned body file (.glb, .gltf or scene.yaml) the cloth follows through -clip: it collides with capsules fitted to the body's bones, its pinned vertices follow their joints, and the bake keys one frame per clip frame at -fps |
+| `-clip name` |  | -body: embedded clip name to play (default the first) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0, 0.99\] |
 | `-format format` | `morph` | export format: morph, vat, or abc, an Alembic geometry cache sampled from the morph bake's clip at -fps |
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
@@ -4567,8 +4569,11 @@ kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output file: the .glb -format morph writes (required unless -out-dir is set), or the .abc -format abc writes (required) |
 | `-out-dir directory` |  | output directory for -format vat bundle (vat\_pos.png, vat\_norm.png, clothbake.json and base .glb) |
 | `-pin mode` | `auto` | vertex pinning mode: auto, vcolor, top, bottom, left, right, corners (auto uses COLOR\_0.R==0 pins when present, else top) |
+| `-pin-joint name` |  | -body: joint name every pinned vertex follows (default each the heaviest joint of the nearest body vertex) |
 | `-seed seed` |  | deterministic integer seed for wind turbulence |
+| `-simbones N` |  | convert the morph bake into a skinned mesh of N fitted bones (1-256), as kiln simbones does, for engines without vertex animation (0 is off) |
 | `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
+| `-thickness metres` | `0.01` | -body: clearance in metres the cloth keeps from the body's capsules |
 | `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0) |
 | `-warmup frames` | `24` | pre-capture settle frames (0-600) |
 | `-wind vx,vy,vz` | `2,0,0` | wind velocity vector vx,vy,vz in m/s |
