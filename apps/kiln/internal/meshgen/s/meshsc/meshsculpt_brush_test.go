@@ -235,6 +235,26 @@ func TestMeshSculptStrokeDepthIndependentOfSpacing(t *testing.T) {
 	}
 }
 
+func TestMeshSculptShortStrokeAppliesStrength(t *testing.T) {
+	const r, s = 0.3, 0.5
+	height := func(stroke [][]SculptPoint) float64 {
+		b := msculptTestBuilt(msculptTestGrid(20, 0, nil))
+		msculptRun(t, b, SculptOptions{Brush: SculptDraw, Strokes: stroke})
+		// Vertex (0, 0) is index 10*21+10.
+		return float64(msculptPositions(b)[10*21+10].Z)
+	}
+	dab := height(msculptDab([3]float64{}, r, s))
+	if math.Abs(dab-s*r) > 1e-6 {
+		t.Fatalf("one-point dab raised the centre %v, want %v", dab, s*r)
+	}
+	for _, l := range []float64{1e-9, 1e-6, 0.01, 0.1, 0.3, 0.6, 1.2} {
+		stroke := [][]SculptPoint{{{Pos: [3]float64{-l / 2, 0, 0}, Radius: r, Strength: s}, {Pos: [3]float64{l / 2, 0, 0}, Radius: r, Strength: s}}}
+		if h := height(stroke); math.Abs(h-dab) > 0.15*dab {
+			t.Fatalf("a stroke %v long raised the centre %v, want within 15%% of the one-point dab's %v", l, h, dab)
+		}
+	}
+}
+
 func TestMeshSculptSymmetryMirrors(t *testing.T) {
 	stroke := [][]SculptPoint{{{Pos: [3]float64{0.45, -0.3, 0}, Radius: 0.25, Strength: 0.5}, {Pos: [3]float64{0.55, 0.4, 0}, Radius: 0.2, Strength: 0.3}}}
 	b := msculptTestBuilt(msculptTestGrid(20, 0, nil))
@@ -621,6 +641,27 @@ func TestMeshSculptRemeshKeepsSeamsSplit(t *testing.T) {
 	msculptAssertManifold(t, b)
 }
 
+// msculptCapStroke places 1.5/(0.25*1e-4)+1 = 60,001 stamps, within the cap alone but over it once -symmetry x mirrors each one.
+var msculptCapStroke = [][]SculptPoint{{{Pos: [3]float64{0, 0, 0}, Radius: 1e-4, Strength: 0.5}, {Pos: [3]float64{1.5, 0, 0}, Radius: 1e-4, Strength: 0.5}}}
+
+func TestMeshSculptStampCapCountsMirrors(t *testing.T) {
+	opts := SculptOptions{Brush: SculptDraw, Falloff: "smooth", Spacing: msculptDefaultSpacing, Strokes: msculptCapStroke}
+	if err := msculptValidate(&opts); err != nil {
+		t.Fatalf("unmirrored: %v", err)
+	}
+	opts.Symmetry = "x"
+	if err := msculptValidate(&opts); err == nil || !strings.Contains(err.Error(), "stamps") {
+		t.Fatalf("-symmetry x: error %v, want the stamp cap", err)
+	}
+	grab := SculptOptions{Brush: SculptGrab, Falloff: "smooth", Spacing: msculptDefaultSpacing, Symmetry: "xyz"}
+	for range msculptMaxStamps/8 + 1 {
+		grab.Strokes = append(grab.Strokes, []SculptPoint{{Radius: 0.1, Strength: 1}, {Pos: [3]float64{0, 0, 0.1}, Radius: 0.1, Strength: 1}})
+	}
+	if err := msculptValidate(&grab); err == nil || !strings.Contains(err.Error(), "stamps") {
+		t.Fatalf("grab with -symmetry xyz: error %v, want the stamp cap", err)
+	}
+}
+
 func TestMeshSculptRefusals(t *testing.T) {
 	grid := func() *scenemodel.Built { return msculptTestBuilt(msculptTestGrid(4, 0, nil)) }
 	dab := msculptDab([3]float64{0, 0, 0}, 0.6, 0.5)
@@ -637,6 +678,7 @@ func TestMeshSculptRefusals(t *testing.T) {
 		{SculptOptions{Brush: SculptDraw, Strokes: msculptDab([3]float64{5, 5, 5}, 0.1, 0.5)}, "no vertex lies within"},
 		{SculptOptions{Brush: SculptDraw, Strokes: [][]SculptPoint{{{Pos: [3]float64{}, Radius: 0.05, Strength: 0.5}, {Pos: [3]float64{1e300, 0, 0}, Radius: 0.05, Strength: 0.5}}}}, "stamps"},
 		{SculptOptions{Brush: SculptDraw, Strokes: [][]SculptPoint{{{Pos: [3]float64{}, Radius: 1e-7, Strength: 0.5}, {Pos: [3]float64{1, 0, 0}, Radius: 1e-7, Strength: 0.5}}}}, "stamps"},
+		{SculptOptions{Brush: SculptDraw, Symmetry: "x", Strokes: msculptCapStroke}, "stamps"},
 	} {
 		opts := tc.opts
 		opts.Falloff, opts.Spacing = "smooth", msculptDefaultSpacing
