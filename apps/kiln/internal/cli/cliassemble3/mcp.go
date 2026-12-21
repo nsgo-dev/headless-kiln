@@ -15,7 +15,7 @@ import (
 
 var McpCommand = &cliassemble2.Command{
 	Name:    "mcp",
-	Summary: "Serve check, inspect, build, render, views and compare as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process",
+	Summary: "Serve check, inspect, build, render, views and compare as Model Context Protocol tools, the agent skill as a prompt and resources, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process",
 	Define:  defineMCP,
 	NoStep:  "kiln mcp serves until its client goes away",
 }
@@ -41,6 +41,7 @@ func NewMCPServer(a *cliassemble2.App) *mcp.Server {
 		version = bi.Main.Version
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "kiln", Version: version}, &mcp.ServerOptions{Instructions: clibakemaps.McpInstructions})
+	clibakemaps.AddMCPSkill(s)
 	clibakemaps.AddMCPFormatResources(s)
 	for _, t := range clibakemaps.McpTools {
 		props := map[string]any{"path": clibakemaps.McpPath, "text": clibakemaps.McpText, "dir": clibakemaps.McpDir, "args": clibakemaps.McpArgs}
