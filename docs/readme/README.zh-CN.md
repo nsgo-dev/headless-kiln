@@ -31,7 +31,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **精确定位诊断**：在渲染前捕获单位错误、零件悬空、IK 越界、循环断口和游戏资产预算超限。
 - **声明式建模**：从 `*.sculpt.yaml` 构建水密的 SDF 雕刻，从 `*.cad.yaml` 构建参数化零件，从 `*.assembly.yaml` 构建混合资产。
 - **参考图拟合**：对照 `*.reference.yaml` 或参考图比较轮廓，并据此拟合雕刻或 CAD 参数。
-- **资产管线**：烘焙光照贴图与 PBR 贴图，合成程序化纹理，运行网格修改器与 LOD，导入 Collada，并导入或导出 glTF、FBX、OBJ、STL、3MF、STEP 和 USD。
+- **资产管线**：烘焙光照贴图与 PBR 贴图，合成程序化纹理，运行网格修改器与 LOD，导入 Collada，并导入或导出 glTF、FBX、OBJ、STL、3MF、STEP、USD 和 Alembic 缓存。
 - **绑定与动画**：为人形与各类生物自动绑定骨骼，生成移动、战斗与翻越片段，重定向动作捕捉并编辑片段。
 - **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景，把 3D 资产烘焙为带 TexturePacker 图集的精灵表，可选像素风。
 - **免费素材库**：搜索并下载 CC0、CC-BY 与公有领域的模型、材质和 HDRI，并记录许可证与署名。
@@ -85,7 +85,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
 | `gen`、`character` | 通过 OpenAI 兼容的图像 API 生成概念图与角色多视图，通过腾讯混元 3D 生成 3D 模型，或把 `*.character.yaml` 从多视图一路做到模型、场景与转台动画。 |
 | `tripo` | 通过 Tripo 从提示词、图片或多视图生成 3D 模型，并登录 Tripo。 |
-| `import`、`convert`、`gsplat`、`mesh`、`export` | 导入模型、将 `.fbx`、`.usda`、`.usdz`、`.dae`、`.vox`、`.ply`、VRM `.vrm` 虚拟形象与 Quake/TrenchBroom `.map` 关卡转为 `.glb`、清理高斯泼溅（Gaussian splat）采集结果或将其转为网格、运行网格与 LOD 修改器，或导出 `.glb`、`.fbx`、`.obj`、`.stl`、`.3mf`、`.step`、`.usda`、`.usdz` 与笔刷 `.map` 关卡。 |
+| `import`、`convert`、`gsplat`、`mesh`、`export` | 导入模型、将 `.fbx`、`.usda`、`.usdz`、`.dae`、`.abc`、`.vox`、`.ply`、VRM `.vrm` 虚拟形象与 Quake/TrenchBroom `.map` 关卡转为 `.glb`、清理高斯泼溅（Gaussian splat）采集结果或将其转为网格、运行网格与 LOD 修改器，或导出 `.glb`、`.fbx`、`.obj`、`.stl`、`.3mf`、`.step`、`.usda`、`.usdz`、`.abc` 与笔刷 `.map` 关卡。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `draw` | 输出带尺寸标注的 SVG 工程图：第三角投影视图、虚线隐藏线、孔与凸台标注和标题栏。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
