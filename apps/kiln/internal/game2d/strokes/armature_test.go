@@ -104,6 +104,17 @@ func TestArmatureBendsTwoBoneArm(t *testing.T) {
 	}
 }
 
+func TestArmatureDefaultEnd(t *testing.T) {
+	// A cut-out file draws once and poses its bones later: without an explicit end it runs to the last pose.
+	d := parse(t, strings.NewReplacer("end: 9\n", "", "POSES", bendPoses, "STROKE", "").Replace(armDoc))
+	if d.End != 9 || d.Frames() != 9 {
+		t.Fatalf("default end %d (%d frames), want the last pose at 9", d.End, d.Frames())
+	}
+	if hand := armPoints(d, d.End)[12]; math.Abs(hand.x-64) > 1e-3 || math.Abs(hand.y-0) > 1e-3 {
+		t.Errorf("last frame draws the hand at %.3f,%.3f, want it raised to 64,0", hand.x, hand.y)
+	}
+}
+
 func TestArmaturePoseKeys(t *testing.T) {
 	// Each bone eases between the keys naming it, by the earlier key's easing, and holds outside them.
 	d := arm(t, `    - {frame: 1, easing: ease-in, bones: {fore: {}}}
