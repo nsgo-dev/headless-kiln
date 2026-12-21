@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneoffice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
@@ -316,6 +317,15 @@ func UnwrapCAD(sc *sceneclothedit1.Scene) error {
 		return fmt.Errorf("unwrap UVs: %w", err)
 	}
 	return nil
+}
+
+// BakeCADAO bakes per-part raytraced geometric crevice ambient occlusion onto an unwrapped CAD scene,
+// compositing cleanly with any procedural PBR ORM maps from materials.<name>.texture.
+func BakeCADAO(ctx context.Context, sc *sceneclothedit1.Scene, opts sceneproject.CADBakeAOOptions) (sceneproject.CADBakeAOResult, error) {
+	if sc == nil || sc.Built == nil {
+		return sceneproject.CADBakeAOResult{}, scenecore2.ErrNotBuilt
+	}
+	return sceneproject.BakeCADAO(ctx, sc.Built, opts)
 }
 
 // SynthesizeCADTexture returns a CAD texture synthesizer backed by Kiln's procedural PBR generator.

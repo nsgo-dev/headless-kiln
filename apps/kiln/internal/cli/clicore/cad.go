@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportstep"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -56,6 +57,7 @@ type CadResult struct {
 	Contacts      []cadcore.PartContact                 `json:"contacts,omitempty"`
 	Craftsmanship *cadcore.CraftsmanshipReport          `json:"craftsmanship,omitempty"`
 	Collision     *CollisionReport                      `json:"collision,omitempty"`
+	BakedAO       *sceneproject.CADBakeAOResult         `json:"bakedAO,omitempty"`
 }
 
 func IsCADFile(path string) bool {

@@ -2006,8 +2006,12 @@ kiln cad [flags] <file.cad.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-ao-distance metres` |  | maximum vertex occlusion ray length in metres (0 uses 8% of the diagonal) |
+| `-ao-distance metres` |  | maximum ambient occlusion ray length in metres (0 uses 8% of the diagonal for -vertex-ao or 15% for -bake-ao) |
+| `-ao-samples N` | `32` | deterministic hemisphere ray samples per texel N for -bake-ao (1..256) |
+| `-ao-size texels` | `512` | baked crevice occlusion texture size in texels per side, a power of two from 64 to 4096 (needs -bake-ao) |
+| `-ao-strength strength` | `1` | glTF occlusionTexture strength in \[0, 1\] for -bake-ao |
 | `-ao-triangles N` |  | refine vertex occlusion up to N total GLB triangles without smoothing the shape (0 off) |
+| `-bake-ao` |  | bake geometric crevice ambient occlusion per part into each .glb material's occlusion/ORM texture |
 | `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
 | `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones\[:capsule\|box\] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named \<bone>-capsulecolonly or \<bone>-boxcolonly); every hull keeps at most 256 corners |
 | `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |

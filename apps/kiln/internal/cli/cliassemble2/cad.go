@@ -23,7 +23,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -52,6 +54,10 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		unwrapUV     bool
 		paletteAtlas bool
 		vertexAO     float64
+		bakeAO       bool
+		aoSize       int
+		aoSamples    int
+		aoStrength   float64
 		aoDistance   float64
 		aoTriangles  int
 		uvSize       int
@@ -66,7 +72,11 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
-	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum vertex occlusion ray length in `metres` (0 uses 8% of the diagonal)")
+	fs.BoolVar(&bakeAO, "bake-ao", false, "bake geometric crevice ambient occlusion per part into each .glb material's occlusion/ORM texture")
+	fs.IntVar(&aoSize, "ao-size", sceneproject.DefaultCADBakeAOSize, "baked crevice occlusion texture size in `texels` per side, a power of two from 64 to 4096 (needs -bake-ao)")
+	fs.IntVar(&aoSamples, "ao-samples", sceneproject.DefaultCADBakeAOSamples, "deterministic hemisphere ray samples per texel `N` for -bake-ao (1..256)")
+	fs.Float64Var(&aoStrength, "ao-strength", 1, "glTF occlusionTexture `strength` in [0, 1] for -bake-ao")
+	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 uses 8% of the diagonal for -vertex-ao or 15% for -bake-ao)")
 	fs.IntVar(&aoTriangles, "ao-triangles", 0, "refine vertex occlusion up to `N` total GLB triangles without smoothing the shape (0 off)")
 	fs.Float64Var(&vertexAO, "vertex-ao", 0, "bake ambient occlusion into linear COLOR_0 on a palette atlas, with `strength` from 0 (off) to 1")
 	fs.BoolVar(&paletteAtlas, "palette-atlas", false, "pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface")
@@ -127,20 +137,47 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if math.IsNaN(vertexAO) || vertexAO < 0 || vertexAO > 1 {
 			return clicore.Usagef("-vertex-ao must be in [0,1]")
 		}
 		if aoDistance < 0 || math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoTriangles < 0 {
 			return clicore.Usagef("-ao-distance and -ao-triangles must be finite and nonnegative")
 		}
-		if (aoDistance != 0 || aoTriangles != 0) && float32(vertexAO) == 0 {
-			return clicore.Usagef("-ao-distance and -ao-triangles need -vertex-ao")
+		if aoTriangles != 0 && float32(vertexAO) == 0 {
+			return clicore.Usagef("-ao-triangles needs -vertex-ao")
+		}
+		if aoDistance != 0 && float32(vertexAO) == 0 && !bakeAO {
+			return clicore.Usagef("-ao-distance needs -vertex-ao or -bake-ao")
 		}
 		if vertexAO > 0 && !paletteAtlas {
 			return clicore.Usagef("-vertex-ao needs -palette-atlas")
 		}
 		if paletteAtlas && format != "glb" {
 			return clicore.Usagef("-palette-atlas needs .glb output")
+		}
+		if bakeAO && format != "glb" {
+			return clicore.Usagef("-bake-ao needs .glb output")
+		}
+		if bakeAO && paletteAtlas {
+			return clicore.Usagef("-bake-ao cannot be combined with -palette-atlas; use -vertex-ao with -palette-atlas")
+		}
+		for _, f := range []string{"ao-size", "ao-samples", "ao-strength"} {
+			if set[f] && !bakeAO {
+				return clicore.Usagef("-%s needs -bake-ao", f)
+			}
+		}
+		if bakeAO {
+			if !scenecore5.IsValidBakeSize(aoSize) {
+				return clicore.Usagef("-ao-size must be a power of two from 64 to %d, got %d", scenecore3.MaxTextureSize, aoSize)
+			}
+			if aoSamples < 1 || aoSamples > 256 {
+				return clicore.Usagef("-ao-samples must be between 1 and 256, got %d", aoSamples)
+			}
+			if math.IsNaN(aoStrength) || math.IsInf(aoStrength, 0) || aoStrength < 0 || aoStrength > 1 {
+				return clicore.Usagef("-ao-strength must be in [0, 1], got %v", aoStrength)
+			}
 		}
 		if colMode != nil && format != "glb" {
 			return clicore.Usagef("-collision needs a .glb output, which alone carries collision nodes")
@@ -161,9 +198,13 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		sc, matNames, surfaces := clicore.BuildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
+			unwrapAtlasSize := uvSize
+			if bakeAO && !set["uv-size"] && aoSize < unwrapAtlasSize {
+				unwrapAtlasSize = aoSize
+			}
 			rep, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{
 				UnwrapUV:            unwrapUV,
-				UnwrapAtlasSize:     uvSize,
+				UnwrapAtlasSize:     unwrapAtlasSize,
 				UnwrapAtlasMax:      clicore.UvAtlasMax(fs, uvSize),
 				UnwrapUnfold:        true,
 				UnwrapAllowTextured: true,
@@ -196,6 +237,19 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 				if err != nil {
 					return clicore.Usagef("-palette-atlas: %v", err)
 				}
+			}
+			if bakeAO {
+				aoRes, err := sceneproject.BakeCADAO(context.Background(), built, sceneproject.CADBakeAOOptions{
+					Size:        aoSize,
+					Samples:     aoSamples,
+					Distance:    aoDistance,
+					Strength:    aoStrength,
+					SetStrength: set["ao-strength"],
+				})
+				if err != nil {
+					return err
+				}
+				doc.BakedAO = &aoRes
 			}
 			if aoTriangles > 0 {
 				mesh := built.Drawables[0].Parts[0].Mesh
