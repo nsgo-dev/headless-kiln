@@ -47,6 +47,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		angleDeg        float64
 		clampOverlap    bool
 		weightedNormals bool
+		flatNormals     bool
 		solidify        float64
 		offset          float64
 		fillRim         bool
@@ -65,6 +66,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&selectStr, "select", "angle", "comma-separated edge `sources` to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet, beveling its parts as one mesh), vgroup:<name> (both ends in a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute) and edges:<file> (listed edges, the format kiln uv -seams edges:<file> reads)")
 	fs.BoolVar(&clampOverlap, "clamp-overlap", true, "clamp bevel width per part so beveled edges never self-intersect on short edges")
 	fs.BoolVar(&weightedNormals, "weighted-normals", true, "apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly")
+	fs.BoolVar(&flatNormals, "flat-normals", false, "shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals)")
 	fs.Float64Var(&solidify, "solidify", 0, "shell solidify thickness in `metres` (0 disables; > 0 thickens open sheets into closed solid volumes before beveling)")
 	fs.Float64Var(&offset, "offset", authorsolidify.DefaultSolidifyOffset, "solidify offset bias `f` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
 	fs.BoolVar(&fillRim, "fill-rim", true, "with -solidify, stitch open boundary loops with UV-mapped rim quads")
@@ -116,8 +118,8 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if weights && sel.Explicit() {
 			return clicore.Usagef("-weights picks the edges by their bevel weights; drop -select material, vgroup and edges")
 		}
-		if width == 0 && solidify == 0 && !weightedNormals {
-			return clicore.Usagef("bevel needs at least one active operation (-width > 0, -solidify > 0, or -weighted-normals)")
+		if width == 0 && solidify == 0 && !weightedNormals && !flatNormals {
+			return clicore.Usagef("bevel needs at least one active operation (-width > 0, -solidify > 0, -weighted-normals or -flat-normals)")
 		}
 
 		inPath := args[0]
@@ -162,6 +164,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			AngleDeg:        angleDeg,
 			ClampOverlap:    clampOverlap,
 			WeightedNormals: weightedNormals,
+			FlatNormals:     flatNormals,
 			Solidify:        solidify,
 			Offset:          offset,
 			FillRim:         fillRim,

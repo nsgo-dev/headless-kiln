@@ -55,6 +55,8 @@ type BevelOptions struct {
 	ClampOverlap bool
 	// WeightedNormals computes Blender-style face-weighted normals so flat faces stay exact while bevels shade smoothly.
 	WeightedNormals bool
+	// FlatNormals shades every face flat, splitting the normals at every edge that is not flat, so bevels read as crisp facets; it overrides WeightedNormals.
+	FlatNormals bool
 
 	// Solidify is the shell solidify thickness in metres (0 disables solidify).
 	Solidify float64
@@ -370,8 +372,10 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 		}
 	}
 
-	// 3. Normals: face-weighted normals or smooth/preserve.
-	if opts.WeightedNormals {
+	// 3. Normals: flat facets, face-weighted normals or smooth/preserve.
+	if opts.FlatNormals {
+		authorseamrepair.ComputeWeightedNormals(sm, 0, authormeshchair.SeamWeightArea, 1)
+	} else if opts.WeightedNormals {
 		if len(strengths) != len(sm.Tris) {
 			strengths = make([]bevelFaceStrength, len(sm.Tris))
 			for i := range strengths {

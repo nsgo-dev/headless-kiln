@@ -23,8 +23,8 @@ func TestSplitCLIByNormalsBevelledCube(t *testing.T) {
 	bevelled := filepath.Join(dir, "bevelled.glb")
 	clitest2.MbvlModWriteTestCubeGLB(t, cube)
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"meshbevel", cube, "-width", "0.1", "-angle", "30", "-o", bevelled}, nil, &stdout, &stderr); code != clicore.ExitOK {
-		t.Fatalf("meshbevel exit %d: %s", code, stderr.String())
+	if code := cliassetgraph.Run([]string{"bevel", cube, "-width", "0.1", "-angle", "30", "-flat-normals", "-o", bevelled}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("bevel exit %d: %s", code, stderr.String())
 	}
 
 	cases := []struct {

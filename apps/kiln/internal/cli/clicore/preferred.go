@@ -35,9 +35,7 @@ var Duplicates = []Duplicate{
 	{"meshdisplace", "displace", "it displaces by a heightmap or procedural noise, reads any model or scene and writes every mesh format; use meshdisplace only to sample one channel of the heightmap or clamp its UVs"},
 	{"meshnoise", "displace", "displace -noise has fbm, ridged, voronoi, wave and cellular noise, reads any model or scene and writes every mesh format; use meshnoise only for turbulence or to keep the base on the ground"},
 	{"meshlattice", "lattice", "it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets"},
-	{"mesharray", "array", "it adds spiral arrays, end caps, fitting to a length, seam merging, rotation and scale jitter and UV steps, reads any model or scene and writes every mesh format"},
 	{"meshshrinkwrap", "shrinkwrap", "it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap"},
-	{"meshbevel", "bevel", "it adds rounded segments, vertex bevels, solidify and face-weighted normals, reads any model or scene and writes every mesh format"},
 	{"meshdecal", "decal", "it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle"},
 	{"meshscatter", "scatter", "it adds density maps and textures, placement rules, several weighted instances and engine export"},
 	{"meshmerge", "merge", "it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals"},
@@ -89,6 +87,8 @@ var MergedCommands = []Merged{
 	{"meshremesh", "remesh", "run it with -mode isotropic; -smooth is -relax"},
 	{"meshsolidify", "solidify", "run it with the same flags; -fill-rim is -rim, and -thickness defaults to 0.02 instead of 0.05"},
 	{"meshscrew", "screw", "run it with the same flags and -preset vase, its default; its bottle and nozzle presets are wine-bottle and ribbed-nozzle"},
+	{"mesharray", "array", "-ox, -oy and -oz are -offset x,y,z, -rx, -ry and -rz are -relative x,y,z, -arc is -sweep, -align-tangent is -align, -step-rot-y is -rot-step 0,y,0, -step-scale is -scale-step s,s,s, -cols and -rows are -grid cols,1,rows, and -radius defaults to 0 instead of 2"},
+	{"meshbevel", "bevel", "run it with the same flags and -flat-normals for its default flat shading, or with -weighted-normals=false for -smooth-normals; -width defaults to 0.02 instead of 0.05"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

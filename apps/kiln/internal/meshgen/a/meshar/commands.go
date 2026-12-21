@@ -16,7 +16,6 @@ var Commands = []*clikit.Command{
 	MesharmoredcarCommand,
 	MesharmorstandCommand,
 	MesharmoryrackCommand,
-	MesharrayCommand,
 	MeshartilleryCommand,
 	MeshartillerygunCommand,
 }
