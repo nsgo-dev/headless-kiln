@@ -414,3 +414,99 @@ func TestMeshCastPreservesAttributesAndGLBRoundTrip(t *testing.T) {
 		t.Fatalf("round-trip GLB missing mesh primitives")
 	}
 }
+
+// TestCastCentroidCenter holds -center centroid: the sphere is centred on the mean of the distinct vertex positions, not on the bounding-box centre, so a lopsided mesh lands on a sphere around its centroid.
+func TestCastCentroidCenter(t *testing.T) {
+	cube := makeCastSubdividedCube(4, 1.0)
+	// Stretch the +x half so the centroid and the bounding-box centre part ways.
+	for i, p := range cube.Positions {
+		if p.X > 0 {
+			cube.Positions[i].X = p.X * 3
+		}
+	}
+	center, set, centroid, err := ParseCastCenter("centroid")
+	if err != nil || set || !centroid {
+		t.Fatalf("ParseCastCenter(centroid) = %v, %v, %v, %v", center, set, centroid, err)
+	}
+	opts := DefaultCastOptions()
+	opts.Factor = 1
+	opts.Radius = 1
+	opts.Centroid = true
+	out, _, err := CastMesh(cube, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := mcastCentroid([]mcastPartWork{{origPos: castWorldPositions(cube)}})
+	if math.Abs(want[0]) < 0.05 {
+		t.Fatalf("test mesh centroid x = %v, want it off the bounding-box centre", want[0])
+	}
+	for i, p := range out.Positions {
+		d := math.Sqrt(math.Pow(float64(p.X)-want[0], 2) + math.Pow(float64(p.Y)-want[1], 2) + math.Pow(float64(p.Z)-want[2], 2))
+		if math.Abs(d-1) > 1e-4 {
+			t.Fatalf("vertex %d is %v from the centroid, want 1", i, d)
+		}
+	}
+}
+
+// TestParseCastCenterKeywords holds the -center keywords: bounds is the default bounding-box centre and origin a fixed point at 0,0,0.
+func TestParseCastCenterKeywords(t *testing.T) {
+	for _, tc := range []struct {
+		in            string
+		set, centroid bool
+	}{{"", false, false}, {"bounds", false, false}, {"Origin", true, false}, {"centroid", false, true}, {"1,2,3", true, false}} {
+		c, set, centroid, err := ParseCastCenter(tc.in)
+		if err != nil || set != tc.set || centroid != tc.centroid {
+			t.Errorf("ParseCastCenter(%q) = %v, %v, %v, %v", tc.in, c, set, centroid, err)
+		}
+		if tc.in == "Origin" && c != ([3]float64{}) {
+			t.Errorf("origin centre = %v", c)
+		}
+	}
+	if _, _, _, err := ParseCastCenter("world"); err == nil {
+		t.Error("ParseCastCenter(world) succeeded")
+	}
+}
+
+// TestCastBuiltDeformsLODs holds that a part's levels of detail follow the cast fitted to the part itself: a LOD holding the same mesh ends where the part ends, and stays out of the vertex counts.
+func TestCastBuiltDeformsLODs(t *testing.T) {
+	cube := makeCastSubdividedCube(3, 1.0)
+	lod := cube
+	lod.Positions = append([]math3d.Vec3(nil), cube.Positions...)
+	node := scene3d.NewNode("cube")
+	b := &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": node},
+		Objects: map[string]*scene3d.Node{"cube": node},
+		Drawables: []*scenemodel.Drawable{{
+			Node:   node,
+			Object: "cube",
+			Parts:  []scenemodel.Part{{Mesh: cube, LODs: []scenemodel.PartLOD{{Mesh: lod}}}},
+		}},
+	}
+	opts := DefaultCastOptions()
+	opts.Factor = 1
+	opts.Radius = 0.75
+	rep, err := CastBuilt(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.VerticesTotal != len(cube.Positions) {
+		t.Fatalf("verticesTotal = %d, want %d (LODs stay out of the report)", rep.VerticesTotal, len(cube.Positions))
+	}
+	part := b.Drawables[0].Parts[0]
+	for i, p := range part.LODs[0].Mesh.Positions {
+		if q := part.Mesh.Positions[i]; p.Sub(q).Len() > 1e-6 {
+			t.Fatalf("LOD vertex %d = %v, part vertex = %v", i, p, q)
+		}
+		if math.Abs(float64(p.Len())-0.75) > 1e-4 {
+			t.Fatalf("LOD vertex %d is %v from the centre, want 0.75", i, p.Len())
+		}
+	}
+}
+
+func castWorldPositions(m render3d.Mesh) [][3]float64 {
+	out := make([][3]float64, len(m.Positions))
+	for i, p := range m.Positions {
+		out[i] = [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+	}
+	return out
+}

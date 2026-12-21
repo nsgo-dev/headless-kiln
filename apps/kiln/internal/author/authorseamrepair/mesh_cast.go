@@ -103,39 +103,44 @@ func ParseCastAxes(s string) ([3]bool, string, error) {
 	return mask, b.String(), nil
 }
 
-// ParseCastCenter parses an optional "x,y,z" center override.
-// An empty string returns (zero, false, nil) so the mesh bounding-box center is used.
-func ParseCastCenter(s string) ([3]float64, bool, error) {
+// ParseCastCenter parses the -center value: "" or "bounds" for the mesh bounding-box centre, "centroid" for the mean of the distinct vertex positions, "origin" for the world origin, or an "x,y,z" point. set reports a fixed point (origin or x,y,z) in center.
+func ParseCastCenter(s string) (center [3]float64, set, centroid bool, err error) {
 	trimmed := strings.TrimSpace(s)
-	if trimmed == "" {
-		return [3]float64{}, false, nil
+	switch strings.ToLower(trimmed) {
+	case "", "bounds":
+		return [3]float64{}, false, false, nil
+	case "centroid":
+		return [3]float64{}, false, true, nil
+	case "origin":
+		return [3]float64{}, true, false, nil
 	}
 	parts := strings.Split(trimmed, ",")
 	if len(parts) != 3 {
-		return [3]float64{}, false, fmt.Errorf("center must be \"x,y,z\", got %q", s)
+		return [3]float64{}, false, false, fmt.Errorf("center must be bounds, centroid, origin or \"x,y,z\", got %q", s)
 	}
-	var out [3]float64
 	for i := range 3 {
 		v, err := strconv.ParseFloat(strings.TrimSpace(parts[i]), 64)
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-			return [3]float64{}, false, fmt.Errorf("invalid center coordinate %q in %q", parts[i], s)
+			return [3]float64{}, false, false, fmt.Errorf("invalid center coordinate %q in %q", parts[i], s)
 		}
-		out[i] = v
+		center[i] = v
 	}
-	return out, true, nil
+	return center, true, false, nil
 }
 
 // CastOptions configures CastMesh and CastBuilt.
 type CastOptions struct {
-	Shape         CastShape
-	Factor        float64
-	FactorSet     bool
-	Radius        float64
-	LimitRadius   float64
-	Axis          CastAxis
-	Axes          string
-	Center        [3]float64
-	CenterSet     bool
+	Shape       CastShape
+	Factor      float64
+	FactorSet   bool
+	Radius      float64
+	LimitRadius float64
+	Axis        CastAxis
+	Axes        string
+	Center      [3]float64
+	CenterSet   bool
+	// Centroid centres the cast on the mean of the distinct vertex positions instead of the bounding-box centre when CenterSet is false.
+	Centroid      bool
 	RecalcNormals bool
 	HardAngleDeg  float64
 	HardAngleSet  bool
@@ -228,7 +233,9 @@ type CastReport struct {
 }
 
 type mcastPartWork struct {
-	part     *scenemodel.Part
+	part *scenemodel.Part
+	// lod is the level of detail of part this work deforms, or nil for part's own mesh; a LOD follows the cast fitted to the primary meshes and stays out of the report.
+	lod      *scenemodel.PartLOD
 	sm       authormeshchair.SeamMesh
 	worldMat math3d.Mat4
 	invWorld math3d.Mat4
@@ -301,6 +308,20 @@ func CastBuilt(b *scenemodel.Built, opts CastOptions) (CastReport, error) {
 				invWorld: invWM,
 				hasWorld: hasWorld,
 			})
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				work = append(work, mcastPartWork{
+					part:     p,
+					lod:      lod,
+					sm:       NewSeamMesh(lod.Mesh, lod.VertexColors, nil),
+					worldMat: wm,
+					invWorld: invWM,
+					hasWorld: hasWorld,
+				})
+			}
 		}
 	}
 
@@ -331,6 +352,9 @@ func mcastRunWork(work []mcastPartWork, opts CastOptions, axisMask [3]bool) Cast
 			}
 			v := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
 			w.origPos[i] = v
+			if w.lod != nil {
+				continue
+			}
 			for k := range 3 {
 				if v[k] < beforeMin[k] {
 					beforeMin[k] = v[k]
@@ -340,11 +364,17 @@ func mcastRunWork(work []mcastPartWork, opts CastOptions, axisMask [3]bool) Cast
 				}
 			}
 		}
-		totalVerts += n
+		if w.lod == nil {
+			totalVerts += n
+		}
 	}
 
 	center := opts.Center
-	if !opts.CenterSet && totalVerts > 0 {
+	switch {
+	case opts.CenterSet || totalVerts == 0:
+	case opts.Centroid:
+		center = mcastCentroid(work)
+	default:
 		center = [3]float64{
 			0.5 * (beforeMin[0] + beforeMax[0]),
 			0.5 * (beforeMin[1] + beforeMax[1]),
@@ -371,23 +401,25 @@ func mcastRunWork(work []mcastPartWork, opts CastOptions, axisMask [3]bool) Cast
 		for i, op := range w.origPos {
 			np := mcastDeformVertex(op, center, targetRadius, opts, axisMask)
 
-			dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
-			d := math.Sqrt(dx*dx + dy*dy + dz*dz)
-			if d > mcastMoveEps {
-				vertsMoved++
-			}
-			if d > maxDisp {
-				maxDisp = d
-			}
-			sumDisp += d
-			vertsTotal++
-
-			for k := range 3 {
-				if np[k] < afterMin[k] {
-					afterMin[k] = np[k]
+			if w.lod == nil {
+				dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
+				d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+				if d > mcastMoveEps {
+					vertsMoved++
 				}
-				if np[k] > afterMax[k] {
-					afterMax[k] = np[k]
+				if d > maxDisp {
+					maxDisp = d
+				}
+				sumDisp += d
+				vertsTotal++
+
+				for k := range 3 {
+					if np[k] < afterMin[k] {
+						afterMin[k] = np[k]
+					}
+					if np[k] > afterMax[k] {
+						afterMax[k] = np[k]
+					}
 				}
 			}
 
@@ -408,6 +440,10 @@ func mcastRunWork(work []mcastPartWork, opts CastOptions, axisMask [3]bool) Cast
 			}
 		}
 
+		if w.lod != nil {
+			w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
+			continue
+		}
 		w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
 	}
 
@@ -457,6 +493,9 @@ func mcastAutoRadius(work []mcastPartWork, center [3]float64, shape CastShape, a
 	var sum float64
 	var count int
 	for wi := range work {
+		if work[wi].lod != nil {
+			continue
+		}
 		for _, p := range work[wi].origPos {
 			dx := p[0] - center[0]
 			dy := p[1] - center[1]
@@ -478,6 +517,32 @@ func mcastAutoRadius(work []mcastPartWork, center [3]float64, shape CastShape, a
 		return 0
 	}
 	return sum / float64(count)
+}
+
+// mcastCentroid returns the mean of the distinct world positions of the primary meshes, welding positions within 1e-5 m so UV seams and hard edges count once.
+func mcastCentroid(work []mcastPartWork) [3]float64 {
+	seen := map[[3]int64]bool{}
+	var sum [3]float64
+	for wi := range work {
+		if work[wi].lod != nil {
+			continue
+		}
+		for _, p := range work[wi].origPos {
+			key := [3]int64{int64(math.Round(p[0] * 1e5)), int64(math.Round(p[1] * 1e5)), int64(math.Round(p[2] * 1e5))}
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			for k := range 3 {
+				sum[k] += p[k]
+			}
+		}
+	}
+	if len(seen) == 0 {
+		return sum
+	}
+	inv := 1 / float64(len(seen))
+	return [3]float64{sum[0] * inv, sum[1] * inv, sum[2] * inv}
 }
 
 func mcastDeformVertex(p, center [3]float64, targetRadius float64, opts CastOptions, axisMask [3]bool) [3]float64 {

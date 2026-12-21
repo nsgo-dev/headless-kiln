@@ -183,6 +183,55 @@ func TestCastCLILimitRadiusAxesAndCenter(t *testing.T) {
 	}
 }
 
+// TestCastCLICenterKeywords holds -center origin and centroid: origin casts a cube that sits away from the origin onto a sphere around the origin, and on a symmetric cube the centroid is the bounding-box centre, so the output matches the default byte for byte.
+func TestCastCLICenterKeywords(t *testing.T) {
+	dir := t.TempDir()
+	cubePath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, cubePath, "cube", makeCLICastSubdividedCube(3, 0.5), math3d.TransformIdentity())
+	movedPath := filepath.Join(dir, "moved.glb")
+	moved := makeCLICastSubdividedCube(3, 0.5)
+	for i := range moved.Positions {
+		moved.Positions[i].X += 2
+	}
+	clitest2.WriteTransformedTestGLB(t, movedPath, "cube", moved, math3d.TransformIdentity())
+
+	run := func(in, out string, extra ...string) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		argv := append([]string{"cast", in, "-factor", "1", "-radius", "3", "-o", out}, extra...)
+		if code := cliassetgraph.Run(argv, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v: exit=%d stderr=%s", argv, code, stderr.String())
+		}
+	}
+
+	originOut := filepath.Join(dir, "origin.glb")
+	run(movedPath, originOut, "-center", "origin")
+	sc, ds, err := climesh.LoadMeshInput(originOut)
+	if err != nil || len(ds) > 0 {
+		t.Fatalf("reload: %v %v", err, ds)
+	}
+	for _, p := range sc.Built.Drawables[0].Parts[0].Mesh.Positions {
+		if d := math.Sqrt(float64(p.X*p.X + p.Y*p.Y + p.Z*p.Z)); math.Abs(d-3) > 1e-4 {
+			t.Fatalf("vertex %v is %v from the origin, want 3", p, d)
+		}
+	}
+
+	boundsOut, centroidOut := filepath.Join(dir, "bounds.glb"), filepath.Join(dir, "centroid.glb")
+	run(cubePath, boundsOut)
+	run(cubePath, centroidOut, "-center", "centroid")
+	a, err := os.ReadFile(boundsOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(centroidOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a, b) {
+		t.Fatal("-center centroid on a symmetric cube differs from the bounding-box centre")
+	}
+}
+
 func TestCastCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cubePath := filepath.Join(dir, "cube.glb")
@@ -198,6 +247,7 @@ func TestCastCLIUsageErrors(t *testing.T) {
 		{"bad_axis", []string{"cast", cubePath, "-axis", "w"}, "unknown cast axis"},
 		{"bad_axes", []string{"cast", cubePath, "-axes", "xyw"}, "invalid cast axes"},
 		{"bad_center", []string{"cast", cubePath, "-center", "1,2"}, "center must be"},
+		{"bad_center_keyword", []string{"cast", cubePath, "-center", "world"}, "center must be"},
 		{"neg_radius", []string{"cast", cubePath, "-radius", "-1"}, "-radius must be >= 0"},
 		{"neg_limit", []string{"cast", cubePath, "-limit-radius", "-0.5"}, "-limit-radius must be >= 0"},
 		{"bad_hard_angle", []string{"cast", cubePath, "-hard-angle", "200"}, "-hard-angle must be in [0, 180]"},
