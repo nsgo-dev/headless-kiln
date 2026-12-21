@@ -25,7 +25,7 @@ import (
 var SubdivCommand = &cliassemble2.Command{
 	Name:    "subdiv",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle preservation and optional Taubin volume-preserving smoothing",
+	Summary: "Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing",
 	Define:  defineSubdiv,
 }
 
@@ -54,6 +54,7 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&levels, "levels", authormeshdecimate.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", authormeshdecimate.MaxSubdivLevels))
 	fs.Float64Var(&creaseAngle, "crease-angle", authormeshdecimate.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
 	fs.IntVar(&smoothIters, "smooth", 0, "optional post-subdivision Taubin volume-preserving smoothing `iterations` (>= 0)")
+	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -93,6 +94,11 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			Format:     format,
 		}
 
+		marks, hasMarks, err := climesh.LoadEdgeMarks(*edgeMarks, inPath)
+		if err != nil {
+			return err
+		}
+
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
@@ -102,11 +108,12 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := authormeshdecimate.SubdivBuilt(sc.Built, authormeshdecimate.SubdivOptions{
+		rep, outMarks, err := authormeshdecimate.SubdivBuiltMarks(sc.Built, authormeshdecimate.SubdivOptions{
 			Scheme:           scheme,
 			Levels:           levels,
 			CreaseAngleDeg:   creaseAngle,
 			SmoothIterations: smoothIters,
+			Marks:            marks,
 		})
 		if err != nil {
 			return err
@@ -147,6 +154,13 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if doc.Sidecars, err = clibakemaps.WriteMeshFiles(out, sidecars); err != nil {
 			return err
+		}
+		if hasMarks {
+			p, err := climesh.WriteEdgeMarks(out, outMarks)
+			if err != nil {
+				return err
+			}
+			doc.Sidecars = append(doc.Sidecars, p)
 		}
 
 		doc.File = out

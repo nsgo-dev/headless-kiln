@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -31,6 +32,8 @@ type EdgeSplitOptions struct {
 	ReweldSet         bool
 	RecalcTangents    bool
 	RecalcTangentsSet bool
+	// Marks are edge marks in world space (mesh space for EdgeSplitMesh); their sharp edges split whatever their angle, and EdgeSplitBuiltMarks carries every mark onto the result.
+	Marks []edgemarks.Edge
 }
 
 // DefaultEdgeSplitOptions returns Blender-matching defaults for Edge Split:
@@ -73,6 +76,8 @@ type EdgeSplitReport struct {
 	SmoothEdges    int     `json:"smoothEdges"`
 	BoundaryEdges  int     `json:"boundaryEdges"`
 	Triangles      int     `json:"triangles"`
+	// MarkedEdges counts the input edges Options.Marks matched.
+	MarkedEdges int `json:"markedEdges,omitempty"`
 }
 
 type esplitPosKey struct {
@@ -104,6 +109,7 @@ type esplitPartStats struct {
 	smoothEdges    int
 	boundaryEdges  int
 	triangles      int
+	markedEdges    int
 }
 
 // EdgeSplitMesh splits sharp edges exceeding opts.AngleDeg (and optionally UV seams) on a single render3d.Mesh,
@@ -115,7 +121,7 @@ func EdgeSplitMesh(m render3d.Mesh, opts EdgeSplitOptions) (render3d.Mesh, EdgeS
 	out := m
 	var vc []math3d.Vec4
 	var skin *scenemodel.PartSkin
-	stats, _ := esplitProcessPart(&out, &vc, &skin, opts)
+	stats, _ := esplitProcessPart(&out, &vc, &skin, opts, esplitMarkCoord(math3d.Mat4Identity()))
 	return out, EdgeSplitReport{
 		AngleDeg:       opts.AngleDeg,
 		SplitUVSeams:   opts.SplitUVSeams,
@@ -125,17 +131,25 @@ func EdgeSplitMesh(m render3d.Mesh, opts EdgeSplitOptions) (render3d.Mesh, EdgeS
 		SmoothEdges:    stats.smoothEdges,
 		BoundaryEdges:  stats.boundaryEdges,
 		Triangles:      stats.triangles,
+		MarkedEdges:    stats.markedEdges,
 	}, nil
 }
 
 // EdgeSplitBuilt applies Blender-style edge splitting and smooth-group normal computation across every drawable part of b in place.
 func EdgeSplitBuilt(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport, error) {
+	rep, _, err := EdgeSplitBuiltMarks(b, opts)
+	return rep, err
+}
+
+// EdgeSplitBuiltMarks is EdgeSplitBuilt that also returns opts.Marks carried onto the split parts in world space; splitting moves no vertex, so every mark that matched an edge stays.
+func EdgeSplitBuiltMarks(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport, []edgemarks.Edge, error) {
 	if b == nil {
-		return EdgeSplitReport{}, errors.New("edgesplit: nil built scene")
+		return EdgeSplitReport{}, nil, errors.New("edgesplit: nil built scene")
 	}
 	if err := opts.esplitNormalize(); err != nil {
-		return EdgeSplitReport{}, err
+		return EdgeSplitReport{}, nil, err
 	}
+	var marks []edgemarks.Edge
 
 	rep := EdgeSplitReport{
 		AngleDeg:     opts.AngleDeg,
@@ -145,13 +159,22 @@ func EdgeSplitBuilt(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport
 		if d == nil {
 			continue
 		}
+		wm := math3d.Mat4Identity()
+		if d.Node != nil {
+			wm = d.Node.WorldMatrix()
+		}
+		world := esplitMarkCoord(wm)
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			origN := len(p.Mesh.Positions)
 			if origN == 0 {
 				continue
 			}
-			stats, srcIdx := esplitProcessPart(&p.Mesh, &p.VertexColors, &p.Skin, opts)
+			stats, srcIdx := esplitProcessPart(&p.Mesh, &p.VertexColors, &p.Skin, opts, world)
+			if len(opts.Marks) > 0 {
+				coords, edges := esplitSpatialEdges(&p.Mesh, true, world)
+				marks = append(marks, edgemarks.Edges(coords, edgemarks.Match(opts.Marks, coords, edges))...)
+			}
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
 				p.Mesh.LinearColors = p.VertexColors
 			}
@@ -166,13 +189,14 @@ func EdgeSplitBuilt(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport
 			rep.SmoothEdges += stats.smoothEdges
 			rep.BoundaryEdges += stats.boundaryEdges
 			rep.Triangles += stats.triangles
+			rep.MarkedEdges += stats.markedEdges
 
 			for li := range p.LODs {
 				lod := &p.LODs[li]
 				if len(lod.Mesh.Positions) == 0 {
 					continue
 				}
-				esplitProcessPart(&lod.Mesh, &lod.VertexColors, &lod.Skin, opts)
+				esplitProcessPart(&lod.Mesh, &lod.VertexColors, &lod.Skin, opts, world)
 				if len(lod.VertexColors) == len(lod.Mesh.Positions) && len(lod.Mesh.LinearColors) == len(lod.Mesh.Positions) {
 					lod.Mesh.LinearColors = lod.VertexColors
 				}
@@ -181,10 +205,40 @@ func EdgeSplitBuilt(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport
 			}
 		}
 	}
-	return rep, nil
+	return rep, edgemarks.Canonical(marks), nil
 }
 
-func esplitProcessPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemodel.PartSkin, opts EdgeSplitOptions) (esplitPartStats, []int) {
+// esplitMarkCoord maps a mesh-space position to world space through wm, as every command reading or writing edge marks computes it.
+func esplitMarkCoord(wm math3d.Mat4) func(math3d.Vec3) [3]float64 {
+	return func(p math3d.Vec3) [3]float64 {
+		w := wm.TransformPoint(p)
+		return [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+	}
+}
+
+// esplitSpatialEdges is each spatial vertex's world position, from its first vertex, and the spatial edges of m's triangles, grouped as esplitGroupPositions groups them.
+func esplitSpatialEdges(m *render3d.Mesh, reweld bool, world func(math3d.Vec3) [3]float64) ([][3]float64, [][2]uint32) {
+	vertToSpatial, numSpatial := esplitGroupPositions(m.Positions, reweld)
+	coords := make([][3]float64, numSpatial)
+	seen := make([]bool, numSpatial)
+	for v, s := range vertToSpatial {
+		if !seen[s] {
+			coords[s] = world(m.Positions[v])
+			seen[s] = true
+		}
+	}
+	var edges [][2]uint32
+	for _, t := range esplitExtractTriangles(m) {
+		for c := range 3 {
+			if a, b := vertToSpatial[t[c]], vertToSpatial[t[(c+1)%3]]; a != b {
+				edges = append(edges, [2]uint32{uint32(min(a, b)), uint32(max(a, b))})
+			}
+		}
+	}
+	return coords, edges
+}
+
+func esplitProcessPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemodel.PartSkin, opts EdgeSplitOptions, world func(math3d.Vec3) [3]float64) (esplitPartStats, []int) {
 	origN := len(m.Positions)
 	if origN == 0 {
 		return esplitPartStats{}, nil
@@ -258,6 +312,12 @@ func esplitProcessPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **sce
 		return edgeKeys[i].B < edgeKeys[j].B
 	})
 
+	var marked map[[2]uint32]edgemarks.Mark
+	if len(opts.Marks) > 0 {
+		coords, edges := esplitSpatialEdges(m, opts.Reweld, world)
+		marked = edgemarks.Match(opts.Marks, coords, edges)
+	}
+
 	hasUVs := len(m.UVs) == origN
 	smoothLinks := make([][][2]int, numSpatial)
 	var sharpEdges, smoothEdges, boundaryEdges int
@@ -269,7 +329,7 @@ func esplitProcessPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **sce
 			boundaryEdges++
 		case 2:
 			u0, u1 := uses[0], uses[1]
-			sharp := esplitEdgeIsSharp(u0, u1, faceNormals, faceAreas, m.UVs, hasUVs, opts)
+			sharp := marked[[2]uint32{uint32(key.A), uint32(key.B)}].Sharp || esplitEdgeIsSharp(u0, u1, faceNormals, faceAreas, m.UVs, hasUVs, opts)
 			if sharp {
 				sharpEdges++
 			} else {
@@ -442,6 +502,7 @@ func esplitProcessPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **sce
 		smoothEdges:    smoothEdges,
 		boundaryEdges:  boundaryEdges,
 		triangles:      numTris,
+		markedEdges:    len(marked),
 	}, srcIdx
 }
 

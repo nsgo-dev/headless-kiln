@@ -25,7 +25,7 @@ import (
 var EdgesplitCommand = &cliassemble2.Command{
 	Name:    "edgesplit",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Split sharp edges exceeding a dihedral angle threshold (and optional UV seams) into per-smoothing-group normals and glTF tangents",
+	Summary: "Split sharp edges exceeding a dihedral angle threshold, marked sharp or (optionally) on UV seams into per-smoothing-group normals and glTF tangents",
 	Define:  defineEdgeSplit,
 }
 
@@ -54,6 +54,7 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&splitUVSeams, "split-uv-seams", false, "also split edges where UV coordinates are discontinuous across adjacent triangles")
 	fs.BoolVar(&reweld, "reweld", true, "group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after splitting and smooth-group normal calculation")
+	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -83,6 +84,11 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			Format:     format,
 		}
 
+		marks, hasMarks, err := climesh.LoadEdgeMarks(*edgeMarks, inPath)
+		if err != nil {
+			return err
+		}
+
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
@@ -92,7 +98,7 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := authorcore.EdgeSplitBuilt(sc.Built, authorcore.EdgeSplitOptions{
+		rep, outMarks, err := authorcore.EdgeSplitBuiltMarks(sc.Built, authorcore.EdgeSplitOptions{
 			AngleDeg:          angleDeg,
 			AngleSet:          true,
 			SplitUVSeams:      splitUVSeams,
@@ -100,6 +106,7 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			ReweldSet:         true,
 			RecalcTangents:    recalcTangents,
 			RecalcTangentsSet: true,
+			Marks:             marks,
 		})
 		if err != nil {
 			return err
@@ -140,6 +147,13 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if doc.Sidecars, err = clibakemaps.WriteMeshFiles(out, sidecars); err != nil {
 			return err
+		}
+		if hasMarks {
+			p, err := climesh.WriteEdgeMarks(out, outMarks)
+			if err != nil {
+				return err
+			}
+			doc.Sidecars = append(doc.Sidecars, p)
 		}
 
 		doc.File = out

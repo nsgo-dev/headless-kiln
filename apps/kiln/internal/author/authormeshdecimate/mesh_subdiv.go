@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -58,6 +59,8 @@ type SubdivOptions struct {
 	Levels           int
 	CreaseAngleDeg   float64
 	SmoothIterations int
+	// Marks are edge marks in world space (mesh space for SubdivMesh): their creases keep edges sharp or semi-sharp beside the -crease-angle ones, and SubdivBuiltMarks hands every mark on to its edge's children.
+	Marks []edgemarks.Edge
 }
 
 // DefaultSubdivOptions returns the default subdivision options (Loop, 1 level, 180° smooth all, 0 Taubin iterations).
@@ -112,15 +115,17 @@ type SubdivBounds struct {
 
 // SubdivReport summarizes a subdivision and smoothing pass.
 type SubdivReport struct {
-	Scheme           SubdivScheme  `json:"scheme"`
-	Levels           int           `json:"levels"`
-	CreaseAngleDeg   float64       `json:"creaseAngleDeg"`
-	SmoothIterations int           `json:"smoothIterations"`
-	Parts            int           `json:"parts"`
-	CreaseEdgeCount  int           `json:"creaseEdgeCount"`
-	Before           SubdivMetrics `json:"before"`
-	After            SubdivMetrics `json:"after"`
-	Bounds           SubdivBounds  `json:"bounds"`
+	Scheme           SubdivScheme `json:"scheme"`
+	Levels           int          `json:"levels"`
+	CreaseAngleDeg   float64      `json:"creaseAngleDeg"`
+	SmoothIterations int          `json:"smoothIterations"`
+	Parts            int          `json:"parts"`
+	CreaseEdgeCount  int          `json:"creaseEdgeCount"`
+	// MarkedEdges counts the input edges Options.Marks matched.
+	MarkedEdges int           `json:"markedEdges,omitempty"`
+	Before      SubdivMetrics `json:"before"`
+	After       SubdivMetrics `json:"after"`
+	Bounds      SubdivBounds  `json:"bounds"`
 }
 
 // SubdivMesh subdivides a single render3d.Mesh with the configured scheme, crease angle and optional Taubin smoothing.
@@ -129,7 +134,7 @@ func SubdivMesh(m render3d.Mesh, opts SubdivOptions) (render3d.Mesh, SubdivRepor
 		return render3d.Mesh{}, SubdivReport{}, err
 	}
 	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
-	rep := subdivSeamMesh(&sm, opts)
+	rep, _ := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()))
 	rep.Parts = 1
 	rep.Bounds = computeMeshBounds(sm.Positions, nil)
 	out, _, _ := sm.ToMesh()
@@ -138,12 +143,19 @@ func SubdivMesh(m render3d.Mesh, opts SubdivOptions) (render3d.Mesh, SubdivRepor
 
 // SubdivBuilt subdivides every visible drawable part of b in place.
 func SubdivBuilt(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, error) {
+	rep, _, err := SubdivBuiltMarks(b, opts)
+	return rep, err
+}
+
+// SubdivBuiltMarks is SubdivBuilt that also returns opts.Marks carried onto the subdivided parts, in world space, each child edge with its parent's mark.
+func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []edgemarks.Edge, error) {
 	if b == nil {
-		return SubdivReport{}, errors.New("subdiv: nil built scene")
+		return SubdivReport{}, nil, errors.New("subdiv: nil built scene")
 	}
 	if err := opts.Normalize(); err != nil {
-		return SubdivReport{}, err
+		return SubdivReport{}, nil, err
 	}
+	var marks []edgemarks.Edge
 	total := SubdivReport{
 		Scheme:           opts.Scheme,
 		Levels:           opts.Levels,
@@ -165,11 +177,13 @@ func SubdivBuilt(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, error) 
 				continue
 			}
 			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := subdivSeamMesh(&sm, opts)
+			rep, partMarks := subdivSeamMesh(&sm, opts, edgeMarkCoord(wm))
 			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
 
 			total.Parts++
 			total.CreaseEdgeCount += rep.CreaseEdgeCount
+			total.MarkedEdges += rep.MarkedEdges
+			marks = append(marks, partMarks...)
 			total.Before.Vertices += rep.Before.Vertices
 			total.Before.Triangles += rep.Before.Triangles
 			total.After.Vertices += rep.After.Vertices
@@ -201,7 +215,7 @@ func SubdivBuilt(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, error) 
 			Size: [3]float64{bMax[0] - bMin[0], bMax[1] - bMin[1], bMax[2] - bMin[2]},
 		}
 	}
-	return total, nil
+	return total, edgemarks.Canonical(marks), nil
 }
 
 func computeMeshBounds(positions []math3d.Vec3, wm *math3d.Mat4) SubdivBounds {
@@ -234,7 +248,138 @@ func computeMeshBounds(positions []math3d.Vec3, wm *math3d.Mat4) SubdivBounds {
 	}
 }
 
-func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions) SubdivReport {
+// edgeMarkCoord maps a mesh-space position to world space through wm, as every command reading or writing edge marks computes it, so positions written by one command match the next bit for bit.
+func edgeMarkCoord(wm math3d.Mat4) func(math3d.Vec3) [3]float64 {
+	return func(p math3d.Vec3) [3]float64 {
+		w := wm.TransformPoint(p)
+		return [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+	}
+}
+
+// posIDWorldCoords is each position ID's world position, taken from its first vertex.
+func posIDWorldCoords(positions []math3d.Vec3, posID []uint32, world func(math3d.Vec3) [3]float64) [][3]float64 {
+	var maxID uint32
+	for _, id := range posID {
+		maxID = max(maxID, id)
+	}
+	coords := make([][3]float64, int(maxID)+1)
+	seen := make([]bool, len(coords))
+	for i, id := range posID {
+		if !seen[id] {
+			coords[id] = world(positions[i])
+			seen[id] = true
+		}
+	}
+	return coords
+}
+
+// posIDEdges lists the positional edges of tris.
+func posIDEdges(tris [][3]uint32, posID []uint32) [][2]uint32 {
+	var edges [][2]uint32
+	for _, t := range tris {
+		for k := range 3 {
+			if pa, pb := posID[t[k]], posID[t[(k+1)%3]]; pa != pb {
+				edges = append(edges, authormeshchair.U32EdgeKey(pa, pb))
+			}
+		}
+	}
+	return edges
+}
+
+// subdivEdge is what one positional edge carries through subdivision: its crease weight in [0, 1], the larger of the -crease-angle crease (1) and the marked one, and the edge mark it was given, which its children inherit.
+type subdivEdge struct {
+	crease float64
+	mark   edgemarks.Mark
+}
+
+// subdivEdgeMarks is the crease and mark set of one subdivision level, keyed by positional edge.
+type subdivEdgeMarks map[[2]uint32]subdivEdge
+
+// crease is the edge's crease weight in [0, 1].
+func (m subdivEdgeMarks) crease(e [2]uint32) float64 {
+	return m[e].crease
+}
+
+// creased is the set of edges with any crease, which smoothing keeps as features.
+func (m subdivEdgeMarks) creased() map[[2]uint32]bool {
+	out := make(map[[2]uint32]bool, len(m))
+	for e, se := range m {
+		if se.crease > 0 {
+			out[e] = true
+		}
+	}
+	return out
+}
+
+// marked is the set of creased or marked edges, which quad reconstruction must not turn into diagonals, so their creases and marks survive.
+func (m subdivEdgeMarks) marked() map[[2]uint32]bool {
+	out := make(map[[2]uint32]bool, len(m))
+	for e, se := range m {
+		if se.crease > 0 || !se.mark.IsZero() {
+			out[e] = true
+		}
+	}
+	return out
+}
+
+// split gives both children of edge pe, split at the new position pm, its crease and mark.
+func (m subdivEdgeMarks) split(next subdivEdgeMarks, pe [2]uint32, pm uint32) {
+	if se, ok := m[pe]; ok && (se.crease > 0 || !se.mark.IsZero()) {
+		next[authormeshchair.U32EdgeKey(pe[0], pm)] = se
+		next[authormeshchair.U32EdgeKey(pe[1], pm)] = se
+	}
+}
+
+func lerp3(a, b [3]float64, t float64) [3]float64 {
+	return [3]float64{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t, a[2] + (b[2]-a[2])*t}
+}
+
+// subdivEvenRule moves an original vertex p by its sharp edges: smooth (no sharp edge) uses smoothPos, two sharp edges the crease rule along them, any other count pins it.
+func subdivEvenRule(p [3]float64, sharp []uint32, posCoords [][3]float64, smoothPos func() [3]float64) [3]float64 {
+	switch len(sharp) {
+	case 0:
+		return smoothPos()
+	case 2:
+		qa, qb := posCoords[sharp[0]], posCoords[sharp[1]]
+		return [3]float64{
+			0.75*p[0] + 0.125*(qa[0]+qb[0]),
+			0.75*p[1] + 0.125*(qa[1]+qb[1]),
+			0.75*p[2] + 0.125*(qa[2]+qb[2]),
+		}
+	default:
+		return p
+	}
+}
+
+// subdivVertexSharpness splits a vertex's sharp edges into hard ones (boundaries and creases of 1) and semi-sharp ones (creases below 1), returning the hard neighbours, all sharp neighbours and the semi-sharp edges' mean crease, 0 when it has none.
+func subdivVertexSharpness(pid uint32, sharp []uint32, isBoundary func([2]uint32) bool, marks subdivEdgeMarks) (hard, all []uint32, semi float64) {
+	n := 0
+	for _, q := range sharp {
+		e := authormeshchair.U32EdgeKey(pid, q)
+		if c := marks.crease(e); !isBoundary(e) && c < 1 {
+			semi += c
+			n++
+			continue
+		}
+		hard = append(hard, q)
+	}
+	if n == 0 {
+		return sharp, sharp, 0
+	}
+	return hard, sharp, semi / float64(n)
+}
+
+// subdivEvenPos applies the vertex rule of semi-sharp creases: with only hard sharp edges it is subdivEvenRule's, otherwise the rule counting every sharp edge blended, by the semi-sharp edges' mean crease, with the rule counting only the hard ones.
+func subdivEvenPos(pid uint32, p [3]float64, sharp []uint32, posCoords [][3]float64, isBoundary func([2]uint32) bool, marks subdivEdgeMarks, smoothPos func() [3]float64) [3]float64 {
+	hard, all, semi := subdivVertexSharpness(pid, sharp, isBoundary, marks)
+	if semi == 0 {
+		return subdivEvenRule(p, all, posCoords, smoothPos)
+	}
+	return lerp3(subdivEvenRule(p, hard, posCoords, smoothPos), subdivEvenRule(p, all, posCoords, smoothPos), semi)
+}
+
+// subdivSeamMesh subdivides sm, returning opts.Marks carried onto the result when there are any.
+func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func(math3d.Vec3) [3]float64) (SubdivReport, []edgemarks.Edge) {
 	rep := SubdivReport{
 		Scheme:           opts.Scheme,
 		Levels:           opts.Levels,
@@ -247,13 +392,27 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions) SubdivRepo
 	}
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
 		rep.After = rep.Before
-		return rep
+		return rep, nil
 	}
 
 	// Detect initial sharp crease edges in positional topology so crease edges stay crisp across UV seams.
 	posID := authormeshchair.BuildPositionIDs(sm.Positions)
-	creases := detectCreaseEdges(sm.Positions, sm.Tris, posID, opts.CreaseAngleDeg)
-	rep.CreaseEdgeCount = len(creases)
+	creases := make(subdivEdgeMarks)
+	for e := range detectCreaseEdges(sm.Positions, sm.Tris, posID, opts.CreaseAngleDeg) {
+		creases[e] = subdivEdge{crease: 1}
+	}
+	if len(opts.Marks) > 0 {
+		marked := edgemarks.Match(opts.Marks, posIDWorldCoords(sm.Positions, posID, world), posIDEdges(sm.Tris, posID))
+		rep.MarkedEdges = len(marked)
+		for e, mk := range marked {
+			creases[e] = subdivEdge{crease: max(creases[e].crease, mk.Crease), mark: mk}
+		}
+	}
+	for _, se := range creases {
+		if se.crease > 0 {
+			rep.CreaseEdgeCount++
+		}
+	}
 
 	switch opts.Scheme {
 	case SubdivSimple:
@@ -269,7 +428,18 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions) SubdivRepo
 	}
 
 	if opts.SmoothIterations > 0 {
-		TaubinSmoothMesh(sm, posID, creases, opts.SmoothIterations, SubdivTaubinLambda, subdivTaubinMu)
+		TaubinSmoothMesh(sm, posID, creases.creased(), opts.SmoothIterations, SubdivTaubinLambda, subdivTaubinMu)
+	}
+	var marks []edgemarks.Edge
+	if len(opts.Marks) > 0 {
+		// Only the marks carry on: -crease-angle creases are found again by whichever command runs next.
+		out := make(map[[2]uint32]edgemarks.Mark)
+		for e, se := range creases {
+			if !se.mark.IsZero() {
+				out[e] = se.mark
+			}
+		}
+		marks = edgemarks.Edges(posIDWorldCoords(sm.Positions, posID, world), out)
 	}
 
 	// Recompute smooth/creased normals across UV seams and refresh tangents.
@@ -293,7 +463,7 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions) SubdivRepo
 		Vertices:  len(sm.Positions),
 		Triangles: len(sm.Tris),
 	}
-	return rep
+	return rep, marks
 }
 
 // buildPosCoords computes canonical double-precision coordinates for each position ID.
@@ -359,11 +529,11 @@ func detectCreaseEdges(positions []math3d.Vec3, tris [][3]uint32, posID []uint32
 }
 
 // subdivSimpleStep performs one 1-to-4 midpoint triangle subdivision preserving exact original planar geometry.
-func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2]uint32]bool) ([]uint32, map[[2]uint32]bool) {
+func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks) ([]uint32, subdivEdgeMarks) {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 
 	edgeMidPosID := make(map[[2]uint32]uint32, len(sm.Tris)*3/2)
-	nextCreases := make(map[[2]uint32]bool, len(creases)*2)
+	nextCreases := make(subdivEdgeMarks, len(creases)*2)
 	nextPosID := uint32(pCount)
 
 	attrMid := make(map[[2]uint32]uint32, len(sm.Tris)*3/2)
@@ -379,10 +549,7 @@ func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[
 			pm = nextPosID
 			nextPosID++
 			edgeMidPosID[pe] = pm
-			if creases[pe] {
-				nextCreases[authormeshchair.U32EdgeKey(pa, pm)] = true
-				nextCreases[authormeshchair.U32EdgeKey(pb, pm)] = true
-			}
+			creases.split(nextCreases, pe, pm)
 		}
 		a, b := posCoords[pa], posCoords[pb]
 		mid := [3]float64{0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]), 0.5 * (a[2] + b[2])}
@@ -410,7 +577,7 @@ func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[
 }
 
 // subdivLoopStep performs one classic Loop subdivision pass with boundary and crease rules.
-func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2]uint32]bool) ([]uint32, map[[2]uint32]bool) {
+func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks) ([]uint32, subdivEdgeMarks) {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 
 	type posEdgeInfo struct {
@@ -444,15 +611,13 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2
 	}
 	slices.SortFunc(edgeKeys, compareEdgeKey)
 
-	isSharpEdge := make(map[[2]uint32]bool, len(edgeKeys))
 	for _, pe := range edgeKeys {
 		info := edgeInfo[pe]
 		pa, pb := pe[0], pe[1]
 		neighbors[pa] = append(neighbors[pa], pb)
 		neighbors[pb] = append(neighbors[pb], pa)
-		sharp := len(info.opp) != 2 || creases[pe]
+		sharp := len(info.opp) != 2 || creases.crease(pe) > 0
 		if sharp {
-			isSharpEdge[pe] = true
 			sharpNeighbors[pa] = append(sharpNeighbors[pa], pb)
 			sharpNeighbors[pb] = append(sharpNeighbors[pb], pa)
 		}
@@ -464,18 +629,16 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2
 		sharpNeighbors[pid] = slices.Compact(sharpNeighbors[pid])
 	}
 
-	// Compute updated even (original) vertex positions.
+	// Compute updated even (original) vertex positions: smooth with no sharp edge, the crease rule along two, pinned as a corner with one or three or more, and semi-sharp creases blending these rules.
+	loopBoundary := func(e [2]uint32) bool { return len(edgeInfo[e].opp) != 2 }
 	evenPos := make([][3]float64, pCount)
 	for pid := range pCount {
 		p := posCoords[pid]
-		sdeg := len(sharpNeighbors[pid])
-		switch {
-		case sdeg == 0:
+		smooth := func() [3]float64 {
 			ns := neighbors[pid]
 			n := len(ns)
 			if n < 3 {
-				evenPos[pid] = p
-				continue
+				return p
 			}
 			var beta float64
 			if n == 3 {
@@ -492,23 +655,13 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2
 				sy += q[1]
 				sz += q[2]
 			}
-			evenPos[pid] = [3]float64{
+			return [3]float64{
 				wSelf*p[0] + beta*sx,
 				wSelf*p[1] + beta*sy,
 				wSelf*p[2] + beta*sz,
 			}
-		case sdeg == 2:
-			qa := posCoords[sharpNeighbors[pid][0]]
-			qb := posCoords[sharpNeighbors[pid][1]]
-			evenPos[pid] = [3]float64{
-				0.75*p[0] + 0.125*(qa[0]+qb[0]),
-				0.75*p[1] + 0.125*(qa[1]+qb[1]),
-				0.75*p[2] + 0.125*(qa[2]+qb[2]),
-			}
-		default:
-			// Corner vertex (sharpDeg == 1 or >= 3): stay pinned.
-			evenPos[pid] = p
 		}
+		evenPos[pid] = subdivEvenPos(uint32(pid), p, sharpNeighbors[pid], posCoords, loopBoundary, creases, smooth)
 	}
 
 	// Compute odd (edge) vertex positions.
@@ -516,19 +669,23 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2
 	for _, pe := range edgeKeys {
 		info := edgeInfo[pe]
 		pa, pb := posCoords[pe[0]], posCoords[pe[1]]
-		if isSharpEdge[pe] || len(info.opp) != 2 {
-			oddPos[pe] = [3]float64{
-				0.5 * (pa[0] + pb[0]),
-				0.5 * (pa[1] + pb[1]),
-				0.5 * (pa[2] + pb[2]),
-			}
-		} else {
-			pc, pd := posCoords[info.opp[0]], posCoords[info.opp[1]]
-			oddPos[pe] = [3]float64{
-				0.375*(pa[0]+pb[0]) + 0.125*(pc[0]+pd[0]),
-				0.375*(pa[1]+pb[1]) + 0.125*(pc[1]+pd[1]),
-				0.375*(pa[2]+pb[2]) + 0.125*(pc[2]+pd[2]),
-			}
+		mid := [3]float64{
+			0.5 * (pa[0] + pb[0]),
+			0.5 * (pa[1] + pb[1]),
+			0.5 * (pa[2] + pb[2]),
+		}
+		if len(info.opp) != 2 || creases.crease(pe) >= 1 {
+			oddPos[pe] = mid
+			continue
+		}
+		pc, pd := posCoords[info.opp[0]], posCoords[info.opp[1]]
+		oddPos[pe] = [3]float64{
+			0.375*(pa[0]+pb[0]) + 0.125*(pc[0]+pd[0]),
+			0.375*(pa[1]+pb[1]) + 0.125*(pc[1]+pd[1]),
+			0.375*(pa[2]+pb[2]) + 0.125*(pc[2]+pd[2]),
+		}
+		if c := creases.crease(pe); c > 0 {
+			oddPos[pe] = lerp3(oddPos[pe], mid, c)
 		}
 	}
 
@@ -539,7 +696,7 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2
 	}
 
 	edgeMidPosID := make(map[[2]uint32]uint32, len(edgeKeys))
-	nextCreases := make(map[[2]uint32]bool, len(creases)*2)
+	nextCreases := make(subdivEdgeMarks, len(creases)*2)
 	nextPosID := uint32(pCount)
 
 	attrMid := make(map[[2]uint32]uint32, len(sm.Tris)*3/2)
@@ -555,10 +712,7 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2
 			pm = nextPosID
 			nextPosID++
 			edgeMidPosID[pe] = pm
-			if creases[pe] {
-				nextCreases[authormeshchair.U32EdgeKey(pa, pm)] = true
-				nextCreases[authormeshchair.U32EdgeKey(pb, pm)] = true
-			}
+			creases.split(nextCreases, pe, pm)
 		}
 		mv := sm.SubdivAppendInterpolatedVertex(oddPos[pe], []uint32{va, vb})
 		posID = append(posID, pm)
@@ -590,10 +744,10 @@ type subdivPolyFace struct {
 
 // subdivCatmullAllLevels reconstructs coplanar quads from sm.tris, runs levels of Catmull-Clark
 // subdivision on the polygon mesh, and triangulates the final quads cleanly back into sm.tris.
-func subdivCatmullAllLevels(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2]uint32]bool, levels int) ([]uint32, map[[2]uint32]bool) {
+func subdivCatmullAllLevels(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks, levels int) ([]uint32, subdivEdgeMarks) {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 
-	faces := reconstructCoplanarQuads(sm.Positions, sm.Tris, posID, creases)
+	faces := reconstructCoplanarQuads(sm.Positions, sm.Tris, posID, creases.marked())
 
 	for range levels {
 		faces, posCoords, pCount, posID, creases = catmullClarkStep(sm, faces, posCoords, pCount, posID, creases)
@@ -810,8 +964,8 @@ func catmullClarkStep(
 	posCoords [][3]float64,
 	pCount int,
 	posID []uint32,
-	creases map[[2]uint32]bool,
-) ([]subdivPolyFace, [][3]float64, int, []uint32, map[[2]uint32]bool) {
+	creases subdivEdgeMarks,
+) ([]subdivPolyFace, [][3]float64, int, []uint32, subdivEdgeMarks) {
 	nf := len(faces)
 	facePts := make([][3]float64, nf)
 	vertFaces := make([][]int, pCount)
@@ -845,14 +999,11 @@ func catmullClarkStep(
 
 	vertEdges := make([][][2]uint32, pCount)
 	sharpNeighbors := make([][]uint32, pCount)
-	isSharpEdge := make(map[[2]uint32]bool, len(edgeKeys))
-
 	for _, pe := range edgeKeys {
 		pa, pb := pe[0], pe[1]
 		vertEdges[pa] = append(vertEdges[pa], pe)
 		vertEdges[pb] = append(vertEdges[pb], pe)
-		if len(edgeFaces[pe]) != 2 || creases[pe] {
-			isSharpEdge[pe] = true
+		if len(edgeFaces[pe]) != 2 || creases.crease(pe) > 0 {
 			sharpNeighbors[pa] = append(sharpNeighbors[pa], pb)
 			sharpNeighbors[pb] = append(sharpNeighbors[pb], pa)
 		}
@@ -867,35 +1018,37 @@ func catmullClarkStep(
 	for _, pe := range edgeKeys {
 		pa, pb := posCoords[pe[0]], posCoords[pe[1]]
 		fs := edgeFaces[pe]
-		if isSharpEdge[pe] || len(fs) != 2 {
-			edgePts[pe] = [3]float64{
-				0.5 * (pa[0] + pb[0]),
-				0.5 * (pa[1] + pb[1]),
-				0.5 * (pa[2] + pb[2]),
-			}
-		} else {
-			f0, f1 := facePts[fs[0]], facePts[fs[1]]
-			edgePts[pe] = [3]float64{
-				0.25 * (pa[0] + pb[0] + f0[0] + f1[0]),
-				0.25 * (pa[1] + pb[1] + f0[1] + f1[1]),
-				0.25 * (pa[2] + pb[2] + f0[2] + f1[2]),
-			}
+		mid := [3]float64{
+			0.5 * (pa[0] + pb[0]),
+			0.5 * (pa[1] + pb[1]),
+			0.5 * (pa[2] + pb[2]),
+		}
+		if len(fs) != 2 || creases.crease(pe) >= 1 {
+			edgePts[pe] = mid
+			continue
+		}
+		f0, f1 := facePts[fs[0]], facePts[fs[1]]
+		edgePts[pe] = [3]float64{
+			0.25 * (pa[0] + pb[0] + f0[0] + f1[0]),
+			0.25 * (pa[1] + pb[1] + f0[1] + f1[1]),
+			0.25 * (pa[2] + pb[2] + f0[2] + f1[2]),
+		}
+		if c := creases.crease(pe); c > 0 {
+			edgePts[pe] = lerp3(edgePts[pe], mid, c)
 		}
 	}
 
-	// Updated original vertex positions.
+	// Updated original vertex positions, by the same sharp-edge rules as Loop's.
+	ccBoundary := func(e [2]uint32) bool { return len(edgeFaces[e]) != 2 }
 	newPosCoords := make([][3]float64, pCount, pCount+nf+len(edgeKeys))
 	for pid := range pCount {
 		p := posCoords[pid]
-		sdeg := len(sharpNeighbors[pid])
-		switch {
-		case sdeg == 0:
+		smooth := func() [3]float64 {
 			fs := vertFaces[pid]
 			es := vertEdges[pid]
 			n := len(es)
 			if n < 3 || len(fs) == 0 {
-				newPosCoords[pid] = p
-				continue
+				return p
 			}
 			var fx, fy, fz float64
 			for _, fi := range fs {
@@ -922,22 +1075,13 @@ func catmullClarkStep(
 			rz *= invE
 
 			nf64 := float64(n)
-			newPosCoords[pid] = [3]float64{
+			return [3]float64{
 				(fx + 2.0*rx + (nf64-3.0)*p[0]) / nf64,
 				(fy + 2.0*ry + (nf64-3.0)*p[1]) / nf64,
 				(fz + 2.0*rz + (nf64-3.0)*p[2]) / nf64,
 			}
-		case sdeg == 2:
-			qa := posCoords[sharpNeighbors[pid][0]]
-			qb := posCoords[sharpNeighbors[pid][1]]
-			newPosCoords[pid] = [3]float64{
-				0.75*p[0] + 0.125*(qa[0]+qb[0]),
-				0.75*p[1] + 0.125*(qa[1]+qb[1]),
-				0.75*p[2] + 0.125*(qa[2]+qb[2]),
-			}
-		default:
-			newPosCoords[pid] = p
 		}
+		newPosCoords[pid] = subdivEvenPos(uint32(pid), p, sharpNeighbors[pid], posCoords, ccBoundary, creases, smooth)
 	}
 
 	// Update existing attribute vertices with their new positions.
@@ -947,7 +1091,7 @@ func catmullClarkStep(
 	}
 
 	edgePosIDMap := make(map[[2]uint32]uint32, len(edgeKeys))
-	nextCreases := make(map[[2]uint32]bool, len(creases)*2)
+	nextCreases := make(subdivEdgeMarks, len(creases)*2)
 	attrEdgeVert := make(map[[2]uint32]uint32, len(edgeKeys))
 
 	getEdgeVert := func(va, vb uint32) (uint32, uint32) {
@@ -958,10 +1102,7 @@ func catmullClarkStep(
 			pm = uint32(len(newPosCoords))
 			newPosCoords = append(newPosCoords, edgePts[pe])
 			edgePosIDMap[pe] = pm
-			if creases[pe] {
-				nextCreases[authormeshchair.U32EdgeKey(pa, pm)] = true
-				nextCreases[authormeshchair.U32EdgeKey(pb, pm)] = true
-			}
+			creases.split(nextCreases, pe, pm)
 		}
 		ae := authormeshchair.U32EdgeKey(va, vb)
 		if mv, exists := attrEdgeVert[ae]; exists {
