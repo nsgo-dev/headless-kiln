@@ -342,6 +342,7 @@ func TestMCPSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(served)
+	slices.Sort(files)
 	if !slices.Equal(served, files) {
 		t.Errorf("skill resources %v, want the skill directory's files %v", served, files)
 	}
