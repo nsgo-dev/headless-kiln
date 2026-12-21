@@ -136,6 +136,9 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			}
 		} else if set["frames"] {
 			return clicore.Usagef("-frames does not apply with -body: the bake keys one frame per clip frame at -fps")
+		} else if fps < authormorph.MinClothBakeFPS || fps > authormorph.MaxClothBakeFPS {
+			// Checked before the body is sampled, which poses the whole clip at -fps.
+			return clicore.Usagef("-fps must be between %d and %d, got %d", authormorph.MinClothBakeFPS, authormorph.MaxClothBakeFPS, fps)
 		}
 		if simBones < 0 || simBones > sceneclothproxy.MaxSimBonesBones {
 			return clicore.Usagef("-simbones must be between 0 and %d, got %d", sceneclothproxy.MaxSimBonesBones, simBones)

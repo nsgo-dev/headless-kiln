@@ -359,6 +359,88 @@ func TestClothBakeBodyEllipseClears(t *testing.T) {
 	}
 }
 
+// TestClothBakeBodyPinJointAndThickness checks that -pin-joint Root carries the pinned ring with Root's slide alone, that an unknown -pin-joint is rejected naming the body's joints, and that a wider -thickness holds the closest free vertex that much farther from the body.
+func TestClothBakeBodyPinJointAndThickness(t *testing.T) {
+	dir := t.TempDir()
+	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
+	writeClothClipBody(t, bodyPath, 1, clothClipBodyR, clothClipBodyR)
+	writeClothClipSleeve(t, clothPath)
+	args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "12", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
+
+	rootOut := filepath.Join(dir, "root.glb")
+	res := runClothClip(t, append(slices.Clone(args), "-pin-joint", "Root", "-o", rootOut)...)
+	if res.Body == nil || !slices.Equal(res.Body.PinJoints, []string{"Root"}) {
+		t.Fatalf("body report %+v", res.Body)
+	}
+	data, err := os.ReadFile(rootOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	bsc, _, _, err := clibakemaps.LoadBakeInput(bodyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := sceneclothproxy.SampleClothBody(bsc.Built, "", 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := slices.Index(body.Joints, "Root")
+	prim := doc.Meshes[0].Primitives[0]
+	pinned := 0
+	for f, mt := range prim.Targets {
+		for v, base := range prim.Positions {
+			if math.Abs(float64(base.Y)-clothClipTop) >= 1e-5 {
+				continue
+			}
+			pinned++
+			p := base.Add(mt.Positions[v])
+			at := [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+			rest := [3]float64{float64(base.X), float64(base.Y), float64(base.Z)}
+			if d := math.Sqrt(sq3(at, body.Delta[f][root].Apply(rest))); d > 1e-5 {
+				t.Fatalf("frame %d: pinned vertex %d at %v does not follow Root", f, v, at)
+			}
+			if f == 12 {
+				// At the middle key Root has slid clothClipSway along +X and does not rotate.
+				want := [3]float64{rest[0] + clothClipSway, rest[1], rest[2]}
+				if d := math.Sqrt(sq3(at, want)); d > 1e-4 {
+					t.Fatalf("middle key: pinned vertex %d at %v, want %v", v, at, want)
+				}
+			}
+		}
+	}
+	if pinned == 0 {
+		t.Fatal("no pinned vertices checked")
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run(append([]string{"clothbake"}, append(slices.Clone(args), "-pin-joint", "Bogus", "-o", filepath.Join(dir, "bogus.glb"))...), strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+		t.Fatal("an unknown -pin-joint was accepted")
+	}
+	if msg := stderr.String(); !strings.Contains(msg, "Bogus") || !strings.Contains(msg, "Root") || !strings.Contains(msg, "Upper") {
+		t.Fatalf("unknown -pin-joint error %q", msg)
+	}
+
+	const thick = 0.04
+	thickOut := filepath.Join(dir, "thick.glb")
+	tr := runClothClip(t, append(slices.Clone(args), "-thickness", "0.04", "-o", thickOut)...)
+	if tr.Body == nil || tr.Body.Thickness != thick {
+		t.Fatalf("body report %+v", tr.Body)
+	}
+	if data, err = os.ReadFile(thickOut); err != nil {
+		t.Fatal(err)
+	}
+	if doc, err = gltf.Load(data, nil); err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	if minClear := checkClothClipClearance(t, doc, 1, clothClipBodyR, clothClipBodyR, 0.005); minClear < thick-0.005 || minClear > thick+0.005 {
+		t.Fatalf("-thickness %g: closest free vertex %g m from the body", thick, minClear)
+	}
+}
+
 // TestClothBakeBodyClipEndsWithClip bakes against clips of 1.01 s and 1.03 s, neither a whole number of frames at 24 fps, one rounding down and one up: the bake keys round(end*24)+1 frames, every one at the clip's frame time and the last at its end; -simbones keeps them, the VAT metadata lists them, and the Alembic cache, uniform at 24 fps, holds the cloth's last frame as its last sample.
 func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
 	for _, tc := range []struct {
@@ -446,17 +528,27 @@ func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
 	}
 }
 
-// TestClothBakeBodyClipTooLong rejects a clip that needs more frames than a bake holds, naming the clip and -fps.
+// TestClothBakeBodyClipTooLong rejects a 25.1 s clip, which needs 603 frames at a valid -fps 24, naming the clip and -fps, and rejects an -fps out of range before sampling the body.
 func TestClothBakeBodyClipTooLong(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
-	writeClothClipBody(t, bodyPath, 3, clothClipBodyR, clothClipBodyR)
+	writeClothClipBody(t, bodyPath, 25.1, clothClipBodyR, clothClipBodyR)
 	writeClothClipSleeve(t, clothPath)
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-fps", "240", "-o", filepath.Join(dir, "a.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
-		t.Fatal("a 721-frame clip was accepted")
+	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-fps", "24", "-o", filepath.Join(dir, "a.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+		t.Fatal("a 603-frame clip was accepted")
 	}
 	if msg := stderr.String(); !strings.Contains(msg, `clip "sway"`) || !strings.Contains(msg, "-fps") || strings.Contains(msg, "-frames") {
 		t.Fatalf("error %q", msg)
+	}
+	for _, fps := range []string{"0", "121", "240"} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-fps", fps, "-o", filepath.Join(dir, "b.glb")}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+			t.Fatalf("-fps %s: exit %d, want usage", fps, code)
+		}
+		if msg := stderr.String(); !strings.Contains(msg, "-fps must be between 1 and 120, got "+fps) {
+			t.Fatalf("-fps %s: error %q", fps, msg)
+		}
 	}
 }
