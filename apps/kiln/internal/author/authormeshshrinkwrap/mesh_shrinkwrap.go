@@ -5,19 +5,11 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -34,14 +26,8 @@ const (
 	mshwLeafMax              = 4
 )
 
-// MeshShrinkwrapOptions configures ShrinkwrapMeshBuilt and ShrinkwrapMeshGLB.
+// MeshShrinkwrapOptions configures ShrinkwrapMeshBuilt.
 type MeshShrinkwrapOptions struct {
-	// TargetPath is the path to a target GLB surface mesh (mutually exclusive with HeightmapPath).
-	TargetPath string
-	// HeightmapPath is the path to a PNG terrain heightmap (mutually exclusive with TargetPath).
-	HeightmapPath string
-	// Heightmap is a decoded heightmap that ShrinkwrapMeshGLB uses instead of reading HeightmapPath; an elevation grid from sceneterraingen.LoadTerrainHeightmap is sampled at full precision.
-	Heightmap image.Image
 	// Method selects the wrap strategy: "nearest" (default for GLB target) or "project" (default for heightmap).
 	Method string
 	// Axis selects the projection axis ("x", "y", or "z", default "y") for project mode.
@@ -106,12 +92,8 @@ func ParseMeshShrinkwrapAxis(s string) (string, error) {
 	}
 }
 
-// MeshShrinkwrapReport summarizes a ShrinkwrapMeshBuilt or ShrinkwrapMeshGLB run.
+// MeshShrinkwrapReport summarizes a ShrinkwrapMeshBuilt run.
 type MeshShrinkwrapReport struct {
-	Input               string     `json:"input,omitempty"`
-	Output              string     `json:"output,omitempty"`
-	TargetPath          string     `json:"targetPath,omitempty"`
-	HeightmapPath       string     `json:"heightmapPath,omitempty"`
 	PrimitivesProcessed int        `json:"primitivesProcessed"`
 	VerticesProcessed   int        `json:"verticesProcessed"`
 	VerticesWrapped     int        `json:"verticesWrapped"`
@@ -127,7 +109,7 @@ type MeshShrinkwrapReport struct {
 func mshwNormalizeOptions(o *MeshShrinkwrapOptions, isHeightmap bool) error {
 	method, err := ParseMeshShrinkwrapMethod(o.Method)
 	if err != nil {
-		return fmt.Errorf("meshshrinkwrap: %w", err)
+		return fmt.Errorf("shrinkwrap: %w", err)
 	}
 	if method == "" {
 		if isHeightmap {
@@ -140,24 +122,24 @@ func mshwNormalizeOptions(o *MeshShrinkwrapOptions, isHeightmap bool) error {
 
 	axis, err := ParseMeshShrinkwrapAxis(o.Axis)
 	if err != nil {
-		return fmt.Errorf("meshshrinkwrap: %w", err)
+		return fmt.Errorf("shrinkwrap: %w", err)
 	}
 	o.Axis = axis
 
 	if !mshwIsFiniteFloat(o.Offset) {
-		return fmt.Errorf("meshshrinkwrap: offset must be finite, got %v", o.Offset)
+		return fmt.Errorf("shrinkwrap: offset must be finite, got %v", o.Offset)
 	}
 	if !mshwIsFiniteFloat(o.TerrainSize) || o.TerrainSize < 0 {
-		return fmt.Errorf("meshshrinkwrap: terrain-size must be finite and >= 0, got %v", o.TerrainSize)
+		return fmt.Errorf("shrinkwrap: terrain-size must be finite and >= 0, got %v", o.TerrainSize)
 	}
 	if !mshwIsFiniteFloat(o.TerrainSizeZ) || o.TerrainSizeZ < 0 {
-		return fmt.Errorf("meshshrinkwrap: terrain size along Z must be finite and >= 0, got %v", o.TerrainSizeZ)
+		return fmt.Errorf("shrinkwrap: terrain size along Z must be finite and >= 0, got %v", o.TerrainSizeZ)
 	}
 	if !mshwIsFiniteFloat(o.TerrainHeight) {
-		return fmt.Errorf("meshshrinkwrap: terrain-height must be finite, got %v", o.TerrainHeight)
+		return fmt.Errorf("shrinkwrap: terrain-height must be finite, got %v", o.TerrainHeight)
 	}
 	if !mshwIsFiniteFloat(o.Strength) || o.Strength < 0 || o.Strength > 1 {
-		return fmt.Errorf("meshshrinkwrap: strength must be in [0, 1], got %v", o.Strength)
+		return fmt.Errorf("shrinkwrap: strength must be in [0, 1], got %v", o.Strength)
 	}
 	return nil
 }
@@ -178,13 +160,13 @@ type mshwPartRef struct {
 // Exactly one of target and heightImg must be non-nil.
 func ShrinkwrapMeshBuilt(source *scenemodel.Built, target *scenemodel.Built, heightImg image.Image, opts MeshShrinkwrapOptions) (MeshShrinkwrapReport, error) {
 	if source == nil {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: nil source scene")
+		return MeshShrinkwrapReport{}, errors.New("shrinkwrap: nil source scene")
 	}
 	if target != nil && heightImg != nil {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: target scene and heightmap are mutually exclusive")
+		return MeshShrinkwrapReport{}, errors.New("shrinkwrap: target scene and heightmap are mutually exclusive")
 	}
 	if target == nil && heightImg == nil {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: either a target scene or a heightmap image is required")
+		return MeshShrinkwrapReport{}, errors.New("shrinkwrap: either a target scene or a heightmap image is required")
 	}
 
 	isHeightmap := heightImg != nil
@@ -200,13 +182,13 @@ func ShrinkwrapMeshBuilt(source *scenemodel.Built, target *scenemodel.Built, hei
 	if isHeightmap {
 		hb := heightImg.Bounds()
 		if hb.Dx() <= 0 || hb.Dy() <= 0 {
-			return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: empty heightmap image")
+			return MeshShrinkwrapReport{}, errors.New("shrinkwrap: empty heightmap image")
 		}
 		hmGrid, hmW, hmH = mshwExtractLumaGrid(heightImg)
 	} else {
 		tris := mshwCollectTargetTriangles(target)
 		if len(tris) == 0 {
-			return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: target scene has no triangles")
+			return MeshShrinkwrapReport{}, errors.New("shrinkwrap: target scene has no triangles")
 		}
 		bvh = MshwBuildBVH(tris)
 	}
@@ -358,83 +340,6 @@ func ShrinkwrapMeshBuilt(source *scenemodel.Built, target *scenemodel.Built, hei
 	return rep, nil
 }
 
-// ShrinkwrapMeshGLB loads inPath, wraps its meshes onto either opts.TargetPath (GLB)
-// or opts.HeightmapPath (PNG), recomputes bounds and optionally normals, and writes
-// the resulting GLB atomically to outPath.
-func ShrinkwrapMeshGLB(inPath, outPath string, opts MeshShrinkwrapOptions) (MeshShrinkwrapReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: input path is required")
-	}
-	if strings.TrimSpace(outPath) == "" {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: output path is required")
-	}
-
-	hasTarget := strings.TrimSpace(opts.TargetPath) != ""
-	hasHeightmap := strings.TrimSpace(opts.HeightmapPath) != "" || opts.Heightmap != nil
-	if hasTarget && hasHeightmap {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: -target and -heightmap are mutually exclusive")
-	}
-	if !hasTarget && !hasHeightmap {
-		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: either -target or -heightmap is required")
-	}
-	if err := mshwNormalizeOptions(&opts, hasHeightmap); err != nil {
-		return MeshShrinkwrapReport{}, err
-	}
-
-	srcSc, err := mshwLoadGLB(inPath)
-	if err != nil {
-		return MeshShrinkwrapReport{}, err
-	}
-
-	var (
-		tgtBuilt  *scenemodel.Built
-		heightImg image.Image
-	)
-	if hasTarget {
-		tgtSc, err := mshwLoadGLB(opts.TargetPath)
-		if err != nil {
-			return MeshShrinkwrapReport{}, err
-		}
-		tgtBuilt = tgtSc.Built
-	} else if opts.Heightmap != nil {
-		heightImg = opts.Heightmap
-	} else {
-		img, err := mshwLoadPNG(opts.HeightmapPath)
-		if err != nil {
-			return MeshShrinkwrapReport{}, err
-		}
-		heightImg = img
-	}
-
-	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scenefbx.ModelClips(srcSc.Built, 30)
-	for _, mc := range clips {
-		modelAnims = append(modelAnims, mc.Animation)
-	}
-
-	rep, err := ShrinkwrapMeshBuilt(srcSc.Built, tgtBuilt, heightImg, opts)
-	if err != nil {
-		return MeshShrinkwrapReport{}, err
-	}
-
-	glbBytes, _, err := sceneexportglb.ExportGLB(srcSc.Built, modelAnims)
-	if err != nil {
-		return MeshShrinkwrapReport{}, fmt.Errorf("meshshrinkwrap: export glb: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshShrinkwrapReport{}, fmt.Errorf("meshshrinkwrap: mkdir: %w", err)
-	}
-	if err := mshwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshShrinkwrapReport{}, fmt.Errorf("meshshrinkwrap: write %s: %w", outPath, err)
-	}
-
-	rep.Input = inPath
-	rep.Output = outPath
-	rep.TargetPath = opts.TargetPath
-	rep.HeightmapPath = opts.HeightmapPath
-	return rep, nil
-}
-
 // --- Heightmap sampling ---
 
 func mshwSampleHeightmapTarget(orig [3]float64, grid []float64, w, h int, initMin, initMax [3]float64, opts MeshShrinkwrapOptions) [3]float64 {
@@ -468,19 +373,6 @@ func mshwSampleHeightmapTarget(orig [3]float64, grid []float64, w, h int, initMi
 		targetY = elev + localH + opts.Offset
 	}
 	return [3]float64{orig[0], targetY, orig[2]}
-}
-
-func mshwLoadPNG(path string) (image.Image, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("meshshrinkwrap: open heightmap %s: %w", path, err)
-	}
-	defer f.Close()
-	img, err := png.Decode(f)
-	if err != nil {
-		return nil, fmt.Errorf("meshshrinkwrap: decode png %s: %w", path, err)
-	}
-	return img, nil
 }
 
 func mshwExtractLumaGrid(img image.Image) ([]float64, int, int) {
@@ -982,29 +874,6 @@ func mshwClosestPointOnTri(p, a, b, c [3]float64) ([3]float64, float64) {
 
 // --- Scene loading, part collection, normals, and math utilities ---
 
-func mshwLoadGLB(path string) (*sceneclothedit1.Scene, error) {
-	absPath, err := filepath.Abs(path)
-	if err != nil {
-		return nil, fmt.Errorf("meshshrinkwrap: resolve %s: %w", path, err)
-	}
-	if _, err := os.Stat(absPath); err != nil {
-		return nil, fmt.Errorf("meshshrinkwrap: %w", err)
-	}
-	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absPath)), filepath.Base(absPath), scenecore2.ImportOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("meshshrinkwrap: load %s: %w", path, err)
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return nil, fmt.Errorf("meshshrinkwrap: load %s: %s", path, d.Message)
-			}
-		}
-		return nil, fmt.Errorf("meshshrinkwrap: load %s: empty scene", path)
-	}
-	return sc, nil
-}
-
 func mshwCollectSourceParts(b *scenemodel.Built) ([]mshwPartRef, int) {
 	ident := math3d.Mat4Identity()
 	refs := make([]mshwPartRef, 0)
@@ -1311,31 +1180,4 @@ func mshwIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
 	bMax[0] = max(bMax[0], p[0])
 	bMax[1] = max(bMax[1], p[1])
 	bMax[2] = max(bMax[2], p[2])
-}
-
-func mshwWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshshrinkwrap-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }

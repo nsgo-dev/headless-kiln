@@ -299,7 +299,7 @@ func (o *DamageOptions) Normalize() error {
 	return nil
 }
 
-// damageLoadBuilt loads the model at path as a fresh built scene, as kiln meshnoise does.
+// damageLoadBuilt loads the model at path as a fresh built scene.
 func damageLoadBuilt(path string, open func(string) (fs.FS, string, error)) (*sceneclothedit1.Scene, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {

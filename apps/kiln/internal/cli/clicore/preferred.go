@@ -24,8 +24,6 @@ var Duplicates = []Duplicate{
 	{"symmetrize", "mirror", "mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format"},
 	{"meshslice", "bisect", "it also cuts through a point or at a fraction of the bounds, reads any model or scene and writes every mesh format"},
 	{"meshcut", "bisect", "it also cuts through a point, reads any model or scene and writes every mesh format"},
-	{"meshlattice", "lattice", "it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets"},
-	{"meshshrinkwrap", "shrinkwrap", "it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap"},
 	{"meshdecal", "decal", "it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle"},
 	{"meshscatter", "scatter", "it adds density maps and textures, placement rules, several weighted instances and engine export"},
 	{"meshmerge", "merge", "it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals"},
@@ -89,6 +87,8 @@ var MergedCommands = []Merged{
 	{"meshbend", "bend", "run it with -axis x -angle 90; -limit-min A -limit-max B is -limits A,B, -recompute-normals is -recalc-normals, -bend-axis keeps its name but defaults to x rather than z with -axis y, and the arc holds the part below the lower limit still rather than centring on the span"},
 	{"meshtaper", "bend", "run it with -mode taper; -curve keeps its name, -limit-min A -limit-max B is -limits A,B, -lock-axis x is -lock-x and -recompute-normals is -recalc-normals"},
 	{"meshtwist", "bend", "run it with -mode twist -angle 90, negating -angle with -axis y; -curve ease-in is -curve quadratic, -center=false is -pivot origin, -limit-min A -limit-max B is -limits A,B and -recompute-normals is -recalc-normals"},
+	{"meshlattice", "lattice", "run it with -interp linear and the same -preset, -strength and cage flags, adding -strength 1 when it had none; -preset custom is -preset none and -smooth is -interp smooth"},
+	{"meshshrinkwrap", "shrinkwrap", "pass its -target or -heightmap file as the second argument; -method is -mode, -method project -axis y is -mode project -axis +y -both-sides, -strength is -blend, its default -recompute-normals is -recalc-normals, -offset defaults to 0.002 rather than 0, and -terrain-size, -terrain-height, -heightmap-res and -preserve-height keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
