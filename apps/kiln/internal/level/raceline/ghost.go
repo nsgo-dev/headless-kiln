@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/vehicle3d"
 )
 
-// maxGhostFrames is the most frames vehicle3d reads in a ghost, an hour at 60 Hz. vehicle3d keeps its own limit unexported (see upstream issue (pending)), so Ghost mirrors it to refuse a lap with too many frames before building it.
+// maxGhostFrames is the most frames vehicle3d reads in a ghost, an hour at 60 Hz. vehicle3d keeps its own limit unexported (https://github.com/nsgo-dev/nsgo-game/issues/4456), so Ghost mirrors it to refuse a lap with too many frames before building it.
 const maxGhostFrames = 60 * 60 * 60
 
 // GhostOptions shape the vehicle3d ghost lap Ghost writes.

@@ -362,7 +362,7 @@ func TestGhostLapsVehicle3dRace(t *testing.T) {
 	w := physics3d.NewWorld()
 	gates := make([]*physics3d.Body, len(l.Checkpoints))
 	for i, cp := range l.Checkpoints {
-		// vehicle3d.AddCheckpoint takes no rotation, so the trigger is built the same way with the gate's (see upstream issue (pending)).
+		// vehicle3d.AddCheckpoint takes no rotation, so the trigger is built the same way with the gate's (https://github.com/nsgo-dev/nsgo-game/issues/4455).
 		b := physics3d.NewStaticBody(physics3d.BoxShape(physics3d.Box{HalfExtents: physics3d.Vec3{X: float32(cp.HalfExtents[0]), Y: float32(cp.HalfExtents[1]), Z: float32(cp.HalfExtents[2])}}), physics3d.Vec3{X: float32(cp.Position[0]), Y: float32(cp.Position[1]), Z: float32(cp.Position[2])})
 		b.Rot = physics3d.Quat{X: float32(cp.Rotation[0]), Y: float32(cp.Rotation[1]), Z: float32(cp.Rotation[2]), W: float32(cp.Rotation[3])}
 		b.IsTrigger = true
