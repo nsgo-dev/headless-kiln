@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
@@ -176,7 +177,68 @@ func TestRigFaceBones(t *testing.T) {
 	}
 }
 
-// TestRigFaceBonesUsage refuses face bones a rig cannot take.
+// TestRigFaceShapes rigs the humanoid with eyeballs with every kind of face bone and the ARKit and viseme shapes: the brows, cheeks and lips join the eyes and jaw under Head, the lower lip under Jaw, the brows and cheeks weighting skin; the output carries ARKit's 52 shapes and the 15 visemes in order beside its skin; two rigs are the same; and shapes go onto a model rigged before.
+func TestRigFaceShapes(t *testing.T) {
+	dir := t.TempDir()
+	obj := clitest4.FaceHumanOBJ(t, dir)
+	flags := []string{"-face-bones", "eyes,jaw,brows,cheeks,lips", "-mouth-line", "y=1.615", "-face-shapes", "arkit,visemes"}
+	out, rr := clitest4.RigModel(t, dir, obj, flags...)
+	fb := rr.FaceBones
+	if fb == nil || len(fb.Eyes) != 2 || fb.Jaw == nil || len(fb.Brows) != 4 || len(fb.Cheeks) != 2 || len(fb.Lips) != 4 {
+		t.Fatalf("face bones %+v", fb)
+	}
+	// The test head is coarse, a few vertices to each feature and none near its mouth line, so a joint may find none in its region; the brows and cheeks weigh some.
+	for kind, rs := range map[string][]sceneface.FaceRegion{"brows": fb.Brows, "cheeks": fb.Cheeks, "lips": fb.Lips} {
+		n := 0
+		for _, r := range rs {
+			n += r.Vertices
+			parent := "Head"
+			if r.Joint == "LowerLip" {
+				parent = "Jaw"
+			}
+			if !slices.ContainsFunc(rr.Bones, func(b sceneautorig.AutoRigBone) bool { return b.Name == r.Joint && b.Parent == parent }) {
+				t.Errorf("the bones lack %s under %s", r.Joint, parent)
+			}
+		}
+		if n == 0 && kind != "lips" {
+			t.Errorf("the %s %+v weigh no vertex", kind, rs)
+		}
+	}
+	for _, r := range append(slices.Clone(fb.Brows), fb.Cheeks...) {
+		if r.From != sceneface.PlacedEyes {
+			t.Errorf("%s placed by %s, want by the eyeballs", r.Joint, r.From)
+		}
+	}
+	want := append(slices.Clone(scenecore1.ARKitShapeNames), scenecore1.VisemeShapeNames...)
+	if len(rr.Shapes) != len(want) || rr.Face == nil || rr.Face.Front != "+z" {
+		t.Fatalf("%d shapes on face %+v, want %d on a face looking along +z", len(rr.Shapes), rr.Face, len(want))
+	}
+	doc := clitest2.LoadGLBDoc(t, out)
+	skinned := false
+	for _, m := range doc.Meshes {
+		if names := m.TargetNames(); len(names) > 0 && !slices.Equal(names, want) {
+			t.Errorf("mesh %s targets %v, want %v", m.Name, names, want)
+		}
+	}
+	for _, n := range doc.Nodes {
+		skinned = skinned || (n.Skin >= 0 && n.Mesh >= 0 && len(doc.Meshes[n.Mesh].TargetNames()) == len(want))
+	}
+	if !skinned {
+		t.Error("no skinned mesh carries the shapes")
+	}
+	again, _ := clitest4.RigModel(t, t.TempDir(), obj, flags...)
+	if a, b := clitest3.ReadFile(t, out), clitest3.ReadFile(t, again); !slices.Equal(a, b) {
+		t.Error("two rigs with face bones and shapes differ")
+	}
+
+	plain, _ := clitest4.RigModel(t, t.TempDir(), obj)
+	_, lr := clitest4.RigModel(t, t.TempDir(), plain, "-face-shapes", "arkit")
+	if len(lr.Shapes) != 52 || lr.Shapes[17].Name != "jawOpen" || lr.Shapes[17].Vertices == 0 {
+		t.Errorf("arkit on the rigged model: %+v", lr.Shapes)
+	}
+}
+
+// TestRigFaceBonesUsage refuses face bones and shapes a rig cannot take.
 func TestRigFaceBonesUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{"-face-bones", "nose"},
@@ -184,6 +246,9 @@ func TestRigFaceBonesUsage(t *testing.T) {
 		{"-face-bones", "eyes", "-template", "quadruped"},
 		{"-mouth-line", "y=1.6"},
 		{"-face-bones", "jaw", "-mouth-line", "1.6"},
+		{"-face-bones", "brows", "-mouth-line", "y=1.6"},
+		{"-face-shapes", "vrm"},
+		{"-face-shapes", "arkit", "-template", "quadruped"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"rig", clitest2.RigHuman}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("rig %v: exit %d, want usage", args, code)
