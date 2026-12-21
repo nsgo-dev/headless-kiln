@@ -1,6 +1,7 @@
 package sceneclothproxy
 
 import (
+	"encoding/json"
 	"math"
 	"reflect"
 	"strings"
@@ -572,6 +573,56 @@ func TestModifierStackAttributeMathRejectsNonFinite(t *testing.T) {
 	w, err := sm.weights(b.Drawables[0], 0, render3d.Mesh{Positions: make([]math3d.Vec3, 2)}, math3d.AABB{})
 	if err != nil || w[0] != 0 || w[1] != 0.5 {
 		t.Fatalf("NaN attribute weights = %v, %v; want [0 0.5]", w, err)
+	}
+}
+
+// TestModifierStackAttributeHugeValuesStayFinite checks that large finite values keep the report's mean and a masked blend finite, so -json can encode the report.
+func TestModifierStackAttributeHugeValuesStayFinite(t *testing.T) {
+	spec := parseStack(t, `modifiers:
+  - type: attribute
+    attribute: {name: big, op: set, value: 1e308}
+  - type: attribute
+    attribute: {name: mix, op: set, value: -1e308}
+  - type: attribute
+    mask: {type: box, min: [0.1, -1, -2], max: [2, 1, 2]}
+    attribute: {name: mix, op: set, value: 1e308}
+`)
+	b := hookScene(t, math3d.Vec3{}, math3d.Vec3{})
+	rep, err := ApplyModifierStack(b, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := json.Marshal(rep); err != nil {
+		t.Fatalf("report does not encode: %v", err)
+	}
+	if a := rep.Steps[0].Attribute; a == nil || math.Abs(a.Mean/1e308-1) > 1e-12 || a.Max != 1e308 {
+		t.Fatalf("big report = %+v, want mean and max 1e308", a)
+	}
+	if a := rep.Steps[2].Attribute; a == nil || a.Min != -1e308 || a.Max != 1e308 {
+		t.Fatalf("masked mix report = %+v, want min -1e308 and max 1e308", a)
+	}
+}
+
+// TestModifierStackAttributeNamedLikeNonFiniteNumber checks that attributes named inf or nan, which strconv.ParseFloat also reads, work as math operands.
+func TestModifierStackAttributeNamedLikeNonFiniteNumber(t *testing.T) {
+	spec := parseStack(t, `modifiers:
+  - type: attribute
+    attribute: {name: inf, op: set, value: 0.5}
+  - type: attribute
+    attribute: {name: NaN, op: set, value: 0.25}
+  - type: attribute
+    attribute: {name: y, op: math, math: add, a: inf, b: NaN}
+`)
+	b := hookScene(t, math3d.Vec3{}, math3d.Vec3{})
+	rep, err := ApplyModifierStack(b, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := rep.Steps[2].Attribute; a == nil || a.Min != 0.75 || a.Max != 0.75 {
+		t.Fatalf("y report = %+v, want 0.75 everywhere", a)
+	}
+	if _, _, err := attrOperand("1e999"); err == nil {
+		t.Fatal("operand 1e999 parsed, want an error")
 	}
 }
 

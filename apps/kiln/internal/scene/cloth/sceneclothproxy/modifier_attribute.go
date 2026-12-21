@@ -97,11 +97,14 @@ func (a AttributeSpec) mathFn() string {
 	return strings.ToLower(strings.TrimSpace(a.Math))
 }
 
-// attrOperand parses a math operand: a finite number, or the name of an attribute.
+// attrOperand parses a math operand: a finite number, or the name of an attribute. A name comes first, since strconv.ParseFloat also reads names such as inf and nan.
 func attrOperand(raw string) (num float64, name string, err error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return 0, "", errors.New("operand is empty")
+	}
+	if attrNameRE.MatchString(s) {
+		return 0, s, nil
 	}
 	if v, perr := strconv.ParseFloat(s, 64); perr == nil {
 		if !scenecore2.FiniteFloat(v) {
@@ -109,10 +112,7 @@ func attrOperand(raw string) (num float64, name string, err error) {
 		}
 		return v, "", nil
 	}
-	if !attrNameRE.MatchString(s) {
-		return 0, "", fmt.Errorf("operand %q must be a number or an attribute name", raw)
-	}
-	return 0, s, nil
+	return 0, "", fmt.Errorf("operand %q must be a number or an attribute name", raw)
 }
 
 // reads returns the attributes a reads.
@@ -314,7 +314,6 @@ func applyAttributeStep(b *scenemodel.Built, spec *ModifierStackSpec, a Attribut
 
 	out := make(map[attrKey][]float64, len(parts))
 	rep.Min, rep.Max = math.Inf(1), math.Inf(-1)
-	var sum float64
 	for i, ap := range parts {
 		v := vals[i]
 		if mask != nil {
@@ -327,7 +326,8 @@ func applyAttributeStep(b *scenemodel.Built, spec *ModifierStackSpec, a Attribut
 				old = make([]float64, len(v))
 			}
 			for k := range v {
-				v[k] = old[k] + (v[k]-old[k])*w[k]
+				// This form stays finite for finite values of opposite sign, where old + (v-old)*w overflows.
+				v[k] = old[k]*(1-w[k]) + v[k]*w[k]
 			}
 		}
 		out[ap.key] = v
@@ -335,10 +335,15 @@ func applyAttributeStep(b *scenemodel.Built, spec *ModifierStackSpec, a Attribut
 		rep.Vertices += len(v)
 		for _, x := range v {
 			rep.Min, rep.Max = min(rep.Min, x), max(rep.Max, x)
-			sum += x
 		}
 	}
-	rep.Mean = sum / float64(rep.Vertices)
+	// Each value is divided before it is added, so a sum of large finite values cannot overflow the mean to infinity.
+	n := float64(rep.Vertices)
+	for _, ap := range parts {
+		for _, x := range out[ap.key] {
+			rep.Mean += x / n
+		}
+	}
 	attrs[a.Name] = out
 	return rep, nil
 }
