@@ -75,9 +75,12 @@ func defineEdgemark(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if vals.Crease == nil && vals.BevelWeight == nil && vals.Sharp == nil {
 			return clicore.Usagef("edgemark needs a mark to set: -crease, -bevel-weight or -sharp")
 		}
-		for name, v := range map[string]float64{"-crease": crease, "-bevel-weight": bevelWeight} {
-			if math.IsNaN(v) || v < 0 || v > 1 {
-				return clicore.Usagef("%s must be in [0, 1], got %v", name, v)
+		for _, f := range []struct {
+			name string
+			v    float64
+		}{{"-crease", crease}, {"-bevel-weight", bevelWeight}} {
+			if math.IsNaN(f.v) || f.v < 0 || f.v > 1 {
+				return clicore.Usagef("%s must be in [0, 1], got %v", f.name, f.v)
 			}
 		}
 		sel, err := authoredgemark.ParseSelection(selectList, os.ReadFile)

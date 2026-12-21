@@ -32,6 +32,8 @@ const (
 	bevelCoplanarCos      = 0.9998476951563913 // cos(1 deg)
 	bevelCoplanarPlaneEps = 1e-4
 	bevelMinArea          = 1e-12
+	// bevelGapEps is how far apart, in metres, two face corners on an unbevelled edge must be for closeGaps to stitch between them.
+	bevelGapEps = 1e-7
 )
 
 // BevelOptions configures BevelMesh and BevelBuilt.
@@ -84,6 +86,8 @@ type BevelReport struct {
 	ClampedWidth    float64 `json:"clampedWidth,omitempty"`
 	// MarkedEdges counts the input edges Options.Marks matched.
 	MarkedEdges int `json:"markedEdges,omitempty"`
+	// UnbeveledWeightedEdges counts the edges with a bevel weight that Weights left as they were: those whose faces lie within 1 degree of flat, and those not between exactly two faces.
+	UnbeveledWeightedEdges int `json:"unbeveledWeightedEdges,omitempty"`
 }
 
 func (o *BevelOptions) Normalize() error {
@@ -130,7 +134,7 @@ func BevelMesh(m render3d.Mesh, opts BevelOptions) (render3d.Mesh, BevelReport, 
 		return render3d.Mesh{}, BevelReport{}, err
 	}
 	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
-	rep, _ := bevelSeamMesh(&sm, opts, bevelMarkCoord(math3d.Mat4Identity()))
+	rep, _ := bevelSeamMesh(&sm, opts, bevelMarkCoord(math3d.Mat4Identity()), nil)
 	rep.Parts = 1
 	out, _, _ := sm.ToMesh()
 	return out, rep, nil
@@ -142,7 +146,7 @@ func BevelBuilt(b *scenemodel.Built, opts BevelOptions) (BevelReport, error) {
 	return rep, err
 }
 
-// BevelBuiltMarks is BevelBuilt that also returns the opts.Marks still on the result in world space: the marks of edges whose two ends the bevel left in place.
+// BevelBuiltMarks is BevelBuilt that also returns the opts.Marks still on the result in world space: the marks of edges whose two ends the bevel left in place, plus the marks no visible part has, unchanged.
 func BevelBuiltMarks(b *scenemodel.Built, opts BevelOptions) (BevelReport, []edgemarks.Edge, error) {
 	if b == nil {
 		return BevelReport{}, nil, errors.New("bevel: nil built scene")
@@ -152,6 +156,7 @@ func BevelBuiltMarks(b *scenemodel.Built, opts BevelOptions) (BevelReport, []edg
 	}
 	var total BevelReport
 	var marks []edgemarks.Edge
+	hit := make([]bool, len(opts.Marks))
 	firstBefore := true
 	firstAfter := true
 
@@ -166,12 +171,13 @@ func BevelBuiltMarks(b *scenemodel.Built, opts BevelOptions) (BevelReport, []edg
 				continue
 			}
 			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep, partMarks := bevelSeamMesh(&sm, opts, world)
+			rep, partMarks := bevelSeamMesh(&sm, opts, world, hit)
 			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
 			marks = append(marks, partMarks...)
 
 			total.Parts++
 			total.MarkedEdges += rep.MarkedEdges
+			total.UnbeveledWeightedEdges += rep.UnbeveledWeightedEdges
 			total.Before.Vertices += rep.Before.Vertices
 			total.Before.Triangles += rep.Before.Triangles
 			if rep.Before.Vertices > 0 {
@@ -203,6 +209,8 @@ func BevelBuiltMarks(b *scenemodel.Built, opts BevelOptions) (BevelReport, []edg
 			}
 		}
 	}
+	// Marks no visible part has, such as a hidden part's, are kept as they are.
+	marks = append(marks, edgemarks.Unhit(opts.Marks, hit)...)
 	return total, edgemarks.Canonical(marks), nil
 }
 
@@ -214,8 +222,8 @@ func bevelMarkCoord(wm math3d.Mat4) func(math3d.Vec3) [3]float64 {
 	}
 }
 
-// bevelMatchMarks matches marks against sm's positional edges, returning the position IDs, each ID's world position and the matched marks.
-func bevelMatchMarks(sm *authormeshchair.SeamMesh, marks []edgemarks.Edge, world func(math3d.Vec3) [3]float64) ([]uint32, [][3]float64, map[[2]uint32]edgemarks.Mark) {
+// bevelMatchMarks matches marks against sm's positional edges, returning the position IDs, each ID's world position and the matched marks, and setting hit, when not nil, for each mark sm has.
+func bevelMatchMarks(sm *authormeshchair.SeamMesh, marks []edgemarks.Edge, world func(math3d.Vec3) [3]float64, hit []bool) ([]uint32, [][3]float64, map[[2]uint32]edgemarks.Mark) {
 	posID := authormeshchair.BuildPositionIDs(sm.Positions)
 	var maxID uint32
 	for _, id := range posID {
@@ -237,7 +245,7 @@ func bevelMatchMarks(sm *authormeshchair.SeamMesh, marks []edgemarks.Edge, world
 			}
 		}
 	}
-	return posID, coords, edgemarks.Match(marks, coords, edges)
+	return posID, coords, edgemarks.MatchHits(marks, coords, edges, hit)
 }
 
 func unionBounds(aMin, aMax, bMin, bMax [3]float64) ([3]float64, [3]float64) {
@@ -273,8 +281,8 @@ func measureBevelMetrics(sm *authormeshchair.SeamMesh) BevelMetrics {
 	return m
 }
 
-// bevelSeamMesh bevels sm, returning the opts.Marks still on the result when there are any.
-func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(math3d.Vec3) [3]float64) (BevelReport, []edgemarks.Edge) {
+// bevelSeamMesh bevels sm, returning the opts.Marks still on the result when there are any and setting hit, when not nil, for each mark sm has.
+func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(math3d.Vec3) [3]float64, hit []bool) (BevelReport, []edgemarks.Edge) {
 	var rep BevelReport
 	rep.Before = measureBevelMetrics(sm)
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
@@ -282,7 +290,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(m
 		return rep, nil
 	}
 	if len(opts.Marks) > 0 {
-		_, _, matched := bevelMatchMarks(sm, opts.Marks, world)
+		_, _, matched := bevelMatchMarks(sm, opts.Marks, world, hit)
 		rep.MarkedEdges = len(matched)
 	}
 
@@ -304,8 +312,9 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(m
 			strengths = s
 		}
 	} else if opts.Width > 0 {
-		beveledEdges, beveledCorners, clampedWidth, s := edgeBevelSeamMesh(sm, opts, world)
+		beveledEdges, beveledCorners, clampedWidth, unbeveledWeighted, s := edgeBevelSeamMesh(sm, opts, world)
 		rep.BeveledEdges = beveledEdges
+		rep.UnbeveledWeightedEdges = unbeveledWeighted
 		rep.BeveledCorners = beveledCorners
 		rep.ClampedWidth = clampedWidth
 		if s != nil {
@@ -348,7 +357,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(m
 	rep.After = measureBevelMetrics(sm)
 	var marks []edgemarks.Edge
 	if len(opts.Marks) > 0 {
-		_, coords, kept := bevelMatchMarks(sm, opts.Marks, world)
+		_, coords, kept := bevelMatchMarks(sm, opts.Marks, world, nil)
 		marks = edgemarks.Edges(coords, kept)
 	}
 	return rep, marks
@@ -1069,12 +1078,17 @@ func evalRationalQuadBezier(p0, apex, p1 [3]float64, wMid, t float64) [3]float64
 }
 
 // edgeBevelSeamMesh performs polygonal edge beveling on sharp manifold edges exceeding opts.AngleDeg, or with opts.Weights on the edges with a bevel weight, each as wide as its weight says.
-func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(math3d.Vec3) [3]float64) (beveledEdges, beveledCorners int, clampedWidth float64, strengths []bevelFaceStrength) {
+func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(math3d.Vec3) [3]float64) (beveledEdges, beveledCorners int, clampedWidth float64, unbeveledWeighted int, strengths []bevelFaceStrength) {
 	posID := authormeshchair.BuildPositionIDs(sm.Positions)
 	var weights map[[2]uint32]edgemarks.Mark
 	if opts.Weights {
 		// bevelMatchMarks numbers positions with the same BuildPositionIDs call, so its keys are this function's edge keys.
-		_, _, weights = bevelMatchMarks(sm, opts.Marks, world)
+		_, _, weights = bevelMatchMarks(sm, opts.Marks, world, nil)
+		for _, mk := range weights {
+			if mk.BevelWeight > 0 {
+				unbeveledWeighted++
+			}
+		}
 	}
 	maxPID := uint32(0)
 	for _, pid := range posID {
@@ -1095,7 +1109,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 
 	faces := reconstructPolygons(sm, posID, posP)
 	if len(faces) == 0 {
-		return 0, 0, 0, nil
+		return 0, 0, 0, unbeveledWeighted, nil
 	}
 
 	// Build face-edge adjacency on reconstructed polygons.
@@ -1189,7 +1203,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 	}
 
 	if len(sharpEdges) == 0 {
-		return 0, 0, 0, nil
+		return 0, 0, 0, unbeveledWeighted, nil
 	}
 
 	// Compute unit-width inset displacement for every corner of every face.
@@ -1293,13 +1307,88 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 	// Build output mesh.
 	builder := newBevelBuilder(sm)
 
+	// Weights bevel a subset of the edges at a vertex, possibly with different widths, so the two faces of an unbevelled edge can end it at different points; closeGaps splits each face's edge at the other face's ends and fills the hole at the vertex below, keeping the mesh closed. Selection by angle keeps its output unchanged.
+	closeGaps := opts.Weights
+
+	// gapPoints returns the corners of the face across face fi's unbevelled edge k that lie strictly inside fi's inset edge k, ordered from corner k, with fi's attributes interpolated onto them.
+	gapPoints := func(fi, k int) []bevelVertexAttribs {
+		f := &faces[fi]
+		m := len(f.pids)
+		pa, pb := f.pids[k], f.pids[(k+1)%m]
+		if _, sharp := sharpSet[authormeshchair.U32EdgeKey(pa, pb)]; sharp {
+			return nil
+		}
+		twin, ok := dirEdgeFace[[2]uint32{pb, pa}]
+		if !ok {
+			return nil
+		}
+		dir, l := vec3Norm64(vec3Sub64(posP[pb], posP[pa]))
+		if l <= 1e-12 {
+			return nil
+		}
+		along := func(p [3]float64) float64 { return authormeshchair.Dot64(vec3Sub64(p, posP[pa]), dir) }
+		t0, t1 := along(f.insets[k]), along(f.insets[(k+1)%m])
+		g := &faces[twin.face]
+		mg := len(g.pids)
+		type gapPoint struct {
+			t float64
+			a bevelVertexAttribs
+		}
+		var pts []gapPoint
+		for _, p := range [2][3]float64{g.insets[(twin.corner+1)%mg], g.insets[twin.corner]} {
+			t := along(p)
+			if t <= t0+bevelGapEps || t >= t1-bevelGapEps {
+				continue
+			}
+			if vec3Len64(vec3Sub64(p, vec3Add64(posP[pa], vec3Scale64(dir, t)))) > bevelGapEps {
+				continue
+			}
+			pts = append(pts, gapPoint{t: t, a: lerpAttribs(f.attrs[k], f.attrs[(k+1)%m], (t-t0)/(t1-t0), p)})
+		}
+		if len(pts) == 2 && pts[1].t < pts[0].t {
+			pts[0], pts[1] = pts[1], pts[0]
+		}
+		out := make([]bevelVertexAttribs, len(pts))
+		for i, p := range pts {
+			out[i] = p.a
+		}
+		return out
+	}
+
 	// 1. Emit triangulated inset faces.
 	for fi := range faces {
 		f := &faces[fi]
 		m := len(f.pids)
-		vIdx := make([]uint32, m)
+		vIdx := make([]uint32, 0, m)
+		var loopAttrs []bevelVertexAttribs
 		for k := range m {
-			vIdx[k] = builder.AddVertex(f.attrs[k])
+			vIdx = append(vIdx, builder.AddVertex(f.attrs[k]))
+			loopAttrs = append(loopAttrs, f.attrs[k])
+			if closeGaps {
+				for _, a := range gapPoints(fi, k) {
+					vIdx = append(vIdx, builder.AddVertex(a))
+					loopAttrs = append(loopAttrs, a)
+				}
+			}
+		}
+		if len(vIdx) > m {
+			// The face gained points on its edges: ear-clip it, or fan it from its centre when that fails, since a fan from a corner would drop the triangles along a split edge.
+			tris, ok := authormeshchair.EarClipLoop(builder.sm.Positions, vIdx, map[[3]uint32]struct{}{})
+			if ok {
+				for _, t := range tris {
+					builder.AddTri(t[0], t[1], t[2], faceStrengthStrong)
+				}
+				continue
+			}
+			var c [3]float64
+			for _, a := range loopAttrs {
+				c = vec3Add64(c, a.pos)
+			}
+			centerIdx := builder.AddVertex(avgAttribs(loopAttrs, vec3Scale64(c, 1/float64(len(loopAttrs)))))
+			for i := range vIdx {
+				builder.AddTri(vIdx[i], vIdx[(i+1)%len(vIdx)], centerIdx, faceStrengthStrong)
+			}
+			continue
 		}
 		if m == 3 {
 			builder.AddTri(vIdx[0], vIdx[1], vIdx[2], faceStrengthStrong)
@@ -1412,7 +1501,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 	}
 
 	for pid := uint32(0); pid < uint32(numPos); pid++ {
-		if pidSharpCount[pid] < 3 {
+		if pidSharpCount[pid] == 0 || (pidSharpCount[pid] < 3 && !closeGaps) {
 			continue
 		}
 		inc := pidFaces[pid]
@@ -1458,6 +1547,8 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 		}
 		cArcs := make([]cornerEdgeArc, kCount)
 		allSharp := true
+		// gap is set when the two faces of an unbevelled edge end it at different points, leaving a hole for the cap to fill even where fewer than 3 bevelled edges meet.
+		gap := false
 		for j := range kCount {
 			ref := ordered[j]
 			f := &faces[ref.face]
@@ -1471,9 +1562,15 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 				nxtRef := ordered[(j+1)%kCount]
 				a0 := faces[ref.face].attrs[ref.corner]
 				a1 := faces[nxtRef.face].attrs[nxtRef.corner]
-				attrs := make([]bevelVertexAttribs, segs+1)
-				for s := 0; s <= segs; s++ {
-					t := float64(s) / float64(segs)
+				gap = gap || vec3Len64(vec3Sub64(a0.pos, a1.pos)) > bevelGapEps
+				// With closeGaps the faces split this edge only at their own ends, so the cap must not add points between them.
+				lineSegs := segs
+				if closeGaps {
+					lineSegs = 1
+				}
+				attrs := make([]bevelVertexAttribs, lineSegs+1)
+				for s := 0; s <= lineSegs; s++ {
+					t := float64(s) / float64(lineSegs)
 					pos := vec3Add64(vec3Scale64(a0.pos, 1-t), vec3Scale64(a1.pos, t))
 					attrs[s] = lerpAttribs(a0, a1, t, pos)
 				}
@@ -1503,6 +1600,10 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 				}
 			}
 			cArcs[j] = cornerEdgeArc{attrs: attrs, apex: apex, wMid: se.wMid}
+		}
+
+		if pidSharpCount[pid] < 3 && !gap {
+			continue
 		}
 
 		if kCount == 3 && allSharp {
@@ -1567,7 +1668,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 		// General k-gon corner cap (k >= 4, or mixed sharp/smooth).
 		loopAttrs := make([]bevelVertexAttribs, 0, kCount*segs)
 		for j := range kCount {
-			for s := 0; s < segs; s++ {
+			for s := 0; s < len(cArcs[j].attrs)-1; s++ {
 				a := cArcs[j].attrs[s]
 				if len(loopAttrs) > 0 && vec3Len64(vec3Sub64(a.pos, loopAttrs[len(loopAttrs)-1].pos)) <= 1e-7 {
 					continue
@@ -1607,7 +1708,9 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 				builder.AddTri(loopIdx[i], loopIdx[(i+1)%len(loopIdx)], centerIdx, faceStrengthWeak)
 			}
 		}
-		beveledCorners++
+		if pidSharpCount[pid] >= 3 {
+			beveledCorners++
+		}
 	}
 
 	sm.Positions = builder.sm.Positions
@@ -1620,7 +1723,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 	sm.Skin = builder.sm.Skin
 	sm.Tris = builder.sm.Tris
 
-	return len(sharpEdges), beveledCorners, clampedWidth, builder.strengths
+	return len(sharpEdges), beveledCorners, clampedWidth, unbeveledWeighted - len(sharpEdges), builder.strengths
 }
 
 // applyBevelWeightedNormals computes Blender-style face-strength + area-weighted vertex normals.

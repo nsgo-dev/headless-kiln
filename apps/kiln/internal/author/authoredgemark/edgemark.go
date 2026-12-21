@@ -128,7 +128,7 @@ type Report struct {
 	SharpEdges  int `json:"sharpEdges"`
 }
 
-// MarkBuilt sets v on the edges of b's visible parts that sel selects, keeping the marks of existing that match other edges of b, and returns every mark in world space. A vertex group no part has, an edges file entry that matches no connected pair of vertices and a selection that picks no edge are errors, so a mistyped source never goes missing silently.
+// MarkBuilt sets v on the edges of b's visible parts that sel selects, keeping the other marks of existing, those of hidden parts included, and returns every mark in world space. A vertex group no part has, an edges file entry that matches no connected pair of vertices and a selection that picks no edge are errors, so a mistyped source never goes missing silently.
 func MarkBuilt(b *scenemodel.Built, sel Selection, v Values, existing []edgemarks.Edge) (Report, []edgemarks.Edge, error) {
 	var rep Report
 	if b == nil {
@@ -139,6 +139,7 @@ func MarkBuilt(b *scenemodel.Built, sel Selection, v Values, existing []edgemark
 	for i, l := range sel.Sources.Edges {
 		edgeFound[i] = make([]bool, len(l.Edges))
 	}
+	hit := make([]bool, len(existing))
 	var out []edgemarks.Edge
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
@@ -168,7 +169,7 @@ func MarkBuilt(b *scenemodel.Built, sel Selection, v Values, existing []edgemark
 			return cmp.Compare(a[1], b[1])
 		})
 
-		marks := edgemarks.Match(existing, wpos, keys)
+		marks := edgemarks.MatchHits(existing, wpos, keys, hit)
 		for _, k := range keys {
 			e := [2]int{int(k[0]), int(k[1])}
 			picked := seams[e]
@@ -204,7 +205,8 @@ func MarkBuilt(b *scenemodel.Built, sel Selection, v Values, existing []edgemark
 	if rep.SelectedEdges == 0 {
 		return rep, nil, errors.New("select: the sources pick no edge of a visible part")
 	}
-	out = edgemarks.Canonical(out)
+	// Marks no visible part has, such as a hidden part's, are kept as they are.
+	out = edgemarks.Canonical(append(out, edgemarks.Unhit(existing, hit)...))
 	for _, e := range out {
 		if e.Crease > 0 {
 			rep.CreaseEdges++

@@ -141,7 +141,7 @@ func EdgeSplitBuilt(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport
 	return rep, err
 }
 
-// EdgeSplitBuiltMarks is EdgeSplitBuilt that also returns opts.Marks carried onto the split parts in world space; splitting moves no vertex, so every mark that matched an edge stays.
+// EdgeSplitBuiltMarks is EdgeSplitBuilt that also returns opts.Marks carried onto the split parts in world space; splitting moves no vertex, so every mark stays.
 func EdgeSplitBuiltMarks(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitReport, []edgemarks.Edge, error) {
 	if b == nil {
 		return EdgeSplitReport{}, nil, errors.New("edgesplit: nil built scene")
@@ -150,6 +150,7 @@ func EdgeSplitBuiltMarks(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitR
 		return EdgeSplitReport{}, nil, err
 	}
 	var marks []edgemarks.Edge
+	hit := make([]bool, len(opts.Marks))
 
 	rep := EdgeSplitReport{
 		AngleDeg:     opts.AngleDeg,
@@ -173,7 +174,7 @@ func EdgeSplitBuiltMarks(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitR
 			stats, srcIdx := esplitProcessPart(&p.Mesh, &p.VertexColors, &p.Skin, opts, world)
 			if len(opts.Marks) > 0 {
 				coords, edges := esplitSpatialEdges(&p.Mesh, true, world)
-				marks = append(marks, edgemarks.Edges(coords, edgemarks.Match(opts.Marks, coords, edges))...)
+				marks = append(marks, edgemarks.Edges(coords, edgemarks.MatchHits(opts.Marks, coords, edges, hit))...)
 			}
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
 				p.Mesh.LinearColors = p.VertexColors
@@ -205,6 +206,8 @@ func EdgeSplitBuiltMarks(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitR
 			}
 		}
 	}
+	// Marks no part it split has, such as a hidden part's, are kept as they are.
+	marks = append(marks, edgemarks.Unhit(opts.Marks, hit)...)
 	return rep, edgemarks.Canonical(marks), nil
 }
 
