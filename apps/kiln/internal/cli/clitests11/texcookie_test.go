@@ -3,7 +3,9 @@ package clitests11
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"image"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -314,6 +316,25 @@ func TestTexCookieSceneProjector(t *testing.T) {
 	ies := filepath.Join(dir, "batwing.ies")
 	if err := os.WriteFile(ies, []byte(batwingIES), 0o644); err != nil {
 		t.Fatal(err)
+	}
+
+	// A refused attach writes no texture: the light and the asset root are checked first.
+	outside := filepath.Join(t.TempDir(), "lights")
+	for _, tc := range []struct {
+		args []string
+		file string
+	}{
+		{[]string{"texcookie", "-size", "16", "-out", filepath.Join(dir, "cookies", "refused.png"), "-scene", scene, "-light", "missing"}, filepath.Join(dir, "cookies", "refused.png")},
+		{[]string{"texcookie", "-size", "16", "-out", filepath.Join(outside, "window.png"), "-scene", scene, "-light", "downlight"}, filepath.Join(outside, "window.png")},
+		{[]string{"texies", ies, "-out-dir", filepath.Join(dir, "refused"), "-outputs", "spot", "-scene", scene, "-light", "lamp"}, lightcookie.IESFile(filepath.Join(dir, "refused"), "batwing", lightcookie.OutSpot)},
+		{[]string{"texies", ies, "-out-dir", outside, "-outputs", "spot", "-scene", scene, "-light", "downlight"}, lightcookie.IESFile(outside, "batwing", lightcookie.OutSpot)},
+	} {
+		if code, stdout, stderr := clitest1.RunCapture(t, tc.args...); code != clicore.ExitFailed {
+			t.Errorf("%v: exit %d, want failure: %s %s", tc.args, code, stdout, stderr)
+		}
+		if _, err := os.Stat(tc.file); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%v wrote %s before refusing the attach (%v)", tc.args, tc.file, err)
+		}
 	}
 	for _, args := range [][]string{
 		{"texies", ies, "-out-dir", dir, "-outputs", "profile", "-scene", scene, "-light", "downlight"},

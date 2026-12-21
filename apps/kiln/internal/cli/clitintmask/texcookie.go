@@ -46,7 +46,7 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&layout, "layout", "hcross", "point cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
 	fs.StringVar(&prefix, "prefix", "cookie", "file name `prefix` for -layout faces")
 	fs.BoolVar(&linear, "linear", false, "write linear transmittance instead of sRGB-encoded values")
-	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place: the spot light -light gets the cookie as its projector, so kiln render and NSGo Game project it")
+	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the cookie as its projector, so kiln render and NSGo Game project it")
 	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
 	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -out (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -103,6 +103,12 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if scene != "" && linear {
 			return clicore.Usagef("-scene cannot take -linear: NSGo Game loads a projector as sRGB")
+		}
+		if scene != "" {
+			// The light and the cookie's place under the asset root are checked before anything is written.
+			if err := lightcookie.CheckAttach(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: dst, AssetRoot: assetRoot}); err != nil {
+				return err
+			}
 		}
 		rep, err := lightcookie.WriteCookie(lightcookie.Options{
 			Preset: preset, Kind: kind, Size: size, Seed: seed, Softness: softness,

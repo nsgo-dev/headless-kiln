@@ -29,6 +29,11 @@ layers:
 	if err := os.WriteFile(scene, []byte(src), 0o640); err != nil {
 		t.Fatal(err)
 	}
+	// Compare with the mode the file system reports rather than 0640: Windows has no POSIX modes and reports 0666.
+	before, err := os.Stat(scene)
+	if err != nil {
+		t.Fatal(err)
+	}
 	att, err := AttachProjector(AttachOptions{Scene: scene, Light: "key", Cookie: filepath.Join(root, "textures", "ies.png"), AssetRoot: root, HalfAngle: 0.5})
 	if err != nil {
 		t.Fatal(err)
@@ -43,8 +48,8 @@ layers:
 	if !strings.Contains(string(data), "# The hall's lights.") {
 		t.Errorf("the comment was lost:\n%s", data)
 	}
-	if st, err := os.Stat(scene); err != nil || st.Mode().Perm() != 0o640 {
-		t.Errorf("mode %v, %v; want 0640", st.Mode().Perm(), err)
+	if st, err := os.Stat(scene); err != nil || st.Mode().Perm() != before.Mode().Perm() {
+		t.Errorf("mode %v, %v; want %v", st.Mode().Perm(), err, before.Mode().Perm())
 	}
 	doc, err := sceneformat.Parse(data)
 	if err != nil {

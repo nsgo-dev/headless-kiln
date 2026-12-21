@@ -111,6 +111,11 @@ func ParseOutputs(raw string) ([]string, error) {
 	return out, nil
 }
 
+// IESFile is the path WriteIES writes the output kind to: <outDir>/<name>_<kind>.png.
+func IESFile(outDir, name, kind string) string {
+	return filepath.Join(outDir, name+"_"+kind+".png")
+}
+
 // WriteIES reads the IES file at path and writes the textures opts asks for into opts.OutDir as <name>_<kind>.png.
 func WriteIES(path string, opts IESOptions) (IESReport, error) {
 	f, err := os.Open(path)
@@ -139,7 +144,7 @@ func WriteIES(path string, opts IESOptions) (IESReport, error) {
 	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
 		return IESReport{}, err
 	}
-	file := func(kind string) string { return filepath.Join(opts.OutDir, opts.Name+"_"+kind+".png") }
+	file := func(kind string) string { return IESFile(opts.OutDir, opts.Name, kind) }
 	peak := a.PeakCandela
 	spotAngle := opts.SpotAngle
 	if spotAngle == 0 {
