@@ -203,7 +203,7 @@ func engineNotes(rep IESReport) []EngineNote {
 		{Engine: "unity-hdrp", Note: "HDRP imports the .ies file itself as an IES profile with its cookies; use the textures here only for a custom light setup."},
 		{Engine: "unity-urp", Note: fmt.Sprintf("URP lights take cookies, not IES: put %s on a Spot Light whose Spot Angle is twice that half angle, or the cube cookie (imported as a Cubemap) on a Point Light, and set Intensity to peakCandela candelas. Both cookies treat nadir as the light's forward axis or -Y.", spot)},
 		{Engine: "godot", Note: fmt.Sprintf("Godot reads no IES files: put %s on a SpotLight3D's light_projector with spot_angle set to that half angle, and scale light_energy from peakCandela.", spot)},
-		{Engine: "kiln", Note: fmt.Sprintf("A Kiln or NSGo Game scene spot light takes %s as its projector, with the outer cone at that half angle.", spot)},
+		{Engine: "kiln", Note: fmt.Sprintf("A Kiln or NSGo Game scene spot light takes %s as its projector, with the outer cone at that half angle; texies -scene and -light set both. NSGo Game point lights take no projector.", spot)},
 		{Engine: "shader", Note: "The profile and latlong textures are linear candela / peakCandela: sample the profile at vertical angle / 180 or the latlong at (horizontal / 360, vertical / 180), nadir at v = 0, and multiply by peakCandela."},
 	}
 }
