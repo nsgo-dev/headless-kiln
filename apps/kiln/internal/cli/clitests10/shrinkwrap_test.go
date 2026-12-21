@@ -2,6 +2,8 @@ package clitests10
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -129,5 +131,77 @@ func TestShrinkwrapCLI(t *testing.T) {
 	code, _, _ = clitest1.RunCapture(t, "shrinkwrap", gridPath, rampPath, "-blend", "1.5")
 	if code != clicore.ExitUsage {
 		t.Fatalf("expected ExitUsage for blend > 1, got %d", code)
+	}
+}
+
+func TestShrinkwrapCLIHeightmap(t *testing.T) {
+	dir := t.TempDir()
+	gridPath := filepath.Join(dir, "grid.glb")
+	groundPath := filepath.Join(dir, "ground.glb")
+	hmPath := filepath.Join(dir, "terrain.png")
+	clitest3.WriteTestGLB(t, gridPath, "grid", clitest3.MakeShrinkwrapGrid(-0.5, 0.5, -0.5, 0.5, 2.0, 2, 2), nil)
+	clitest3.WriteTestGLB(t, groundPath, "ground", clitest3.MakeShrinkwrapGrid(-2, 2, -2, 2, 0, 2, 2), nil)
+	white := image.NewGray(image.Rect(0, 0, 4, 4))
+	for i := range white.Pix {
+		white.Pix[i] = 255
+	}
+	f, err := os.Create(hmPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, white); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// A white PNG drapes the grid at -terrain-height plus -offset, in any mesh format.
+	for _, out := range []string{filepath.Join(dir, "draped.glb"), filepath.Join(dir, "draped.obj")} {
+		code, stdout, stderr := clitest1.RunCapture(t, "shrinkwrap", gridPath, hmPath, "-terrain-height", "3", "-offset", "0.1", "-recalc-normals", "-o", out, "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("shrinkwrap heightmap: exit %d, stderr=%s", code, stderr)
+		}
+		var res clirestored.ShrinkwrapResult
+		clitest1.DecodeOne(t, stdout, &res)
+		if !res.OK || res.Mode != "project" || res.Axis != "-y" || res.TerrainHeight != 3 || res.HeightmapSource != nil || res.VerticesWrapped != res.VerticesTotal || res.VerticesMissed != 0 {
+			t.Fatalf("unexpected heightmap result: %+v", res)
+		}
+		if math.Abs(res.Bounds.Min[1]-3.1) > 1e-4 || math.Abs(res.Bounds.Max[1]-3.1) > 1e-4 {
+			t.Fatalf("Y bounds [%v, %v], want 3.1", res.Bounds.Min[1], res.Bounds.Max[1])
+		}
+		if info, err := os.Stat(out); err != nil || info.Size() == 0 {
+			t.Fatalf("output %s missing: %v", out, err)
+		}
+	}
+
+	// -preserve-height also drapes onto a mesh target in -mode project.
+	code, stdout, stderr := clitest1.RunCapture(t, "shrinkwrap", gridPath, groundPath, "-mode", "project", "-axis", "-y", "-preserve-height", "-offset", "0", "-o", filepath.Join(dir, "kept.glb"), "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("shrinkwrap -preserve-height: exit %d, stderr=%s", code, stderr)
+	}
+	var kept clirestored.ShrinkwrapResult
+	clitest1.DecodeOne(t, stdout, &kept)
+	if !kept.PreserveHeight || math.Abs(kept.Bounds.Max[1]) > 1e-5 {
+		t.Fatalf("flat grid should land on the ground: %+v", kept)
+	}
+
+	for _, args := range [][]string{
+		{"shrinkwrap", gridPath, hmPath, "-mode", "nearest"},
+		{"shrinkwrap", gridPath, hmPath, "-axis", "+y"},
+		{"shrinkwrap", gridPath, hmPath, "-both-sides"},
+		{"shrinkwrap", gridPath, hmPath, "-max-dist", "1"},
+		{"shrinkwrap", gridPath, hmPath, "-transfer-normals"},
+		{"shrinkwrap", gridPath, hmPath, "-terrain-size", "-1"},
+		{"shrinkwrap", gridPath, hmPath, "-terrain-height", "NaN"},
+		{"shrinkwrap", gridPath, hmPath, "-heightmap-res", "4x4"},
+		{"shrinkwrap", gridPath, groundPath, "-terrain-size", "10"},
+		{"shrinkwrap", gridPath, groundPath, "-terrain-height", "2"},
+		{"shrinkwrap", gridPath, groundPath, "-preserve-height"},
+		{"shrinkwrap", gridPath, groundPath, "-mode", "project", "-axis", "normal", "-preserve-height"},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, append(args, "-o", filepath.Join(dir, "bad.glb"))...); code != clicore.ExitUsage {
+			t.Fatalf("%v: exit %d, want usage; stderr=%s", args, code, stderr)
+		}
 	}
 }

@@ -19,13 +19,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var ShrinkwrapCommand = &cliassemble2.Command{
 	Name:    "shrinkwrap",
-	Args:    "<source.glb> <target.glb>",
-	Summary: "Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer",
+	Args:    "<source.glb> <target.glb|heightmap.png|.r16|.raw|.r32|.hgt|.asc|.tif|.exr>",
+	Summary: "Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer, or drape it onto a terrain heightmap",
 	Define:  defineShrinkwrap,
 }
 
@@ -37,6 +38,8 @@ type ShrinkwrapResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
+	// HeightmapSource describes a heightmap target read as an elevation grid.
+	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 	authornormal.ShrinkwrapReport
 }
 
@@ -51,6 +54,10 @@ func defineShrinkwrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		transferNormals bool
 		recalcNormals   bool
 		hardAngleDeg    float64
+		preserveHeight  bool
+		terrainSize     float64
+		terrainHeight   float64
+		heightmapRes    string
 		out             string
 		asJSON          bool
 	)
@@ -63,6 +70,10 @@ func defineShrinkwrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	fs.BoolVar(&transferNormals, "transfer-normals", false, "blend/copy target surface normals at hit points onto wrapped vertices")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute smooth/creased normals and tangents after wrapping")
 	fs.Float64Var(&hardAngleDeg, "hard-angle", authornormal.DefaultShrinkwrapHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.BoolVar(&preserveHeight, "preserve-height", false, "keep each vertex's height above the source's lowest point so 3D objects drape without flattening (-mode project along a fixed -axis, or a heightmap target)")
+	fs.Float64Var(&terrainSize, "terrain-size", 0, "heightmap target: world XZ extent in `metres`, centred on the origin (0 fits the source's XZ bounds, or the footprint of a metric elevation file)")
+	fs.Float64Var(&terrainHeight, "terrain-height", 1, "heightmap target: elevation in `metres` of the heightmap's full value (default the relief of a metric elevation file)")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "heightmap target: samples `C` or `CxR` of a .r16, .raw or .r32 file that is not square")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<source>-shrinkwrap.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -72,6 +83,32 @@ func defineShrinkwrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("shrinkwrap takes two mesh files (<source.glb> <target.glb>), got %d arguments", len(args))
 		}
 		srcPath, tgtPath := args[0], args[1]
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		heightmapTarget := strings.EqualFold(filepath.Ext(tgtPath), ".png") || sceneterraingen.IsTerrainHeightmapGrid(tgtPath)
+		for _, name := range []string{"mode", "axis", "both-sides", "max-dist", "transfer-normals"} {
+			if heightmapTarget && set[name] {
+				return clicore.Usagef("-%s does not apply to a heightmap target, which is draped straight down", name)
+			}
+		}
+		for _, name := range []string{"terrain-size", "terrain-height", "heightmap-res"} {
+			if !heightmapTarget && set[name] {
+				return clicore.Usagef("-%s applies only to a heightmap target", name)
+			}
+		}
+		if math.IsNaN(terrainSize) || math.IsInf(terrainSize, 0) || terrainSize < 0 {
+			return clicore.Usagef("-terrain-size must be finite and >= 0, got %v", terrainSize)
+		}
+		if math.IsNaN(terrainHeight) || math.IsInf(terrainHeight, 0) {
+			return clicore.Usagef("-terrain-height must be finite, got %v", terrainHeight)
+		}
+		hmCols, hmRows := 0, 0
+		if heightmapTarget {
+			var err error
+			if hmCols, hmRows, err = sceneterraingen.ParseTerrainHeightmapRes(tgtPath, heightmapRes); err != nil {
+				return clicore.Usagef("%v", err)
+			}
+		}
 
 		mode, err := authornormal.ParseShrinkwrapMode(modeStr)
 		if err != nil {
@@ -92,6 +129,25 @@ func defineShrinkwrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		}
 		if math.IsNaN(hardAngleDeg) || math.IsInf(hardAngleDeg, 0) || hardAngleDeg < 0 || hardAngleDeg > 180 {
 			return clicore.Usagef("-hard-angle must be in [0, 180], got %v", hardAngleDeg)
+		}
+		swOpts := authornormal.ShrinkwrapOptions{
+			Mode:            mode,
+			Axis:            axis,
+			BothSides:       bothSides,
+			MaxDist:         maxDist,
+			Offset:          offset,
+			Blend:           blend,
+			BlendSet:        true,
+			TransferNormals: transferNormals,
+			RecalcNormals:   recalcNormals,
+			HardAngleDeg:    hardAngleDeg,
+			HardAngleSet:    true,
+			PreserveHeight:  preserveHeight,
+		}
+		if !heightmapTarget {
+			if err := swOpts.Normalize(); err != nil {
+				return clicore.Usagef("%v", err)
+			}
 		}
 
 		stem := strings.TrimSuffix(filepath.Base(srcPath), filepath.Ext(srcPath))
@@ -122,30 +178,35 @@ func defineShrinkwrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		tgtSc, tgtDs, err := climesh.LoadMeshInput(tgtPath)
-		if err != nil && tgtSc == nil {
-			return fmt.Errorf("target %s: %w", tgtPath, err)
-		}
-		doc.Diagnostics = append(doc.Diagnostics, tgtDs...)
-		if diag.HasErrors(tgtDs) || tgtSc == nil || tgtSc.Built == nil {
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
-		}
-
-		rep, err := authornormal.ShrinkwrapBuilt(srcSc.Built, tgtSc.Built, authornormal.ShrinkwrapOptions{
-			Mode:            mode,
-			Axis:            axis,
-			BothSides:       bothSides,
-			MaxDist:         maxDist,
-			Offset:          offset,
-			Blend:           blend,
-			BlendSet:        true,
-			TransferNormals: transferNormals,
-			RecalcNormals:   recalcNormals,
-			HardAngleDeg:    hardAngleDeg,
-			HardAngleSet:    true,
-		})
-		if err != nil {
-			return err
+		var rep authornormal.ShrinkwrapReport
+		if heightmapTarget {
+			img, src, err := sceneterraingen.LoadTerrainHeightmap(tgtPath, hmCols, hmRows)
+			if err != nil {
+				return fmt.Errorf("target %s: %w", tgtPath, err)
+			}
+			doc.HeightmapSource = src
+			hm := authornormal.ShrinkwrapHeightmap{Image: img, Size: terrainSize, Height: terrainHeight}
+			if r := src.Relief(); r > 0 && !set["terrain-height"] {
+				hm.Height = r
+			}
+			if x, z, ok := src.Footprint(); ok && src.Metric && !set["terrain-size"] {
+				hm.Size, hm.SizeZ = x, z
+			}
+			if rep, err = authornormal.ShrinkwrapHeightmapBuilt(srcSc.Built, hm, swOpts); err != nil {
+				return err
+			}
+		} else {
+			tgtSc, tgtDs, err := climesh.LoadMeshInput(tgtPath)
+			if err != nil && tgtSc == nil {
+				return fmt.Errorf("target %s: %w", tgtPath, err)
+			}
+			doc.Diagnostics = append(doc.Diagnostics, tgtDs...)
+			if diag.HasErrors(tgtDs) || tgtSc == nil || tgtSc.Built == nil {
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+			if rep, err = authornormal.ShrinkwrapBuilt(srcSc.Built, tgtSc.Built, swOpts); err != nil {
+				return err
+			}
 		}
 		doc.ShrinkwrapReport = rep
 

@@ -1,6 +1,8 @@
 package authornormal
 
 import (
+	"image"
+	"image/color"
 	"math"
 	"slices"
 	"testing"
@@ -466,4 +468,120 @@ func TestShrinkwrapBuiltPreservesAttributesAndDeterminism(t *testing.T) {
 	}
 	_ = origVC
 	_ = origJoints
+}
+
+func shrinkwrapTestBuilt(m render3d.Mesh, lods ...render3d.Mesh) *scenemodel.Built {
+	p := scenemodel.Part{Mesh: m}
+	for _, l := range lods {
+		p.LODs = append(p.LODs, scenemodel.PartLOD{Mesh: l})
+	}
+	return &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Node: scene3d.NewNode("mesh"), Parts: []scenemodel.Part{p}}}}
+}
+
+func TestShrinkwrapBuiltWrapsLODs(t *testing.T) {
+	src := shrinkwrapTestBuilt(makeFlatGridXZ(-1, 1, -1, 1, 3, 4, 4), makeFlatGridXZ(-1, 1, -1, 1, 3, 2, 2))
+	target := shrinkwrapTestBuilt(makeFlatGridXZ(-3, 3, -3, 3, 0, 2, 2))
+	rep, err := ShrinkwrapBuilt(src, target, ShrinkwrapOptions{Mode: ShrinkwrapProject, Axis: ShrinkwrapAxisNegY, Offset: 0.1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Parts != 1 || rep.VerticesTotal != 25 {
+		t.Fatalf("report counts LODs: %+v", rep)
+	}
+	for _, p := range src.Drawables[0].Parts[0].LODs[0].Mesh.Positions {
+		if math.Abs(float64(p.Y)-0.1) > 1e-5 {
+			t.Fatalf("LOD vertex %v not wrapped to y 0.1", p)
+		}
+	}
+}
+
+func TestShrinkwrapProjectPreserveHeight(t *testing.T) {
+	// A 0.5 m tall cube floating at y 2..2.5 projected down onto a ramp y = 1 + 0.5x keeps its height above the ramp.
+	cube := makeShrinkwrapCube(0.25, 1)
+	for i := range cube.Positions {
+		cube.Positions[i].Y += 2.25
+	}
+	orig := slices.Clone(cube.Positions)
+	src := shrinkwrapTestBuilt(cube)
+	target := shrinkwrapTestBuilt(makeSlopedRamp(-3, 3, -3, 3, 0.5, 0, 1))
+	if _, err := ShrinkwrapBuilt(src, target, ShrinkwrapOptions{Mode: ShrinkwrapProject, Axis: ShrinkwrapAxisNegY, PreserveHeight: true}); err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range src.Drawables[0].Parts[0].Mesh.Positions {
+		ground := 1 + 0.5*float64(p.X)
+		want := ground + float64(orig[i].Y) - 2
+		if math.Abs(float64(p.Y)-want) > 1e-4 {
+			t.Fatalf("vertex %d at %v, want y %v", i, p, want)
+		}
+	}
+	for _, o := range []ShrinkwrapOptions{
+		{Mode: ShrinkwrapNearest, PreserveHeight: true},
+		{Mode: ShrinkwrapProject, Axis: ShrinkwrapAxisNormal, PreserveHeight: true},
+	} {
+		if err := o.Normalize(); err == nil {
+			t.Errorf("preserve-height with %s %s: expected an error", o.Mode, o.Axis)
+		}
+	}
+}
+
+func TestShrinkwrapHeightmapBuilt(t *testing.T) {
+	// A linear ramp along x: black at x = 0, white at x = 3.
+	img := image.NewGray(image.Rect(0, 0, 4, 4))
+	for y := range 4 {
+		for x := range 4 {
+			img.SetGray(x, y, color.Gray{Y: uint8(math.Round(float64(x) / 3 * 255))})
+		}
+	}
+	box := makeShrinkwrapCube(1, 1)
+	for i := range box.Positions {
+		box.Positions[i].Y = (box.Positions[i].Y + 1) * 0.25
+	}
+	orig := slices.Clone(box.Positions)
+	clone := func() render3d.Mesh {
+		m := box
+		m.Positions = slices.Clone(orig)
+		m.Normals = slices.Clone(box.Normals)
+		return m
+	}
+	src := shrinkwrapTestBuilt(clone(), clone())
+	rep, err := ShrinkwrapHeightmapBuilt(src, ShrinkwrapHeightmap{Image: img, Height: 2}, ShrinkwrapOptions{Offset: 0.1, PreserveHeight: true, RecalcNormals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Mode != "project" || rep.Axis != "-y" || !rep.PreserveHeight || rep.TerrainHeight != 2 || rep.VerticesWrapped != rep.VerticesTotal || rep.VerticesMissed != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	// Left side (x = -1, black) sits at 0.1..0.6, right side (x = 1, white) at 2.1..2.6, LOD included.
+	for _, m := range []render3d.Mesh{src.Drawables[0].Parts[0].Mesh, src.Drawables[0].Parts[0].LODs[0].Mesh} {
+		for i, p := range m.Positions {
+			want := 0.1 + float64(orig[i].Y)
+			if p.X > 0 {
+				want += 2
+			}
+			if math.Abs(float64(p.Y)-want) > 1e-4 {
+				t.Fatalf("vertex %d at %v, want y %v", i, p, want)
+			}
+		}
+		if len(m.Normals) != len(m.Positions) {
+			t.Fatal("normals not recomputed")
+		}
+	}
+
+	// Blend 0.5 moves halfway; without -preserve-height the box flattens onto the terrain.
+	flat := shrinkwrapTestBuilt(clone())
+	if _, err := ShrinkwrapHeightmapBuilt(flat, ShrinkwrapHeightmap{Image: img, Height: 2}, ShrinkwrapOptions{Blend: 0.5, BlendSet: true}); err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range flat.Drawables[0].Parts[0].Mesh.Positions {
+		target := 0.0
+		if p.X > 0 {
+			target = 2
+		}
+		if want := 0.5 * (float64(orig[i].Y) + target); math.Abs(float64(p.Y)-want) > 1e-4 {
+			t.Fatalf("blended vertex %d at %v, want y %v", i, p, want)
+		}
+	}
+	if _, err := ShrinkwrapHeightmapBuilt(flat, ShrinkwrapHeightmap{Image: img, Size: -1}, ShrinkwrapOptions{}); err == nil {
+		t.Fatal("negative terrain size: expected an error")
+	}
 }
