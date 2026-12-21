@@ -10,7 +10,6 @@ var Commands = []*clikit.Command{
 	MeshdiningchairCommand,
 	MeshdiningtableCommand,
 	MeshdirtskirtCommand,
-	MeshdisplaceCommand,
 	MeshdisplaycaseCommand,
 	MeshdisplayrackCommand,
 	MeshdistilleryCommand,

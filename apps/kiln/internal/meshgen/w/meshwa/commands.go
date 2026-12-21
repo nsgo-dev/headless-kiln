@@ -26,6 +26,5 @@ var Commands = []*clikit.Command{
 	MeshwatermillCommand,
 	MeshwatertowerCommand,
 	MeshwaterwheelCommand,
-	MeshwaveCommand,
 	MeshwaystoneCommand,
 }

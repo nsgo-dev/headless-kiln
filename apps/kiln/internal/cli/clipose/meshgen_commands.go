@@ -139,7 +139,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshto"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtu"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshty"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/u/meshu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/v/meshv"
@@ -234,7 +233,6 @@ var (
 	MeshbellstandCommand        = cliassemble2.FromKit(meshbe.MeshbellstandCommand)
 	MeshbelltowerCommand        = cliassemble2.FromKit(meshbe.MeshbelltowerCommand)
 	MeshbenchCommand            = cliassemble2.FromKit(meshbe.MeshbenchCommand)
-	MeshbendCommand             = cliassemble2.FromKit(meshbe.MeshbendCommand)
 	MeshbikeCommand             = cliassemble2.FromKit(meshbi.MeshbikeCommand)
 	MeshbillboardCommand        = cliassemble2.FromKit(meshbi.MeshbillboardCommand)
 	MeshbillboardpropCommand    = cliassemble2.FromKit(meshbi.MeshbillboardpropCommand)
@@ -422,7 +420,6 @@ var (
 	MeshdiningchairCommand      = cliassemble2.FromKit(meshdi.MeshdiningchairCommand)
 	MeshdiningtableCommand      = cliassemble2.FromKit(meshdi.MeshdiningtableCommand)
 	MeshdirtskirtCommand        = cliassemble2.FromKit(meshdi.MeshdirtskirtCommand)
-	MeshdisplaceCommand         = cliassemble2.FromKit(meshdi.MeshdisplaceCommand)
 	MeshdisplaycaseCommand      = cliassemble2.FromKit(meshdi.MeshdisplaycaseCommand)
 	MeshdisplayrackCommand      = cliassemble2.FromKit(meshdi.MeshdisplayrackCommand)
 	MeshdistilleryCommand       = cliassemble2.FromKit(meshdi.MeshdistilleryCommand)
@@ -650,7 +647,6 @@ var (
 	MeshlasercannonCommand      = cliassemble2.FromKit(meshla.MeshlasercannonCommand)
 	MeshlaserturretCommand      = cliassemble2.FromKit(meshla.MeshlaserturretCommand)
 	MeshlatheCommand            = cliassemble2.FromKit(meshla.MeshlatheCommand)
-	MeshlatticeCommand          = cliassemble2.FromKit(meshla.MeshlatticeCommand)
 	MeshlaunchrampCommand       = cliassemble2.FromKit(meshla.MeshlaunchrampCommand)
 	MeshlaunchsiteCommand       = cliassemble2.FromKit(meshla.MeshlaunchsiteCommand)
 	MeshlawnmowerCommand        = cliassemble2.FromKit(meshla.MeshlawnmowerCommand)
@@ -829,7 +825,6 @@ var (
 	MeshreactorroomCommand      = cliassemble2.FromKit(meshre.MeshreactorroomCommand)
 	MeshrecordplayerCommand     = cliassemble2.FromKit(meshre.MeshrecordplayerCommand)
 	MeshrefineryCommand         = cliassemble2.FromKit(meshre.MeshrefineryCommand)
-	MeshrelaxCommand            = cliassemble2.FromKit(meshre.MeshrelaxCommand)
 	MeshrepairCommand           = cliassemble2.FromKit(meshre.MeshrepairCommand)
 	MeshrevolverCommand         = cliassemble2.FromKit(meshre.MeshrevolverCommand)
 	MeshrifleCommand            = cliassemble2.FromKit(meshri.MeshrifleCommand)
@@ -899,7 +894,6 @@ var (
 	MeshshotgunCommand          = cliassemble2.FromKit(meshsh.MeshshotgunCommand)
 	MeshshowerstallCommand      = cliassemble2.FromKit(meshsh.MeshshowerstallCommand)
 	MeshshrineCommand           = cliassemble2.FromKit(meshsh.MeshshrineCommand)
-	MeshshrinkwrapCommand       = cliassemble2.FromKit(meshsh.MeshshrinkwrapCommand)
 	MeshsiegetowerCommand       = cliassemble2.FromKit(meshsi.MeshsiegetowerCommand)
 	MeshsignCommand             = cliassemble2.FromKit(meshsi.MeshsignCommand)
 	MeshsignalsboxCommand       = cliassemble2.FromKit(meshsi.MeshsignalsboxCommand)
@@ -1002,7 +996,6 @@ var (
 	MeshtankCommand             = cliassemble2.FromKit(meshta.MeshtankCommand)
 	MeshtanktruckCommand        = cliassemble2.FromKit(meshta.MeshtanktruckCommand)
 	MeshtankturretCommand       = cliassemble2.FromKit(meshta.MeshtankturretCommand)
-	MeshtaperCommand            = cliassemble2.FromKit(meshta.MeshtaperCommand)
 	MeshtapereelCommand         = cliassemble2.FromKit(meshta.MeshtapereelCommand)
 	MeshtavernCommand           = cliassemble2.FromKit(meshta.MeshtavernCommand)
 	MeshtavernbarCommand        = cliassemble2.FromKit(meshta.MeshtavernbarCommand)
@@ -1060,7 +1053,6 @@ var (
 	MeshturnstileCommand        = cliassemble2.FromKit(meshtu.MeshturnstileCommand)
 	MeshturretCommand           = cliassemble2.FromKit(meshtu.MeshturretCommand)
 	MeshturretgunCommand        = cliassemble2.FromKit(meshtu.MeshturretgunCommand)
-	MeshtwistCommand            = cliassemble2.FromKit(meshtw.MeshtwistCommand)
 	MeshtypewriterCommand       = cliassemble2.FromKit(meshty.MeshtypewriterCommand)
 	MeshufoCommand              = cliassemble2.FromKit(meshu.MeshufoCommand)
 	MeshuvcopyCommand           = cliassemble2.FromKit(meshu.MeshuvcopyCommand)
@@ -1102,7 +1094,6 @@ var (
 	MeshwatermillCommand        = cliassemble2.FromKit(meshwa.MeshwatermillCommand)
 	MeshwatertowerCommand       = cliassemble2.FromKit(meshwa.MeshwatertowerCommand)
 	MeshwaterwheelCommand       = cliassemble2.FromKit(meshwa.MeshwaterwheelCommand)
-	MeshwaveCommand             = cliassemble2.FromKit(meshwa.MeshwaveCommand)
 	MeshwaystoneCommand         = cliassemble2.FromKit(meshwa.MeshwaystoneCommand)
 	MeshweaponlockerCommand     = cliassemble2.FromKit(meshwe.MeshweaponlockerCommand)
 	MeshweatherstationCommand   = cliassemble2.FromKit(meshwe.MeshweatherstationCommand)
