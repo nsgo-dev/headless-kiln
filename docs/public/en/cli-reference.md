@@ -12864,7 +12864,7 @@ kiln inset [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | offset of inner face along its geometric normal in metres (positive = raised panel, negative = recessed cavity) |
-| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, group:joint:\<name>\[@min\], group:color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); insets by -width instead of -thickness |
+| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, group:joint:\<name>\[@min\], group:color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); insets by -width and refuses -thickness and -recalc-tangents, regenerating tangents whenever the input has them |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material index` | `-1` | optional material index (>= 0) to inset; -1 insets all primitives |
 | `-o .glb` |  | output .glb file (required) |

@@ -668,7 +668,7 @@ kiln meshextrude [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-distance metres` | `0.1` | base extrusion distance in metres along each face normal (non-zero; positive protrudes, negative recesses) |
-| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, group:joint:\<name>\[@min\], group:color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); replaces -select, -min-dot, -ratio, -inset and -jitter |
+| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, group:joint:\<name>\[@min\], group:color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); replaces -select, -min-dot, -ratio, -inset, -jitter and -seed, which it refuses |
 | `-inset 0..0.95` |  | cap taper factor toward face centroid in 0..0.95 (0 straight prism, 0.5 frustum, 0.95 sharp spike) |
 | `-jitter 0..1` |  | seeded height variation factor in 0..1 (distance \* (1 + uniform(-jitter, +jitter))) |
 | `-json` |  | write one JSON document to stdout, also on failure |
