@@ -3,12 +3,14 @@ package authornormal
 import (
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"sort"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -121,6 +123,8 @@ type ShrinkwrapOptions struct {
 	RecalcNormals   bool
 	HardAngleDeg    float64
 	HardAngleSet    bool
+	// PreserveHeight keeps each vertex's height above the source's lowest point against the projection direction, so a 3D object drapes over the target instead of flattening onto it; it needs ShrinkwrapProject along a fixed axis, or a heightmap target.
+	PreserveHeight bool
 }
 
 func (o *ShrinkwrapOptions) Normalize() error {
@@ -154,7 +158,25 @@ func (o *ShrinkwrapOptions) Normalize() error {
 	if math.IsNaN(o.HardAngleDeg) || math.IsInf(o.HardAngleDeg, 0) || o.HardAngleDeg < 0 || o.HardAngleDeg > 180 {
 		return fmt.Errorf("shrinkwrap: hard-angle must be in [0, 180], got %v", o.HardAngleDeg)
 	}
+	if _, fixed := o.Axis.fixedDirection(); o.PreserveHeight && (o.Mode != ShrinkwrapProject || !fixed) {
+		return errors.New("shrinkwrap: preserve-height needs mode project along a fixed axis")
+	}
 	return nil
+}
+
+// shrinkwrapUp returns the direction heights are measured along for PreserveHeight: against the projection direction.
+func shrinkwrapUp(opts ShrinkwrapOptions) [3]float64 {
+	d, _ := opts.Axis.fixedDirection()
+	return [3]float64{-d[0], -d[1], -d[2]}
+}
+
+// shrinkwrapBase returns the lowest height along up of the given world-space points, which PreserveHeight measures heights from.
+func shrinkwrapBase(base float64, up [3]float64, wm math3d.Mat4, positions []math3d.Vec3) float64 {
+	for _, pos := range positions {
+		w := wm.TransformPoint(pos)
+		base = min(base, float64(w.X)*up[0]+float64(w.Y)*up[1]+float64(w.Z)*up[2])
+	}
+	return base
 }
 
 // ShrinkwrapBounds records an axis-aligned bounding box in world metres.
@@ -166,14 +188,19 @@ type ShrinkwrapBounds struct {
 
 // ShrinkwrapReport summarizes the outcome of a shrinkwrap operation.
 type ShrinkwrapReport struct {
-	Mode            string           `json:"mode"`
-	Axis            string           `json:"axis,omitempty"`
-	Offset          float64          `json:"offset"`
-	Blend           float64          `json:"blend"`
-	MaxDist         float64          `json:"maxDist,omitempty"`
-	BothSides       bool             `json:"bothSides,omitempty"`
-	TransferNormals bool             `json:"transferNormals,omitempty"`
-	RecalcNormals   bool             `json:"recalcNormals,omitempty"`
+	Mode            string  `json:"mode"`
+	Axis            string  `json:"axis,omitempty"`
+	Offset          float64 `json:"offset"`
+	Blend           float64 `json:"blend"`
+	MaxDist         float64 `json:"maxDist,omitempty"`
+	BothSides       bool    `json:"bothSides,omitempty"`
+	TransferNormals bool    `json:"transferNormals,omitempty"`
+	RecalcNormals   bool    `json:"recalcNormals,omitempty"`
+	PreserveHeight  bool    `json:"preserveHeight,omitempty"`
+	// TerrainSize, TerrainSizeZ and TerrainHeight describe a heightmap target: its world x and z extent in metres (0 fits the source) and the elevation of its full value.
+	TerrainSize     float64          `json:"terrainSize,omitempty"`
+	TerrainSizeZ    float64          `json:"terrainSizeZ,omitempty"`
+	TerrainHeight   float64          `json:"terrainHeight,omitempty"`
 	Parts           int              `json:"parts"`
 	VerticesTotal   int              `json:"verticesTotal"`
 	VerticesWrapped int              `json:"verticesWrapped"`
@@ -222,7 +249,11 @@ func ShrinkwrapMesh(source, target render3d.Mesh, opts ShrinkwrapOptions) (rende
 	part.Mesh, part.VertexColors, part.Skin = sm.ToMesh()
 
 	id := math3d.Mat4Identity()
-	stats := shrinkwrapPart(&part, id, tgt, opts)
+	base := 0.0
+	if opts.PreserveHeight {
+		base = shrinkwrapBase(math.Inf(1), shrinkwrapUp(opts), id, part.Mesh.Positions)
+	}
+	stats := shrinkwrapPart(&part, id, tgt, opts, base)
 
 	rep := ShrinkwrapReport{
 		Mode:            string(opts.Mode),
@@ -265,6 +296,19 @@ func ShrinkwrapBuilt(source, target *scenemodel.Built, opts ShrinkwrapOptions) (
 		return ShrinkwrapReport{}, err
 	}
 
+	base := math.Inf(1)
+	if opts.PreserveHeight {
+		up := shrinkwrapUp(opts)
+		for _, d := range source.Drawables {
+			if d == nil || d.Node == nil || !authormeshchair.MeshDiffNodeVisible(d.Node) {
+				continue
+			}
+			for _, p := range d.Parts {
+				base = shrinkwrapBase(base, up, d.Node.WorldMatrix(), p.Mesh.Positions)
+			}
+		}
+	}
+
 	agg := newSWStats()
 	parts := 0
 	for _, d := range source.Drawables {
@@ -277,9 +321,19 @@ func ShrinkwrapBuilt(source, target *scenemodel.Built, opts ShrinkwrapOptions) (
 			if len(p.Mesh.Positions) == 0 {
 				continue
 			}
-			ps := shrinkwrapPart(p, wm, tgt, opts)
+			ps := shrinkwrapPart(p, wm, tgt, opts, base)
 			agg.merge(ps)
 			parts++
+			// LOD meshes wrap like the part they stand in for and stay out of the report.
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				lp := scenemodel.Part{Mesh: lod.Mesh, VertexColors: lod.VertexColors}
+				shrinkwrapPart(&lp, wm, tgt, opts, base)
+				lod.Mesh, lod.VertexColors = lp.Mesh, lp.VertexColors
+			}
 		}
 	}
 	if parts == 0 {
@@ -294,6 +348,7 @@ func ShrinkwrapBuilt(source, target *scenemodel.Built, opts ShrinkwrapOptions) (
 		BothSides:       opts.BothSides,
 		TransferNormals: opts.TransferNormals,
 		RecalcNormals:   opts.RecalcNormals,
+		PreserveHeight:  opts.PreserveHeight,
 		Parts:           parts,
 		VerticesTotal:   agg.total,
 		VerticesWrapped: agg.wrapped,
@@ -365,7 +420,8 @@ func (s *swStats) Bounds() ShrinkwrapBounds {
 	}
 }
 
-func shrinkwrapPart(p *scenemodel.Part, wm math3d.Mat4, tgt *swTarget, opts ShrinkwrapOptions) swStats {
+// shrinkwrapPart wraps one part in place; base is the lowest source height along shrinkwrapUp when opts.PreserveHeight is set.
+func shrinkwrapPart(p *scenemodel.Part, wm math3d.Mat4, tgt *swTarget, opts ShrinkwrapOptions, base float64) swStats {
 	stats := newSWStats()
 	m := &p.Mesh
 	n := len(m.Positions)
@@ -424,10 +480,16 @@ func shrinkwrapPart(p *scenemodel.Part, wm math3d.Mat4, tgt *swTarget, opts Shri
 			if !useFixedDir {
 				dir = wNorm[i]
 			}
-			hit, ok := tgt.Raycast(wp, dir, opts.MaxDist)
+			// PreserveHeight casts from the vertex lowered to the source base and lifts the hit by the same height.
+			origin, lift := wp, 0.0
+			if opts.PreserveHeight {
+				lift = -(wp[0]*dir[0] + wp[1]*dir[1] + wp[2]*dir[2]) - base
+				origin = [3]float64{wp[0] + dir[0]*lift, wp[1] + dir[1]*lift, wp[2] + dir[2]*lift}
+			}
+			hit, ok := tgt.Raycast(origin, dir, opts.MaxDist)
 			if opts.BothSides {
 				negDir := [3]float64{-dir[0], -dir[1], -dir[2]}
-				hitNeg, okNeg := tgt.Raycast(wp, negDir, opts.MaxDist)
+				hitNeg, okNeg := tgt.Raycast(origin, negDir, opts.MaxDist)
 				if okNeg && (!ok || hitNeg.dist < hit.dist) {
 					hit = hitNeg
 					ok = true
@@ -436,7 +498,7 @@ func shrinkwrapPart(p *scenemodel.Part, wm math3d.Mat4, tgt *swTarget, opts Shri
 			if !ok {
 				missed = true
 			} else {
-				hitPoint = hit.point
+				hitPoint = [3]float64{hit.point[0] - dir[0]*lift, hit.point[1] - dir[1]*lift, hit.point[2] - dir[2]*lift}
 				hitNormal = hit.normal
 				doWrap = true
 			}
@@ -1122,4 +1184,107 @@ func swRayTriangle(orig, dir, v0, v1, v2 [3]float64, maxT float64) (dist, u, v, 
 	}
 	b0 := 1.0 - b1 - b2
 	return t, b0, b1, b2, true
+}
+
+// ShrinkwrapHeightmap is a terrain heightmap target: Image holds its heights (an elevation grid from sceneterraingen.LoadTerrainHeightmap is read at full precision), Size and SizeZ its world x and z extent in metres centred on the origin (0 fits the source's x and z bounds; SizeZ 0 uses Size), and Height the elevation in metres of its full value.
+type ShrinkwrapHeightmap struct {
+	Image  image.Image
+	Size   float64
+	SizeZ  float64
+	Height float64
+}
+
+// ShrinkwrapHeightmapBuilt drapes every visible part of source, LOD meshes included, straight down onto a terrain heightmap in place: each vertex moves to the terrain elevation under it plus opts.Offset, or keeps its height above the source's lowest point with opts.PreserveHeight, blended by opts.Blend. Mode, Axis, BothSides, MaxDist and TransferNormals do not apply and are ignored.
+func ShrinkwrapHeightmapBuilt(source *scenemodel.Built, hm ShrinkwrapHeightmap, opts ShrinkwrapOptions) (ShrinkwrapReport, error) {
+	if source == nil {
+		return ShrinkwrapReport{}, errors.New("shrinkwrap: nil source scene")
+	}
+	if hm.Image == nil {
+		return ShrinkwrapReport{}, errors.New("shrinkwrap: nil heightmap")
+	}
+	preserve := opts.PreserveHeight
+	opts.Mode, opts.Axis, opts.BothSides, opts.MaxDist, opts.TransferNormals, opts.PreserveHeight = ShrinkwrapProject, ShrinkwrapAxisNegY, false, 0, false, false
+	if err := opts.Normalize(); err != nil {
+		return ShrinkwrapReport{}, err
+	}
+	for _, v := range []float64{hm.Size, hm.SizeZ} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			return ShrinkwrapReport{}, fmt.Errorf("shrinkwrap: terrain size must be finite and >= 0, got %v", v)
+		}
+	}
+	if math.IsNaN(hm.Height) || math.IsInf(hm.Height, 0) {
+		return ShrinkwrapReport{}, fmt.Errorf("shrinkwrap: terrain height must be finite, got %v", hm.Height)
+	}
+
+	mrep, err := authormeshshrinkwrap.ShrinkwrapMeshBuilt(source, nil, hm.Image, authormeshshrinkwrap.MeshShrinkwrapOptions{
+		Method:         "project",
+		Axis:           "y",
+		Offset:         opts.Offset,
+		PreserveHeight: preserve,
+		TerrainSize:    hm.Size,
+		TerrainSizeZ:   hm.SizeZ,
+		TerrainHeight:  hm.Height,
+		Strength:       opts.Blend,
+	})
+	if err != nil {
+		return ShrinkwrapReport{}, err
+	}
+	if mrep.PrimitivesProcessed == 0 {
+		return ShrinkwrapReport{}, errors.New("shrinkwrap: source mesh has no visible vertices")
+	}
+
+	if opts.RecalcNormals {
+		recalc := func(m *render3d.Mesh, colors *[]math3d.Vec4) {
+			sm := authorseamrepair.NewSeamMesh(*m, *colors, nil)
+			authorseamrepair.ComputeWeightedNormals(&sm, opts.HardAngleDeg, authormeshchair.SeamWeightArea, authormeshchair.DefaultSeamWeightPower)
+			refreshShrinkwrapTangents(&sm, true)
+			*m, *colors, _ = sm.ToMesh()
+		}
+		for _, d := range source.Drawables {
+			if d == nil || (d.Node != nil && !authormeshchair.MeshDiffNodeVisible(d.Node)) {
+				continue
+			}
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				if len(p.Mesh.Positions) == 0 {
+					continue
+				}
+				sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
+				authorseamrepair.ComputeWeightedNormals(&sm, opts.HardAngleDeg, authormeshchair.SeamWeightArea, authormeshchair.DefaultSeamWeightPower)
+				refreshShrinkwrapTangents(&sm, true)
+				p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+				for li := range p.LODs {
+					if lod := &p.LODs[li]; len(lod.Mesh.Positions) > 0 {
+						recalc(&lod.Mesh, &lod.VertexColors)
+					}
+				}
+			}
+		}
+	}
+
+	rep := ShrinkwrapReport{
+		Mode:            string(ShrinkwrapProject),
+		Axis:            string(ShrinkwrapAxisNegY),
+		Offset:          opts.Offset,
+		Blend:           opts.Blend,
+		RecalcNormals:   opts.RecalcNormals,
+		PreserveHeight:  preserve,
+		TerrainSize:     hm.Size,
+		TerrainSizeZ:    hm.SizeZ,
+		TerrainHeight:   hm.Height,
+		Parts:           mrep.PrimitivesProcessed,
+		VerticesTotal:   mrep.VerticesProcessed,
+		VerticesWrapped: mrep.VerticesWrapped,
+		VerticesMissed:  mrep.VerticesMissed,
+		MaxMoveDist:     mrep.MaxDisplacement,
+		Bounds: ShrinkwrapBounds{
+			Min:  mrep.BoundsMin,
+			Max:  mrep.BoundsMax,
+			Size: [3]float64{mrep.BoundsMax[0] - mrep.BoundsMin[0], mrep.BoundsMax[1] - mrep.BoundsMin[1], mrep.BoundsMax[2] - mrep.BoundsMin[2]},
+		},
+	}
+	if mrep.VerticesWrapped > 0 {
+		rep.MeanMoveDist = mrep.MeanDisplacement * float64(mrep.VerticesProcessed) / float64(mrep.VerticesWrapped)
+	}
+	return rep, nil
 }

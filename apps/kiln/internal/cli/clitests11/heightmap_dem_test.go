@@ -201,8 +201,8 @@ func TestMeshGridCLIFromDEM(t *testing.T) {
 	assertBadHeightmapRes(t, r16, png, "meshgrid", "-o", filepath.Join(dir, "bad.glb"))
 }
 
-// TestMeshShrinkwrapCLIFromDEM: draping onto an .r16 matches the same 16-bit PNG, and an Esri ASCII grid drapes in metres over its own footprint, centred at the origin.
-func TestMeshShrinkwrapCLIFromDEM(t *testing.T) {
+// TestShrinkwrapCLIFromDEM: draping onto an .r16 matches the same 16-bit PNG, and an Esri ASCII grid drapes in metres over its own footprint, centred at the origin.
+func TestShrinkwrapCLIFromDEM(t *testing.T) {
 	dir := t.TempDir()
 	png, r16, asc := writeDEMFixtures(t, dir)
 	flat := filepath.Join(dir, "flat.glb")
@@ -217,7 +217,7 @@ func TestMeshShrinkwrapCLIFromDEM(t *testing.T) {
 		t.Helper()
 		out := filepath.Join(dir, name+".glb")
 		var doc result
-		runKilnJSON(t, &doc, append([]string{"meshshrinkwrap", flat, "-o", out, "-heightmap", hm, "-recompute-normals=false"}, extra...)...)
+		runKilnJSON(t, &doc, append([]string{"shrinkwrap", flat, hm, "-o", out, "-offset", "0"}, extra...)...)
 		return doc, glbPositions(t, out)
 	}
 
@@ -247,7 +247,17 @@ func TestMeshShrinkwrapCLIFromDEM(t *testing.T) {
 	_, halfPNG := wrap("halfpng", png, "-terrain-size", "32", "-terrain-height", "10")
 	assertSamePositions(t, "-terrain-size override", half, halfPNG, 1e-4)
 
-	assertBadHeightmapRes(t, r16, png, "meshshrinkwrap", flat, "-o", filepath.Join(dir, "bad.glb"))
+	for _, c := range []struct{ path, res, want string }{
+		{r16, "9x", "-heightmap-res"},
+		{r16, "0x7", "must be positive"},
+		{png, "9x7", "applies to .r16, .raw and .r32"},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := cliassetgraph.Run([]string{"shrinkwrap", flat, c.path, "-o", filepath.Join(dir, "bad.glb"), "-heightmap-res", c.res}, nil, &stdout, &stderr)
+		if code != clicore.ExitUsage || !strings.Contains(stderr.String(), c.want) {
+			t.Fatalf("shrinkwrap -heightmap-res %q on %q: exit %d, stderr %q", c.res, c.path, code, stderr.String())
+		}
+	}
 }
 
 // TestSplatCLIFromDEM: an .r16 gives the same splatmap as the same 16-bit PNG, and an Esri ASCII grid derives the height scale from its relief over its cell size, giving what the PNG gives at that scale.
