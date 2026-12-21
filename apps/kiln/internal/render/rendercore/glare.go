@@ -23,6 +23,8 @@ const (
 	DefaultGlareIntensity = 0.5
 	// DefaultGlareSize is the glare radius, or the length of a streak, in output pixels.
 	DefaultGlareSize = 16.0
+	// MaxGlareIntensity is the largest glare intensity: it keeps the glare of the brightest 16-bit float pixel finite in float32, where a huge multiplier would overflow to Inf and fill the frame with NaN.
+	MaxGlareIntensity = 1000.0
 	// MaxGlareSize is the largest glare size in output pixels.
 	MaxGlareSize = 256.0
 	// DefaultGlareStreaks is the number of rays of -glare streaks, and half the number of -glare starburst.
@@ -66,8 +68,8 @@ func (g Glare) Validate() error {
 	switch {
 	case !finite(g.Threshold) || g.Threshold < 0:
 		return fmt.Errorf("glare threshold %v must be finite and non-negative", g.Threshold)
-	case !finite(g.Intensity) || g.Intensity < 0:
-		return fmt.Errorf("glare intensity %v must be finite and non-negative", g.Intensity)
+	case !finite(g.Intensity) || g.Intensity < 0 || g.Intensity > MaxGlareIntensity:
+		return fmt.Errorf("glare intensity %v must be in [0, %g]", g.Intensity, MaxGlareIntensity)
 	case !finite(g.Size) || g.Size <= 0 || g.Size > MaxGlareSize:
 		return fmt.Errorf("glare size %v must be in (0, %g] pixels", g.Size, MaxGlareSize)
 	case g.Streaks < 1 || g.Streaks > MaxGlareStreaks:

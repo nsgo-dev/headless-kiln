@@ -97,7 +97,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-gizmos` |  | overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras |
 | `-glare kind` |  | glare kind added to the linear HDR frame before tone mapping, from the light above -glare-threshold: fog (a soft halo), streaks (straight rays), starburst (long and short rays) or ghosts (lens flare ghosts mirrored about the centre); renders through the 16-bit float target whatever -format |
 | `-glare-angle degrees` |  | rotation of the first streak or starburst ray in degrees, counterclockwise from horizontal (needs -glare) |
-| `-glare-intensity multiplier` | `0.5` | glare light multiplier (non-negative, default 0.5; needs -glare) |
+| `-glare-intensity multiplier` | `0.5` | glare light multiplier (0 to 1000, default 0.5; needs -glare) |
 | `-glare-size px` | `16` | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
 | `-glare-streaks N` | `4` | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
 | `-glare-threshold threshold` | `1` | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
@@ -230,7 +230,7 @@ kiln frames [flags] <scene.yaml>
 | `-gizmos` |  | overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras |
 | `-glare kind` |  | glare kind added to the linear HDR frame before tone mapping, from the light above -glare-threshold: fog (a soft halo), streaks (straight rays), starburst (long and short rays) or ghosts (lens flare ghosts mirrored about the centre); renders through the 16-bit float target whatever -format |
 | `-glare-angle degrees` |  | rotation of the first streak or starburst ray in degrees, counterclockwise from horizontal (needs -glare) |
-| `-glare-intensity multiplier` | `0.5` | glare light multiplier (non-negative, default 0.5; needs -glare) |
+| `-glare-intensity multiplier` | `0.5` | glare light multiplier (0 to 1000, default 0.5; needs -glare) |
 | `-glare-size px` | `16` | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
 | `-glare-streaks N` | `4` | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
 | `-glare-threshold threshold` | `1` | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
