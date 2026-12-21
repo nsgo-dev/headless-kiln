@@ -280,6 +280,7 @@ func vrm1Extension() map[string]any {
 		},
 		"humanoid":    map[string]any{"humanBones": human},
 		"expressions": map[string]any{"preset": preset, "custom": custom},
+		"lookAt":      map[string]any{"type": "expression", "offsetFromHeadBone": []float64{0, 0.06, 0}},
 	}
 }
 

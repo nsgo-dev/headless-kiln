@@ -68,7 +68,7 @@ type vrmBind struct {
 	weight       float64
 }
 
-// ImportVRM turns a VRM 0.x or 1.0 avatar, a binary glTF, into the .glb kiln works on and kiln vrm writes back as a VRM 1.0. The nodes of the humanoid bones take the role names kiln rig gives a humanoid's joints (Hips, LeftUpperArm), so kiln's humanoid tools and kiln vrm find them, and each expression is baked into a morph target named for it on every mesh it moves (a VRM 0.x preset under its VRM 1.0 name), as kiln mesh -add-shapes vrm names them. A VRM 0.x avatar, which faces -Z, is turned to face +Z, and its secondaryAnimation springs and sphere colliders become a VRMC_springBone setup, each bone group's root and the joints below it a chain per branch; a VRM 1.0 avatar keeps its VRMC_springBone as it is. The output's VRMC_vrm carries the humanoid, the expressions bound to their baked targets with their binary and override settings, and the meta, a VRM 0.x one migrated to VRM 1.0's licence terms. What a morph target cannot hold, such as an expression's material colour binds, is left out and reported.
+// ImportVRM turns a VRM 0.x or 1.0 avatar, a binary glTF, into the .glb kiln works on and kiln vrm writes back as a VRM 1.0. The nodes of the humanoid bones take the role names kiln rig gives a humanoid's joints (Hips, LeftUpperArm), so kiln's humanoid tools and kiln vrm find them, and each expression is baked into a morph target named for it on every mesh it moves (a VRM 0.x preset under its VRM 1.0 name), as kiln mesh -add-shapes vrm names them. A VRM 0.x avatar, which faces -Z, is turned to face +Z, and its secondaryAnimation springs and sphere colliders become a VRMC_springBone setup, each bone group's root and the joints below it a chain per branch; a VRM 1.0 avatar keeps its VRMC_springBone as it is. The output's VRMC_vrm carries the humanoid, the expressions bound to their baked targets with their binary and override settings, and the meta, a VRM 0.x one migrated to VRM 1.0's licence terms. What a morph target cannot hold, such as an expression's material colour binds, is left out and reported, as are the meta, first-person and look-at settings, which kiln vrm writes anew rather than reading back.
 func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 	rep := scenelod.VRMImportReport{Bones: map[string]string{}, Expressions: []string{}}
 	fail := func(err error) ([]byte, scenelod.VRMImportReport, error) {
@@ -113,6 +113,11 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 		if exts["VRM"] != nil {
 			rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "VRM", Target: "VRM", Detail: "the file also has a VRM 0.x extension; its VRMC_vrm is read and the VRM 0.x one left out"})
 		}
+		for _, k := range []string{"firstPerson", "lookAt"} {
+			if len(jsonObject(vrm[k])) > 0 {
+				rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: k, Target: "VRMC_vrm", Detail: fmt.Sprintf("the %s settings stay in the .glb, but kiln vrm writes its own", k)})
+			}
+		}
 	} else {
 		rep.Version = "0.x"
 		if err := json.Unmarshal(exts["VRM"], &v0); err != nil || v0 == nil {
@@ -135,6 +140,16 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 			rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "firstPerson", Target: "VRM", Detail: "the VRM 0.x first-person mesh annotations and look-at settings are left out; kiln vrm writes its own"})
 		}
 		vrm = map[string]any{"specVersion": "1.0", "meta": migrateVRM0Meta(jsonObject(v0["meta"]))}
+	}
+	if meta := jsonObject(vrm["meta"]); len(meta) > 0 {
+		target, by := "VRMC_vrm", ""
+		if v0 != nil {
+			target = "VRM"
+		}
+		if authors := metaAuthors(meta); len(authors) > 0 {
+			by = ", by " + strings.Join(authors, ", ") + ","
+		}
+		rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "meta", Target: target, Detail: "the avatar's meta" + by + " stays in the .glb, but kiln vrm writes the meta its flags give; pass the original name, authors and licence terms with -name, -author, -avatar-permission, -commercial, -redistribute, -modification and -other-license"})
 	}
 	written, err := g.bakeExpressions(gd, exprs, &rep)
 	if err != nil {
@@ -1002,6 +1017,23 @@ func migrateVRM0Meta(m map[string]any) map[string]any {
 }
 
 func jsonObject(v any) map[string]any { m, _ := v.(map[string]any); return m }
+
+// metaAuthors reads the authors of a VRM 1.0 meta, decoded generically or migrated from VRM 0.x.
+func metaAuthors(meta map[string]any) []string {
+	switch a := meta["authors"].(type) {
+	case []string:
+		return a
+	case []any:
+		var out []string
+		for _, v := range a {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
 
 func jsonList(v any) []any { l, _ := v.([]any); return l }
 
