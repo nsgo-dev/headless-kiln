@@ -149,13 +149,13 @@ func Gray16(w, h int, vals []float64) *image.Gray16 {
 	return img
 }
 
-// SpotCookie projects the distribution across a spot light's cone of the given half angle in degrees: the cookie's centre is nadir, horizontal angle 0 points right and 90 up.
-func (p *Photometry) SpotCookie(size, border int, halfAngle, peak float64, linear bool) *image.NRGBA {
+// SpotCookie projects the distribution across a spot light's cone of the given half angle in degrees: the cookie's centre is nadir, horizontal angle roll (in degrees) points right and roll+90 up.
+func (p *Photometry) SpotCookie(size, border int, halfAngle, roll, peak float64, linear bool) *image.NRGBA {
 	tanA := math.Tan(halfAngle * math.Pi / 180)
 	var st stats
 	return spotImage(size, border, linear, &st, func(x, y float64) rgb {
 		theta := math.Atan(math.Hypot(x, y)*tanA) * 180 / math.Pi
-		phi := math.Atan2(y, x) * 180 / math.Pi
+		phi := math.Atan2(y, x)*180/math.Pi + roll
 		return gray(p.Intensity(theta, phi) / peak)
 	})
 }

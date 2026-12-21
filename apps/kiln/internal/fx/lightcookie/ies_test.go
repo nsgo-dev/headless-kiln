@@ -191,7 +191,7 @@ func TestAnalyzeLambertian(t *testing.T) {
 
 func TestIESCookies(t *testing.T) {
 	p := mustParse(t, iesFile(vert5, []float64{0}, [][]float64{{1000, 800, 400, 100, 0}}))
-	spot := p.SpotCookie(32, 2, 45, 1000, true)
+	spot := p.SpotCookie(32, 2, 45, 0, 1000, true)
 	if o := spot.PixOffset(0, 0); spot.Pix[o] != 0 || spot.Pix[o+3] != 255 {
 		t.Fatal("spot cookie corner is not black")
 	}

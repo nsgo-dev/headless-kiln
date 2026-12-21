@@ -325,3 +325,59 @@ func TestTexCookieSceneProjector(t *testing.T) {
 		}
 	}
 }
+
+// asymmetricIES is a full type C profile throwing most light toward horizontal angle 0, half as much toward 90 and almost none toward 180 and 270, as a wall washer or streetlight does.
+const asymmetricIES = "IESNA:LM-63-2002\n[TEST] kiln\nTILT=NONE\n1 1000 1 7 5 1 2 0.1 0.1 0\n1 1 20\n0 15 30 45 60 75 90\n0 90 180 270 360\n" +
+	"100 400 1000 1000 100 0 0\n100 250 500 500 50 0 0\n100 50 20 20 0 0 0\n100 50 20 20 0 0 0\n100 400 1000 1000 100 0 0\n"
+
+// TestTexIESSceneProjectorOrientation throws an asymmetric profile from a downlight and checks which side of the floor it lights: horizontal angle 0 along the light's local +X and 90 along its local +Y, which for a light pitched straight down are world +X (image right) and -Z (image top), as texies' preview and cube cookie draw them, and turn with the light when it is rotated about its own axis.
+func TestTexIESSceneProjectorOrientation(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// rotY turns the pitched-down light about its own axis, putting horizontal angle 0 on -Z and 90 on -X.
+		rotY       string
+		roll       float64
+		c0, c90    [2]int
+		c180, c270 [2]int
+	}{
+		{"pitched down", "", 180, [2]int{32, 24}, [2]int{24, 15}, [2]int{15, 24}, [2]int{24, 32}},
+		{"turned a quarter", "1.5707964", 90, [2]int{24, 15}, [2]int{15, 24}, [2]int{24, 32}, [2]int{32, 24}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			ies := filepath.Join(dir, "washer.ies")
+			scene := filepath.Join(dir, "room.scene.yaml")
+			src := projectorRoomScene
+			if tc.rotY != "" {
+				src = strings.Replace(src, "        rotX: -1.5707964\n        light:\n          kind: spot", "        rotX: -1.5707964\n        rotY: "+tc.rotY+"\n        light:\n          kind: spot", 1)
+			}
+			if err := os.WriteFile(ies, []byte(asymmetricIES), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(scene, []byte(src), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, stdout, stderr := clitest1.RunCapture(t, "texies", ies, "-out-dir", dir, "-outputs", "spot", "-spot-size", "128", "-spot-angle", "60", "-scene", scene, "-light", "downlight", "-json")
+			if code != clicore.ExitOK {
+				t.Fatalf("texies exit %d: %s %s", code, stderr, stdout)
+			}
+			var doc cliuv.TexiesResult
+			if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if doc.SpotRoll != tc.roll {
+				t.Errorf("spot roll %g, want %g", doc.SpotRoll, tc.roll)
+			}
+			out := filepath.Join(dir, "lit.png")
+			if code, stdout, stderr := clitest1.RunCapture(t, "render", scene, "-device", "cpu", "-size", "48x48", "-o", out); code != clicore.ExitOK {
+				t.Fatalf("render exit %d: %s %s", code, stderr, stdout)
+			}
+			img := clitest3.ReadTestNRGBA(t, out)
+			at := func(p [2]int) float64 { return srgbToLinear(img.NRGBAAt(p[0], p[1]).G) }
+			c0, c90, c180, c270 := at(tc.c0), at(tc.c90), at(tc.c180), at(tc.c270)
+			if c0 <= c90 || c90 <= 2*c180 || c90 <= 2*c270 {
+				t.Errorf("floor 35 degrees off the axis toward horizontal angles 0, 90, 180 and 270 is lit %.3f, %.3f, %.3f, %.3f; want 0 brightest, then 90, then 180 and 270 far darker", c0, c90, c180, c270)
+			}
+		})
+	}
+}

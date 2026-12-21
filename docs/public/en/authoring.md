@@ -947,6 +947,7 @@ kiln texies downlight.ies -out-dir textures -outputs spot,preview -scene room.sc
 
 - The cookie must lie under the scene's directory, or under `-asset-root` when the scene loads its files from a project directory, and `projector` stores its slash-separated path from there.
 - `texies` draws its spot cookie for the half angle `-spot-angle` gives, or the profile's cutoff, and sets the light's `outerCone` to it and `innerCone` one degree inside, so the floor follows the profile's falloff rather than the cone's.
+- NSGo Game turns a projector by the light's world direction alone: the cookie's right edge points along that direction crossed with +Y, or with +Z within about 8 degrees of vertical, so a straight-down light shows a `texcookie` cookie with its right edge toward -X and its top toward +Z, and turning the light about its own axis does not turn the cookie. `texies` draws its cookie for the light's frame instead, so the profile's horizontal angle 0 lies along the light's local +X and 90 along its local +Y (world +X and -Z for a light pitched straight down, as its preview draws them), and reports the angle at the cookie's right edge as `spotRoll`; rerun it after turning the light.
 - Only spot lights take a projector: NSGo Game refuses one on point lights, so a cube cookie or point-light IES profile cannot be attached, and `-linear` cookies are refused because projectors load as sRGB.
 - `-fast` previews and `-renderer pathtrace` ignore projectors, as do lightmap bakes.
 

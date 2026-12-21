@@ -39,9 +39,11 @@ type IESOptions struct {
 	SpotSize                    int
 	// SpotAngle is the spot cookie's half angle in degrees; 0 takes the cutoff angle, kept within 5..80.
 	SpotAngle float64
-	Border    int
-	CubeSize  int
-	Layout    string
+	// SpotRoll is the horizontal angle in degrees the spot cookie's right edge points along; SpotCookieRoll gives the one a scene spot light projects with.
+	SpotRoll float64
+	Border   int
+	CubeSize int
+	Layout   string
 	// PreviewWidth and PreviewHeight size the preview image.
 	PreviewWidth, PreviewHeight int
 	// Linear writes the cookies' transmittance as is rather than sRGB-encoded; the profiles are always linear.
@@ -83,9 +85,11 @@ type IESReport struct {
 	Height          float64           `json:"height"`
 	InputWatts      float64           `json:"inputWatts"`
 	Analysis
-	SpotAngle float64      `json:"spotAngle,omitempty"`
-	Outputs   []IESOutput  `json:"outputs"`
-	Engines   []EngineNote `json:"engines"`
+	SpotAngle float64 `json:"spotAngle,omitempty"`
+	// SpotRoll is the horizontal angle at the spot cookie's right edge, when it was turned to a scene spot light's frame.
+	SpotRoll float64      `json:"spotRoll,omitempty"`
+	Outputs  []IESOutput  `json:"outputs"`
+	Engines  []EngineNote `json:"engines"`
 }
 
 // ParseOutputs checks a comma-separated list of output kinds; "all" or empty means every kind.
@@ -157,9 +161,9 @@ func WriteIES(path string, opts IESOptions) (IESReport, error) {
 			}
 			out.Files = []string{file(kind)}
 		case OutSpot:
-			rep.SpotAngle = spotAngle
+			rep.SpotAngle, rep.SpotRoll = spotAngle, opts.SpotRoll
 			out.Width, out.Height, out.ColorSpace = opts.SpotSize, opts.SpotSize, colorSpace(opts.Linear)
-			if err := writePNG(file(kind), p.SpotCookie(opts.SpotSize, opts.Border, spotAngle, peak, opts.Linear)); err != nil {
+			if err := writePNG(file(kind), p.SpotCookie(opts.SpotSize, opts.Border, spotAngle, opts.SpotRoll, peak, opts.Linear)); err != nil {
 				return IESReport{}, err
 			}
 			out.Files = []string{file(kind)}
@@ -203,7 +207,7 @@ func engineNotes(rep IESReport) []EngineNote {
 		{Engine: "unity-hdrp", Note: "HDRP imports the .ies file itself as an IES profile with its cookies; use the textures here only for a custom light setup."},
 		{Engine: "unity-urp", Note: fmt.Sprintf("URP lights take cookies, not IES: put %s on a Spot Light whose Spot Angle is twice that half angle, or the cube cookie (imported as a Cubemap) on a Point Light, and set Intensity to peakCandela candelas. Both cookies treat nadir as the light's forward axis or -Y.", spot)},
 		{Engine: "godot", Note: fmt.Sprintf("Godot reads no IES files: put %s on a SpotLight3D's light_projector with spot_angle set to that half angle, and scale light_energy from peakCandela.", spot)},
-		{Engine: "kiln", Note: fmt.Sprintf("A Kiln or NSGo Game scene spot light takes %s as its projector, with the outer cone at that half angle; texies -scene and -light set both. NSGo Game point lights take no projector.", spot)},
+		{Engine: "kiln", Note: fmt.Sprintf("A Kiln or NSGo Game scene spot light takes %s as its projector, with the outer cone at that half angle; texies -scene and -light set both and turn the cookie to the light's frame (horizontal angle 0 along its local +X), which NSGo Game does not do from the light's rotation. NSGo Game point lights take no projector.", spot)},
 		{Engine: "shader", Note: "The profile and latlong textures are linear candela / peakCandela: sample the profile at vertical angle / 180 or the latlong at (horizontal / 360, vertical / 180), nadir at v = 0, and multiply by peakCandela."},
 	}
 }
