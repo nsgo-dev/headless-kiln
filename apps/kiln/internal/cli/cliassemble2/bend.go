@@ -24,7 +24,7 @@ import (
 var BendCommand = &Command{
 	Name:    "bend",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, and normal recomputation",
+	Summary: "Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, progression curves, and normal recomputation",
 	Define:  defineBend,
 }
 
@@ -42,6 +42,9 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		modeStr       string
 		axisStr       string
+		bendAxisStr   string
+		curveStr      string
+		pivotStr      string
 		angleDeg      float64
 		factor        float64
 		limitsStr     string
@@ -55,6 +58,9 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&modeStr, "mode", string(authorseamrepair.BendModeBend), "Simple Deform `mode`: bend, twist, taper or stretch")
 	fs.StringVar(&axisStr, "axis", string(authorseamrepair.BendAxisY), "primary deformation `axis`: y, x or z")
+	fs.StringVar(&bendAxisStr, "bend-axis", "", "transverse `axis` the mesh curves toward in -mode bend: x, y or z, other than -axis (default x, or y for -axis x)")
+	fs.StringVar(&curveStr, "curve", string(authorseamrepair.BendCurveLinear), "progression `curve` of -mode twist and taper along the span: linear, smooth, quadratic or bulge")
+	fs.StringVar(&pivotStr, "pivot", string(authorseamrepair.BendPivotCenter), "transverse `centre` to bend, twist and scale around: center (bounding box) or origin (world)")
 	fs.Float64Var(&angleDeg, "angle", authorseamrepair.DefaultBendAngleDeg, "total bend or twist `angle` in degrees (used by bend and twist)")
 	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultBendFactor, "deformation `factor` (used by taper and stretch)")
 	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -axis to clamp deformation")
@@ -79,6 +85,29 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 		axis, err := authorseamrepair.ParseBendAxis(axisStr)
 		if err != nil {
 			return clicore.Usagef("-axis: %v", err)
+		}
+		var bendAxis authorseamrepair.BendAxis
+		if strings.TrimSpace(bendAxisStr) != "" {
+			if bendAxis, err = authorseamrepair.ParseBendAxis(bendAxisStr); err != nil {
+				return clicore.Usagef("-bend-axis: %v", err)
+			}
+			if mode != authorseamrepair.BendModeBend {
+				return clicore.Usagef("-bend-axis applies to -mode bend, not %s", mode)
+			}
+			if bendAxis == axis {
+				return clicore.Usagef("-bend-axis %s must differ from -axis %s", bendAxis, axis)
+			}
+		}
+		curve, err := authorseamrepair.ParseBendCurve(curveStr)
+		if err != nil {
+			return clicore.Usagef("-curve: %v", err)
+		}
+		if curve != authorseamrepair.BendCurveLinear && mode != authorseamrepair.BendModeTwist && mode != authorseamrepair.BendModeTaper {
+			return clicore.Usagef("-curve %s applies to -mode twist and taper, not %s", curve, mode)
+		}
+		pivot, err := authorseamrepair.ParseBendPivot(pivotStr)
+		if err != nil {
+			return clicore.Usagef("-pivot: %v", err)
 		}
 		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) {
 			return clicore.Usagef("-angle must be finite, got %v", angleDeg)
@@ -125,6 +154,9 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 		rep, err := authorseamrepair.BendBuilt(sc.Built, authorseamrepair.BendOptions{
 			Mode:             mode,
 			Axis:             axis,
+			BendAxis:         bendAxis,
+			Curve:            curve,
+			Pivot:            pivot,
 			AngleDeg:         angleDeg,
 			AngleSet:         true,
 			Factor:           factor,
