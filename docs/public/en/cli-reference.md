@@ -2907,6 +2907,32 @@ kiln pcache [flags] <model|scene>
 | `-seed seed` | `1` | seed of every random draw; the same seed writes the same bytes |
 | `-uniform` |  | relax surface and volume points into blue noise (Poisson-disk-like spacing) by weighted sample elimination from five times as many candidates |
 
+## kiln particlebake
+
+Bake a kiln emitter definition over time, colliding with a ground plane, spheres and a static GLB, into a points cache sequence, a particle VAT and an animated instanced GLB.
+
+```sh
+kiln particlebake [flags] <emitter.json>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bounce share` | `0.3` | share of the speed into a collider a particle keeps off it, in \[0, 1\] |
+| `-collider model` |  | collide with the triangles of a static model (.glb, .gltf, .obj, .stl, .fbx) or scene (.scene.yaml) in world space |
+| `-duration seconds` |  | baked seconds (default the emitter's duration, plus its longest lifetime when it does not loop) |
+| `-fps frames` | `30` | recorded frames a second, 1..240 |
+| `-friction share` | `0.2` | share of the speed along a collider a contact takes away, in \[0, 1\] |
+| `-ground height` |  | collide with a ground plane facing +Y at this height in metres (default no ground) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kill-on-hit` |  | remove a particle the moment it touches any collider |
+| `-out-dir directory` |  | output directory for points.json, the VAT (vat.json, vat\_pos.png, vat\_color.png, vat\_mesh.glb) and particles.glb (required) |
+| `-outputs outputs` | `points,vat,glb` | comma-separated outputs: points (points.json cache sequence), vat (particle VAT bundle) and glb (animated instanced particles.glb) |
+| `-seed seed` |  | integer seed replacing the emitter's own (default the emitter's) |
+| `-sphere x,y,z,radius` |  | collide with a static sphere at x,y,z,radius in metres; repeat for more |
+| `-substeps steps` | `4` | integration steps between recorded frames, 1..32 |
+| `-trails .png` |  | also write a motion trail contact sheet .png of evenly spaced frames |
+| `-vat-width width` | `4096` | VAT texture width a frame's slots wrap at, 1..16384 |
+
 ## kiln flipbook
 
 Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.
