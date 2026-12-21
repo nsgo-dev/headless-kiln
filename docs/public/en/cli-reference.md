@@ -3921,7 +3921,7 @@ kiln preview [flags] <path>
 
 ## kiln mcp
 
-Serve check, inspect, build, render, views and compare as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process.
+Serve check, inspect, build, render, views and compare as Model Context Protocol tools, the agent skill as a prompt and resources, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process.
 
 ```sh
 kiln mcp

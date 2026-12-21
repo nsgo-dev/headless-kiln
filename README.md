@@ -98,6 +98,7 @@ For an agent without a shell, add `kiln mcp` to the client's MCP configuration. 
 
 - Each tool takes a file `path` or inline YAML `text` (`views` and `compare` take only `path`), `dir` for relative paths and the command's other flags in `args`, and returns the command's `-json` document.
 - `render`, `views` and `compare` can also return the PNG, and `build` its preview.
+- The agent skill `kiln skill` prints is the prompt `kiln-workflow` and the resource `kiln://skill/SKILL.md`, which the server's instructions tell agents to read before authoring a model.
 - Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
 
 ```json
