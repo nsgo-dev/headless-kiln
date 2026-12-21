@@ -627,8 +627,10 @@ type bake3DPart struct {
 	detNeg bool
 	wPos   [][3]float64
 	wNorm  [][3]float64
-	curv   []float64
-	ao     []float64
+	// oPos and oNorm are the vertices' object-space positions and normals, which a spatial texture graph samples.
+	oPos, oNorm [][3]float64
+	curv        []float64
+	ao          []float64
 }
 
 // Bake3DAtlas rasterizes built's UV0 triangles onto a square atlas and evaluates either a
@@ -674,12 +676,17 @@ func Bake3DAtlas(built *scenemodel.Built, opts Bake3DOptions) (*Bake3DResult, er
 		}
 	}
 
-	// If triplanar mode (TextureStack or ProcTexPreset), synthesize the tileable 2D PBR maps once.
+	// If triplanar mode (TextureStack or ProcTexPreset), synthesize the tileable 2D PBR maps once; a spatial graph instead evaluates at every texel's surface point.
 	var triplanarSrc *sceneproctex.ProcTexResult
+	var graph *graphBake
 	var label string
-	if isSmart {
+	switch {
+	case isSmart:
 		label = string(opts.SmartMaterial)
-	} else {
+	case opts.Stack != nil && opts.Stack.Spatial:
+		graph = newGraphBake(opts.Stack, size, scale, opts.Seed, tileSize)
+		label = opts.Stack.Name
+	default:
 		pOpts := sceneassembly.ProcTexOptions{
 			Preset: opts.Preset,
 			Stack:  opts.Stack,
@@ -738,6 +745,15 @@ func Bake3DAtlas(built *scenemodel.Built, opts Bake3DOptions) (*Bake3DResult, er
 
 			wPos := make([][3]float64, n)
 			wNorm := make([][3]float64, n)
+			var oPos, oNorm [][3]float64
+			if graph != nil {
+				oPos, oNorm = make([][3]float64, n), make([][3]float64, n)
+				for i := range n {
+					p, nl := mesh.Positions[i], mesh.Normals[i]
+					oPos[i] = [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+					oNorm[i] = [3]float64{float64(nl.X), float64(nl.Y), float64(nl.Z)}
+				}
+			}
 			for i := range n {
 				wpV := world.TransformPoint(mesh.Positions[i])
 				wp := [3]float64{float64(wpV.X), float64(wpV.Y), float64(wpV.Z)}
@@ -775,6 +791,8 @@ func Bake3DAtlas(built *scenemodel.Built, opts Bake3DOptions) (*Bake3DResult, er
 				detNeg: detNeg,
 				wPos:   wPos,
 				wNorm:  wNorm,
+				oPos:   oPos,
+				oNorm:  oNorm,
 			})
 			meshes = append(meshes, mesh)
 		}
@@ -825,7 +843,7 @@ func Bake3DAtlas(built *scenemodel.Built, opts Bake3DOptions) (*Bake3DResult, er
 	normBuf := make([]float32, size*size*3)
 	ormBuf := make([]float32, size*size*3)
 	var emisBuf []float32
-	hasEmissive := !isSmart && triplanarSrc != nil && triplanarSrc.Emissive != nil
+	hasEmissive := !isSmart && (triplanarSrc != nil && triplanarSrc.Emissive != nil || graph != nil && opts.Stack.Emissive)
 	if hasEmissive {
 		emisBuf = make([]float32, size*size*3)
 	}
@@ -839,6 +857,10 @@ func Bake3DAtlas(built *scenemodel.Built, opts Bake3DOptions) (*Bake3DResult, er
 
 	scenesculpt.Parallel(size, func(y int) {
 		fs := float64(size)
+		var sc *texScratch
+		if graph != nil {
+			sc = graph.ev.scratch()
+		}
 		for x := range size {
 			o := y*size + x
 			own := owner[o]
@@ -944,6 +966,21 @@ func Bake3DAtlas(built *scenemodel.Built, opts Bake3DOptions) (*Bake3DResult, er
 				ormBuf[3*o] = float32(s0.ao)
 				ormBuf[3*o+1] = float32(s0.roughness)
 				ormBuf[3*o+2] = float32(s0.metallic)
+			} else if graph != nil {
+				sp := pd.point(t.Idx, bw, nrmW)
+				surf, tn := graph.texel(sc, &sp, tt, bt)
+				for k := range 3 {
+					baseBuf[3*o+k] = float32(surf.ColorLin[k])
+					normBuf[3*o+k] = float32(tn[k])
+				}
+				ormBuf[3*o] = 1
+				ormBuf[3*o+1] = float32(scenesculpt.ClampF64(surf.Roughness, 0.04, 1))
+				ormBuf[3*o+2] = float32(scenesculpt.ClampF64(surf.Metallic, 0, 1))
+				if hasEmissive {
+					for k := range 3 {
+						emisBuf[3*o+k] = float32(surf.EmissiveLin[k])
+					}
+				}
 			} else {
 				colLin, tn, orm, emisLin := sampleTriplanarSurface(triplanarSrc, posW, nrmW, tt, bt, triFreq)
 				baseBuf[3*o] = float32(colLin[0])

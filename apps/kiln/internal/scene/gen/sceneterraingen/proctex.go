@@ -33,6 +33,9 @@ func SynthesizeProcTexCtx(ctx context.Context, opts sceneassembly.ProcTexOptions
 	if opts.Stack != nil && opts.Stack.IsTrimSheet() {
 		return synthesizeTrimSheet(ctx, opts)
 	}
+	if opts.Stack != nil && opts.Stack.Spatial {
+		return nil, fmt.Errorf("proctex: texture graph %q samples position or normal, which a flat tile has not; bake it onto a model with kiln texture -bake-3d, or export it with -mtlx", opts.Stack.Name)
+	}
 	var preset sceneproctex.ProcTexPreset
 	var spec sceneproctex.PresetSpec
 	if opts.Stack != nil {

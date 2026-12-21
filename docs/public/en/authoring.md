@@ -3698,6 +3698,44 @@ strips:
 - `kiln texture <sheet> <model> -strip <name>`, or an assembly material's `strip`, maps the model's faces onto one strip: each face's height spans the strip once and its length repeats it at the strip's own aspect, so a skirting board and a beam both show the whole strip without stretching. `-json` reports every strip's texel rows and `v` range for mapping in other tools.
 - `-size` sets only a sheet's width; a strip takes no colour, mask or wear flags, which belong in its own texture file.
 
+#### Texture graphs
+
+A `graph` in place of `layers` wires the same fields as a node graph: `nodes` name fields in any order (each `node` is a pattern kind with that pattern's keys, and `of` may name any node that does not lead back to itself), `paint` lists the painting steps in order, each reading one node as its `field` with the channel, `mask`, `blend` and `opacity` keys of a layer, and `height` names the node the normal map is derived from. A graph that wires the layer stack's fields bakes the same bytes, so the wall above is also:
+
+<!-- kiln: wall-graph.texture.yaml -->
+```yaml
+version: 1
+size: 128
+color: '#8a3b2a'
+occlusion: 0.6
+graph:
+  nodes:
+    - {name: dirt, node: cavity, of: [relief], levels: [0.2, 0.6]}
+    - {name: relief, node: sum, of: [brick, gritHeight], weights: [1, 0.3]}
+    - {name: gritHeight, node: sum, of: [grit], weights: [0.1]}
+    - {name: brick, node: bricks, period: [4, 8], jitter: 0.2}
+    - {name: cell, node: bricks, period: [4, 8], output: cell}
+    - {name: mortar, node: bricks, period: [4, 8], output: mask, invert: true}
+    - {name: grit, node: fbm, period: 16}
+  paint:
+    - {field: cell, color: ['#6e2d20', '#a8543a'], roughness: [0.75, 0.85]}
+    - {field: mortar, color: '#b8b0a0', roughness: 0.95}
+    - {field: grit, color: '#000000', blend: multiply, opacity: 0.3}
+    - {field: dirt, mask: grit, color: '#3a3026', opacity: 0.6}
+  height: relief
+```
+
+- `height`, `slope`, `curvature` and `cavity` nodes read the map of the one node in their `of`, so a graph chooses which field the dirt settles on where a stack always reads the height above it.
+- Vector nodes carry a 3D vector: `uv`, `position` and `normal` (in `space: object` or `world`), a constant `vector` with a `value`, `combine` of three fields, and `vmath` with an `op` of `add`, `subtract`, `multiply`, `divide`, `cross`, `scale` (by `factor`), `normalize` and `abs`, or `dot`, `length` and `distance`, which give fields. `separate` takes one component (`output: x`, `y` or `z`), and a pattern's `vector` names the vector it reads in place of the tile's UV.
+- `noise3d`, `fbm3d` and `voronoi3d` sample a vector, the object-space position by default, at `frequency` cells per unit (scaled by `-scale`), so a pattern runs on across a model's seams and edges without any UVs.
+- A graph that reads `position` or `normal`, or samples in 3D without a vector, has no flat tile: `kiln texture <graph> -bake-3d <model.glb>` bakes it onto the model's UV atlas, where derived maps and `occlusion` do not apply.
+- `-mtlx <file>` writes the graph as a procedural MaterialX 1.39 document an engine evaluates itself, on `-mtlx-shader openpbr` (the default) or `standard_surface`, and validates it first. It exports the vector nodes, the 3D samplers, `sum`, `product`, linear ramps and the `mix`, `multiply`, `add`, `screen`, `darken`, `lighten` and `difference` blends; a 2D tile pattern, derived map, HSV or brightness-contrast step, or any other ramp or blend is an error naming the node. MaterialX noise is its own, so the document matches the bake in structure, not texel for texel:
+
+```sh
+kiln texture rust.texture.yaml -bake-3d crate.glb -size 1024 -o out/crate
+kiln texture rust.texture.yaml -mtlx out/rust.mtlx -mtlx-shader standard_surface
+```
+
 #### Layering texture sets
 
 A `*.texture.yaml` paints procedural fields. To layer existing texture sets, such as `kiln assets` downloads or `kiln texture` output, the way a Blender Mix Shader chain layers Principled BSDFs that read image textures, use `kiln texlayer`. It bakes the stack into the same glTF set, adding `height.png`, plus a `*.material.yaml` (`kiln spec texlayer` lists the stack file's keys):

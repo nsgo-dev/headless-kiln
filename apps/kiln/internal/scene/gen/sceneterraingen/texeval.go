@@ -15,12 +15,16 @@ import (
 type texEval struct {
 	st *sceneassembly.TextureStack
 	// w and h are the texture's width and height; ax and ay, the factors (one of them 1) its longer side multiplies periods by so cells stay square on a non-square texture.
-	w, h    int
-	ax, ay  int
-	seed    uint64
+	w, h   int
+	ax, ay int
+	seed   uint64
+	// scale multiplies the 3D samplers' frequencies, as it does the patterns' periods.
+	scale   float64
 	px, py  []int
 	derived []texDerived // by stage; stage 0 reads a flat height
-	full    texPass
+	// maps holds each graph node of a derived kind's map over the tile, nil for the other layers.
+	maps [][]float64
+	full texPass
 }
 
 // texDerived holds the maps a stage's height-derived references read, nil when no layer of the stage reads one.
@@ -38,15 +42,23 @@ type texScratch struct {
 	field []float64
 	src   [][6]float64
 	have  []bool
+	// vec holds the vector graph nodes' values.
+	vec [][3]float64
+	// pos and nrm are the surface point and normal a spatial graph samples, indexed by space (object, world).
+	pos, nrm [2][3]float64
 }
 
 func (e *texEval) scratch() *texScratch {
 	n := len(e.st.Layers)
-	return &texScratch{field: make([]float64, n), src: make([][6]float64, n), have: make([]bool, n)}
+	sc := &texScratch{field: make([]float64, n), src: make([][6]float64, n), have: make([]bool, n)}
+	if e.st.Graph {
+		sc.vec = make([][3]float64, n)
+	}
+	return sc
 }
 
 func newTexEval(st *sceneassembly.TextureStack, w, h int, scale float64, seed int64) *texEval {
-	e := &texEval{st: st, w: w, h: h, ax: max(1, w/h), ay: max(1, h/w), seed: uint64(seed+st.Seed) ^ 0x9e3779b97f4a7c15}
+	e := &texEval{st: st, w: w, h: h, ax: max(1, w/h), ay: max(1, h/w), seed: uint64(seed+st.Seed) ^ 0x9e3779b97f4a7c15, scale: scale}
 	eff := func(p, floor int) int {
 		if p == 0 {
 			return 0
@@ -68,6 +80,15 @@ func newTexEval(st *sceneassembly.TextureStack, w, h int, scale float64, seed in
 		}
 		heights := e.heightPass(e.plan(writers, true))
 		e.derived[s] = e.derive(heights, s)
+	}
+	// A graph's derived nodes read maps of a field; each follows the nodes it reads, so the maps it needs are made before it.
+	for i := range st.Layers {
+		if l := &st.Layers[i]; sceneassembly.IsDerivedMap(l.Kind) {
+			if e.maps == nil {
+				e.maps = make([][]float64, len(st.Layers))
+			}
+			e.maps[i] = e.derivedMap(l, e.fieldPass(l.Of[0]))
+		}
 	}
 	var writers []int
 	for i := range st.Layers {
@@ -92,6 +113,11 @@ func (e *texEval) plan(writers []int, heightOnly bool) texPass {
 		mark(l.Mask)
 		mark(l.Warp)
 		mark(l.MathWith)
+		mark(l.Vector)
+		// A derived node reads its map, made before the pass, not its field.
+		if sceneassembly.IsDerivedMap(l.Kind) {
+			return
+		}
 		for _, o := range l.Of {
 			mark(o)
 		}
@@ -350,8 +376,22 @@ func (e *texEval) Ref(r, stage, x, y int, sc *texScratch) float64 {
 
 func (e *texEval) Field(i int, sc *texScratch, x, y int, u, v float64) float64 {
 	l := &e.st.Layers[i]
+	if l.Vec {
+		sc.vec[i] = e.vector(l, sc, u, v)
+		return 0
+	}
 	var f float64
 	switch l.Kind {
+	case sceneassembly.PatField:
+		f = e.Ref(l.Of[0], l.Stage, x, y, sc)
+	case sceneassembly.PatHeightMap, sceneassembly.PatSlopeMap, sceneassembly.PatCurvatureMap, sceneassembly.PatCavityMap:
+		f = e.maps[i][y*e.w+x]
+	case sceneassembly.PatSeparate:
+		f = sc.vec[l.Of[0]][l.Output]
+	case sceneassembly.PatVMath:
+		f = vmathField(l.VOp, sc.vec[l.Of[0]], sc.vec[l.Of[len(l.Of)-1]])
+	case sceneassembly.PatNoise3D, sceneassembly.PatFBM3D, sceneassembly.PatVoronoi3D:
+		f = e.sample3D(l, sc)
 	case sceneassembly.PatSum:
 		f = l.Bias
 		for k, r := range l.Of {
@@ -364,7 +404,11 @@ func (e *texEval) Field(i int, sc *texScratch, x, y int, u, v float64) float64 {
 		}
 	default:
 		if !sc.have[l.Src] {
-			sc.src[l.Src] = e.generate(i, sc, x, y, u, v)
+			pu, pv := u, v
+			if l.Vector != sceneassembly.RefNone {
+				pu, pv = sc.vec[l.Vector][0], sc.vec[l.Vector][1]
+			}
+			sc.src[l.Src] = e.generate(i, sc, x, y, pu, pv)
 			sc.have[l.Src] = true
 		}
 		f = sc.src[l.Src][l.Output]
