@@ -125,6 +125,8 @@ func TestMeshSculptCLIUsageErrors(t *testing.T) {
 		{"meshsculpt", in, "-stroke", "0.5,0,0", "-symmetry", "xw", "-o", out},
 		{"meshsculpt", in, "-stroke", "0.5,0,0", "-remesh", "0.8", "-o", out},
 		{"meshsculpt", in, "-stroke", "0.5,0,0", "-max-triangles", "-1", "-o", out},
+		{"meshsculpt", in, "-stroke", "0,0,0 1e300,0,0", "-o", out},
+		{"meshsculpt", in, "-stroke", "0,0,0 0.5,0,0", "-radius", "1e-300", "-o", out},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
