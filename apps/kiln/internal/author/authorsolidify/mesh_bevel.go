@@ -34,6 +34,8 @@ const (
 	bevelMinArea          = 1e-12
 	// bevelGapEps is how far apart, in metres, two face corners on an unbevelled edge must be for closeGaps to stitch between them.
 	bevelGapEps = 1e-7
+	// bevelInLineSin is the sine below which an unweighted edge continues a weighted one in line: an inset corner there would move more than 4 widths, past the miter clamp, so it would not land on any edge for closeGaps to stitch to.
+	bevelInLineSin = 0.25
 )
 
 // BevelOptions configures BevelMesh and BevelBuilt.
@@ -838,8 +840,8 @@ type faceEdgeRef struct {
 	corner int // edge from face.pids[corner] -> face.pids[(corner+1)%m]
 }
 
-// reconstructPolygons merges coplanar adjacent triangles sharing manifold edges into simple planar polygons.
-func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64) []polyFace {
+// reconstructPolygons merges coplanar adjacent triangles sharing manifold edges into simple planar polygons, except across edges that touch a position in keep.
+func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, keep map[uint32]bool) []polyFace {
 	nt := len(sm.Tris)
 	triN := make([][3]float64, nt)
 	triD := make([]float64, nt)
@@ -903,7 +905,7 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 					continue
 				}
 				e := authormeshchair.U32EdgeKey(pa, pb)
-				if len(edgeToTris[e]) != 2 {
+				if len(edgeToTris[e]) != 2 || keep[pa] || keep[pb] {
 					continue
 				}
 				// Must have opposite half-edge in neighbor.
@@ -1107,7 +1109,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 		}
 	}
 
-	faces := reconstructPolygons(sm, posID, posP)
+	faces := reconstructPolygons(sm, posID, posP, weightedRunEnds(sm, posID, posP, weights))
 	if len(faces) == 0 {
 		return 0, 0, 0, unbeveledWeighted, nil
 	}
@@ -1723,7 +1725,50 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world fu
 	sm.Skin = builder.sm.Skin
 	sm.Tris = builder.sm.Tris
 
-	return len(sharpEdges), beveledCorners, clampedWidth, unbeveledWeighted - len(sharpEdges), builder.strengths
+	if opts.Weights {
+		unbeveledWeighted -= len(sharpEdges)
+	}
+	return len(sharpEdges), beveledCorners, clampedWidth, unbeveledWeighted, builder.strengths
+}
+
+// weightedRunEnds returns the positions where a weighted edge ends and an unweighted edge continues it in line, as where only part of an edge loop on a gridded mesh is weighted. Merged into one polygon, the flat faces on either side would have no edge there for the inset corner to slide along, leaving a hole beside the bevel; keeping their triangles' edges at those positions gives it one, so closeGaps can stitch the faces as it does at a corner.
+func weightedRunEnds(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, weights map[[2]uint32]edgemarks.Mark) map[uint32]bool {
+	if len(weights) == 0 {
+		return nil
+	}
+	nbrs := make(map[uint32][]uint32)
+	for _, t := range sm.Tris {
+		for k := range 3 {
+			if pa, pb := posID[t[k]], posID[t[(k+1)%3]]; pa != pb {
+				nbrs[pa] = append(nbrs[pa], pb)
+			}
+		}
+	}
+	var ends map[uint32]bool
+	for e, mk := range weights {
+		if mk.BevelWeight <= 0 {
+			continue
+		}
+		for i, p := range e {
+			dq, lq := vec3Norm64(vec3Sub64(posP[e[1-i]], posP[p]))
+			if lq <= 1e-12 {
+				continue
+			}
+			for _, r := range nbrs[p] {
+				if weights[authormeshchair.U32EdgeKey(p, r)].BevelWeight > 0 {
+					continue
+				}
+				dr, lr := vec3Norm64(vec3Sub64(posP[r], posP[p]))
+				if lr > 1e-12 && authormeshchair.Dot64(dq, dr) < 0 && vec3Len64(authormeshchair.Cross64(dq, dr)) < bevelInLineSin {
+					if ends == nil {
+						ends = make(map[uint32]bool)
+					}
+					ends[p] = true
+				}
+			}
+		}
+	}
+	return ends
 }
 
 // applyBevelWeightedNormals computes Blender-style face-strength + area-weighted vertex normals.
