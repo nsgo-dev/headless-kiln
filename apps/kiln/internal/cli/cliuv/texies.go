@@ -47,7 +47,7 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&layout, "layout", "hcross", "cubemap cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
 	fs.StringVar(&preview, "preview", "512x256", "preview `WxH` in pixels")
 	fs.BoolVar(&linear, "linear", false, "write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit")
-	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it")
+	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it")
 	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
 	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -out-dir (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -109,7 +109,10 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		var spotRoll float64
 		if scene != "" {
-			// The light is checked, and the cookie turned to its frame, before anything is written.
+			// The light and the cookie's place under the asset root are checked, and the cookie turned to the light's frame, before anything is written.
+			if err := lightcookie.CheckAttach(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: lightcookie.IESFile(outDir, name, lightcookie.OutSpot), AssetRoot: assetRoot}); err != nil {
+				return err
+			}
 			if spotRoll, err = lightcookie.SpotCookieRoll(scene, light); err != nil {
 				return err
 			}

@@ -112,6 +112,15 @@ func AttachProjector(opts AttachOptions) (Attachment, error) {
 	return att, nil
 }
 
+// CheckAttach checks, before the cookie is written, that AttachProjector can give opts.Cookie to the spot light opts.Light in opts.Scene: the light exists and is a spot light, and the cookie lies under the asset root. A command calls it first so a refused attach leaves no texture behind.
+func CheckAttach(opts AttachOptions) error {
+	if _, err := projectorPath(opts.Scene, opts.AssetRoot, opts.Cookie); err != nil {
+		return err
+	}
+	_, _, err := readSpotLight(opts.Scene, opts.Light)
+	return err
+}
+
 // projectorPath returns cookie's slash-separated path from the asset root (the scene's directory when root is empty), which must contain it.
 func projectorPath(scene, root, cookie string) (string, error) {
 	if root == "" {
