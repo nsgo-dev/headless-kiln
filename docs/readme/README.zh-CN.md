@@ -39,7 +39,13 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 
 ## 安装
 
-Kiln 需要 `apps/kiln/go.mod` 中声明的 Go 版本。在克隆仓库后运行：
+从 [GitHub Releases](https://github.com/nsgo-dev/headless-kiln/releases) 下载对应系统的压缩包，里面有 `kiln` 和 `kiln-preview`。有改动时每周一发布一个版本。也可以用 Go 安装发布版本，需要 `apps/kiln/go.mod` 中声明的 Go 版本：
+
+```sh
+go install github.com/nsgo-dev/headless-kiln/apps/kiln/cmd/kiln@latest
+```
+
+要构建当前的 `main`，在克隆仓库后运行：
 
 ```sh
 cd apps/kiln
@@ -54,7 +60,7 @@ kiln skill -install claude,codex
 
 `agents` 安装到 `~/.agents/skills`，给出路径则安装到该技能目录。
 
-`kiln preview` 在 `kiln-preview` 中显示模型与场景。它是基于 NSGo 的桌面查看器，需要显示器。在同一个克隆中把它安装到 `kiln` 旁边：
+`kiln preview` 在 `kiln-preview` 中显示模型与场景。它是基于 NSGo 的桌面查看器，需要显示器。发布的压缩包里已经包含它；从克隆构建时，把它安装到 `kiln` 旁边：
 
 ```sh
 cd apps/preview

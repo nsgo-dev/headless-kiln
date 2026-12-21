@@ -39,7 +39,13 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 
 ## Install
 
-Kiln requires the Go version in `apps/kiln/go.mod`. From a clone of this repository:
+Download the archive for your system from [GitHub Releases](https://github.com/nsgo-dev/headless-kiln/releases); it holds `kiln` and `kiln-preview`. A release goes out every Monday when there are changes. Or install a release with Go, which needs the Go version in `apps/kiln/go.mod`:
+
+```sh
+go install github.com/nsgo-dev/headless-kiln/apps/kiln/cmd/kiln@latest
+```
+
+To build the current `main` instead, from a clone of this repository:
 
 ```sh
 cd apps/kiln
@@ -54,7 +60,7 @@ kiln skill -install claude,codex
 
 `agents` installs it in `~/.agents/skills`, and a path installs it in that skills directory.
 
-`kiln preview` shows models and scenes in `kiln-preview`, a desktop viewer built with NSGo that needs a display. Install it next to `kiln`, from the same clone:
+`kiln preview` shows models and scenes in `kiln-preview`, a desktop viewer built with NSGo that needs a display. The release archives include it; when building from a clone, install it next to `kiln`:
 
 ```sh
 cd apps/preview
