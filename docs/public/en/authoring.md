@@ -1728,7 +1728,7 @@ Every frame starts from the rest pose the scene file gives, so a frame never dep
 
 ## Sculpt files
 
-A sculpt file (`*.sculpt.yaml`) is kiln's own format, not an NSGo Game file: `kiln sculpt` blends signed-distance primitives into one smooth organic surface and writes it as a watertight `.glb`, `.obj` or `.stl` mesh, which a scene file can then load with `model:`. `kiln init -template sculpt` writes a starting creature.
+A sculpt file (`*.sculpt.yaml`) is kiln's own format, not an NSGo Game file: `kiln sculpt` blends signed-distance primitives into one smooth organic surface and writes it as a watertight `.glb`, `.obj` or `.stl` mesh, which a scene file can then load with `model:`. `kiln init -template sculpt` writes a starting creature that shows the structure a game asset needs: scales as [surface detail](#surface-detail), horns with [crisp edges](#crisp-edges), a frill of [separate shells](#separate-shells) and material edges set by `colorBlend`, each explained by a comment.
 
 <!-- kiln: blob.sculpt.yaml -->
 ```yaml
