@@ -544,7 +544,7 @@ func (g *graph) under(dir string) []string {
 }
 
 // sourceSuffixes are the kiln sources a .glb or .gltf of the same name beside them is built from.
-var sourceSuffixes = []string{".sculpt.yaml", ".cad.yaml", ".assembly.yaml", ".character.yaml", ".link.yaml"}
+var sourceSuffixes = []string{".sculpt.yaml", ".cad.yaml", ".assembly.yaml", ".character.yaml", ".link.yaml", ".link.yml"}
 
 // scanSidecars links files to the sidecars named after them and models to the sources beside them.
 func (g *graph) scanSidecars() {
