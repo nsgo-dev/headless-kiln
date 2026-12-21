@@ -544,6 +544,11 @@ func (d *Doc) defaults() {
 				d.End = max(d.End, k.Frame)
 			}
 		}
+		if d.Armature != nil {
+			for _, p := range d.Armature.Poses {
+				d.End = max(d.End, p.Frame)
+			}
+		}
 		d.End = max(d.End, d.Start)
 	}
 }
@@ -620,7 +625,7 @@ func Format() (*formspec.Format, error) {
 			"Doc.height":          {Required: true, Unit: "px"},
 			"Doc.fps":             {Default: "24"},
 			"Doc.start":           {Default: "1"},
-			"Doc.end":             {Doc: "default the last keyframe"},
+			"Doc.end":             {Doc: "default the last keyframe or pose"},
 			"Doc.loop":            {Doc: "recorded in the atlas"},
 			"Doc.background":      {Doc: "#rrggbbaa; default transparent"},
 			"Doc.armature":        {Doc: "bones the armature modifier bends strokes with"},

@@ -4753,14 +4753,13 @@ kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg -lottie sla
 - A point is `[x, y, pressure, strength]` in pixels from the top left: pressure scales the stroke's `thickness` and strength is its alpha. Lines are round-jointed with `round` or `flat` caps, and `material: fill` or `both` fills the polygon the points close.
 - A layer with `interpolate: true` tweens each stroke toward the same stroke of the next keyframe when their point counts match; the others hold.
 - Modifiers run in order on every frame, as Grease Pencil's do: `build` draws strokes on, erases them or fades them over `length` frames after each keyframe (or after `startFrame`, so tweens do not restart it); `noise` wobbles them and changes every `step` frames, like drawings on twos; `time` loops, reverses or ping-pongs the keyframes a layer shows.
-- Bones bend cut-out and line-art characters as Grease Pencil's armature does. The file's `armature` lists `bones` in rest pose, each from `head` to `tail` and following its `parent`, and `poses` on the file's frames turn them clockwise by `rotation` degrees about the head, move the head by `location` in the parent's axes and stretch them by `scale`, each bone easing between the keys that name it. A layer's `armature` modifier, listed first, moves every point by the bones weighted on it: the point's own `weights`, else all on its stroke's `bone`, else automatically by distance, 1 / (1 + d²)² for a point d pixels from each bone at rest, so bones blend only near their joints. A `time` modifier changes the drawings a layer shows but not the pose.
+- Bones bend cut-out and line-art characters as Grease Pencil's armature does. The file's `armature` lists `bones` in rest pose, each from `head` to `tail` and following its `parent`, and `poses` on the file's frames turn them clockwise by `rotation` degrees about the head, move the head by `location` in the parent's axes and stretch them by `scale`, each bone easing between the keys that name it. A layer's `armature` modifier, listed first, moves every point by the bones weighted on it: the point's own `weights`, else all on its stroke's `bone`, else automatically by distance, 1 / (1 + d²)² for a point d pixels from each bone at rest, so bones blend only near their joints. A `time` modifier changes the drawings a layer shows but not the pose, and without an `end` the file runs to its last drawing or pose.
 
 <!-- kiln: arm.strokes.yaml -->
 ```yaml
 version: 1
 width: 128
 height: 64
-end: 12
 armature:
   bones:
     - {name: upper, head: [16, 56], tail: [64, 56]}
