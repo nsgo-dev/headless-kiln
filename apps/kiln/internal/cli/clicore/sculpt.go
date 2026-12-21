@@ -32,7 +32,7 @@ type SculptResult struct {
 	UVCharts        int                                   `json:"uvCharts,omitempty"`
 	Bounds          *scenecore4.Box                       `json:"bounds,omitempty"`
 	Topology        map[string]scenetopology.TopologyInfo `json:"topology,omitempty"`
-	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, .fbx or USD file, while the other formats stay one mesh.
+	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, .fbx, .dae or USD file, while the other formats stay one mesh.
 	Materials []scenesculpt.SculptMaterialUse `json:"materials,omitempty"`
 	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
 	Paints []scenesculpt.SculptPaintUse `json:"paints,omitempty"`

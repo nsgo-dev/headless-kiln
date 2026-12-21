@@ -138,7 +138,7 @@ func TestSculptNormalMapUsage(t *testing.T) {
 	}{
 		{[]string{"-normal-map", "100"}, "-normal-map must be auto, off or a power of two"},
 		{[]string{"-normal-map", "256", "-color-texture", "512"}, "must be the same size"},
-		{[]string{"-normal-map", "256", "-o", filepath.Join(dir, "ball.obj")}, "-normal-map 256 needs a .glb, .fbx or USD output"},
+		{[]string{"-normal-map", "256", "-o", filepath.Join(dir, "ball.obj")}, "-normal-map 256 needs a .glb, .fbx, .dae or USD output"},
 	} {
 		args := append([]string{"sculpt", in, "-o", filepath.Join(dir, "ball.glb")}, c.args...)
 		code, _, stderr := clitest1.RunCapture(t, args...)

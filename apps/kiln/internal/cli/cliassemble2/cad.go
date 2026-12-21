@@ -41,7 +41,7 @@ import (
 var CadCommand = &Command{
 	Name:    "cad",
 	Args:    "<file.cad.yaml>",
-	Summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD",
+	Summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD",
 	Define:  defineCAD,
 }
 
@@ -287,9 +287,9 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 				})
 			}
 			var eds []diag.Diagnostic
-			// STL and OBJ declare no unit, so they keep the one kiln reads them back in (millimetres and metres) whatever the file's units.
+			// STL, OBJ and PLY declare no unit, so they keep the one kiln reads them back in (millimetres and metres) whatever the file's units, and Collada is written in metres.
 			unit := asm.Units
-			if format == "stl" || format == "obj" {
+			if format == "stl" || format == "obj" || format == "ply" || format == "dae" {
 				unit = ""
 			}
 			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Unit: unit, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})

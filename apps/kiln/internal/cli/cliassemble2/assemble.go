@@ -42,7 +42,7 @@ import (
 var AssembleCommand = &Command{
 	Name:    "assemble",
 	Args:    "<file.assembly.yaml>",
-	Summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .3mf, .step, .fbx or USD",
+	Summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD",
 	Define:  defineAssemble,
 }
 
@@ -227,7 +227,7 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 							File:     srcPath,
 							Object:   part.ID,
 							Message:  fmt.Sprintf("part %q: an .%s carries no morph targets, so the output leaves out the sculpt's %d shapes", part.ID, format, len(b.Morphs.Shapes)),
-							Fix:      "write a .glb, .fbx or USD file to keep them",
+							Fix:      "write a .glb, .fbx, .dae or USD file to keep them",
 						})
 					}
 				}

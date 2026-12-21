@@ -315,39 +315,41 @@ func cleanZero(v float32) float32 {
 	return v
 }
 
-// The Format* reports are the one record of what each mesh output format (glb, obj, stl, 3mf, step, fbx, usda or usdz) carries, read by MeshFormatDrops and by the commands that warn about or prepare for what a format leaves out.
+// The Format* reports are the one record of what each mesh output format (glb, obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) carries, read by MeshFormatDrops and by the commands that warn about or prepare for what a format leaves out.
 
-// FormatKeepsMaterials reports whether a format output keeps several named PBR materials, one per part, as .glb does: .obj through its .mtl, .fbx and USD. 3MF and STEP keep only base colours, and STL none.
+// FormatKeepsMaterials reports whether a format output keeps several named PBR materials, one per part, as .glb does: .obj through its .mtl, .fbx, Collada and USD. 3MF and STEP keep only base colours, PLY only base colours baked into its vertex colours, and STL none.
 func FormatKeepsMaterials(format string) bool {
 	switch format {
-	case "glb", "obj", "fbx", "usda", "usdz":
+	case "glb", "obj", "fbx", "dae", "usda", "usdz":
 		return true
 	}
 	return false
 }
 
-// FormatKeepsVertexColours reports whether a format output keeps per-vertex colours: .glb, .fbx and USD.
-func FormatKeepsVertexColours(format string) bool { return FormatKeepsSkins(format) }
+// FormatKeepsVertexColours reports whether a format output keeps per-vertex colours: .glb, .fbx, Collada, USD and PLY.
+func FormatKeepsVertexColours(format string) bool { return format == "ply" || FormatKeepsSkins(format) }
 
-// FormatKeepsSkins reports whether a format output keeps skins and animation clips: .glb, .fbx and USD; the others are written at the rest pose.
+// FormatKeepsSkins reports whether a format output keeps skins and animation clips: .glb, .fbx, Collada and USD; the others are written at the rest pose.
 func FormatKeepsSkins(format string) bool {
 	switch format {
-	case "glb", "fbx", "usda", "usdz":
+	case "glb", "fbx", "dae", "usda", "usdz":
 		return true
 	}
 	return false
 }
 
-// FormatKeepsMorphs reports whether a format output keeps morph targets and the weights clips that play them: .glb, .fbx (a BlendShape deformer) and USD (BlendShape prims).
+// FormatKeepsMorphs reports whether a format output keeps morph targets and the weights clips that play them: .glb, .fbx (a BlendShape deformer), Collada (a morph controller) and USD (BlendShape prims).
 func FormatKeepsMorphs(format string) bool { return FormatKeepsSkins(format) }
 
-// FormatKeepsUVs reports whether a format output keeps texture coordinates: .glb, .obj, .fbx and USD.
-func FormatKeepsUVs(format string) bool { return format == "obj" || FormatKeepsSkins(format) }
+// FormatKeepsUVs reports whether a format output keeps texture coordinates: .glb, .obj, .ply, .fbx, Collada and USD.
+func FormatKeepsUVs(format string) bool {
+	return format == "obj" || format == "ply" || FormatKeepsSkins(format)
+}
 
-// FormatKeepsNormalMaps reports whether a format output keeps a material's decoded base colour and normal maps beside its UVs: .glb, .fbx and USD. An .obj's .mtl keeps only the base colour map.
+// FormatKeepsNormalMaps reports whether a format output keeps a material's decoded base colour and normal maps beside its UVs: .glb, .fbx, Collada and USD. An .obj's .mtl keeps only the base colour map.
 func FormatKeepsNormalMaps(format string) bool { return FormatKeepsSkins(format) }
 
-// FormatKeepsORMMaps reports whether a format output keeps a material's decoded occlusion and metallic-roughness maps: .glb and USD, whose UsdPreviewSurface reads them; an .fbx has no slot for either.
+// FormatKeepsORMMaps reports whether a format output keeps a material's decoded occlusion and metallic-roughness maps: .glb and USD, whose UsdPreviewSurface reads them; an .fbx and Collada's common profile have no slot for either.
 func FormatKeepsORMMaps(format string) bool {
 	switch format {
 	case "glb", "usda", "usdz":
@@ -362,7 +364,7 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, 3mf, step, fbx, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image. USD keeps skins, vertex colours and every decoded map UsdPreviewSurface has an input for, so it drops only transmission maps and maps without a decoded image, such as KTX2 textures.
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image; a dae drops those and the roughness map as well. USD keeps skins, vertex colours and every decoded map UsdPreviewSurface has an input for, so it drops only transmission maps and maps without a decoded image, such as KTX2 textures.
 func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 	if b == nil {
 		return nil
@@ -385,12 +387,12 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := p.Material
-			if format == "fbx" {
+			if format == "fbx" || format == "dae" {
 				for _, mp := range []struct {
 					name string
 					t    *scenemodel.Texture
 				}{{"base colour", m.BaseColorTexture}, {"normal", m.NormalTexture}, {"roughness", m.RoughnessTexture}, {"emissive", m.EmissiveTexture}} {
-					if mp.t != nil && mp.t.Image == nil {
+					if mp.t != nil && (mp.t.Image == nil || format == "dae" && mp.name == "roughness") {
 						addMap(mp.name, mp.t)
 					}
 				}

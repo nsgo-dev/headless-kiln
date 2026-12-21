@@ -22,8 +22,8 @@ import (
 
 var ConvertCommand = &cliassemble2.Command{
 	Name:    "convert",
-	Args:    "<model.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>",
-	Summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins and node animations, an Ogawa Alembic .abc cache with its Xforms and PolyMeshes, moving points becoming one morph target per sample keyed by a clip, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC_springBone, reporting what each leaves out, or any other model kiln import reads",
+	Args:    "<model.fbx|.usda|.usdz|.dae|.abc|.3mf|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>",
+	Summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins, morph targets and node animations, an Ogawa Alembic .abc cache with its Xforms and PolyMeshes, moving points becoming one morph target per sample keyed by a clip, a 3MF .3mf package with its build items, components and base materials, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC_springBone, reporting what each leaves out, or any other model kiln import reads",
 	Define:  defineConvert,
 }
 
@@ -48,6 +48,8 @@ type ConvertResult struct {
 	VRM *scenelod.VRMImportReport `json:"vrm,omitempty"`
 	// Alembic is what the conversion of an .abc read and left out.
 	Alembic *sceneimport.Report `json:"alembic,omitempty"`
+	// ThreeMF is what the conversion of a .3mf read and left out.
+	ThreeMF *sceneimport.Report `json:"threeMF,omitempty"`
 }
 
 func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -71,7 +73,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		in := args[0]
 		if !clicore.IsMeshModel(in) && !climesh.IsVRM(in) {
-			return clicore.Usagef("convert reads a .fbx, .usda, .usdz, .usd, .dae, .abc, .vox, .ply, .map, .vrm, .gltf, .obj, .stl or .glb model, got %q", in)
+			return clicore.Usagef("convert reads a .fbx, .usda, .usdz, .usd, .dae, .abc, .3mf, .vox, .ply, .map, .vrm, .gltf, .obj, .stl or .glb model, got %q", in)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, in, mapScale)
 		if err != nil {
@@ -172,6 +174,13 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return fail(err)
 			}
 			glb = data
+		} else if climesh.Is3MF(in) {
+			data, rep, err := climesh.Convert3MFFile(in)
+			doc.ThreeMF = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
 		} else {
 			sc, ds, err := climesh.LoadAssetScene(in)
 			doc.Diagnostics = ds
@@ -199,7 +208,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					fmt.Fprintf(a.Stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
 				}
 			}
-			for _, r := range []*sceneimport.Report{doc.USD, doc.Collada, doc.Alembic} {
+			for _, r := range []*sceneimport.Report{doc.USD, doc.Collada, doc.Alembic, doc.ThreeMF} {
 				if r == nil {
 					continue
 				}
@@ -215,6 +224,8 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					if r.Frames > 0 {
 						name += fmt.Sprintf(", %d samples at %g fps", r.Frames, r.FPS)
 					}
+				case "3mf":
+					name = "3MF"
 				}
 				fmt.Fprintf(a.Stdout, "  %s, %s up, %g m per unit: %d meshes, %d triangles, %d materials, %d textures, %d skins, clips %s\n", name, r.Up, r.UnitScale, r.Meshes, r.Triangles, r.Materials, r.Textures, r.Skins, strings.Join(r.Clips, ", "))
 				for _, d := range r.Dropped {
