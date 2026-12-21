@@ -21,8 +21,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
 )
 
 // skillCommandSpan matches a code span in the skill that runs kiln, such as `kiln check -budget`.
