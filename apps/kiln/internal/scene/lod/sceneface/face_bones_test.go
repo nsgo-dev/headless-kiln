@@ -272,7 +272,7 @@ func weightOf(sv skinnedVert, j int) float64 {
 func TestAddFaceBones(t *testing.T) {
 	fx := faceFixture{eyes: true, lids: true, slit: true, pupilTiltDegs: 5}
 	b := riggedFaceFixture(t, fx)
-	rep, err := AddFaceBones(b, FaceBonesOptions{Kinds: FaceBoneKinds})
+	rep, err := AddFaceBones(b, FaceBonesOptions{Kinds: []string{FaceBoneJaw, FaceBoneEyes, FaceBoneLids}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestAddFaceBones(t *testing.T) {
 		t.Errorf("a 20 degree jaw turn moves vertices above the mouth line by up to %g m and %d below it", maxAbove, moved)
 	}
 
-	again, err := AddFaceBones(riggedFaceFixture(t, fx), FaceBonesOptions{Kinds: FaceBoneKinds})
+	again, err := AddFaceBones(riggedFaceFixture(t, fx), FaceBonesOptions{Kinds: []string{FaceBoneJaw, FaceBoneEyes, FaceBoneLids}})
 	if err != nil || !reflect.DeepEqual(rep, again) {
 		t.Errorf("a second fit differs: %+v, %v", again, err)
 	}
@@ -368,7 +368,7 @@ func TestAddFaceBonesCrease(t *testing.T) {
 func TestAddFaceBonesSkips(t *testing.T) {
 	b := riggedFaceFixture(t, faceFixture{})
 	n := len(scenelod.HumanoidSkin(b).Joints)
-	rep, err := AddFaceBones(b, FaceBonesOptions{Kinds: FaceBoneKinds})
+	rep, err := AddFaceBones(b, FaceBonesOptions{Kinds: []string{FaceBoneJaw, FaceBoneEyes, FaceBoneLids}})
 	if err != nil {
 		t.Fatal(err)
 	}

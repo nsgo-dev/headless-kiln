@@ -24,13 +24,16 @@ import (
 
 // The kinds of face bone AddFaceBones adds.
 const (
-	FaceBoneJaw  = "jaw"
-	FaceBoneEyes = "eyes"
-	FaceBoneLids = "lids"
+	FaceBoneJaw    = "jaw"
+	FaceBoneEyes   = "eyes"
+	FaceBoneLids   = "lids"
+	FaceBoneBrows  = "brows"
+	FaceBoneCheeks = "cheeks"
+	FaceBoneLips   = "lips"
 )
 
 // FaceBoneKinds are the kinds kiln rig -face-bones takes, in the order AddFaceBones adds them.
-var FaceBoneKinds = []string{FaceBoneJaw, FaceBoneEyes, FaceBoneLids}
+var FaceBoneKinds = []string{FaceBoneJaw, FaceBoneEyes, FaceBoneLids, FaceBoneBrows, FaceBoneCheeks, FaceBoneLips}
 
 // The eyelid joints AddFaceBones adds under the head, each pivoting at its eye's centre: [side][upper, lower], right first as the eye joints are.
 var eyelidJoints = [2][2]string{{"RightUpperEyelid", "RightLowerEyelid"}, {"LeftUpperEyelid", "LeftLowerEyelid"}}
@@ -43,6 +46,9 @@ const (
 	PupilIris     = "iris"
 	PupilMaterial = "material"
 	PupilHead     = "head"
+	// PlacedEyes and PlacedProportion say what placed a brow or cheek joint: the loose eyeballs found in the head, or a head's usual proportions when it has none.
+	PlacedEyes       = "eyes"
+	PlacedProportion = "proportion"
 )
 
 // FaceBonesOptions steer AddFaceBones.
@@ -94,6 +100,9 @@ type FaceBonesReport struct {
 	Jaw     *FaceJaw       `json:"jaw,omitempty"`
 	Eyes    []FaceEye      `json:"eyes,omitempty"`
 	Lids    []FaceLid      `json:"lids,omitempty"`
+	Brows   []FaceRegion   `json:"brows,omitempty"`
+	Cheeks  []FaceRegion   `json:"cheeks,omitempty"`
+	Lips    []FaceRegion   `json:"lips,omitempty"`
 	Skipped []FaceBoneSkip `json:"skipped,omitempty"`
 }
 
@@ -129,7 +138,7 @@ func (h *faceHead) Pos(fv faceVert) [3]float64 {
 	return h.m.World[fv.k][fv.v]
 }
 
-// AddFaceBones adds jaw, eye and eyelid joints under the Head of b, a humanoid kiln rig rigged standing along +Y facing +Z, fitted to the character's own head, and weights its vertices to them so gaze and talking work by bones rather than blend shapes. Eyes are found as loose, roughly spherical parts in the front of the head, one each side, and bound wholly to their joint; lids as the skin hugging the eyeballs above and below; the jaw from the mouth line, a lip seam or crease on the lower face or o.MouthLine, taking weight from Head below it alone. A kind the head does not show is skipped and reported, not guessed.
+// AddFaceBones adds jaw, eye, eyelid, brow, cheek and lip joints under the Head of b, a humanoid kiln rig rigged standing along +Y facing +Z, fitted to the character's own head, and weights its vertices to them so gaze, expressions and talking work by bones rather than blend shapes. Eyes are found as loose, roughly spherical parts in the front of the head, one each side, and bound wholly to their joint; lids as the skin hugging the eyeballs above and below; the jaw from the mouth line, a lip seam or crease on the lower face or o.MouthLine, taking weight from Head below it alone. Brows and cheeks take soft regions of the face's front placed from the eyeballs, or a head's usual proportions when it has none, and the lips soft regions either side of the mouth line and at its corners, the lower lip under Jaw. A kind that needs what the head does not show is skipped and reported, not guessed.
 func AddFaceBones(b *scenemodel.Built, o FaceBonesOptions) (*FaceBonesReport, error) {
 	want := func(k string) bool { return slices.Contains(o.Kinds, k) }
 	if want(FaceBoneLids) && !want(FaceBoneEyes) {
@@ -191,11 +200,17 @@ func AddFaceBones(b *scenemodel.Built, o FaceBonesOptions) (*FaceBonesReport, er
 		eyeY = h.chin + 0.55*h.height()
 	}
 
+	var mouth *faceMouth
+	var mouthWhy string
+	if want(FaceBoneJaw) || want(FaceBoneLips) || want(FaceBoneCheeks) {
+		mouth, mouthWhy = findMouth(h, eyeY, o.MouthLine)
+	}
 	var jaw *faceJawFit
 	if want(FaceBoneJaw) && !have(FaceBoneJaw, scenecore1.JawJoint) {
-		var why string
-		if jaw, why = fitJaw(h, eyeY, o.MouthLine); jaw == nil {
-			rep.Skipped = append(rep.Skipped, FaceBoneSkip{Kind: FaceBoneJaw, Reason: why})
+		if mouth == nil {
+			rep.Skipped = append(rep.Skipped, FaceBoneSkip{Kind: FaceBoneJaw, Reason: mouthWhy})
+		} else {
+			jaw = fitJaw(h, eyeY, mouth)
 		}
 	}
 	var lids [2][2]map[faceVert]float64
@@ -209,6 +224,26 @@ func AddFaceBones(b *scenemodel.Built, o FaceBonesOptions) (*FaceBonesReport, er
 		}
 	} else if want(FaceBoneLids) && len(eyes) != 2 && !slices.ContainsFunc(rep.Skipped, func(s FaceBoneSkip) bool { return s.Kind == FaceBoneLids }) {
 		rep.Skipped = append(rep.Skipped, FaceBoneSkip{Kind: FaceBoneLids, Reason: "no eye joints were added for the lids to pivot at"})
+	}
+	// The brows, cheeks and lips are placed before any weight moves, so their pivots sit on the surface Head carries at rest.
+	var regionKinds []string
+	for _, k := range []string{FaceBoneBrows, FaceBoneCheeks, FaceBoneLips} {
+		if !want(k) || have(k, faceBoneNames(k)...) {
+			continue
+		}
+		if k == FaceBoneLips && mouth == nil {
+			rep.Skipped = append(rep.Skipped, FaceBoneSkip{Kind: k, Reason: mouthWhy})
+			continue
+		}
+		regionKinds = append(regionKinds, k)
+	}
+	var regions []faceRegionFit
+	if len(regionKinds) > 0 {
+		var placeEyes []faceEyeball
+		if slices.Contains(regionKinds, FaceBoneBrows) || slices.Contains(regionKinds, FaceBoneCheeks) {
+			placeEyes = regionEyes(h, eyes)
+		}
+		regions = fitFaceRegions(h, regionKinds, placeEyes, eyeY, mouth)
 	}
 
 	headRot := h.sk.Joints[h.head].WorldTransform().Rot.Norm()
@@ -277,6 +312,11 @@ func AddFaceBones(b *scenemodel.Built, o FaceBonesOptions) (*FaceBonesReport, er
 			}
 		}
 	}
+	if len(regions) > 0 {
+		if err := addFaceRegions(h, rep, regions); err != nil {
+			return nil, err
+		}
+	}
 	return rep, nil
 }
 
@@ -289,6 +329,12 @@ func faceBoneNames(kind string) []string {
 		return []string{scenecore1.RightEyeJoint, scenecore1.LeftEyeJoint}
 	case FaceBoneLids:
 		return []string{eyelidJoints[0][0], eyelidJoints[0][1], eyelidJoints[1][0], eyelidJoints[1][1]}
+	case FaceBoneBrows:
+		return []string{browJoints[0][0], browJoints[0][1], browJoints[1][0], browJoints[1][1]}
+	case FaceBoneCheeks:
+		return cheekJoints[:]
+	case FaceBoneLips:
+		return lipJoints[:]
 	}
 	return nil
 }
@@ -635,33 +681,48 @@ type faceJawFit struct {
 	order   []faceVert
 }
 
-// fitJaw finds the mouth line, places the jaw at the jaw hinge behind and above the mouth's corners, and shares out the weight below the line; nil, with the reason, when there is no mouth line.
-func fitJaw(h *faceHead, eyeY float64, given *float64) (*faceJawFit, string) {
-	j := &faceJawFit{share: map[faceVert]float64{}}
-	half := 0.18 * h.width()
+// faceMouth is the mouth line the jaw and the lips are fitted to: its height, how it was found (MouthSeam, MouthCrease or MouthGiven), its corners on the surface, right then left, and half its width.
+type faceMouth struct {
+	y       float64
+	how     string
+	corners [2][3]float64
+	half    float64
+}
+
+// findMouth finds the mouth line: given, else the lips' open seam, else the fold between closed lips; nil, with the reason, when there is none.
+func findMouth(h *faceHead, eyeY float64, given *float64) (*faceMouth, string) {
+	m := &faceMouth{half: 0.18 * h.width()}
 	switch {
 	case given != nil:
-		j.mouthY, j.how = *given, MouthGiven
-		if j.mouthY <= h.chin || j.mouthY >= eyeY {
-			return nil, fmt.Sprintf("the mouth line at %.4g is not between the chin at %.4g and the eyes at %.4g", j.mouthY, h.chin, eyeY)
+		m.y, m.how = *given, MouthGiven
+		if m.y <= h.chin || m.y >= eyeY {
+			return nil, fmt.Sprintf("the mouth line at %.4g is not between the chin at %.4g and the eyes at %.4g", m.y, h.chin, eyeY)
 		}
 	default:
 		if y, c, ok := mouthSeam(h, eyeY); ok {
-			j.mouthY, j.how, j.corners = y, MouthSeam, c
-			half = max((c[1][0]-c[0][0])/2, 0.02*h.width())
+			m.y, m.how, m.corners = y, MouthSeam, c
+			m.half = max((c[1][0]-c[0][0])/2, 0.02*h.width())
 		} else if y, ok := mouthCrease(h, eyeY); ok {
-			j.mouthY, j.how = y, MouthCrease
+			m.y, m.how = y, MouthCrease
 		} else {
 			return nil, "no lip seam or crease on the lower face to take as the mouth line; give it with -mouth-line y=<height>"
 		}
 	}
-	front := h.hi[2]
-	if j.how != MouthSeam {
-		j.corners = [2][3]float64{{h.Cx() - half, j.mouthY, front}, {h.Cx() + half, j.mouthY, front}}
-		for s, c := range j.corners {
-			j.corners[s][2] = surfaceFront(h, c[0], c[1], front)
+	if m.how != MouthSeam {
+		front := h.hi[2]
+		m.corners = [2][3]float64{{h.Cx() - m.half, m.y, front}, {h.Cx() + m.half, m.y, front}}
+		for s, c := range m.corners {
+			m.corners[s][2] = surfaceFront(h, c[0], c[1], front)
 		}
 	}
+	return m, ""
+}
+
+// fitJaw places the jaw at the jaw hinge behind and above the mouth's corners and shares out the weight below the mouth line.
+func fitJaw(h *faceHead, eyeY float64, mouth *faceMouth) *faceJawFit {
+	j := &faceJawFit{share: map[faceVert]float64{}, mouthY: mouth.y, how: mouth.how, corners: mouth.corners}
+	half := mouth.half
+	front := h.hi[2]
 	// The hinge sits in front of the ear: behind the corners by nearly half the head's depth and a share of the way up to the eyes.
 	cornerZ := min(j.corners[0][2], j.corners[1][2])
 	j.pivot = [3]float64{h.Cx(), j.mouthY + 0.4*(eyeY-j.mouthY), min(front-0.45*h.depth(), cornerZ-0.1*h.depth())}
@@ -687,7 +748,7 @@ func fitJaw(h *faceHead, eyeY float64, given *float64) (*faceJawFit, string) {
 			}
 		}
 	}
-	return j, ""
+	return j
 }
 
 // surfaceFront is the front-most z of the head's vertices near x, y, or fallback when none is near.
