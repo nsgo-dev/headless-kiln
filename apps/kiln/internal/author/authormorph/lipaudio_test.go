@@ -325,3 +325,35 @@ func TestParseVisemeCuesJSON(t *testing.T) {
 		}
 	}
 }
+
+// A -smooth far longer than the clip holds one viseme rather than sizing the recognizer's state space by it.
+func TestLipAudioHugeSmooth(t *testing.T) {
+	pcm := refPCM(refVoices[0])
+	for _, smooth := range []float64{100, 1e15, 1e20, math.MaxFloat64} {
+		for _, text := range []string{"", refLine.text} {
+			cues, _, err := LipAudioCues(pcm, LipAudioOptions{Text: text, Smooth: smooth})
+			if err != nil {
+				t.Fatalf("smooth %g, text %q: %v", smooth, text, err)
+			}
+			if text == "" && len(lipOnsets(cues)) != 1 {
+				t.Errorf("smooth %g: %d visemes, want 1", smooth, len(lipOnsets(cues)))
+			}
+		}
+	}
+}
+
+// A hold longer than the recognizer enforces itself still keeps every viseme on for at least that long.
+func TestLipDecodeLongHold(t *testing.T) {
+	pcm := refPCM(refVoices[0])
+	probs := lipFrameProbs(lipAnalyze(lipResample(pcm.Samples, pcm.SampleRate)))
+	hold := 2 * lipDecodeMaxHold
+	runs := lipDecode(probs, hold)
+	if len(runs) < 2 {
+		t.Fatalf("%d runs, want the line's visemes", len(runs))
+	}
+	for _, r := range runs {
+		if r.end-r.start < hold {
+			t.Errorf("run %v is %d frames, want >= %d", r, r.end-r.start, hold)
+		}
+	}
+}
