@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -55,6 +56,11 @@ type BevelOptions struct {
 
 	// Affect picks edges (the default when empty) or vertices; with vertices, Width is the cut distance along each edge from a corner.
 	Affect BevelAffect
+
+	// Weights bevels only edges with a bevel weight in Marks, each Width times its weight wide, whatever their angle, as Blender's Weight limit method does.
+	Weights bool
+	// Marks are edge marks in world space (mesh space for BevelMesh), read for their bevel weights by Weights and carried onto the result by BevelBuiltMarks.
+	Marks []edgemarks.Edge
 }
 
 // BevelMetrics holds mesh counts and axis-aligned bounds measured before and after bevel/solidify.
@@ -76,6 +82,8 @@ type BevelReport struct {
 	// BeveledVertices counts corners cut by a vertex bevel.
 	BeveledVertices int     `json:"beveledVertices,omitempty"`
 	ClampedWidth    float64 `json:"clampedWidth,omitempty"`
+	// MarkedEdges counts the input edges Options.Marks matched.
+	MarkedEdges int `json:"markedEdges,omitempty"`
 }
 
 func (o *BevelOptions) Normalize() error {
@@ -102,6 +110,9 @@ func (o *BevelOptions) Normalize() error {
 		return fmt.Errorf("bevel: %w", err)
 	}
 	o.Affect = affect
+	if o.Weights && o.Affect == BevelAffectVertices {
+		return errors.New("bevel: weights select edges, so they need affect edges")
+	}
 	return nil
 }
 
@@ -119,7 +130,7 @@ func BevelMesh(m render3d.Mesh, opts BevelOptions) (render3d.Mesh, BevelReport, 
 		return render3d.Mesh{}, BevelReport{}, err
 	}
 	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
-	rep := bevelSeamMesh(&sm, opts)
+	rep, _ := bevelSeamMesh(&sm, opts, bevelMarkCoord(math3d.Mat4Identity()))
 	rep.Parts = 1
 	out, _, _ := sm.ToMesh()
 	return out, rep, nil
@@ -127,13 +138,20 @@ func BevelMesh(m render3d.Mesh, opts BevelOptions) (render3d.Mesh, BevelReport, 
 
 // BevelBuilt runs optional shell solidify, edge bevel and face-weighted normals on every visible drawable part of b in place.
 func BevelBuilt(b *scenemodel.Built, opts BevelOptions) (BevelReport, error) {
+	rep, _, err := BevelBuiltMarks(b, opts)
+	return rep, err
+}
+
+// BevelBuiltMarks is BevelBuilt that also returns the opts.Marks still on the result in world space: the marks of edges whose two ends the bevel left in place.
+func BevelBuiltMarks(b *scenemodel.Built, opts BevelOptions) (BevelReport, []edgemarks.Edge, error) {
 	if b == nil {
-		return BevelReport{}, errors.New("bevel: nil built scene")
+		return BevelReport{}, nil, errors.New("bevel: nil built scene")
 	}
 	if err := opts.Normalize(); err != nil {
-		return BevelReport{}, err
+		return BevelReport{}, nil, err
 	}
 	var total BevelReport
+	var marks []edgemarks.Edge
 	firstBefore := true
 	firstAfter := true
 
@@ -141,16 +159,19 @@ func BevelBuilt(b *scenemodel.Built, opts BevelOptions) (BevelReport, error) {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
 			continue
 		}
+		world := bevelMarkCoord(d.Node.WorldMatrix())
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			if len(p.Mesh.Positions) == 0 {
 				continue
 			}
 			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := bevelSeamMesh(&sm, opts)
+			rep, partMarks := bevelSeamMesh(&sm, opts, world)
 			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+			marks = append(marks, partMarks...)
 
 			total.Parts++
+			total.MarkedEdges += rep.MarkedEdges
 			total.Before.Vertices += rep.Before.Vertices
 			total.Before.Triangles += rep.Before.Triangles
 			if rep.Before.Vertices > 0 {
@@ -182,7 +203,41 @@ func BevelBuilt(b *scenemodel.Built, opts BevelOptions) (BevelReport, error) {
 			}
 		}
 	}
-	return total, nil
+	return total, edgemarks.Canonical(marks), nil
+}
+
+// bevelMarkCoord maps a mesh-space position to world space through wm, as every command reading or writing edge marks computes it.
+func bevelMarkCoord(wm math3d.Mat4) func(math3d.Vec3) [3]float64 {
+	return func(p math3d.Vec3) [3]float64 {
+		w := wm.TransformPoint(p)
+		return [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+	}
+}
+
+// bevelMatchMarks matches marks against sm's positional edges, returning the position IDs, each ID's world position and the matched marks.
+func bevelMatchMarks(sm *authormeshchair.SeamMesh, marks []edgemarks.Edge, world func(math3d.Vec3) [3]float64) ([]uint32, [][3]float64, map[[2]uint32]edgemarks.Mark) {
+	posID := authormeshchair.BuildPositionIDs(sm.Positions)
+	var maxID uint32
+	for _, id := range posID {
+		maxID = max(maxID, id)
+	}
+	coords := make([][3]float64, int(maxID)+1)
+	seen := make([]bool, len(coords))
+	for i, id := range posID {
+		if !seen[id] {
+			coords[id] = world(sm.Positions[i])
+			seen[id] = true
+		}
+	}
+	var edges [][2]uint32
+	for _, t := range sm.Tris {
+		for k := range 3 {
+			if pa, pb := posID[t[k]], posID[t[(k+1)%3]]; pa != pb {
+				edges = append(edges, authormeshchair.U32EdgeKey(pa, pb))
+			}
+		}
+	}
+	return posID, coords, edgemarks.Match(marks, coords, edges)
 }
 
 func unionBounds(aMin, aMax, bMin, bMax [3]float64) ([3]float64, [3]float64) {
@@ -218,12 +273,17 @@ func measureBevelMetrics(sm *authormeshchair.SeamMesh) BevelMetrics {
 	return m
 }
 
-func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) BevelReport {
+// bevelSeamMesh bevels sm, returning the opts.Marks still on the result when there are any.
+func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(math3d.Vec3) [3]float64) (BevelReport, []edgemarks.Edge) {
 	var rep BevelReport
 	rep.Before = measureBevelMetrics(sm)
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
 		rep.After = rep.Before
-		return rep
+		return rep, nil
+	}
+	if len(opts.Marks) > 0 {
+		_, _, matched := bevelMatchMarks(sm, opts.Marks, world)
+		rep.MarkedEdges = len(matched)
 	}
 
 	var strengths []bevelFaceStrength
@@ -244,7 +304,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) BevelReport 
 			strengths = s
 		}
 	} else if opts.Width > 0 {
-		beveledEdges, beveledCorners, clampedWidth, s := edgeBevelSeamMesh(sm, opts)
+		beveledEdges, beveledCorners, clampedWidth, s := edgeBevelSeamMesh(sm, opts, world)
 		rep.BeveledEdges = beveledEdges
 		rep.BeveledCorners = beveledCorners
 		rep.ClampedWidth = clampedWidth
@@ -286,7 +346,12 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) BevelReport 
 	}
 
 	rep.After = measureBevelMetrics(sm)
-	return rep
+	var marks []edgemarks.Edge
+	if len(opts.Marks) > 0 {
+		_, coords, kept := bevelMatchMarks(sm, opts.Marks, world)
+		marks = edgemarks.Edges(coords, kept)
+	}
+	return rep, marks
 }
 
 // solidifySeamMesh thickens a surface mesh along averaged vertex normals and optionally stitches open boundary loops.
@@ -1003,9 +1068,14 @@ func evalRationalQuadBezier(p0, apex, p1 [3]float64, wMid, t float64) [3]float64
 	}
 }
 
-// edgeBevelSeamMesh performs polygonal edge beveling on sharp manifold edges exceeding opts.AngleDeg.
-func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (beveledEdges, beveledCorners int, clampedWidth float64, strengths []bevelFaceStrength) {
+// edgeBevelSeamMesh performs polygonal edge beveling on sharp manifold edges exceeding opts.AngleDeg, or with opts.Weights on the edges with a bevel weight, each as wide as its weight says.
+func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, world func(math3d.Vec3) [3]float64) (beveledEdges, beveledCorners int, clampedWidth float64, strengths []bevelFaceStrength) {
 	posID := authormeshchair.BuildPositionIDs(sm.Positions)
+	var weights map[[2]uint32]edgemarks.Mark
+	if opts.Weights {
+		// bevelMatchMarks numbers positions with the same BuildPositionIDs call, so its keys are this function's edge keys.
+		_, _, weights = bevelMatchMarks(sm, opts.Marks, world)
+	}
 	maxPID := uint32(0)
 	for _, pid := range posID {
 		if pid > maxPID {
@@ -1049,6 +1119,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (beveled
 		right    faceEdgeRef // has pb -> pa
 		dihedral float64     // radians
 		wMid     float64     // cos(dihedral / 2) for circular arc
+		weight   float64     // width scale: 1, or the bevel weight with opts.Weights
 	}
 
 	edgeKeys := make([][2]uint32, 0, len(edgeFaces))
@@ -1089,7 +1160,12 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (beveled
 			continue
 		}
 		d := max(-1.0, min(1.0, authormeshchair.Dot64(f0.normal, f1.normal)))
-		if d >= cosThresh-1e-6 {
+		weight := 1.0
+		if opts.Weights {
+			if weight = weights[e].BevelWeight; weight <= 0 {
+				continue
+			}
+		} else if d >= cosThresh-1e-6 {
 			continue
 		}
 		// Avoid beveling nearly-coplanar edges even if AngleDeg == 0.
@@ -1108,6 +1184,7 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (beveled
 			right:    right,
 			dihedral: dihedral,
 			wMid:     math.Cos(dihedral * 0.5),
+			weight:   weight,
 		})
 	}
 
@@ -1125,25 +1202,21 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (beveled
 		dirs := make([][3]float64, m)
 		lens := make([]float64, m)
 		inwards := make([][3]float64, m)
-		isSharp := make([]bool, m)
+		edgeW := make([]float64, m)
 
 		for k := range m {
 			pa, pb := f.pids[k], f.pids[(k+1)%m]
 			dirs[k], lens[k] = vec3Norm64(vec3Sub64(posP[pb], posP[pa]))
 			inwards[k] = authormeshchair.Cross64(f.normal, dirs[k])
-			_, isSharp[k] = sharpSet[authormeshchair.U32EdgeKey(pa, pb)]
+			if ei, ok := sharpSet[authormeshchair.U32EdgeKey(pa, pb)]; ok {
+				edgeW[k] = sharpEdges[ei].weight
+			}
 		}
 
 		for k := range m {
 			prev := (k + m - 1) % m
-			wPrev := 0.0
-			if isSharp[prev] {
-				wPrev = 1.0
-			}
-			wNext := 0.0
-			if isSharp[k] {
-				wNext = 1.0
-			}
+			wPrev := edgeW[prev]
+			wNext := edgeW[k]
 			if wPrev == 0 && wNext == 0 {
 				continue
 			}

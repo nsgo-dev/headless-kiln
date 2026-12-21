@@ -3,8 +3,10 @@ package authorcore
 import (
 	"bytes"
 	"math"
+	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -400,5 +402,56 @@ func TestEdgeSplitUVSeamsAndAttributePreservation(t *testing.T) {
 	}
 	if got := len(loaded.Meshes[0].Primitives[0].Positions); got != 24 {
 		t.Fatalf("round-trip GLB vertex count = %d, want 24", got)
+	}
+}
+
+func TestEdgeSplitSharpMarks(t *testing.T) {
+	// The four edges round the top face (y = 0.5) are marked sharp; at 180 degrees no edge splits by angle.
+	top := [][2][3]float64{
+		{{-0.5, 0.5, -0.5}, {0.5, 0.5, -0.5}},
+		{{0.5, 0.5, -0.5}, {0.5, 0.5, 0.5}},
+		{{0.5, 0.5, 0.5}, {-0.5, 0.5, 0.5}},
+		{{-0.5, 0.5, 0.5}, {-0.5, 0.5, -0.5}},
+	}
+	var marks []edgemarks.Edge
+	for _, e := range top {
+		marks = append(marks, edgemarks.Edge{A: e[0], B: e[1], Mark: edgemarks.Mark{Sharp: true}})
+	}
+	opts := EdgeSplitOptions{AngleDeg: 180, AngleSet: true, Marks: marks}
+	out, rep, err := EdgeSplitMesh(esplitTestWeldedCube(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.SharpEdges != 4 || rep.MarkedEdges != 4 {
+		t.Fatalf("sharp %d marked %d edges, want 4 and 4", rep.SharpEdges, rep.MarkedEdges)
+	}
+	// Each top corner splits into the flat top fan and the smooth side fan.
+	if rep.VerticesAfter != 12 {
+		t.Fatalf("vertices after = %d, want 12", rep.VerticesAfter)
+	}
+	up := 0
+	for i, p := range out.Positions {
+		if p.Y == 0.5 && out.Normals[i] == (math3d.Vec3{Y: 1}) {
+			up++
+		}
+	}
+	if up != 4 {
+		t.Fatalf("%d top vertices shade flat up, want 4", up)
+	}
+
+	again, _, err := EdgeSplitMesh(esplitTestWeldedCube(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(out.Positions, again.Positions) || !slices.Equal(out.Normals, again.Normals) || !slices.Equal(out.Indices, again.Indices) {
+		t.Fatal("edge split with sharp marks differs between runs")
+	}
+
+	_, plain, err := EdgeSplitMesh(esplitTestWeldedCube(), EdgeSplitOptions{AngleDeg: 180, AngleSet: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.SharpEdges != 0 {
+		t.Fatalf("unmarked cube at 180 degrees split %d edges", plain.SharpEdges)
 	}
 }

@@ -25,7 +25,7 @@ import (
 var bevelCommand = &cliassemble2.Command{
 	Name:    "bevel",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Apply Blender-style hard-surface edge or vertex bevel, shell solidify and face-weighted normals",
+	Summary: "Apply Blender-style hard-surface edge or vertex bevel by angle or edge-mark bevel weight, shell solidify and face-weighted normals",
 	Define:  defineBevel,
 }
 
@@ -51,6 +51,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		offset          float64
 		fillRim         bool
 		affectStr       string
+		weights         bool
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-beveled.glb)")
@@ -64,6 +65,8 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&offset, "offset", authorsolidify.DefaultSolidifyOffset, "solidify offset bias `f` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
 	fs.BoolVar(&fillRim, "fill-rim", true, "with -solidify, stitch open boundary loops with UV-mapped rim quads")
 	fs.StringVar(&affectStr, "affect", string(authorsolidify.BevelAffectEdges), "bevel `target`: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1)")
+	fs.BoolVar(&weights, "weights", false, "bevel only the edges with a bevel weight in the edge marks, each -width times its weight wide, whatever -angle says (Blender's Weight limit method)")
+	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -89,6 +92,9 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err != nil {
 			return clicore.Usagef("-affect: %v", err)
 		}
+		if weights && affect != authorsolidify.BevelAffectEdges {
+			return clicore.Usagef("-weights selects edges, so it needs -affect edges")
+		}
 		if width == 0 && solidify == 0 && !weightedNormals {
 			return clicore.Usagef("bevel needs at least one active operation (-width > 0, -solidify > 0, or -weighted-normals)")
 		}
@@ -112,16 +118,24 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Format:     format,
 		}
 
+		marks, hasMarks, err := climesh.LoadEdgeMarks(*edgeMarks, inPath)
+		if err != nil {
+			return err
+		}
+
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
+		}
+		if weights && !hasMarks {
+			return clicore.Usagef("-weights needs edge marks: write them with kiln edgemark -bevel-weight, or name a sidecar with -edge-marks")
 		}
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := authorsolidify.BevelBuilt(sc.Built, authorsolidify.BevelOptions{
+		rep, outMarks, err := authorsolidify.BevelBuiltMarks(sc.Built, authorsolidify.BevelOptions{
 			Width:           width,
 			Segments:        segments,
 			AngleDeg:        angleDeg,
@@ -131,6 +145,8 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Offset:          offset,
 			FillRim:         fillRim,
 			Affect:          affect,
+			Weights:         weights,
+			Marks:           marks,
 		})
 		if err != nil {
 			return err
@@ -171,6 +187,13 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		if doc.Sidecars, err = clibakemaps.WriteMeshFiles(out, sidecars); err != nil {
 			return err
+		}
+		if hasMarks {
+			p, err := climesh.WriteEdgeMarks(out, outMarks)
+			if err != nil {
+				return err
+			}
+			doc.Sidecars = append(doc.Sidecars, p)
 		}
 
 		doc.File = out
