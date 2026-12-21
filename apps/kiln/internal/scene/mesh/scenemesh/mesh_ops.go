@@ -51,6 +51,8 @@ type MeshProcessOptions struct {
 	UVTrim *scenelod.TrimBand
 	// UnwrapUnfold makes UnwrapUV chart each smooth region by unfolding it flat (unfoldUnwrapper) rather than projecting it onto planes, so a curved CAD face such as a cylinder, fillet or revolve becomes one chart at an even texel density.
 	UnwrapUnfold bool
+	// UnwrapAllowTextured lets UnwrapUV generate initial UVs for parts that have no UVs yet even when their material already carries tileable procedural textures (such as synthesized CAD material textures).
+	UnwrapAllowTextured bool
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -236,7 +238,7 @@ func CheckMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			if morphRefused != "" && len(d.MorphTargetNames()) > 0 {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: morphRefused, Msg: "the part has morph targets, which " + morphRefused + " cannot carry; deform the model before its shapes are added"}
 			}
-			if opts.UnwrapUV && materialHasTextureMap(p.Material) && len(p.Mesh.UVs) > 0 {
+			if opts.UnwrapUV && materialHasTextureMap(p.Material) && (!opts.UnwrapAllowTextured || len(p.Mesh.UVs) > 0) {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-unwrap-uv", Msg: "the part's material samples texture maps through its UVs, which an unwrap would replace"}
 			}
 		}
