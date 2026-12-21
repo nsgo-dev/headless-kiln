@@ -187,14 +187,78 @@ func TestBakeEmitterFastSphere(t *testing.T) {
 
 	// A step that starts outside and ends beyond the sphere meets it at its near side; one that misses is left alone.
 	s := ParticleBakeSphere{Radius: 1}
-	if pt, n, ok := sphereHit([3]float64{-3, 0, 0}, [3]float64{3, 0, 0}, s); !ok || pt != [3]float64{-1, 0, 0} || n != [3]float64{-1, 0, 0} {
-		t.Errorf("crossing step: %v %v %v, want the near side (-1, 0, 0)", pt, n, ok)
+	if tt, pt, n, ok := sphereHit([3]float64{-3, 0, 0}, [3]float64{3, 0, 0}, s); !ok || math.Abs(tt-1.0/3) > 1e-12 || pt != [3]float64{-1, 0, 0} || n != [3]float64{-1, 0, 0} {
+		t.Errorf("crossing step: %v %v %v %v, want the near side (-1, 0, 0) a third of the way", tt, pt, n, ok)
 	}
-	if _, _, ok := sphereHit([3]float64{-3, 2, 0}, [3]float64{3, 2, 0}, s); ok {
+	if _, _, _, ok := sphereHit([3]float64{-3, 2, 0}, [3]float64{3, 2, 0}, s); ok {
 		t.Error("a step passing above the sphere hit it")
 	}
-	if pt, _, ok := sphereHit([3]float64{0, 0.5, 0}, [3]float64{0, 0.4, 0}, s); !ok || math.Abs(pt[1]-1) > 1e-12 {
+	if _, pt, _, ok := sphereHit([3]float64{0, 0.5, 0}, [3]float64{0, 0.4, 0}, s); !ok || math.Abs(pt[1]-1) > 1e-12 {
 		t.Errorf("step inside: %v %v, want pushed out to (0, 1, 0)", pt, ok)
+	}
+}
+
+// singleDef emits one particle at rest from at, under gravity alone, living past any bake below.
+func singleDef(t *testing.T, at [3]float64) EmitterDefinition {
+	def := bakePresetDef(t, EmitterPresetSparks)
+	def.Shape = EmitterShapeSpec{Type: EmitterShapePoint, Offset: at, Direction: [3]float64{1, 0, 0}}
+	def.SpreadDeg = 0
+	def.InitialSpeed = [2]float64{0, 0}
+	def.Physics = EmitterPhysicsSpec{Gravity: [3]float64{0, -9.81, 0}}
+	def.Emission = EmitterEmissionSpec{Burst: 1, MaxParticles: 1}
+	def.Lifetime = [2]float64{5, 5}
+	return def
+}
+
+// lastPosition is the single particle's position at a bake's last frame.
+func lastPosition(t *testing.T, b *ParticleBake) [3]float64 {
+	t.Helper()
+	f := b.Frames[len(b.Frames)-1]
+	if len(f.Positions) != 1 {
+		t.Fatalf("last frame holds %d particles, want 1", len(f.Positions))
+	}
+	return f.Positions[0]
+}
+
+// TestBakeEmitterSlides checks a particle resting on a 45 degree mesh ramp or a sphere's flank slides off as far as sliding under gravity predicts, instead of sticking at each contact.
+func TestBakeEmitterSlides(t *testing.T) {
+	const e = 10.0
+	ramp := [][3][3]float64{
+		{{-e, e, -e}, {e, -e, -e}, {e, -e, e}},
+		{{-e, e, -e}, {e, -e, e}, {-e, e, e}},
+	}
+	for _, mu := range []float64{0, 0.2} {
+		b := mustBake(t, singleDef(t, [3]float64{0, 1e-3, 0}), ParticleBakeOptions{Duration: 1, Triangles: ramp, Friction: mu})
+		p := lastPosition(t, b)
+		// Down a 45 degree slope a particle accelerates at g (sin - mu cos), so in 1 s it covers half that along the slope, x = d cos 45.
+		want := 0.5 * 9.81 * (1 - mu) * math.Sqrt2 / 2 * 0.5 * math.Sqrt2
+		if math.Abs(p[0]-want) > 0.1*want {
+			t.Errorf("friction %g: slid to x = %.3f, want about %.3f", mu, p[0], want)
+		}
+		if p[1] < -p[0]-1e-9 {
+			t.Errorf("friction %g: at %v below the ramp", mu, p)
+		}
+	}
+
+	sphere := ParticleBakeSphere{Radius: 0.5}
+	r := sphere.Radius/math.Sqrt2 + 1e-3
+	b := mustBake(t, singleDef(t, [3]float64{r, r, 0}), ParticleBakeOptions{Duration: 1, Spheres: []ParticleBakeSphere{sphere}, Bounce: 0.3, Friction: 0.2})
+	if p := lastPosition(t, b); p[1] > -1 || lenVec3F64(p) < sphere.Radius {
+		t.Errorf("a particle on the sphere's 45 degree flank ended at %v, want it slid off and fell below y = -1", p)
+	}
+}
+
+// TestBakeEmitterFrictionSubsteps checks a particle sliding on the ground stops about v^2 / (2 friction g) along it whether the bake takes 1 or 16 steps a frame.
+func TestBakeEmitterFrictionSubsteps(t *testing.T) {
+	def := singleDef(t, [3]float64{0, 0, 0})
+	def.InitialSpeed = [2]float64{3, 3}
+	g := 0.0
+	want := 3 * 3 / (2 * 0.2 * 9.81)
+	for _, sub := range []int{1, 16} {
+		b := mustBake(t, def, ParticleBakeOptions{Duration: 2, Substeps: sub, Ground: &g, Friction: 0.2})
+		if p := lastPosition(t, b); math.Abs(p[0]-want) > 0.1*want || p[1] != 0 {
+			t.Errorf("substeps %d: stopped at %v, want x about %.3f on the ground", sub, p, want)
+		}
 	}
 }
 
@@ -355,5 +419,16 @@ func TestBakeEmitterRejects(t *testing.T) {
 	bad.Emission.MaxParticles = 0
 	if _, err := BakeEmitter(bad, ParticleBakeOptions{}); err == nil {
 		t.Error("maxParticles 0 baked")
+	}
+	// A burst past the spawn limit is rejected before anything is scheduled, and so is a bake that could record more samples than the limit.
+	bad = def
+	bad.Emission = EmitterEmissionSpec{Burst: 2_000_000_000, MaxParticles: 1}
+	if _, err := BakeEmitter(bad, ParticleBakeOptions{}); err == nil {
+		t.Error("a burst of 2e9 baked")
+	}
+	bad.Emission = EmitterEmissionSpec{Burst: MaxParticleBakeSpawns, MaxParticles: MaxParticleBakeSpawns}
+	bad.Lifetime = [2]float64{40, 40}
+	if _, err := BakeEmitter(bad, ParticleBakeOptions{Duration: 39}); err == nil {
+		t.Error("1170 frames of a million particles baked")
 	}
 }

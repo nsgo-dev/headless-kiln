@@ -2921,7 +2921,7 @@ kiln particlebake [flags] <emitter.json>
 | `-collider model` |  | collide with the triangles of a static model (.glb, .gltf, .obj, .stl, .fbx) or scene (.scene.yaml) in world space |
 | `-duration seconds` |  | baked seconds (default the emitter's duration, plus its longest lifetime when it does not loop) |
 | `-fps frames` | `30` | recorded frames a second, 1..240 |
-| `-friction share` | `0.2` | share of the speed along a collider a contact takes away, in \[0, 1\] |
+| `-friction coefficient` | `0.2` | Coulomb friction coefficient: a contact slows a particle along a collider by at most this times the change in its speed into it, in \[0, 1\] |
 | `-ground height` |  | collide with a ground plane facing +Y at this height in metres (default no ground) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kill-on-hit` |  | remove a particle the moment it touches any collider |
