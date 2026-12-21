@@ -87,6 +87,11 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 	if exts["VRMC_vrm"] == nil && exts["VRM"] == nil {
 		return fail(errors.New("the file has neither the VRMC_vrm extension of a VRM 1.0 avatar nor the VRM extension of a VRM 0.x one"))
 	}
+	if exts["VRMC_vrm"] == nil {
+		if err := g.refuseCompressed(); err != nil {
+			return fail(err)
+		}
+	}
 	gd, err := gltf.Load(data, nil)
 	if err != nil {
 		return fail(err)
@@ -831,6 +836,26 @@ func (g *vrmGLB) turn() error {
 		if ai, ok := jsonInt(s["inverseBindMatrices"]); ok {
 			if err := t.accessor(ai, true); err != nil {
 				return fmt.Errorf("skin %d inverse bind matrices: %w", si, err)
+			}
+		}
+	}
+	return nil
+}
+
+// refuseCompressed refuses a VRM 0.x file whose geometry is compressed, Draco primitives or meshopt buffer views: turn negates vertex data in place in the BIN chunk, and in such a file those bytes are not the vertices, so the skeleton would turn and the meshes would not.
+func (g *vrmGLB) refuseCompressed() error {
+	for mi, m := range g.meshes {
+		for pi, p := range jsonList(m["primitives"]) {
+			if _, ok := jsonObject(jsonObject(p)["extensions"])["KHR_draco_mesh_compression"]; ok {
+				return fmt.Errorf("mesh %d primitive %d is compressed with KHR_draco_mesh_compression, which a VRM 0.x avatar cannot be turned to face +Z with; decompress the file first", mi, pi)
+			}
+		}
+	}
+	for vi, v := range g.views {
+		ext := jsonObject(v["extensions"])
+		for _, k := range []string{"EXT_meshopt_compression", "KHR_meshopt_compression"} {
+			if _, ok := ext[k]; ok {
+				return fmt.Errorf("buffer view %d is compressed with %s, which a VRM 0.x avatar cannot be turned to face +Z with; decompress the file first", vi, k)
 			}
 		}
 	}
