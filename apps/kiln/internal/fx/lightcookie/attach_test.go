@@ -1,6 +1,7 @@
 package lightcookie
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,5 +56,27 @@ layers:
 	}
 	if _, err := AttachProjector(AttachOptions{Scene: scene, Light: "key", Cookie: filepath.Join(root, "textures", "ies.png"), HalfAngle: 30}); err == nil || !strings.Contains(err.Error(), "asset root") {
 		t.Errorf("a cookie outside the scene's directory: %v", err)
+	}
+}
+
+// TestProjectorRoll holds the cookie roll to the frame NSGo Game projects with: right along direction x +Y, or direction x +Z for a light within about 8 degrees of vertical, measured from the light's local +X toward its local +Y.
+func TestProjectorRoll(t *testing.T) {
+	const q = math.Pi / 2
+	for _, tc := range []struct {
+		name       string
+		rx, ry, rz float32
+		want       float64
+	}{
+		{"forward", 0, 0, 0, 0},
+		{"yawed", 0, q, 0, 0},
+		{"rolled", 0, 0, q, -90},
+		{"pitched down", -q, 0, 0, 180},
+		{"pitched down and turned", -q, q, 0, 90},
+		{"pitched up", q, 0, 0, 0},
+	} {
+		o := sceneformat.ObjectDoc{RotX: tc.rx, RotY: tc.ry, RotZ: tc.rz}
+		if got := projectorRoll(sceneformat.ObjectLocalTransform3D(&o).Rot); math.Abs(got-tc.want) > 1e-3 {
+			t.Errorf("%s: roll %g, want %g", tc.name, got, tc.want)
+		}
 	}
 }

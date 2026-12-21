@@ -47,7 +47,7 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&layout, "layout", "hcross", "cubemap cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
 	fs.StringVar(&preview, "preview", "512x256", "preview `WxH` in pixels")
 	fs.BoolVar(&linear, "linear", false, "write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit")
-	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place: the spot light -light gets the spot cookie as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it")
+	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place: the spot light -light gets the spot cookie, turned to the light's own frame, as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it")
 	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
 	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -out-dir (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -107,9 +107,16 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if scene != "" && linear {
 			return clicore.Usagef("-scene cannot take -linear: NSGo Game loads a projector as sRGB")
 		}
+		var spotRoll float64
+		if scene != "" {
+			// The light is checked, and the cookie turned to its frame, before anything is written.
+			if spotRoll, err = lightcookie.SpotCookieRoll(scene, light); err != nil {
+				return err
+			}
+		}
 		rep, err := lightcookie.WriteIES(args[0], lightcookie.IESOptions{
 			OutDir: outDir, Name: name, Outputs: outs, ProfileWidth: profileWidth,
-			LatLongWidth: llW, LatLongHeight: llH, SpotSize: spotSize, SpotAngle: spotAngle, Border: border,
+			LatLongWidth: llW, LatLongHeight: llH, SpotSize: spotSize, SpotAngle: spotAngle, SpotRoll: spotRoll, Border: border,
 			CubeSize: cubeSize, Layout: l, PreviewWidth: pvW, PreviewHeight: pvH, Linear: linear,
 		})
 		if err != nil {

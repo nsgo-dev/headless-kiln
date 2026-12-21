@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"go.yaml.in/yaml/v3"
 )
@@ -54,24 +55,9 @@ func AttachProjector(opts AttachOptions) (Attachment, error) {
 	if err != nil {
 		return Attachment{}, err
 	}
-	data, err := os.ReadFile(opts.Scene)
+	data, _, err := readSpotLight(opts.Scene, opts.Light)
 	if err != nil {
 		return Attachment{}, err
-	}
-	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: opts.Scene})
-	if err != nil {
-		return Attachment{}, err
-	}
-	light, ok := findObject(doc, opts.Light)
-	switch {
-	case !ok:
-		return Attachment{}, fmt.Errorf("%s: no object %q", opts.Scene, opts.Light)
-	case light.Light == nil:
-		return Attachment{}, fmt.Errorf("%s: object %q is not a light", opts.Scene, opts.Light)
-	case light.Light.Kind == sceneformat.LightPoint:
-		return Attachment{}, fmt.Errorf("%s: %q is a point light, and NSGo Game projects cookies only from spot lights", opts.Scene, opts.Light)
-	case light.Light.Kind != sceneformat.LightSpot:
-		return Attachment{}, fmt.Errorf("%s: %q is a %s light; only a spot light takes a projector", opts.Scene, opts.Light, light.Light.Kind)
 	}
 
 	var root yaml.Node
@@ -117,7 +103,7 @@ func AttachProjector(opts AttachOptions) (Attachment, error) {
 	if err != nil {
 		return Attachment{}, fmt.Errorf("%s: the edited scene does not parse: %w", opts.Scene, err)
 	}
-	if o, ok := findObject(edited, opts.Light); !ok || o.Light == nil || o.Light.Projector != projector {
+	if o, _, ok := findObject(edited, opts.Light); !ok || o.Light == nil || o.Light.Projector != projector {
 		return Attachment{}, fmt.Errorf("%s: the edited scene lost %q's projector", opts.Scene, opts.Light)
 	}
 	if err := writeFileAtomic(opts.Scene, out.Bytes()); err != nil {
@@ -150,26 +136,92 @@ func projectorPath(scene, root, cookie string) (string, error) {
 	return p, nil
 }
 
-// findObject returns the first object of doc, depth first in document order, whose id is id.
-func findObject(doc *sceneformat.SceneDoc, id string) (*sceneformat.ObjectDoc, bool) {
-	var find func(objs []sceneformat.ObjectDoc) *sceneformat.ObjectDoc
-	find = func(objs []sceneformat.ObjectDoc) *sceneformat.ObjectDoc {
+// SpotCookieRoll returns the horizontal angle, in degrees, a spot cookie's right edge must point along for the spot light id in scene to throw its IES profile the way the light's own frame orients it: nadir along the light's local -Z, horizontal angle 0 along its local +X and 90 along its local +Y, so a light pitched straight down puts 0 on world +X and 90 on world -Z as IESDirection does.
+//
+// NSGo Game turns a projector by the light's world direction alone (see upstream issue (pending)): the cookie's right edge points along direction x +Y, or direction x +Z within about 8 degrees of vertical, so rotating a light about its own axis does not turn its cookie, and a straight-down light would throw the profile rotated half a turn. Drawing the cookie with this roll bakes the light's own frame into it; it holds until the light is turned again.
+func SpotCookieRoll(scene, id string) (float64, error) {
+	_, world, err := readSpotLight(scene, id)
+	if err != nil {
+		return 0, err
+	}
+	return projectorRoll(world.Rot), nil
+}
+
+// projectorRoll returns the angle in degrees, about the light's axis from its local +X toward its local +Y, of the right edge of the cookie NSGo Game projects from a light of world rotation rot; it follows spotCookieViewProjParams and math3d.LookAt in nsgo-game's pkg/render3d.
+func projectorRoll(rot math3d.Quat) float64 {
+	rot = rot.Norm()
+	dir := rot.RotateVec3(math3d.Vec3Forward())
+	if dir.LenSq() <= 1e-12 {
+		return 0
+	}
+	dir = dir.Norm()
+	up := math3d.Vec3Up()
+	if float32(math.Abs(float64(dir.Y))) > 0.99 {
+		up = math3d.Vec3{Z: 1}
+	}
+	right := dir.Cross(up)
+	lx, ly := rot.RotateVec3(math3d.Vec3{X: 1}), rot.RotateVec3(math3d.Vec3{Y: 1})
+	dot := func(a, b math3d.Vec3) float64 {
+		return float64(a.X)*float64(b.X) + float64(a.Y)*float64(b.Y) + float64(a.Z)*float64(b.Z)
+	}
+	roll := math.Atan2(dot(right, ly), dot(right, lx)) * 180 / math.Pi
+	// Round away float32 noise so a light pitched straight down gets exactly 180, not -179.99998.
+	roll = math.Round(roll*1e4) / 1e4
+	if roll <= -180 {
+		roll += 360
+	}
+	return roll
+}
+
+// readSpotLight reads scene and returns its bytes and the world transform of the spot light id, refusing any other object, since NSGo Game projects cookies only from spot lights.
+func readSpotLight(scene, id string) ([]byte, math3d.Transform, error) {
+	if id == "" {
+		return nil, math3d.Transform{}, errors.New("lightcookie: no light id to attach the cookie to")
+	}
+	data, err := os.ReadFile(scene)
+	if err != nil {
+		return nil, math3d.Transform{}, err
+	}
+	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: scene})
+	if err != nil {
+		return nil, math3d.Transform{}, err
+	}
+	light, world, ok := findObject(doc, id)
+	switch {
+	case !ok:
+		return nil, math3d.Transform{}, fmt.Errorf("%s: no object %q", scene, id)
+	case light.Light == nil:
+		return nil, math3d.Transform{}, fmt.Errorf("%s: object %q is not a light", scene, id)
+	case light.Light.Kind == sceneformat.LightPoint:
+		// NSGo Game refuses a projector on a point light, so a cube cookie or point-light IES profile has nowhere to go (see upstream issue (pending)).
+		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a point light, and NSGo Game projects cookies only from spot lights", scene, id)
+	case light.Light.Kind != sceneformat.LightSpot:
+		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a %s light; only a spot light takes a projector", scene, id, light.Light.Kind)
+	}
+	return data, world, nil
+}
+
+// findObject returns the first object of doc, depth first in document order, whose id is id, with its world transform in 3D.
+func findObject(doc *sceneformat.SceneDoc, id string) (*sceneformat.ObjectDoc, math3d.Transform, bool) {
+	var find func(objs []sceneformat.ObjectDoc, parent math3d.Transform) (*sceneformat.ObjectDoc, math3d.Transform)
+	find = func(objs []sceneformat.ObjectDoc, parent math3d.Transform) (*sceneformat.ObjectDoc, math3d.Transform) {
 		for i := range objs {
+			w := parent.Mul(sceneformat.ObjectLocalTransform3D(&objs[i]))
 			if objs[i].ID == id {
-				return &objs[i]
+				return &objs[i], w
 			}
-			if o := find(objs[i].Children); o != nil {
-				return o
+			if o, ow := find(objs[i].Children, w); o != nil {
+				return o, ow
 			}
 		}
-		return nil
+		return nil, math3d.Transform{}
 	}
 	for li := range doc.Layers {
-		if o := find(doc.Layers[li].Objects); o != nil {
-			return o, true
+		if o, w := find(doc.Layers[li].Objects, math3d.TransformIdentity()); o != nil {
+			return o, w, true
 		}
 	}
-	return nil, false
+	return nil, math3d.Transform{}, false
 }
 
 // findObjectNode returns the mapping node of the first object, depth first in document order, whose id is id, among the objects and their children of the document root's layers.
