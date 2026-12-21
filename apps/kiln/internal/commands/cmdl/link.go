@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -108,7 +109,8 @@ func linkDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		for i, file := range files {
 			j := &linkJob{entry: LinkEntry{Link: file, Output: linkOutput(file)}, upstream: -1}
 			if out != "" {
-				j.entry.Output = out
+				// Cleaned so it is written with the OS's separators, as the default outputs are.
+				j.entry.Output = filepath.Clean(out)
 			}
 			if j.data, err = os.ReadFile(file); err != nil {
 				return err
@@ -333,16 +335,44 @@ func linkOutput(file string) string {
 	return filepath.Join(filepath.Dir(file), base+".glb")
 }
 
-// linkKey identifies a path whichever way it is written, ignoring case on macOS and Windows, whose default file systems do, so a link cannot name its own source or another link's output in different case and go unnoticed.
+// linkKey identifies a path whichever way it is written, ignoring case where its file system does, so a link cannot name its own source or another link's output in different case and go unnoticed.
 func linkKey(p string) string {
 	k := filepath.Clean(p)
 	if abs, err := filepath.Abs(p); err == nil {
 		k = abs
 	}
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+	if foldsCase(k) {
 		k = strings.ToLower(k)
 	}
 	return k
+}
+
+// foldsCase reports whether the file system holding the absolute path p ignores case: it looks up p's nearest existing ancestor, or p itself, whose name has letters in the other case. With no such ancestor it assumes the default of the OS, which ignores case on macOS and Windows.
+func foldsCase(p string) bool {
+	for d := p; ; {
+		base := filepath.Base(d)
+		if other := swapCase(base); other != base {
+			if a, err := os.Stat(d); err == nil {
+				b, err := os.Stat(filepath.Join(filepath.Dir(d), other))
+				return err == nil && os.SameFile(a, b)
+			}
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return runtime.GOOS == "darwin" || runtime.GOOS == "windows"
+		}
+		d = parent
+	}
+}
+
+// swapCase turns s's upper-case letters into lower case and its lower-case letters into upper case.
+func swapCase(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsUpper(r) {
+			return unicode.ToLower(r)
+		}
+		return unicode.ToUpper(r)
+	}, s)
 }
 
 // isLinkFile reports whether name ends in .link.yaml or .link.yml.
