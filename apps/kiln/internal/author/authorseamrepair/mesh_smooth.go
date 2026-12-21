@@ -61,6 +61,28 @@ func ParseSmoothMode(s string) (SmoothMode, error) {
 	}
 }
 
+// SmoothWeight selects the neighbour weights of the laplacian mode.
+type SmoothWeight string
+
+const (
+	// SmoothWeightCotangent weights each neighbour by the cotangents of the angles opposite their edge, which keeps triangles from sliding along the surface.
+	SmoothWeightCotangent SmoothWeight = "cotangent"
+	// SmoothWeightUniform averages the neighbours equally (the umbrella operator), which also evens out triangle sizes along the surface.
+	SmoothWeightUniform SmoothWeight = "uniform"
+)
+
+// ParseSmoothWeight validates a laplacian weight name; empty is cotangent.
+func ParseSmoothWeight(s string) (SmoothWeight, error) {
+	switch w := SmoothWeight(strings.ToLower(strings.TrimSpace(s))); w {
+	case "":
+		return SmoothWeightCotangent, nil
+	case SmoothWeightCotangent, SmoothWeightUniform:
+		return w, nil
+	default:
+		return "", fmt.Errorf("unknown smooth weight %q (want cotangent or uniform)", s)
+	}
+}
+
 // ParseSmoothAxes validates a non-empty subset of "xyz" and returns the per-axis mask and canonical string.
 func ParseSmoothAxes(s string) ([3]bool, string, error) {
 	trimmed := strings.ToLower(strings.TrimSpace(s))
@@ -109,6 +131,8 @@ type SmoothOptions struct {
 	RecalcNormals  bool
 	HardAngleDeg   float64
 	HardAngleSet   bool
+	// Weight is the laplacian mode's neighbour weighting (default cotangent); the other modes always average neighbours uniformly.
+	Weight SmoothWeight
 }
 
 // DefaultSmoothOptions returns the default smoothing options (Taubin, 5 iterations, factor 0.5, pin boundaries, recalc normals at 60 deg).
@@ -176,6 +200,12 @@ func (o *SmoothOptions) Normalize() ([3]bool, error) {
 		return [3]bool{}, fmt.Errorf("smooth: hard-angle must be in [0, 180], got %v", o.HardAngleDeg)
 	}
 
+	weight, err := ParseSmoothWeight(string(o.Weight))
+	if err != nil {
+		return [3]bool{}, fmt.Errorf("smooth: %w", err)
+	}
+	o.Weight = weight
+
 	mask, canon, err := ParseSmoothAxes(o.Axes)
 	if err != nil {
 		return [3]bool{}, fmt.Errorf("smooth: %w", err)
@@ -212,6 +242,8 @@ type msmoothPartWork struct {
 	worldMat math3d.Mat4
 	invWorld math3d.Mat4
 	hasWorld bool
+	// lod, when set, is the level of detail this work smooths instead of part; it is smoothed on its own and stays out of the report.
+	lod *scenemodel.PartLOD
 }
 
 type msmoothPosKey struct {
@@ -296,6 +328,20 @@ func SmoothBuilt(b *scenemodel.Built, opts SmoothOptions) (SmoothReport, error) 
 				invWorld: invWM,
 				hasWorld: hasWorld,
 			})
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				work = append(work, msmoothPartWork{
+					part:     p,
+					lod:      lod,
+					sm:       NewSeamMesh(lod.Mesh, lod.VertexColors, nil),
+					worldMat: wm,
+					invWorld: invWM,
+					hasWorld: hasWorld,
+				})
+			}
 		}
 	}
 
@@ -336,15 +382,18 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 			origWorld[i] = [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
 		}
 
+		isLOD := w.lod != nil
 		g := msmoothBuildGraph(origWorld, w.sm.Tris)
 		partVolBefore := msmoothSignedVolume(g.groupPos, g.tris)
-		volBefore += math.Abs(partVolBefore)
+		if !isLOD {
+			volBefore += math.Abs(partVolBefore)
+		}
 
 		pinned := make([]bool, len(g.groupPos))
 		if opts.PinBoundaries {
 			copy(pinned, g.isBoundary)
 			for i := range n {
-				if pinned[g.vertToGroup[i]] {
+				if pinned[g.vertToGroup[i]] && !isLOD {
 					boundaryPinned++
 				}
 			}
@@ -357,7 +406,9 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 			msmoothRestoreVolume(smoothed, pinned, math.Abs(partVolBefore), math.Abs(partVolAfter), axisMask)
 			partVolAfter = msmoothSignedVolume(smoothed, g.tris)
 		}
-		volAfter += math.Abs(partVolAfter)
+		if !isLOD {
+			volAfter += math.Abs(partVolAfter)
+		}
 
 		// Map welded group positions back to original vertices so UV/hard-edge seams stay watertight.
 		for i := range n {
@@ -376,23 +427,25 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 				}
 			}
 
-			dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
-			d := math.Sqrt(dx*dx + dy*dy + dz*dz)
-			if d > msmoothMoveEps {
-				vertsMoved++
-			}
-			if d > maxDisp {
-				maxDisp = d
-			}
-			sumDisp += d
-			vertsTotal++
-
-			for k := range 3 {
-				if np[k] < afterMin[k] {
-					afterMin[k] = np[k]
+			if !isLOD {
+				dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
+				d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+				if d > msmoothMoveEps {
+					vertsMoved++
 				}
-				if np[k] > afterMax[k] {
-					afterMax[k] = np[k]
+				if d > maxDisp {
+					maxDisp = d
+				}
+				sumDisp += d
+				vertsTotal++
+
+				for k := range 3 {
+					if np[k] < afterMin[k] {
+						afterMin[k] = np[k]
+					}
+					if np[k] > afterMax[k] {
+						afterMax[k] = np[k]
+					}
 				}
 			}
 
@@ -413,6 +466,10 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 			}
 		}
 
+		if isLOD {
+			w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
+			continue
+		}
 		w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
 	}
 
@@ -579,7 +636,11 @@ func msmoothIterate(g msmoothGraph, pinned []bool, opts SmoothOptions, axisMask 
 
 	case SmoothLaplacian:
 		for range opts.Iterations {
-			msmoothCotangentStep(cur, tmp, g.tris, g.adj, pinned, opts.Factor, axisMask)
+			if opts.Weight == SmoothWeightUniform {
+				msmoothUmbrellaStep(cur, tmp, g.adj, pinned, opts.Factor, axisMask)
+			} else {
+				msmoothCotangentStep(cur, tmp, g.tris, g.adj, pinned, opts.Factor, axisMask)
+			}
 			cur, tmp = tmp, cur
 		}
 

@@ -43,6 +43,7 @@ func defineSmooth(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var (
 		out            string
 		modeStr        string
+		weightStr      string
 		iterations     int
 		factor         float64
 		alpha          float64
@@ -56,7 +57,8 @@ func defineSmooth(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-smooth.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&modeStr, "mode", string(authorseamrepair.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor)")
+	fs.StringVar(&modeStr, "mode", string(authorseamrepair.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted unless -weight uniform), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor)")
+	fs.StringVar(&weightStr, "weight", string(authorseamrepair.SmoothWeightCotangent), "neighbour `weights` for -mode laplacian: cotangent (keeps triangles in place along the surface) or uniform (umbrella average that also evens out triangle sizes)")
 	fs.IntVar(&iterations, "iterations", authorseamrepair.DefaultSmoothIterations, fmt.Sprintf("smoothing `iterations` (1-%d)", authorseamrepair.MaxSmoothIterations))
 	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultSmoothFactor, "smoothing strength `factor` in [0, 1]")
 	fs.Float64Var(&alpha, "alpha", authorseamrepair.DefaultSmoothAlpha, "original-position anchor `weight` in [0, 1] for -mode hc")
@@ -75,6 +77,13 @@ func defineSmooth(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		mode, err := authorseamrepair.ParseSmoothMode(modeStr)
 		if err != nil {
 			return clicore.Usagef("-mode: %v", err)
+		}
+		weight, err := authorseamrepair.ParseSmoothWeight(weightStr)
+		if err != nil {
+			return clicore.Usagef("-weight: %v", err)
+		}
+		if weight != authorseamrepair.SmoothWeightCotangent && mode != authorseamrepair.SmoothLaplacian {
+			return clicore.Usagef("-weight applies to -mode laplacian; -mode %s always averages neighbours uniformly", mode)
 		}
 		if iterations < 1 || iterations > authorseamrepair.MaxSmoothIterations {
 			return clicore.Usagef("-iterations must be between 1 and %d, got %d", authorseamrepair.MaxSmoothIterations, iterations)
@@ -125,6 +134,7 @@ func defineSmooth(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		rep, err := authorseamrepair.SmoothBuilt(sc.Built, authorseamrepair.SmoothOptions{
 			Mode:           mode,
+			Weight:         weight,
 			Iterations:     iterations,
 			Factor:         factor,
 			FactorSet:      true,
