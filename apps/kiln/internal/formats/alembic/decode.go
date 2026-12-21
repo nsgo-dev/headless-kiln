@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -35,6 +36,9 @@ const (
 	// maxSamples bounds a property's samples, over eleven minutes at 24 fps, so a file cannot claim more frames than Kiln could hold.
 	maxSamples = 1 << 14
 )
+
+// maxValues bounds the float32 values Decode expands a file's geometry into, 512 MiB of them, checked before each allocation: a file can hold one sample over many frames or index a few values from many corners, and so describe far more geometry than its size.
+var maxValues = 1 << 27
 
 // XformOperationType values (AbcGeom/XformOp.h), the high nibble of an .ops entry, and their channel counts.
 var opChannels = map[byte]int{0: 3, 1: 3, 2: 4, 3: 16, 4: 1, 5: 1, 6: 1}
@@ -69,14 +73,26 @@ func Decode(data []byte) (*Archive, *DecodeReport, error) {
 		}
 		d.rep.Times = times
 		out.FPS = float64(out.Frames-1) / (times[out.Frames-1] - times[0])
-		if s := info.TimeSamplings[ts]; len(s.Times) == 1 && s.TimePerCycle < acyclicTimePerCycle {
-			out.FPS = 1 / s.TimePerCycle
-		}
 		if r := math.Round(out.FPS); math.Abs(out.FPS-r) <= 1e-9*r {
 			out.FPS = r
 		}
+		if s := info.TimeSamplings[ts]; len(s.Times) == 1 && s.TimePerCycle < acyclicTimePerCycle {
+			out.FPS = rateOf(s.TimePerCycle)
+		}
 	}
 	return out, d.rep, nil
+}
+
+// rateOf is the frame rate of a uniform sampling's time per cycle: the shortest decimal whose inverse is that time, so the 1/29.97 Encode writes for 29.97 fps reads back as 29.97 rather than as 1/(1/29.97).
+func rateOf(timePerCycle float64) float64 {
+	fps := 1 / timePerCycle
+	for digits := 1; digits < 17; digits++ {
+		f, err := strconv.ParseFloat(strconv.FormatFloat(fps, 'g', digits, 64), 64)
+		if err == nil && 1/f == timePerCycle {
+			return f
+		}
+	}
+	return fps
 }
 
 // sampleTimes is TimeSampling::getSampleTime for samples 0 to n-1: the listed times for an acyclic sampling, else each cycle's times offset by the time per cycle.
@@ -115,6 +131,17 @@ type decoder struct {
 	first  string
 	most   int
 	mostTS uint32
+	// held counts the float32 values the decoded geometry holds, against maxValues.
+	held int
+}
+
+// hold counts n more float32 values of geometry for what, before they are allocated, and refuses them past maxValues.
+func (d *decoder) hold(n int, what string) error {
+	if n > maxValues-d.held {
+		return fmt.Errorf("alembic: %s expands to more than the %d values Kiln holds of an archive's geometry", what, maxValues)
+	}
+	d.held += n
+	return nil
 }
 
 func (d *decoder) skip(kind, target, detail string) {
@@ -485,8 +512,8 @@ func (d *decoder) params(c *Property, path string) ([]Param, error) {
 	return out, nil
 }
 
-// geomParam reads geom param name of the .geom compound g, of float32 values of extent, expanded to one value per corner, per sample (one sample when it does not change). Indexed params (a compound of .vals and .indices) are looked up. The scope is the param's geoScope, or, without one, the one its count matches. A param that does not fit is skipped and nil returned.
-func (d *decoder) geomParam(g *Property, name, path string, extent int, faceIndices, counts []int32, nv int) ([][]float32, error) {
+// geomParam reads geom param name of the .geom compound g, of float32 values of extent, expanded to one value per corner, per sample (one sample when it does not change, and only the first when first is set). Indexed params (a compound of .vals and .indices) are looked up. The scope is the param's geoScope, or, without one, the one its count matches. A param that does not fit is skipped and nil returned.
+func (d *decoder) geomParam(g *Property, name, path string, extent int, faceIndices, counts []int32, nv int, first bool) ([][]float32, error) {
 	p := g.Prop(name)
 	if p == nil {
 		return nil, nil
@@ -552,7 +579,14 @@ func (d *decoder) geomParam(g *Property, name, path string, extent int, faceIndi
 			return nil, nil
 		}
 	}
+	if first && len(samples) > 1 {
+		d.skip(name, path, "the values change over time; their first sample is read")
+		samples = samples[:1]
+	}
 	return memo(samples, func(s []byte) ([]float32, error) {
+		if err := d.hold(corners*extent, what); err != nil {
+			return nil, err
+		}
 		nvals := len(s) / (4 * extent)
 		value := func(e int) (int, bool) {
 			if indices != nil {
@@ -658,7 +692,14 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 			return nil, fmt.Errorf("alembic: mesh %s changes its vertex count from %d to %d at sample %d", path, nv, len(s)/12, f)
 		}
 	}
-	m.P, _ = memo(ps, func(s []byte) ([][3]float32, error) { return vec3s(s), nil })
+	if m.P, err = memo(ps, func(s []byte) ([][3]float32, error) {
+		if err := d.hold(3*nv, path+" P"); err != nil {
+			return nil, err
+		}
+		return vec3s(s), nil
+	}); err != nil {
+		return nil, err
+	}
 	total := 0
 	for _, c := range counts {
 		if c < 0 || int(c) > len(faceIndices)-total {
@@ -679,15 +720,11 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 			d.rep.Polygons++
 		}
 	}
-	uvs, err := d.geomParam(g, "uv", path, 2, faceIndices, counts, nv)
+	uvs, err := d.geomParam(g, "uv", path, 2, faceIndices, counts, nv, true)
 	if err != nil {
 		return nil, err
 	}
-	if len(uvs) > 1 {
-		d.skip("uv", path, "the texture coordinates change over time; their first sample is read")
-		uvs = uvs[:1]
-	}
-	ns, err := d.geomParam(g, "N", path, 3, faceIndices, counts, nv)
+	ns, err := d.geomParam(g, "N", path, 3, faceIndices, counts, nv, false)
 	if err != nil {
 		return nil, err
 	}
@@ -777,14 +814,22 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 		}
 	}
 	if len(src) > nv {
-		m.P, _ = memo(m.P, func(frame [][3]float32) ([][3]float32, error) {
+		if m.P, err = memo(m.P, func(frame [][3]float32) ([][3]float32, error) {
+			if err := d.hold(3*(len(src)-nv), path+" P"); err != nil {
+				return nil, err
+			}
 			for _, v := range src[nv:] {
 				frame = append(frame, frame[v])
 			}
 			return frame, nil
-		})
+		}); err != nil {
+			return nil, err
+		}
 	}
 	if uvs != nil {
+		if err := d.hold(2*len(src), path+" uv"); err != nil {
+			return nil, err
+		}
 		m.UV = make([][2]float32, len(src))
 		for v, c := range def {
 			if c >= 0 {
@@ -793,7 +838,10 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 		}
 	}
 	if ns != nil {
-		m.N, _ = memo(ns, func(n []float32) ([][3]float32, error) {
+		if m.N, err = memo(ns, func(n []float32) ([][3]float32, error) {
+			if err := d.hold(3*len(src), path+" N"); err != nil {
+				return nil, err
+			}
 			frame := make([][3]float32, len(src))
 			for v, c := range def {
 				if c >= 0 {
@@ -801,7 +849,9 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 				}
 			}
 			return frame, nil
-		})
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	// Alembic winds faces clockwise: a triangle a, b, c reads as a, c, b, and a larger polygon is ear-clipped as stored and each of its triangles turned the same way.
