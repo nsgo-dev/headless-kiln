@@ -7,6 +7,7 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Commands = []*clikit.Command{
 	PagodaCommand,
 	PalettecheckCommand,
+	ParticlebakeCommand,
 	PatisserieCommand,
 	PbrtexCommand,
 	PcacheCommand,
