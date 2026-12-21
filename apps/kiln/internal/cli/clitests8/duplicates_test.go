@@ -82,8 +82,8 @@ func TestPreferenceNote(t *testing.T) {
 	if got, want := clicore.PreferenceNote(d.Name), "Prefer kiln "+d.Preferred+": "+d.Why+"."; got != want {
 		t.Errorf("PreferenceNote(%s) = %q, want %q", d.Name, got, want)
 	}
-	if got, want := clicore.PreferenceNote("mirror"), "Preferred over kiln meshmirror, kiln meshsymmetry and kiln symmetrize."; got != want {
-		t.Errorf("PreferenceNote(mirror) = %q, want %q", got, want)
+	if got, want := clicore.PreferenceNote("bend"), "Preferred over kiln meshbend, kiln meshtaper and kiln meshtwist."; got != want {
+		t.Errorf("PreferenceNote(bend) = %q, want %q", got, want)
 	}
 	if got, want := clicore.JoinCommands([]string{"a"}, "kiln ", ""), "kiln a"; got != want {
 		t.Errorf("JoinCommands of one name = %q, want %q", got, want)
