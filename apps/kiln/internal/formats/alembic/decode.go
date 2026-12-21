@@ -35,6 +35,8 @@ const (
 	acyclicTimePerCycle = math.MaxFloat64 / 32
 	// maxSamples bounds a property's samples, over eleven minutes at 24 fps, so a file cannot claim more frames than Kiln could hold.
 	maxSamples = 1 << 14
+	// maxEarClip is the most corners a face is ear-clipped with, which takes time cubic in them, as the FBX reader caps it; larger faces are fanned from their first corner so one huge face cannot stall the decoder.
+	maxEarClip = 256
 )
 
 // maxValues bounds the float32 values Decode expands a file's geometry into, 512 MiB of them, checked before each allocation: a file can hold one sample over many frames or index a few values from many corners, and so describe far more geometry than its size.
@@ -854,7 +856,7 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 		}
 	}
 
-	// Alembic winds faces clockwise: a triangle a, b, c reads as a, c, b, and a larger polygon is ear-clipped as stored and each of its triangles turned the same way.
+	// Alembic winds faces clockwise: a triangle a, b, c reads as a, c, b, and a larger polygon is ear-clipped as stored, or fanned from its first corner past maxEarClip corners, and each of its triangles turned the same way.
 	start := 0
 	for _, c := range counts {
 		n := int(c)
@@ -866,6 +868,10 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 			}
 		case n == 3:
 			m.Triangles = append(m.Triangles, face[0], face[2], face[1])
+		case n > maxEarClip:
+			for k := 1; k+1 < n; k++ {
+				m.Triangles = append(m.Triangles, face[0], face[k+1], face[k])
+			}
 		default:
 			pts := make([][3]float64, n)
 			for i, v := range face {

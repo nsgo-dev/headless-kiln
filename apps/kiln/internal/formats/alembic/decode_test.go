@@ -461,6 +461,45 @@ func TestDecodeBounded(t *testing.T) {
 	}
 }
 
+// TestDecodeHugeFace fans a face of more than maxEarClip corners from its first corner, turned as Alembic winds it, rather than ear-clipping it in time cubic in its corners, so a small file with one huge face decodes at once.
+func TestDecodeHugeFace(t *testing.T) {
+	const n = 40000
+	var p []byte
+	idx := make([]int32, n)
+	for i := range n {
+		a := 2 * math.Pi * float64(i) / n
+		p = f32s(p, float32(math.Cos(a)), float32(math.Sin(a)), 0)
+		idx[i] = int32(i)
+	}
+	data := rawArchive(meshObject(polyMeshSchema, "m",
+		&property{name: "P", kind: kindArray, pod: podFloat32, extent: 3, samples: [][]byte{p}},
+		&property{name: ".faceIndices", kind: kindArray, pod: podInt32, extent: 1, samples: [][]byte{i32Bytes(idx...)}},
+		&property{name: ".faceCounts", kind: kindArray, pod: podInt32, extent: 1, samples: [][]byte{i32Bytes(n)}},
+	))
+	a, _, err := Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m *PolyMesh
+	for _, x := range a.Xforms {
+		if len(x.Meshes) == 1 {
+			m = x.Meshes[0]
+		}
+	}
+	if m == nil {
+		t.Fatalf("no mesh in %+v", a.Xforms)
+	}
+	if len(m.Triangles) != 3*(n-2) {
+		t.Fatalf("%d triangle corners, want %d", len(m.Triangles), 3*(n-2))
+	}
+	for k := 1; k+1 < n; k++ {
+		got := m.Triangles[3*(k-1) : 3*k]
+		if got[0] != 0 || got[1] != uint32(k+1) || got[2] != uint32(k) {
+			t.Fatalf("triangle %d is %v, want 0 %d %d", k-1, got, k+1, k)
+		}
+	}
+}
+
 // TestDecodeCorrupted decodes every truncation of a written archive and of Blender's, and each with every byte changed, which must fail with an error or decode, never panic.
 func TestDecodeCorrupted(t *testing.T) {
 	kiln, err := Encode(testArchive())
