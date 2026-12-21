@@ -19,7 +19,6 @@ type Duplicate struct {
 var Duplicates = []Duplicate{
 	{"meshweld", "weld", "it keeps hard-edge normals and UV seams by default and recomputes tangents; meshweld does the same weld with other defaults"},
 	{"meshrepair", "meshclean", "it also drops empty primitives and unused materials and names its own output; use meshrepair only to replace NaN or zero normals"},
-	{"meshcap", "cap", "it can recompute tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding"},
 	{"meshmirror", "mirror", "it also bisects, snaps to symmetry, audits symmetry and welds the centre seam, reads any model or scene and writes every mesh format; use meshmirror only to mirror across several axes at once or flip V"},
 	{"meshsymmetry", "mirror", "mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format"},
 	{"symmetrize", "mirror", "mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format"},
@@ -89,6 +88,7 @@ var MergedCommands = []Merged{
 	{"meshbevel", "bevel", "run it with the same flags and -flat-normals for its default flat shading, or with -weighted-normals=false for -smooth-normals; -width defaults to 0.02 instead of 0.05"},
 	{"meshwireframe", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -crease is -min-angle and -hubs is -joints, and -boundary-only and -replace keep their names"},
 	{"truss", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -feature-angle is -min-angle, -nodes is -joints, -node-scale is -joint-scale and -keep-original is -replace=false"},
+	{"meshcap", "cap", "run it with -mode fan for its default; -max-sides is -max-edges, -method is -mode and -flip keeps its name"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

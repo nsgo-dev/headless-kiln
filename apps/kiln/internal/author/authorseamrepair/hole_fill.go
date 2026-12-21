@@ -36,6 +36,8 @@ type HoleFillOptions struct {
 	MaxEdges int
 	// RecalcTangents regenerates glTF tangents on modified parts (or all parts when explicitly requested).
 	RecalcTangents bool
+	// Flip winds the caps the other way, facing into the mesh, with their normals reversed. A flipped cap runs each rim edge the same way as the face beside it, so BoundaryEdgesAfter still counts those edges as open.
+	Flip bool
 }
 
 // DefaultHoleFillOptions returns the default hole-filling settings.
@@ -68,6 +70,7 @@ func (o *HoleFillOptions) Normalize() error {
 type HoleFillReport struct {
 	Mode                string `json:"mode"`
 	MaxEdges            int    `json:"maxEdges"`
+	Flip                bool   `json:"flip,omitempty"`
 	HolesFound          int    `json:"holesFound"`
 	HolesFilled         int    `json:"holesFilled"`
 	HolesSkipped        int    `json:"holesSkipped"`
@@ -100,6 +103,7 @@ func HoleFillBuilt(b *scenemodel.Built, opts HoleFillOptions) (HoleFillReport, e
 	total := HoleFillReport{
 		Mode:     opts.Mode,
 		MaxEdges: opts.MaxEdges,
+		Flip:     opts.Flip,
 	}
 
 	for _, d := range b.Drawables {
@@ -364,6 +368,7 @@ func hfillSeamMesh(sm *authormeshchair.SeamMesh, opts HoleFillOptions) HoleFillR
 	rep := HoleFillReport{
 		Mode:     opts.Mode,
 		MaxEdges: opts.MaxEdges,
+		Flip:     opts.Flip,
 	}
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
 		return rep
@@ -384,7 +389,7 @@ func hfillSeamMesh(sm *authormeshchair.SeamMesh, opts HoleFillOptions) HoleFillR
 			rep.HolesSkipped++
 			continue
 		}
-		added := hfillCapLoop(sm, loop, sg, opts.Mode)
+		added := hfillCapLoop(sm, loop, sg, opts.Mode, opts.Flip)
 		if added > 0 {
 			rep.HolesFilled++
 		}
@@ -408,7 +413,7 @@ func hfillSeamMesh(sm *authormeshchair.SeamMesh, opts HoleFillOptions) HoleFillR
 	return rep
 }
 
-func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSpatialGroups, mode string) int {
+func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSpatialGroups, mode string, flip bool) int {
 	k := len(loop)
 	if k < 3 {
 		return 0
@@ -460,6 +465,12 @@ func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSp
 
 	n32 := math3d.Vec3{X: float32(normal[0]), Y: float32(normal[1]), Z: float32(normal[2])}
 	t32 := math3d.Vec4{X: float32(tangentU[0]), Y: float32(tangentU[1]), Z: float32(tangentU[2]), W: 1}
+	if flip {
+		// The cap faces into the mesh: its normal turns round, and the tangent's handedness with it so the UVs still map the same way.
+		n32 = n32.Neg()
+		t32.W = -1
+	}
+	trisBefore := len(sm.Tris)
 
 	// Emit dedicated cap perimeter vertices so existing mesh normals, UVs and tangents stay untouched.
 	capVerts := make([]uint32, k)
@@ -492,6 +503,11 @@ func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSp
 		for _, t := range tris {
 			sm.Tris = append(sm.Tris, [3]uint32{capVerts[t[0]], capVerts[t[1]], capVerts[t[2]]})
 			added++
+		}
+	}
+	if flip {
+		for i := trisBefore; i < len(sm.Tris); i++ {
+			sm.Tris[i][1], sm.Tris[i][2] = sm.Tris[i][2], sm.Tris[i][1]
 		}
 	}
 
