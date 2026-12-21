@@ -12,6 +12,5 @@ var Commands = []*clikit.Command{
 	MeshsolarheaterCommand,
 	MeshsolarpodCommand,
 	MeshsolartowerCommand,
-	MeshsolidifyCommand,
 	MeshsonarstationCommand,
 }

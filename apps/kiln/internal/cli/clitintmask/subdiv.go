@@ -41,12 +41,14 @@ type SubdivResult struct {
 
 func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out         string
-		schemeStr   string
-		levels      int
-		creaseAngle float64
-		smoothIters int
-		asJSON      bool
+		out              string
+		schemeStr        string
+		levels           int
+		creaseAngle      float64
+		smoothIters      int
+		pinBoundaries    bool
+		recomputeNormals bool
+		asJSON           bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-subdiv.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
@@ -54,6 +56,8 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&levels, "levels", authormeshdecimate.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", authormeshdecimate.MaxSubdivLevels))
 	fs.Float64Var(&creaseAngle, "crease-angle", authormeshdecimate.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
 	fs.IntVar(&smoothIters, "smooth", 0, "optional post-subdivision Taubin volume-preserving smoothing `iterations` (>= 0)")
+	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders")
+	fs.BoolVar(&recomputeNormals, "recompute-normals", true, "recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices")
 	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -114,6 +118,8 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			CreaseAngleDeg:   creaseAngle,
 			SmoothIterations: smoothIters,
 			Marks:            marks,
+			PinBoundaries:    pinBoundaries,
+			KeepNormals:      !recomputeNormals,
 		})
 		if err != nil {
 			return err

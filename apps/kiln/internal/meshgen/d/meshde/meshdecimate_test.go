@@ -9,18 +9,26 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func mdcmWriteTestSphereGLB(t *testing.T, path string) {
 	t.Helper()
-	cubePath := filepath.Join(filepath.Dir(path), ".cube-src.glb")
-	msbdModWriteTestCubeGLB(t, cubePath)
-	opts := authormeshdecimate.DefaultMeshSubdivOptions()
-	opts.Mode = "loop"
-	opts.Levels = 2
-	if _, err := authormeshdecimate.SubdivMeshGLB(cubePath, path, opts); err != nil {
-		t.Fatalf("prepare subdivided test GLB: %v", err)
+	built := mdcmTestCube()
+	if _, err := authormeshdecimate.SubdivBuilt(built, authormeshdecimate.SubdivOptions{Scheme: authormeshdecimate.SubdivLoop, Levels: 2, CreaseAngleDeg: 180}); err != nil {
+		t.Fatalf("subdivide test cube: %v", err)
+	}
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		t.Fatalf("export test glb: %v", err)
+	}
+	if err := os.WriteFile(path, glb, 0o644); err != nil {
+		t.Fatalf("write test glb: %v", err)
 	}
 }
 
@@ -137,4 +145,69 @@ func TestMeshDecimateCLIErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// mdcmTestCube is a unit cube of 24 vertices with hard-edge normals and per-face UVs.
+func mdcmTestCube() *scenemodel.Built {
+	type faceDef struct {
+		n     math3d.Vec3
+		verts [4]math3d.Vec3
+	}
+	faces := []faceDef{
+		{math3d.Vec3{Z: 1}, [4]math3d.Vec3{{X: -0.5, Y: -0.5, Z: 0.5}, {X: 0.5, Y: -0.5, Z: 0.5}, {X: 0.5, Y: 0.5, Z: 0.5}, {X: -0.5, Y: 0.5, Z: 0.5}}},
+		{math3d.Vec3{Z: -1}, [4]math3d.Vec3{{X: 0.5, Y: -0.5, Z: -0.5}, {X: -0.5, Y: -0.5, Z: -0.5}, {X: -0.5, Y: 0.5, Z: -0.5}, {X: 0.5, Y: 0.5, Z: -0.5}}},
+		{math3d.Vec3{X: 1}, [4]math3d.Vec3{{X: 0.5, Y: -0.5, Z: 0.5}, {X: 0.5, Y: -0.5, Z: -0.5}, {X: 0.5, Y: 0.5, Z: -0.5}, {X: 0.5, Y: 0.5, Z: 0.5}}},
+		{math3d.Vec3{X: -1}, [4]math3d.Vec3{{X: -0.5, Y: -0.5, Z: -0.5}, {X: -0.5, Y: -0.5, Z: 0.5}, {X: -0.5, Y: 0.5, Z: 0.5}, {X: -0.5, Y: 0.5, Z: -0.5}}},
+		{math3d.Vec3{Y: 1}, [4]math3d.Vec3{{X: -0.5, Y: 0.5, Z: 0.5}, {X: 0.5, Y: 0.5, Z: 0.5}, {X: 0.5, Y: 0.5, Z: -0.5}, {X: -0.5, Y: 0.5, Z: -0.5}}},
+		{math3d.Vec3{Y: -1}, [4]math3d.Vec3{{X: -0.5, Y: -0.5, Z: -0.5}, {X: 0.5, Y: -0.5, Z: -0.5}, {X: 0.5, Y: -0.5, Z: 0.5}, {X: -0.5, Y: -0.5, Z: 0.5}}},
+	}
+	uvQuad := [4]math3d.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1}, {X: 0, Y: 1}}
+
+	positions := make([]math3d.Vec3, 0, 24)
+	normals := make([]math3d.Vec3, 0, 24)
+	uvs := make([]math3d.Vec2, 0, 24)
+	indices := make([]uint32, 0, 36)
+	for _, f := range faces {
+		base := uint32(len(positions))
+		for i := range 4 {
+			positions = append(positions, f.verts[i])
+			normals = append(normals, f.n)
+			uvs = append(uvs, uvQuad[i])
+		}
+		indices = append(indices, base, base+1, base+2, base, base+2, base+3)
+	}
+
+	root := scene3d.NewNode("root")
+	node := scene3d.NewNode("box")
+	root.AddChild(node)
+	built := &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: map[string]*scene3d.Node{"box": node},
+		Drawables: []*scenemodel.Drawable{
+			{
+				Node:   node,
+				Object: "box",
+				Parts: []scenemodel.Part{
+					{
+						Mesh: render3d.Mesh{
+							Positions: positions,
+							Normals:   normals,
+							UVs:       uvs,
+							Indices:   indices,
+						},
+						MeshID:     0,
+						MaterialID: 0,
+						Material: scenemodel.Material{
+							Name:      "box_mat",
+							BaseColor: math3d.Vec4{X: 0.7, Y: 0.5, Z: 0.3, W: 1},
+							Roughness: 0.4,
+						},
+					},
+				},
+			},
+		},
+		Meshes:    1,
+		Materials: 1,
+	}
+	return built
 }

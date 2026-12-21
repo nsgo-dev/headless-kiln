@@ -78,27 +78,24 @@ func TestHelpNamesPreferredCommand(t *testing.T) {
 
 // TestPreferenceNote pins the wording of the paragraph kiln help adds and how a list of duplicates reads.
 func TestPreferenceNote(t *testing.T) {
-	d, ok := clicore.DuplicateOf("meshsubdiv")
-	if !ok || d.Preferred != "subdiv" {
-		t.Fatalf("DuplicateOf(meshsubdiv) = %+v, %v", d, ok)
-	}
-	if got, want := clicore.PreferenceNote("meshsubdiv"), "Prefer kiln subdiv: "+d.Why+"."; got != want {
-		t.Errorf("PreferenceNote(meshsubdiv) = %q, want %q", got, want)
+	d := clicore.Duplicates[0]
+	if got, want := clicore.PreferenceNote(d.Name), "Prefer kiln "+d.Preferred+": "+d.Why+"."; got != want {
+		t.Errorf("PreferenceNote(%s) = %q, want %q", d.Name, got, want)
 	}
 	if got, want := clicore.PreferenceNote("mirror"), "Preferred over kiln meshmirror, kiln meshsymmetry and kiln symmetrize."; got != want {
 		t.Errorf("PreferenceNote(mirror) = %q, want %q", got, want)
 	}
-	if got, want := clicore.PreferenceNote("subdiv"), "Preferred over kiln meshsubdiv."; got != want {
-		t.Errorf("PreferenceNote(subdiv) = %q, want %q", got, want)
+	if got, want := clicore.JoinCommands([]string{"a"}, "kiln ", ""), "kiln a"; got != want {
+		t.Errorf("JoinCommands of one name = %q, want %q", got, want)
 	}
 	if got := clicore.PreferenceNote("render"); got != "" {
 		t.Errorf("PreferenceNote(render) = %q, want none", got)
 	}
-	if got, want := clicore.PreferenceHint("meshwireframe"), " (prefer kiln wire)"; got != want {
-		t.Errorf("PreferenceHint(meshwireframe) = %q, want %q", got, want)
+	if got, want := clicore.PreferenceHint(d.Name), " (prefer kiln "+d.Preferred+")"; got != want {
+		t.Errorf("PreferenceHint(%s) = %q, want %q", d.Name, got, want)
 	}
-	if got := clicore.PreferenceHint("wire"); got != "" {
-		t.Errorf("PreferenceHint(wire) = %q, want none", got)
+	if got := clicore.PreferenceHint(d.Preferred); got != "" {
+		t.Errorf("PreferenceHint(%s) = %q, want none", d.Preferred, got)
 	}
 }
 

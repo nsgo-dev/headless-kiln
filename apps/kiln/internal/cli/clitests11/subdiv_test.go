@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func TestSubdivCLISchemesAndJSONRoundTrip(t *testing.T) {
@@ -179,6 +180,57 @@ func TestSubdivCLIUsageErrors(t *testing.T) {
 		}
 		if !strings.Contains(stderr.String(), "kiln subdiv:") {
 			t.Fatalf("argv=%v expected error on stderr, got %q", argv, stderr.String())
+		}
+	}
+}
+
+func TestSubdivCLIPinBoundariesAndKeptNormals(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "quad.glb")
+	quad := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -1, Z: -1}, {X: 1, Z: -1}, {X: 1, Z: 1}, {X: -1, Z: 1}},
+		Normals:   []math3d.Vec3{{Y: 0.6, Z: 0.8}, {Y: 0.6, Z: 0.8}, {Y: 0.6, Z: 0.8}, {Y: 0.6, Z: 0.8}},
+		UVs:       []math3d.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1}, {X: 0, Y: 1}},
+		Indices:   []uint32{0, 2, 1, 0, 3, 2},
+	}
+	clitest2.WriteTransformedTestGLB(t, inPath, "quad", quad, math3d.TransformIdentity())
+
+	run := func(name string, args ...string) clitintmask.SubdivResult {
+		t.Helper()
+		outPath := filepath.Join(dir, name+".glb")
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"subdiv", inPath, "-o", outPath, "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln subdiv %v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		var doc clitintmask.SubdivResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	pinned := run("pinned", "-levels", "2", "-pin-boundaries")
+	if !pinned.PinBoundaries || pinned.After.Triangles != 32 {
+		t.Fatalf("pinned report %+v", pinned.SubdivReport)
+	}
+	for _, axis := range []int{0, 2} {
+		if math.Abs(pinned.Bounds.Min[axis]+1) > 1e-6 || math.Abs(pinned.Bounds.Max[axis]-1) > 1e-6 {
+			t.Fatalf("pinned axis %d bounds [%g, %g], want [-1, 1]", axis, pinned.Bounds.Min[axis], pinned.Bounds.Max[axis])
+		}
+	}
+	free := run("free", "-levels", "2")
+	if free.Bounds.Max[0] >= 1-1e-6 {
+		t.Fatalf("free loop subdivision kept the border at %g; pinning is not what keeps it", free.Bounds.Max[0])
+	}
+
+	run("kept", "-scheme", "simple", "-recompute-normals=false")
+	sc, ds, err := climesh.LoadMeshInput(filepath.Join(dir, "kept.glb"))
+	if err != nil || sc == nil || sc.Built == nil {
+		t.Fatalf("reload kept.glb: err=%v ds=%+v", err, ds)
+	}
+	for _, n := range sc.Built.Drawables[0].Parts[0].Mesh.Normals {
+		if math.Abs(float64(n.Y)-0.6) > 1e-4 || math.Abs(float64(n.Z)-0.8) > 1e-4 {
+			t.Fatalf("kept normal %v, want the input's (0, 0.6, 0.8)", n)
 		}
 	}
 }

@@ -61,6 +61,10 @@ type SubdivOptions struct {
 	SmoothIterations int
 	// Marks are edge marks in world space (mesh space for SubdivMesh): their creases keep edges sharp or semi-sharp beside the -crease-angle ones, and SubdivBuiltMarks hands every mark on to its edge's children.
 	Marks []edgemarks.Edge
+	// PinBoundaries keeps the vertices on open boundaries where they are in Loop and Catmull-Clark subdivision, so open shells and terrain patches stay flush along their borders.
+	PinBoundaries bool
+	// KeepNormals interpolates the input normals onto the new vertices instead of recomputing smooth and creased normals; parts without normals still get computed ones.
+	KeepNormals bool
 }
 
 // DefaultSubdivOptions returns the default subdivision options (Loop, 1 level, 180° smooth all, 0 Taubin iterations).
@@ -119,6 +123,8 @@ type SubdivReport struct {
 	Levels           int          `json:"levels"`
 	CreaseAngleDeg   float64      `json:"creaseAngleDeg"`
 	SmoothIterations int          `json:"smoothIterations"`
+	PinBoundaries    bool         `json:"pinBoundaries,omitempty"`
+	KeepNormals      bool         `json:"keepNormals,omitempty"`
 	Parts            int          `json:"parts"`
 	CreaseEdgeCount  int          `json:"creaseEdgeCount"`
 	// MarkedEdges counts the input edges Options.Marks matched.
@@ -162,6 +168,8 @@ func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []
 		Levels:           opts.Levels,
 		CreaseAngleDeg:   opts.CreaseAngleDeg,
 		SmoothIterations: opts.SmoothIterations,
+		PinBoundaries:    opts.PinBoundaries,
+		KeepNormals:      opts.KeepNormals,
 	}
 
 	var bMin, bMax [3]float64
@@ -372,6 +380,16 @@ func subdivVertexSharpness(pid uint32, sharp []uint32, isBoundary func([2]uint32
 	return hard, sharp, semi / float64(n)
 }
 
+// subdivOnBoundary reports whether vertex pid has an open boundary edge, one of the sharp edges to its neighbours sharp.
+func subdivOnBoundary(pid uint32, sharp []uint32, isBoundary func([2]uint32) bool) bool {
+	for _, q := range sharp {
+		if isBoundary(authormeshchair.U32EdgeKey(pid, q)) {
+			return true
+		}
+	}
+	return false
+}
+
 // subdivEvenPos applies the vertex rule of semi-sharp creases: with only hard sharp edges it is subdivEvenRule's, otherwise the rule counting every sharp edge blended, by the semi-sharp edges' mean crease, with the rule counting only the hard ones.
 func subdivEvenPos(pid uint32, p [3]float64, sharp []uint32, posCoords [][3]float64, isBoundary func([2]uint32) bool, marks subdivEdgeMarks, smoothPos func() [3]float64) [3]float64 {
 	hard, all, semi := subdivVertexSharpness(pid, sharp, isBoundary, marks)
@@ -388,6 +406,8 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 		Levels:           opts.Levels,
 		CreaseAngleDeg:   opts.CreaseAngleDeg,
 		SmoothIterations: opts.SmoothIterations,
+		PinBoundaries:    opts.PinBoundaries,
+		KeepNormals:      opts.KeepNormals,
 		Before: SubdivMetrics{
 			Vertices:  len(sm.Positions),
 			Triangles: len(sm.Tris),
@@ -424,10 +444,10 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 		}
 	case SubdivLoop:
 		for range opts.Levels {
-			posID, creases = subdivLoopStep(sm, posID, creases)
+			posID, creases = subdivLoopStep(sm, posID, creases, opts.PinBoundaries)
 		}
 	case SubdivCatmull:
-		posID, creases = subdivCatmullAllLevels(sm, posID, creases, opts.Levels)
+		posID, creases = subdivCatmullAllLevels(sm, posID, creases, opts.Levels, opts.PinBoundaries)
 	}
 
 	if opts.SmoothIterations > 0 {
@@ -450,7 +470,9 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 	if opts.CreaseAngleDeg < 180 {
 		weightMode = authormeshchair.SeamWeightCombined
 	}
-	authorseamrepair.ComputeWeightedNormals(sm, opts.CreaseAngleDeg, weightMode, 1.0)
+	if !opts.KeepNormals || len(sm.Normals) != len(sm.Positions) {
+		authorseamrepair.ComputeWeightedNormals(sm, opts.CreaseAngleDeg, weightMode, 1.0)
+	}
 	if len(sm.Uvs) == len(sm.Positions) && len(sm.Normals) == len(sm.Positions) {
 		tmp, _, _ := sm.ToMesh()
 		if err := authorcore.GenerateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.Positions) {
@@ -580,7 +602,7 @@ func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subd
 }
 
 // subdivLoopStep performs one classic Loop subdivision pass with boundary and crease rules.
-func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks) ([]uint32, subdivEdgeMarks) {
+func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks, pin bool) ([]uint32, subdivEdgeMarks) {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 
 	type posEdgeInfo struct {
@@ -663,6 +685,10 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdiv
 				wSelf*p[1] + beta*sy,
 				wSelf*p[2] + beta*sz,
 			}
+		}
+		if pin && subdivOnBoundary(uint32(pid), sharpNeighbors[pid], loopBoundary) {
+			evenPos[pid] = p
+			continue
 		}
 		evenPos[pid] = subdivEvenPos(uint32(pid), p, sharpNeighbors[pid], posCoords, loopBoundary, creases, smooth)
 	}
@@ -747,13 +773,13 @@ type subdivPolyFace struct {
 
 // subdivCatmullAllLevels reconstructs coplanar quads from sm.tris, runs levels of Catmull-Clark
 // subdivision on the polygon mesh, and triangulates the final quads cleanly back into sm.tris.
-func subdivCatmullAllLevels(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks, levels int) ([]uint32, subdivEdgeMarks) {
+func subdivCatmullAllLevels(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks, levels int, pin bool) ([]uint32, subdivEdgeMarks) {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 
 	faces := reconstructCoplanarQuads(sm.Positions, sm.Tris, posID, creases.marked())
 
 	for range levels {
-		faces, posCoords, pCount, posID, creases = catmullClarkStep(sm, faces, posCoords, pCount, posID, creases)
+		faces, posCoords, pCount, posID, creases = catmullClarkStep(sm, faces, posCoords, pCount, posID, creases, pin)
 	}
 
 	// Triangulate resulting polygon faces cleanly into sm.tris.
@@ -968,6 +994,7 @@ func catmullClarkStep(
 	pCount int,
 	posID []uint32,
 	creases subdivEdgeMarks,
+	pin bool,
 ) ([]subdivPolyFace, [][3]float64, int, []uint32, subdivEdgeMarks) {
 	nf := len(faces)
 	facePts := make([][3]float64, nf)
@@ -1083,6 +1110,10 @@ func catmullClarkStep(
 				(fy + 2.0*ry + (nf64-3.0)*p[1]) / nf64,
 				(fz + 2.0*rz + (nf64-3.0)*p[2]) / nf64,
 			}
+		}
+		if pin && subdivOnBoundary(uint32(pid), sharpNeighbors[pid], ccBoundary) {
+			newPosCoords[pid] = p
+			continue
 		}
 		newPosCoords[pid] = subdivEvenPos(uint32(pid), p, sharpNeighbors[pid], posCoords, ccBoundary, creases, smooth)
 	}
