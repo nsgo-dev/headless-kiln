@@ -383,4 +383,13 @@ func TestAddFaceBonesSkips(t *testing.T) {
 	if _, err := AddFaceBones(b, FaceBonesOptions{Kinds: []string{FaceBoneLids}}); err == nil {
 		t.Error("lids without eyes are accepted")
 	}
+	// Cheeks placed by proportion must not swallow a given mouth line findMouth rejects.
+	y := 99.0
+	rep, err = AddFaceBones(b, FaceBonesOptions{Kinds: []string{FaceBoneCheeks}, MouthLine: &y})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Skipped) != 1 || rep.Skipped[0].Kind != FaceBoneCheeks || !strings.Contains(rep.Skipped[0].Reason, "not between") || len(scenelod.HumanoidSkin(b).Joints) != n {
+		t.Errorf("cheeks with a rejected mouth line: report %+v, %d joints from %d", rep, len(scenelod.HumanoidSkin(b).Joints), n)
+	}
 }

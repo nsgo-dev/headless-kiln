@@ -231,7 +231,8 @@ func AddFaceBones(b *scenemodel.Built, o FaceBonesOptions) (*FaceBonesReport, er
 		if !want(k) || have(k, faceBoneNames(k)...) {
 			continue
 		}
-		if k == FaceBoneLips && mouth == nil {
+		// Cheeks fall back to the head's proportions when no mouth line is found, but not when a given one is rejected: that would drop the caller's line without a word.
+		if mouth == nil && (k == FaceBoneLips || k == FaceBoneCheeks && o.MouthLine != nil) {
 			rep.Skipped = append(rep.Skipped, FaceBoneSkip{Kind: k, Reason: mouthWhy})
 			continue
 		}
