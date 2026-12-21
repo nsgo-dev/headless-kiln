@@ -28,6 +28,7 @@ type vwPart struct {
 	d     *scenemodel.Drawable
 	pi    int
 	wpos  []math3d.Vec3
+	wnorm []math3d.Vec3  // the part's world normals for slope groups, nil to weld normals by position
 	joint map[string]int // the part's skin joint index by node name, nil when unskinned
 }
 
@@ -63,7 +64,7 @@ func (vp *vwPart) Read(c scenevertex.VwChannel, groups map[string]scenecore5.Mas
 		if !ok {
 			return nil, nil, fmt.Errorf("unknown vertex group %q", c.Name)
 		}
-		w, err := EvaluateVertexMask(render3d.Mesh{Positions: vp.wpos, Indices: p.Mesh.Indices}, bounds, ms)
+		w, err := EvaluateVertexMask(render3d.Mesh{Positions: vp.wpos, Normals: vp.wnorm, Indices: p.Mesh.Indices}, bounds, ms)
 		if err != nil {
 			return nil, nil, fmt.Errorf("vertex group %s: %w", c.Name, err)
 		}
