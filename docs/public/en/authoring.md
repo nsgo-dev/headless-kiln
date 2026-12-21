@@ -370,6 +370,32 @@ Kiln reads and writes the brush `.map` files of TrenchBroom, the Quake compilers
 
 A scene renders through its `current: true` camera, or the first camera in document order when none is current. `-camera <id>` on `render`, `frames`, `inspect` and `check`, and `camera` in a `kiln batch` job, pick another one by id. Besides the scene's camera objects, a model's glTF camera nodes are cameras too, named `<object>/<node name>`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/` or is shared by another camera node of the model. A model camera follows its node, so `frames -camera rig/shot -anim take.cutscene.yaml` with an animation track that plays a `gltfClip` on `rig` renders each frame from where that clip has moved the camera. `render -all-cameras` renders every camera, model cameras included, and an unknown id is a `camera-unknown` error that lists the ids there are.
 
+`render` and `frames` adjust whichever camera they render through, as Blender's camera settings do:
+
+```sh
+kiln render level.scene.yaml -view isometric -ortho-scale 8 -size 512x512 -transparent
+kiln render hero.scene.yaml -orbit 30,10 -focal-length 35 -sensor 23.5x15.6 -shift 0,0.15
+```
+
+- `-view isometric` and `-view dimetric` are orthographic views from 45 degrees around: true isometric at 35.264 degrees down, where the three axes foreshorten equally and a cube shows as a regular hexagon, and the 2:1 dimetric of pixel art at 30 degrees down, where the ground axes rise one pixel every two (26.565 degrees). `-view iso` stays the three-quarter perspective preset.
+- `-ortho-scale S` makes the view S metres across the frame's longer side, so a metre is exactly longer-side/S pixels; a perspective camera becomes orthographic, looking the same way from the same place. With `-view isometric -ortho-scale 8 -size 512x512` a metre is 64 pixels.
+- `-sensor WxH` (millimetres) and `-sensor-fit auto|horizontal|vertical` say what `-focal-length` is measured against; `auto`, the default, lays the sensor's width along the frame's longer side, as Blender does. Without them `-focal-length` is the 35 mm equivalent on the 24 mm frame height.
+- `-shift x,y` moves the image without changing its perspective, by fractions of the frame's longer side: positive x moves the frame right and the subject left, positive y moves it up. It keeps verticals vertical in architecture shots and frames a subject off centre.
+
+### HDR glare
+
+`-glare fog|streaks|starburst|ghosts` on `render` and `frames` adds glare to the linear HDR frame before tone mapping, from the light above `-glare-threshold` (scene-linear luminance, default 1.0, the brightest value a display shows without tone mapping). Only the excess over the threshold glares, so a frame with nothing above it is unchanged, and lights, emissive surfaces and specular highlights brighter than white bloom while a white wall does not.
+
+```sh
+kiln render neon.scene.yaml -glare fog -glare-intensity 0.8 -glare-size 24
+kiln render pickup.scene.yaml -glare starburst -glare-streaks 3 -glare-angle 15 -format exr
+```
+
+- `fog` is a soft halo `-glare-size` pixels in radius, `streaks` draws `-glare-streaks` straight rays `-glare-size` pixels long from `-glare-angle`, `starburst` as many rays again at half length between them, and `ghosts` blurred, tinted copies of the highlights mirrored and scaled about the frame centre, as a lens flare does.
+- `-glare-intensity` (default 0.5) scales the glare light. Fog spreads a pixel's excess light around it without adding to it.
+- The frame renders through the 16-bit float target whatever `-format`, so a `-format png` image with `-glare` is tone-mapped on the CPU as `png16` is; `hdr` and `exr` carry the glare in their linear light. `-bloom` is the older display-referred bloom on the 8-bit image, and the scene's own `environment.glow` still draws.
+- Glare reads only the rendered region, so near the edges of a `-region` crop it differs from the full frame. It needs the raster renderer with lit, clay or unlit shading, and is refused with `-fast`, `-renderer pathtrace` and `-panorama`.
+
 ### Day-night cycles
 
 `kiln daylight` works out the sun's path for a latitude and day of the year and the sky, fog, ambient and exposure that go with it, as 24-hour keyframe curves (`out/daynight.json`) or as time-of-day scene snapshots (`-scene-in` with `-scene-out` or `-scenes-dir`). `-format nsgo` writes the curves as NSGo Game's day-night gradient instead, a `daynight.v1` file that `gametime.ParseDayNight` loads and `DayNight.SampleClock` plays:
@@ -3833,6 +3859,7 @@ kiln sprite props.scene.yaml -subjects sword,shield,potion -dirs 1 -ppm shared -
 - `-normal-map`, `-depth-map`, `-emission-map` and `-mask-map` bake companion sheets, `<out>_normal.png`, `_depth.png`, `_emission.png` and `_mask.png`, rendered from the same cameras and packed into the same trimmed rectangles, with the beauty sheet's alpha, and the atlas names them (`normalAtlas`, `depthAtlas`, `emissionAtlas`, `maskAtlas`). The emission sheet is `kiln render -passes emission`, each surface's emissive colour in sRGB clipped at 1 and black where nothing glows, for a bloom or glow layer; the mask packs R = metallic, G = roughness and B = material id (1 + the material's index in its scene file, 0 where nothing is drawn), which `maskChannels` records, for a Unity URP 2D `_MaskTex` secondary texture or a shader of your own. Neither is engine-specific: NSGo Game's `lights2d` takes no emission or mask input, so a game draws them itself.
 - A model whose clip `kiln smear` baked at the sheet's `-fps` draws its smear frames, stretched limbs or ghost copies, in the frames they belong to.
 - The atlas records what rendered it, `device`, `deviceBackend`, `deviceAdapter` and `goarch` (in `meta` of a TexturePacker atlas). `sprite` defaults to `-device cpu`, so a sheet is the same on every machine of an architecture; `-device gpu` or `auto` is faster, but its pixels depend on the GPU and driver.
+- `-projection isometric` or `dimetric` sets `-elevation` to a true isometric (35.264 degrees) or a 2:1 dimetric (30 degrees) view, the angles of `kiln render -view isometric` and `dimetric`, so sprites match tiles drawn the same way; with `-start-angle 45` a subject's ground edges along X and Z line up with the tiles. It needs `-ortho`.
 - `-cutout side|front` turns a rigged character into a cutout ("paper doll") for skeletal 2D animation instead of a sheet of whole frames: `kiln sprite -cutout side hero.glb` writes `hero-cutout.png`, a Spine 4 skeleton (`.spine.json` with `.atlas`) and an NSGo Game `skeletal` rig (`.skel.yaml` with the TexturePacker `.json` its frames come from). Each joint that weighs most on some triangles gets a part, those triangles drawn alone in the rest pose; a seam therefore follows the triangles, and a part may show holes where a nearer part covers it. Bones sit at the joints projected orthographically, pivots at the joints, and slots draw from the farthest part. Every glTF clip of the model becomes an animation keyed `-fps` times a second: translations follow the projected joints, rotations the twist of each joint about the view axis, so a turn out of the picture's plane foreshortens a limb without turning its picture.
 
 ### Animated impostors
