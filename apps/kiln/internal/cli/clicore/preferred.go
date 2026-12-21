@@ -15,7 +15,7 @@ type Duplicate struct {
 	Why string
 }
 
-// Duplicates are the mesh commands that do the job of another, each named once. A preferred command never duplicates another, so following a pointer always ends at the command to run. Two commands of one name and different subjects, such as the bakery interior props of kiln bakery and the shopfront buildings of kiln meshbakery, are not duplicates, nor are the commands that run several operations in one pass (mesh, stack, deform, topo, seam, uv).
+// Duplicates are the mesh commands that do the job of another, each named once. A preferred command never duplicates another, so following a pointer always ends at the command to run. Two commands of one name and different subjects, such as the bakery interior props of kiln bakery and the shopfront buildings of kiln meshbakery, are not duplicates, nor are the commands that run several operations in one pass (mesh, stack, deform, topo, seam, uv). The table covers operations on a model, not generators: two generators of one subject, such as kiln stairs and kiln meshstairs or kiln terrain and kiln meshterrain, build different styles with different options, so neither does the job of the other.
 var Duplicates = []Duplicate{
 	{"meshsubdiv", "subdiv", "it adds Catmull-Clark, crease angles and Taubin smoothing, reads any model or scene and writes every mesh format; use meshsubdiv only to pin open boundaries"},
 	{"meshwireframe", "wire", "it sets the strut material, reads any model or scene and writes every mesh format; use meshwireframe only for struts on the open boundary edges alone"},
@@ -47,6 +47,7 @@ var Duplicates = []Duplicate{
 	{"meshmerge", "merge", "it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals"},
 	{"meshsplit", "split", "it also splits into face sets bounded by creases and writes a manifest.json"},
 	{"explode", "meshexplode", "it also separates single faces, keeps the central part still and pushes parts in proportion to their distance from the centre"},
+	{"meshlod", "lodgen", "it calibrates each level's screen size from its surface deviation or rendered pops, optimizes every level for the GPU, adds ratio presets, an error bound, a far billboard level, material and bone LODs and a combined output, and reads any model or scene; use meshlod only to lock open borders so modular tiles do not crack or to set a per-level triangle floor"},
 	{"meshoptimize", "optimize", "it adds outside-in overdraw ordering, reads any model or scene and writes every mesh format"},
 	{"meshpivot", "pivot", "it adds unit and axis conversion, a fit height and grid snapping, reads any model or scene and writes every mesh format; use meshpivot only to put the origin at the bounding box's max corner"},
 	{"meshcenter", "pivot", "it moves the origin to the bottom, centre, top or centroid, scales to a height, reads any model or scene and writes every mesh format; use meshcenter only to fit the size along X, Z or the longest axis"},
