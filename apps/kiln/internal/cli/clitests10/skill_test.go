@@ -134,12 +134,13 @@ func TestSkillInstall(t *testing.T) {
 	}
 
 	// The agents' environment variables move their skills directories, and a path installs where it says.
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "claude-config"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex-home"))
 	custom := filepath.Join(home, "custom")
-	if code, _, stderr := clitest1.RunCapture(t, "skill", "-install", "codex,agents,"+custom); code != clicore.ExitOK {
-		t.Fatalf("kiln skill -install codex,agents,<dir>: exit %d\nstderr: %s", code, stderr)
+	if code, _, stderr := clitest1.RunCapture(t, "skill", "-install", "claude,codex,agents,"+custom); code != clicore.ExitOK {
+		t.Fatalf("kiln skill -install claude,codex,agents,<dir>: exit %d\nstderr: %s", code, stderr)
 	}
-	for _, dir := range []string{filepath.Join(home, "codex-home", "skills", "kiln"), filepath.Join(home, ".agents", "skills", "kiln"), filepath.Join(custom, "kiln")} {
+	for _, dir := range []string{filepath.Join(home, "claude-config", "skills", "kiln"), filepath.Join(home, "codex-home", "skills", "kiln"), filepath.Join(home, ".agents", "skills", "kiln"), filepath.Join(custom, "kiln")} {
 		if got := installedSkill(t, dir); !maps.Equal(got, want) {
 			t.Errorf("%s holds %v, want the files kiln skill ships", dir, slices.Sorted(maps.Keys(got)))
 		}
