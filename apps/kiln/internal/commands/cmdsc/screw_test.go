@@ -89,6 +89,35 @@ func TestScrewCLI(t *testing.T) {
 		}
 	})
 
+	t.Run("former meshscrew presets, scale and reversed sweep", func(t *testing.T) {
+		out := filepath.Join(dir, "bolt.glb")
+		var stdout, stderr bytes.Buffer
+		code := Run([]string{"screw", "-preset", "bolt-thread", "-axis", "z", "-angle", "-360", "-scale", "1.5", "-o", out, "-json"}, strings.NewReader(""), &stdout, &stderr)
+		if code != ExitOK {
+			t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+		}
+		var doc screwResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v", err)
+		}
+		if doc.Preset != "bolt-thread" || doc.Iterations != 5 || math.Abs(doc.ScrewPitch-0.12) > 1e-12 || doc.Scale != 1.5 || doc.AngleDeg != -360 || doc.Axis != "z" {
+			t.Errorf("unexpected bolt-thread report: %+v", doc.ScrewReport)
+		}
+
+		stdout.Reset()
+		code = Run([]string{"screw", "-profile", "0.5:0,0.2:0.5,0.4:1.0", "-steps", "200", "-o", filepath.Join(dir, "colon.glb"), "-json"}, strings.NewReader(""), &stdout, &stderr)
+		if code != ExitOK {
+			t.Fatalf("r:y profile exit %d, stderr=%s", code, stderr.String())
+		}
+		doc = screwResult{}
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v", err)
+		}
+		if doc.Preset != "custom" || doc.ProfilePoints != 3 || doc.Steps != 200 {
+			t.Errorf("unexpected r:y profile report: %+v", doc.ScrewReport)
+		}
+	})
+
 	t.Run("usage and validation errors", func(t *testing.T) {
 		cases := [][]string{
 			{"screw"}, // missing -o
@@ -97,6 +126,8 @@ func TestScrewCLI(t *testing.T) {
 			{"screw", "-preset", "nonexistent", "-o", filepath.Join(dir, "a.glb")},
 			{"screw", "-profile", "-0.5,0;0.5,1", "-o", filepath.Join(dir, "a.glb")},
 			{"screw", "-angle", "0", "-o", filepath.Join(dir, "a.glb")},
+			{"screw", "-scale", "0", "-o", filepath.Join(dir, "a.glb")},
+			{"screw", "-scale", "-2", "-o", filepath.Join(dir, "a.glb")},
 			{"screw", "-axis", "q", "-o", filepath.Join(dir, "a.glb")},
 			{"screw", "-color", "xyz", "-o", filepath.Join(dir, "a.glb")},
 			{"screw", "-metallic", "2.0", "-o", filepath.Join(dir, "a.glb")},

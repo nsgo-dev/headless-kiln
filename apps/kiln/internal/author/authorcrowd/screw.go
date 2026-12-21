@@ -22,7 +22,7 @@ const (
 	// MinScrewSteps is the minimum angular segment count per iteration.
 	MinScrewSteps = 3
 	// MaxScrewSteps is the maximum angular segment count per iteration.
-	MaxScrewSteps = 128
+	MaxScrewSteps = 256
 	// DefaultScrewAngleDeg is the default sweep angle in degrees per iteration.
 	DefaultScrewAngleDeg = 360.0
 	// DefaultScrewPitch is the default axial translation in metres per iteration.
@@ -56,11 +56,11 @@ type ScrewPoint struct {
 type ScrewOptions struct {
 	// Preset selects a built-in lathe/helical profile (default "chalice"; ignored when Profile is non-empty).
 	Preset string
-	// Profile is an optional semicolon-separated list of "r,y" float pairs overriding Preset.
+	// Profile is an optional semicolon-separated list of "r,y" float pairs, or comma-separated list of "r:y" pairs, overriding Preset.
 	Profile string
 	// Steps is the number of angular segments per turn (default 24, clamped 3..128).
 	Steps int
-	// AngleDeg is the sweep angle per iteration in degrees (default 360.0).
+	// AngleDeg is the sweep angle per iteration in degrees (default 360.0); a negative angle sweeps the other way round the axis.
 	AngleDeg float64
 	// ScrewPitch is the axial translation in metres per turn (default 0.0; 0.35 for spring-coil when unset).
 	ScrewPitch    float64
@@ -87,6 +87,8 @@ type ScrewOptions struct {
 	// Roughness is an optional PBR roughness factor in [0, 1].
 	Roughness    float64
 	RoughnessSet bool
+	// Scale multiplies the profile and the pitch, and so the whole result (0 means 1).
+	Scale float64
 }
 
 // ScrewBounds records an axis-aligned bounding box in metres.
@@ -105,6 +107,7 @@ type ScrewReport struct {
 	ScrewPitch    float64     `json:"screwPitch"`
 	Iterations    int         `json:"iterations"`
 	Axis          string      `json:"axis"`
+	Scale         float64     `json:"scale,omitempty"`
 	Vertices      int         `json:"vertices"`
 	Triangles     int         `json:"triangles"`
 	Bounds        ScrewBounds `json:"bounds"`
@@ -116,12 +119,17 @@ type screwMaterialDefaults struct {
 	roughness float64
 }
 
+// screwPlainMaterial is the light grey of the vase, goblet, wine-bottle, column, spring, bolt-thread and ribbed-nozzle presets.
+var screwPlainMaterial = screwMaterialDefaults{colorHex: "#CBD5E1", metallic: 0.1, roughness: 0.45}
+
 type screwNormalizedOpts struct {
 	preset        string
 	points        []ScrewPoint
 	isClosed      bool
 	steps         int
 	angleDeg      float64
+	mirror        bool
+	scale         float64
 	screwPitch    float64
 	iterations    int
 	axis          string
@@ -143,6 +151,26 @@ var screwPresetOrder = []string{
 	"nozzle",
 	"lamp-post",
 	"spring-coil",
+	"vase",
+	"goblet",
+	"wine-bottle",
+	"column",
+	"spring",
+	"bolt-thread",
+	"ribbed-nozzle",
+}
+
+// screwHelix is the pitch and turn count a helical preset uses when -screw and -iterations are not given.
+type screwHelix struct {
+	pitch      float64
+	iterations int
+}
+
+// screwHelicalPresets are the presets that coil by default.
+var screwHelicalPresets = map[string]screwHelix{
+	"spring-coil": {DefaultSpringCoilPitch, DefaultSpringCoilIterations},
+	"spring":      {0.14, 4},
+	"bolt-thread": {0.08, 5},
 }
 
 // ScrewPresets returns the canonical list of built-in screw/lathe profile preset names.
@@ -173,8 +201,11 @@ func ParseScrewColor(s string) ([3]float32, error) {
 	}, nil
 }
 
-// ParseScrewProfile parses a semicolon-separated list of "r,y" float pairs into 2D profile points.
+// ParseScrewProfile parses a semicolon-separated list of "r,y" float pairs, or a comma-separated list of "r:y" pairs, into 2D profile points.
 func ParseScrewProfile(spec string) ([]ScrewPoint, error) {
+	if strings.Contains(spec, ":") {
+		spec = strings.ReplaceAll(strings.ReplaceAll(spec, ",", ";"), ":", ",")
+	}
 	trimmed := strings.Trim(strings.TrimSpace(spec), ";")
 	if trimmed == "" {
 		return nil, fmt.Errorf("screw: profile must contain at least 2 r,y points")
@@ -328,14 +359,16 @@ func screwNormalizeOptions(o ScrewOptions) (screwNormalizedOpts, error) {
 	if angle == 0 {
 		angle = DefaultScrewAngleDeg
 	}
-	if math.IsNaN(angle) || math.IsInf(angle, 0) || angle <= 0 {
-		return cfg, fmt.Errorf("screw: angle must be > 0, got %v", o.AngleDeg)
+	if math.IsNaN(angle) || math.IsInf(angle, 0) {
+		return cfg, fmt.Errorf("screw: angle must be finite and non-zero, got %v", o.AngleDeg)
 	}
-	cfg.angleDeg = angle
+	cfg.angleDeg = math.Abs(angle)
+	cfg.mirror = angle < 0
 
+	helix, helical := screwHelicalPresets[cfg.preset]
 	pitch := o.ScrewPitch
-	if !o.ScrewPitchSet && cfg.preset == "spring-coil" {
-		pitch = DefaultSpringCoilPitch
+	if !o.ScrewPitchSet && helical {
+		pitch = helix.pitch
 	}
 	if math.IsNaN(pitch) || math.IsInf(pitch, 0) {
 		return cfg, fmt.Errorf("screw: pitch must be finite, got %v", pitch)
@@ -344,8 +377,8 @@ func screwNormalizeOptions(o ScrewOptions) (screwNormalizedOpts, error) {
 
 	iters := o.Iterations
 	if !o.IterationsSet && iters == 0 {
-		if cfg.preset == "spring-coil" {
-			iters = DefaultSpringCoilIterations
+		if helical {
+			iters = helix.iterations
 		} else {
 			iters = DefaultScrewIterations
 		}
@@ -415,6 +448,20 @@ func screwNormalizeOptions(o ScrewOptions) (screwNormalizedOpts, error) {
 		return cfg, fmt.Errorf("screw: roughness must be in [0, 1], got %v", roughness)
 	}
 	cfg.roughness = roughness
+
+	cfg.scale = 1
+	if o.Scale != 0 {
+		if math.IsNaN(o.Scale) || math.IsInf(o.Scale, 0) || o.Scale < 0 {
+			return cfg, fmt.Errorf("screw: scale must be finite and > 0, got %v", o.Scale)
+		}
+		cfg.scale = o.Scale
+		scaled := make([]ScrewPoint, len(cfg.points))
+		for i, p := range cfg.points {
+			scaled[i] = ScrewPoint{R: p.R * o.Scale, Y: p.Y * o.Scale}
+		}
+		cfg.points = scaled
+		cfg.screwPitch *= o.Scale
+	}
 
 	return cfg, nil
 }
@@ -680,6 +727,17 @@ func screwBuildMesh(cfg screwNormalizedOpts) (render3d.Mesh, ScrewReport) {
 		}
 	}
 
+	// A negative angle sweeps the other way: mirror across the plane through the axis and the profile, and turn the triangles round so they still face out.
+	if cfg.mirror {
+		for i := range b.positions {
+			b.positions[i][2] = -b.positions[i][2]
+			b.normals[i][2] = -b.normals[i][2]
+		}
+		for i := 0; i+2 < len(b.indices); i += 3 {
+			b.indices[i+1], b.indices[i+2] = b.indices[i+2], b.indices[i+1]
+		}
+	}
+
 	// Apply axis rotation (right-handed, determinant +1) and Y-axis ground alignment.
 	for i := range b.positions {
 		b.positions[i] = screwRotateAxis(b.positions[i], cfg.axis)
@@ -752,6 +810,12 @@ func screwBuildMesh(cfg screwNormalizedOpts) (render3d.Mesh, ScrewReport) {
 		Vertices:      len(mesh.Positions),
 		Triangles:     len(mesh.Indices) / 3,
 		Bounds:        bounds,
+	}
+	if cfg.mirror {
+		rep.AngleDeg = -cfg.angleDeg
+	}
+	if cfg.scale != 1 {
+		rep.Scale = cfg.scale
 	}
 	return mesh, rep
 }
@@ -1280,6 +1344,140 @@ func screwPresetProfile(name string) ([]ScrewPoint, screwMaterialDefaults, bool)
 			}
 		}
 		return pts, screwMaterialDefaults{colorHex: "#9aa3ad", metallic: 0.90, roughness: 0.28}, true
+
+	case "vase":
+		// Classic ceramic amphora/vase with base foot, rounded belly, narrow neck, and flared lip (~0.60 m).
+		return []ScrewPoint{
+			{0.000, 0.000},
+			{0.115, 0.000},
+			{0.120, 0.025},
+			{0.098, 0.055},
+			{0.140, 0.140},
+			{0.195, 0.250},
+			{0.190, 0.340},
+			{0.130, 0.430},
+			{0.088, 0.495},
+			{0.095, 0.545},
+			{0.135, 0.590},
+			{0.125, 0.600},
+			{0.082, 0.550},
+			{0.075, 0.490},
+		}, screwPlainMaterial, true
+
+	case "goblet":
+		// Medieval chalice/wine goblet with flared foot, baluster stem, and wide cup (~0.28 m).
+		return []ScrewPoint{
+			{0.000, 0.000},
+			{0.068, 0.000},
+			{0.066, 0.012},
+			{0.045, 0.024},
+			{0.018, 0.040},
+			{0.016, 0.090},
+			{0.026, 0.105},
+			{0.017, 0.120},
+			{0.020, 0.148},
+			{0.062, 0.172},
+			{0.085, 0.215},
+			{0.088, 0.265},
+			{0.084, 0.280},
+			{0.078, 0.280},
+			{0.074, 0.220},
+			{0.048, 0.175},
+			{0.000, 0.160},
+		}, screwPlainMaterial, true
+
+	case "wine-bottle":
+		// Tapered glass wine bottle with punt base, tall neck, and collar rim (~0.32 m).
+		return []ScrewPoint{
+			{0.000, 0.000},
+			{0.042, 0.000},
+			{0.044, 0.012},
+			{0.044, 0.185},
+			{0.036, 0.215},
+			{0.018, 0.245},
+			{0.017, 0.300},
+			{0.021, 0.305},
+			{0.021, 0.314},
+			{0.018, 0.320},
+			{0.013, 0.320},
+			{0.013, 0.265},
+		}, screwPlainMaterial, true
+
+	case "column":
+		// Classical Roman pedestal column with torus base, gently tapered shaft, and flared capital (~2.40 m).
+		return []ScrewPoint{
+			{0.000, 0.000},
+			{0.340, 0.000},
+			{0.340, 0.100},
+			{0.300, 0.125},
+			{0.325, 0.165},
+			{0.285, 0.205},
+			{0.240, 0.245},
+			{0.255, 0.275},
+			{0.225, 0.310},
+			{0.218, 1.150},
+			{0.198, 2.020},
+			{0.225, 2.055},
+			{0.205, 2.085},
+			{0.265, 2.160},
+			{0.325, 2.240},
+			{0.345, 2.290},
+			{0.345, 2.400},
+			{0.000, 2.400},
+		}, screwPlainMaterial, true
+
+	case "spring":
+		// Closed circular wire cross-section (major radius 0.18 m, wire radius 0.032 m) for helical springs.
+		const (
+			majorR = 0.18
+			minorR = 0.032
+			segs   = 12
+		)
+		pts := make([]ScrewPoint, segs+1)
+		for i := 0; i <= segs; i++ {
+			phi := 2.0 * math.Pi * float64(i) / float64(segs)
+			pts[i] = ScrewPoint{
+				R: majorR + minorR*math.Cos(phi),
+				Y: minorR * math.Sin(phi),
+			}
+		}
+		return pts, screwPlainMaterial, true
+
+	case "bolt-thread":
+		// Machined trapezoidal screw thread profile spanning one 0.08 m pitch.
+		return []ScrewPoint{
+			{0.080, 0.000},
+			{0.080, 0.012},
+			{0.115, 0.034},
+			{0.115, 0.046},
+			{0.080, 0.068},
+			{0.080, 0.080},
+		}, screwPlainMaterial, true
+
+	case "ribbed-nozzle":
+		// Sci-fi rocket engine bell nozzle with exterior cooling ribs and hollow parabolic cavity (~1.20 m).
+		return []ScrewPoint{
+			{0.000, 0.880},
+			{0.130, 0.840},
+			{0.215, 0.690},
+			{0.315, 0.450},
+			{0.415, 0.180},
+			{0.460, 0.000},
+			{0.495, 0.000},
+			{0.465, 0.140},
+			{0.405, 0.300},
+			{0.425, 0.325},
+			{0.388, 0.350},
+			{0.325, 0.520},
+			{0.345, 0.545},
+			{0.305, 0.570},
+			{0.230, 0.740},
+			{0.175, 0.900},
+			{0.235, 1.000},
+			{0.290, 1.080},
+			{0.290, 1.200},
+			{0.000, 1.200},
+		}, screwPlainMaterial, true
 
 	default:
 		return nil, screwMaterialDefaults{}, false

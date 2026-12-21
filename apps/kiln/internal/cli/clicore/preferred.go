@@ -36,7 +36,6 @@ var Duplicates = []Duplicate{
 	{"meshnoise", "displace", "displace -noise has fbm, ridged, voronoi, wave and cellular noise, reads any model or scene and writes every mesh format; use meshnoise only for turbulence or to keep the base on the ground"},
 	{"meshlattice", "lattice", "it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets"},
 	{"mesharray", "array", "it adds spiral arrays, end caps, fitting to a length, seam merging, rotation and scale jitter and UV steps, reads any model or scene and writes every mesh format"},
-	{"meshscrew", "screw", "it adds crease-aware smooth normals; use meshscrew only for its own profile presets or to scale the result"},
 	{"meshshrinkwrap", "shrinkwrap", "it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap"},
 	{"meshbevel", "bevel", "it adds rounded segments, vertex bevels, solidify and face-weighted normals, reads any model or scene and writes every mesh format"},
 	{"meshdecal", "decal", "it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle"},
@@ -89,6 +88,7 @@ var MergedCommands = []Merged{
 	{"meshsubdiv", "subdiv", "run it with the same flags; -mode is -scheme"},
 	{"meshremesh", "remesh", "run it with -mode isotropic; -smooth is -relax"},
 	{"meshsolidify", "solidify", "run it with the same flags; -fill-rim is -rim, and -thickness defaults to 0.02 instead of 0.05"},
+	{"meshscrew", "screw", "run it with the same flags and -preset vase, its default; its bottle and nozzle presets are wine-bottle and ribbed-nozzle"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

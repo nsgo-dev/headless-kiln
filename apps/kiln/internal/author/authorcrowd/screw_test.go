@@ -82,8 +82,8 @@ func screwSignedVolume(m render3d.Mesh) float64 {
 
 func TestScrewAllPresets(t *testing.T) {
 	presets := ScrewPresets()
-	if len(presets) != 9 {
-		t.Fatalf("expected 9 presets, got %d: %v", len(presets), presets)
+	if len(presets) != 16 {
+		t.Fatalf("expected 16 presets, got %d: %v", len(presets), presets)
 	}
 	for _, preset := range presets {
 		t.Run(preset, func(t *testing.T) {
@@ -111,6 +111,9 @@ func TestScrewAllPresets(t *testing.T) {
 			}
 			if rep.Bounds.Size[1] <= 0.05 {
 				t.Errorf("preset %q suspiciously flat: sizeY=%g", preset, rep.Bounds.Size[1])
+			}
+			if h, ok := screwHelicalPresets[preset]; ok && (rep.ScrewPitch != h.pitch || rep.Iterations != h.iterations) {
+				t.Errorf("%s defaults to pitch %v and %d turns, want %v and %d", preset, rep.ScrewPitch, rep.Iterations, h.pitch, h.iterations)
 			}
 			if preset == "spring-coil" {
 				if rep.ScrewPitch != DefaultSpringCoilPitch {
@@ -353,7 +356,7 @@ func TestScrewGLBRoundTripAndDeterminism(t *testing.T) {
 }
 
 func TestScrewValidationAndClamping(t *testing.T) {
-	// Steps clamped to [3, 128] and iterations clamped to [1, 32].
+	// Steps clamped to [3, 256] and iterations clamped to [1, 32].
 	_, rep, err := GenerateScrewMesh(ScrewOptions{
 		Profile:       "0.5,0;0.5,1",
 		Steps:         2,
@@ -380,7 +383,9 @@ func TestScrewValidationAndClamping(t *testing.T) {
 		{"all zero radius", ScrewOptions{Profile: "0,0;0,1"}},
 		{"bad syntax", ScrewOptions{Profile: "0.5;0.5,1"}},
 		{"bad axis", ScrewOptions{Axis: "w"}},
-		{"negative angle", ScrewOptions{AngleDeg: -90}},
+		{"infinite angle", ScrewOptions{AngleDeg: math.Inf(-1)}},
+		{"negative scale", ScrewOptions{Scale: -1}},
+		{"bad r:y syntax", ScrewOptions{Profile: "0.5:0:1,0.5:1"}},
 		{"bad color", ScrewOptions{Color: "not-a-color"}},
 		{"bad metallic", ScrewOptions{Metallic: 1.5, MetallicSet: true}},
 		{"bad roughness", ScrewOptions{Roughness: -0.1, RoughnessSet: true}},
@@ -391,5 +396,73 @@ func TestScrewValidationAndClamping(t *testing.T) {
 				t.Errorf("expected error for %s, got nil", tc.name)
 			}
 		})
+	}
+}
+
+// TestScrewNegativeAngleMirrors checks that a negative angle sweeps the other way: the mesh is the positive sweep mirrored through the plane of the axis and the profile, still facing out, and its helix the other hand.
+func TestScrewNegativeAngleMirrors(t *testing.T) {
+	opts := ScrewOptions{Preset: "spring", AngleDeg: 270}
+	fwd, fwdRep, err := GenerateScrewMesh(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.AngleDeg = -270
+	rev, revRep, err := GenerateScrewMesh(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revRep.AngleDeg != -270 || fwdRep.AngleDeg != 270 {
+		t.Fatalf("reported angles %v and %v, want 270 and -270", fwdRep.AngleDeg, revRep.AngleDeg)
+	}
+	if len(rev.Positions) != len(fwd.Positions) || len(rev.Indices) != len(fwd.Indices) {
+		t.Fatalf("mirrored mesh has %d vertices and %d indices, want %d and %d", len(rev.Positions), len(rev.Indices), len(fwd.Positions), len(fwd.Indices))
+	}
+	for i, p := range fwd.Positions {
+		if q := rev.Positions[i]; q.X != p.X || q.Y != p.Y || q.Z != -p.Z {
+			t.Fatalf("vertex %d at %v, want %v mirrored in Z", i, q, p)
+		}
+	}
+	assertValidScrewMesh(t, rev)
+	if fv, rv := screwSignedVolume(fwd), screwSignedVolume(rev); math.Abs(fv-rv) > 1e-9*math.Max(1, math.Abs(fv)) {
+		t.Fatalf("signed volumes %g and %g differ: the mirrored mesh no longer faces out", fv, rv)
+	}
+}
+
+// TestScrewScaleAndColonProfile checks that -scale multiplies the profile and pitch, and that r:y profile points read as r,y ones.
+func TestScrewScaleAndColonProfile(t *testing.T) {
+	base := ScrewOptions{Profile: "0.2,0;0.3,0.5;0.1,1", ScrewPitch: 0.25, ScrewPitchSet: true, Iterations: 2, IterationsSet: true}
+	plain, plainRep, err := GenerateScrewMesh(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plainRep.Scale != 0 {
+		t.Fatalf("unscaled report has scale %v, want it left out", plainRep.Scale)
+	}
+	colon := base
+	colon.Profile = "0.2:0,0.3:0.5,0.1:1"
+	same, _, err := GenerateScrewMesh(colon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(same.Positions) != len(plain.Positions) || same.Positions[len(same.Positions)/2] != plain.Positions[len(plain.Positions)/2] {
+		t.Fatal("an r:y profile builds a different mesh from the same r,y profile")
+	}
+
+	scaled := base
+	scaled.Scale = 2
+	big, bigRep, err := GenerateScrewMesh(scaled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bigRep.Scale != 2 || bigRep.ScrewPitch != 0.5 {
+		t.Fatalf("scaled report scale %v, pitch %v, want 2 and 0.5", bigRep.Scale, bigRep.ScrewPitch)
+	}
+	for k := range 3 {
+		if got, want := bigRep.Bounds.Size[k], 2*plainRep.Bounds.Size[k]; math.Abs(got-want) > 1e-9 {
+			t.Fatalf("scaled size[%d] = %g, want %g", k, got, want)
+		}
+	}
+	if len(big.Positions) != len(plain.Positions) {
+		t.Fatalf("scaling changed the vertex count from %d to %d", len(plain.Positions), len(big.Positions))
 	}
 }
