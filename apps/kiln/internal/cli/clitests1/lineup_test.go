@@ -1,4 +1,4 @@
-package clitests4
+package clitests1
 
 import (
 	"encoding/json"
