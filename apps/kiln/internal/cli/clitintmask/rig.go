@@ -148,9 +148,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
 	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
-	fs.StringVar(&faceBones, "face-bones", "", "add face bone `kinds` to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin) and lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes), brows (LeftInnerBrow, LeftOuterBrow, RightInnerBrow and RightOuterBrow over the eyes), cheeks (LeftCheek and RightCheek below and outside the eyes), each taking a soft region of the face's front on its own side, placed from the eyeballs or by a head's usual proportions, and lips (UpperLip and LowerLip either side of the mouth line, the lower under Jaw when there is one, and LeftLipCorner and RightLipCorner at its ends). What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them")
-	fs.StringVar(&faceShapes, "face-shapes", "", "add preset morph target `sets` to a humanoid's face, comma-separated: arkit (ARKit's 52 blend shapes) and visemes (the 15 Oculus viseme_ shapes), generated on the face found on the head as kiln mesh -add-shapes generates them, rigging the model or on one already rigged")
-	fs.StringVar(&mouthLine, "mouth-line", "auto", "with -face-bones jaw or lips, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or `y=<h>` gives its height in metres in the output's frame")
+	fs.StringVar(&faceBones, "face-bones", "", "add face bone `kinds` to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin), lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes), brows (LeftInnerBrow, LeftOuterBrow, RightInnerBrow and RightOuterBrow over the eyes), cheeks (LeftCheek and RightCheek below and outside the eyes, toward the mouth line) and lips (UpperLip and LowerLip either side of the mouth line, the lower under Jaw when there is one, and LeftLipCorner and RightLipCorner at its ends); each brow, cheek and lip joint takes a soft region of the face's front on its own side, and the brows and cheeks are placed from the eyeballs or by a head's usual proportions. What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them")
+	fs.StringVar(&faceShapes, "face-shapes", "", "add preset morph target `sets` to a humanoid's face, comma-separated: arkit (ARKit's 52 blend shapes) and visemes (the 15 Oculus viseme_ shapes), generated on the face found on the head as kiln mesh -add-shapes generates them, rigging the model or on one already rigged, whose face is looked for on the side -front names, +z or -z, as it stands along +Y")
+	fs.StringVar(&mouthLine, "mouth-line", "auto", "with -face-bones jaw, lips or cheeks, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or `y=<h>` gives its height in metres in the output's frame")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
 	fs.Var(&prevSz, "size", "-preview size `WxH`")
@@ -242,8 +242,8 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		}
 		if mouthLine != "auto" {
-			if !slices.Contains(faceKinds, sceneface.FaceBoneJaw) && !slices.Contains(faceKinds, sceneface.FaceBoneLips) {
-				return clicore.Usagef("-mouth-line places the jaw and the lips, so it needs -face-bones jaw or lips")
+			if !slices.Contains(faceKinds, sceneface.FaceBoneJaw) && !slices.Contains(faceKinds, sceneface.FaceBoneLips) && !slices.Contains(faceKinds, sceneface.FaceBoneCheeks) {
+				return clicore.Usagef("-mouth-line places the jaw, the lips and the cheeks, so it needs -face-bones jaw, lips or cheeks")
 			}
 			v, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimPrefix(mouthLine, "y=")), 64)
 			if !strings.HasPrefix(mouthLine, "y=") || err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
@@ -561,7 +561,19 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		}
 		if len(shapeSets) > 0 {
-			added, face, err := sceneface.AddRiggedFaceShapes(sc.Built, shapeSets)
+			// kiln rig turns the characters it rigs to face +Z, but a model that came skinned keeps its own facing, which -front names.
+			faceFront := 1.0
+			if !ranAutoRig {
+				switch strings.ToLower(front) {
+				case "+z", "":
+				case "-z":
+					faceFront = -1
+				default:
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Field: "face-shapes", Message: fmt.Sprintf("-face-shapes on a skinned model looks for the face along +z or -z, but -front is %s", front), Fix: "stand the model along +Y and pass the side it faces with -front +z or -front -z"})
+					return a.Finish(asJSON, &doc, &doc.JSONResult)
+				}
+			}
+			added, face, err := sceneface.AddRiggedFaceShapes(sc.Built, shapeSets, faceFront)
 			if err != nil {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Field: "face-shapes", Message: err.Error(), Fix: "stand the character along -up facing -front with its head clear of its hair, so kiln finds its face"})
 				return a.Finish(asJSON, &doc, &doc.JSONResult)

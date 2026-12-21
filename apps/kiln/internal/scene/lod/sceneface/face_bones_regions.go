@@ -180,8 +180,14 @@ func shiftFaceWeight(h *faceHead, fv faceVert, from []int, add map[uint16]float6
 			avail += e.Weight
 		}
 	}
-	for _, w := range add {
-		total += w
+	joints := make([]uint16, 0, len(add))
+	for j := range add {
+		joints = append(joints, j)
+	}
+	slices.Sort(joints)
+	// Sum in joint order: map order would make the float total, and so the packed weights, vary between runs.
+	for _, j := range joints {
+		total += add[j]
 	}
 	if avail <= 0 || total <= 0 {
 		return false
@@ -196,11 +202,6 @@ func shiftFaceWeight(h *faceHead, fv faceVert, from []int, add map[uint16]float6
 			es[i].Weight *= keep
 		}
 	}
-	joints := make([]uint16, 0, len(add))
-	for j := range add {
-		joints = append(joints, j)
-	}
-	slices.Sort(joints)
 	for _, j := range joints {
 		es = append(es, scenecore3.JointWeight{Joint: j, Weight: scale * add[j]})
 	}
