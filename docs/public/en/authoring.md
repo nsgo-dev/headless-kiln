@@ -3728,6 +3728,38 @@ kiln assemble hero.assembly.yaml -o out/hero.glb -scene out/hero.scene.yaml -jso
 - `shapes` adds morph targets to a part in its own coordinates before it joins the assembly: an entry `preset: visemes` or `preset: arkit` generates that set on the part's face as [`kiln mesh -add-shapes`](#preset-face-shapes) does, and an entry with a `name` and `regions` is one target moving every point within each region's `radius` of its `center` by its `move`, in full at the centre and fading smoothly to nothing at the radius, regions adding where they overlap. A sculpt part's own shapes come first.
 - `-scene` writes a standard NSGo Game `version: 4` `*.scene.yaml` referencing the exported `.glb` so the hybrid asset loads directly in `kiln check`, `kiln render`, `pkg/kiln`, and NSGo Game without forking the scene format.
 
+### Modifier stacks
+
+`kiln stack crate.glb -stack crate.modifiers.yaml -o out/crate.glb` runs an ordered list of modifiers on a model or scene and writes the result once, as Blender's modifier stack and geometry nodes do, without the intermediate files of running the commands one by one:
+
+<!-- kiln: crate.modifiers.yaml -->
+```yaml
+vertexGroups:
+  lid: {type: height, minY: 0.7, maxY: 1}
+modifiers:
+  - type: boolean
+    boolean: {cutter: handle.glb, op: difference, offset: [0, 0.3, 0.5]}
+  - type: bevel
+    bevel: {width: 0.01, segments: 2}
+  - type: catmull_clark
+    catmullClark: {levels: 1, creaseAngle: 40}
+  - type: attribute
+    attribute: {name: edges, op: curvature}
+  - type: attribute
+    mask: lid
+    attribute: {name: wear, op: math, math: multiply, a: edges, b: 0.5}
+  - type: displace
+    mask: attr:wear
+    strength: 0.004
+    scale: 30
+```
+
+- `boolean`, `bevel`, `remesh`, `wireframe`, `catmull_clark` and `scatter` run the engines of `kiln boolean`, `kiln bevel`, `kiln remesh`, `kiln wire`, `kiln subdiv -scheme catmull` and `kiln scatter`. Each takes its command's flags in camelCase in a block named after the step (`catmullClark` for `catmull_clark`), with the same defaults, so a step writes exactly what its command writes; vectors such as `offset` are lists. `cutter`, `instances` and `densityTexture` are relative to the stack file, and `scatter` takes the per-layer flags, its instances replacing the mesh unless `includeSurface: true`.
+- An `attribute` step stores one number per vertex of every visible part under its `name`: `set` a `value`; `read` a `source` channel (`joint:<name>`, `color:r|g|b|a` or `group:<name>`, as `kiln vweight` names them); `math` with `add`, `subtract`, `multiply`, `divide`, `min`, `max` or `power` of `a` and `b`, or `invert`, `abs` or `clamp` of `a`, each a number or an attribute's name; `curvature` or `ao` (`samples`, `aoDistance`) as `kiln vcolor` bakes them; `noise` (`kind` `fbm`, `voronoi` or `wave`, `scale` and `seed`) from 0 to 1; or `distance` to the node `target`, 0 at `minDist` and 1 at `maxDist` (1), with `mode` and `nearest` as `kiln vweight -op proximity` takes them.
+- `mask: attr:<name>` makes a later deformer, `displace`, `shrinkwrap`, `smooth`, `lattice`, `warp` or `attribute` step act by the attribute, clamped to [0, 1], as a vertex group does; an `attribute` step's own mask blends its new values over the attribute's old ones, 0 where it had none.
+- A step that changes a part's vertices, such as `subdivide`, `mirror`, `decimate` or an engine step, leaves the attributes captured before it unusable on that part, and a later step that reads one stops with an error, so capture attributes after the topology is final.
+- `-json` reports each step's vertex and triangle counts and an `attribute` step's minimum, maximum and mean. A stack's output is the same on every run of one `GOARCH`.
+
 ## Reference comparison
 
 A reference file (`*.reference.yaml`) is kiln's own format, like a sculpt file: it ties reference images to the model's space, orthographic views such as a concept sheet's front and side by their scale and anchor, and photos or drawings in perspective by the camera they were seen through, so `kiln compare` can show where a model departs from them in metres rather than by eye.
