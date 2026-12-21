@@ -7,10 +7,11 @@ import (
 // DefaultThickness is a stroke's line width in pixels at pressure 1 when it sets none.
 const DefaultThickness = 8
 
-// vpoint is an evaluated stroke point; vc is its vertex colour, mixed over the stroke colour by vc.A.
+// vpoint is an evaluated stroke point; vc is its vertex colour, mixed over the stroke colour by vc.A, and w its weight on each bone of the armature, nil when the file has none.
 type vpoint struct {
 	x, y, pressure, strength float64
 	vc                       RGBA
+	w                        []float64
 }
 
 // estroke is a stroke after interpolation and modifiers, in document pixels.
@@ -82,21 +83,9 @@ func evalLayer(d *Doc, l *Layer, n int) elayer {
 		}
 	}
 	if ki >= 0 {
-		key := l.Frames[ki]
-		el.strokes = make([]estroke, len(key.Strokes))
-		for i := range key.Strokes {
-			el.strokes[i] = newStroke(&key.Strokes[i])
-		}
-		if l.Interpolate && ki+1 < len(l.Frames) {
-			next := l.Frames[ki+1]
-			u := ease(l.Easing, (t-float64(key.Frame))/float64(next.Frame-key.Frame))
-			for i := range min(len(key.Strokes), len(next.Strokes)) {
-				if len(key.Strokes[i].Points) == len(next.Strokes[i].Points) {
-					el.strokes[i] = lerpStroke(el.strokes[i], newStroke(&next.Strokes[i]), u)
-				}
-			}
-		}
-		ctx := modCtx{doc: d, frame: n, t: t, key: key.Frame}
+		r := d.layerRig(l)
+		el.strokes = tweened(l, ki, t, r)
+		ctx := modCtx{doc: d, frame: n, t: t, key: l.Frames[ki].Frame, rig: r}
 		for _, m := range l.Modifiers {
 			if m.Type != ModTime {
 				el.strokes = m.apply(el.strokes, ctx)
@@ -106,7 +95,27 @@ func evalLayer(d *Doc, l *Layer, n int) elayer {
 	return el
 }
 
-func newStroke(s *Stroke) estroke {
+// tweened is keyframe ki of l at layer time t before modifiers: its strokes, each tweened toward the next keyframe's when the layer interpolates and their point counts match.
+func tweened(l *Layer, ki int, t float64, r *rig) []estroke {
+	key := l.Frames[ki]
+	ss := make([]estroke, len(key.Strokes))
+	for i := range key.Strokes {
+		ss[i] = newStroke(&key.Strokes[i], r)
+	}
+	if l.Interpolate && ki+1 < len(l.Frames) {
+		next := l.Frames[ki+1]
+		u := ease(l.Easing, (t-float64(key.Frame))/float64(next.Frame-key.Frame))
+		for i := range min(len(key.Strokes), len(next.Strokes)) {
+			if len(key.Strokes[i].Points) == len(next.Strokes[i].Points) {
+				ss[i] = lerpStroke(ss[i], newStroke(&next.Strokes[i], r), u)
+			}
+		}
+	}
+	return ss
+}
+
+// newStroke is s ready to evaluate, its points weighted on r's bones when r is not nil.
+func newStroke(s *Stroke, r *rig) estroke {
 	e := estroke{thickness: s.Thickness, cyclic: s.Cyclic, flatCap: s.Cap == CapFlat}
 	if e.thickness == 0 {
 		e.thickness = DefaultThickness
@@ -130,6 +139,9 @@ func newStroke(s *Stroke) estroke {
 		if p.Color != "" {
 			e.pts[i].vc = mustColor(p.Color, "")
 		}
+		if r != nil {
+			e.pts[i].w = r.weights(s, &s.Points[i])
+		}
 	}
 	return e
 }
@@ -141,7 +153,19 @@ func lerpColor(a, b RGBA, t float64) RGBA {
 }
 
 func lerpPoint(a, b vpoint, t float64) vpoint {
-	return vpoint{x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), pressure: lerp(a.pressure, b.pressure, t), strength: lerp(a.strength, b.strength, t), vc: lerpColor(a.vc, b.vc, t)}
+	return vpoint{x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), pressure: lerp(a.pressure, b.pressure, t), strength: lerp(a.strength, b.strength, t), vc: lerpColor(a.vc, b.vc, t), w: lerpWeights(a.w, b.w, t)}
+}
+
+// lerpWeights blends two points' bone weights, keeping a's when b has none.
+func lerpWeights(a, b []float64, t float64) []float64 {
+	if a == nil || len(a) != len(b) {
+		return a
+	}
+	out := make([]float64, len(a))
+	for i := range a {
+		out[i] = lerp(a[i], b[i], t)
+	}
+	return out
 }
 
 func lerpStroke(a, b estroke, t float64) estroke {
