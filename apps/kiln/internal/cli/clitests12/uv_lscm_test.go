@@ -71,3 +71,29 @@ func TestUVLSCMCLIValidation(t *testing.T) {
 		t.Errorf("invalid -seams exit code = %d, want %d", code, clicore.ExitUsage)
 	}
 }
+
+func TestUVSeamSourcesCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+	for _, project := range []string{"lscm", "smart"} {
+		code, stdout, stderr := clitest1.RunCapture(t, "uv", spinScene, "-object", "crate", "-project", project, "-seams", "keep,material", "-o", filepath.Join(t.TempDir(), "crate.glb"), "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln uv -project %s -seams keep,material: exit %d, stderr=%s", project, code, stderr)
+		}
+		var doc cliuv.UvResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		if doc.Seams != "keep,material" || doc.SeamEdges == 0 || doc.Charts < 1 {
+			t.Errorf("-project %s -seams keep,material: seams %q, %d seam edges, %d charts", project, doc.Seams, doc.SeamEdges, doc.Charts)
+		}
+	}
+	for _, args := range [][]string{
+		{"-project", "box", "-seams", "keep"},
+		{"-seams", "material"},
+		{"-project", "lscm", "-seams", "edges:" + filepath.Join(t.TempDir(), "missing.txt")},
+		{"-project", "lscm", "-seams", "auto,symmetry"},
+	} {
+		code, _, _ := clitest1.RunCapture(t, append([]string{"uv", spinScene}, args...)...)
+		if code != clicore.ExitUsage {
+			t.Errorf("kiln uv %v: exit %d, want %d", args, code, clicore.ExitUsage)
+		}
+	}
+}

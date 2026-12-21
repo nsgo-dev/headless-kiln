@@ -3486,7 +3486,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-pixel-round mode` | `center` | where -snap-pixels lands UVs: mode center or corner |
 | `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads) |
 | `-rectify` |  | straighten UV island boundaries to axis-aligned rectangles and relax interior UVs |
-| `-seams mode` | `auto` | seam cutting mode for -project lscm, abf and the triangles follow-quads leaves out of quads: auto, sharp or symmetry |
+| `-seams sources` | `auto` | comma-separated seam sources: one angle mode auto, sharp or symmetry for -project lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:\<name> (around a vertex group: a joint, color:r\|g\|b\|a or a \_CUSTOM attribute), edges:\<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle |
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
 | `-snap-pixels w[,h]` |  | round the selected UVs to the texel grid of a w\[,h\] pixel texture (Blender's Snap to Pixels) |
 | `-stitch` |  | join UV islands along shared 3D seam edges, rotating and moving the smaller island of each pair onto the larger (Blender's Stitch with Snap Islands) |
