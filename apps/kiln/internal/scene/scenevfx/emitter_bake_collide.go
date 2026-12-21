@@ -91,15 +91,15 @@ func (m *bakeMeshCollider) cellRange(lo, hi [3]float64) ([3]int, [3]int) {
 	return a, b
 }
 
-// firstHit is the first point where the segment from p0 to p1 crosses a triangle, with that triangle's normal turned toward p0.
-func (m *bakeMeshCollider) firstHit(p0, p1 [3]float64) ([3]float64, [3]float64, bool) {
+// firstHit is the first point where the segment from p0 to p1 crosses a triangle, as a fraction of the segment and a point, with that triangle's normal turned toward p0.
+func (m *bakeMeshCollider) firstHit(p0, p1 [3]float64) (float64, [3]float64, [3]float64, bool) {
 	const pad = 1e-6
 	lo, hi := p0, p0
 	for k := range 3 {
 		lo[k] = math.Min(p0[k], p1[k]) - pad
 		hi[k] = math.Max(p0[k], p1[k]) + pad
 		if hi[k] < m.lo[k] || lo[k] > m.lo[k]+m.cell[k]*float64(m.res[k]) {
-			return [3]float64{}, [3]float64{}, false
+			return 0, [3]float64{}, [3]float64{}, false
 		}
 	}
 	m.pass++
@@ -126,13 +126,13 @@ func (m *bakeMeshCollider) firstHit(p0, p1 [3]float64) ([3]float64, [3]float64, 
 		}
 	}
 	if bestTri < 0 {
-		return [3]float64{}, [3]float64{}, false
+		return 0, [3]float64{}, [3]float64{}, false
 	}
 	n := m.normals[bestTri]
 	if n[0]*dir[0]+n[1]*dir[1]+n[2]*dir[2] > 0 {
 		n = scaleVec3F64(n, -1)
 	}
-	return addVec3F64(p0, scaleVec3F64(dir, best)), n, true
+	return best, addVec3F64(p0, scaleVec3F64(dir, best)), n, true
 }
 
 // segmentTriangle is Moller-Trumbore's intersection of p0 + t*dir, t in [0, 1], with triangle tri, edges included.

@@ -102,7 +102,7 @@ func particlebakeDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&spheres, "sphere", "collide with a static sphere at `x,y,z,radius` in metres; repeat for more")
 	fs.StringVar(&collider, "collider", "", "collide with the triangles of a static `model` (.glb, .gltf, .obj, .stl, .fbx) or scene (.scene.yaml) in world space")
 	fs.Float64Var(&bounce, "bounce", 0.3, "`share` of the speed into a collider a particle keeps off it, in [0, 1]")
-	fs.Float64Var(&friction, "friction", 0.2, "`share` of the speed along a collider a contact takes away, in [0, 1]")
+	fs.Float64Var(&friction, "friction", 0.2, "Coulomb friction `coefficient`: a contact slows a particle along a collider by at most this times the change in its speed into it, in [0, 1]")
 	fs.BoolVar(&kill, "kill-on-hit", false, "remove a particle the moment it touches any collider")
 	fs.StringVar(&outputs, "outputs", strings.Join(particlebakeOutputs, ","), "comma-separated `outputs`: points (points.json cache sequence), vat (particle VAT bundle) and glb (animated instanced particles.glb)")
 	fs.IntVar(&vatWidth, "vat-width", scenevfx.DefaultParticleVATWidth, "VAT texture `width` a frame's slots wrap at, 1..16384")

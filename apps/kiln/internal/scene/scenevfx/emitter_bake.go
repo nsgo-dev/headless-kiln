@@ -15,6 +15,8 @@ const (
 	MaxParticleBakeFrames       = 1200
 	MaxParticleBakeSubsteps     = 32
 	MaxParticleBakeSpawns       = 1_000_000
+	// MaxParticleBakeSamples bounds recorded frames times the particles that can be alive at once, min(maxParticles, scheduled spawns), so a bake and its VAT stay within memory.
+	MaxParticleBakeSamples = 4_000_000
 )
 
 // Why a baked particle stopped: it outlived its lifetime, it touched a collider with kill-on-hit set, or the bake ended with it alive.
@@ -30,7 +32,7 @@ type ParticleBakeSphere struct {
 	Radius float64    `json:"radius"`
 }
 
-// ParticleBakeOptions configures BakeEmitter. Duration is the baked span in seconds; 0 bakes the definition's duration, plus its longest lifetime when it does not loop so every particle finishes. FPS is the number of recorded frames a second and Substeps the integration steps between them (0 picks the defaults). Ground, when set, is the height of a collider plane facing +Y; Spheres and Triangles (world space, such as a loaded GLB's) are static colliders. Bounce is the share of the normal speed a particle keeps off a collider and Friction the share of its tangential speed a contact takes away, both in [0, 1]; KillOnHit removes a particle the moment it touches any collider.
+// ParticleBakeOptions configures BakeEmitter. Duration is the baked span in seconds; 0 bakes the definition's duration, plus its longest lifetime when it does not loop so every particle finishes. FPS is the number of recorded frames a second and Substeps the integration steps between them (0 picks the defaults). Ground, when set, is the height of a collider plane facing +Y; Spheres and Triangles (world space, such as a loaded GLB's) are static colliders. Bounce is the share of the normal speed a particle keeps off a collider and Friction its Coulomb friction coefficient, so a contact slows a particle along the collider by at most Friction times the change in its speed into it, which makes a sliding particle decelerate at Friction times the normal acceleration whatever the step, both in [0, 1]; KillOnHit removes a particle the moment it touches any collider.
 type ParticleBakeOptions struct {
 	Duration  float64
 	FPS       int
@@ -163,6 +165,9 @@ func BakeEmitter(def EmitterDefinition, opts ParticleBakeOptions) (*ParticleBake
 	if err != nil {
 		return nil, err
 	}
+	if alive := min(def.Emission.MaxParticles, len(spawns)); alive > MaxParticleBakeSamples/frameCount {
+		return nil, fmt.Errorf("scene: particle bake of %d frames with up to %d particles alive could record %d samples, more than %d; lower emission.maxParticles, -duration or -fps", frameCount, alive, frameCount*alive, MaxParticleBakeSamples)
+	}
 
 	b := &ParticleBake{Definition: def, Options: opts}
 	b.Stats = ParticleBakeStats{Frames: frameCount, FPS: opts.FPS, Substeps: opts.Substeps, Duration: scenescatter.Round6(end), Scheduled: len(spawns), Colliders: len(opts.Spheres), ColliderTris: len(opts.Triangles)}
@@ -228,6 +233,8 @@ func validateBakeDefinition(def EmitterDefinition) error {
 		return errors.New("scene: particle bake needs emission.maxParticles > 0")
 	case e.Burst < 0 || !isFiniteF64(e.Rate) || e.Rate < 0:
 		return errors.New("scene: particle bake needs emission.burst >= 0 and a finite emission.rate >= 0")
+	case e.Burst > MaxParticleBakeSpawns:
+		return fmt.Errorf("scene: particle bake burst of %d is more than %d spawns", e.Burst, MaxParticleBakeSpawns)
 	case e.Burst == 0 && e.Rate == 0:
 		return errors.New("scene: particle bake needs a burst or a rate")
 	case !isFiniteF64(def.Lifetime[0]) || !isFiniteF64(def.Lifetime[1]) || def.Lifetime[0] <= 0 || def.Lifetime[1] < def.Lifetime[0]:
@@ -309,7 +316,7 @@ func (b *ParticleBake) advance(p *bakeParticle, h float64, mesh *bakeMeshCollide
 			p.pos[k] += p.vel[k] * h
 		}
 		p.age += h
-		if b.collide(p, from, mesh) && b.Options.KillOnHit {
+		if b.collide(p, from, h, mesh) && b.Options.KillOnHit {
 			r := &b.Records[p.rec]
 			r.Cause, r.End = ParticleEndHit, r.Spawn+p.age
 			b.Stats.KilledOnHit++
@@ -325,26 +332,29 @@ func (b *ParticleBake) advance(p *bakeParticle, h float64, mesh *bakeMeshCollide
 	return true
 }
 
-// collide resolves p against the spheres, the mesh along its step from from, and the ground last so no particle ends a step below it, and reports whether it touched any.
-func (b *ParticleBake) collide(p *bakeParticle, from [3]float64, mesh *bakeMeshCollider) bool {
+// bakeMaxContacts bounds the sphere and mesh contacts resolved in one step; a step still hitting after that many stops at its last contact.
+const bakeMaxContacts = 4
+
+// collide resolves p's step of h seconds from from against the spheres and the mesh, then the ground last so no particle ends a step below it, and reports whether it touched any. A sphere or mesh contact reflects the velocity at the first collider the step meets and spends the rest of the step from there, so a particle slides along a slope or round a sphere instead of stopping at each contact.
+func (b *ParticleBake) collide(p *bakeParticle, from [3]float64, h float64, mesh *bakeMeshCollider) bool {
 	o := &b.Options
 	hit := false
-	for _, s := range o.Spheres {
-		pt, n, ok := sphereHit(from, p.pos, s)
+	start, pos := from, p.pos
+	for i := range bakeMaxContacts {
+		t, pt, n, ok := b.firstContact(start, pos, mesh)
 		if !ok {
-			continue
+			break
 		}
-		p.pos = pt
-		p.vel = bakeReflect(p.vel, n, o.Bounce, o.Friction)
 		hit = true
-	}
-	if mesh != nil {
-		if pt, n, ok := mesh.firstHit(from, p.pos); ok {
-			p.pos = addVec3F64(pt, scaleVec3F64(n, bakeSurfaceOffset))
-			p.vel = bakeReflect(p.vel, n, o.Bounce, o.Friction)
-			hit = true
+		p.vel = bakeReflect(p.vel, n, o.Bounce, o.Friction)
+		start = addVec3F64(pt, scaleVec3F64(n, bakeSurfaceOffset))
+		pos = start
+		if i < bakeMaxContacts-1 {
+			h *= 1 - t
+			pos = addVec3F64(start, scaleVec3F64(p.vel, h))
 		}
 	}
+	p.pos = pos
 	if o.Ground != nil && p.pos[1] < *o.Ground {
 		p.pos[1] = *o.Ground
 		p.vel = bakeReflect(p.vel, [3]float64{0, 1, 0}, o.Bounce, o.Friction)
@@ -357,11 +367,28 @@ func (b *ParticleBake) collide(p *bakeParticle, from [3]float64, mesh *bakeMeshC
 	return hit
 }
 
-// bakeSurfaceOffset lifts a particle off the triangle it hit so its next step starts on the same side.
+// firstContact is the earliest sphere or mesh contact of the segment from p0 to p1: the fraction of the segment before it, the contact point and the outward normal there.
+func (b *ParticleBake) firstContact(p0, p1 [3]float64, mesh *bakeMeshCollider) (float64, [3]float64, [3]float64, bool) {
+	best, found := math.Inf(1), false
+	var bestPt, bestN [3]float64
+	for _, s := range b.Options.Spheres {
+		if t, pt, n, ok := sphereHit(p0, p1, s); ok && t < best {
+			best, bestPt, bestN, found = t, pt, n, true
+		}
+	}
+	if mesh != nil {
+		if t, pt, n, ok := mesh.firstHit(p0, p1); ok && t < best {
+			best, bestPt, bestN, found = t, pt, n, true
+		}
+	}
+	return best, bestPt, bestN, found
+}
+
+// bakeSurfaceOffset lifts a particle off the sphere or triangle it hit so its next segment starts outside it.
 const bakeSurfaceOffset = 1e-5
 
-// sphereHit resolves a step from p0 to p1 against sphere s: a step that starts outside and enters or crosses the sphere stops where it first meets the surface, so a fast particle cannot pass through in one step, and a step that ends inside is pushed out radially. It returns the resolved point on the surface and the outward normal there.
-func sphereHit(p0, p1 [3]float64, s ParticleBakeSphere) ([3]float64, [3]float64, bool) {
+// sphereHit resolves a step from p0 to p1 against sphere s: a step that starts outside and enters or crosses the sphere stops where it first meets the surface, so a fast particle cannot pass through in one step, and a step that ends inside is pushed out radially at its end. It returns the fraction of the step before the contact, the contact point on the surface and the outward normal there.
+func sphereHit(p0, p1 [3]float64, s ParticleBakeSphere) (float64, [3]float64, [3]float64, bool) {
 	surface := func(p [3]float64) ([3]float64, [3]float64) {
 		d := subVec3F64(p, s.Center)
 		n := [3]float64{0, 1, 0}
@@ -379,20 +406,21 @@ func sphereHit(p0, p1 [3]float64, s ParticleBakeSphere) ([3]float64, [3]float64,
 		bh := f[0]*d[0] + f[1]*d[1] + f[2]*d[2]
 		if disc := bh*bh - a*c; a > 0 && bh < 0 && disc >= 0 {
 			if t := (-bh - math.Sqrt(disc)) / a; t <= 1 {
-				pt, n := surface(addVec3F64(p0, scaleVec3F64(d, max(t, 0))))
-				return pt, n, true
+				t = max(t, 0)
+				pt, n := surface(addVec3F64(p0, scaleVec3F64(d, t)))
+				return t, pt, n, true
 			}
 		}
 	}
 	e := subVec3F64(p1, s.Center)
 	if e[0]*e[0]+e[1]*e[1]+e[2]*e[2] >= r2 {
-		return [3]float64{}, [3]float64{}, false
+		return 0, [3]float64{}, [3]float64{}, false
 	}
 	pt, n := surface(p1)
-	return pt, n, true
+	return 1, pt, n, true
 }
 
-// bakeReflect keeps bounce of v's speed into the surface with normal n, turned outward, and 1 - friction of its speed along it.
+// bakeReflect keeps bounce of v's speed into the surface with normal n, turned outward, and slows its speed along the surface by Coulomb friction: at most friction times the change in its normal speed, so the slowing scales with how hard the contact pushes rather than with how many steps it lasts.
 func bakeReflect(v, n [3]float64, bounce, friction float64) [3]float64 {
 	vn := v[0]*n[0] + v[1]*n[1] + v[2]*n[2]
 	if vn >= 0 {
@@ -400,7 +428,11 @@ func bakeReflect(v, n [3]float64, bounce, friction float64) [3]float64 {
 	}
 	normal := scaleVec3F64(n, vn)
 	tangent := subVec3F64(v, normal)
-	return subVec3F64(scaleVec3F64(tangent, 1-friction), scaleVec3F64(normal, bounce))
+	keep := 0.0
+	if tl := lenVec3F64(tangent); tl > 0 {
+		keep = max(0, 1-friction*(1+bounce)*-vn/tl)
+	}
+	return subVec3F64(scaleVec3F64(tangent, keep), scaleVec3F64(normal, bounce))
 }
 
 // bakeAccel is the snapshot integrator's acceleration: gravity, linear drag, curl turbulence and swirl about Y.
