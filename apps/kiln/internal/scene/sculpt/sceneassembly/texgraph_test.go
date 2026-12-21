@@ -12,6 +12,7 @@ func TestTextureGraphValidationErrors(t *testing.T) {
 		line             int
 	}{
 		{"version: 1\ngraph:\n  nodes:\n    - {name: a, node: sum, of: [b]}\n    - {name: b, node: sum, of: [a]}\n" + paint, "cycle", "graph.nodes[0].name", 4},
+		{"version: 1\ngraph:\n  nodes:\n    - {name: c, node: sum, of: [a]}\n    - {name: a, node: sum, of: [b]}\n    - {name: b, node: sum, of: [a]}\n  paint:\n    - {field: c, color: '#ffffff'}\n", "nodes a, b read each other in a cycle", "graph.nodes[1].name", 5},
 		{"version: 1\ngraph:\n  nodes:\n    - {name: a, node: bogus}\n" + paint, "unknown node", "graph.nodes[0].node", 4},
 		{"version: 1\ngraph:\n  nodes:\n    - {name: a, node: sum, of: [cavity]}\n" + paint, "through a node", "graph.nodes[0].of", 4},
 		{"version: 1\ngraph:\n  nodes:\n    - {name: a, node: fbm}\n    - {name: a, node: noise}\n" + paint, "used twice", "graph.nodes[1].name", 5},
@@ -59,6 +60,7 @@ graph:
     - {name: b, node: noise}
     - {name: d, node: fbm}
     - {name: a, node: sum, of: [d]}
+    - {name: p, node: position}
   paint:
     - {field: d, color: '#ffffff'}
     - {field: c, color: '#000000'}
@@ -79,10 +81,10 @@ graph:
 		}
 		got = append(got, name)
 	}
-	if want := "b d a c paint:d paint:c height:a"; strings.Join(got, " ") != want {
+	if want := "b d a c p paint:d paint:c height:a"; strings.Join(got, " ") != want {
 		t.Errorf("lowered %v, want %s", got, want)
 	}
 	if !st.Graph || st.Spatial {
-		t.Errorf("Graph %v, Spatial %v; want a flat graph", st.Graph, st.Spatial)
+		t.Errorf("Graph %v, Spatial %v; want a flat graph, as nothing reads its position node", st.Graph, st.Spatial)
 	}
 }
