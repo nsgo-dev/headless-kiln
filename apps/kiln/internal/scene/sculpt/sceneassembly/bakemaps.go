@@ -999,19 +999,15 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 					cageData, t.Mesh, t.Idx, bw, posW, cageDir, cageOffset, maxRayDist, maxRayDistExplicit,
 				)
 
-				hit, ok := activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, true, outwardDir)
+				hit, rayHit, ok := activeBVH.projectCageRay(rayOrig, rayDir, outwardDir, tMax, posW)
 				if !ok {
-					hit, ok = activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, false, outwardDir)
+					continue
 				}
 				var signedDist float64
-				if ok {
+				if rayHit {
 					signedDist = cageDist - hit.T
 					texelMissed = false
 				} else {
-					hit, ok = activeBVH.closestPoint(posW)
-					if !ok {
-						continue
-					}
 					signedDist = scenecore3.Dot3(scenecore3.Sub3(hit.Pos, posW), outwardDir)
 				}
 
