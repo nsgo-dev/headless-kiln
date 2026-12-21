@@ -149,6 +149,7 @@ var (
 	LaundromatCommand   = cliassemble2.FromKit(cmdl.LaundromatCommand)
 	libraryCommand      = cliassemble2.FromKit(cmdl.LibraryCommand)
 	LighthouseCommand   = cliassemble2.FromKit(cmdl.LighthouseCommand)
+	LinkCommand         = cliassemble2.FromKit(cmdl.LinkCommand)
 	LootCommand         = cliassemble2.FromKit(cmdl.LootCommand)
 	LoottableCommand    = cliassemble2.FromKit(cmdl.LoottableCommand)
 	LumberyardCommand   = cliassemble2.FromKit(cmdl.LumberyardCommand)

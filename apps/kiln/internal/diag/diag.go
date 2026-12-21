@@ -68,6 +68,9 @@ const (
 	CodeObjectSkipped       = "object-skipped"
 	CodeModelDroppedContent = "model-dropped-content"
 	CodeModelConverted      = "model-material-converted"
+	// linked assets, kiln link
+	CodeLinkOverride = "link-override"
+	CodeLinkCycle    = "link-cycle"
 
 	// scene, checked on the built scene
 	CodeNoCamera     = "no-camera"

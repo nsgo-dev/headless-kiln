@@ -39,6 +39,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritestates"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/assetlink"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/assetlink/assetlinktest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/soundscape/soundscaperules"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/tilemap3d/mapspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/localize"
@@ -258,6 +260,10 @@ var kilnFormats = []struct {
 	}},
 	{"rigremap", ".remap.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := scenelod.ParseSkeletonRemap(d)
+		return errDiag(f, err)
+	}},
+	{"link", ".link.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := assetlink.Parse(f, d)
 		return errDiag(f, err)
 	}},
 }
@@ -512,6 +518,12 @@ func TestSpecExamplesBuild(t *testing.T) {
 		args = append(args, "-o", out)
 		if kf.name == "texlayer" {
 			args = []string{"texlayer", file, "-out-dir", "texlayer", "-size", "16"} // a texture set is a directory of maps
+		}
+		if kf.name == "link" {
+			// The example links the test crate, whose variant, slot and morph target it names.
+			if err := os.WriteFile("crate.glb", assetlinktest.Source(t, 0.3), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if kf.name == "foliagerules" {
 			args = []string{"terrain", "-res", "33", "-erode", "200", "-export", "nsgo", "-out-dir", "foliage", "-foliage", file} // foliage rules are layers of an exported terrain
