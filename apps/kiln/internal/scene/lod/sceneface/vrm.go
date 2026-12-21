@@ -218,7 +218,7 @@ func EncodeVRM(b *scenemodel.Built, o scenelod.VRMOptions) ([]byte, scenelod.VRM
 	return out, rep, nil
 }
 
-// sourceExpressions reads the expressions of the VRMC_vrm extension of the binary glTF src, as kiln import writes it from a VRM: the settings other than binds of each expression by name (isBinary and the overrides), and the names of the custom ones in order. A src without one has neither.
+// sourceExpressions reads the expressions of the VRMC_vrm extension of the binary glTF src, as kiln import writes it from a VRM: the settings other than binds of each expression by name (isBinary and the overrides, with the VRM 1.0 defaults for those it leaves out), and the names of the custom ones in order. A src without one has neither.
 func sourceExpressions(src []byte) (map[string]map[string]any, []string) {
 	doc, _, err := scenelod.GlbParts(src)
 	if err != nil {
@@ -239,7 +239,8 @@ func sourceExpressions(src []byte) (map[string]map[string]any, []string) {
 	var custom []string
 	for _, group := range []map[string]map[string]any{exts.VRM.Expressions.Preset, exts.VRM.Expressions.Custom} {
 		for name, ex := range group {
-			s := map[string]any{}
+			// A setting the source leaves out takes the VRM 1.0 default, so it replaces kiln's own default rather than leaving it in place.
+			s := map[string]any{"isBinary": false, "overrideBlink": "none", "overrideLookAt": "none", "overrideMouth": "none"}
 			for _, k := range vrmExpressionSettings {
 				if v, ok := ex[k]; ok {
 					s[k] = v

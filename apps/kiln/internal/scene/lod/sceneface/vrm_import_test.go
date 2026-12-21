@@ -258,6 +258,14 @@ func TestImportVRMRoundTrip(t *testing.T) {
 			if wink["isBinary"] != true {
 				t.Errorf("Wink_Smile %v", wink)
 			}
+			// An emotion whose source leaves overrideBlink out does not block blinking, though kiln's own default for one would.
+			preset := obj(obj(ex["expressions"])["preset"])
+			if s := obj(preset["surprised"]); s["overrideBlink"] != "none" || s["overrideMouth"] != "none" {
+				t.Errorf("surprised %v", s)
+			}
+			if h := obj(preset["happy"]); fx.version == "1.0" && (h["overrideBlink"] != "block" || h["overrideMouth"] != "blend") {
+				t.Errorf("happy %v", h)
+			}
 			sb, err := doc.SpringBone()
 			if err != nil || sb == nil || len(sb.Springs) != len(vrmtest.Chains) {
 				t.Fatalf("springs %+v: %v", sb, err)
@@ -293,7 +301,13 @@ func TestImportVRMRefusesOther(t *testing.T) {
 // editVRM rewrites the JSON document of the VRM 1.0 fixture with edit.
 func editVRM(t *testing.T, edit func(doc map[string]any)) []byte {
 	t.Helper()
-	parts, bin, err := scenelod.GlbParts(vrmtest.VRM1())
+	return editGLB(t, vrmtest.VRM1(), edit)
+}
+
+// editGLB rewrites the JSON document of the binary glTF data with edit.
+func editGLB(t *testing.T, data []byte, edit func(doc map[string]any)) []byte {
+	t.Helper()
+	parts, bin, err := scenelod.GlbParts(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,6 +337,27 @@ func TestImportVRMRefusesNullEntry(t *testing.T) {
 	})
 	if _, _, err := sceneface.ImportVRM(data); err == nil || !strings.Contains(err.Error(), "is not an object") {
 		t.Errorf("error %v", err)
+	}
+}
+
+// TestImportVRMRefusesCompressedVRM0 refuses a VRM 0.x file with Draco or meshopt geometry, whose vertices turn could not reach, rather than turning only its skeleton.
+func TestImportVRMRefusesCompressedVRM0(t *testing.T) {
+	for name, edit := range map[string]func(doc map[string]any){
+		"KHR_draco_mesh_compression": func(doc map[string]any) {
+			prim := obj(obj(doc["meshes"].([]any)[0])["primitives"].([]any)[0])
+			prim["extensions"] = map[string]any{"KHR_draco_mesh_compression": map[string]any{"bufferView": 0, "attributes": map[string]any{"POSITION": 0}}}
+		},
+		"EXT_meshopt_compression": func(doc map[string]any) {
+			view := obj(doc["bufferViews"].([]any)[0])
+			view["extensions"] = map[string]any{"EXT_meshopt_compression": map[string]any{"buffer": 0, "byteLength": 1, "byteStride": 4, "count": 1, "mode": "ATTRIBUTES"}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := editGLB(t, vrmtest.VRM0(), edit)
+			if _, _, err := sceneface.ImportVRM(data); err == nil || !strings.Contains(err.Error(), "vrm import: ") || !strings.Contains(err.Error(), name+", which a VRM 0.x avatar cannot be turned") {
+				t.Errorf("error %v", err)
+			}
+		})
 	}
 }
 

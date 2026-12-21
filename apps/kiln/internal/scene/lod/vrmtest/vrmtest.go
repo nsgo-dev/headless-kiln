@@ -259,7 +259,8 @@ func vrm1Extension() map[string]any {
 		for _, b := range e.Binds {
 			binds = append(binds, map[string]any{"node": 0, "index": targetIndex(b.Target), "weight": b.Weight})
 		}
-		ex := map[string]any{"morphTargetBinds": binds, "isBinary": e.IsBinary, "overrideBlink": "none"}
+		ex := map[string]any{"morphTargetBinds": binds, "isBinary": e.IsBinary}
+		// Only happy sets overrides; the others leave them out, which VRM 1.0 reads as none.
 		if e.Name == "happy" {
 			ex["overrideBlink"], ex["overrideMouth"] = "block", "blend"
 		}
