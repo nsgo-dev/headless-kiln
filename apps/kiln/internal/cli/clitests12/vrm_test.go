@@ -1,6 +1,7 @@
 package clitests12
 
 import (
+	"bytes"
 	"math"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
@@ -15,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/vrmtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -239,5 +242,70 @@ func TestVRM(t *testing.T) {
 	code, _, _ = clitest1.RunCapture(t, "vrm", shaped, "-o", filepath.Join(dir, "anon.vrm"))
 	if code != clicore.ExitUsage {
 		t.Errorf("vrm without -author: exit %d, want a usage error", code)
+	}
+}
+
+// TestImportVRMAvatar imports the VRM 1.0 and 0.x fixture avatars with kiln import, which converts each to a .glb beside it, reports its expressions, springs and colliders and warns of the material binds it leaves out, and exports the converted model with kiln vrm, which writes the same expressions, the custom one included, springs and colliders back; kiln convert writes the same .glb.
+func TestImportVRMAvatar(t *testing.T) {
+	for _, fx := range []struct {
+		name, version string
+		data          []byte
+	}{{"avatar1", "1.0", vrmtest.VRM1()}, {"avatar0", "0.x", vrmtest.VRM0()}} {
+		t.Run(fx.version, func(t *testing.T) {
+			dir := t.TempDir()
+			in := filepath.Join(dir, fx.name+".vrm")
+			if err := os.WriteFile(in, fx.data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, st, stderr := clitest1.RunCapture(t, "import", in, "-json")
+			var ir clibakemaps.ImportResult
+			clitest1.DecodeOne(t, st, &ir)
+			if code != clicore.ExitOK || ir.VRM == nil || ir.Converted != in+".glb" {
+				t.Fatalf("import: exit %d %+v\n%s", code, ir, stderr)
+			}
+			if ir.VRM.Version != fx.version || len(ir.VRM.Expressions) != len(vrmtest.Expressions) || ir.VRM.Springs != len(vrmtest.Chains) || ir.VRM.Colliders != len(vrmtest.Colliders) {
+				t.Errorf("vrm report %+v", ir.VRM)
+			}
+			dropped := false
+			for _, d := range ir.Diagnostics {
+				dropped = dropped || (d.Code == diag.CodeExportAttributeDropped && strings.Contains(d.Message, "Wink_Smile"))
+			}
+			if !dropped {
+				t.Errorf("no warning of Wink_Smile's material binds in %+v", ir.Diagnostics)
+			}
+			if _, err := os.Stat(ir.Scene); err != nil {
+				t.Errorf("scene: %v", err)
+			}
+
+			conv := filepath.Join(dir, "converted.glb")
+			if code, st, stderr := clitest1.RunCapture(t, "convert", in, "-o", conv, "-json"); code != clicore.ExitOK {
+				t.Fatalf("convert: exit %d\n%s\n%s", code, st, stderr)
+			}
+			a, _ := os.ReadFile(conv)
+			b, _ := os.ReadFile(ir.Converted)
+			if !bytes.Equal(a, b) {
+				t.Error("kiln convert and kiln import convert the .vrm differently")
+			}
+
+			out := filepath.Join(dir, "back.vrm")
+			code, st, stderr = clitest1.RunCapture(t, "vrm", ir.Converted, "-author", "Kiln tests", "-o", out, "-json")
+			var vr clitexpack.VrmResult
+			clitest1.DecodeOne(t, st, &vr)
+			if code != clicore.ExitOK {
+				t.Fatalf("vrm: exit %d %+v\n%s", code, vr.Diagnostics, stderr)
+			}
+			if vr.Springs != len(vrmtest.Chains) || vr.Colliders != len(vrmtest.Colliders) {
+				t.Errorf("vrm wrote %d springs and %d colliders", vr.Springs, vr.Colliders)
+			}
+			for _, e := range vrmtest.Expressions {
+				if !slices.Equal(vr.Expressions[e.Name], []string{e.Name}) {
+					t.Errorf("%s binds %v", e.Name, vr.Expressions[e.Name])
+				}
+			}
+			custom := clitest3.GlbDocJSON(t, out)["extensions"].(map[string]any)["VRMC_vrm"].(map[string]any)["expressions"].(map[string]any)["custom"].(map[string]any)
+			if w, ok := custom["Wink_Smile"].(map[string]any); !ok || w["isBinary"] != true {
+				t.Errorf("custom expressions %v", custom)
+			}
+		})
 	}
 }

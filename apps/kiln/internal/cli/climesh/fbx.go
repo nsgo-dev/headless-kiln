@@ -14,6 +14,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbximport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
@@ -133,6 +135,18 @@ func ConvertColladaFile(path string) ([]byte, sceneimport.Report, error) {
 		return nil, sceneimport.Report{}, err
 	}
 	return sceneimport.ConvertCollada(data, os.DirFS(filepath.Dir(path)), ".")
+}
+
+// IsVRM reports whether path names a VRM avatar, a .vrm file.
+func IsVRM(path string) bool { return strings.EqualFold(filepath.Ext(path), ".vrm") }
+
+// ConvertVRMFile converts the VRM 0.x or 1.0 avatar at path to the .glb kiln works on (sceneface.ImportVRM).
+func ConvertVRMFile(path string) ([]byte, scenelod.VRMImportReport, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, scenelod.VRMImportReport{}, err
+	}
+	return sceneface.ImportVRM(data)
 }
 
 // ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD or Collada file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. ok is false for a .glb or .gltf, which a caller reads as it is.

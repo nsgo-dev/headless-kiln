@@ -1,0 +1,281 @@
+package sceneface_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/vrmtest"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+)
+
+var vrmFixtures = []struct {
+	version string
+	data    func() []byte
+}{
+	{"1.0", vrmtest.VRM1},
+	{"0.x", vrmtest.VRM0},
+}
+
+// wantExpressions are the fixture's expressions as ImportVRM lists them: presets in VRM 1.0's order, then the custom one.
+var wantExpressions = []string{"happy", "surprised", "aa", "blink", "blinkLeft", "Wink_Smile"}
+
+func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
+
+func nearVec(t *testing.T, what string, got math3d.Vec3, want [3]float32) {
+	t.Helper()
+	if !near(float64(got.X), float64(want[0]), 1e-6) || !near(float64(got.Y), float64(want[1]), 1e-6) || !near(float64(got.Z), float64(want[2]), 1e-6) {
+		t.Errorf("%s = %v, want %v", what, got, want)
+	}
+}
+
+// vrmExt reads the VRMC_vrm extension of a loaded document.
+func vrmExt(t *testing.T, doc *gltf.Document) map[string]any {
+	t.Helper()
+	var v map[string]any
+	if err := json.Unmarshal(doc.Extensions["VRMC_vrm"], &v); err != nil {
+		t.Fatalf("VRMC_vrm: %v", err)
+	}
+	return v
+}
+
+func obj(v any) map[string]any { m, _ := v.(map[string]any); return m }
+
+// TestImportVRM imports the fixture avatar as VRM 1.0 and as VRM 0.x: both come out the same avatar facing +Z, the human bones' nodes named for their roles, each expression baked into a morph target of its name holding the weighted sum of its binds, the springs and colliders a VRMC_springBone NSGo Game loads, and the material binds and VRM 0.x MToon settings reported as left out.
+func TestImportVRM(t *testing.T) {
+	for _, fx := range vrmFixtures {
+		t.Run(fx.version, func(t *testing.T) {
+			out, rep, err := sceneface.ImportVRM(fx.data())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.Version != fx.version || rep.Turned != (fx.version == "0.x") {
+				t.Errorf("version %q turned %v", rep.Version, rep.Turned)
+			}
+			if !slices.Equal(rep.Expressions, wantExpressions) {
+				t.Errorf("expressions %v, want %v", rep.Expressions, wantExpressions)
+			}
+			if rep.Springs != len(vrmtest.Chains) || rep.Colliders != len(vrmtest.Colliders) {
+				t.Errorf("%d springs and %d colliders, want %d and %d", rep.Springs, rep.Colliders, len(vrmtest.Chains), len(vrmtest.Colliders))
+			}
+			if rep.Bones["leftThumbMetacarpal"] != "J_Bip_L_Thumb1" || rep.Bones["hips"] != "J_Bip_C_Hips" || len(rep.Bones) != 16 {
+				t.Errorf("bones %v", rep.Bones)
+			}
+			kinds := map[string]string{}
+			for _, d := range rep.Dropped {
+				kinds[d.Kind] = d.Target
+			}
+			if kinds["materialBinds"] != "Wink_Smile" || (fx.version == "0.x") != (kinds["materialProperties"] != "") {
+				t.Errorf("dropped %+v", rep.Dropped)
+			}
+
+			doc, err := gltf.Load(out, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The joints stand where the VRM 1.0 file has them, named for their roles.
+			for i, j := range vrmtest.Joints {
+				n := doc.Nodes[i+1]
+				want := j.Name
+				if j.Role != "" {
+					want = strings.ToUpper(j.Role[:1]) + j.Role[1:]
+				}
+				if n.Name != want {
+					t.Errorf("node %d is %q, want %q", i+1, n.Name, want)
+				}
+				nearVec(t, want+" translation", n.Translation, j.Offset)
+			}
+			// Each joint's inverse bind matrix still undoes its rest transform.
+			sk := doc.Skins[0]
+			for k, ni := range sk.Joints {
+				m := doc.Nodes[ni].WorldMatrix.Mul(sk.InverseBindMatrices[k])
+				if p := m.TransformPoint(math3d.Vec3{X: 1, Y: 2, Z: 3}); !near(float64(p.Sub(math3d.Vec3{X: 1, Y: 2, Z: 3}).Len()), 0, 1e-5) {
+					t.Errorf("joint %s: world times inverse bind moves a point to %v", doc.Nodes[ni].Name, p)
+				}
+			}
+			// The vertices and the baked targets, which hold the weighted sum of each expression's binds.
+			mesh := doc.Meshes[0]
+			names := mesh.MorphTargetNames()
+			wantNames := append(slices.Clone(vrmtest.Targets), "happy", "aa", "blink", "blinkLeft", "Wink_Smile")
+			if !slices.Equal(names, wantNames) {
+				t.Fatalf("targets %v, want %v", names, wantNames)
+			}
+			for p, prim := range mesh.Primitives {
+				for v := range 3 {
+					nearVec(t, "position", prim.Positions[v], vrmtest.Positions[p][v])
+				}
+				for _, e := range vrmtest.Expressions {
+					ti := slices.Index(names, e.Name)
+					for v := range 3 {
+						var want, wantN [3]float32
+						for _, b := range e.Binds {
+							bt := slices.Index(vrmtest.Targets, b.Target)
+							d, nd := vrmtest.Delta(p, bt, v), vrmtest.NormalDelta(p, bt, v)
+							for c := range 3 {
+								want[c] += float32(b.Weight) * d[c]
+								wantN[c] += float32(b.Weight) * nd[c]
+							}
+						}
+						nearVec(t, e.Name+" delta", prim.Targets[ti].Positions[v], want)
+						nearVec(t, e.Name+" normal delta", prim.Targets[ti].Normals[v], wantN)
+					}
+				}
+			}
+			if len(mesh.Weights) != len(names) {
+				t.Errorf("%d weights for %d targets", len(mesh.Weights), len(names))
+			}
+
+			// VRMC_vrm binds each expression to its own target and keeps its settings.
+			vrm := vrmExt(t, doc)
+			exprs := obj(vrm["expressions"])
+			preset, custom := obj(exprs["preset"]), obj(exprs["custom"])
+			for _, e := range vrmtest.Expressions {
+				group := preset
+				if e.Custom {
+					group = custom
+				}
+				ex := obj(group[e.Name])
+				binds, _ := ex["morphTargetBinds"].([]any)
+				if len(binds) != 1 || obj(binds[0])["index"] != float64(slices.Index(names, e.Name)) || obj(binds[0])["weight"] != 1.0 || obj(binds[0])["node"] != 0.0 {
+					t.Errorf("%s binds %v", e.Name, binds)
+				}
+				if ex["isBinary"] != e.IsBinary {
+					t.Errorf("%s isBinary %v, want %v", e.Name, ex["isBinary"], e.IsBinary)
+				}
+			}
+			if fx.version == "1.0" && obj(preset["happy"])["overrideBlink"] != "block" {
+				t.Errorf("happy lost its overrideBlink: %v", preset["happy"])
+			}
+			human := obj(obj(vrm["humanoid"])["humanBones"])
+			if obj(human["leftThumbMetacarpal"])["node"] != 13.0 || len(human) != 16 {
+				t.Errorf("humanBones %v", human)
+			}
+			if fx.version == "0.x" {
+				meta := obj(vrm["meta"])
+				if meta["name"] != "Fixture" || meta["avatarPermission"] != "everyone" || meta["commercialUsage"] != "personalProfit" || meta["modification"] != "allowModificationRedistribution" || meta["allowRedistribution"] != true {
+					t.Errorf("migrated meta %v", meta)
+				}
+			}
+
+			// The springs and colliders, in the VRM 1.0 file's frame.
+			sb, err := doc.SpringBone()
+			if err != nil || sb == nil {
+				t.Fatalf("springs %v: %v", sb, err)
+			}
+			for si, ch := range vrmtest.Chains {
+				s := sb.Springs[si]
+				if s.Name != "Hair" || len(s.Joints) != len(ch) || !slices.Equal(s.ColliderGroups, []int{0, 1}) {
+					t.Fatalf("spring %d: %+v", si, s)
+				}
+				for k, j := range s.Joints {
+					if j.Node != ch[k]+1 || !near(float64(j.Stiffness), vrmtest.Stiffness, 1e-6) || !near(float64(j.GravityPower), vrmtest.GravityPower, 1e-6) ||
+						!near(float64(j.DragForce), vrmtest.Drag, 1e-6) || !near(float64(j.HitRadius), vrmtest.HitRadius, 1e-6) {
+						t.Errorf("spring %d joint %d: %+v", si, k, j)
+					}
+					nearVec(t, "gravity", j.GravityDir, vrmtest.Gravity)
+				}
+			}
+			for ci, c := range vrmtest.Colliders {
+				got := sb.Colliders[ci]
+				if got.Node != c.At+1 || got.Shape.Kind != gltf.VRMCColliderSphere || !near(float64(got.Shape.Radius), float64(c.Radius), 1e-6) {
+					t.Errorf("collider %d: %+v", ci, got)
+				}
+				nearVec(t, "collider offset", got.Shape.Offset, c.Offset)
+			}
+			if len(sb.ColliderGroups) != 2 || !slices.Equal(sb.ColliderGroups[1].Colliders, []int{1, 2}) {
+				t.Errorf("collider groups %+v", sb.ColliderGroups)
+			}
+
+			again, _, err := sceneface.ImportVRM(fx.data())
+			if err != nil || !bytes.Equal(again, out) {
+				t.Errorf("a second import differs (%v)", err)
+			}
+		})
+	}
+}
+
+// TestImportVRMRoundTrip loads each imported fixture as a scene and writes it back with EncodeVRM: the human bones, every expression (the custom one with its settings), the springs and the colliders come through, and importing that VRM again finds them all, its targets already named for its expressions.
+func TestImportVRMRoundTrip(t *testing.T) {
+	for _, fx := range vrmFixtures {
+		t.Run(fx.version, func(t *testing.T) {
+			glb, _, err := sceneface.ImportVRM(fx.data())
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "avatar.glb"), glb, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "wrap.scene.yaml"), scenecore8.WrapModelYAML("avatar", "avatar", "avatar.glb"), scenecore2.LoadOptions{FS: os.DirFS(dir)})
+			if err != nil || diag.HasErrors(ds) {
+				t.Fatalf("load: %v %v", err, ds)
+			}
+			vrm, rep, err := sceneface.EncodeVRM(sc.Built, scenelod.VRMOptions{Meta: scenelod.VRMMeta{Name: "Fixture", Authors: []string{"Kiln"}}, Look: scenelod.DefaultMToonLook, Source: glb})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, b := range append(slices.Clone(scenelod.VrmRequiredBones), "leftThumbMetacarpal") {
+				if rep.Bones[b] == "" {
+					t.Errorf("no %s in %v", b, rep.Bones)
+				}
+			}
+			for _, e := range wantExpressions {
+				if !slices.Equal(rep.Expressions[e], []string{e}) {
+					t.Errorf("%s binds %v", e, rep.Expressions[e])
+				}
+			}
+			if rep.Springs != len(vrmtest.Chains) || rep.Colliders != len(vrmtest.Colliders) {
+				t.Errorf("%d springs and %d colliders", rep.Springs, rep.Colliders)
+			}
+			doc, err := gltf.Load(vrm, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ex := vrmExt(t, doc)
+			wink := obj(obj(obj(ex["expressions"])["custom"])["Wink_Smile"])
+			if wink["isBinary"] != true {
+				t.Errorf("Wink_Smile %v", wink)
+			}
+			sb, err := doc.SpringBone()
+			if err != nil || sb == nil || len(sb.Springs) != len(vrmtest.Chains) {
+				t.Fatalf("springs %+v: %v", sb, err)
+			}
+			for si, ch := range vrmtest.Chains {
+				for k, j := range sb.Springs[si].Joints {
+					if got, want := doc.Nodes[j.Node].Name, vrmtest.Joints[ch[k]].Name; got != want {
+						t.Errorf("spring %d joint %d is %s, want %s", si, k, got, want)
+					}
+				}
+			}
+
+			_, back, err := sceneface.ImportVRM(vrm)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if back.Version != "1.0" || !slices.Equal(back.Expressions, wantExpressions) || back.Springs != len(vrmtest.Chains) || back.Colliders != len(vrmtest.Colliders) {
+				t.Errorf("re-import %+v", back)
+			}
+		})
+	}
+}
+
+// TestImportVRMRefusesOther refuses a glTF that is not a VRM.
+func TestImportVRMRefusesOther(t *testing.T) {
+	data := vrmtest.VRM1()
+	plain := bytes.Replace(data, []byte(`"VRMC_vrm"`), []byte(`"KILN_xxx"`), -1)
+	if _, _, err := sceneface.ImportVRM(plain); err == nil || !strings.Contains(err.Error(), "neither") {
+		t.Errorf("error %v", err)
+	}
+}

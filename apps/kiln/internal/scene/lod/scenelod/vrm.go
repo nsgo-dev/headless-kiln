@@ -117,6 +117,29 @@ type VRMReport struct {
 	Missing []string `json:"missing,omitempty"`
 }
 
+// VRMImportReport says what ImportVRM read from a VRM avatar and what it left out.
+type VRMImportReport struct {
+	// Version is the VRM version of the file: 0.x or 1.0.
+	Version string `json:"version"`
+	// Bones maps each VRM human bone to the name its node had, which now carries the bone's role name (Hips, LeftUpperArm).
+	Bones map[string]string `json:"bones"`
+	// Expressions lists the expressions read, each baked into a morph target of its name: the presets under their VRM 1.0 names, then the custom ones by name.
+	Expressions []string `json:"expressions"`
+	Springs     int      `json:"springs"`
+	Colliders   int      `json:"colliders"`
+	// Turned says the avatar was a VRM 0.x one facing -Z and was turned to face +Z, as VRM 1.0 has it.
+	Turned bool `json:"turned,omitempty"`
+	// Dropped lists what the import left out, such as an expression's material colour binds, which a morph target cannot hold.
+	Dropped []VRMDropped `json:"dropped,omitempty"`
+}
+
+// VRMDropped is one thing ImportVRM left out: its kind, what it was on and why.
+type VRMDropped struct {
+	Kind   string `json:"kind"`
+	Target string `json:"target"`
+	Detail string `json:"detail"`
+}
+
 // lowerFirst lowers a name's first letter: LeftUpperArm becomes leftUpperArm.
 func LowerFirst(s string) string {
 	if s == "" {
