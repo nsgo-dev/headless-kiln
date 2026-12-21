@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -414,22 +416,28 @@ func TestDecodeLoopingGroups(t *testing.T) {
 	}
 }
 
-// TestDecodeCorrupted decodes every truncation of a written archive and the archive with each byte changed, which must fail with an error or decode, never panic.
+// TestDecodeCorrupted decodes every truncation of a written archive and of Blender's, and each with every byte changed, which must fail with an error or decode, never panic.
 func TestDecodeCorrupted(t *testing.T) {
-	data, err := Encode(testArchive())
+	kiln, err := Encode(testArchive())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for n := range len(data) {
-		if _, _, err := Decode(data[:n]); err == nil {
-			t.Fatalf("a truncation to %d of %d bytes decoded", n, len(data))
-		}
+	blender, err := os.ReadFile(filepath.Join("testdata", "blender.abc"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i := range data {
-		for _, x := range []byte{0x01, 0x80, 0xff} {
-			bad := slices.Clone(data)
-			bad[i] ^= x
-			_, _, _ = Decode(bad)
+	for _, data := range [][]byte{kiln, blender} {
+		for n := range len(data) {
+			if _, _, err := Decode(data[:n]); err == nil {
+				t.Fatalf("a truncation to %d of %d bytes decoded", n, len(data))
+			}
+		}
+		for i := range data {
+			for _, x := range []byte{0x01, 0x80, 0xff} {
+				bad := slices.Clone(data)
+				bad[i] ^= x
+				_, _, _ = Decode(bad)
+			}
 		}
 	}
 }
@@ -439,12 +447,76 @@ func FuzzDecode(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
+	blender, err := os.ReadFile(filepath.Join("testdata", "blender.abc"))
+	if err != nil {
+		f.Fatal(err)
+	}
 	f.Add(data)
 	f.Add(data[:len(data)/2])
+	f.Add(blender)
 	f.Fuzz(func(t *testing.T, b []byte) {
 		a, _, err := Decode(b)
 		if err == nil && a == nil {
 			t.Fatal("no archive and no error")
 		}
 	})
+}
+
+// TestDecodeBlender reads testdata/blender.abc, written by Blender 5.2's exporter (Alembic 1.8.3): an empty "rig" turned 0.5 rad and rising from 0 to 2 m over frames 1 to 3 at 24 fps, and under it a unit cube 1 m along X whose shape key doubles its height, with quads, indexed face-varying UVs and face-varying normals.
+func TestDecodeBlender(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "blender.abc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, rep, err := Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Application != "Blender" || a.Frames != 3 || a.FPS != 24 || len(rep.Times) != 3 || math.Abs(rep.Times[0]-1.0/24) > 1e-15 || rep.Polygons != 6 {
+		t.Fatalf("archive %q, %d frames at %g fps, times %v, %d polygons", a.Application, a.Frames, a.FPS, rep.Times, rep.Polygons)
+	}
+	if len(a.Xforms) != 1 || a.Xforms[0].Name != "rig" || len(a.Xforms[0].Xforms) != 1 {
+		t.Fatalf("xforms %+v", a.Xforms)
+	}
+	rig := a.Xforms[0]
+	for f, y := range []float64{0, 1, 2} {
+		if m := rig.Matrices[f]; math.Abs(m[13]-y) > 1e-6 || math.Abs(m[0]-math.Cos(0.5)) > 1e-6 {
+			t.Fatalf("rig frame %d matrix %v, want turned 0.5 rad about Y at height %g", f, m, y)
+		}
+	}
+	box := rig.Xforms[0]
+	if box.Name != "box" || len(box.Matrices) != 1 || box.Matrices[0][12] != 1 || len(box.Meshes) != 1 {
+		t.Fatalf("box %+v", box)
+	}
+	cube := box.Meshes[0]
+	// Six quads in twelve triangles; flat normals split each corner into a vertex of its own.
+	if cube.Name != "Cube" || len(cube.Triangles) != 36 || len(cube.P) != 3 || len(cube.P[0]) != 24 || len(cube.N) != 1 || len(cube.UV) != 24 {
+		t.Fatalf("cube: %d triangle indices, %d frames of %d points, %d normal sets, %d UVs", len(cube.Triangles), len(cube.P), len(cube.P[0]), len(cube.N), len(cube.UV))
+	}
+	for f, h := range []float32{1, 2} {
+		lo, hi := float32(math.Inf(1)), float32(math.Inf(-1))
+		for _, p := range cube.P[2*f] {
+			lo, hi = min(lo, p[1]), max(hi, p[1])
+		}
+		if hi-lo != h {
+			t.Fatalf("frame %d: cube %g high, want %g", 2*f, hi-lo, h)
+		}
+	}
+	// Every triangle winds counter-clockwise seen from outside, along its corners' normals.
+	for i := 0; i < len(cube.Triangles); i += 3 {
+		p := [3][3]float32{cube.P[0][cube.Triangles[i]], cube.P[0][cube.Triangles[i+1]], cube.P[0][cube.Triangles[i+2]]}
+		u := [3]float32{p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]}
+		v := [3]float32{p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]}
+		n := [3]float32{u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]}
+		center := [3]float32{(p[0][0] + p[1][0] + p[2][0]) / 3, (p[0][1] + p[1][1] + p[2][1]) / 3, (p[0][2] + p[1][2] + p[2][2]) / 3}
+		vn := cube.N[0][cube.Triangles[i]]
+		if n[0]*center[0]+n[1]*center[1]+n[2]*center[2] <= 0 || n[0]*vn[0]+n[1]*vn[1]+n[2]*vn[2] <= 0 {
+			t.Fatalf("triangle %d winds inwards: %v, normal %v", i/3, p, vn)
+		}
+	}
+	for _, uv := range cube.UV {
+		if uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1 {
+			t.Fatalf("uv %v outside the unit square", uv)
+		}
+	}
 }
