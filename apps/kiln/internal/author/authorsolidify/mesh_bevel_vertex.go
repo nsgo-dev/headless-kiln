@@ -48,7 +48,7 @@ func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (bevel
 		}
 	}
 
-	faces := reconstructPolygons(sm, posID, posP)
+	faces := reconstructPolygons(sm, posID, posP, nil)
 	if len(faces) == 0 {
 		return 0, 0, nil
 	}

@@ -143,23 +143,25 @@ func TestBevelWeightsStayClosed(t *testing.T) {
 		edge([3]float64{r0[0], 0.5, r0[1]}, [3]float64{r1[0], 0.5, r1[1]}, 1),
 		edge([3]float64{r1[0], -0.5, r1[1]}, [3]float64{r1[0], 0.5, r1[1]}, 0.4),
 	}
+	// Half of the grid cube's top front edge, so the weighted run ends at a vertex where an unweighted edge continues it in line.
+	half := []edgemarks.Edge{edge([3]float64{-0.5, 0.5, 0.5}, [3]float64{0, 0.5, 0.5}, 1)}
 	for _, tc := range []struct {
 		name  string
+		mesh  func() render3d.Mesh
 		marks []edgemarks.Edge
 	}{
-		{"single edge", []edgemarks.Edge{topFrontEdge(1)}},
-		{"edge and side", []edgemarks.Edge{topFrontEdge(1), edge([3]float64{0.5, -0.5, 0.5}, [3]float64{0.5, 0.5, 0.5}, 0.3)}},
-		{"even ring", ring(1)},
-		{"mixed ring", ring(0.5)},
-		{"mixed corner", corner},
-		{"prism rim and side", prismMarks},
+		{"single edge", weightCube, []edgemarks.Edge{topFrontEdge(1)}},
+		{"edge and side", weightCube, []edgemarks.Edge{topFrontEdge(1), edge([3]float64{0.5, -0.5, 0.5}, [3]float64{0.5, 0.5, 0.5}, 0.3)}},
+		{"even ring", weightCube, ring(1)},
+		{"mixed ring", weightCube, ring(0.5)},
+		{"mixed corner", weightCube, corner},
+		{"prism rim and side", weightPrism, prismMarks},
+		{"grid half edge", weightGridCube, half},
+		{"grid half edge at half weight", weightGridCube, []edgemarks.Edge{edge([3]float64{-0.5, 0.5, 0.5}, [3]float64{0, 0.5, 0.5}, 0.5)}},
+		{"grid full edge", weightGridCube, []edgemarks.Edge{topFrontEdge(1)}},
 	} {
-		for _, segs := range []int{1, 3} {
-			mesh := weightCube()
-			if tc.name == "prism rim and side" {
-				mesh = weightPrism()
-			}
-			m, _, err := BevelMesh(mesh, BevelOptions{Width: 0.1, Segments: segs, AngleDeg: DefaultBevelAngleDeg, Weights: true, Marks: tc.marks})
+		for _, segs := range []int{1, 2, 3} {
+			m, _, err := BevelMesh(tc.mesh(), BevelOptions{Width: 0.1, Segments: segs, AngleDeg: DefaultBevelAngleDeg, Weights: true, Marks: tc.marks})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -168,6 +170,32 @@ func TestBevelWeightsStayClosed(t *testing.T) {
 			}
 		}
 	}
+}
+
+// weightGridCube is weightCube with every face split into 2x2 quads, so each edge of the cube has a vertex at its middle.
+func weightGridCube() render3d.Mesh {
+	src := weightCube()
+	var m render3d.Mesh
+	for f := 0; f+3 < len(src.Positions); f += 4 {
+		c0, c1, c3 := src.Positions[f], src.Positions[f+1], src.Positions[f+3]
+		at := func(s, t int) math3d.Vec3 {
+			u, v := float32(s)/2, float32(t)/2
+			return math3d.Vec3{
+				X: c0.X + (c1.X-c0.X)*u + (c3.X-c0.X)*v,
+				Y: c0.Y + (c1.Y-c0.Y)*u + (c3.Y-c0.Y)*v,
+				Z: c0.Z + (c1.Z-c0.Z)*u + (c3.Z-c0.Z)*v,
+			}
+		}
+		for t := range 2 {
+			for s := range 2 {
+				off := uint32(len(m.Positions))
+				m.Positions = append(m.Positions, at(s, t), at(s+1, t), at(s+1, t+1), at(s, t+1))
+				m.Normals = append(m.Normals, src.Normals[f], src.Normals[f], src.Normals[f], src.Normals[f])
+				m.Indices = append(m.Indices, off, off+1, off+2, off, off+2, off+3)
+			}
+		}
+	}
+	return m
 }
 
 // prismCorner is corner i of weightPrism's hexagon in the XZ plane.
@@ -228,6 +256,38 @@ func openHalfEdges(m render3d.Mesh) int {
 		}
 	}
 	return open
+}
+
+func TestBevelWeightsEndAtRunEnd(t *testing.T) {
+	half := []edgemarks.Edge{{A: [3]float64{-0.5, 0.5, 0.5}, B: [3]float64{0, 0.5, 0.5}, Mark: edgemarks.Mark{BevelWeight: 1}}}
+	m, rep, err := BevelMesh(weightGridCube(), BevelOptions{Width: 0.1, Segments: 1, AngleDeg: DefaultBevelAngleDeg, Weights: true, Marks: half})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.BeveledEdges != 1 {
+		t.Fatalf("beveled %d edges, want the weighted half", rep.BeveledEdges)
+	}
+	// The chamfer is full width at the weighted end, and the edge goes on unbevelled from the middle to the corner.
+	for _, p := range []math3d.Vec3{{X: -0.5, Y: 0.5, Z: 0.4}, {X: -0.5, Y: 0.4, Z: 0.5}, {X: 0, Y: 0.5, Z: 0.5}, {X: 0.5, Y: 0.5, Z: 0.5}} {
+		if !hasPos(m, p) {
+			t.Fatalf("no vertex at %v", p)
+		}
+	}
+	for _, p := range m.Positions {
+		if p.X > 1e-5 && p.Y > 0 && p.Y < 0.5-1e-5 && p.Z > 0 && p.Z < 0.5-1e-5 {
+			t.Fatalf("chamfer vertex %v past the end of the weighted run", p)
+		}
+	}
+}
+
+func TestBevelByAngleReportsNoWeightedEdges(t *testing.T) {
+	_, rep, err := BevelMesh(weightCube(), BevelOptions{Width: 0.1, Segments: 1, AngleDeg: DefaultBevelAngleDeg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.BeveledEdges != 12 || rep.UnbeveledWeightedEdges != 0 {
+		t.Fatalf("angle bevel beveled %d edges and reported %d unbevelled weighted ones, want 12 and 0", rep.BeveledEdges, rep.UnbeveledWeightedEdges)
+	}
 }
 
 func TestBevelWeightsReportFlatEdges(t *testing.T) {
