@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// NSGo Game traverses its path tracer's rays on the GPU (lightbake.RenderCamera with CameraRenderOptions.Hardware) but exports neither its tree nor a ray batch query, so the bake packs its own BVH for the same fragment-shader traversal; see upstream issue (pending).
+// NSGo Game traverses its path tracer's rays on the GPU (lightbake.RenderCamera with CameraRenderOptions.Hardware) but exports neither its tree nor a ray batch query, so the bake packs its own BVH for the same fragment-shader traversal; see https://github.com/nsgo-dev/nsgo-game/issues/4453.
 
 const (
 	// bakeGPUWidth is how many rays one row of the hit texture answers, and bakeGPURows the rows of the largest one, so one dispatch traces up to bakeGPUCap rays.
