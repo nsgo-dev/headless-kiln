@@ -11418,6 +11418,41 @@ kiln loottable [flags] <file.loottable.yaml>
 | `-simulate times` |  | roll every table this many times as single picks and the simulated table as whole rolls on NSGo Game's loot.Roller (at most 10000000; 0 skips the simulation) |
 | `-table name` |  | name of the table -simulate rolls whole (default the first table no other table names) |
 
+## kiln raceline
+
+Compute a closed track's minimum-curvature racing line within its width, the speed profile a car with friction, acceleration and braking limits drives along it, the lap time and checkpoint gates square across the track, from kiln track -waypoints or a kiln track layout, and write the lap as an NSGo Game vehicle3d ghost, as waypoints kiln pathexport reads and as a top-down preview.
+
+```sh
+kiln raceline [flags] [waypoints.json]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accel m/s²` | `5` | largest forward acceleration in m/s² (> 0), shared with cornering in a friction ellipse |
+| `-bank degrees` | `12` | with -layout, the corners' largest banking in degrees as kiln track takes it |
+| `-brake m/s²` | `10` | largest deceleration in m/s² (> 0), shared with cornering in a friction ellipse |
+| `-car file` |  | NSGo Game vehicle3d car file (\*.yaml) whose wheel friction, engine and brake force over mass, top speed, half width and ride height set the defaults below (default the vehicle3d reference car) |
+| `-checkpoints count` | `8` | checkpoint gates evenly spaced along the centreline, the first on the start/finish line (count >= 2) |
+| `-friction coefficient` | `1.2` | tyre friction coefficient (> 0) |
+| `-gate-depth metres` | `1` | depth of each gate's trigger box along the track in metres |
+| `-gate-height metres` | `4` | height of each gate's trigger box in metres |
+| `-ghost file` |  | also write the lap as an NSGo Game vehicle3d ghost file (\*.ghost.yaml) a game plays as a rival |
+| `-interval steps` | `2` | with -ghost, the steps between the ghost's frames |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` |  | instead of a waypoints file, the kiln track layout whose centreline to drive: oval, gp, figure8, rally, kart, custom |
+| `-margin metres` | `0.9` | metres the line keeps from each edge of the track, such as the car's half width |
+| `-max-speed m/s` | `40` | top speed in m/s |
+| `-o file` |  | output raceline file (.json): the line's stations with their speeds and times, the checkpoint gates and the lap's summary (required) |
+| `-points x,y,z` |  | with -layout custom, semicolon-separated x,y,z control points of the closed centreline, as kiln track takes them |
+| `-preview file` |  | also draw the track from above with the line coloured by speed and the gates as a PNG file |
+| `-preview-size pixels` | `640` | with -preview, the image's width and height in pixels (64-4096) |
+| `-rate rate` | `60` | with -ghost, the game's fixed step rate in steps per second |
+| `-ride-height metres` | `0.6519` | with -ghost, the chassis' centre of mass above the road in metres |
+| `-scale scale` | `1` | with -layout, the circuit's scale as kiln track takes it |
+| `-spacing metres` | `2` | metres between the line's stations |
+| `-waypoints file` |  | also write the line in kiln track -waypoints' format, a file (.json) kiln pathexport turns into engine splines |
+| `-width metres` | `12` | with -layout, the track's width in metres as kiln track takes it |
+
 ## kiln smear
 
 Bake smear frames into a fast clip: on frames where a limb or weapon moves faster than a threshold, stretch its trailing side back along its path or trail it with fading ghost copies, as per-frame morph targets the clip's weights play in any engine and kiln sprite.
