@@ -498,15 +498,40 @@ func TestLipAudioReferenceTextBoundaries(t *testing.T) {
 	}
 }
 
-// Without text the stated tolerances are looser: speech starts and stops within 50 ms of the truth, and more than half the clip shows the right viseme.
+// Without text speech starts and stops within 30 ms of the truth, and more than half the clip shows the right viseme.
 func TestLipAudioReferenceRecognition(t *testing.T) {
 	for _, y := range refVoices {
 		truth, pred, dur := refAnalyse(t, y, "")
 		edges := refSilenceEdges(truth, pred)
 		acc := refAccuracy(truth, pred, dur)
 		t.Logf("%s: speech edges within %.0f ms, %.0f%% of frames right", y.name, slices.Max(edges)*1000, acc*100)
-		if slices.Max(edges) > 0.05+1e-6 || acc < 0.55 {
-			t.Errorf("%s: speech edges within %.0f ms (want <= 50), %.0f%% of frames right (want >= 55)\npred %v", y.name, slices.Max(edges)*1000, acc*100, pred)
+		if slices.Max(edges) > 0.03+1e-6 || acc < 0.55 {
+			t.Errorf("%s: speech edges within %.0f ms (want <= 30), %.0f%% of frames right (want >= 55)\npred %v", y.name, slices.Max(edges)*1000, acc*100, pred)
+		}
+	}
+}
+
+// A pause between words with no stop in it is never read as one without text, and from 80 ms on it shows as silence.
+func TestLipAudioWordGapStaysSilent(t *testing.T) {
+	for _, y := range refVoices[:2] {
+		for _, gap := range []float64{60, 100, 140} {
+			script := []refSeg{{"sil", 300}, {"AA", 250}, {"sil", gap}, {"EH", 250}, {"sil", 300}}
+			pcm := sound.PCM{Samples: refSynth(script, y), SampleRate: y.rate, Channels: 1}
+			dur := float64(pcm.Frames()) / float64(pcm.SampleRate)
+			cues, _, err := LipAudioCues(pcm, LipAudioOptions{Smooth: DefaultLipAudioSmooth})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pred := refSpans(cues, dur)
+			mid := (0.3 + 0.25 + gap/2000) * y.tempo
+			if gap*y.tempo >= 80 && refAt(pred, mid) != VisemeSIL {
+				t.Errorf("%s, %.0f ms gap: %s mid-gap, want SIL\npred %v", y.name, gap, refAt(pred, mid), pred)
+			}
+			for _, s := range pred {
+				if slices.Contains(lipPlosiveSet, s.v) {
+					t.Errorf("%s, %.0f ms gap: plosive %v\npred %v", y.name, gap, s, pred)
+				}
+			}
 		}
 	}
 }

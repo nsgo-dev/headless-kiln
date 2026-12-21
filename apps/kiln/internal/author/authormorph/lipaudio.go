@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 )
 
-// Lip sync from voice-over is rule-based, not a trained phoneme recognizer: transparent rules over energy, zero crossings, a band-pass filter bank and formants from linear prediction give each 10 ms frame a probability per viseme, and a Viterbi search turns those into timed visemes, either in the order -text gives (forced alignment) or freely from a loop of all visemes. On the synthesized reference line in lipref_test.go, whose phone timing is known, aligned boundaries land within 60 ms and half within 25 ms; without text, speech starts and stops within 50 ms and more than half the frames show the right viseme.
+// Lip sync from voice-over is rule-based, not a trained phoneme recognizer: transparent rules over energy, zero crossings, a band-pass filter bank and formants from linear prediction give each 10 ms frame a probability per viseme, and a Viterbi search turns those into timed visemes, either in the order -text gives (forced alignment) or freely from a loop of all visemes. On the synthesized reference line in lipref_test.go, whose phone timing is known, aligned boundaries land within 60 ms and half within 25 ms; without text, speech starts and stops within 30 ms and more than half the frames show the right viseme.
 
 // Defaults of kiln lip -audio.
 const (
@@ -103,7 +103,11 @@ func LipAudioCues(pcm sound.PCM, o LipAudioOptions) ([]VisemeCue, LipAudioReport
 			rep.SpeechFrames++
 		}
 	}
-	hold := max(1, int(math.Round(o.Smooth/LipAudioHop)))
+	// Converting a huge float to int is implementation-defined, so the hold is clamped to the clip while it is still a float.
+	hold := 1
+	if h := math.Round(o.Smooth / LipAudioHop); h > 1 {
+		hold = int(min(h, float64(len(probs))))
+	}
 
 	var runs []lipRun
 	if strings.TrimSpace(o.Text) != "" {
@@ -338,7 +342,7 @@ func (l *lipLPC) formants(mono []float64, c int) (f1, f2, f3 float64) {
 	return f1, f2, 0
 }
 
-// lipFrameProbs turns features into a probability over AllVisemes per frame by these rules: level below the voice-activity threshold is silence; high zero-crossing rate with most energy above 2 kHz is a fricative (SS when it reaches past 5 kHz, CH when it sits at 2-4.5 kHz, FF or TH when weak); a closure, silence or a voice bar 20 dB under its surroundings, is a plosive, its place from the burst that releases it by the burst's spectral centroid (PP low, KK middle, DD high), with up to 80 ms of the closure before the burst, or unknown for a closure of 30 to 150 ms between speech that ends without one; other voiced frames are vowels by their nearest (F1, F2) prototype, NN when nearly all energy is below 500 Hz and the level is low, or RR when the third formant drops under about 1.95 kHz.
+// lipFrameProbs turns features into a probability over AllVisemes per frame by these rules: level below the voice-activity threshold is silence; high zero-crossing rate with most energy above 2 kHz is a fricative (SS when it reaches past 5 kHz, CH when it sits at 2-4.5 kHz, FF or TH when weak); a closure, silence or a voice bar 20 dB under its surroundings, is a plosive, its place from the burst that releases it by the burst's spectral centroid (PP low, KK middle, DD high), with up to 80 ms of the closure before the burst and up to 50 ms of dying voice after a release before a pause, or unknown for a voice bar of 30 to 150 ms between speech that ends without one, while silence without a burst stays a pause; other voiced frames are vowels by their nearest (F1, F2) prototype, NN when nearly all energy is below 500 Hz and the level is low, or RR when the third formant drops under about 1.95 kHz.
 func lipFrameProbs(f lipFeatures) [][]float64 {
 	n := len(f.db)
 	nv := len(AllVisemes)
@@ -353,6 +357,23 @@ func lipFrameProbs(f lipFeatures) [][]float64 {
 		return i < 0 || i >= n || !speech(i) || (f.db[i] < localMax[i]-20 && f.low[i] > 0.9)
 	}
 
+	// releaseTail is how many frames from s are the voice a stop before a pause releases into and that dies away within 50 ms, frames that belong to the stop rather than to a sound of their own; 0 when speech goes on.
+	releaseTail := func(s int) int {
+		k := 0
+		for k < 5 && !closed(s+k) {
+			k++
+		}
+		// A pause is a closure longer than any stop holds, 150 ms.
+		for j := s + k; j <= s+k+15; j++ {
+			if j >= n {
+				break
+			}
+			if !closed(j) {
+				return 0
+			}
+		}
+		return k
+	}
 	// place is the plosive viseme index of a burst or closure frame, -1 when no burst tells it.
 	place := make([]int, n)
 	burst := make([]bool, n)
@@ -375,26 +396,32 @@ func lipFrameProbs(f lipFeatures) [][]float64 {
 		case f.centroid[i] < 3200:
 			p = lipIndex[VisemeKK]
 		}
-		for j := i; j < i+run; j++ {
+		tail := releaseTail(i + run)
+		for j := i; j < i+run+tail; j++ {
 			burst[j], place[j] = true, p
 		}
 		for j := i - 1; j >= max(0, i-8) && closed(j); j-- {
 			closure[j], place[j] = true, p
 		}
 	}
-	// A closure of 30 to 150 ms between speech is a stop even when its release makes no burst, as voiced stops often do.
+	// A voice bar of 30 to 150 ms between speech is a stop even when its release makes no burst, as voiced stops often do. A gap of true silence without a burst stays a pause between words.
 	for i := 1; i < n; {
 		if !closed(i) || closed(i-1) {
 			i++
 			continue
 		}
 		e := i
+		voiceBar := false
 		for e < n && closed(e) {
+			voiceBar = voiceBar || speech(e)
 			e++
 		}
-		if e < n && e-i >= 3 && e-i <= 15 && !slices.Contains(closure[i:e], true) {
+		if voiceBar && e < n && e-i >= 3 && e-i <= 15 && !slices.Contains(closure[i:e], true) {
 			for j := i; j < e; j++ {
 				closure[j], place[j] = true, -1
+			}
+			for j := e; j < e+releaseTail(e); j++ {
+				burst[j], place[j] = true, -1
 			}
 		}
 		i = e
@@ -499,12 +526,16 @@ type lipRun struct {
 // lipSwitchLogP is the log probability of changing viseme between two frames when no text gives the order, a cost that keeps a stray frame or two from starting a viseme of their own.
 const lipSwitchLogP = -4.0
 
-// lipDecode recognizes visemes without text: a Viterbi search over a loop of every viseme for the sequence that maximizes the summed log probability of each frame's viseme, where each viseme holds for at least hold frames, the -smooth window, and every change costs lipSwitchLogP.
+// lipDecodeMaxHold caps the hold the Viterbi search itself enforces, 250 ms, since its states and back pointers grow with the hold.
+const lipDecodeMaxHold = 25
+
+// lipDecode recognizes visemes without text: a Viterbi search over a loop of every viseme for the sequence that maximizes the summed log probability of each frame's viseme, where each viseme holds for at least hold frames, the -smooth window, and every change costs lipSwitchLogP. A hold over lipDecodeMaxHold is met by folding shorter runs into their neighbours after the search.
 func lipDecode(probs [][]float64, hold int) []lipRun {
 	T, nv := len(probs), len(AllVisemes)
+	dh := max(1, min(hold, lipDecodeMaxHold, T))
 	first := make([]int, nv+1)
 	for v := range nv {
-		first[v+1] = first[v] + hold
+		first[v+1] = first[v] + dh
 	}
 	N := first[nv]
 	vOf := make([]int, N)
@@ -601,6 +632,45 @@ func lipDecode(probs [][]float64, hold int) []lipRun {
 			continue
 		}
 		runs = append(runs, lipRun{start: i, end: i + 1, v: v})
+	}
+	if hold > dh {
+		runs = lipMergeShort(runs, probs, hold)
+	}
+	return runs
+}
+
+// lipMergeShort folds runs shorter than hold frames, shortest first, into the neighbour whose viseme those frames favour more.
+func lipMergeShort(runs []lipRun, probs [][]float64, hold int) []lipRun {
+	for len(runs) > 1 {
+		k := -1
+		for i, r := range runs {
+			if r.end-r.start < hold && (k < 0 || r.end-r.start < runs[k].end-runs[k].start) {
+				k = i
+			}
+		}
+		if k < 0 {
+			break
+		}
+		mass := func(v int) float64 {
+			var s float64
+			for i := runs[k].start; i < runs[k].end; i++ {
+				s += probs[i][v]
+			}
+			return s
+		}
+		into := k - 1
+		if k == 0 || (k+1 < len(runs) && mass(runs[k+1].v) > mass(runs[k-1].v)) {
+			into = k + 1
+		}
+		runs[into].start, runs[into].end = min(runs[into].start, runs[k].start), max(runs[into].end, runs[k].end)
+		runs = slices.Delete(runs, k, k+1)
+		// Join neighbours that now show the same viseme.
+		for i := len(runs) - 1; i > 0; i-- {
+			if runs[i].v == runs[i-1].v {
+				runs[i-1].end = runs[i].end
+				runs = slices.Delete(runs, i, i+1)
+			}
+		}
 	}
 	return runs
 }
