@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -35,12 +36,21 @@ func openTestBakeGPU(t *testing.T, bvhs ...*BakeBVH) *bakeGPU {
 	return g
 }
 
-// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU and the CPU, against the test scene plus a duplicate of its pillar and a copy offset by about two float32 steps, as kitbashed meshes have: every hit the GPU reports must be the CPU's, triangle and all, and it may miss only a few grazing ones.
+// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU and the CPU, against the test scene plus a duplicate of its pillar and a copy offset by about two float32 steps, as kitbashed meshes have, at the origin and tens of kilometres from it, where float32 positions are coarse: every hit the GPU reports must be the CPU's, triangle and all, and it may miss only a few grazing ones.
 func TestBakeGPURaysMatchCPU(t *testing.T) {
-	lo, hi := math3d.Vec3{X: 1.15, Y: -1, Z: -0.4}, math3d.Vec3{X: 1.6, Y: 1, Z: 0.4}
+	for _, at := range []float32{0, 1e4, 1e5} {
+		t.Run(strconv.FormatFloat(float64(at), 'g', -1, 32), func(t *testing.T) {
+			testBakeGPURaysMatchCPU(t, math3d.Vec3{X: at, Y: at, Z: at})
+		})
+	}
+}
+
+// testBakeGPURaysMatchCPU runs TestBakeGPURaysMatchCPU with the scene and the rays moved by at.
+func testBakeGPURaysMatchCPU(t *testing.T, at math3d.Vec3) {
+	lo, hi := math3d.Vec3{X: 1.15, Y: -1, Z: -0.4}.Add(at), math3d.Vec3{X: 1.6, Y: 1, Z: 0.4}.Add(at)
 	shift := math3d.Vec3{X: 2.5e-7, Y: 2.5e-7, Z: 2.5e-7}
 	high := bakeTestBuilt([]string{"ball_high", "pillar_high", "pillar_dup", "pillar_near"},
-		bakeTestSphere(math3d.Vec3{}, 1, 0.04, 9, 96, 48),
+		bakeTestSphere(at, 1, 0.04, 9, 96, 48),
 		bakeTestBox(lo, hi), bakeTestBox(lo, hi), bakeTestBox(lo.Add(shift), hi.Add(shift)))
 	bvh := buildHighPolyBVH(high, BakeIDMaterial)
 	g := openTestBakeGPU(t, bvh)
@@ -79,6 +89,10 @@ func TestBakeGPURaysMatchCPU(t *testing.T) {
 			r.orig = [3]float64{p[0] + 2*d[0], p[1] + 2*d[1], p[2] + 2*d[2]}
 			r.dir, r.tMax = [3]float64{-d[0], -d[1], -d[2]}, 3
 		}
+	}
+	for i := range want {
+		o := &want[i].orig
+		o[0], o[1], o[2] = o[0]+float64(at.X), o[1]+float64(at.Y), o[2]+float64(at.Z)
 	}
 	got := slices.Clone(want)
 	for i := range want {
