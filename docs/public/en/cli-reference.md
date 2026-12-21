@@ -1370,8 +1370,6 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.vox|.ply|.map|.vrm|.
 
 Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing.
 
-Preferred over `kiln meshremesh`.
-
 ```sh
 kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -1379,12 +1377,19 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-iterations passes` | `3` | -mode isotropic: split, collapse, flip and relax passes (1-12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-triangles cap` | `50000` | -mode isotropic: triangle cap while splitting edges (100-250000) |
+| `-mode mode` | `voxel` | remesh mode: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-remeshed.glb) |
+| `-preserve-borders` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
+| `-recompute-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
+| `-relax weight` | `0.25` | -mode isotropic: tangential relaxation weight per pass (0-0.8) |
 | `-resolution cells` | `64` | voxel grid resolution cells along the longest axis (12-1024); excludes -voxel-size |
 | `-sharp` |  | preserve sharp creases and corners via dual-contouring QEF placement and split normals |
 | `-smooth N` | `2` | Taubin volume-preserving smoothing iterations N (0-50) |
+| `-target-edge length` |  | -mode isotropic: target edge length in metres (0 uses half the input's mean edge length) |
 | `-target-tris N` |  | optional post-remesh QEM decimation target triangle budget N (0 disables) |
 | `-unwrap-uv` |  | generate clean non-overlapping UV charts after remeshing |
 | `-voxel-size metres` |  | target voxel cell size in metres (overrides -resolution when > 0) |
@@ -1853,28 +1858,6 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-samples N` | `32` | hemisphere ray count N per vertex for ao baking (16-128) |
 | `-seed seed` |  | seed of the random field's per-island values |
 | `-smooth iterations` |  | Laplacian vertex colour smoothing iterations across mesh neighbours |
-
-## kiln csg
-
-Run exact watertight polyhedral boolean (union, subtract, intersect) and edge bevel operations on arbitrary triangle meshes.
-
-Prefer `kiln boolean`: it runs the same exact boolean kernel and adds cutter placement and cut-face materials and UVs; use csg only to bevel edges.
-
-```sh
-kiln csg [flags] <base.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bevel-angle degrees` | `30` | minimum dihedral angle in degrees for sharp-edge bevel selection |
-| `-bevel-segments N` | `1` | bevel profile segments N (1 = flat chamfer, >= 2 = circular fillet) |
-| `-bevel-width metres` |  | edge bevel offset width in metres (required for -op bevel; optional post-boolean bevel) |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-\<op>.glb) |
-| `-op operation` |  | CSG operation: union, subtract, intersect or bevel |
-| `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before CSG |
-| `-tool file` |  | tool mesh file (.glb, .gltf, .obj or .stl) for union, subtract or intersect |
 
 ## kiln fracture
 
@@ -5729,8 +5712,6 @@ kiln street [flags]
 
 Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes.
 
-Preferred over `kiln mesharray`.
-
 ```sh
 kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5826,8 +5807,6 @@ kiln cloud [flags]
 
 Apply Blender-style hard-surface edge or vertex bevel by angle or edge-mark bevel weight, shell solidify and face-weighted normals.
 
-Preferred over `kiln meshbevel`.
-
 ```sh
 kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5840,6 +5819,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |
+| `-flat-normals` |  | shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-beveled.glb) |
 | `-offset f` | `-1` | solidify offset bias f in \[-1, 1\] (-1 inward, 0 centered, 1 outward) |
@@ -5855,8 +5835,6 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing.
 
-Preferred over `kiln meshsubdiv`.
-
 ```sh
 kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5869,6 +5847,8 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `1` | subdivision levels (1-4) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-subdiv.glb) |
+| `-pin-boundaries` |  | keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders |
+| `-recompute-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
 | `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
@@ -5961,8 +5941,6 @@ kiln animbake [flags] <model.glb>
 
 Run a Blender-style two-mesh boolean modifier (difference, union, intersect) with cutter placement, cut-face material transfer, auto-UV and creased outward normals.
 
-Preferred over `kiln csg`.
-
 ```sh
 kiln boolean [flags] <base.glb> <cutter.glb>
 ```
@@ -5977,7 +5955,7 @@ kiln boolean [flags] <base.glb> <cutter.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<base>-\<op>.glb) |
 | `-offset x,y,z` |  | cutter translation x,y,z in metres before applying the boolean |
-| `-op operation` | `difference` | boolean operation: difference, union or intersect |
+| `-op operation` | `difference` | boolean operation: difference (or subtract), union or intersect |
 | `-recalc-normals` | `true` | recompute creased outward normals and glTF tangents on the result |
 | `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before boolean |
 | `-rot rx,ry,rz` |  | cutter Euler rotation rx,ry,rz in degrees before applying the boolean |
@@ -6220,17 +6198,17 @@ kiln wrap [flags] <template.glb> <target.glb>
 
 Convert mesh edges into 3D wireframe struts, trusses and cages.
 
-Preferred over `kiln meshwireframe` and `kiln truss`.
-
 ```sh
 kiln wire [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-boundary-only` |  | turn only the open boundary edges, those with one face, into struts |
 | `-color #RRGGBB` | `#b8c4d0` | wireframe material sRGB hex colour #RRGGBB |
 | `-emissive f` |  | wireframe emissive intensity multiplier f (>= 0) scaled by -color for glowing hologram wireframes |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-joint-scale multiple` | `1.18` | joint hub radius as a multiple of -thickness (0.5-3) |
 | `-joints` | `true` | place spherical joint hubs at every vertex where struts meet so angled junctions have no gaps |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic f` | `0.6` | wireframe material PBR metallic factor f in \[0, 1\] |
@@ -6664,8 +6642,6 @@ kiln temple [flags]
 
 Thicken open or thin surface meshes into watertight 3D shells (Blender Solidify modifier).
 
-Preferred over `kiln meshsolidify`.
-
 ```sh
 kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -6884,29 +6860,28 @@ kiln uvchecker [flags]
 
 Generate Blender-style lathe rotational surfaces and helical screw coils from 2D profiles or presets.
 
-Preferred over `kiln meshscrew`.
-
 ```sh
 kiln screw [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-angle degrees` | `360` | sweep angle per iteration in degrees (> 0; supports partial arcs like 180 or 270) |
+| `-angle degrees` | `360` | sweep angle per iteration in degrees (non-zero; supports partial arcs like 180 or 270, and a negative angle sweeps the other way round the axis, coiling a helix the other hand) |
 | `-axis axis` | `y` | revolution axis: y, x, or z |
 | `-cap-ends` | `true` | cap open top/bottom rings at r > 0 and partial-angle or helical end faces |
 | `-color #RRGGBB` |  | optional sRGB hex material tint #RRGGBB overriding the preset material colour |
 | `-hard-angle degrees` | `45` | profile corner crease angle threshold in degrees (0-180) when -smooth-normals is enabled |
-| `-iterations turns` | `1` | number of revolution turns (clamped 1-32; defaults to 4 for spring-coil) |
+| `-iterations turns` | `1` | number of revolution turns (clamped 1-32; defaults to 4 for spring-coil and spring, 5 for bolt-thread) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic f` |  | optional PBR metallic factor f in \[0, 1\] overriding the preset material |
 | `-o .glb` |  | output .glb file (required) |
-| `-preset preset` | `chalice` | built-in lathe/helical profile preset (ignored when -profile is set): chalice, amphora, pillar, bottle, cannon, chess-pawn, nozzle, lamp-post, spring-coil |
-| `-profile r,y` |  | custom semicolon-separated 2D r,y profile points in metres (e.g. "0.5,0;0.3,0.5;0.4,1.0") |
+| `-preset preset` | `chalice` | built-in lathe/helical profile preset (ignored when -profile is set): chalice, amphora, pillar, bottle, cannon, chess-pawn, nozzle, lamp-post, spring-coil, vase, goblet, wine-bottle, column, spring, bolt-thread, ribbed-nozzle |
+| `-profile r,y` |  | custom semicolon-separated 2D r,y profile points in metres (e.g. "0.5,0;0.3,0.5;0.4,1.0"; comma-separated r:y points such as "0.5:0,0.3:0.5" also read) |
 | `-roughness f` |  | optional PBR roughness factor f in \[0, 1\] overriding the preset material |
-| `-screw metres` |  | axial translation per turn in metres for helical coils/threads (defaults to 0.35 for spring-coil) |
+| `-scale multiplier` | `1` | uniform size multiplier (> 0) applied to the profile and the -screw pitch |
+| `-screw metres` |  | axial translation per turn in metres for helical coils/threads (defaults to 0.35 for spring-coil, 0.14 for spring and 0.08 for bolt-thread) |
 | `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
-| `-steps N` | `24` | angular segments N per turn (clamped 3-128) |
+| `-steps N` | `24` | angular segments N per turn (clamped 3-256) |
 
 ## kiln normalxfer
 
@@ -7318,8 +7293,6 @@ kiln extrude [flags]
 
 Split sharp edges exceeding a dihedral angle threshold, marked sharp or (optionally) on UV seams into per-smoothing-group normals and glTF tangents.
 
-Preferred over `kiln meshcrease`.
-
 ```sh
 kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -7334,6 +7307,8 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-recalc-tangents` | `true` | recompute glTF tangents after splitting and smooth-group normal calculation |
 | `-reweld` | `true` | group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle |
 | `-split-uv-seams` |  | also split edges where UV coordinates are discontinuous across adjacent triangles |
+| `-weight area-angle` | `area-angle` | how faces weight each smooth group's normal: area-angle, area or uniform |
+| `-weld-uv-seams` |  | let a smooth group share one vertex across a UV seam, keeping the first corner's UVs (not with -split-uv-seams) |
 
 ## kiln edgemark
 
@@ -12681,8 +12656,6 @@ kiln canyon [flags]
 
 Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
 
-Preferred over `kiln meshcap`.
-
 ```sh
 kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -12690,6 +12663,7 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-flip` |  | wind the caps the other way, facing into the mesh, with their normals reversed |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
 | `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
@@ -13746,30 +13720,6 @@ kiln trimtex [flags]
 | `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
 | `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
 | `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
-
-## kiln truss
-
-Convert mesh edges into structural truss struts, cages and joint nodes.
-
-Prefer `kiln wire`: it adds glowing struts, reads any model or scene and writes every mesh format; use truss only to size its joint nodes apart from the struts.
-
-```sh
-kiln truss [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #RRGGBB` | `#3a4048` | strut material sRGB hex colour #RRGGBB |
-| `-feature-angle degrees` |  | dihedral angle threshold in degrees (0-180); when > 0, skips interior edges between faces flatter than this angle |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-original` |  | retain the original solid mesh underneath the generated truss frame |
-| `-metallic f` | `0.75` | strut material PBR metallic factor f in \[0, 1\] |
-| `-node-scale f` | `1.25` | joint node radius multiplier f relative to -radius (0.5-3.0) |
-| `-nodes` | `true` | place spherical/octahedral joint connector nodes at vertices incident to kept edges |
-| `-o .glb` |  | output .glb file path (required) |
-| `-radius metres` | `0.025` | strut cylinder radius in metres (> 0) |
-| `-roughness f` | `0.35` | strut material PBR roughness factor f in \[0, 1\] |
-| `-sides N` | `6` | radial segments N per strut (3-12) |
 
 ## kiln unwrap
 

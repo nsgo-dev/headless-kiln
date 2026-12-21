@@ -4,17 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -156,16 +148,16 @@ type mrmshPartStats struct {
 
 func mrmshNormalizeOptions(o *MeshRemeshOptions) error {
 	if !mrmshIsFiniteFloat(o.TargetEdge) || o.TargetEdge < 0 {
-		return fmt.Errorf("meshremesh: target-edge must be finite and >= 0, got %v", o.TargetEdge)
+		return fmt.Errorf("remesh: target-edge must be finite and >= 0, got %v", o.TargetEdge)
 	}
 	if o.Iterations < mrmshMinIterations || o.Iterations > mrmshMaxIterations {
-		return fmt.Errorf("meshremesh: iterations must be in [%d, %d], got %d", mrmshMinIterations, mrmshMaxIterations, o.Iterations)
+		return fmt.Errorf("remesh: iterations must be in [%d, %d], got %d", mrmshMinIterations, mrmshMaxIterations, o.Iterations)
 	}
 	if !mrmshIsFiniteFloat(o.Smooth) || o.Smooth < mrmshMinSmooth || o.Smooth > mrmshMaxSmooth {
-		return fmt.Errorf("meshremesh: smooth must be in [%g, %g], got %v", mrmshMinSmooth, mrmshMaxSmooth, o.Smooth)
+		return fmt.Errorf("remesh: smooth must be in [%g, %g], got %v", mrmshMinSmooth, mrmshMaxSmooth, o.Smooth)
 	}
 	if o.MaxTriangles < mrmshMinMaxTriangles || o.MaxTriangles > mrmshMaxMaxTriangles {
-		return fmt.Errorf("meshremesh: max-triangles must be in [%d, %d], got %d", mrmshMinMaxTriangles, mrmshMaxMaxTriangles, o.MaxTriangles)
+		return fmt.Errorf("remesh: max-triangles must be in [%d, %d], got %d", mrmshMinMaxTriangles, mrmshMaxMaxTriangles, o.MaxTriangles)
 	}
 	return nil
 }
@@ -175,7 +167,7 @@ func mrmshNormalizeOptions(o *MeshRemeshOptions) error {
 // parts in b in place.
 func RemeshMeshBuilt(b *scenemodel.Built, opts MeshRemeshOptions) (MeshRemeshReport, error) {
 	if b == nil {
-		return MeshRemeshReport{}, errors.New("meshremesh: nil built scene")
+		return MeshRemeshReport{}, errors.New("remesh: nil built scene")
 	}
 	if err := mrmshNormalizeOptions(&opts); err != nil {
 		return MeshRemeshReport{}, err
@@ -291,67 +283,6 @@ func RemeshMeshBuilt(b *scenemodel.Built, opts MeshRemeshOptions) (MeshRemeshRep
 		rep.BoundsMin = mrmshCleanVec3_64(bMin)
 		rep.BoundsMax = mrmshCleanVec3_64(bMax)
 	}
-	return rep, nil
-}
-
-// RemeshMeshGLB loads inPath, applies uniform isotropic remeshing, updates
-// normals and bounds, and writes the resulting GLB atomically to outPath.
-func RemeshMeshGLB(inPath, outPath string, opts MeshRemeshOptions) (MeshRemeshReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return MeshRemeshReport{}, errors.New("meshremesh: input path is required")
-	}
-	if strings.TrimSpace(outPath) == "" {
-		return MeshRemeshReport{}, errors.New("meshremesh: output path is required")
-	}
-	if err := mrmshNormalizeOptions(&opts); err != nil {
-		return MeshRemeshReport{}, err
-	}
-
-	absIn, err := filepath.Abs(inPath)
-	if err != nil {
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: resolve %s: %w", inPath, err)
-	}
-	if _, err := os.Stat(absIn); err != nil {
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: %w", err)
-	}
-
-	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
-	if err != nil {
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: load %s: %w", inPath, err)
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return MeshRemeshReport{}, fmt.Errorf("meshremesh: load %s: %s", inPath, d.Message)
-			}
-		}
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: load %s: empty scene", inPath)
-	}
-
-	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scenefbx.ModelClips(sc.Built, 30)
-	for _, mc := range clips {
-		modelAnims = append(modelAnims, mc.Animation)
-	}
-
-	rep, err := RemeshMeshBuilt(sc.Built, opts)
-	if err != nil {
-		return MeshRemeshReport{}, err
-	}
-
-	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
-	if err != nil {
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: export glb: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: mkdir: %w", err)
-	}
-	if err := mrmshWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRemeshReport{}, fmt.Errorf("meshremesh: write %s: %w", outPath, err)
-	}
-
-	rep.Input = inPath
-	rep.Output = outPath
 	return rep, nil
 }
 
@@ -1616,31 +1547,4 @@ func mrmshIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
 	bMax[0] = max(bMax[0], p[0])
 	bMax[1] = max(bMax[1], p[1])
 	bMax[2] = max(bMax[2], p[2])
-}
-
-func mrmshWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshremesh-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }
