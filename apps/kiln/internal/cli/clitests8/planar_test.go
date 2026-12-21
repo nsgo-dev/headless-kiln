@@ -119,3 +119,53 @@ func TestPlanarCLIErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestDissolveCLILoopOnGrid(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "grid.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "grid", clitest2.MakeCLISubdivFlatGrid(4, 4), math3d.TransformIdentity())
+	seed := filepath.Join(dir, "seed.txt")
+	if err := os.WriteFile(seed, []byte("# one edge of the middle row\n0.25 0 0.5  0.5 0 0.5\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	out := filepath.Join(dir, "grid-dissolved.glb")
+	if code := cliassetgraph.Run([]string{"dissolve", inPath, "-loops", seed, "-o", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("kiln dissolve exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc clipose.DissolveResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	// The middle row's four edges go, and its five vertices with them: the eight quads on either side merge in pairs.
+	if !doc.OK || doc.Command != "dissolve" || doc.Loops != 1 || doc.DissolvedEdges != 4 || doc.DissolvedVertices != 5 || doc.VerticesAfter != 20 || doc.TrianglesAfter != 24 {
+		t.Fatalf("unexpected dissolve report: %+v", doc.DissolveReport)
+	}
+	reloaded, ds, err := climesh.LoadMeshInput(out)
+	if err != nil || len(ds) > 0 || reloaded == nil || reloaded.Built == nil {
+		t.Fatalf("reload dissolved GLB failed: err=%v ds=%v", err, ds)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := cliassetgraph.Run([]string{"dissolve", inPath, "-edges", seed, "-keep-verts", "-o", filepath.Join(dir, "edge.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK || !strings.Contains(stdout.String(), "dissolved-edges 1, dissolved-verts 0") {
+		t.Fatalf("kiln dissolve -edges exit=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestDissolveCLIErrors(t *testing.T) {
+	cases := [][]string{
+		{"dissolve"},
+		{"dissolve", "a.glb"},
+		{"dissolve", "a.glb", "-edges", "missing.txt"},
+		{"dissolve", "a.glb", "-verts", "missing.txt"},
+		{"dissolve", "a.glb", "-vgroup", "Spine", "-o", "out.png"},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
+			t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", args, code, clicore.ExitUsage, stderr.String())
+		}
+	}
+}
