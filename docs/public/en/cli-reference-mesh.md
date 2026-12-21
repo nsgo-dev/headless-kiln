@@ -243,25 +243,6 @@ kiln meshrot [flags] <input.glb>
 | `-ry degrees` |  | extrinsic Y-axis Euler rotation in degrees |
 | `-rz degrees` |  | extrinsic Z-axis Euler rotation in degrees |
 
-## kiln meshtangents
-
-Compute MikkTSpace glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes.
-
-Prefer `kiln meshtangent`: it picks the UV channel and angle, area or uniform weighting; use meshtangents only to keep the tangents a primitive already has.
-
-```sh
-kiln meshtangents [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle-weight` | `true` | compute MikkTSpace tangents (false weights Gram-Schmidt tangents by triangle area) |
-| `-flip-handedness` |  | invert tangent handedness w (+1 \<-> -1) for DirectX vs OpenGL normal-map conventions |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-overwrite` | `true` | recompute TANGENT on primitives that already have per-vertex tangents |
-| `-recompute-normals` |  | regenerate smooth angle-weighted vertex normals before computing tangents |
-
 ## kiln meshbounds
 
 Analyze tight AABB, bounding sphere, PCA OBB, capsule footprint, surface area, and signed volume of a GLB mesh.
@@ -1192,8 +1173,6 @@ kiln meshslice [flags] <input.glb>
 
 Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets.
 
-Preferred over `kiln meshtangents`.
-
 ```sh
 kiln meshtangent [flags] <input.glb>
 ```
@@ -1203,6 +1182,7 @@ kiln meshtangent [flags] <input.glb>
 | `-flip-handedness` |  | negate tangent handedness w (+1 \<-> -1) for opposite bitangent sign conventions |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
+| `-overwrite` | `true` | recompute tangents on submeshes that already have them (false keeps the input's tangents) |
 | `-recompute-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
 | `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |

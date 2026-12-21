@@ -1007,7 +1007,6 @@ var (
 	MeshtableCommand            = cliassemble2.FromKit(meshta.MeshtableCommand)
 	MeshtaikoCommand            = cliassemble2.FromKit(meshta.MeshtaikoCommand)
 	MeshtangentCommand          = cliassemble2.FromKit(meshta.MeshtangentCommand)
-	MeshtangentsCommand         = cliassemble2.FromKit(meshta.MeshtangentsCommand)
 	MeshtankCommand             = cliassemble2.FromKit(meshta.MeshtankCommand)
 	MeshtanktruckCommand        = cliassemble2.FromKit(meshta.MeshtanktruckCommand)
 	MeshtankturretCommand       = cliassemble2.FromKit(meshta.MeshtankturretCommand)

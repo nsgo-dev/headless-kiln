@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -43,6 +44,8 @@ type MeshTangentOptions struct {
 	// between a triangle's face normal and a shared vertex's normal for its tangent
 	// contribution to merge into that vertex. Zero is treated as 180 (merge all).
 	SplitAngle float64
+	// Overwrite recomputes tangents on submeshes that already have one per vertex (default true); false keeps them, including the TANGENT attributes a GLB input authored.
+	Overwrite bool
 }
 
 // DefaultMeshTangentOptions returns the default options, which compute MikkTSpace tangents (see scene.MikkTSpace).
@@ -53,6 +56,7 @@ func DefaultMeshTangentOptions() MeshTangentOptions {
 		RecomputeNormals: false,
 		UVChannel:        0,
 		SplitAngle:       mtanModDefaultSplitDeg,
+		Overwrite:        true,
 	}
 }
 
@@ -69,6 +73,8 @@ type MeshTangentReport struct {
 	LeftHandedCount       int     `json:"leftHandedCount"`
 	DegenerateUVCount     int     `json:"degenerateUVCount"`
 	AvgOrthogonalityError float64 `json:"avgOrthogonalityError"`
+	// KeptSubmeshes counts the submeshes whose tangents were kept because Overwrite was false.
+	KeptSubmeshes int `json:"keptSubmeshes"`
 }
 
 func mtanModNormalizeOptions(opts *MeshTangentOptions) error {
@@ -126,11 +132,15 @@ func ComputeMeshTangentBuilt(b *scenemodel.Built, opts MeshTangentOptions) (Mesh
 			rep.Submeshes++
 			rep.Vertices += n
 			rep.Triangles += mtanModTriCount(&p.Mesh)
-			mtanModComputeMesh(&p.Mesh, opts, &rep, &orthoSum, &orthoCount)
+			if !opts.Overwrite && len(p.Mesh.Tangents) == n {
+				rep.KeptSubmeshes++
+			} else {
+				mtanModComputeMesh(&p.Mesh, opts, &rep, &orthoSum, &orthoCount)
+			}
 
 			for li := range p.LODs {
 				lm := &p.LODs[li].Mesh
-				if len(lm.Positions) == 0 {
+				if len(lm.Positions) == 0 || (!opts.Overwrite && len(lm.Tangents) == len(lm.Positions)) {
 					continue
 				}
 				mtanModComputeMesh(lm, opts, nil, nil, nil)
@@ -184,6 +194,11 @@ func ComputeMeshTangentGLB(inPath, outPath string, opts MeshTangentOptions) (Mes
 		modelAnims = append(modelAnims, mc.Animation)
 	}
 
+	if !opts.Overwrite {
+		if raw, err := os.ReadFile(absIn); err == nil {
+			authormeshchest.SyncAuthoredTangents(sc.Built, raw)
+		}
+	}
 	rep, err := ComputeMeshTangentBuilt(sc.Built, opts)
 	if err != nil {
 		return MeshTangentReport{}, err

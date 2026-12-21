@@ -463,6 +463,9 @@ func planGenerator(line, target string) planGen {
 	g.name = name
 	c := stepLookup(name)
 	switch {
+	case c == nil && clicore.MergedMessage(name) != "":
+		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %s", line, clicore.MergedMessage(name))
+		return g
 	case c == nil:
 		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: kiln has no command %q", line, name)
 		g.problems[len(g.problems)-1].fix = "kiln help lists the commands"

@@ -15,9 +15,6 @@ import (
 
 // TestDuplicatesAreCommands holds the table of duplicate commands to commands that exist: each duplicate listed once, never preferred over itself, and never pointing at a command that is itself a duplicate, so following a pointer ends at the command to run.
 func TestDuplicatesAreCommands(t *testing.T) {
-	if len(clicore.Duplicates) < 50 {
-		t.Fatalf("only %d duplicates", len(clicore.Duplicates))
-	}
 	seen := map[string]bool{}
 	for _, d := range clicore.Duplicates {
 		if cliassetgraph.Lookup(d.Name) == nil {
@@ -35,6 +32,9 @@ func TestDuplicatesAreCommands(t *testing.T) {
 		seen[d.Name] = true
 		if _, ok := clicore.DuplicateOf(d.Preferred); ok {
 			t.Errorf("%s prefers %s, which duplicates another command", d.Name, d.Preferred)
+		}
+		if _, ok := clicore.MergedInto(d.Name); ok {
+			t.Errorf("%s is both a duplicate and merged", d.Name)
 		}
 		if d.Why == "" || unicode.IsUpper([]rune(d.Why)[0]) || strings.HasSuffix(d.Why, ".") {
 			t.Errorf("%s: Why %q must be a clause that follows a colon, without a closing full stop", d.Name, d.Why)
@@ -147,6 +147,17 @@ func TestAuthoringDuplicatesTable(t *testing.T) {
 	for _, d := range clicore.Duplicates {
 		want[d.Preferred] = clicore.DuplicatedBy(d.Preferred)
 	}
+	for _, m := range clicore.MergedCommands {
+		if !slices.Contains(want[m.Into], m.Name) {
+			want[m.Into] = append(want[m.Into], m.Name)
+		}
+	}
+	for _, names := range want {
+		slices.Sort(names)
+	}
+	for k, names := range documented {
+		documented[k] = slices.Sorted(slices.Values(names))
+	}
 	for preferred, names := range want {
 		if got, ok := documented[preferred]; !ok {
 			t.Errorf("authoring.md has no row for %s, preferred over %v", preferred, names)
@@ -157,6 +168,43 @@ func TestAuthoringDuplicatesTable(t *testing.T) {
 	for preferred := range documented {
 		if _, ok := want[preferred]; !ok {
 			t.Errorf("authoring.md prefers %s, which the table of duplicates does not", preferred)
+		}
+	}
+}
+
+// TestMergedCommands holds the table of commands merged into others: each removed command is gone, named once, and points at a command that exists and is neither a duplicate nor merged, and running it, asking for its help or naming it as a pipeline step fails with what to run instead.
+func TestMergedCommands(t *testing.T) {
+	if len(clicore.MergedCommands) == 0 {
+		t.Fatal("no merged commands")
+	}
+	seen := map[string]bool{}
+	for _, m := range clicore.MergedCommands {
+		if cliassetgraph.Lookup(m.Name) != nil {
+			t.Errorf("merged command %s is still a command", m.Name)
+		}
+		if cliassetgraph.Lookup(m.Into) == nil {
+			t.Errorf("%s was merged into %s, which is not a command", m.Name, m.Into)
+		}
+		if _, ok := clicore.DuplicateOf(m.Into); ok {
+			t.Errorf("%s was merged into %s, which duplicates another command", m.Name, m.Into)
+		}
+		if seen[m.Name] {
+			t.Errorf("%s is listed twice", m.Name)
+		}
+		seen[m.Name] = true
+		if m.How == "" || unicode.IsUpper([]rune(m.How)[0]) || strings.HasSuffix(m.How, ".") {
+			t.Errorf("%s: How %q must be a clause that follows a colon, without a closing full stop", m.Name, m.How)
+		}
+		want := "kiln " + m.Name + " was merged into kiln " + m.Into + ": " + m.How
+		if code, _, stderr := clitest1.RunCapture(t, m.Name, "-h"); code != clicore.ExitUsage || !strings.Contains(stderr, want) {
+			t.Errorf("kiln %s: exit %d, stderr %q lacks %q", m.Name, code, stderr, want)
+		}
+		if code, _, stderr := clitest1.RunCapture(t, "help", m.Name); code != clicore.ExitUsage || !strings.Contains(stderr, want) {
+			t.Errorf("kiln help %s: exit %d, stderr %q lacks %q", m.Name, code, stderr, want)
+		}
+		_, listing, _ := clitest1.RunCapture(t, "help")
+		if regexp.MustCompile(`(?m)^  ` + m.Name + `\s`).MatchString(listing) {
+			t.Errorf("kiln help still lists %s", m.Name)
 		}
 	}
 }
