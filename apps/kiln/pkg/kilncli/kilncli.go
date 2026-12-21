@@ -70,7 +70,7 @@ func isKilnName(path, goos string) bool {
 	return filepath.Base(path) == "kiln"
 }
 
-// Skill returns the agent skill that teaches the Kiln workflow, SKILL.md at its root, the same file kiln skill prints. To install it as a directory named kiln in an agent's skills directory, replace that directory as a whole: os.CopyFS refuses to overwrite the files an earlier version left there.
+// Skill returns the agent skill that teaches the Kiln workflow, SKILL.md at its root, the same file kiln skill prints. To install it as a directory named kiln in an agent's skills directory, run kiln skill -install through Run, which replaces an earlier copy as a whole; a program copying it itself must do the same, since os.CopyFS refuses to overwrite the files an earlier version left there.
 func Skill() fs.FS {
 	return skills.Kiln()
 }

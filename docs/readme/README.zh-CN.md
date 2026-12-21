@@ -46,6 +46,14 @@ cd apps/kiln
 go install ./cmd/kiln
 ```
 
+Claude Code、Codex 等智能体只从各自的技能目录加载技能，因此要把讲解 Kiln 工作流程的智能体技能安装到那里；每次升级后重新运行该命令，让技能与二进制保持一致：
+
+```sh
+kiln skill -install claude,codex
+```
+
+`agents` 安装到 `~/.agents/skills`，给出路径则安装到该技能目录。
+
 `kiln preview` 在 `kiln-preview` 中显示模型与场景。它是基于 NSGo 的桌面查看器，需要显示器。在同一个克隆中把它安装到 `kiln` 旁边：
 
 ```sh
