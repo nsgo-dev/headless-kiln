@@ -49,7 +49,7 @@ type PairOptions struct {
 	Duration float64
 }
 
-// PairOffset is where B's root stands relative to A's root at frame 0: B's root is A's root moved by Translation, in metres in A's frame, and turned by Rotation (x, y, z, w), Yaw degrees about +Y; B faces A.
+// PairOffset is where B's root stands relative to A's root at frame 0: B's root is A's root moved by Translation, in metres in A's frame, and turned by Rotation (x, y, z, w), Yaw degrees about +Y; B faces A. NSGo Game has no paired-animation format or player (nsgo-game#4252), so it travels in the .pair.json sidecar.
 type PairOffset struct {
 	Translation [3]float64 `json:"translation"`
 	Rotation    [4]float64 `json:"rotation"`
