@@ -138,7 +138,7 @@ func projectorPath(scene, root, cookie string) (string, error) {
 
 // SpotCookieRoll returns the horizontal angle, in degrees, a spot cookie's right edge must point along for the spot light id in scene to throw its IES profile the way the light's own frame orients it: nadir along the light's local -Z, horizontal angle 0 along its local +X and 90 along its local +Y, so a light pitched straight down puts 0 on world +X and 90 on world -Z as IESDirection does.
 //
-// NSGo Game turns a projector by the light's world direction alone (see upstream issue (pending)): the cookie's right edge points along direction x +Y, or direction x +Z within about 8 degrees of vertical, so rotating a light about its own axis does not turn its cookie, and a straight-down light would throw the profile rotated half a turn. Drawing the cookie with this roll bakes the light's own frame into it; it holds until the light is turned again.
+// NSGo Game turns a projector by the light's world direction alone (https://github.com/nsgo-dev/nsgo-game/issues/4450): the cookie's right edge points along direction x +Y, or direction x +Z within about 8 degrees of vertical, so rotating a light about its own axis does not turn its cookie, and a straight-down light would throw the profile rotated half a turn. Drawing the cookie with this roll bakes the light's own frame into it; it holds until the light is turned again.
 func SpotCookieRoll(scene, id string) (float64, error) {
 	_, world, err := readSpotLight(scene, id)
 	if err != nil {
@@ -193,7 +193,7 @@ func readSpotLight(scene, id string) ([]byte, math3d.Transform, error) {
 	case light.Light == nil:
 		return nil, math3d.Transform{}, fmt.Errorf("%s: object %q is not a light", scene, id)
 	case light.Light.Kind == sceneformat.LightPoint:
-		// NSGo Game refuses a projector on a point light, so a cube cookie or point-light IES profile has nowhere to go (see upstream issue (pending)).
+		// NSGo Game refuses a projector on a point light, so a cube cookie or point-light IES profile has nowhere to go (https://github.com/nsgo-dev/nsgo-game/issues/4448).
 		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a point light, and NSGo Game projects cookies only from spot lights", scene, id)
 	case light.Light.Kind != sceneformat.LightSpot:
 		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a %s light; only a spot light takes a projector", scene, id, light.Light.Kind)
