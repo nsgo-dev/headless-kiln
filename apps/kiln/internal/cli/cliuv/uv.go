@@ -52,6 +52,7 @@ type UvResult struct {
 	Channel          int                                      `json:"channel,omitempty"`
 	Project          string                                   `json:"project,omitempty"`
 	Seams            string                                   `json:"seams,omitempty"`
+	SeamEdges        int                                      `json:"seamEdges,omitempty"`
 	EdgeLengthMode   string                                   `json:"edgeLengthMode,omitempty"`
 	Quads            int                                      `json:"quads,omitempty"`
 	ABFFallbacks     int                                      `json:"abfFallbacks,omitempty"`
@@ -146,7 +147,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads)")
-	fs.StringVar(&seamsMode, "seams", string(sceneuvlscm.UVSeamAuto), "seam cutting `mode` for -project lscm, abf and the triangles follow-quads leaves out of quads: auto, sharp or symmetry")
+	fs.StringVar(&seamsMode, "seams", string(sceneuvlscm.UVSeamAuto), "comma-separated seam `sources`: one angle mode auto, sharp or symmetry for -project lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:<name> (around a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute), edges:<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle")
 	fs.StringVar(&edgeLengthMode, "edge-length-mode", string(sceneuvfollow.UVEdgeLengthAverage), "grid spacing `mode` for -project follow-quads: even, length or length-average")
 	fs.BoolVar(&minStretch, "minimize-stretch", false, "relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre")
 	fs.IntVar(&stretchIters, "iterations", sceneuvminimize.DefaultUVStretchIterations, "relaxation `sweeps` for -minimize-stretch (1-10000)")
@@ -254,11 +255,17 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(stretchBlend) || stretchBlend < 0 || stretchBlend > 1 {
 			return clicore.Usagef("-blend must be between 0 and 1, got %v", stretchBlend)
 		}
-		seamsMode = strings.ToLower(strings.TrimSpace(seamsMode))
-		switch seamsMode {
-		case "auto", "sharp", "symmetry":
-		default:
-			return clicore.Usagef("-seams must be auto, sharp or symmetry, got %q", seamsMode)
+		seamsMode = strings.TrimSpace(seamsMode)
+		seamSpec, err := sceneuvlscm.ParseUVSeams(seamsMode, os.ReadFile)
+		if err != nil {
+			return clicore.Usagef("-seams: %v", err)
+		}
+		if seamSpec.Explicit() {
+			switch projectMode {
+			case "smart", "lscm", "abf", "follow-quads":
+			default:
+				return clicore.Usagef("-seams material, vgroup, edges and keep need -project smart, lscm, abf or follow-quads")
+			}
 		}
 
 		weldSet := false
@@ -517,12 +524,17 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Project = string(projRep.Mode)
 			switch projectMode {
+			case "smart":
+				if seamSpec.Explicit() {
+					doc.Seams = seamsMode
+				}
 			case "lscm", "abf":
 				doc.Seams = seamsMode
 			case "follow-quads":
 				doc.Seams = seamsMode
 				doc.EdgeLengthMode = edgeLengthMode
 			}
+			doc.SeamEdges = projRep.SeamEdges
 			doc.Quads = projRep.Quads
 			doc.ABFFallbacks = projRep.ABFFallbacks
 			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm" || projectMode == "abf" || projectMode == "follow-quads"

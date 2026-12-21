@@ -3,10 +3,12 @@ package sceneuvabf
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"os"
+	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -40,14 +42,14 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 	if mode == sceneuvproject.UVProjectFollowQuads && opts.PairQuads == nil {
 		return sceneuvproject.UVProjectReport{}, errors.New("uv project: follow-quads needs a quad pairer")
 	}
-	seams := scenecore.UVSeamMode(strings.ToLower(strings.TrimSpace(string(opts.Seams))))
-	if seams == "" {
-		seams = sceneuvlscm.UVSeamAuto
+	spec, err := sceneuvlscm.ParseUVSeams(string(opts.Seams), os.ReadFile)
+	if err != nil {
+		return sceneuvproject.UVProjectReport{}, err
 	}
-	switch seams {
-	case sceneuvlscm.UVSeamAuto, sceneuvlscm.UVSeamSharp, sceneuvlscm.UVSeamSymmetry:
-	default:
-		return sceneuvproject.UVProjectReport{}, fmt.Errorf("unknown UV seam mode %q (want auto, sharp or symmetry)", opts.Seams)
+	seams := spec.Mode
+	seamable := mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectLSCM || mode == sceneuvproject.UVProjectABF || mode == sceneuvproject.UVProjectFollowQuads
+	if spec.Explicit() && !seamable {
+		return sceneuvproject.UVProjectReport{}, fmt.Errorf("uv project: seam sources material, vgroup, edges and keep apply to smart, lscm, abf and follow-quads, not %s", mode)
 	}
 	angleLimit := opts.AngleLimit
 	if angleLimit == 0 {
@@ -86,6 +88,47 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 	needsExplicitPack := mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectBox || mode == sceneuvproject.UVProjectUnfold || mode == sceneuvproject.UVProjectLSCM || mode == sceneuvproject.UVProjectABF || mode == sceneuvproject.UVProjectFollowQuads
 	var abfFallbacks, nQuads int
 
+	// unwrap lays src out by mode, cutting the welded edges in extra beside the angle mode.
+	unwrap := func(src render3d.Mesh, srcWM math3d.Mat4, extra map[[2]int]bool) partUnwrap {
+		var u partUnwrap
+		switch mode {
+		case sceneuvproject.UVProjectSmart:
+			u.cornerUV, u.triChart = sceneuvproject.SmartProjectChartsSeams(src, srcWM, angleLimit, extra)
+		case sceneuvproject.UVProjectBox:
+			u.cornerUV, u.triChart = sceneuvproject.BoxProjectCharts(src, srcWM)
+		case sceneuvproject.UVProjectUnfold:
+			u.cornerUV, u.triChart = sceneuvproject.UnfoldProjectCharts(src, srcWM)
+		case sceneuvproject.UVProjectLSCM:
+			u.cornerUV, u.triChart = lscmProjectCharts(src, srcWM, angleLimit, seams, extra)
+		case sceneuvproject.UVProjectABF:
+			var fb int
+			u.cornerUV, u.triChart, fb = UnwrapProjectChartsSeams(src, srcWM, angleLimit, seams, extra, true)
+			abfFallbacks += fb
+		case sceneuvproject.UVProjectFollowQuads:
+			var nq int
+			u.cornerUV, u.triChart, u.quadRegions, nq = FollowQuadsProjectChartsSeams(src, srcWM, edgeLength, angleLimit, seams, extra, opts.PairQuads)
+			nQuads += nq
+		case sceneuvproject.UVProjectCylinder:
+			u.cornerUV = sceneuvproject.CylinderProjectUV(src, srcWM, axis)
+		case sceneuvproject.UVProjectSphere:
+			u.cornerUV = sceneuvproject.SphereProjectUV(src, srcWM, axis)
+		}
+		return u
+	}
+	// orient turns a follow-quads chart for packing: quad grids keep their axis-aligned orientation; only the LSCM charts of leftover triangles turn to their smallest rectangle.
+	orient := func(c sceneuvpack.UvPackChart, quadGrid bool) sceneuvpack.UvPackChart {
+		if mode != sceneuvproject.UVProjectFollowQuads {
+			return c
+		}
+		if opts.PackOpts.NoRotate || quadGrid {
+			c.Pts, c.W, c.H = sceneuvpack.TranslateToOrigin(c.Pts)
+		} else {
+			c.Pts, c.W, c.H = sceneuvpack.OrientMinRect(c.Pts)
+		}
+		return c
+	}
+	seamTally := newUVSeamTally(spec)
+
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
@@ -94,6 +137,7 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 			continue
 		}
 		wm := d.Node.WorldMatrix()
+		var srcs []uvSeamPart
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			if len(p.Mesh.Positions) < 3 {
@@ -114,44 +158,43 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 					}
 				}
 			}
+			srcs = append(srcs, uvSeamPart{pi: pi, src: src, wm: srcWM})
+		}
 
-			var (
-				cornerUV    [][2]float64
-				triChart    []int
-				quadRegions int
-			)
-			switch mode {
-			case sceneuvproject.UVProjectSmart:
-				cornerUV, triChart = sceneuvproject.SmartProjectCharts(src, srcWM, angleLimit)
-			case sceneuvproject.UVProjectBox:
-				cornerUV, triChart = sceneuvproject.BoxProjectCharts(src, srcWM)
-			case sceneuvproject.UVProjectUnfold:
-				cornerUV, triChart = sceneuvproject.UnfoldProjectCharts(src, srcWM)
-			case sceneuvproject.UVProjectLSCM:
-				cornerUV, triChart = lscmProjectCharts(src, srcWM, angleLimit, seams)
-			case sceneuvproject.UVProjectABF:
-				var fb int
-				cornerUV, triChart, fb = UnwrapProjectCharts(src, srcWM, angleLimit, seams, true)
-				abfFallbacks += fb
-			case sceneuvproject.UVProjectFollowQuads:
-				var nq int
-				cornerUV, triChart, quadRegions, nq = FollowQuadsProjectCharts(src, srcWM, edgeLength, angleLimit, seams, opts.PairQuads)
-				nQuads += nq
-			case sceneuvproject.UVProjectCylinder:
-				cornerUV = sceneuvproject.CylinderProjectUV(src, srcWM, axis)
-			case sceneuvproject.UVProjectSphere:
-				cornerUV = sceneuvproject.SphereProjectUV(src, srcWM, axis)
+		// With material seams, the parts of one drawable unwrap as one surface, cut where their materials differ.
+		joint := spec.Material && seamable && len(srcs) > 1
+		unwraps := make([]partUnwrap, len(srcs))
+		if joint {
+			jm, in, triOff := joinSeamParts(d, srcs, spec, seamTally)
+			extra := seamTally.mark(jm, math3d.Mat4Identity(), in)
+			u := unwrap(jm, math3d.Mat4Identity(), extra)
+			for j := range srcs {
+				lo, hi := triOff[j], triOff[j+1]
+				unwraps[j] = partUnwrap{cornerUV: u.cornerUV[lo*3 : hi*3], triChart: u.triChart[lo:hi], quadRegions: u.quadRegions}
 			}
+		} else {
+			for j, sp := range srcs {
+				var extra map[[2]int]bool
+				if spec.Explicit() && seamable {
+					extra = seamTally.mark(sp.src, sp.wm, partSeamInputs(d, &d.Parts[sp.pi], spec, seamTally))
+				}
+				unwraps[j] = unwrap(sp.src, sp.wm, extra)
+			}
+		}
 
-			outMesh, srcIdx, vertChart := sceneuvproject.ApplyProjectedUV(p.Mesh, cornerUV, triChart)
+		jointCharts := map[int][]sceneuvpack.UvPackChart{}
+		for j, sp := range srcs {
+			pi, u := sp.pi, unwraps[j]
+			p := &d.Parts[pi]
+			outMesh, srcIdx, vertChart := sceneuvproject.ApplyProjectedUV(p.Mesh, u.cornerUV, u.triChart)
 			p.Mesh = outMesh
 			if srcIdx != nil {
-				p.VertexColors = scenemesh.ExpandVec4(p.VertexColors, srcIdx, len(src.Positions))
+				p.VertexColors = scenemesh.ExpandVec4(p.VertexColors, srcIdx, len(sp.src.Positions))
 				if p.Skin != nil {
 					p.Skin = scenemesh.ExpandSkin(p.Skin, srcIdx)
 				}
 				if targets := d.MorphTargets(pi); len(targets) > 0 {
-					expanded := sceneuvproject.ExpandMorphTargets(targets, srcIdx, len(src.Positions))
+					expanded := sceneuvproject.ExpandMorphTargets(targets, srcIdx, len(sp.src.Positions))
 					if err := d.SetMorphTargets(pi, expanded); err != nil {
 						return sceneuvproject.UVProjectReport{}, fmt.Errorf("%s part %d morph targets: %w", d.Object, pi, err)
 					}
@@ -162,30 +205,34 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 			refs = append(refs, partRef{D: d, Pi: pi})
 			meshes = append(meshes, &p.Mesh)
 			if needsExplicitPack {
-				partCharts := sceneuvproject.BuildExplicitCharts(&p.Mesh, vertChart, partIdx)
-				if mode == sceneuvproject.UVProjectFollowQuads {
-					// Quad grids keep their axis-aligned orientation; only the LSCM charts of leftover triangles turn to their smallest rectangle.
-					for ci := range partCharts {
-						c := &partCharts[ci]
-						if opts.PackOpts.NoRotate || vertChart[c.Verts[0]] < quadRegions {
-							c.Pts, c.W, c.H = sceneuvpack.TranslateToOrigin(c.Pts)
-						} else {
-							c.Pts, c.W, c.H = sceneuvpack.OrientMinRect(c.Pts)
-						}
+				for _, c := range sceneuvproject.BuildExplicitCharts(&p.Mesh, vertChart, partIdx) {
+					id := vertChart[c.Verts[0]]
+					if joint {
+						jointCharts[id] = append(jointCharts[id], c)
+						continue
 					}
+					allCharts = append(allCharts, orient(c, id < u.quadRegions))
 				}
-				allCharts = append(allCharts, partCharts...)
 			} else if opts.Pack {
 				worldPos = append(worldPos, sceneuvpack.UvPartWorldPos(d, p, wm, jms))
 			}
 		}
+		if joint {
+			ids := slices.Sorted(maps.Keys(jointCharts))
+			for _, id := range ids {
+				allCharts = append(allCharts, orient(sceneuvpack.JoinPartCharts(jointCharts[id]), id < unwraps[0].quadRegions))
+			}
+		}
+	}
+	if err := seamTally.err(); err != nil {
+		return sceneuvproject.UVProjectReport{}, err
 	}
 
 	if len(meshes) == 0 {
 		return sceneuvproject.UVProjectReport{}, errors.New("uv project: no visible mesh parts to project")
 	}
 
-	rep := sceneuvproject.UVProjectReport{Mode: mode, ABFFallbacks: abfFallbacks, Quads: nQuads}
+	rep := sceneuvproject.UVProjectReport{Mode: mode, ABFFallbacks: abfFallbacks, Quads: nQuads, SeamEdges: seamTally.edges}
 	switch {
 	case needsExplicitPack:
 		packRep, err := sceneuvpack.PackExplicitCharts(meshes, allCharts, opts.PackOpts, mode != sceneuvproject.UVProjectFollowQuads)
