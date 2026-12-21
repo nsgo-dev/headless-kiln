@@ -56,7 +56,7 @@ func DrawableWorldBounds(d *scenemodel.Drawable) (math3d.AABB, bool) {
 	return box, have
 }
 
-// ViewCamera builds a camera framing bounds from the named viewpoint preset ("front", "back", "right", "left", "top", "bottom", or "iso") at the given aspect ratio.
+// ViewCamera builds a camera framing bounds from the named viewpoint preset ("front", "back", "right", "left", "top", "bottom", "iso", "isometric" or "dimetric") at the given aspect ratio.
 func ViewCamera(bounds math3d.AABB, view string, aspect float32) (*scene3d.Camera, error) {
 	if aspect <= 0 {
 		aspect = 16.0 / 9.0

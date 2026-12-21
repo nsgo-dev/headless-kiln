@@ -140,8 +140,8 @@ func HardwareGap(dev *gpu.Device, o Options, w, h, msaa int, depth gpu.TextureFo
 	if depth == gpu.FormatDepth32Float && !caps.Features.Depth32Float {
 		return "the hardware GPU has no Depth32Float target, which SSR, depth of field and fog volumes need"
 	}
-	if (o.Format == FormatPNG16 || IsLinearFormat(o.Format) || o.ToneMap == ToneMapFalseColor) && !dev.SupportsFormat(gpu.FormatRGBA16Float) {
-		return "the hardware GPU has no RGBA16Float target, which -format png16, hdr and exr and -tonemap falsecolor render into"
+	if o.FloatPath() && !dev.SupportsFormat(gpu.FormatRGBA16Float) {
+		return "the hardware GPU has no RGBA16Float target, which -format png16, hdr and exr, -tonemap falsecolor and -glare render into"
 	}
 	return ""
 }

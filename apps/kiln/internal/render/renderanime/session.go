@@ -29,6 +29,7 @@ type Session struct {
 	hdrRT        *gpu.RenderTarget // offscreen RGBA16Float target for FormatPNG16 / HDR / EXR
 	msaaRT       *gpu.RenderTarget // offscreen multisampled RGBA8 target of a hardware session, whose surface is single-sampled
 	readScratch  []byte
+	glare        []float32 // the last Frame16's glare light at the supersampled size, three floats per pixel; nil without Options.Glare
 	r            *scenemodel.Renderer
 	auxSR        rendercore.RenderTarget // lazy single-sampled RGBA8 renderer for AOV passes, on the session's device
 	auxR         *scenemodel.Renderer
@@ -206,7 +207,7 @@ func (s *Session) open(msaa int) error {
 	}
 	s.depthFormat = depthFmt
 
-	if s.opts.Format == rendercore.FormatPNG16 || rendercore.IsLinearFormat(s.opts.Format) || s.opts.ToneMap == rendercore.ToneMapFalseColor {
+	if s.opts.FloatPath() {
 		return s.openPNG16(w, h, msaa, depthFmt)
 	}
 
@@ -380,8 +381,15 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 		}
 		return img, st, nil
 	}
-	if s.opts.Format == rendercore.FormatPNG16 || rendercore.IsLinearFormat(s.opts.Format) || s.opts.ToneMap == rendercore.ToneMapFalseColor {
+	if s.opts.FloatPath() {
 		_, img8, st, err := s.Frame16(cam)
+		if s.opts.Glare.Active() && s.opts.Format == rendercore.FormatPNG && img8 != nil && (err == nil || errors.Is(err, rendercore.ErrEmptyRender)) {
+			// A glared PNG is 8-bit output like any other, so it gets the same lens, screen effects and cavity.
+			var perr error
+			if img8, perr = s.finishLDR(img8, nil, cam, errors.Is(err, rendercore.ErrEmptyRender)); perr != nil {
+				return nil, renderlookdev.Stats{}, perr
+			}
+		}
 		return img8, st, err
 	}
 	start := time.Now()
@@ -439,29 +447,9 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 		checkBg = s.built.Environment.SkyClearColor
 	}
 	empty := s.drawsNothing(ps) || rendercore.Uniform(raw, rendercore.Rgba8(checkBg))
-	img := rendercore.Downsample(raw, s.opts.SS)
-	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.HasLens {
-		if img, err = s.applyLens(img); err != nil {
-			return nil, renderlookdev.Stats{}, fmt.Errorf("render: lens: %w", err)
-		}
-	}
-	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
-		if img == raw {
-			cp := image.NewRGBA(raw.Bounds())
-			copy(cp.Pix, raw.Pix)
-			img = cp
-		}
-		if img, err = s.built.ApplyScreenEffects(img); err != nil {
-			return nil, renderlookdev.Stats{}, fmt.Errorf("render: screen effects: %w", err)
-		}
-	}
-	if s.opts.Cavity && (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && !empty {
-		if img == raw {
-			cp := image.NewRGBA(raw.Bounds())
-			copy(cp.Pix, raw.Pix)
-			img = cp
-		}
-		renderpasses.ApplyCavity(img, s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.CavityStrength)
+	img, err := s.finishLDR(rendercore.Downsample(raw, s.opts.SS), raw, cam, empty)
+	if err != nil {
+		return nil, renderlookdev.Stats{}, err
 	}
 	if s.opts.FXAA == rendercore.FXAAOn {
 		img = render3d.ApplyFXAA(img, render3d.DefaultFXAAOptions())
@@ -477,6 +465,35 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 		return img, st, rendercore.ErrEmptyRender
 	}
 	return img, st, nil
+}
+
+// finishLDR draws the scene's lens chain, screen effects and -cavity over img, the 8-bit W x H output of cam; raw is the device's readback, which img may alias and which is copied rather than drawn over.
+func (s *Session) finishLDR(img, raw *image.RGBA, cam *scene3d.Camera, empty bool) (*image.RGBA, error) {
+	var err error
+	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.HasLens {
+		if img, err = s.applyLens(img); err != nil {
+			return nil, fmt.Errorf("render: lens: %w", err)
+		}
+	}
+	if (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
+		if img == raw {
+			cp := image.NewRGBA(raw.Bounds())
+			copy(cp.Pix, raw.Pix)
+			img = cp
+		}
+		if img, err = s.built.ApplyScreenEffects(img); err != nil {
+			return nil, fmt.Errorf("render: screen effects: %w", err)
+		}
+	}
+	if s.opts.Cavity && (s.opts.Shading == rendercore.ShadingLit || s.opts.Shading == rendercore.ShadingClay) && !empty {
+		if img == raw {
+			cp := image.NewRGBA(raw.Bounds())
+			copy(cp.Pix, raw.Pix)
+			img = cp
+		}
+		renderpasses.ApplyCavity(img, s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.CavityStrength)
+	}
+	return img, nil
 }
 
 func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.DepthOfFieldConfig, hasDOF bool) (closers []func() error, err error) {

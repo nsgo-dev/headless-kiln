@@ -16,7 +16,31 @@ const (
 	ViewTop    = "top"
 	ViewBottom = "bottom"
 	ViewIso    = "iso"
+	// ViewIsometric is a true isometric view: orthographic, 45 degrees around from the front and IsometricElevation down, so the three axes foreshorten equally and project 120 degrees apart.
+	ViewIsometric = "isometric"
+	// ViewDimetric is the 2:1 dimetric view of pixel art: orthographic, 45 degrees around from the front and DimetricElevation down, so the ground axes project as lines that rise one pixel every two (26.565 degrees).
+	ViewDimetric = "dimetric"
 )
+
+const (
+	// IsometricElevation, in degrees, is atan(1/sqrt(2)), the camera elevation of a true isometric projection.
+	IsometricElevation = 35.26438968275465
+	// DimetricElevation, in degrees, is asin(1/2), the camera elevation at which a ground axis 45 degrees around projects with a 1:2 slope, atan(1/2) = 26.565 degrees.
+	DimetricElevation = 30.0
+	// ProjectionAzimuth, in degrees, is how far around from the front (+Z) toward +X the isometric and dimetric views look from.
+	ProjectionAzimuth = 45.0
+)
+
+// ProjectionElevation returns the camera elevation in degrees of the isometric or dimetric projection preset name.
+func ProjectionElevation(name string) (float64, bool) {
+	switch name {
+	case ViewIsometric:
+		return IsometricElevation, true
+	case ViewDimetric:
+		return DimetricElevation, true
+	}
+	return 0, false
+}
 
 // PlaceOrthoCamera returns a copy of the orthographic camera cam, looking the same way, that draws pxPerMetre pixels per metre in a w x h-pixel image and puts the world point anchor at pixel (ax, ay), measured from the image's top-left corner. Its near and far planes stay where cam had them around anchor's depth.
 func PlaceOrthoCamera(cam *scene3d.Camera, anchor math3d.Vec3, pxPerMetre float64, w, h int, ax, ay float64) *scene3d.Camera {

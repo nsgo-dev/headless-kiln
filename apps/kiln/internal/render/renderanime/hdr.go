@@ -61,6 +61,16 @@ func (s *Session) resolveLinear(raw []byte, rw, rh int) *renderpasses.LinearImag
 			inv := 1 - ha
 			linear[i] = [4]float32{hr + inv*clearR, hg + inv*clearG, hb + inv*clearB, 1}
 		}
+		if s.glare != nil {
+			// Premultiplied output carries the glare where the scene drew, weighted by its coverage, as the tone-mapped image does.
+			k := float32(1)
+			if s.opts.Transparent {
+				k = ha
+			}
+			linear[i][0] += k * s.glare[3*i]
+			linear[i][1] += k * s.glare[3*i+1]
+			linear[i][2] += k * s.glare[3*i+2]
+		}
 	}
 
 	w, h, ss := s.outW(), s.outH(), s.opts.SS

@@ -32,6 +32,18 @@ const (
 	ViewTop    = scenecore4.ViewTop
 	ViewBottom = scenecore4.ViewBottom
 	ViewIso    = scenecore4.ViewIso
+	// ViewIsometric is a true isometric orthographic view, 45 degrees around and IsometricElevation down.
+	ViewIsometric = scenecore4.ViewIsometric
+	// ViewDimetric is the 2:1 pixel-art dimetric orthographic view, 45 degrees around and DimetricElevation down.
+	ViewDimetric = scenecore4.ViewDimetric
+)
+
+// Camera elevations in degrees of the isometric and dimetric presets, for SpriteOptions.Elevation and orbit cameras.
+const (
+	// IsometricElevation is atan(1/sqrt(2)), about 35.264 degrees: the three axes foreshorten equally.
+	IsometricElevation = scenecore4.IsometricElevation
+	// DimetricElevation is 30 degrees: ground axes 45 degrees around project with a 1:2 slope (26.565 degrees).
+	DimetricElevation = scenecore4.DimetricElevation
 )
 
 // AllViews returns every valid standard viewpoint preset name.
@@ -49,7 +61,7 @@ func ValidView(name string) bool {
 	return scenecore6.ValidView(name)
 }
 
-// ViewCamera builds a camera framing bounds from the named viewpoint preset ("front", "back", "right", "left", "top", "bottom", or "iso") at the given aspect ratio.
+// ViewCamera builds a camera framing bounds from the named viewpoint preset ("front", "back", "right", "left", "top", "bottom", "iso", "isometric" or "dimetric") at the given aspect ratio.
 func ViewCamera(bounds AABB, view string, aspect float32) (*Camera, error) {
 	return scenecore7.ViewCamera(bounds, view, aspect)
 }

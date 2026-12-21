@@ -24,7 +24,7 @@ func ParseSculptView(s string) (preset string, az, el float32, err error) {
 			return scenecore4.ViewRight, 0, 0, nil
 		}
 		if !scenecore6.ValidView(s) {
-			return "", 0, 0, clicore.Usagef("-view must be front, back, right, side, left, top, bottom, iso or az,el in degrees, got %q", s)
+			return "", 0, 0, clicore.Usagef("-view must be front, back, right, side, left, top, bottom, iso, isometric, dimetric or az,el in degrees, got %q", s)
 		}
 		return s, 0, 0, nil
 	}

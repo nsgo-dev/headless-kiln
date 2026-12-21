@@ -171,7 +171,7 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells)")
 	fs.StringVar(&pickStr, "pick", "", "semicolon-separated screen pixel coordinates `x,y[;x2,y2...]` in -size to raycast against exact mesh triangles")
 	fs.StringVar(&measureStr, "measure", "", "two comma-separated object `idA,idB` whose closest world-space surface distance is measured")
-	fs.StringVar(&view, "view", "", "standard viewpoint `preset` (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera")
+	fs.StringVar(&view, "view", "", "standard viewpoint `preset` (front, back, right, left, top, bottom, iso, isometric or dimetric) instead of the scene camera; excludes -camera")
 	fs.StringVar(&orbitStr, "orbit", "", "free orbit camera `az,el[,dist]` in degrees circling -look-at, else the scene centre, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view")
 	fs.StringVar(&camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres; excludes -camera, -view and -orbit")
 	fs.StringVar(&lookAtStr, "look-at", "", "aim the camera at world point `x,y,z` in metres; -orbit circles it")
@@ -224,7 +224,7 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		view = strings.ToLower(strings.TrimSpace(view))
 		if view != "" {
 			if !scenecore6.ValidView(view) {
-				return clicore.Usagef("-view must be front, back, right, left, top, bottom or iso, got %q", view)
+				return clicore.Usagef("-view must be front, back, right, left, top, bottom, iso, isometric or dimetric, got %q", view)
 			}
 			if c.Camera != "" {
 				return clicore.Usagef("-view and -camera cannot be used together")
