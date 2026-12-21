@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -22,11 +23,14 @@ var TexiesCommand = &cliassemble2.Command{
 type TexiesResult struct {
 	clicore.JSONResult
 	lightcookie.IESReport
+	// Attached is the scene spot light -scene and -light gave the spot cookie to.
+	Attached *lightcookie.Attachment `json:"attached,omitempty"`
 }
 
 func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir, name, outputs, latlong, preview, layout string
+		scene, light, assetRoot                         string
 		profileWidth, spotSize, cubeSize, border        int
 		spotAngle                                       float64
 		linear, asJSON                                  bool
@@ -43,6 +47,9 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&layout, "layout", "hcross", "cubemap cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
 	fs.StringVar(&preview, "preview", "512x256", "preview `WxH` in pixels")
 	fs.BoolVar(&linear, "linear", false, "write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit")
+	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place: the spot light -light gets the spot cookie as its projector, its outerCone the cookie's half angle and its innerCone one degree inside it")
+	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
+	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -out-dir (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -88,6 +95,18 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if err != nil {
 			return clicore.Usagef("-layout: %v", err)
 		}
+		if (scene == "") != (light == "") {
+			return clicore.Usagef("-scene and -light go together")
+		}
+		if assetRoot != "" && scene == "" {
+			return clicore.Usagef("-asset-root needs -scene")
+		}
+		if scene != "" && !slices.Contains(outs, lightcookie.OutSpot) {
+			return clicore.Usagef("-scene needs the spot output in -outputs: NSGo Game projects cookies only from spot lights")
+		}
+		if scene != "" && linear {
+			return clicore.Usagef("-scene cannot take -linear: NSGo Game loads a projector as sRGB")
+		}
 		rep, err := lightcookie.WriteIES(args[0], lightcookie.IESOptions{
 			OutDir: outDir, Name: name, Outputs: outs, ProfileWidth: profileWidth,
 			LatLongWidth: llW, LatLongHeight: llH, SpotSize: spotSize, SpotAngle: spotAngle, Border: border,
@@ -97,6 +116,19 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		doc := TexiesResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texies"}, IESReport: rep}
+		if scene != "" {
+			cookie := ""
+			for _, o := range rep.Outputs {
+				if o.Kind == lightcookie.OutSpot {
+					cookie = o.Files[0]
+				}
+			}
+			att, err := lightcookie.AttachProjector(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: cookie, AssetRoot: assetRoot, HalfAngle: rep.SpotAngle})
+			if err != nil {
+				return err
+			}
+			doc.Attached = &att
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s: %s type C, %s symmetry, peak %.1f cd at %g/%g degrees, %.1f lm", rep.Input, rep.Format, rep.Symmetry, rep.PeakCandela, rep.PeakVertical, rep.PeakHorizontal, rep.Lumens)
 			if rep.BeamAngle > 0 {
@@ -108,6 +140,9 @@ func defineTexIES(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			for _, e := range rep.Engines {
 				fmt.Fprintf(a.Stdout, "  %s: %s\n", e.Engine, e.Note)
+			}
+			if att := doc.Attached; att != nil {
+				fmt.Fprintf(a.Stdout, "%s: %s projects %s, cone %g degrees (inner %g)\n", att.Scene, att.Light, att.Projector, *att.OuterCone, *att.InnerCone)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

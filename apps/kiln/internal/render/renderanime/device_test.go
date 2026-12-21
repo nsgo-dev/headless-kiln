@@ -1,13 +1,20 @@
 package renderanime
 
 import (
+	"bytes"
 	"errors"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
 	"image"
+	imagepng "image/png"
 	"testing"
+	"testing/fstest"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/lightcookie"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -165,4 +172,81 @@ func offRatio(a, b *image.RGBA, tol int) float64 {
 		}
 	}
 	return float64(off) / float64(len(a.Pix)/4)
+}
+
+// projectorScene is a spot light projecting cookies/window.png, when projector is set, onto a floor seen from straight above.
+func projectorScene(t *testing.T, projector bool) *scenemodel.Built {
+	t.Helper()
+	c, err := lightcookie.Generate(lightcookie.Options{Preset: "window", Kind: lightcookie.KindSpot, Size: 64, Border: lightcookie.DefaultBorder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var png bytes.Buffer
+	if err := imagepng.Encode(&png, c.Spot); err != nil {
+		t.Fatal(err)
+	}
+	proj := ""
+	if projector {
+		proj = "\n          projector: cookies/window.png"
+	}
+	src := `version: 4
+layers:
+  - name: world
+    objects:
+      - id: floor
+        scaleX: 8
+        scaleZ: 8
+        mesh: plane
+      - id: spot
+        "y": 4
+        rotX: -1.5707964
+        light:
+          kind: spot
+          intensity: 14
+          range: 12
+          outerCone: 35` + proj + `
+      - id: cam
+        "y": 8
+        rotX: -1.5707964
+        camera:
+          projection: orthographic
+          orthoHeight: 6
+          current: true
+`
+	doc, err := sceneformat.ParseWith([]byte(src), sceneformat.ParseOptions{File: "projector.scene.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(fstest.MapFS{"cookies/window.png": {Data: png.Bytes()}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return built
+}
+
+// TestHardwareProjectsSpotCookie holds a spot light's projector cookie on the hardware GPU to the software GPU's frame, and requires the cookie to change the frame.
+func TestHardwareProjectsSpotCookie(t *testing.T) {
+	requireHardwareGPU(t)
+	frame := func(b *scenemodel.Built, device string) *image.RGBA {
+		t.Helper()
+		s := newSession(t, b, rendercore.Options{W: 64, H: 36, MSAA: 1, Device: device})
+		if info := s.DeviceInfo(); info.Device != device || info.Fallback != "" {
+			t.Fatalf("DeviceInfo = %+v, want %s", info, device)
+		}
+		cam, _ := s.Camera()
+		img, _, err := s.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	lit := projectorScene(t, true)
+	hw := frame(lit, rendercore.DeviceGPU)
+	if ratio := offRatio(hw, frame(lit, rendercore.DeviceCPU), 24); ratio > 0.05 {
+		t.Errorf("%.1f%% of the hardware pixels differ from the software ones by more than 24", ratio*100)
+	}
+	plain := frame(projectorScene(t, false), rendercore.DeviceGPU)
+	if ratio := offRatio(hw, plain, 12); ratio < 0.03 {
+		t.Errorf("the cookie changed only %.1f%% of the hardware pixels by more than 12", ratio*100)
+	}
 }
