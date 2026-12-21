@@ -158,6 +158,9 @@ func TestMeshExtrudeCLIUsageErrors(t *testing.T) {
 		{"meshextrude", inPath, "-ratio", "1.2", "-o", outPath},
 		{"meshextrude", inPath, "-jitter", "-0.1", "-o", outPath},
 		{"meshextrude", inPath, "-jitter", "1.5", "-o", outPath},
+		{"meshextrude", inPath, "-faces", "cone:1", "-o", outPath},
+		{"meshextrude", inPath, "-region", "-inset", "0.2", "-o", outPath},
+		{"meshextrude", inPath, "-faces", "all", "-select", "up", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -165,5 +168,43 @@ func TestMeshExtrudeCLIUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+func TestMeshExtrudeCLIRegion(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "hull.glb")
+	outPath := filepath.Join(dir, "hull-region.glb")
+	mextWriteTestCubeGLB(t, inPath)
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshextrude", inPath, "-region", "-faces", "normal:0,1,0", "-distance", "0.25", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshextrude -region exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc mextRegionResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Faces != "normal:0,1,0" || doc.Mode != "region" || doc.FacesSelected != 2 || doc.Regions != 1 || doc.BoundaryEdges != 4 || doc.TrianglesBefore != 12 || doc.TrianglesAfter != 20 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	if math.Abs(doc.BoundsMax[1]-1.25) > 1e-4 {
+		t.Fatalf("expected top BoundsMax[1]=1.25, got %v", doc.BoundsMax[1])
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read output glb: %v", err)
+	}
+	if _, err := gltf.Load(data, nil); err != nil {
+		t.Fatalf("gltf.Load output failed: %v", err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"meshextrude", inPath, "-faces", "normal:0,1,0", "-distance", "0.25", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshextrude -faces exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "mode=individual") || !strings.Contains(stdout.String(), "12->24 tris") {
+		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }

@@ -417,6 +417,17 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
 - Nest combiners to keep cuts local. `kiln floorplan -engine nsgo` writes each storey as a root combiner with `collision: true` whose first child combines the wall boxes and then subtracts the doorway and window boxes, followed by its slab and trim combiners, so the cuts never reach the floor or the window frames (see [Walkable interiors](interiors.md#walkable-interiors)).
 
+### Extruding and insetting face regions
+
+`kiln meshextrude` and `kiln inset` edit an imported model's faces one triangle at a time unless given `-faces`, a face selector, or `-region`. A selector picks faces by what they are rather than by index, as a CAD file's `faces:` does: `normal:x,y,z[,angle]` (normals within `angle` degrees of the direction, 30 by default), `material:N`, `group:joint:<name>[@min]` or `group:color:r|g|b|a[@min]` (faces whose mean corner weight in that vertex group is at least `min`, 0.5 by default), `box:x0,y0,z0,x1,y1,z1` and `sphere:x,y,z,r` (faces whose centre lies inside), `connected:x,y,z[,angle]` (the faces reached from the face nearest the point across edges whose faces meet within `angle` degrees, Blender's Select Linked Flat Faces) and `all`. Terms join with `&` (both) and `|` (either), `&` binding tighter, and `!` inverts a term; positions are world metres. Faces are welded by position across parts, so a seam where an imported mesh splits its vertices for UVs or hard edges does not split a region.
+
+With `-region`, each edge-connected patch of selected faces moves as one piece: `meshextrude -distance` lifts it along its average normal and stands walls only along its outline, so a 3 by 3 patch on a closed box gains 12 wall quads and stays watertight, and `inset -width` moves the outline inward along the surface by that many metres, corners mitred, joining it to the original outline with one ring of faces while `-depth` raises or sinks the patch and `-open-inner` leaves a hole. Without `-region` each selected triangle is extruded or inset on its own, as Blender's Individual Faces. A patch whose normals cancel, such as every face of a box, moves each vertex along its own normal instead. Moved faces keep their UVs, colours and skin weights; walls and rings take their corners' attributes with flat normals, tangents are regenerated, and morph targets are dropped from parts whose vertex count changes. `-faces` replaces `-select`, `-min-dot`, `-ratio`, `-inset` and `-jitter` on `meshextrude` and `-thickness` on `inset`, which refuse the combination; `-json` reports `facesSelected`, `regions` and `boundaryEdges`.
+
+```sh
+kiln meshextrude slab.glb -region -faces "normal:0,1,0&box:-0.75,-0.1,-0.75,0.75,0.1,0.75" -distance 0.6 -o boss.glb
+kiln inset boss.glb -region -faces "normal:0,1,0&box:-0.75,0.5,-0.75,0.75,0.7,0.75" -width 0.15 -depth -0.15 -o pocket.glb
+```
+
 ### Gameplay markers
 
 `kiln spawns level.glb -teams 2 -spawns 4 -pickups 6 -engine godot,unity,unreal -o out/level.glb` places team spawns, respawns, pickups and objectives on any level, a scene file or a model, and writes them into the `.glb` as socket empty nodes (`socket_spawn_t0_00`, `socket_respawn_t1_00`, `socket_pickup_00`, `socket_objective_00`) beside a JSON report and, per engine, Godot `Marker3D` nodes, Unity GameObjects or Unreal Player Start and Target Point actors.

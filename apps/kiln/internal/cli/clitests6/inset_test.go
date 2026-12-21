@@ -122,3 +122,37 @@ func TestInsetCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestInsetCLIRegion(t *testing.T) {
+	dir := t.TempDir()
+	boxPath := filepath.Join(dir, "box.glb")
+	clitest2.WriteTransformedTestGLB(t, boxPath, "box", minsCLITestBoxMesh(0.5), math3d.TransformIdentity())
+
+	out := filepath.Join(dir, "inset-region.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "inset", boxPath, "-region", "-faces", "normal:0,1,0", "-width", "0.1", "-depth", "-0.05", "-o", out, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("inset -region: exit %d, stderr=%s", code, stderr)
+	}
+	var res clirestored.MinsRegionInsetResult
+	clitest1.DecodeOne(t, stdout, &res)
+	if !res.OK || res.Mode != "region" || res.FacesSelected != 2 || res.Regions != 1 || res.BoundaryEdges != 4 || res.TrianglesAfter != 20 || res.Bytes == 0 {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gltf.Load(data, nil); err != nil {
+		t.Fatalf("gltf.Load output failed: %v", err)
+	}
+
+	for _, args := range [][]string{
+		{"inset", boxPath, "-region", "-o", out},
+		{"inset", boxPath, "-region", "-width", "0.1", "-thickness", "0.3", "-o", out},
+		{"inset", boxPath, "-faces", "box:1,0,0,0,1,1", "-width", "0.1", "-o", out},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}
