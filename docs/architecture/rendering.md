@@ -10,6 +10,8 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 - The host advances the random stream for a normal-mapped microsurface walk only when the GPU reports that a visible light used it.
 - The original device request controls shadows even when an automatic batch pins its first job to hardware.
 
+`-caustics` has NSGo Game build its photon map on the CPU before tracing, seeded from `-seed` in a fixed chunk order, so the map does not depend on the worker count and `cpu` frames stay bit-exact.
+
 ## Render devices
 
 - `render.Options.Device` is `auto`, `gpu` or `cpu`; `render.Session` resolves it once and reports it in `DeviceInfo` and every frame's `Stats`. Its renderers and offscreen targets all live on that one device.

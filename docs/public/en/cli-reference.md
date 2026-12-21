@@ -65,6 +65,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-caustics` |  | path-trace caustics: photons from point, spot and directional lights focused by glass and smooth mirrors onto diffuse surfaces, the same on every run for one -seed; turns on -transmissive-shadows unless it is set (needs -renderer pathtrace) |
 | `-cavity` |  | enable Blender Workbench screen-space cavity shading (brightens convex ridges, darkens concave valleys; applies to lit, clay and matcap shading) |
 | `-cavity-strength factor` | `1` | screen-space cavity shading intensity factor (positive; needs -cavity) |
 | `-chromatic-aberration px` |  | radial red/blue chromatic aberration shift in px at frame corners (non-negative; 0 disables) |
@@ -161,6 +162,8 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
 | `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees (needs -studio or -studio-preset) |
+| `-subsurface-anisotropy g` |  | Henyey-Greenstein phase g of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk) |
+| `-subsurface-walk` |  | path-trace subsurface scattering as a random walk inside closed meshes whose material has a subsurface amount and radius, so light passes through thin parts such as ears and leaves, instead of the rasterizer's wrapped lighting (needs -renderer pathtrace) |
 | `-sun-at YYYY-MM-DDThh:mm±hh:mm` |  | place the sun at a local date and time with its UTC offset, YYYY-MM-DDThh:mm±hh:mm (or Z), seen from -geo; north is -Z and east +X; excludes -sun-elevation and -sun-azimuth |
 | `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
 | `-sun-elevation degrees` | `25` | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
@@ -168,6 +171,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-target-td px/m` | `512` | target texel density in px/m for -shading texel-density (default 512; needs -shading texel-density) |
 | `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
+| `-transmissive-shadows` |  | let shadow rays through glass and other transmissive surfaces, tinted by their colour and Fresnel reflection, so their shadows take their colour instead of going black (needs -renderer pathtrace; on with -caustics) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
 | `-variant name` |  | draw a model file with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom, isometric (true isometric, 35.264 degrees down) and dimetric (2:1 pixel-art dimetric, 30 degrees down), all orthographic, or iso (3/4 perspective); excludes -camera |
@@ -198,6 +202,7 @@ kiln frames [flags] <scene.yaml>
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-caustics` |  | path-trace caustics: photons from point, spot and directional lights focused by glass and smooth mirrors onto diffuse surfaces, the same on every run for one -seed; turns on -transmissive-shadows unless it is set (needs -renderer pathtrace) |
 | `-cavity` |  | enable Blender Workbench screen-space cavity shading (brightens convex ridges, darkens concave valleys; applies to lit, clay and matcap shading) |
 | `-cavity-strength factor` | `1` | screen-space cavity shading intensity factor (positive; needs -cavity) |
 | `-chromatic-aberration px` |  | radial red/blue chromatic aberration shift in px at frame corners (non-negative; 0 disables) |
@@ -296,12 +301,15 @@ kiln frames [flags] <scene.yaml>
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
 | `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees (needs -studio or -studio-preset) |
+| `-subsurface-anisotropy g` |  | Henyey-Greenstein phase g of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk) |
+| `-subsurface-walk` |  | path-trace subsurface scattering as a random walk inside closed meshes whose material has a subsurface amount and radius, so light passes through thin parts such as ears and leaves, instead of the rasterizer's wrapped lighting (needs -renderer pathtrace) |
 | `-sun-at YYYY-MM-DDThh:mm±hh:mm` |  | place the sun at a local date and time with its UTC offset, YYYY-MM-DDThh:mm±hh:mm (or Z), seen from -geo; north is -Z and east +X; excludes -sun-elevation and -sun-azimuth |
 | `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
 | `-sun-elevation degrees` | `25` | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
 | `-target-td px/m` | `512` | target texel density in px/m for -shading texel-density (default 512; needs -shading texel-density) |
 | `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
+| `-transmissive-shadows` |  | let shadow rays through glass and other transmissive surfaces, tinted by their colour and Fresnel reflection, so their shadows take their colour instead of going black (needs -renderer pathtrace; on with -caustics) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom, isometric (true isometric, 35.264 degrees down) and dimetric (2:1 pixel-art dimetric, 30 degrees down), all orthographic, or iso (3/4 perspective); excludes -camera |
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
