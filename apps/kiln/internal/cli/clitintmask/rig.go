@@ -549,6 +549,8 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				switch sk.Kind {
 				case sceneface.FaceBoneJaw:
 					fix = "give the mouth line with -mouth-line y=<height>"
+				case sceneface.FaceBoneCheeks:
+					fix = "give -mouth-line a height between the chin and the eyes, or leave it at auto"
 				case sceneface.FaceBoneEyes:
 					fix = "model the eyeballs as separate closed spheres, or aim the eyes by expression"
 				}
