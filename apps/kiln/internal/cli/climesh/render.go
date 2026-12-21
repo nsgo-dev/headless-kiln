@@ -96,12 +96,16 @@ type RenderResult struct {
 	Stereo     string   `json:"stereo,omitempty"`
 	// Fast is true when -fast used the pure-Go multi-core preview rasterizer.
 	Fast bool `json:"fast,omitempty"`
-	// Renderer, SPP, Bounces, Seed and ClampRadiance are set when -renderer pathtrace is used.
-	Renderer      string  `json:"renderer,omitempty"`
-	SPP           int     `json:"spp,omitempty"`
-	Bounces       int     `json:"bounces,omitempty"`
-	Seed          uint64  `json:"seed,omitempty"`
-	ClampRadiance float64 `json:"clampRadiance,omitempty"`
+	// Renderer, SPP, Bounces, Seed, ClampRadiance, Caustics, TransmissiveShadows, SubsurfaceWalk and SubsurfaceAnisotropy are set when -renderer pathtrace is used.
+	Renderer             string  `json:"renderer,omitempty"`
+	SPP                  int     `json:"spp,omitempty"`
+	Bounces              int     `json:"bounces,omitempty"`
+	Seed                 uint64  `json:"seed,omitempty"`
+	ClampRadiance        float64 `json:"clampRadiance,omitempty"`
+	Caustics             bool    `json:"caustics,omitempty"`
+	TransmissiveShadows  bool    `json:"transmissiveShadows,omitempty"`
+	SubsurfaceWalk       bool    `json:"subsurfaceWalk,omitempty"`
+	SubsurfaceAnisotropy float64 `json:"subsurfaceAnisotropy,omitempty"`
 	// deviceDoc records the device the frame rendered on.
 	clicore.DeviceDoc
 	// GOARCH is recorded because pixels are exact only within one architecture.

@@ -224,6 +224,8 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if o.Renderer == climesh.RendererPathtrace {
 			m.AdaptiveError = o.Adaptive
 			m.Renderer, m.SPP, m.Bounces, m.Seed = climesh.RendererPathtrace, o.Spp, o.Bounces, o.Seed
+			m.Caustics, m.TransmissiveShadows = o.Caustics, o.TransmissiveShadows
+			m.SubsurfaceWalk, m.SubsurfaceAnisotropy = o.SubsurfaceWalk, o.SubsurfaceAnisotropy
 			hw, info, openErr := rendercore.OpenPathDevice(c.SessionDevice())
 			if openErr != nil {
 				return openErr

@@ -167,6 +167,10 @@ type OutputFlags struct {
 	denoiseAlbedo        bool
 	denoiseFilter        string
 	ClampRadiance        float64 `json:"-" yaml:"-" xml:"-"`
+	Caustics             bool    `json:"-" yaml:"-" xml:"-"`
+	TransmissiveShadows  bool    `json:"-" yaml:"-" xml:"-"`
+	SubsurfaceWalk       bool    `json:"-" yaml:"-" xml:"-"`
+	SubsurfaceAnisotropy float64 `json:"-" yaml:"-" xml:"-"`
 	ShadowCatcher        bool
 	shadowCatcherOpacity float64
 	bgColorStr           string
@@ -228,6 +232,10 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
 	fs.StringVar(&o.denoiseFilter, "denoise-filter", string(renderlookdev.DenoiseFilterRegression), "denoise `filter`: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise")
 	fs.Float64Var(&o.ClampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
+	fs.BoolVar(&o.Caustics, "caustics", false, "path-trace caustics: photons from point, spot and directional lights focused by glass and smooth mirrors onto diffuse surfaces, the same on every run for one -seed; turns on -transmissive-shadows unless it is set (needs -renderer pathtrace)")
+	fs.BoolVar(&o.TransmissiveShadows, "transmissive-shadows", false, "let shadow rays through glass and other transmissive surfaces, tinted by their colour and Fresnel reflection, so their shadows take their colour instead of going black (needs -renderer pathtrace; on with -caustics)")
+	fs.BoolVar(&o.SubsurfaceWalk, "subsurface-walk", false, "path-trace subsurface scattering as a random walk inside closed meshes whose material has a subsurface amount and radius, so light passes through thin parts such as ears and leaves, instead of the rasterizer's wrapped lighting (needs -renderer pathtrace)")
+	fs.Float64Var(&o.SubsurfaceAnisotropy, "subsurface-anisotropy", 0, "Henyey-Greenstein phase `g` of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk)")
 	fs.StringVar(&o.Probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto (bake at authored pose, cached by scene hash) or off")
 	fs.IntVar(&o.MotionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly", renderanime.MaxMotionBlurSamples))
 	fs.Float64Var(&o.Shutter, "shutter", renderanime.DefaultShutter, "shutter open fraction `F` of one frame interval (0 < F <= 1; needs -anim)")
@@ -372,7 +380,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 	}
 	switch o.Renderer {
 	case RendererRaster:
-		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "denoise-filter", "clamp-radiance"} {
+		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "denoise-filter", "clamp-radiance", "caustics", "transmissive-shadows", "subsurface-walk", "subsurface-anisotropy"} {
 			if set[name] && (name != "seed" || !o.SeedModel) {
 				return clicore.Usagef("-%s needs -renderer pathtrace", name)
 			}
@@ -406,6 +414,15 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 		}
 		if set["clamp-radiance"] && (math.IsNaN(o.ClampRadiance) || math.IsInf(o.ClampRadiance, 0) || o.ClampRadiance < 0) {
 			return clicore.Usagef("-clamp-radiance must be finite and non-negative, got %v", o.ClampRadiance)
+		}
+		if o.Caustics && !set["transmissive-shadows"] {
+			o.TransmissiveShadows = true
+		}
+		if set["subsurface-anisotropy"] && !o.SubsurfaceWalk {
+			return clicore.Usagef("-subsurface-anisotropy needs -subsurface-walk")
+		}
+		if math.IsNaN(o.SubsurfaceAnisotropy) || o.SubsurfaceAnisotropy <= -1 || o.SubsurfaceAnisotropy >= 1 {
+			return clicore.Usagef("-subsurface-anisotropy must be in (-1, 1), got %v", o.SubsurfaceAnisotropy)
 		}
 		if set["denoise-albedo"] && !o.denoise {
 			return clicore.Usagef("-denoise-albedo needs -denoise")
@@ -2402,16 +2419,25 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				ptCam = &rcam
 			}
 			ptOpts := lightbake.CameraRenderOptions{
-				Hardware:        c.PathDevice,
-				HardwareShadows: c.Device == rendercore.DeviceGPU,
-				HardwareShading: c.Device == rendercore.DeviceGPU,
-				Width:           ptW,
-				Height:          ptH,
-				Samples:         o.Spp,
-				AdaptiveError:   o.Adaptive,
-				Bounces:         o.Bounces,
-				DirectOnly:      o.Bounces == 0,
-				Seed:            o.Seed,
+				Hardware:            c.PathDevice,
+				HardwareShadows:     c.Device == rendercore.DeviceGPU,
+				HardwareShading:     c.Device == rendercore.DeviceGPU,
+				Width:               ptW,
+				Height:              ptH,
+				Samples:             o.Spp,
+				AdaptiveError:       o.Adaptive,
+				Bounces:             o.Bounces,
+				DirectOnly:          o.Bounces == 0,
+				Seed:                o.Seed,
+				TransmissiveShadows: o.TransmissiveShadows,
+			}
+			if o.Caustics {
+				// NSGo Game's default photon budget, gather radius and bounce cap.
+				ptOpts.Caustics = &lightbake.CausticsOptions{}
+			}
+			if o.SubsurfaceWalk {
+				// NSGo Game's default cap of scattering steps per walk.
+				ptOpts.RandomWalkSubsurface = &lightbake.RandomWalkSubsurfaceOptions{Anisotropy: float32(o.SubsurfaceAnisotropy)}
 			}
 			if dof, ok := rendercore.FrameDOF(sc.Built, ptCam, dof, 1); ok {
 				ptOpts.DepthOfField = &dof

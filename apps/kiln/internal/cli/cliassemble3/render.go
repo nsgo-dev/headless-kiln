@@ -121,6 +121,8 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if o.Renderer == climesh.RendererPathtrace {
 			doc.AdaptiveError = o.Adaptive
 			doc.Renderer, doc.SPP, doc.Bounces, doc.Seed, doc.ClampRadiance = climesh.RendererPathtrace, o.Spp, o.Bounces, o.Seed, o.ClampRadiance
+			doc.Caustics, doc.TransmissiveShadows = o.Caustics, o.TransmissiveShadows
+			doc.SubsurfaceWalk, doc.SubsurfaceAnisotropy = o.SubsurfaceWalk, o.SubsurfaceAnisotropy
 		}
 		if o.MotionBlur > 1 {
 			doc.MotionBlur, doc.Shutter = o.MotionBlur, o.Shutter

@@ -72,6 +72,11 @@ type Manifest struct {
 	SPP                 int               `json:"spp,omitempty"`
 	Bounces             int               `json:"bounces,omitempty"`
 	Seed                uint64            `json:"seed,omitempty"`
+	Caustics            bool              `json:"caustics,omitempty"`
+	TransmissiveShadows bool              `json:"transmissiveShadows,omitempty"`
+	// SubsurfaceWalk and SubsurfaceAnisotropy record -subsurface-walk and its phase.
+	SubsurfaceWalk       bool    `json:"subsurfaceWalk,omitempty"`
+	SubsurfaceAnisotropy float64 `json:"subsurfaceAnisotropy,omitempty"`
 	// Renderer, Device, GOARCH and GoVersion identify what produced the pixels. Device is cpu (NSGo's software GPU, or a CPU renderer Renderer names) or gpu (NSGo's hardware renderer); DeviceBackend is software, metal, direct3d11 or opengl, DeviceAdapter the GPU's name when its backend reports one, and DeviceFallback why a -device gpu or auto run rendered on the cpu. Every frame of a manifest renders on one device.
 	Renderer       string `json:"renderer"`
 	Device         string `json:"device"`
