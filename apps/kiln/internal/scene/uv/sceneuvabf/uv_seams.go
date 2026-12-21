@@ -74,7 +74,7 @@ func (t *uvSeamTally) err() error {
 func partSeamInputs(d *scenemodel.Drawable, p *scenemodel.Part, spec sceneuvlscm.UVSeamSpec, tally *uvSeamTally) sceneuvlscm.UVSeamInputs {
 	var in sceneuvlscm.UVSeamInputs
 	for i, name := range spec.VGroups {
-		w := seamGroupWeights(d, p, name)
+		w := VertexGroupWeights(d, p, name)
 		if w != nil {
 			tally.groups[i] = true
 		}
@@ -133,7 +133,7 @@ func joinSeamParts(d *scenemodel.Drawable, srcs []uvSeamPart, spec sceneuvlscm.U
 			in.TriMaterial = append(in.TriMaterial, int(p.MaterialID))
 		}
 		for i, name := range spec.VGroups {
-			w := seamGroupWeights(d, p, name)
+			w := VertexGroupWeights(d, p, name)
 			if w != nil {
 				tally.groups[i] = true
 			} else {
@@ -149,8 +149,8 @@ func joinSeamParts(d *scenemodel.Drawable, srcs []uvSeamPart, spec sceneuvlscm.U
 	return jm, in, triOff
 }
 
-// seamGroupWeights is each vertex's weight in a vgroup seam source of part p: name is color:r|g|b|a (a COLOR_0 channel), a vertex attribute starting with an underscore (its first component), or a joint's skin weights as joint:<name> or the bare joint name. It is nil when the part lacks the group.
-func seamGroupWeights(d *scenemodel.Drawable, p *scenemodel.Part, name string) []float64 {
+// VertexGroupWeights is each vertex's weight in vertex group name of part p of d: name is color:r|g|b|a (a COLOR_0 channel), a vertex attribute starting with an underscore (its first component), or a joint's skin weights as joint:<name> or the bare joint name. It is nil when the part lacks the group.
+func VertexGroupWeights(d *scenemodel.Drawable, p *scenemodel.Part, name string) []float64 {
 	n := len(p.Mesh.Positions)
 	if ch, ok := strings.CutPrefix(name, "color:"); ok {
 		comp := strings.Index("rgba", strings.ToLower(ch))

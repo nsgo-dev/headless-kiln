@@ -258,7 +258,7 @@ func joinParts(d *scenemodel.Drawable, wm math3d.Mat4, spec sceneuvlscm.UVSeamSp
 			in.TriMaterial = append(in.TriMaterial, int(p.MaterialID))
 		}
 		for i, name := range spec.VGroups {
-			w := sceneuvabf.SeamGroupWeights(d, p, name)
+			w := sceneuvabf.VertexGroupWeights(d, p, name)
 			if w != nil {
 				groupFound[i] = true
 			} else {

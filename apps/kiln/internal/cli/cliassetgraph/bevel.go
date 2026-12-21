@@ -52,13 +52,17 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		fillRim         bool
 		affectStr       string
 		weights         bool
+		profileStr      string
+		selectStr       string
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-beveled.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.Float64Var(&width, "width", authorsolidify.DefaultBevelWidth, "bevel offset width in `metres` (0 disables edge beveling)")
-	fs.IntVar(&segments, "segments", authorsolidify.DefaultBevelSegments, fmt.Sprintf("bevel profile segments `N` (1-%d: 1 flat chamfer, 2-%d rounded circular arc)", authorsolidify.MaxBevelSegments, authorsolidify.MaxBevelSegments))
+	fs.IntVar(&segments, "segments", authorsolidify.DefaultBevelSegments, fmt.Sprintf("bevel profile segments `N` (1-%d: 1 flat chamfer, 2-%d follow -profile)", authorsolidify.MaxBevelSegments, authorsolidify.MaxBevelSegments))
 	fs.Float64Var(&angleDeg, "angle", authorsolidify.DefaultBevelAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which sharp manifold edges are beveled")
+	fs.StringVar(&profileStr, "profile", string(authorsolidify.BevelProfileCircle), "edge bevel cross-section `shape`: circle, superellipse[:shape] (Blender's Superellipse: shape 0-1, 0.25 a straight chamfer, 0.5 the default quarter ellipse, 1 a square corner, below 0.25 a concave cove) or custom:<file> (u v points from (1, 0) on one face to (0, 1) on the other, the edge at (1, 1), as JSON or text lines)")
+	fs.StringVar(&selectStr, "select", "angle", "comma-separated edge `sources` to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet, beveling its parts as one mesh), vgroup:<name> (both ends in a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute) and edges:<file> (listed edges, the format kiln uv -seams edges:<file> reads)")
 	fs.BoolVar(&clampOverlap, "clamp-overlap", true, "clamp bevel width per part so beveled edges never self-intersect on short edges")
 	fs.BoolVar(&weightedNormals, "weighted-normals", true, "apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly")
 	fs.Float64Var(&solidify, "solidify", 0, "shell solidify thickness in `metres` (0 disables; > 0 thickens open sheets into closed solid volumes before beveling)")
@@ -94,6 +98,23 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		if weights && affect != authorsolidify.BevelAffectEdges {
 			return clicore.Usagef("-weights selects edges, so it needs -affect edges")
+		}
+		profile, err := authorsolidify.ParseBevelProfile(profileStr, os.ReadFile)
+		if err != nil {
+			return clicore.Usagef("-profile: %v", err)
+		}
+		sel, err := authorsolidify.ParseBevelSelect(selectStr, os.ReadFile)
+		if err != nil {
+			return clicore.Usagef("-select: %v", err)
+		}
+		if affect == authorsolidify.BevelAffectVertices && profile.Kind != authorsolidify.BevelProfileCircle {
+			return clicore.Usagef("-profile %s shapes edge bevels; -affect vertices rounds corners with circular arcs", profile.Kind)
+		}
+		if affect == authorsolidify.BevelAffectVertices && sel.Explicit() {
+			return clicore.Usagef("-select material, vgroup and edges pick edges; -affect vertices cuts every corner")
+		}
+		if weights && sel.Explicit() {
+			return clicore.Usagef("-weights picks the edges by their bevel weights; drop -select material, vgroup and edges")
 		}
 		if width == 0 && solidify == 0 && !weightedNormals {
 			return clicore.Usagef("bevel needs at least one active operation (-width > 0, -solidify > 0, or -weighted-normals)")
@@ -147,6 +168,8 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Affect:          affect,
 			Weights:         weights,
 			Marks:           marks,
+			Profile:         profile,
+			Select:          sel,
 		})
 		if err != nil {
 			return err
