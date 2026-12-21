@@ -97,6 +97,21 @@ func TestEdgeSplitCLI(t *testing.T) {
 		t.Fatalf("unexpected 100deg report: %+v", doc100.EdgeSplitReport)
 	}
 
+	// 2b. -weight uniform (from the former kiln meshcrease) is reported back.
+	stdout.Reset()
+	stderr.Reset()
+	code = cliassetgraph.Run([]string{"edgesplit", inPath, "-angle", "100", "-weight", "uniform", "-o", filepath.Join(dir, "cube-uniform.glb"), "-json"}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln edgesplit -weight uniform exit=%d stderr=%s", code, stderr.String())
+	}
+	var docUniform climatops.EdgesplitResult
+	if err := json.Unmarshal(stdout.Bytes(), &docUniform); err != nil {
+		t.Fatalf("unmarshal uniform json: %v", err)
+	}
+	if docUniform.Weight != "uniform" || docUniform.VerticesAfter != 8 {
+		t.Fatalf("unexpected uniform report: %+v", docUniform.EdgeSplitReport)
+	}
+
 	// 3. Plain-text output without -json and byte determinism check.
 	outDet := filepath.Join(dir, "cube-30-b.glb")
 	stdout.Reset()
@@ -129,6 +144,8 @@ func TestEdgeSplitCLI(t *testing.T) {
 		{"angle-over-180", []string{"edgesplit", inPath, "-angle", "181", "-o", out30}},
 		{"missing-input", []string{"edgesplit", "-o", out30}},
 		{"bad-output-ext", []string{"edgesplit", inPath, "-o", filepath.Join(dir, "out.txt")}},
+		{"bad-weight", []string{"edgesplit", inPath, "-weight", "cotangent", "-o", out30}},
+		{"weld-and-split-uv-seams", []string{"edgesplit", inPath, "-weld-uv-seams", "-split-uv-seams", "-o", out30}},
 	}
 	for _, tc := range badCases {
 		t.Run(tc.name, func(t *testing.T) {

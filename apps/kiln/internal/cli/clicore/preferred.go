@@ -50,7 +50,6 @@ var Duplicates = []Duplicate{
 	{"meshrot", "meshtransform", "it bakes rotation, scale, translation, axis and unit conversion in one pass; use meshrot only to rotate about the centre or bottom or for its cardinal presets"},
 	{"meshnavmesh", "navmesh", "it erodes by the agent radius, marks area types and costs, exports to game engines and reads any model or scene; use meshnavmesh only to colour the overlay or limit it to a height band"},
 	{"meshrelax", "smooth", "it adds HC smoothing, volume restoration and sharpening, reads any model or scene and writes every mesh format"},
-	{"meshcrease", "edgesplit", "it rewelds meshes that are already split, splits UV seams on request, reads any model or scene and writes every mesh format; use meshcrease only to choose how faces weight the smoothed normals"},
 	{"normalxfer", "transfer", "it also transfers UVs, vertex colours and skin weights and reads a scene as the source; use normalxfer only for hemisphere foliage normals"},
 	{"skinprune", "meshskinfix", "it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers"},
 	{"meshskincheck", "rigcheck", "it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin"},
@@ -89,6 +88,7 @@ var MergedCommands = []Merged{
 	{"meshwireframe", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -crease is -min-angle and -hubs is -joints, and -boundary-only and -replace keep their names"},
 	{"truss", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -feature-angle is -min-angle, -nodes is -joints, -node-scale is -joint-scale and -keep-original is -replace=false"},
 	{"meshcap", "cap", "run it with -mode fan for its default; -max-sides is -max-edges, -method is -mode and -flip keeps its name"},
+	{"meshcrease", "edgesplit", "run it with -recalc-tangents=false for its default; -preserve-uv-seams=false is -weld-uv-seams, -recompute-tangents is -recalc-tangents and -weight keeps its name"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
