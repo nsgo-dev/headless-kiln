@@ -351,6 +351,10 @@ func vrm0Extension() map[string]any {
 		},
 		"humanoid":         map[string]any{"humanBones": human},
 		"blendShapeMaster": map[string]any{"blendShapeGroups": groups},
+		"firstPerson": map[string]any{
+			"firstPersonBone": Head + 1, "firstPersonBoneOffset": map[string]any{"x": 0, "y": 0.06, "z": 0},
+			"meshAnnotations": []any{map[string]any{"mesh": 0, "firstPersonFlag": "Auto"}}, "lookAtTypeName": "BlendShape",
+		},
 		"secondaryAnimation": map[string]any{
 			"boneGroups": []any{map[string]any{
 				"comment": "Hair", "stiffiness": Stiffness, "gravityPower": GravityPower, "gravityDir": unity(Gravity),
