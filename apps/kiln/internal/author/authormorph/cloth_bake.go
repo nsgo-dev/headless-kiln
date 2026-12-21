@@ -531,33 +531,16 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 
 	// Capture frames; with a body, frame fi moves it from clip frame fi-1 to fi, and frame 0 from the rest pose when there is no warm-up.
 	captured := make([][][3]float64, norm.frames)
-	maxPen := 0.0
 	for fi := range norm.frames {
 		from := fi - 1
 		if fi == 0 && norm.warmup > 0 {
 			from = 0
 		}
 		simStep(float64(norm.warmup+fi)*dt, from, fi, 0, 1)
-		if drv != nil {
-			maxPen = math.Max(maxPen, drv.penetration(pos, invMass))
-		}
 		snap := make([][3]float64, nParticles)
 		copy(snap, pos)
 		captured[fi] = snap
 	}
-	var bodyStats *ClothBakeBodyStats
-	if drv != nil {
-		bodyStats = &ClothBakeBodyStats{
-			Clip:           opts.Body.Clip,
-			Duration:       roundCloth6(opts.Body.Duration),
-			Joints:         len(opts.Body.Joints),
-			Capsules:       len(opts.Body.Capsules),
-			PinJoints:      drv.pinJointNames(),
-			Thickness:      roundCloth6(bodyThickness),
-			MaxPenetration: roundCloth6(maxPen),
-		}
-	}
-
 	// Optional seamless loop cross-fade: smoothly blend tail frames into frame 0.
 	if norm.loop {
 		// A body's pinned particles keep following their joints: only the free ones cross-fade.
@@ -574,6 +557,30 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 					captured[fi][i] = pinned[fi][i]
 				}
 			}
+		}
+	}
+
+	// With a body, measure each captured frame against the body posed at it; the loop cross-fade can blend free particles into the body, so it collides them again first.
+	maxPen := 0.0
+	if drv != nil {
+		for fi, fr := range captured {
+			drv.at(fi, fi, 1)
+			if norm.loop {
+				drv.collide(fr, invMass)
+			}
+			maxPen = math.Max(maxPen, drv.penetration(fr, invMass))
+		}
+	}
+	var bodyStats *ClothBakeBodyStats
+	if drv != nil {
+		bodyStats = &ClothBakeBodyStats{
+			Clip:           opts.Body.Clip,
+			Duration:       roundCloth6(opts.Body.Duration),
+			Joints:         len(opts.Body.Joints),
+			Capsules:       len(opts.Body.Capsules),
+			PinJoints:      drv.pinJointNames(),
+			Thickness:      roundCloth6(bodyThickness),
+			MaxPenetration: roundCloth6(maxPen),
 		}
 	}
 
