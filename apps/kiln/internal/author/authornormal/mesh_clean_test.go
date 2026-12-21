@@ -518,3 +518,62 @@ func TestMeshCleanGLBRoundTripSkinningAndDeterminism(t *testing.T) {
 		t.Fatalf("unexpected report: %+v", rep1)
 	}
 }
+
+// TestMeshCleanKeepDuplicatesForDoubleSidedSheet keeps the back face of a sheet that reuses its front's vertices when RemoveDuplicates is off, and drops it by default.
+func TestMeshCleanKeepDuplicatesForDoubleSidedSheet(t *testing.T) {
+	sheet := func() render3d.Mesh {
+		return render3d.Mesh{
+			Positions: []math3d.Vec3{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 0, Y: 1, Z: 0}},
+			Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+			Indices:   []uint32{0, 1, 2, 0, 2, 1},
+		}
+	}
+	rep, err := CleanBuiltMesh(mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: sheet()}), DefaultMeshCleanOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.DuplicatesRemoved != 1 || rep.TrianglesAfter != 1 {
+		t.Fatalf("default: %+v", rep)
+	}
+	opts := DefaultMeshCleanOptions()
+	opts.RemoveDuplicates = false
+	opts.FixWinding = false
+	rep, err = CleanBuiltMesh(mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: sheet()}), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.DuplicatesRemoved != 0 || rep.TrianglesAfter != 2 {
+		t.Fatalf("RemoveDuplicates off: %+v", rep)
+	}
+}
+
+// TestMeshCleanFixNormals replaces a NaN and a zero normal with the face normal and normalizes a long one, counting all three.
+func TestMeshCleanFixNormals(t *testing.T) {
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 0, Y: 1, Z: 0}},
+		Normals:   []math3d.Vec3{{X: float32(math.NaN())}, {}, {Z: 3}},
+		Indices:   []uint32{0, 1, 2},
+	}
+	opts := DefaultMeshCleanOptions()
+	opts.FixNormals = true
+	b := mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: m})
+	rep, err := CleanBuiltMesh(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.NormalsFixed != 3 {
+		t.Fatalf("NormalsFixed = %d, want 3", rep.NormalsFixed)
+	}
+	for i, n := range b.Drawables[0].Parts[0].Mesh.Normals {
+		if n != (math3d.Vec3{Z: 1}) {
+			t.Fatalf("normal %d = %v, want +Z", i, n)
+		}
+	}
+
+	untouched := mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: render3d.Mesh{
+		Positions: m.Positions, Normals: []math3d.Vec3{{Z: 3}, {Z: 3}, {Z: 3}}, Indices: m.Indices,
+	}})
+	if rep, err := CleanBuiltMesh(untouched, DefaultMeshCleanOptions()); err != nil || rep.NormalsFixed != 0 || untouched.Drawables[0].Parts[0].Mesh.Normals[0].Z != 3 {
+		t.Fatalf("FixNormals off changed normals: %+v %v", rep, err)
+	}
+}

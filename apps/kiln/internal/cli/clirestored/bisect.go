@@ -50,6 +50,7 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		gap            float64
 		fill           bool
 		recalcTangents bool
+		recompute      bool
 		out            string
 		asJSON         bool
 	)
@@ -62,6 +63,7 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&gap, "gap", 0, "separation `distance` in metres along the plane normal between halves when -keep both")
 	fs.BoolVar(&fill, "fill", true, "cap newly created cross-section boundary loops on the cutting plane")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after slicing and capping")
+	fs.BoolVar(&recompute, "recompute-normals", false, "recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-bisected.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -131,17 +133,18 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		rep, err := authorseamrepair.BisectBuilt(sc.Built, authorseamrepair.BisectOptions{
-			Plane:          plane,
-			Offset:         offset,
-			Ratio:          ratio,
-			Point:          point,
-			PointSet:       pointSet,
-			Normal:         normal,
-			NormalSet:      normalSet,
-			Keep:           keep,
-			Gap:            gap,
-			Fill:           fill,
-			RecalcTangents: recalcTangents,
+			Plane:            plane,
+			Offset:           offset,
+			Ratio:            ratio,
+			Point:            point,
+			PointSet:         pointSet,
+			Normal:           normal,
+			NormalSet:        normalSet,
+			Keep:             keep,
+			Gap:              gap,
+			Fill:             fill,
+			RecalcTangents:   recalcTangents,
+			RecomputeNormals: recompute,
 		})
 		if err != nil {
 			return err

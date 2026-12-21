@@ -19,7 +19,7 @@ import (
 )
 
 // mirrorBonesCommands mirrors a half box across X keeping +x with each command that copies skin weights to a mirrored half.
-var mirrorBonesCommands = []string{"mirror", "symmetrize", "meshsymmetry", "meshmirror"}
+var mirrorBonesCommands = []string{"mirror"}
 
 type mirrorBonesDoc struct {
 	clicore.JSONResult

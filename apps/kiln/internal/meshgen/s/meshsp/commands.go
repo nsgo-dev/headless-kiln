@@ -17,7 +17,6 @@ var Commands = []*clikit.Command{
 	MeshsphinxCommand,
 	MeshspikewallCommand,
 	MeshspinningwheelCommand,
-	MeshsplitCommand,
 	MeshspotlightCommand,
 	MeshsprinklerheadCommand,
 	MeshspyglassCommand,

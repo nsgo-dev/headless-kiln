@@ -20,8 +20,8 @@ import (
 
 var MergeCommand = &cliassemble2.Command{
 	Name:    "merge",
-	Args:    "<a.glb> <b.glb> [more.glb...]",
-	Summary: "Join two or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material",
+	Args:    "<a.glb> [more.glb...]",
+	Summary: "Join one or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material",
 	Define:  defineMerge,
 }
 
@@ -41,6 +41,8 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		mergeByMaterial bool
 		ground          bool
 		center          bool
+		dedupVerts      bool
+		recompute       bool
 		out             string
 		asJSON          bool
 	)
@@ -51,12 +53,14 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "merge compatible primitives sharing the same material into one draw call")
 	fs.BoolVar(&ground, "ground", false, "snap the final combined mesh minY to y=0")
 	fs.BoolVar(&center, "center", false, "center the final combined mesh X and Z around 0")
+	fs.BoolVar(&dedupVerts, "dedup-verts", false, "weld the vertices of each merged primitive within 1e-5 metres whose normals, UVs, tangents and colours also match")
+	fs.BoolVar(&recompute, "recompute-normals", false, "recompute smooth area-weighted vertex normals of each merged primitive")
 	fs.StringVar(&out, "o", "", "output combined GLB `file` (required, must end with .glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
-		if len(args) < 2 {
-			return clicore.Usagef("merge requires at least 2 input GLB files, got %d", len(args))
+		if len(args) < 1 {
+			return clicore.Usagef("merge requires at least 1 input GLB file")
 		}
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("merge requires -o <output.glb>")
@@ -97,13 +101,15 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 
 		opts := authormeshobservatory.MeshMergeOptions{
-			Layout:          layout,
-			Spacing:         spacing,
-			HasSpacing:      visited["spacing"],
-			DedupMaterials:  dedupMaterials,
-			MergeByMaterial: mergeByMaterial,
-			Ground:          ground,
-			Center:          center,
+			Layout:           layout,
+			Spacing:          spacing,
+			HasSpacing:       visited["spacing"],
+			DedupMaterials:   dedupMaterials,
+			MergeByMaterial:  mergeByMaterial,
+			Ground:           ground,
+			Center:           center,
+			DedupVerts:       dedupVerts,
+			RecomputeNormals: recompute,
 		}
 
 		merged, rep, err := authormeshobservatory.MergeBuiltMeshes(builts, opts)

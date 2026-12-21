@@ -198,3 +198,30 @@ func TestWeldCLI(t *testing.T) {
 		}
 	}
 }
+
+// TestWeldCLIKeepDegenerates welds a whole box into one point: -keep-degenerates keeps every collapsed triangle where the default drops them.
+func TestWeldCLIKeepDegenerates(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "hard.glb")
+	mwldWriteHardBoxGLB(t, in)
+	for _, keep := range []bool{false, true} {
+		args := []string{"weld", in, "-dist", "10", "-normal-deg", "180", "-ignore-uv", "-o", filepath.Join(dir, "out.glb"), "-json"}
+		if keep {
+			args = append(args, "-keep-degenerates")
+		}
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		var rep authormeshweld.WeldReport
+		if err := json.Unmarshal(stdout.Bytes(), &rep); err != nil {
+			t.Fatal(err)
+		}
+		if keep && (rep.DegeneratesRemoved != 0 || rep.TrianglesAfter != rep.TrianglesBefore) {
+			t.Fatalf("-keep-degenerates: %+v", rep)
+		}
+		if !keep && rep.DegeneratesRemoved == 0 {
+			t.Fatalf("default weld: %+v", rep)
+		}
+	}
+}

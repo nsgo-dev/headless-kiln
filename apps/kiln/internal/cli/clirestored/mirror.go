@@ -57,7 +57,11 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		bisect      bool
 		weldEps     float64
 		flipU       bool
+		flipV       bool
 		uvOffsetU   float64
+		recompute   bool
+		tangents    bool
+		world       bool
 		groups      bool
 		snap        bool
 		audit       bool
@@ -65,13 +69,17 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		out         string
 		asJSON      bool
 	)
-	fs.StringVar(&axisStr, "axis", string(authormeshchair.MirrorAxisX), "symmetry plane normal `axis`: x, y or z")
+	fs.StringVar(&axisStr, "axis", string(authormeshchair.MirrorAxisX), "symmetry plane normal `axis`: x, y or z, or several such as xz to mirror across each in turn, every pass copying the copies before it")
 	fs.StringVar(&sideStr, "side", string(authormeshchair.MirrorSidePositive), "kept `side` of the symmetry plane when bisecting: + or -")
 	fs.Float64Var(&planeOffset, "plane-offset", 0, "symmetry plane `offset` along -axis in metres")
 	fs.BoolVar(&bisect, "bisect", false, "clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles")
 	fs.Float64Var(&weldEps, "weld-eps", authormeshchair.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
 	fs.BoolVar(&flipU, "flip-u", false, "flip mirrored UV.u coordinate as 1 - u")
+	fs.BoolVar(&flipV, "flip-v", false, "flip mirrored UV.v coordinate as 1 - v")
 	fs.Float64Var(&uvOffsetU, "uv-offset-u", 0, "add `offset` to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts)")
+	fs.BoolVar(&recompute, "recompute-normals", false, "recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam")
+	fs.BoolVar(&tangents, "recalc-tangents", false, "recompute glTF tangents after mirroring")
+	fs.BoolVar(&world, "world", false, "mirror across the plane in world space, through each part's node transform, instead of in the part's own space")
 	mirrorBonesFlag(fs, &groups)
 	fs.BoolVar(&snap, "snap", false, "Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute")
 	fs.BoolVar(&audit, "audit", false, "audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol")
@@ -84,9 +92,13 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if len(args) != 1 {
 			return clicore.Usagef("mirror takes one model or scene file, got %d arguments", len(args))
 		}
-		axis, err := authormeshchair.ParseMirrorAxis(axisStr)
+		axes, err := authormeshchair.ParseMirrorAxes(axisStr)
 		if err != nil {
 			return clicore.Usagef("-axis: %v", err)
+		}
+		axis := axes[0]
+		if len(axes) > 1 && (audit || snap) {
+			return clicore.Usagef("-audit and -snap take one -axis, got %q", axisStr)
 		}
 		side, err := authormeshchair.ParseMirrorSide(sideStr)
 		if err != nil {
@@ -111,8 +123,8 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if audit && bonesSet {
 			return clicore.Usagef("-mirror-groups cannot be combined with -audit")
 		}
-		if snap && (bisect || bonesSet || flipU || uvOffsetU != 0) {
-			return clicore.Usagef("-snap moves vertices without mirroring; drop -bisect, -mirror-groups, -flip-u and -uv-offset-u")
+		if snap && (bisect || bonesSet || flipU || flipV || uvOffsetU != 0 || recompute || tangents || world) {
+			return clicore.Usagef("-snap moves vertices without mirroring; drop -bisect, -mirror-groups, -flip-u, -flip-v, -uv-offset-u, -recompute-normals, -recalc-tangents and -world")
 		}
 		if audit && out != "" {
 			return clicore.Usagef("-o cannot be combined with -audit")
@@ -210,16 +222,24 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			doc.Snap = &srep
 		} else {
-			rep, err := authorseamrepair.MirrorBuilt(sc.Built, authormeshchair.MirrorOptions{
-				Axis:        axis,
-				Side:        side,
-				PlaneOffset: planeOffset,
-				Bisect:      bisect,
-				WeldEpsilon: weldEps,
-				FlipU:       flipU,
-				UVOffsetU:   uvOffsetU,
-				Bones:       bones,
-			})
+			opts := authormeshchair.MirrorOptions{
+				Axis:             axis,
+				Side:             side,
+				PlaneOffset:      planeOffset,
+				Bisect:           bisect,
+				WeldEpsilon:      weldEps,
+				FlipU:            flipU,
+				UVOffsetU:        uvOffsetU,
+				Bones:            bones,
+				FlipV:            flipV,
+				RecomputeNormals: recompute,
+				RecalcTangents:   tangents,
+				World:            world,
+			}
+			if len(axes) > 1 {
+				opts.Axes = axes
+			}
+			rep, err := authorseamrepair.MirrorBuilt(sc.Built, opts)
 			if err != nil {
 				return err
 			}
@@ -286,7 +306,7 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	}
 }
 
-// mirrorBonesFlag registers -mirror-groups, shared by kiln mirror, meshmirror, symmetrize and meshsymmetry.
+// mirrorBonesFlag registers -mirror-groups.
 func mirrorBonesFlag(fs *flag.FlagSet, groups *bool) {
 	fs.BoolVar(groups, "mirror-groups", true, "bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, _L/_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones")
 }

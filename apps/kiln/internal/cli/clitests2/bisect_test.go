@@ -162,3 +162,46 @@ func TestBisectCLIUsageErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestBisectCLIRecomputeNormals cuts a cube whose normals all point along +X: -recompute-normals gives every face its own flat normal again, since the cube's faces keep their split vertices.
+func TestBisectCLIRecomputeNormals(t *testing.T) {
+	dir := t.TempDir()
+	cube := makeCLIBisectUnitCube()
+	for i := range cube.Normals {
+		cube.Normals[i] = math3d.Vec3{X: 1}
+	}
+	in := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, in, "cube", cube, math3d.TransformIdentity())
+
+	faceAgreement := func(recompute bool) float64 {
+		out := filepath.Join(dir, "out.glb")
+		argv := []string{"bisect", in, "-plane", "y", "-offset", "0.5", "-o", out}
+		if recompute {
+			argv = append(argv, "-recompute-normals")
+		}
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(argv, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v exit=%d stderr=%s", argv, code, stderr.String())
+		}
+		sc, _, err := climesh.LoadMeshInput(out)
+		if err != nil || sc == nil || sc.Built == nil {
+			t.Fatalf("reload: %v", err)
+		}
+		m := sc.Built.Drawables[0].Parts[0].Mesh
+		worst := 1.0
+		for f := 0; f+2 < len(m.Indices); f += 3 {
+			a, b, c := m.Positions[m.Indices[f]], m.Positions[m.Indices[f+1]], m.Positions[m.Indices[f+2]]
+			fn := b.Sub(a).Cross(c.Sub(a)).Norm()
+			for _, vi := range m.Indices[f : f+3] {
+				worst = min(worst, float64(m.Normals[vi].Dot(fn)))
+			}
+		}
+		return worst
+	}
+	if got := faceAgreement(false); got > 0.5 {
+		t.Fatalf("without -recompute-normals the +X normals should disagree with the faces, worst dot %v", got)
+	}
+	if got := faceAgreement(true); got < 0.999 {
+		t.Fatalf("-recompute-normals left a normal off its face, worst dot %v", got)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -44,6 +45,30 @@ func ParseMirrorAxis(s string) (MirrorAxis, error) {
 	default:
 		return "", fmt.Errorf("unknown axis %q (want x, y or z)", s)
 	}
+}
+
+// ParseMirrorAxes validates one symmetry axis or several written together, such as xz, each named once, in the order to mirror across them.
+func ParseMirrorAxes(s string) ([]MirrorAxis, error) {
+	raw := strings.ToLower(strings.TrimSpace(s))
+	if len(raw) <= 1 {
+		axis, err := ParseMirrorAxis(raw)
+		if err != nil {
+			return nil, err
+		}
+		return []MirrorAxis{axis}, nil
+	}
+	axes := make([]MirrorAxis, 0, len(raw))
+	for _, c := range raw {
+		axis := MirrorAxis(string(c))
+		if axis != MirrorAxisX && axis != MirrorAxisY && axis != MirrorAxisZ {
+			return nil, fmt.Errorf("unknown axis %q in %q (want x, y or z, or several such as xz)", string(c), s)
+		}
+		if slices.Contains(axes, axis) {
+			return nil, fmt.Errorf("axis %q named twice in %q", string(c), s)
+		}
+		axes = append(axes, axis)
+	}
+	return axes, nil
 }
 
 func MirrorAxisIndex(a MirrorAxis) int {
@@ -88,6 +113,24 @@ type MirrorOptions struct {
 	UVOffsetU   float64
 	// Bones selects whether the mirrored copy of a skinned part binds to the opposite-side joints; the zero value rebinds copies mirrored across X.
 	Bones MirrorBones
+	// Axes, when set, mirrors across each axis in turn, every pass copying the copies of the passes before it, instead of across Axis alone.
+	Axes []MirrorAxis
+	// FlipV flips the mirrored copy's UV.v as 1 - v.
+	FlipV bool
+	// RecomputeNormals recomputes smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across an unwelded seam.
+	RecomputeNormals bool
+	// RecalcTangents recomputes glTF tangents after mirroring.
+	RecalcTangents bool
+	// World mirrors across the plane in world space, through each part's node transform, instead of in the part's own space.
+	World bool
+}
+
+// AxisList returns the axes to mirror across in turn: Axes when set, otherwise Axis alone.
+func (o *MirrorOptions) AxisList() []MirrorAxis {
+	if len(o.Axes) > 0 {
+		return o.Axes
+	}
+	return []MirrorAxis{o.Axis}
 }
 
 func (o *MirrorOptions) Normalize() error {
@@ -96,6 +139,14 @@ func (o *MirrorOptions) Normalize() error {
 		return fmt.Errorf("mirror: %w", err)
 	}
 	o.Axis = axis
+	for i, a := range o.Axes {
+		if o.Axes[i], err = ParseMirrorAxis(string(a)); err != nil {
+			return fmt.Errorf("mirror: %w", err)
+		}
+		if slices.Contains(o.Axes[:i], o.Axes[i]) {
+			return fmt.Errorf("mirror: axis %q named twice", a)
+		}
+	}
 
 	side, err := ParseMirrorSide(string(o.Side))
 	if err != nil {
@@ -125,6 +176,10 @@ type MirrorReport struct {
 	WeldEpsilon        float64     `json:"weldEpsilon"`
 	FlipU              bool        `json:"flipU"`
 	UVOffsetU          float64     `json:"uvOffsetU"`
+	FlipV              bool        `json:"flipV,omitempty"`
+	RecomputeNormals   bool        `json:"recomputeNormals,omitempty"`
+	RecalcTangents     bool        `json:"recalcTangents,omitempty"`
+	World              bool        `json:"world,omitempty"`
 	Before             SeamMetrics `json:"before"`
 	After              SeamMetrics `json:"after"`
 	ClippedTriangles   int         `json:"clippedTriangles"`

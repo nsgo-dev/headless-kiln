@@ -15,7 +15,6 @@ var Commands = []*clikit.Command{
 	MeshmedkitCommand,
 	MeshmedpodCommand,
 	MeshmenhirCommand,
-	MeshmergeCommand,
 	MeshmerrygoroundCommand,
 	MeshmetaldetectorCommand,
 }

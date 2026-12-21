@@ -75,7 +75,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	stableCommand,
 	stadiumCommand,
 	subwayCommand,
-	symmetrizeCommand,
 	texbevelCommand,
 	texbleedCommand,
 	clitexpack.TexblendCommand,

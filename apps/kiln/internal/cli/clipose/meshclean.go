@@ -48,6 +48,8 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		recalcNormals        bool
 		stripUnusedMaterials bool
 		dropEmpty            bool
+		removeDuplicates     bool
+		fixNormals           bool
 		asJSON               bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-cleaned.glb)")
@@ -55,13 +57,15 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.Float64Var(&uvEps, "uv-eps", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld")
 	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld")
 	fs.BoolVar(&ignoreSeams, "ignore-seams", false, "weld vertices within -weld distance even across hard edges and UV seams")
-	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove repeated-index, near-zero-area, and exact duplicate triangles")
+	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false")
+	fs.BoolVar(&removeDuplicates, "remove-duplicates", true, "remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate)")
 	fs.Float64Var(&minArea, "min-area", authornormal.DefaultMeshCleanMinArea, "minimum triangle area in `m^2` kept by -remove-degenerate")
 	fs.BoolVar(&removeLoose, "remove-loose", true, "remove unreferenced loose vertices and compact vertex buffers")
 	fs.BoolVar(&fixWinding, "fix-winding", true, "flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute unit vertex normals and glTF tangents on all primitives")
 	fs.BoolVar(&stripUnusedMaterials, "strip-unused-materials", true, "drop materials not referenced by any remaining primitive and compact material indices")
 	fs.BoolVar(&dropEmpty, "drop-empty", true, "remove primitives with zero remaining triangles after cleanup")
+	fs.BoolVar(&fixNormals, "fix-normals", false, "replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -79,6 +83,10 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if math.IsNaN(minArea) || math.IsInf(minArea, 0) || minArea < 0 {
 			return clicore.Usagef("-min-area must be >= 0, got %v", minArea)
+		}
+
+		if !clicore.FlagSet(fs, "remove-duplicates") {
+			removeDuplicates = removeDegenerate
 		}
 
 		inPath := args[0]
@@ -125,6 +133,8 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			RecalcNormals:        recalcNormals,
 			StripUnusedMaterials: stripUnusedMaterials,
 			DropEmpty:            dropEmpty,
+			RemoveDuplicates:     removeDuplicates,
+			FixNormals:           fixNormals,
 		}
 
 		rep, err := authornormal.CleanBuiltMesh(sc.Built, opts)
@@ -148,14 +158,19 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		doc.MeshCleanReport = rep
 
 		if !asJSON {
+			fixNote := ""
+			if fixNormals {
+				fixNote = fmt.Sprintf(", normals-fixed=%d", rep.NormalsFixed)
+			}
 			fmt.Fprintf(a.Stdout,
-				"%s (verts %d->%d welded=%d loose=%d, tris %d->%d degen=%d dups=%d, shells-flipped=%d, mats %d->%d, empty-prims=%d, %d bytes)\n",
+				"%s (verts %d->%d welded=%d loose=%d, tris %d->%d degen=%d dups=%d, shells-flipped=%d, mats %d->%d, empty-prims=%d%s, %d bytes)\n",
 				out,
 				rep.VerticesBefore, rep.VerticesAfter, rep.VerticesWelded, rep.LooseVerticesRemoved,
 				rep.TrianglesBefore, rep.TrianglesAfter, rep.DegenerateRemoved, rep.DuplicatesRemoved,
 				rep.ShellsFlipped,
 				rep.MaterialsBefore, rep.MaterialsAfter,
 				rep.EmptyPrimitivesRemoved,
+				fixNote,
 				doc.Bytes)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
