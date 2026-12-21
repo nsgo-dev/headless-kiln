@@ -243,6 +243,17 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 		t.Fatalf("simbones %+v", sb.SimBones)
 	}
 
+	// -loop cross-fades the free vertices, then collides them again, so the loop stays outside the body too.
+	lp := runClothClip(t, append(slices.Clone(args), "-loop", "-o", filepath.Join(dir, "loop.glb"))...)
+	if lp.Body == nil || lp.Body.MaxPenetration > tol || lp.Stats.Frames != frames {
+		t.Fatalf("-loop: body %+v, stats %+v", lp.Body, lp.Stats)
+	}
+
+	vat := runClothClip(t, append(slices.Clone(args), "-format", "vat", "-out-dir", filepath.Join(dir, "vat"))...)
+	if vat.VAT == nil || vat.VAT.Frames != frames || vat.VAT.FPS != 24 || vat.Body == nil {
+		t.Fatalf("-format vat: vat %+v, body %+v", vat.VAT, vat.Body)
+	}
+
 	var stdout, stderr bytes.Buffer
 	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-frames", "10", "-o", filepath.Join(dir, "c.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatal("-frames accepted with -body")
