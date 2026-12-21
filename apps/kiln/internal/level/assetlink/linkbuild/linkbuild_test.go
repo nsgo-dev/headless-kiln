@@ -2,10 +2,13 @@ package linkbuild
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -285,4 +288,67 @@ func TestFormatTakesMatswapValues(t *testing.T) {
 			t.Errorf("alpha mode %s: kiln matswap reads %q, %v", m, got, err)
 		}
 	}
+}
+
+// Apply's output for fullLink, pinned with the Schema it was built under. Apply leans on authorbuild's variant and material swap, which kiln matswap shares, so a change there can change what a link builds without touching this package; this test catches that and asks for a Schema bump, without which outputs built by an older kiln stay up to date.
+const (
+	goldenSchema = "kiln-link-v1"
+	goldenOutput = "eb9b981838a32dabe3d52093598bad965a4f1ced266c371ee6101b1c468d9238"
+)
+
+// TestApplyOutputPinsSchema holds that Apply's output for the same inputs changes only together with Schema. It hashes the output's JSON with every number rounded to 1e-4, as the pose goldens compare, so it holds across GOARCH, together with its binary chunk.
+func TestApplyOutputPinsSchema(t *testing.T) {
+	src := assetlinktest.Source(t, 0.3)
+	f := mustParse(t, fullLink)
+	out, _, err := Apply(src, f, "crate", NewStamp(f, src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, bin, err := mediatexpack.SplitGLB("", out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(js))
+	dec.UseNumber()
+	var doc any
+	if err := dec.Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	canon, err := json.Marshal(roundNumbers(t, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(append(append(canon, 0), bin...))
+	got := hex.EncodeToString(sum[:])
+	switch {
+	case Schema != goldenSchema:
+		t.Fatalf("Schema is %s: set goldenSchema to it and goldenOutput to %s", Schema, got)
+	case got != goldenOutput:
+		t.Fatalf("Apply's output changed (hash %s, want %s) while Schema stayed %s: bump Schema so links built by an older kiln rebuild, then set goldenSchema and goldenOutput to match", got, goldenOutput, Schema)
+	}
+}
+
+// roundNumbers returns v, decoded with UseNumber, with every number rounded to 1e-4.
+func roundNumbers(t *testing.T, v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		for k, x := range v {
+			v[k] = roundNumbers(t, x)
+		}
+	case []any:
+		for i, x := range v {
+			v[i] = roundNumbers(t, x)
+		}
+	case json.Number:
+		f, err := v.Float64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := math.Round(f*1e4) / 1e4
+		if r == 0 {
+			r = 0 // no negative zero
+		}
+		return strconv.FormatFloat(r, 'f', 4, 64)
+	}
+	return v
 }
