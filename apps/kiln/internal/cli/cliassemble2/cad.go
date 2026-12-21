@@ -162,12 +162,13 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		sc, matNames, surfaces := clicore.BuildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
 			rep, err := scenemeshops.ApplyMeshModifiers(sc.Built, scenemesh.MeshProcessOptions{
-				UnwrapUV:        unwrapUV,
-				UnwrapAtlasSize: uvSize,
-				UnwrapAtlasMax:  clicore.UvAtlasMax(fs, uvSize),
-				UnwrapUnfold:    true,
-				Center:          center,
-				Ground:          ground,
+				UnwrapUV:            unwrapUV,
+				UnwrapAtlasSize:     uvSize,
+				UnwrapAtlasMax:      clicore.UvAtlasMax(fs, uvSize),
+				UnwrapUnfold:        true,
+				UnwrapAllowTextured: true,
+				Center:              center,
+				Ground:              ground,
 			})
 			if d, ok := climesh.UvSizeDiagnostic(err, inPath); ok {
 				doc.Diagnostics = append(doc.Diagnostics, d)
