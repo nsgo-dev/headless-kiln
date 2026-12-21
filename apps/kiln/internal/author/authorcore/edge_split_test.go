@@ -455,3 +455,56 @@ func TestEdgeSplitSharpMarks(t *testing.T) {
 		t.Fatalf("unmarked cube at 180 degrees split %d edges", plain.SharpEdges)
 	}
 }
+
+func TestEdgeSplitWeightAndWeldUVSeams(t *testing.T) {
+	// Uniform weighting counts each triangle corner once, so a cube corner shared by one triangle of one face and two of another leans off the diagonal that area-angle weighting gives.
+	cube := esplitTestWeldedCube()
+	out, rep, err := EdgeSplitMesh(cube, EdgeSplitOptions{AngleDeg: 100, AngleSet: true, Weight: EdgeSplitWeightUniform})
+	if err != nil {
+		t.Fatalf("EdgeSplitMesh(uniform): %v", err)
+	}
+	if rep.Weight != EdgeSplitWeightUniform {
+		t.Fatalf("report weight = %q, want uniform", rep.Weight)
+	}
+	offDiagonal := false
+	for i, n := range out.Normals {
+		if l := math.Sqrt(float64(n.X*n.X + n.Y*n.Y + n.Z*n.Z)); math.Abs(l-1) > 1e-5 {
+			t.Fatalf("uniform vert %d normal not unit length: %v", i, n)
+		}
+		p := out.Positions[i]
+		pl := math.Sqrt(float64(p.X*p.X + p.Y*p.Y + p.Z*p.Z))
+		if (float64(n.X)*float64(p.X)+float64(n.Y)*float64(p.Y)+float64(n.Z)*float64(p.Z))/pl < 0.999 {
+			offDiagonal = true
+		}
+	}
+	if !offDiagonal {
+		t.Fatal("uniform weighting matched area-angle on every cube corner")
+	}
+	_, def, err := EdgeSplitMesh(cube, EdgeSplitOptions{AngleDeg: 100, AngleSet: true, Weight: EdgeSplitWeightAreaAngle})
+	if err != nil || def.Weight != "" {
+		t.Fatalf("area-angle weight: err=%v report weight %q, want it left out", err, def.Weight)
+	}
+
+	// Two coplanar triangles whose shared edge is a UV seam: kept apart by default, welded into 4 vertices on request.
+	seam := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 1, Y: 1, Z: 0}, {X: 0, Y: 0, Z: 0}, {X: 1, Y: 1, Z: 0}, {X: 0, Y: 1, Z: 0}},
+		UVs:       []math3d.Vec2{{X: 0, Y: 0}, {X: 0.5, Y: 0}, {X: 0.5, Y: 1}, {X: 1, Y: 0}, {X: 1, Y: 1}, {X: 0.5, Y: 1}},
+		Indices:   []uint32{0, 1, 2, 3, 4, 5},
+	}
+	_, keep, err := EdgeSplitMesh(seam, DefaultEdgeSplitOptions())
+	if err != nil || keep.VerticesAfter != 6 {
+		t.Fatalf("default UV seam: err=%v vertices %d, want 6", err, keep.VerticesAfter)
+	}
+	opts := DefaultEdgeSplitOptions()
+	opts.WeldUVSeams = true
+	_, weld, err := EdgeSplitMesh(seam, opts)
+	if err != nil || weld.VerticesAfter != 4 || !weld.WeldUVSeams {
+		t.Fatalf("welded UV seam: err=%v report %+v, want 4 vertices", err, weld)
+	}
+
+	for _, bad := range []EdgeSplitOptions{{Weight: "cotangent"}, {WeldUVSeams: true, SplitUVSeams: true}} {
+		if _, _, err := EdgeSplitMesh(seam, bad); err == nil {
+			t.Fatalf("EdgeSplitMesh(%+v) succeeded, want an error", bad)
+		}
+	}
+}

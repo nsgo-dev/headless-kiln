@@ -13,7 +13,6 @@ var Commands = []*clikit.Command{
 	MeshcrapsCommand,
 	MeshcrateCommand,
 	MeshcraterCommand,
-	MeshcreaseCommand,
 	MeshcrossbowCommand,
 	MeshcrusherCommand,
 	MeshcryochamberCommand,

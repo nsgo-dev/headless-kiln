@@ -23,6 +23,13 @@ const (
 	esplitAngleEps  = 1e-5 // floating-point tolerance in degrees for dihedral comparisons
 )
 
+// Edge split normal weightings: how much each face counts towards a smooth group's normal.
+const (
+	EdgeSplitWeightAreaAngle = "area-angle"
+	EdgeSplitWeightArea      = "area"
+	EdgeSplitWeightUniform   = "uniform"
+)
+
 // EdgeSplitOptions configures EdgeSplitMesh and EdgeSplitBuilt.
 type EdgeSplitOptions struct {
 	AngleDeg          float64
@@ -32,6 +39,10 @@ type EdgeSplitOptions struct {
 	ReweldSet         bool
 	RecalcTangents    bool
 	RecalcTangentsSet bool
+	// Weight is EdgeSplitWeightAreaAngle (the default when empty), EdgeSplitWeightArea or EdgeSplitWeightUniform.
+	Weight string
+	// WeldUVSeams lets a smooth group share one vertex across a UV seam, keeping the first corner's UVs; it cannot be combined with SplitUVSeams.
+	WeldUVSeams bool
 	// Marks are edge marks in world space (mesh space for EdgeSplitMesh); their sharp edges split whatever their angle, and EdgeSplitBuiltMarks carries every mark onto the result.
 	Marks []edgemarks.Edge
 }
@@ -63,6 +74,14 @@ func (o *EdgeSplitOptions) esplitNormalize() error {
 	if !o.RecalcTangentsSet {
 		o.RecalcTangents = true
 	}
+	switch o.Weight {
+	case "", EdgeSplitWeightAreaAngle, EdgeSplitWeightArea, EdgeSplitWeightUniform:
+	default:
+		return fmt.Errorf("edgesplit: weight must be area-angle, area or uniform, got %q", o.Weight)
+	}
+	if o.WeldUVSeams && o.SplitUVSeams {
+		return errors.New("edgesplit: weld-uv-seams cannot be combined with split-uv-seams")
+	}
 	return nil
 }
 
@@ -78,6 +97,9 @@ type EdgeSplitReport struct {
 	Triangles      int     `json:"triangles"`
 	// MarkedEdges counts the input edges Options.Marks matched.
 	MarkedEdges int `json:"markedEdges,omitempty"`
+	// Weight is set when the normals use a weighting other than area-angle.
+	Weight      string `json:"weight,omitempty"`
+	WeldUVSeams bool   `json:"weldUVSeams,omitempty"`
 }
 
 type esplitPosKey struct {
@@ -125,6 +147,8 @@ func EdgeSplitMesh(m render3d.Mesh, opts EdgeSplitOptions) (render3d.Mesh, EdgeS
 	return out, EdgeSplitReport{
 		AngleDeg:       opts.AngleDeg,
 		SplitUVSeams:   opts.SplitUVSeams,
+		Weight:         esplitReportWeight(opts.Weight),
+		WeldUVSeams:    opts.WeldUVSeams,
 		VerticesBefore: stats.verticesBefore,
 		VerticesAfter:  stats.verticesAfter,
 		SharpEdges:     stats.sharpEdges,
@@ -155,6 +179,8 @@ func EdgeSplitBuiltMarks(b *scenemodel.Built, opts EdgeSplitOptions) (EdgeSplitR
 	rep := EdgeSplitReport{
 		AngleDeg:     opts.AngleDeg,
 		SplitUVSeams: opts.SplitUVSeams,
+		Weight:       esplitReportWeight(opts.Weight),
+		WeldUVSeams:  opts.WeldUVSeams,
 	}
 	for _, d := range b.Drawables {
 		if d == nil {
@@ -410,10 +436,10 @@ func esplitProcessPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **sce
 		}
 		groups := esplitPartitionFan(corners, smoothLinks[s])
 		for _, grp := range groups {
-			normal := esplitComputeGroupNormal(grp, corners, faceNormals, faceAreas, cornerAngles, m.Normals, hasNormals)
+			normal := esplitComputeGroupNormal(grp, corners, faceNormals, faceAreas, cornerAngles, m.Normals, hasNormals, opts.Weight)
 			// Sub-group corners by attribute compatibility so existing UV/color/skin seams are preserved
 			// while still sharing the exact smooth fan normal.
-			subGroups := esplitGroupByAttributes(grp, corners, m, vcolsSlice, skinPtr)
+			subGroups := esplitGroupByAttributes(grp, corners, m, vcolsSlice, skinPtr, opts.WeldUVSeams)
 			for _, sub := range subGroups {
 				repV := corners[sub[0]].origVert
 				outIdx := uint32(len(outPos))
@@ -686,7 +712,7 @@ func esplitPartitionFan(corners []esplitCorner, links [][2]int) [][]int {
 	return groups
 }
 
-func esplitComputeGroupNormal(grp []int, corners []esplitCorner, faceNormals [][3]float64, faceAreas []float64, cornerAngles [][3]float64, origNormals []math3d.Vec3, hasNormals bool) math3d.Vec3 {
+func esplitComputeGroupNormal(grp []int, corners []esplitCorner, faceNormals [][3]float64, faceAreas []float64, cornerAngles [][3]float64, origNormals []math3d.Vec3, hasNormals bool, weight string) math3d.Vec3 {
 	var sx, sy, sz float64
 	for _, localIdx := range grp {
 		c := corners[localIdx]
@@ -694,13 +720,21 @@ func esplitComputeGroupNormal(grp []int, corners []esplitCorner, faceNormals [][
 		if area <= 0 {
 			continue
 		}
-		angle := cornerAngles[c.tri][c.corner]
-		w := area * angle
-		if w <= 1e-18 {
-			w = angle
-		}
-		if w <= 1e-18 {
+		var w float64
+		switch weight {
+		case EdgeSplitWeightArea:
 			w = area
+		case EdgeSplitWeightUniform:
+			w = 1
+		default:
+			angle := cornerAngles[c.tri][c.corner]
+			w = area * angle
+			if w <= 1e-18 {
+				w = angle
+			}
+			if w <= 1e-18 {
+				w = area
+			}
 		}
 		fn := faceNormals[c.tri]
 		sx += fn[0] * w
@@ -733,7 +767,7 @@ func esplitComputeGroupNormal(grp []int, corners []esplitCorner, faceNormals [][
 	return math3d.Vec3{Y: 1}
 }
 
-func esplitGroupByAttributes(grp []int, corners []esplitCorner, m *render3d.Mesh, vertexColors []math3d.Vec4, skin *scenemodel.PartSkin) [][]int {
+func esplitGroupByAttributes(grp []int, corners []esplitCorner, m *render3d.Mesh, vertexColors []math3d.Vec4, skin *scenemodel.PartSkin, weldUVs bool) [][]int {
 	if len(grp) <= 1 {
 		return [][]int{grp}
 	}
@@ -743,7 +777,7 @@ func esplitGroupByAttributes(grp []int, corners []esplitCorner, m *render3d.Mesh
 		placed := false
 		for si := range subs {
 			repV := corners[subs[si][0]].origVert
-			if repV == v || esplitAttrsCompatible(repV, v, m, vertexColors, skin) {
+			if repV == v || esplitAttrsCompatible(repV, v, m, vertexColors, skin, weldUVs) {
 				subs[si] = append(subs[si], localIdx)
 				placed = true
 				break
@@ -756,12 +790,12 @@ func esplitGroupByAttributes(grp []int, corners []esplitCorner, m *render3d.Mesh
 	return subs
 }
 
-func esplitAttrsCompatible(a, b int, m *render3d.Mesh, vertexColors []math3d.Vec4, skin *scenemodel.PartSkin) bool {
+func esplitAttrsCompatible(a, b int, m *render3d.Mesh, vertexColors []math3d.Vec4, skin *scenemodel.PartSkin, weldUVs bool) bool {
 	origN := len(m.Positions)
-	if len(m.UVs) == origN && !esplitVec2Near(m.UVs[a], m.UVs[b], esplitUVEps) {
+	if !weldUVs && len(m.UVs) == origN && !esplitVec2Near(m.UVs[a], m.UVs[b], esplitUVEps) {
 		return false
 	}
-	if len(m.UV2s) == origN && !esplitVec2Near(m.UV2s[a], m.UV2s[b], esplitUVEps) {
+	if !weldUVs && len(m.UV2s) == origN && !esplitVec2Near(m.UV2s[a], m.UV2s[b], esplitUVEps) {
 		return false
 	}
 	if len(m.Colors) == origN && m.Colors[a] != m.Colors[b] {
@@ -826,4 +860,12 @@ func esplitRemapMorphTargets(targets []scenemodel.MorphTarget, srcIdx []int, ori
 		out[ti] = cp
 	}
 	return out
+}
+
+// esplitReportWeight leaves the default weighting out of the report so its JSON stays as it was.
+func esplitReportWeight(w string) string {
+	if w == EdgeSplitWeightAreaAngle {
+		return ""
+	}
+	return w
 }

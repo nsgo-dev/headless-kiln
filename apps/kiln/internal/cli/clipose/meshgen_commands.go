@@ -388,7 +388,6 @@ var (
 	MeshcrapsCommand            = cliassemble2.FromKit(meshcr.MeshcrapsCommand)
 	MeshcrateCommand            = cliassemble2.FromKit(meshcr.MeshcrateCommand)
 	MeshcraterCommand           = cliassemble2.FromKit(meshcr.MeshcraterCommand)
-	MeshcreaseCommand           = cliassemble2.FromKit(meshcr.MeshcreaseCommand)
 	MeshcrossbowCommand         = cliassemble2.FromKit(meshcr.MeshcrossbowCommand)
 	MeshcrusherCommand          = cliassemble2.FromKit(meshcr.MeshcrusherCommand)
 	MeshcryochamberCommand      = cliassemble2.FromKit(meshcr.MeshcryochamberCommand)

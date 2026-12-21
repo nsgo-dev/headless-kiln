@@ -46,6 +46,8 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		splitUVSeams   bool
 		reweld         bool
 		recalcTangents bool
+		weight         string
+		weldUVSeams    bool
 		asJSON         bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-edgesplit.glb)")
@@ -54,6 +56,8 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&splitUVSeams, "split-uv-seams", false, "also split edges where UV coordinates are discontinuous across adjacent triangles")
 	fs.BoolVar(&reweld, "reweld", true, "group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after splitting and smooth-group normal calculation")
+	fs.StringVar(&weight, "weight", authorcore.EdgeSplitWeightAreaAngle, "how faces weight each smooth group's normal: `area-angle`, area or uniform")
+	fs.BoolVar(&weldUVSeams, "weld-uv-seams", false, "let a smooth group share one vertex across a UV seam, keeping the first corner's UVs (not with -split-uv-seams)")
 	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -63,6 +67,14 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) || angleDeg < 0 || angleDeg > 180 {
 			return clicore.Usagef("-angle must be in [0, 180], got %v", angleDeg)
+		}
+		switch weight {
+		case authorcore.EdgeSplitWeightAreaAngle, authorcore.EdgeSplitWeightArea, authorcore.EdgeSplitWeightUniform:
+		default:
+			return clicore.Usagef("-weight must be area-angle, area or uniform, got %q", weight)
+		}
+		if weldUVSeams && splitUVSeams {
+			return clicore.Usagef("-weld-uv-seams cannot be combined with -split-uv-seams")
 		}
 
 		inPath := args[0]
@@ -106,6 +118,8 @@ func defineEdgeSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			ReweldSet:         true,
 			RecalcTangents:    recalcTangents,
 			RecalcTangentsSet: true,
+			Weight:            weight,
+			WeldUVSeams:       weldUVSeams,
 			Marks:             marks,
 		})
 		if err != nil {
