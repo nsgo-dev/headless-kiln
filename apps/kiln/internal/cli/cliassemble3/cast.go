@@ -61,7 +61,7 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&limitRadius, "limit-radius", 0, "maximum distance from center in `metres` for vertices to be affected (0 = unlimited)")
 	fs.StringVar(&axisStr, "axis", string(authorseamrepair.CastAxisY), "cylinder `axis` for -shape cylinder: x, y, or z")
 	fs.StringVar(&axesStr, "axes", "xyz", "subset of `xyz` axes to allow vertex deformation along")
-	fs.StringVar(&centerStr, "center", "", "optional `x,y,z` cast center override in metres (default mesh bounding-box center)")
+	fs.StringVar(&centerStr, "center", "bounds", "cast `center`: bounds (the mesh bounding-box centre), centroid (the mean of its distinct vertex positions), origin, or an x,y,z point in metres")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute smooth/hard-angle unit normals and glTF tangents after deformation")
 	fs.Float64Var(&hardAngle, "hard-angle", authorseamrepair.DefaultCastHardAngleDeg, "crease angle threshold in `degrees` (0-180) when recalculating normals")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -90,7 +90,7 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if _, _, err := authorseamrepair.ParseCastAxes(axesStr); err != nil {
 			return clicore.Usagef("-axes: %v", err)
 		}
-		center, centerSet, err := authorseamrepair.ParseCastCenter(centerStr)
+		center, centerSet, centroid, err := authorseamrepair.ParseCastCenter(centerStr)
 		if err != nil {
 			return clicore.Usagef("-center: %v", err)
 		}
@@ -136,6 +136,7 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Axes:          axesStr,
 			Center:        center,
 			CenterSet:     centerSet,
+			Centroid:      centroid,
 			RecalcNormals: recalcNormals,
 			HardAngleDeg:  hardAngle,
 			HardAngleSet:  true,
