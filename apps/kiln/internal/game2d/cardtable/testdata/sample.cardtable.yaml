@@ -1,0 +1,9 @@
+version: 1
+card_size: [125, 175]
+table_size: [1000, 640]
+zones:
+  - {id: draw-pile, kind: deck, rect: [40, 228]}
+  - {id: discard, kind: pile, rect: [193, 228], accepts: [red, black]}
+  - {id: market, kind: row, rect: [360, 228], cards: 4, deal: 3, grab: none}
+  - {id: p1.hand, kind: hand, player: 1, rect: [200, 425]}
+  - {id: p2.hand, kind: hand, player: 2, rect: [200, 10], hidden: true}
