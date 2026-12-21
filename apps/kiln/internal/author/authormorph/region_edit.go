@@ -233,7 +233,11 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 	for _, p := range parts {
 		rep.VerticesBefore += len(p.mesh.Positions)
 		rep.TrianglesBefore += len(p.tris)
-		rep.BoundaryEdges += rgnEmit(p, topo, opts)
+		edges, err := rgnEmit(p, topo, opts)
+		if err != nil {
+			return rep, err
+		}
+		rep.BoundaryEdges += edges
 		rep.VerticesAfter += len(p.mesh.Positions)
 		rep.TrianglesAfter += len(p.mesh.Indices) / 3
 		minsAccumulateBounds(p.mesh.Positions, &p.wm, &bMin, &bMax, &hasBounds)
@@ -246,7 +250,9 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 		if err != nil {
 			return rep, err
 		}
-		rgnEmit(lp, lt, opts)
+		if _, err := rgnEmit(lp, lt, opts); err != nil {
+			return rep, err
+		}
 		lod.Vertices = uint32(len(lod.Mesh.Positions))
 		lod.Triangles = uint32(len(lod.Mesh.Indices) / 3)
 	}
@@ -514,7 +520,7 @@ func (t *rgnTopo) offsets(opts RegionEditOptions) {
 }
 
 // rgnEmit rewrites p's mesh: unselected triangles keep their vertices, selected ones get moved copies, and each region outline edge gets a wall (extrude) or ring quad (inset). It returns the number of outline edges it joined.
-func rgnEmit(p *rgnPart, t *rgnTopo, opts RegionEditOptions) int {
+func rgnEmit(p *rgnPart, t *rgnTopo, opts RegionEditOptions) (int, error) {
 	m := p.mesh
 	n := len(m.Positions)
 	hasNorm := len(m.Normals) == n
@@ -573,8 +579,10 @@ func rgnEmit(p *rgnPart, t *rgnTopo, opts RegionEditOptions) int {
 			idx = append(idx, a0, b0, b1, a0, b1, a1)
 		}
 	}
-	b.write(p, idx, hasNorm)
-	return edges
+	if err := b.write(p, idx, hasNorm); err != nil {
+		return 0, err
+	}
+	return edges, nil
 }
 
 func rgnQuadNormal(a, b, c, d math3d.Vec3) math3d.Vec3 {
@@ -601,8 +609,8 @@ func (b *rgnBuffer) add(src int, pos, nrm math3d.Vec3) uint32 {
 	return uint32(len(b.src) - 1)
 }
 
-// write drops unused vertices, gathers every per-vertex attribute from the source vertices and stores the new mesh in p.
-func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) {
+// write drops unused vertices, gathers every per-vertex attribute and morph target delta from the source vertices and stores the new mesh in p.
+func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 	m := p.mesh
 	n := len(m.Positions)
 	used := make([]bool, len(b.src))
@@ -673,11 +681,28 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) {
 	if hadTan {
 		minsRefreshTangents(m)
 	}
-	if !p.lod && p.d != nil && len(m.Positions) != n {
-		if targets := p.d.MorphTargets(p.pi); len(targets) > 0 {
-			_ = p.d.SetMorphTargets(p.pi, nil)
+	if p.lod || p.d == nil {
+		return nil
+	}
+	// Morph targets are rebuilt on the new vertices, each taking its source vertex's deltas, so a moved face or a wall corner follows the expression of the corner it came from; SetMorphTargets also rebases the targets on the edited mesh, which keeping the old targets would not.
+	targets := p.d.MorphTargets(p.pi)
+	if len(targets) == 0 {
+		return nil
+	}
+	weights := p.d.MorphWeights()
+	for ti := range targets {
+		targets[ti].Positions = rgnGather(targets[ti].Positions, n, src)
+		targets[ti].Normals = rgnGather(targets[ti].Normals, n, src)
+	}
+	if err := p.d.SetMorphTargets(p.pi, targets); err != nil {
+		return fmt.Errorf("region edit: morph targets of %q part %d: %w", p.d.Object, p.pi, err)
+	}
+	if len(weights) > 0 {
+		if err := p.d.SetMorphWeights(weights); err != nil {
+			return fmt.Errorf("region edit: morph weights of %q: %w", p.d.Object, err)
 		}
 	}
+	return nil
 }
 
 func rgnGather[T any](in []T, n int, src []int) []T {
