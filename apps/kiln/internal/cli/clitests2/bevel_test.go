@@ -112,13 +112,19 @@ func TestBevelCLIUsageErrors(t *testing.T) {
 		{"no args", []string{"bevel"}},
 		{"negative width", []string{"bevel", "a.glb", "-width", "-0.01"}},
 		{"segments too low", []string{"bevel", "a.glb", "-segments", "0"}},
-		{"segments too high", []string{"bevel", "a.glb", "-segments", "5"}},
+		{"segments too high", []string{"bevel", "a.glb", "-segments", "17"}},
 		{"angle out of range", []string{"bevel", "a.glb", "-angle", "200"}},
 		{"negative solidify", []string{"bevel", "a.glb", "-solidify", "-0.1"}},
 		{"offset out of range", []string{"bevel", "a.glb", "-solidify", "0.1", "-offset", "2"}},
 		{"no active operation", []string{"bevel", "a.glb", "-width", "0", "-solidify", "0", "-weighted-normals=false"}},
 		{"bad output ext", []string{"bevel", "a.glb", "-o", "out.png"}},
 		{"unknown affect", []string{"bevel", "a.glb", "-affect", "faces"}},
+		{"unknown profile", []string{"bevel", "a.glb", "-profile", "round"}},
+		{"superellipse shape out of range", []string{"bevel", "a.glb", "-profile", "superellipse:2"}},
+		{"missing custom profile", []string{"bevel", "a.glb", "-profile", "custom:missing.txt"}},
+		{"unknown select source", []string{"bevel", "a.glb", "-select", "sharp"}},
+		{"profile with vertex bevel", []string{"bevel", "a.glb", "-affect", "vertices", "-profile", "superellipse"}},
+		{"selection with vertex bevel", []string{"bevel", "a.glb", "-affect", "vertices", "-select", "material"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -168,5 +174,42 @@ func TestBevelCLIAffectVertices(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(dir, "edges.glb"))
 	if len(a) == 0 || !bytes.Equal(a, b) {
 		t.Fatalf("default and -affect edges outputs differ (%d vs %d bytes)", len(a), len(b))
+	}
+}
+
+func TestBevelCLIProfileAndEdgeSelection(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "cube", clitest1.MakeCLISharpCube(1.0), math3d.TransformIdentity())
+	edges := filepath.Join(dir, "edge.txt")
+	if err := os.WriteFile(edges, []byte("# the +x +y edge\n0.5 0.5 -0.5  0.5 0.5 0.5\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	profile := filepath.Join(dir, "step.json")
+	if err := os.WriteFile(profile, []byte(`{"points": [[1, 0], [1, 0.5], [0.5, 0.5], [0.5, 1], [0, 1]]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, prof := range []string{"superellipse:0.8", "custom:" + profile} {
+		var stdout, stderr bytes.Buffer
+		code := cliassetgraph.Run([]string{"bevel", inPath, "-width", "0.1", "-segments", "4", "-profile", prof, "-select", "edges:" + edges, "-o", filepath.Join(dir, "out.glb"), "-json"}, nil, &stdout, &stderr)
+		if code != clicore.ExitOK {
+			t.Fatalf("-profile %s: exit=%d stderr=%s", prof, code, stderr.String())
+		}
+		var doc cliassetgraph.BevelResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		if !doc.OK || doc.BeveledEdges != 1 || doc.BeveledCorners != 0 {
+			t.Fatalf("-profile %s: beveled %d edges and %d corners, want only the listed edge", prof, doc.BeveledEdges, doc.BeveledCorners)
+		}
+	}
+
+	far := filepath.Join(dir, "far.txt")
+	if err := os.WriteFile(far, []byte("5 5 5  6 6 6\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"bevel", inPath, "-select", "edges:" + far, "-o", filepath.Join(dir, "far.glb")}, nil, &stdout, &stderr); code == clicore.ExitOK || !strings.Contains(stderr.String(), "matches no connected pair") {
+		t.Fatalf("an edge off the mesh gave exit=%d stderr=%s, want an error naming it", code, stderr.String())
 	}
 }
