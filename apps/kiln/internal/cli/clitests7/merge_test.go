@@ -80,12 +80,32 @@ func TestMergeCLI(t *testing.T) {
 		t.Fatalf("row bounds = %+v, want Size.X ≈ 3.0", rowDoc.Bounds)
 	}
 
-	// 3. Usage error when fewer than 2 inputs.
+	// 3. Usage error without inputs; one input batches its own primitives.
 	stdout.Reset()
 	stderr.Reset()
-	code = cliassetgraph.Run([]string{"merge", pathA, "-o", outOrigin}, nil, &stdout, &stderr)
+	code = cliassetgraph.Run([]string{"merge", "-o", outOrigin}, nil, &stdout, &stderr)
 	if code != clicore.ExitUsage {
-		t.Fatalf("merge with 1 input exited %d, want ExitUsage (%d)", code, clicore.ExitUsage)
+		t.Fatalf("merge without inputs exited %d, want ExitUsage (%d)", code, clicore.ExitUsage)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code = cliassetgraph.Run([]string{"merge", pathA, "-o", filepath.Join(dir, "one.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("merge with 1 input exited %d: stderr=%s", code, stderr.String())
+	}
+
+	// 3b. -dedup-verts welds the two coincident cubes' shared vertices; -recompute-normals keeps a unit normal on each.
+	stdout.Reset()
+	stderr.Reset()
+	outWeld := filepath.Join(dir, "welded.glb")
+	if code = cliassetgraph.Run([]string{"merge", pathA, pathB, "-dedup-verts", "-recompute-normals", "-o", outWeld, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("merge -dedup-verts exited %d: stderr=%s", code, stderr.String())
+	}
+	var weldDoc clipose.MergeResult
+	if err := json.Unmarshal(stdout.Bytes(), &weldDoc); err != nil {
+		t.Fatalf("unmarshal -dedup-verts JSON: %v", err)
+	}
+	if weldDoc.VerticesTotal*2 != doc.VerticesTotal || weldDoc.TrianglesTotal != doc.TrianglesTotal {
+		t.Fatalf("-dedup-verts: %d verts %d tris, want %d and %d", weldDoc.VerticesTotal, weldDoc.TrianglesTotal, doc.VerticesTotal/2, doc.TrianglesTotal)
 	}
 
 	// 4. Usage error when missing -o.

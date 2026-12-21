@@ -131,6 +131,8 @@ type BisectOptions struct {
 	Fill bool
 	// RecalcTangents recomputes glTF tangents after slicing and capping.
 	RecalcTangents bool
+	// RecomputeNormals recomputes smooth area-weighted vertex normals after slicing and capping, keeping the vertex splits of hard edges, UV seams and the caps.
+	RecomputeNormals bool
 }
 
 // DefaultBisectOptions returns BisectOptions matching kiln bisect defaults.
@@ -384,6 +386,9 @@ func bisectApplySeamMesh(sm *authormeshchair.SeamMesh, planePoint, planeNormal, 
 	case BisectKeepInner:
 		out, clipped, caps := bisectClipHalf(sm, planePoint, planeNormal, false, true, false, opts.Fill)
 		bisectCompactSeamMesh(&out)
+		if opts.RecomputeNormals {
+			RecomputeSmoothNormals(&out)
+		}
 		if opts.RecalcTangents {
 			bisectRefreshTangents(&out)
 		}
@@ -394,6 +399,9 @@ func bisectApplySeamMesh(sm *authormeshchair.SeamMesh, planePoint, planeNormal, 
 	case BisectKeepOuter:
 		out, clipped, caps := bisectClipHalf(sm, planePoint, planeNormal, true, true, false, opts.Fill)
 		bisectCompactSeamMesh(&out)
+		if opts.RecomputeNormals {
+			RecomputeSmoothNormals(&out)
+		}
 		if opts.RecalcTangents {
 			bisectRefreshTangents(&out)
 		}
@@ -414,6 +422,9 @@ func bisectApplySeamMesh(sm *authormeshchair.SeamMesh, planePoint, planeNormal, 
 		}
 
 		merged := bisectMergeSeamMeshes(&inner, &outer)
+		if opts.RecomputeNormals {
+			RecomputeSmoothNormals(&merged)
+		}
 		if opts.RecalcTangents {
 			bisectRefreshTangents(&merged)
 		}

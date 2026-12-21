@@ -68,6 +68,12 @@ type MeshMergeOptions struct {
 	MergeByMaterial bool
 	Ground          bool
 	Center          bool
+	// DedupVerts welds the vertices of each merged primitive within WeldEpsilon whose normals, UVs, tangents and colours also match.
+	DedupVerts bool
+	// WeldEpsilon is the distance in metres within which DedupVerts welds (0 means DefaultMeshMergeWeldEpsilon).
+	WeldEpsilon float64
+	// RecomputeNormals recomputes smooth area-weighted vertex normals of each merged primitive.
+	RecomputeNormals bool
 }
 
 // DefaultMeshMergeOptions returns the default Blender Ctrl+J + draw-call batching merge settings.
@@ -121,13 +127,19 @@ func mmergeNormalizeOptions(o *MeshMergeOptions) error {
 	if math.IsNaN(o.Spacing) || math.IsInf(o.Spacing, 0) || o.Spacing < 0 {
 		return fmt.Errorf("merge: spacing must be finite and >= 0, got %v", o.Spacing)
 	}
+	if math.IsNaN(o.WeldEpsilon) || math.IsInf(o.WeldEpsilon, 0) || o.WeldEpsilon < 0 {
+		return fmt.Errorf("merge: weld epsilon must be finite and >= 0, got %v", o.WeldEpsilon)
+	}
+	if o.WeldEpsilon == 0 {
+		o.WeldEpsilon = DefaultMeshMergeWeldEpsilon
+	}
 	return nil
 }
 
-// MergeGLBFiles loads 2 or more GLB files, merges them with opts, and returns the combined GLB bytes and report.
+// MergeGLBFiles loads one or more GLB files, merges them with opts, and returns the combined GLB bytes and report.
 func MergeGLBFiles(paths []string, opts MeshMergeOptions) ([]byte, MeshMergeReport, error) {
-	if len(paths) < 2 {
-		return nil, MeshMergeReport{}, fmt.Errorf("merge: need at least 2 input GLB files, got %d", len(paths))
+	if len(paths) < 1 {
+		return nil, MeshMergeReport{}, errors.New("merge: need at least 1 input GLB file")
 	}
 	builts := make([]*scenemodel.Built, len(paths))
 	for i, p := range paths {
@@ -176,12 +188,12 @@ func mmergeLoadGLB(path string) (*scenemodel.Built, error) {
 	return sc.Built, nil
 }
 
-// MergeBuiltMeshes combines 2 or more built scenes into a single static built scene,
+// MergeBuiltMeshes combines one or more built scenes into a single static built scene,
 // baking node world transforms, applying the requested layout, deduplicating PBR materials,
 // and optionally collapsing primitives by material.
 func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scenemodel.Built, MeshMergeReport, error) {
-	if len(inputs) < 2 {
-		return nil, MeshMergeReport{}, fmt.Errorf("merge: need at least 2 inputs, got %d", len(inputs))
+	if len(inputs) < 1 {
+		return nil, MeshMergeReport{}, errors.New("merge: need at least 1 input")
 	}
 	if err := mmergeNormalizeOptions(&opts); err != nil {
 		return nil, MeshMergeReport{}, err
@@ -435,6 +447,16 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 		finalParts = make([]scenemodel.Part, len(allEntries))
 		for i := range allEntries {
 			finalParts[i] = allEntries[i].part
+		}
+	}
+
+	// Optional vertex welding and smooth normal recomputation per output primitive.
+	for i := range finalParts {
+		if opts.DedupVerts {
+			mmergeWeldDeduplicatePart(&finalParts[i], opts.WeldEpsilon)
+		}
+		if opts.RecomputeNormals {
+			mmergeWeldRecomputeNormals(&finalParts[i].Mesh)
 		}
 	}
 

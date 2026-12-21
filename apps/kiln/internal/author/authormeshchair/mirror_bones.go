@@ -34,6 +34,11 @@ func (m MirrorBones) remaps(axis int) bool {
 	}
 }
 
+// Remaps reports whether a reflection across axis (0 = X, 1 = Y, 2 = Z) rebinds the mirrored copy to the opposite-side bones.
+func (m MirrorBones) Remaps(axis int) bool {
+	return m.remaps(axis)
+}
+
 // MirrorBonesReport summarizes how a mirror bound the mirrored copies of skinned parts; every field is empty for rigid input.
 type MirrorBonesReport struct {
 	// MirrorGroups says the mirrored copies of skinned parts were bound to the opposite-side bones.

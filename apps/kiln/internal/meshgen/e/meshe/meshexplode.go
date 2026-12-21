@@ -32,6 +32,7 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		distance     float64
 		proportional bool
 		keepCenter   bool
+		weldTol      float64
 		asJSON       bool
 	)
 
@@ -40,8 +41,9 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&modeStr, "mode", defaults.Mode, "displacement `mode`: radial or axis")
 	fs.StringVar(&axisStr, "axis", defaults.Axis, "world `axis` for -mode axis: x, y, or z")
 	fs.Float64Var(&distance, "distance", defaults.Distance, "explosion separation `distance` (>= 0)")
-	fs.BoolVar(&proportional, "proportional", defaults.Proportional, "scale radial push proportionally to initial distance from assembly center")
+	fs.BoolVar(&proportional, "proportional", defaults.Proportional, "scale radial push proportionally to initial distance from assembly center; with -mode axis, move each loose part or submesh by -distance times its centre's offset along -axis instead of spacing them evenly")
 	fs.BoolVar(&keepCenter, "keep-center", defaults.KeepCenter, "keep the part closest to the assembly center stationary")
+	fs.Float64Var(&weldTol, "weld-tol", defaults.WeldTol, "grid spacing in `metres` to which -group loose rounds vertex positions, joining triangles whose vertices land on one grid point into one part (> 0)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -67,6 +69,9 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(distance) || math.IsInf(distance, 0) || distance < 0 {
 			return clikit.Usagef("-distance must be finite and >= 0, got %v", distance)
 		}
+		if math.IsNaN(weldTol) || math.IsInf(weldTol, 0) || weldTol <= 0 {
+			return clikit.Usagef("-weld-tol must be finite and > 0, got %v", weldTol)
+		}
 
 		opts := authorbuild.MeshExplodeOptions{
 			Group:        group,
@@ -75,6 +80,7 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Distance:     distance,
 			Proportional: proportional,
 			KeepCenter:   keepCenter,
+			WeldTol:      weldTol,
 		}
 
 		rep, err := authorbuild.MeshExplodeGLB(args[0], outPath, opts)

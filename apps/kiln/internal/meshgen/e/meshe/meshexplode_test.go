@@ -167,3 +167,57 @@ func TestMeshExplodeCLIErrors(t *testing.T) {
 		}
 	}
 }
+
+func runMeshExplode(t *testing.T, args ...string) mexpModResult {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	args = append([]string{"meshexplode"}, append(args, "-json")...)
+	if code := Run(args, nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("%v exit %d, stderr=%s", args, code, stderr.String())
+	}
+	var doc mexpModResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("invalid json: %v\n%s", err, stdout.String())
+	}
+	return doc
+}
+
+// TestMeshExplodeCLIWeldTol joins the two cubes, 1.5 m apart, into one loose part once -weld-tol rounds every vertex to one grid point.
+func TestMeshExplodeCLIWeldTol(t *testing.T) {
+	dir := t.TempDir()
+	in := mexpModCLIWriteGLB(t, dir, "prop.glb")
+	if doc := runMeshExplode(t, "-o", filepath.Join(dir, "a.glb"), in); doc.PartCount != 2 {
+		t.Fatalf("default -weld-tol: %d parts, want 2", doc.PartCount)
+	}
+	if doc := runMeshExplode(t, "-weld-tol", "4", "-o", filepath.Join(dir, "b.glb"), in); doc.PartCount != 1 || doc.MovedParts != 0 {
+		t.Fatalf("-weld-tol 4: %d parts, %d moved, want 1 and 0", doc.PartCount, doc.MovedParts)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshexplode", "-weld-tol", "0", "-o", filepath.Join(dir, "c.glb"), in}, nil, &stdout, &stderr); code == 0 {
+		t.Fatal("-weld-tol 0 exited 0")
+	}
+}
+
+// TestMeshExplodeCLIAxisProportional moves the cubes, centred at x = -1 and 1, by -distance times their centre's offset along the axis instead of by rank.
+func TestMeshExplodeCLIAxisProportional(t *testing.T) {
+	dir := t.TempDir()
+	in := mexpModCLIWriteGLB(t, dir, "prop.glb")
+	for _, tc := range []struct {
+		proportional bool
+		want         float64
+	}{{false, 0.25}, {true, 0.5}} {
+		args := []string{"-mode", "axis", "-axis", "x", "-distance", "0.5", "-o", filepath.Join(dir, "out.glb"), in}
+		if tc.proportional {
+			args = append([]string{"-proportional"}, args...)
+		}
+		doc := runMeshExplode(t, args...)
+		if len(doc.Parts) != 2 {
+			t.Fatalf("proportional=%v: %+v", tc.proportional, doc.MeshExplodeReport)
+		}
+		for _, p := range doc.Parts {
+			if math.Abs(math.Abs(p.Offset[0])-tc.want) > 1e-6 || p.Offset[1] != 0 || p.Offset[2] != 0 {
+				t.Fatalf("proportional=%v: part %d offset %v, want ±%v along x", tc.proportional, p.Index, p.Offset, tc.want)
+			}
+		}
+	}
+}

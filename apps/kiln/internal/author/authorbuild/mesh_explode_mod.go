@@ -26,15 +26,16 @@ const (
 	mexpModDefaultMode     = "radial"
 	mexpModDefaultAxis     = "y"
 	mexpModDefaultDistance = 0.5
-	mexpModWeldEps         = 1e-5
-	mexpModMinDirLen       = 1e-6
-	mexpModGoldenAngle     = math.Pi * (4.0 - 2.0*math.Phi)
+	// DefaultMeshExplodeWeldTol is the default grid spacing in metres to which -group loose rounds vertex positions before joining islands.
+	DefaultMeshExplodeWeldTol = 1e-5
+	mexpModMinDirLen          = 1e-6
+	mexpModGoldenAngle        = math.Pi * (4.0 - 2.0*math.Phi)
 )
 
 // MeshExplodeOptions configures MeshExplodeBuilt and MeshExplodeGLB.
 type MeshExplodeOptions struct {
 	// Group selects how triangles are grouped: "loose" (connected components
-	// with 1e-5 vertex weld), "submesh" (per primitive), or "face" (per triangle).
+	// with vertices joined on a WeldTol grid), "submesh" (per primitive), or "face" (per triangle).
 	Group string
 	// Mode selects the displacement layout: "radial" (outward from assembly
 	// center, or along face normals for Group="face") or "axis" (monotonically
@@ -45,11 +46,14 @@ type MeshExplodeOptions struct {
 	// Distance is the explosion separation distance (>= 0, default 0.5).
 	Distance float64
 	// Proportional scales radial push proportionally to initial distance from
-	// the assembly center.
+	// the assembly center and, in Mode="axis", spaces loose parts and submeshes
+	// by Distance times their centre's offset along Axis instead of by rank.
 	Proportional bool
 	// KeepCenter keeps the part closest to the assembly center stationary while
 	// all other parts explode outward.
 	KeepCenter bool
+	// WeldTol is the grid spacing in metres to which Group="loose" rounds vertex positions, joining the triangles of vertices that land on one grid point into one island (0 means DefaultMeshExplodeWeldTol).
+	WeldTol float64
 }
 
 // DefaultMeshExplodeOptions returns the default options for MeshExplodeBuilt
@@ -62,6 +66,7 @@ func DefaultMeshExplodeOptions() MeshExplodeOptions {
 		Distance:     mexpModDefaultDistance,
 		Proportional: false,
 		KeepCenter:   false,
+		WeldTol:      DefaultMeshExplodeWeldTol,
 	}
 }
 
@@ -146,6 +151,12 @@ func mexpModNormalizeOptions(opts *MeshExplodeOptions) error {
 	if math.IsNaN(opts.Distance) || math.IsInf(opts.Distance, 0) || opts.Distance < 0 {
 		return fmt.Errorf("meshexplode: distance must be finite and >= 0, got %v", opts.Distance)
 	}
+	if math.IsNaN(opts.WeldTol) || math.IsInf(opts.WeldTol, 0) || opts.WeldTol < 0 {
+		return fmt.Errorf("meshexplode: weld-tol must be finite and > 0, got %v", opts.WeldTol)
+	}
+	if opts.WeldTol == 0 {
+		opts.WeldTol = DefaultMeshExplodeWeldTol
+	}
 	opts.Group = group
 	opts.Mode = mode
 	opts.Axis = axis
@@ -166,11 +177,11 @@ type mexpModWeldKey struct {
 	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
 }
 
-func mexpModMakeWeldKey(p [3]float64) mexpModWeldKey {
+func mexpModMakeWeldKey(p [3]float64, tol float64) mexpModWeldKey {
 	return mexpModWeldKey{
-		X: int64(math.Round(p[0] / mexpModWeldEps)),
-		Y: int64(math.Round(p[1] / mexpModWeldEps)),
-		Z: int64(math.Round(p[2] / mexpModWeldEps)),
+		X: int64(math.Round(p[0] / tol)),
+		Y: int64(math.Round(p[1] / tol)),
+		Z: int64(math.Round(p[2] / tol)),
 	}
 }
 
@@ -322,7 +333,7 @@ func MeshExplodeBuilt(b *scenemodel.Built, opts MeshExplodeOptions) (MeshExplode
 	if opts.Group == "submesh" {
 		parts, vertPartID = mexpModGroupSubmesh(prims)
 	} else {
-		parts, vertPartID = mexpModGroupLoose(prims, totalTris)
+		parts, vertPartID = mexpModGroupLoose(prims, totalTris, opts.WeldTol)
 	}
 
 	mexpModComputePartOffsets(parts, assemblyCenter, opts)
@@ -444,7 +455,7 @@ func mexpModGroupSubmesh(prims []authorcore.MexpModPrimRef) ([]mexpModPartInfo, 
 	return parts, vertPartID
 }
 
-func mexpModGroupLoose(prims []authorcore.MexpModPrimRef, totalTris int) ([]mexpModPartInfo, [][]int) {
+func mexpModGroupLoose(prims []authorcore.MexpModPrimRef, totalTris int, weldTol float64) ([]mexpModPartInfo, [][]int) {
 	dsu := mexpModNewDSU(totalTris)
 	weldFirst := make(map[mexpModWeldKey]int, totalTris*2)
 
@@ -462,7 +473,7 @@ func mexpModGroupLoose(prims []authorcore.MexpModPrimRef, totalTris int) ([]mexp
 				} else {
 					vertFirst[idx] = triIdx
 				}
-				wk := mexpModMakeWeldKey(pr.WorldPos[idx])
+				wk := mexpModMakeWeldKey(pr.WorldPos[idx], weldTol)
 				if prev, ok := weldFirst[wk]; ok {
 					dsu.Union(prev, triIdx)
 				} else {
@@ -593,7 +604,11 @@ func mexpModComputePartOffsets(parts []mexpModPartInfo, assemblyCenter [3]float6
 			if pid == centerPart {
 				continue
 			}
-			parts[pid].offset[ax] = (float64(rank) - mid) * opts.Distance
+			if opts.Proportional {
+				parts[pid].offset[ax] = (parts[pid].center[ax] - assemblyCenter[ax]) * opts.Distance
+			} else {
+				parts[pid].offset[ax] = (float64(rank) - mid) * opts.Distance
+			}
 		}
 		return
 	}

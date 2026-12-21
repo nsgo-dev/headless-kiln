@@ -262,7 +262,7 @@ func applyBuildMod(b *scenemodel.Built, opts BuildModOptions) (*buildModResult, 
 	for i := range prims {
 		refs[i] = prims[i].MexpModPrimRef
 	}
-	islands, vertIsland := mexpModGroupLoose(refs, totalTris)
+	islands, vertIsland := mexpModGroupLoose(refs, totalTris, DefaultMeshExplodeWeldTol)
 
 	// Per-face world centroids and island ids in global face order.
 	faceCenter := make([][3]float64, totalTris)

@@ -85,12 +85,8 @@ var lodRunners = []struct {
 	name string
 	run  func(b *scenemodel.Built) (authormeshchair.MirrorBonesReport, error)
 }{
-	{"meshmirror", func(b *scenemodel.Built) (authormeshchair.MirrorBonesReport, error) {
-		rep, err := authormeshchair.MirrorMeshBuilt(b, authormeshchair.DefaultMeshMirrorOptions())
-		return rep.MirrorBonesReport, err
-	}},
-	{"meshsymmetry", func(b *scenemodel.Built) (authormeshchair.MirrorBonesReport, error) {
-		rep, err := authormeshchair.SymmetrizeMeshBuilt(b, authormeshchair.DefaultMeshSymmetryOptions())
+	{"mirror", func(b *scenemodel.Built) (authormeshchair.MirrorBonesReport, error) {
+		rep, err := MirrorBuilt(b, authormeshchair.MirrorOptions{Axis: authormeshchair.MirrorAxisX, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon})
 		return rep.MirrorBonesReport, err
 	}},
 }
@@ -134,9 +130,8 @@ func TestMirrorLODSkinsRebindEveryLevel(t *testing.T) {
 
 func TestMirrorLODSkinsOffKeepsBones(t *testing.T) {
 	b := lodSkinnedHalfBoxBuilt()
-	opts := authormeshchair.DefaultMeshMirrorOptions()
-	opts.Bones = authormeshchair.MirrorBonesOff
-	if _, err := authormeshchair.MirrorMeshBuilt(b, opts); err != nil {
+	opts := authormeshchair.MirrorOptions{Axis: authormeshchair.MirrorAxisX, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon, Bones: authormeshchair.MirrorBonesOff}
+	if _, err := MirrorBuilt(b, opts); err != nil {
 		t.Fatal(err)
 	}
 	for li, lod := range b.Drawables[0].Parts[0].LODs {

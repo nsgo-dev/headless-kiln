@@ -43,24 +43,6 @@ var mirrorBonesRunners = []struct {
 		rep, err := MirrorBuilt(b, authormeshchair.MirrorOptions{Axis: authormeshchair.MirrorAxisX, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon, Bones: bones})
 		return rep.MirrorBonesReport, err
 	}},
-	{"symmetrize", func(b *scenemodel.Built, bones authormeshchair.MirrorBones) (authormeshchair.MirrorBonesReport, error) {
-		opts := authormeshchair.DefaultSymmetrizeOptions()
-		opts.Bones = bones
-		rep, err := authormeshchair.SymmetrizeBuilt(b, opts)
-		return rep.MirrorBonesReport, err
-	}},
-	{"meshsymmetry", func(b *scenemodel.Built, bones authormeshchair.MirrorBones) (authormeshchair.MirrorBonesReport, error) {
-		opts := authormeshchair.DefaultMeshSymmetryOptions()
-		opts.Bones = bones
-		rep, err := authormeshchair.SymmetrizeMeshBuilt(b, opts)
-		return rep.MirrorBonesReport, err
-	}},
-	{"meshmirror", func(b *scenemodel.Built, bones authormeshchair.MirrorBones) (authormeshchair.MirrorBonesReport, error) {
-		opts := authormeshchair.DefaultMeshMirrorOptions()
-		opts.Bones = bones
-		rep, err := authormeshchair.MirrorMeshBuilt(b, opts)
-		return rep.MirrorBonesReport, err
-	}},
 }
 
 // checkMirrorBones requires each vertex of b's part to follow wantNeg on the -x side, joint 1 on the +x side, and the seam vertices to keep their joints.
@@ -166,7 +148,7 @@ func TestMirrorBonesRigidReportEmpty(t *testing.T) {
 	}
 }
 
-// TestMirrorBonesAxisParity mirrors across Y with kiln mirror and across X then Z with kiln meshmirror: only a copy reflected an odd number of times across a rebinding axis changes side.
+// TestMirrorBonesAxisParity mirrors across Y, then across X then Z: only a copy reflected an odd number of times across a rebinding axis changes side.
 func TestMirrorBonesAxisParity(t *testing.T) {
 	b := seamSkinnedHalfBoxBuilt("hand.L", "hand.R")
 	rep, err := MirrorBuilt(b, authormeshchair.MirrorOptions{Axis: authormeshchair.MirrorAxisY, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon})
@@ -197,9 +179,13 @@ func TestMirrorBonesAxisParity(t *testing.T) {
 		{"xz", authormeshchair.MirrorBonesOff, [4]uint16{1, 1, 1, 1}, [4]uint16{1, 1, 1, 1}},
 	} {
 		b := seamSkinnedHalfBoxBuilt("hand.L", "hand.R")
-		opts := authormeshchair.DefaultMeshMirrorOptions()
-		opts.Axes, opts.Bones = tc.axes, tc.bones
-		if _, err := authormeshchair.MirrorMeshBuilt(b, opts); err != nil {
+		axes, err := authormeshchair.ParseMirrorAxes(tc.axes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A negative weld distance keeps every copy, so the output holds four quarters of n vertices.
+		opts := authormeshchair.MirrorOptions{Axes: axes, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: -1, Bones: tc.bones}
+		if _, err := MirrorBuilt(b, opts); err != nil {
 			t.Fatal(err)
 		}
 		p := b.Drawables[0].Parts[0]

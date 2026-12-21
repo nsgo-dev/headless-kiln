@@ -9,7 +9,6 @@ var Commands = []*clikit.Command{
 	MeshweatherstationCommand,
 	MeshweathervaneCommand,
 	MeshweightbenchCommand,
-	MeshweldCommand,
 	MeshwelderCommand,
 	MeshweldingcartCommand,
 	MeshwellCommand,

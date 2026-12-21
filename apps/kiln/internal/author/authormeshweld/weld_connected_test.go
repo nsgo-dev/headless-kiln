@@ -52,17 +52,6 @@ func TestWeldConnectedKeepsTouchingShellsApart(t *testing.T) {
 		if rep.VerticesAfter != tc.want || rep.TrianglesAfter != 24 {
 			t.Errorf("weld mode %q: verts %d tris %d, want %d and 24", tc.mode, rep.VerticesAfter, rep.TrianglesAfter, tc.want)
 		}
-
-		mb := mwldWrapBuilt(weldTouchingCubes())
-		mopts := DefaultMeshWeldOptions()
-		mopts.Mode = tc.mode
-		mrep, err := MeshWeldBuilt(mb, mopts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if mrep.VerticesAfter != tc.want || mrep.TrianglesAfter != 24 {
-			t.Errorf("meshweld mode %q: verts %d tris %d, want %d and 24", tc.mode, mrep.VerticesAfter, mrep.TrianglesAfter, tc.want)
-		}
 	}
 }
 
@@ -81,18 +70,6 @@ func TestWeldConnectedCollapsesShortEdges(t *testing.T) {
 	m := b.Drawables[0].Parts[0].Mesh
 	if got := m.Positions[2].X; got < 1.00002 || got > 1.00003 {
 		t.Errorf("merged corner x = %v, want the midpoint 1.000025", got)
-	}
-
-	mb := mwldWrapBuilt(weldShortEdgeQuad())
-	mopts := DefaultMeshWeldOptions()
-	mopts.Distance = 1e-4
-	mopts.Mode = WeldModeConnected
-	mrep, err := MeshWeldBuilt(mb, mopts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mrep.VerticesAfter != 7 || mrep.TrianglesAfter != 3 || mrep.Mode != WeldModeConnected {
-		t.Fatalf("meshweld connected: %+v", mrep)
 	}
 
 	// All mode also fuses corner 5 into corner 0.
@@ -131,9 +108,22 @@ func TestWeldConnectedDeterministicAndValidated(t *testing.T) {
 	if _, err := WeldMeshBuilt(mwldWrapBuilt(weldTouchingCubes()), opts); err == nil {
 		t.Error("weld accepted mode loose")
 	}
-	mopts := DefaultMeshWeldOptions()
-	mopts.Mode = "loose"
-	if _, err := MeshWeldBuilt(mwldWrapBuilt(weldTouchingCubes()), mopts); err == nil {
-		t.Error("meshweld accepted mode loose")
+}
+
+func TestWeldKeepDegenerates(t *testing.T) {
+	opts := DefaultWeldOptions()
+	opts.Mode = WeldModeConnected
+	opts.KeepDegenerates = true
+	b := mwldWrapBuilt(weldShortEdgeQuad())
+	rep, err := WeldMeshBuilt(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The sliver the short edge collapses stays, so the four triangles keep their order.
+	if rep.VerticesAfter != 7 || rep.TrianglesAfter != 4 || rep.DegeneratesRemoved != 0 {
+		t.Fatalf("weld -keep-degenerates: %+v", rep)
+	}
+	if m := b.Drawables[0].Parts[0].Mesh; len(m.Indices) != 12 {
+		t.Fatalf("got %d indices, want 12", len(m.Indices))
 	}
 }

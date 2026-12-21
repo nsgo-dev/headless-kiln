@@ -46,6 +46,8 @@ type WeldOptions struct {
 	RecalcTangents bool
 	// Mode is WeldModeAll (empty means all) or WeldModeConnected, which merges only along edges shorter than Distance.
 	Mode string
+	// KeepDegenerates keeps the triangles welding collapses onto a line or a point instead of dropping them, so the triangle count and order stay as they were.
+	KeepDegenerates bool
 }
 
 // DefaultWeldOptions returns the default seam-preserving vertex welding options.
@@ -651,7 +653,7 @@ func mwldWeldPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts 
 		}
 	}
 
-	// Remap triangle indices and drop triangles collapsed to degenerate 2-vertex slivers.
+	// Remap triangle indices and drop triangles collapsed to degenerate 2-vertex slivers unless KeepDegenerates keeps them.
 	kept := make([]uint32, 0, len(m.Indices))
 	for t := range tBefore {
 		i0, i1, i2 := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
@@ -660,7 +662,7 @@ func mwldWeldPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts 
 			continue
 		}
 		n0, n1, n2 := remap[i0], remap[i1], remap[i2]
-		if n0 == n1 || n1 == n2 || n2 == n0 {
+		if (n0 == n1 || n1 == n2 || n2 == n0) && !opts.KeepDegenerates {
 			degen++
 			continue
 		}

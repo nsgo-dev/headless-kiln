@@ -27,6 +27,9 @@ const (
 	DefaultMeshCleanMinArea = 1e-10
 
 	mcleanAttrEps = 1e-4
+
+	mcleanMinNormalLen = 1e-6
+	mcleanUnitNormTol  = 1e-4
 )
 
 // MeshCleanOptions configures CleanBuiltMesh.
@@ -42,6 +45,10 @@ type MeshCleanOptions struct {
 	RecalcNormals        bool
 	StripUnusedMaterials bool
 	DropEmpty            bool
+	// RemoveDuplicates removes exact duplicate triangles sharing an unordered vertex triple.
+	RemoveDuplicates bool
+	// FixNormals replaces missing, NaN, Inf and near-zero normals with smooth face normals and normalizes the rest.
+	FixNormals bool
 }
 
 // DefaultMeshCleanOptions returns the default Blender-style mesh cleanup settings.
@@ -58,6 +65,7 @@ func DefaultMeshCleanOptions() MeshCleanOptions {
 		RecalcNormals:        false,
 		StripUnusedMaterials: true,
 		DropEmpty:            true,
+		RemoveDuplicates:     true,
 	}
 }
 
@@ -75,6 +83,7 @@ type MeshCleanReport struct {
 	MaterialsBefore        int `json:"materialsBefore"`
 	MaterialsAfter         int `json:"materialsAfter"`
 	EmptyPrimitivesRemoved int `json:"emptyPrimitivesRemoved"`
+	NormalsFixed           int `json:"normalsFixed,omitempty"`
 }
 
 func mcleanValidateOptions(o *MeshCleanOptions) error {
@@ -262,8 +271,8 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 	}
 
 	// Pass 2: Remove Degenerate & Duplicate Triangles.
-	if opts.RemoveDegenerate {
-		degen, dups := mcleanRemoveDegenerateAndDuplicateTriangles(m, opts.MinArea)
+	if opts.RemoveDegenerate || opts.RemoveDuplicates {
+		degen, dups := mcleanRemoveDegenerateAndDuplicateTriangles(m, opts.MinArea, opts.RemoveDegenerate, opts.RemoveDuplicates)
 		rep.DegenerateRemoved += degen
 		rep.DuplicatesRemoved += dups
 	}
@@ -281,6 +290,11 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 	}
 	if (opts.RecalcNormals || flipped > 0) && len(m.Positions) > 0 && len(m.Indices) >= 3 {
 		mcleanRecomputeNormalsAndTangents(m)
+	}
+
+	// Pass 5: Replace invalid normals and normalize the rest.
+	if opts.FixNormals {
+		rep.NormalsFixed += mcleanFixNormals(m)
 	}
 }
 
@@ -419,9 +433,8 @@ func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments,
 	return welded
 }
 
-// mcleanRemoveDegenerateAndDuplicateTriangles drops out-of-range, repeated-index, near-zero-area,
-// and exact unordered duplicate triangles.
-func mcleanRemoveDegenerateAndDuplicateTriangles(m *render3d.Mesh, minArea float64) (degen, dups int) {
+// mcleanRemoveDegenerateAndDuplicateTriangles drops out-of-range triangles, the repeated-index and near-zero-area ones when degenerate is set, and exact unordered duplicates when duplicates is set.
+func mcleanRemoveDegenerateAndDuplicateTriangles(m *render3d.Mesh, minArea float64, degenerate, duplicates bool) (degen, dups int) {
 	n := uint32(len(m.Positions))
 	triCount := len(m.Indices) / 3
 	kept := make([]uint32, 0, len(m.Indices))
@@ -429,21 +442,25 @@ func mcleanRemoveDegenerateAndDuplicateTriangles(m *render3d.Mesh, minArea float
 
 	for t := range triCount {
 		a, b, c := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
-		if a >= n || b >= n || c >= n || a == b || b == c || c == a {
+		if a >= n || b >= n || c >= n || degenerate && (a == b || b == c || c == a) {
 			degen++
 			continue
 		}
-		area := mcleanTriArea(m.Positions[a], m.Positions[b], m.Positions[c])
-		if math.IsNaN(area) || math.IsInf(area, 0) || area < minArea {
-			degen++
-			continue
+		if degenerate {
+			area := mcleanTriArea(m.Positions[a], m.Positions[b], m.Positions[c])
+			if math.IsNaN(area) || math.IsInf(area, 0) || area < minArea {
+				degen++
+				continue
+			}
 		}
-		key := mcleanSortTriple(a, b, c)
-		if _, exists := seen[key]; exists {
-			dups++
-			continue
+		if duplicates {
+			key := mcleanSortTriple(a, b, c)
+			if _, exists := seen[key]; exists {
+				dups++
+				continue
+			}
+			seen[key] = struct{}{}
 		}
-		seen[key] = struct{}{}
 		kept = append(kept, a, b, c)
 	}
 	m.Indices = kept
@@ -978,4 +995,102 @@ func mcleanSortTriple(a, b, c uint32) [3]uint32 {
 		a, b = b, a
 	}
 	return [3]uint32{a, b, c}
+}
+
+// mcleanFixNormals replaces any missing, NaN, Inf, or near-zero normal (|n| < 1e-6)
+// with the incident area-weighted smooth/face normal, and normalizes all normals to unit length.
+func mcleanFixNormals(m *render3d.Mesh) int {
+	n := len(m.Positions)
+	if n == 0 {
+		return 0
+	}
+
+	// Accumulate area-weighted incident face normals for fallback replacement.
+	acc := make([][3]float64, n)
+	triCount := len(m.Indices) / 3
+	for t := range triCount {
+		i0, i1, i2 := int(m.Indices[3*t]), int(m.Indices[3*t+1]), int(m.Indices[3*t+2])
+		if i0 >= n || i1 >= n || i2 >= n {
+			continue
+		}
+		p0, p1, p2 := m.Positions[i0], m.Positions[i1], m.Positions[i2]
+		e1x, e1y, e1z := float64(p1.X)-float64(p0.X), float64(p1.Y)-float64(p0.Y), float64(p1.Z)-float64(p0.Z)
+		e2x, e2y, e2z := float64(p2.X)-float64(p0.X), float64(p2.Y)-float64(p0.Y), float64(p2.Z)-float64(p0.Z)
+		nx := e1y*e2z - e1z*e2y
+		ny := e1z*e2x - e1x*e2z
+		nz := e1x*e2y - e1y*e2x
+		if math.IsNaN(nx) || math.IsInf(nx, 0) || math.IsNaN(ny) || math.IsInf(ny, 0) || math.IsNaN(nz) || math.IsInf(nz, 0) {
+			continue
+		}
+		acc[i0][0] += nx
+		acc[i0][1] += ny
+		acc[i0][2] += nz
+		acc[i1][0] += nx
+		acc[i1][1] += ny
+		acc[i1][2] += nz
+		acc[i2][0] += nx
+		acc[i2][1] += ny
+		acc[i2][2] += nz
+	}
+
+	fallbackNormal := func(i int) math3d.Vec3 {
+		nx, ny, nz := acc[i][0], acc[i][1], acc[i][2]
+		l := math.Sqrt(nx*nx + ny*ny + nz*nz)
+		if l > 1e-12 && !math.IsNaN(l) && !math.IsInf(l, 0) {
+			return math3d.Vec3{
+				X: mcleanCleanZero(float32(nx / l)),
+				Y: mcleanCleanZero(float32(ny / l)),
+				Z: mcleanCleanZero(float32(nz / l)),
+			}
+		}
+		return math3d.Vec3{Y: 1}
+	}
+
+	fixed := 0
+	if len(m.Normals) != n {
+		norms := make([]math3d.Vec3, n)
+		for i := range n {
+			norms[i] = fallbackNormal(i)
+		}
+		m.Normals = norms
+		return n
+	}
+
+	for i := range n {
+		v := m.Normals[i]
+		x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
+		if !mcleanIsFiniteVec3(v) {
+			m.Normals[i] = fallbackNormal(i)
+			fixed++
+			continue
+		}
+		l := math.Sqrt(x*x + y*y + z*z)
+		if l < mcleanMinNormalLen || math.IsNaN(l) || math.IsInf(l, 0) {
+			m.Normals[i] = fallbackNormal(i)
+			fixed++
+			continue
+		}
+		m.Normals[i] = math3d.Vec3{
+			X: mcleanCleanZero(float32(x / l)),
+			Y: mcleanCleanZero(float32(y / l)),
+			Z: mcleanCleanZero(float32(z / l)),
+		}
+		if math.Abs(l-1.0) > mcleanUnitNormTol {
+			fixed++
+		}
+	}
+	return fixed
+}
+
+func mcleanIsFiniteVec3(v math3d.Vec3) bool {
+	return !math.IsNaN(float64(v.X)) && !math.IsInf(float64(v.X), 0) &&
+		!math.IsNaN(float64(v.Y)) && !math.IsInf(float64(v.Y), 0) &&
+		!math.IsNaN(float64(v.Z)) && !math.IsInf(float64(v.Z), 0)
+}
+
+func mcleanCleanZero(v float32) float32 {
+	if v == 0 {
+		return 0
+	}
+	return v
 }

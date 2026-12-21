@@ -8,7 +8,6 @@ var Commands = []*clikit.Command{
 	MeshsledCommand,
 	MeshsleepingbagCommand,
 	MeshsleighCommand,
-	MeshsliceCommand,
 	MeshslidesetCommand,
 	MeshslotmachineCommand,
 }

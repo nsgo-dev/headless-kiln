@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// Weld modes of Blender's Weld modifier, shared by WeldOptions and MeshWeldOptions.
+// Weld modes of Blender's Weld modifier, the values of WeldOptions.Mode.
 const (
 	// WeldModeAll merges every pair of vertices closer than the distance, joining separate shells that touch.
 	WeldModeAll = "all"

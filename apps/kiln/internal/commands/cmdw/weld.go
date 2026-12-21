@@ -32,6 +32,7 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		recalcNormals  bool
 		recalcTangents bool
 		mode           string
+		keepDegen      bool
 		outPath        string
 		asJSON         bool
 	)
@@ -43,6 +44,7 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute area-weighted smooth normals after welding")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after welding")
 	fs.StringVar(&mode, "mode", authormeshweld.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -dist, connected merges only the ends of edges shorter than -dist so touching shells stay apart")
+	fs.BoolVar(&keepDegen, "keep-degenerates", false, "keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -68,13 +70,14 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := authormeshweld.WeldOptions{
-			Distance:       dist,
-			NormalDeg:      normalDeg,
-			UVTol:          uvTol,
-			IgnoreUV:       ignoreUV,
-			RecalcNormals:  recalcNormals,
-			RecalcTangents: recalcTangents,
-			Mode:           mode,
+			Distance:        dist,
+			NormalDeg:       normalDeg,
+			UVTol:           uvTol,
+			IgnoreUV:        ignoreUV,
+			RecalcNormals:   recalcNormals,
+			RecalcTangents:  recalcTangents,
+			Mode:            mode,
+			KeepDegenerates: keepDegen,
 		}
 
 		rep, err := authormeshweld.WeldMeshGLB(args[0], outPath, opts)

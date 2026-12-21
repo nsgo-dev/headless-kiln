@@ -19,14 +19,8 @@ var lodAttrRunners = []struct {
 	{"mirror", func(b *scenemodel.Built) (any, error) {
 		return MirrorBuilt(b, authormeshchair.MirrorOptions{Axis: authormeshchair.MirrorAxisX, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon})
 	}},
-	{"symmetrize", func(b *scenemodel.Built) (any, error) {
-		return authormeshchair.SymmetrizeBuilt(b, authormeshchair.DefaultSymmetrizeOptions())
-	}},
-	{"meshmirror", func(b *scenemodel.Built) (any, error) {
-		return authormeshchair.MirrorMeshBuilt(b, authormeshchair.DefaultMeshMirrorOptions())
-	}},
-	{"meshsymmetry", func(b *scenemodel.Built) (any, error) {
-		return authormeshchair.SymmetrizeMeshBuilt(b, authormeshchair.DefaultMeshSymmetryOptions())
+	{"mirror xz", func(b *scenemodel.Built) (any, error) {
+		return MirrorBuilt(b, authormeshchair.MirrorOptions{Axes: []authormeshchair.MirrorAxis{authormeshchair.MirrorAxisX, authormeshchair.MirrorAxisZ}, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon})
 	}},
 }
 

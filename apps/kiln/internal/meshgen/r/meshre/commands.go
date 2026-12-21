@@ -11,6 +11,5 @@ var Commands = []*clikit.Command{
 	MeshreactorroomCommand,
 	MeshrecordplayerCommand,
 	MeshrefineryCommand,
-	MeshrepairCommand,
 	MeshrevolverCommand,
 }
