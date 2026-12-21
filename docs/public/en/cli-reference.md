@@ -5786,7 +5786,9 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-beveled.glb) |
 | `-offset f` | `-1` | solidify offset bias f in \[-1, 1\] (-1 inward, 0 centered, 1 outward) |
-| `-segments N` | `1` | bevel profile segments N (1-4: 1 flat chamfer, 2-4 rounded circular arc) |
+| `-profile shape` | `circle` | edge bevel cross-section shape: circle, superellipse\[:shape\] (Blender's Superellipse: shape 0-1, 0.25 a straight chamfer, 0.5 the default quarter ellipse, 1 a square corner, below 0.25 a concave cove) or custom:\<file> (u v points from (1, 0) on one face to (0, 1) on the other, the edge at (1, 1), as JSON or text lines) |
+| `-segments N` | `1` | bevel profile segments N (1-16: 1 flat chamfer, 2-16 follow -profile) |
+| `-select sources` | `angle` | comma-separated edge sources to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet, beveling its parts as one mesh), vgroup:\<name> (both ends in a vertex group: a joint, color:r\|g\|b\|a or a \_CUSTOM attribute) and edges:\<file> (listed edges, the format kiln uv -seams edges:\<file> reads) |
 | `-solidify metres` |  | shell solidify thickness in metres (0 disables; > 0 thickens open sheets into closed solid volumes before beveling) |
 | `-weighted-normals` | `true` | apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly |
 | `-weights` |  | bevel only the edges with a bevel weight in the edge marks, each -width times its weight wide, whatever -angle says (Blender's Weight limit method) |
@@ -6763,6 +6765,25 @@ kiln planar [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-planar.glb) |
 | `-recalc-normals` |  | recompute area-weighted vertex normals after planar decimation |
+
+## kiln dissolve
+
+Dissolve listed edges, edge loops, vertex groups or vertices, merging the faces around them (Blender Dissolve Edges and Dissolve Vertices).
+
+```sh
+kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-edges file` |  | dissolve the edges this file lists: per line two vertex indices of a part ("i j") or two positions ("x1 y1 z1 x2 y2 z2"), or JSON \[\[i, j\], \[\[x, y, z\], \[x, y, z\]\]\], each pair joined along the shortest chain of edges (the format kiln uv -seams edges:\<file> reads) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-verts` |  | keep the vertices dissolving edges leaves between only two edges (Blender's Dissolve Vertices off) |
+| `-loops file` |  | dissolve the edge loop through each edge this file lists (same format as -edges), running straight on through every vertex where four quads meet |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-dissolved.glb) |
+| `-verts file` |  | dissolve the vertices this file lists: per line a vertex index of a part ("i") or a position ("x y z"), or JSON \[i, \[x, y, z\]\] |
+| `-vgroup names` |  | comma-separated vertex group names whose inside edges (both ends weighted 0.5 or more) to dissolve: a joint, joint:\<name>, color:r\|g\|b\|a or a \_CUSTOM attribute |
 
 ## kiln uvchecker
 
