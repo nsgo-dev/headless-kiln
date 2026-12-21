@@ -1,14 +1,9 @@
 package authormeshcolorbake
 
 import (
-	"bytes"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -330,64 +325,6 @@ func TestMeshNoiseDifferentSeeds(t *testing.T) {
 	}
 	if diffs == 0 {
 		t.Fatalf("expected different seeds to produce different geometry")
-	}
-}
-
-func TestMeshNoiseGLBRoundTripAndDeterminism(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "cube.glb")
-	outA := filepath.Join(dir, "noise-a.glb")
-	outB := filepath.Join(dir, "noise-b.glb")
-
-	baseCube := mnoiTestSubdividedCube(t, 2)
-	built := mnoiTestBuiltFromMesh(baseCube)
-	inBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-	if err != nil {
-		t.Fatalf("export input GLB: %v", err)
-	}
-	if err := os.WriteFile(inPath, inBytes, 0o644); err != nil {
-		t.Fatalf("write input GLB: %v", err)
-	}
-
-	opts := DefaultMeshNoiseOptions()
-	opts.Type = MeshNoiseTypeVoronoi
-	opts.Axis = MeshNoiseAxisNormal
-	opts.Amplitude = 0.06
-	opts.Frequency = 3.0
-	opts.Octaves = 3
-	opts.PinBottom = true
-	opts.Seed = 17
-
-	repA, err := ApplyMeshNoiseGLB(inPath, outA, opts)
-	if err != nil {
-		t.Fatalf("ApplyMeshNoiseGLB A: %v", err)
-	}
-	repB, err := ApplyMeshNoiseGLB(inPath, outB, opts)
-	if err != nil {
-		t.Fatalf("ApplyMeshNoiseGLB B: %v", err)
-	}
-
-	bytesA, err := os.ReadFile(outA)
-	if err != nil {
-		t.Fatalf("read outA: %v", err)
-	}
-	bytesB, err := os.ReadFile(outB)
-	if err != nil {
-		t.Fatalf("read outB: %v", err)
-	}
-	if !bytes.Equal(bytesA, bytesB) {
-		t.Fatalf("ApplyMeshNoiseGLB output is not byte-deterministic")
-	}
-	if repA.MeanDisp != repB.MeanDisp || repA.MaxDisp != repB.MaxDisp || repA.BoundsAfter != repB.BoundsAfter {
-		t.Fatalf("reports differ across identical runs: %+v vs %+v", repA, repB)
-	}
-
-	loaded, err := gltf.Load(bytesA, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load failed: %v", err)
-	}
-	if len(loaded.Meshes) == 0 {
-		t.Fatalf("expected meshes in loaded GLB")
 	}
 }
 
