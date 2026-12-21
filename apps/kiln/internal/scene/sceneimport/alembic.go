@@ -14,7 +14,7 @@ import (
 // IsAlembic reports whether name is an Alembic .abc file.
 func IsAlembic(name string) bool { return strings.EqualFold(path.Ext(name), ".abc") }
 
-// maxMorphDeltas bounds the position offsets an animated cache becomes, its moving meshes' points times their samples after the first, about 400 MB of targets.
+// maxMorphDeltas bounds what an animated cache's morph targets hold, about 400 MB of them in the GLB: each sample after the first of a moving mesh adds a target of an offset per point, another per normal when the normals move too, and a weight at each of the clip's samples.
 var maxMorphDeltas = 1 << 25
 
 // ReadAlembic reads an Ogawa Alembic archive, as alembic.Decode reads it, into a built scene and its clip in glTF's frame, which is Alembic's: Y up, its units taken for metres. Each Xform is a node at its first sample's matrix and each PolyMesh or SubD a drawable of the default material on its Xform's node, its normals and texture coordinates kept. A cache whose points move becomes morph targets, one for each sample after the first, which the clip "animation" keys one at a time at the samples' times, so the clip plays the cache's positions at each sample and blends linearly between them; moving normals become the targets' normal offsets. Animated Xforms key the same clip. Curves are left out, and so is what Decode skips; the report lists them.
@@ -63,8 +63,12 @@ func ReadAlembic(data []byte) (*scenemodel.Built, []scenemodel.GLBAnimation, Rep
 			}
 			d := ixDraw{mesh: im}
 			if len(m.P) > 1 {
-				if deltas += (len(m.P) - 1) * len(m.P[0]); deltas > maxMorphDeltas {
-					return nil, fmt.Errorf("scene: the Alembic cache moves %d points over %d samples, more than the %d position offsets Kiln turns into morph targets", len(m.P[0]), len(m.P), maxMorphDeltas)
+				per := len(m.P[0]) + len(m.P)
+				if len(m.N) > 1 {
+					per += len(m.N[0])
+				}
+				if deltas += (len(m.P) - 1) * per; deltas > maxMorphDeltas {
+					return nil, fmt.Errorf("scene: the Alembic cache moves %d points over %d samples, more than the %d offsets and weights Kiln turns into morph targets", len(m.P[0]), len(m.P), maxMorphDeltas)
 				}
 				morph := &ixMorph{weights: make([]float64, len(m.P)-1)}
 				w := ixWeights{morph: morph, values: make([][]float64, len(m.P))}

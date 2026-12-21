@@ -129,19 +129,19 @@ func TestConvertAlembicStatic(t *testing.T) {
 	}
 }
 
-// TestReadAlembicBounded refuses a cache whose targets would exceed maxMorphDeltas, lowered for the test, rather than allocating them.
+// TestReadAlembicBounded refuses a cache whose targets, 3 of 4 offsets and 4 weights, would exceed maxMorphDeltas, lowered for the test, rather than allocating them.
 func TestReadAlembicBounded(t *testing.T) {
 	data, err := alembic.Encode(waveArchive(4))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func(n int) { maxMorphDeltas = n }(maxMorphDeltas)
-	maxMorphDeltas = 11
+	maxMorphDeltas = 23
 	if _, _, _, err := ReadAlembic(data); err == nil || !strings.Contains(err.Error(), "morph targets") {
-		t.Fatalf("12 offsets over a limit of 11: error %v", err)
+		t.Fatalf("24 offsets and weights over a limit of 23: error %v", err)
 	}
-	maxMorphDeltas = 12
+	maxMorphDeltas = 24
 	if _, _, _, err := ReadAlembic(data); err != nil {
-		t.Fatalf("12 offsets within a limit of 12: %v", err)
+		t.Fatalf("24 offsets and weights within a limit of 24: %v", err)
 	}
 }

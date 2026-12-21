@@ -416,6 +416,51 @@ func TestDecodeLoopingGroups(t *testing.T) {
 	}
 }
 
+// TestDecodeRates reads back the rates Encode writes as times per cycle exactly, those that are not whole numbers included.
+func TestDecodeRates(t *testing.T) {
+	for _, fps := range []float64{23.976, 29.97, 59.94, 119.88, 12.5, 24} {
+		want := testArchive()
+		want.FPS = fps
+		got, _ := decodeEncoded(t, want)
+		assertSameArchive(t, got, want)
+	}
+}
+
+// TestDecodeBounded refuses a small file whose normals, few values over many corners and many samples, would expand past maxValues, lowered for the test, rather than allocating them.
+func TestDecodeBounded(t *testing.T) {
+	const tris, samples = 100, 50
+	var idx []int32
+	var counts []int32
+	for range tris {
+		idx = append(idx, 0, 1, 2)
+		counts = append(counts, 3)
+	}
+	n := &property{name: "N", meta: metaData{"geoScope": string(ScopeVertex)}, kind: kindArray, pod: podFloat32, extent: 3, ts: 1}
+	for s := range samples {
+		n.samples = append(n.samples, f32s(nil, 0, 0, 1, 0, float32(s), 1, 1, 0, 1))
+	}
+	data := rawArchive(meshObject(polyMeshSchema, "m",
+		&property{name: "P", kind: kindArray, pod: podFloat32, extent: 3, samples: [][]byte{f32s(nil, 0, 0, 0, 0, 0, 1, 1, 0, 0)}},
+		&property{name: ".faceIndices", kind: kindArray, pod: podInt32, extent: 1, samples: [][]byte{i32Bytes(idx...)}},
+		&property{name: ".faceCounts", kind: kindArray, pod: podInt32, extent: 1, samples: [][]byte{i32Bytes(counts...)}},
+		n,
+	))
+	if _, _, err := Decode(data); err != nil {
+		t.Fatal(err)
+	}
+	// The positions, then each sample's normal for each of 300 corners and per vertex.
+	need := 9 + samples*(3*3*tris+9)
+	defer func(n int) { maxValues = n }(maxValues)
+	maxValues = need - 1
+	if _, _, err := Decode(data); err == nil || !strings.Contains(err.Error(), "expands to more than") {
+		t.Fatalf("%d values over a limit of %d: error %v", need, maxValues, err)
+	}
+	maxValues = need
+	if _, _, err := Decode(data); err != nil {
+		t.Fatalf("%d values within a limit of %d: %v", need, maxValues, err)
+	}
+}
+
 // TestDecodeCorrupted decodes every truncation of a written archive and of Blender's, and each with every byte changed, which must fail with an error or decode, never panic.
 func TestDecodeCorrupted(t *testing.T) {
 	kiln, err := Encode(testArchive())
