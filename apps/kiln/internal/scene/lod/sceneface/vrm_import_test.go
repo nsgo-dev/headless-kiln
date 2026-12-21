@@ -79,8 +79,16 @@ func TestImportVRM(t *testing.T) {
 			for _, d := range rep.Dropped {
 				kinds[d.Kind] = d.Target
 			}
-			if kinds["materialBinds"] != "Wink_Smile" || (fx.version == "0.x") != (kinds["materialProperties"] != "") || (fx.version == "0.x") != (kinds["firstPerson"] != "") {
+			// kiln vrm writes its own meta, first-person and look-at settings, so the import warns of the source's for both versions; VRM 0.x keeps its look-at settings under firstPerson.
+			lookAt := "lookAt"
+			if fx.version == "0.x" {
+				lookAt = "firstPerson"
+			}
+			if kinds["materialBinds"] != "Wink_Smile" || (fx.version == "0.x") != (kinds["materialProperties"] != "") || kinds[lookAt] == "" || kinds["meta"] == "" {
 				t.Errorf("dropped %+v", rep.Dropped)
+			}
+			if !slices.ContainsFunc(rep.Dropped, func(d scenelod.VRMDropped) bool { return d.Kind == "meta" && strings.Contains(d.Detail, "by Kiln,") }) {
+				t.Errorf("no meta warning naming the source's author in %+v", rep.Dropped)
 			}
 
 			doc, err := gltf.Load(out, nil)
