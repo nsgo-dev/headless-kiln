@@ -324,3 +324,54 @@ func TestMeshNormalizeHeightExcludesSize(t *testing.T) {
 		t.Errorf("exit %d: %s", code, stderr)
 	}
 }
+
+// TestCharacterAnimeChibiEndToEnd builds a chibi character using parts.body.template: anime-chibi,
+// verifying face fitting, rigging, expression generation, rigcheck -humanoid -strict, and check -pbr-ranges.
+func TestCharacterAnimeChibiEndToEnd(t *testing.T) {
+	r := clitest4.NewGenRig(t)
+	t.Chdir(t.TempDir())
+	chibiPath := clitest4.ChibiRigSource(t, ".", true)
+	if code, st, stderr := clitest1.RunCapture(t, "render", chibiPath, "-o", "front.png", "-size", "128x256", "-device", "cpu", "-json"); code != clicore.ExitOK {
+		t.Fatalf("render front view: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "render", chibiPath, "-o", "back.png", "-view", "back", "-size", "128x256", "-device", "cpu", "-json"); code != clicore.ExitOK {
+		t.Fatalf("render back view: exit %d\n%s\n%s", code, st, stderr)
+	}
+	spec := `version: 1
+name: Chibi Hero
+height: 1.0
+source:
+  mesh: chibi.glb
+  views: {front: front.png, back: back.png}
+parts:
+  body:
+    template: anime-chibi
+game:
+  project: false
+  look: pbr
+  lods: [1]
+  expressions: [visemes]
+  clips: [idle]
+  export: [glb]
+`
+	if err := os.WriteFile("chibi.character.yaml", []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var doc clicore.CharacterResult
+	if code := r.RunJSON(&doc, "character", "chibi.character.yaml", "-until", "export", "-device", "cpu"); code != clicore.ExitOK {
+		t.Fatalf("character build exit %d: %+v", code, doc)
+	}
+	if got, want := clitest1.StepStates(doc), "views=ran model=skipped mesh=ran rig=ran expressions=ran clips=ran export=ran"; got != want {
+		t.Errorf("steps = %s, want %s", got, want)
+	}
+	outGLB := filepath.Join("out", "chibi-hero", "export", "chibi-hero.glb")
+	if with, _ := glbMorphMeshes(t, outGLB); with == 0 {
+		t.Errorf("chibi export %s has no facial morph targets", outGLB)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "rigcheck", outGLB, "-humanoid", "-strict", "-json"); code != clicore.ExitOK {
+		t.Fatalf("rigcheck -humanoid -strict on chibi export: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "check", outGLB, "-pbr-ranges", "-json"); code != clicore.ExitOK {
+		t.Fatalf("check -pbr-ranges on chibi export: exit %d\n%s\n%s", code, st, stderr)
+	}
+}

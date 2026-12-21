@@ -295,6 +295,44 @@ func PaintedHead(b *scenemodel.Built, world [][][3]float64) (HeadFrame, error) {
 	if okH && okN && head.Y > neck.Y {
 		f := HeadFrame{Cx: float64(head.X), Neck: float64(neck.Y), Top: float64(head.Y)}
 		reach := 2.5 * (float64(head.Y) - float64(neck.Y))
+		// Stylized chibi heads have a short neck relative to a wide cranium (35-45% of total height), so widen reach to cover vertices skinned to Head and its descendants.
+		parts := scenecore5.VisibleDrawableParts(b)
+		if len(parts) == len(world) {
+			headJoints := map[*scenemodel.Skin]map[uint16]bool{}
+			for k, dp := range parts {
+				sk := dp.D.Skin
+				if sk == nil {
+					continue
+				}
+				hj, ok := headJoints[sk]
+				if !ok {
+					hj = headSubtreeJoints(sk)
+					headJoints[sk] = hj
+				}
+				if len(hj) == 0 {
+					continue
+				}
+				p := &dp.D.Parts[dp.Pi]
+				if p.Skin == nil || len(p.Skin.Joints) != len(world[k]) || len(p.Skin.Weights) != len(world[k]) {
+					continue
+				}
+				for v, pt := range world[k] {
+					ws := [4]float32{p.Skin.Weights[v].X, p.Skin.Weights[v].Y, p.Skin.Weights[v].Z, p.Skin.Weights[v].W}
+					var hw float32
+					for s := range 4 {
+						if ws[s] > 0 && hj[p.Skin.Joints[v][s]] {
+							hw += ws[s]
+						}
+					}
+					if hw >= 0.5 {
+						reach = max(reach, math.Abs(pt[0]-f.Cx), math.Abs(pt[2]-float64(head.Z)))
+						if pt[1] > f.Top {
+							f.Top = pt[1]
+						}
+					}
+				}
+			}
+		}
 		for _, part := range world {
 			for _, p := range part {
 				if p[1] > f.Top && math.Abs(p[0]-f.Cx) < reach && math.Abs(p[2]-float64(head.Z)) < reach {
@@ -312,6 +350,31 @@ func PaintedHead(b *scenemodel.Built, world [][][3]float64) (HeadFrame, error) {
 		return HeadFrame{}, errors.New("the face looks toward -Z; the vrm preset needs a character facing +Z, as kiln rig writes it")
 	}
 	return HeadFrame{Cx: ff.cx, Neck: ff.chin - 0.15*ff.h, Top: ff.top}, nil
+}
+
+// headSubtreeJoints returns the joint indices in sk that are Head or descendants of Head.
+func headSubtreeJoints(sk *scenemodel.Skin) map[uint16]bool {
+	headIdx := -1
+	for i, j := range sk.Joints {
+		if j != nil && j.Name == "Head" {
+			headIdx = i
+			break
+		}
+	}
+	if headIdx < 0 {
+		return nil
+	}
+	headNode := sk.Joints[headIdx]
+	out := map[uint16]bool{uint16(headIdx): true}
+	for i, j := range sk.Joints {
+		for p := j; p != nil; p = p.Parent() {
+			if p == headNode {
+				out[uint16(i)] = true
+				break
+			}
+		}
+	}
+	return out
 }
 
 // rasterBelow is how far below the neck, as a share of the head's height, rasterHead draws: a chin, and a mouth opened on it, can hang below the joint at the head's base, and the decal reads its depths there; detect looks only above it.

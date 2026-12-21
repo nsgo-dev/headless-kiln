@@ -62,7 +62,7 @@ func conceptSkin(img image.Image, fg mediacore.Mask, fr scenecore3.ViewFrame, at
 // fitBodyToConcept sizes the body's visible skin from the concept's views: it registers each view on the model's silhouette, reads the concept's skin, measures the hands' length and every visible ring of the neck and limbs across the view, and then searches the arms', legs' and neck's widths and the hands' size and turn for the views' best skin IoU. It returns the skeleton and tubes to build, and the views it read.
 func FitBodyToConcept(lm map[string]basebody.V3, parts []sceneassembly.MvPart, o sceneassembly.TemplateBodyOptions) (*basebody.Skeleton, []basebody.Tube, *sceneassembly.BodyFitReport, []*scenegarmentfit.ConceptView, error) {
 	rep := &sceneassembly.BodyFitReport{}
-	sk, err := basebody.NewSkeleton(lm)
+	sk, err := basebody.NewSkeletonFor(o.Template, lm)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -99,7 +99,11 @@ func FitBodyToConcept(lm map[string]basebody.V3, parts []sceneassembly.MvPart, o
 	}
 	top := lm["head"][1]
 	// The hands' length: from the wrist along the forearm's line to the end of the skin, in either view, and no shorter than handPerHead of the head's height, as long as the face is high: a hanging hand's fingers curl off the forearm's line, and the skin read along it stops short.
-	least := sceneassembly.HandPerHead * (lm["headTop"][1] - lm["neck"][1])
+	handPerHead := sceneassembly.HandPerHead
+	if o.Template == basebody.TemplateAnimeChibi {
+		handPerHead = sceneassembly.ChibiHandPerHead
+	}
+	least := handPerHead * (lm["headTop"][1] - lm["neck"][1])
 	for k, s := range []string{"L", "R"} {
 		w, e := lm["wrist."+s], lm["elbow."+s]
 		dir := scenesculpt.Unit3(scenecore3.Sub3(w, e))
@@ -122,7 +126,7 @@ func FitBodyToConcept(lm map[string]basebody.V3, parts []sceneassembly.MvPart, o
 		lm["handTip."+s] = scenecore1.Add3(w, scenesculpt.Scale3(dir, max(best, least)))
 	}
 	// The rings' measures, by tube and station, on the skeleton the hands' length gives.
-	sk, err = basebody.NewSkeleton(lm)
+	sk, err = basebody.NewSkeletonFor(o.Template, lm)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -200,7 +204,7 @@ func FitBodyToConcept(lm map[string]basebody.V3, parts []sceneassembly.MvPart, o
 			d = [3]float64{d[0]*math.Cos(a) - d[1]*math.Sin(a), d[0]*math.Sin(a) + d[1]*math.Cos(a), d[2]}
 			l2["handTip."+s] = scenecore1.Add3(w, d)
 		}
-		sk, err := basebody.NewSkeletonWith(l2, basebody.SkeletonOptions{HandTurn: x[4]})
+		sk, err := basebody.NewSkeletonWith(l2, basebody.SkeletonOptions{HandTurn: x[4], Template: o.Template})
 		if err != nil {
 			return nil, nil, err
 		}

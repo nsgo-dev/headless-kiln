@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
@@ -114,7 +115,7 @@ type CharacterBody struct {
 }
 
 // BodyTemplates are the bodies parts.body.template names.
-var BodyTemplates = []string{"anime-female"}
+var BodyTemplates = slices.Clone(basebody.Templates)
 
 // CharacterHair is one kind of hair clump built in place of the generated model's hair: the clumps of a kind are read from the views, or, with From mesh, rebuilt from the model's own hair.
 type CharacterHair struct {

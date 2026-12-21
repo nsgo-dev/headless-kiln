@@ -799,6 +799,10 @@ func (e *GlbEditor) SetSkinJoints(si int, joints []int) {
 	e.Skins[si]["joints"] = b
 }
 
+func (e *GlbEditor) SkinSkeleton(si int) int { return e.skinSkeleton(si) }
+
+func (e *GlbEditor) SetSkinSkeleton(si int, idx int) { e.setSkinSkeleton(si, idx) }
+
 func (e *GlbEditor) skinSkeleton(si int) int {
 	if si < 0 || si >= len(e.Skins) {
 		return -1
@@ -1363,4 +1367,137 @@ func (e *GlbEditor) removeNodeAndRemap(delNode int) (int, error) {
 	}
 
 	return removedChannels, nil
+}
+
+// RemoveNodesAndRemap removes every node index present in remove from e.Nodes
+// and remaps all node references across nodes, scenes, skins and animations in a single pass.
+func (e *GlbEditor) RemoveNodesAndRemap(remove map[int]bool) (int, error) {
+	if len(remove) == 0 {
+		return 0, nil
+	}
+	n := len(e.Nodes)
+	newIdx := make([]int, n)
+	kept := make([]map[string]json.RawMessage, 0, n)
+	for i := range n {
+		if remove[i] {
+			newIdx[i] = -1
+			continue
+		}
+		newIdx[i] = len(kept)
+		kept = append(kept, e.Nodes[i])
+	}
+	e.Nodes = kept
+
+	remapSlice := func(xs []int) []int {
+		next := make([]int, 0, len(xs))
+		for _, idx := range xs {
+			if idx >= 0 && idx < n && newIdx[idx] >= 0 {
+				next = append(next, newIdx[idx])
+			}
+		}
+		return next
+	}
+
+	for i := range e.Nodes {
+		if kids := e.NodeChildren(i); len(kids) > 0 {
+			e.SetNodeChildren(i, remapSlice(kids))
+		}
+	}
+	for si := range e.Scenes {
+		if roots := e.SceneNodes(si); len(roots) > 0 {
+			e.SetSceneNodes(si, remapSlice(roots))
+		}
+	}
+	for si := range e.Skins {
+		if joints := e.SkinJoints(si); len(joints) > 0 {
+			e.SetSkinJoints(si, remapSlice(joints))
+		}
+		if sk := e.skinSkeleton(si); sk >= 0 {
+			if sk < n && newIdx[sk] >= 0 {
+				e.setSkinSkeleton(si, newIdx[sk])
+			} else {
+				e.setSkinSkeleton(si, -1)
+			}
+		}
+	}
+
+	removedChannels := 0
+	if len(e.Animations) > 0 {
+		keptAnims := make([]map[string]json.RawMessage, 0, len(e.Animations))
+		for _, anim := range e.Animations {
+			rawCh, ok := anim["channels"]
+			if !ok {
+				keptAnims = append(keptAnims, anim)
+				continue
+			}
+			var channels []map[string]json.RawMessage
+			if err := json.Unmarshal(rawCh, &channels); err != nil {
+				return removedChannels, err
+			}
+			keptCh := make([]map[string]json.RawMessage, 0, len(channels))
+			for _, ch := range channels {
+				rawTarget, ok := ch["target"]
+				if !ok {
+					keptCh = append(keptCh, ch)
+					continue
+				}
+				var target map[string]json.RawMessage
+				if err := json.Unmarshal(rawTarget, &target); err != nil {
+					return removedChannels, err
+				}
+				if rawNode, hasNode := target["node"]; hasNode {
+					var ni int
+					if err := json.Unmarshal(rawNode, &ni); err == nil {
+						if ni < 0 || ni >= n || newIdx[ni] < 0 {
+							removedChannels++
+							continue
+						}
+						if newIdx[ni] != ni {
+							target["node"], _ = json.Marshal(newIdx[ni])
+							ch["target"], _ = json.Marshal(target)
+						}
+					}
+				}
+				keptCh = append(keptCh, ch)
+			}
+			if len(keptCh) == 0 {
+				continue
+			}
+			anim["channels"], _ = json.Marshal(keptCh)
+			keptAnims = append(keptAnims, anim)
+		}
+		e.Animations = keptAnims
+	}
+	return removedChannels, nil
+}
+
+// DeleteRootExtension removes a top-level glTF extension and its entries in extensionsUsed/extensionsRequired.
+func (e *GlbEditor) DeleteRootExtension(name string) {
+	if raw, ok := e.rawDoc["extensions"]; ok {
+		var exts map[string]json.RawMessage
+		if json.Unmarshal(raw, &exts) == nil {
+			delete(exts, name)
+			if len(exts) == 0 {
+				delete(e.rawDoc, "extensions")
+			} else if b, err := json.Marshal(exts); err == nil {
+				e.rawDoc["extensions"] = b
+			}
+		}
+	}
+	for _, key := range []string{"extensionsUsed", "extensionsRequired"} {
+		raw, ok := e.rawDoc[key]
+		if !ok {
+			continue
+		}
+		var list []string
+		if json.Unmarshal(raw, &list) != nil {
+			continue
+		}
+		filtered := slices.DeleteFunc(list, func(s string) bool { return s == name })
+		if len(filtered) == 0 {
+			delete(e.rawDoc, key)
+		} else if b, err := json.Marshal(filtered); err == nil {
+			e.rawDoc[key] = b
+		}
+	}
 }

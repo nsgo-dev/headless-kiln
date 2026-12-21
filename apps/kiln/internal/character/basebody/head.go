@@ -525,7 +525,8 @@ func (h *Head) finish() {
 			r, t = s.EyeRadius, s.EyeRadius+s.EyeRecess
 		} else {
 			best := math.Inf(1)
-			for tt := 0.6 * (x1 - x0); tt <= 0.15; tt += 0.0005 {
+			maxFitT := max(0.15, 2.5*(x1-x0))
+			for tt := 0.6 * (x1 - x0); tt <= maxFitT; tt += 0.0005 {
 				if m, v := fit(tt); v < best {
 					best, t, r = v, tt, m
 				}
@@ -533,7 +534,8 @@ func (h *Head) finish() {
 		}
 		// Deep enough that, seen from the front, the eyeball fills the whole opening well inside its rim, so the lids tuck straight back onto it.
 		if s.EyeRadius == 0 {
-			for ; t < 0.2; t += 0.0005 {
+			maxCoverT := max(0.2, 3.5*(x1-x0))
+			for ; t < maxCoverT; t += 0.0005 {
 				c := sub(front, scale(n, t))
 				r, _ = fit(t)
 				covered := true

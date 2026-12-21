@@ -24,38 +24,43 @@ type Influence struct {
 	Weights [4]float64
 }
 
-// standard is the template's weights by joint name, bound once on the standard skeleton.
-var standard struct {
+// standardCache caches bound weights per body template.
+type standardCache struct {
 	once sync.Once
 	w    []map[string]float64
 	err  error
 }
 
-// StandardWeights binds the template, built on StandardLandmarks, with package autorig's geodesic voxel binding, once per process: the torso, arms and legs as autorig weights them, then split onto the bones autorig lacks (UpperChest, the fingers and the toes) ring by ring and smoothed round and along each ring. Every vertex's weights are by joint name, and the topology never changes, so they hold for every fitted body.
+var (
+	standardFemale standardCache
+	standardChibi  standardCache
+)
+
+// StandardWeights binds the default anime-female template on StandardLandmarks.
 func StandardWeights() ([]map[string]float64, error) {
-	standard.once.Do(func() { standard.w, standard.err = bindStandard() })
-	return standard.w, standard.err
+	return StandardWeightsFor(TemplateAnimeFemale)
 }
 
-// headStations are an ellipsoid over the neck the binding needs to find the head by; it is not part of the body, whose head is the head template.
-func headStations(sk *Skeleton) Tube {
-	head, top := sk.Pos("Head"), sk.Pos("Head")
-	top[1] = head[1] + 0.24*sk.Height/1.55
-	c := add(head, scale(sub(top, head), 0.5))
-	ry := (top[1] - head[1]) / 2
-	t := Tube{Name: "head", Ring: neckRing}
-	for i := range 9 {
-		a := -math.Pi/2 + math.Pi*(float64(i)+0.5)/9
-		y := c[1] + ry*math.Sin(a)
-		r := math.Cos(a)
-		t.Stations = append(t.Stations, Station{C: V3{c[0], y, c[2] + 0.01}, A: 0.085 * r, B: 0.1 * r, N: 2})
+// StandardWeightsFor binds template on its rest landmarks with package autorig's geodesic voxel binding, once per process: the torso, arms and legs as autorig weights them, then split onto the bones autorig lacks (UpperChest, the fingers and the toes) ring by ring and smoothed round and along each ring. Every vertex's weights are by joint name, and the topology never changes, so they hold for every fitted body of that template.
+func StandardWeightsFor(template string) ([]map[string]float64, error) {
+	t, err := normalizeTemplate(template)
+	if err != nil {
+		return nil, err
 	}
-	frame(t.Stations, func(int) V3 { return V3{0, 0, 1} })
-	return t
+	cache := &standardFemale
+	if t == TemplateAnimeChibi {
+		cache = &standardChibi
+	}
+	cache.once.Do(func() { cache.w, cache.err = bindStandardFor(t) })
+	return cache.w, cache.err
 }
 
-func bindStandard() ([]map[string]float64, error) {
-	sk, err := NewSkeleton(StandardLandmarks)
+func bindStandardFor(template string) ([]map[string]float64, error) {
+	baseLM, err := TemplateLandmarks(template)
+	if err != nil {
+		return nil, err
+	}
+	sk, err := NewSkeletonFor(template, baseLM)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +69,7 @@ func bindStandard() ([]map[string]float64, error) {
 	if err != nil {
 		return nil, err
 	}
-	head, err := Build([]Tube{headStations(sk)})
+	head, err := Build([]Tube{HeadTube(sk)})
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +108,7 @@ func bindStandard() ([]map[string]float64, error) {
 	}
 	join(off, func(v int) bool { return v < len(body.Pos) && body.Tubes[body.Tube[v]].Name == TubeNeck })
 	lm := map[string][3]float64{}
-	for k, v := range StandardLandmarks {
+	for k, v := range baseLM {
 		lm[k] = v
 	}
 	fit, err := autorig.Fit(autorig.TemplateHumanoid, m, autorig.Options{Landmarks: lm})
@@ -263,12 +268,12 @@ func top4(w map[string]float64) map[string]float64 {
 	return out
 }
 
-// Weights is the body's influences on skeleton sk: the standard weights, by name, on sk's joints. b must be built from Layout, whose topology the standard weights are bound on.
+// Weights is the body's influences on skeleton sk: the standard weights for sk.Template, by name, on sk's joints. b must be built from Layout, whose topology the standard weights are bound on.
 func Weights(b *Body, sk *Skeleton) ([]Influence, error) {
 	if len(b.Pos) == 0 {
 		return nil, errNoBody
 	}
-	std, err := StandardWeights()
+	std, err := StandardWeightsFor(sk.Template)
 	if err != nil {
 		return nil, err
 	}

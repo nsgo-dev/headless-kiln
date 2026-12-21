@@ -74,7 +74,7 @@ func AddTemplateBody(sc *sceneclothedit1.Scene, o sceneassembly.TemplateBodyOpti
 	for k, v := range o.Landmarks {
 		lm[k] = v
 	}
-	sk, err := basebody.NewSkeleton(lm)
+	sk, err := basebody.NewSkeletonFor(o.Template, lm)
 	if err != nil {
 		return rep, fmt.Errorf("template body: %w", err)
 	}
@@ -114,7 +114,7 @@ func AddTemplateBody(sc *sceneclothedit1.Scene, o sceneassembly.TemplateBodyOpti
 				lm["wrist"+sfx] = p
 			}
 		}
-		if sk, err = basebody.NewSkeleton(lm); err != nil {
+		if sk, err = basebody.NewSkeletonFor(o.Template, lm); err != nil {
 			return rep, fmt.Errorf("template body: %w", err)
 		}
 	}

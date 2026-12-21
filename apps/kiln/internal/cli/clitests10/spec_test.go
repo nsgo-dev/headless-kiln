@@ -256,6 +256,10 @@ var kilnFormats = []struct {
 		_, err := sceneterrainfoliage.ParseRules(d)
 		return errDiag(f, err)
 	}},
+	{"rigremap", ".remap.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenelod.ParseSkeletonRemap(d)
+		return errDiag(f, err)
+	}},
 }
 
 // errDiag reports a parser's error as one diagnostic.
@@ -484,7 +488,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "pattern", "landmarks":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "pattern", "landmarks", "rigremap":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {

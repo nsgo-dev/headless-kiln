@@ -49,28 +49,65 @@ const (
 	footRing   = 12
 )
 
-// Layout is the template's tubes on skeleton sk, sized by the template's proportions of an anime figure as tall as sk. Every skeleton gives the same tubes with the same stations, so the mesh's topology, UVs and weights hold for any fit; a fit changes only the stations' centres and sizes.
+// Layout is the template's tubes on skeleton sk, sized by sk.Template's proportions (TemplateAnimeFemale when empty) for a figure as tall as sk. Every skeleton gives the same tubes with the same stations, so the mesh's topology, UVs and weights hold for any fit; a fit changes only the stations' centres and sizes.
 func Layout(sk *Skeleton) []Tube {
+	return layoutWithStyle(sk, styleFor(sk.Template))
+}
+
+// LayoutFor builds the tubes of template on sk.
+func LayoutFor(template string, sk *Skeleton) ([]Tube, error) {
+	t, err := normalizeTemplate(template)
+	if err != nil {
+		return nil, err
+	}
+	return layoutWithStyle(sk, styleFor(t)), nil
+}
+
+func layoutWithStyle(sk *Skeleton, st *bodyStyle) []Tube {
 	H := sk.Height
 	var tubes []Tube
-	tubes = append(tubes, torsoTube(sk), neckTube(sk))
+	tubes = append(tubes, torsoTube(sk, st), neckTube(sk, st))
 	for k := range 2 {
-		tubes = append(tubes, armTube(sk, k))
+		tubes = append(tubes, armTube(sk, k, st))
 		side := sides[k]
 		hf := sk.Hand[k]
 		wrist := sk.Pos(side + "Hand")
 		tp := thumbPolyline(wrist, hf)
-		tubes = append(tubes, fingerTube(TubeName("thumb", k), side+"Thumb", ThumbSegments[:], tp, hf, 0.062*hf.Length, hf.Palm))
+		tubes = append(tubes, fingerTube(TubeName("thumb", k), side+"Thumb", ThumbSegments[:], tp, hf, st.thumbRadius*hf.Length, st.fingerFlat, hf.Palm))
 		for fi, name := range Fingers {
-			f := fingerShapes[fi]
-			fp := fingerPolyline(wrist, hf, f)
-			tubes = append(tubes, fingerTube(TubeName(lower(name), k), side+name, FingerSegments[:], fp, hf, f.radius*hf.Length, hf.Thumb))
+			f := st.fingers[fi]
+			fp := fingerPolyline(wrist, hf, f, st.palmLength, st.fingerCurl)
+			tubes = append(tubes, fingerTube(TubeName(lower(name), k), side+name, FingerSegments[:], fp, hf, f.radius*hf.Length, st.fingerFlat, hf.Thumb))
 		}
 	}
 	for k := range 2 {
-		tubes = append(tubes, legTube(sk, k, H), footTube(sk, k, H))
+		tubes = append(tubes, legTube(sk, k, H, st), footTube(sk, k, H, st))
 	}
 	return tubes
+}
+
+// HeadTube returns a stylized cranium ellipsoid tube over sk's neck and head, sized to sk.Template's head-to-height ratio (larger ~38-42% cranium for TemplateAnimeChibi).
+func HeadTube(sk *Skeleton) Tube {
+	st := styleFor(sk.Template)
+	H := sk.Height
+	head := sk.Pos("Head")
+	top := head
+	top[1] = head[1] + st.headTopShare*H
+	c := add(head, scale(sub(top, head), 0.5))
+	ry := (top[1] - head[1]) / 2
+	t := Tube{Name: "head", Ring: neckRing}
+	zOff, ha, hb := st.headZOff*H, st.headA*H, st.headB*H
+	if sk.Template != TemplateAnimeChibi {
+		zOff, ha, hb = 0.01, 0.085, 0.1
+	}
+	for i := range 9 {
+		a := -math.Pi/2 + math.Pi*(float64(i)+0.5)/9
+		y := c[1] + ry*math.Sin(a)
+		r := math.Cos(a)
+		t.Stations = append(t.Stations, Station{C: V3{c[0], y, c[2] + zOff}, A: ha * r, B: hb * r, N: st.headN, Bone: "Head", T: float64(i) / 8})
+	}
+	frame(t.Stations, func(int) V3 { return V3{0, 0, 1} })
+	return t
 }
 
 func lower(s string) string {
@@ -114,50 +151,51 @@ func along(pts []V3, i int, t float64) V3 {
 	return add(pts[i], scale(sub(pts[i+1], pts[i]), t))
 }
 
-func torsoTube(sk *Skeleton) Tube {
+func torsoTube(sk *Skeleton, st *bodyStyle) Tube {
 	hips, spine, chest, upper, neck := sk.Pos("Hips"), sk.Pos("Spine"), sk.Pos("Chest"), sk.Pos("UpperChest"), sk.Pos("Neck")
 	hw := length(sub(sk.Pos("LeftUpperLeg"), sk.Pos("RightUpperLeg"))) / 2
 	sw := length(sub(sk.Pos("LeftUpperArm"), sk.Pos("RightUpperArm"))) / 2
 	H := sk.Height
-	bottom := sub(hips, V3{0, 0.05 * H, 0})
+	bottom := sub(hips, V3{0, st.torsoBottom * H, 0})
+	ts := st.torso
 	spec := []struct {
 		c    V3
 		a, b float64
 		bone string
 		t    float64
 	}{
-		{bottom, 1.0 * hw, 0.78 * hw, "Hips", 0},
-		{add(bottom, scale(sub(hips, bottom), 0.55)), 1.42 * hw, 0.92 * hw, "Hips", 0},
-		{hips, 1.6 * hw, 0.98 * hw, "Hips", 0},
-		{along([]V3{hips, spine}, 0, 0.5), 1.45 * hw, 0.88 * hw, "Hips", 0.5},
-		{spine, 1.2 * hw, 0.78 * hw, "Spine", 0},
-		{along([]V3{spine, chest}, 0, 0.5), 0.6 * sw, 0.48 * sw, "Spine", 0.5},
-		{chest, 0.68 * sw, 0.56 * sw, "Chest", 0},
-		{along([]V3{chest, upper}, 0, 0.5), 0.72 * sw, 0.55 * sw, "Chest", 0.5},
-		{upper, 0.74 * sw, 0.5 * sw, "UpperChest", 0},
-		{along([]V3{upper, neck}, 0, 0.55), 0.6 * sw, 0.42 * sw, "UpperChest", 0.55},
-		{along([]V3{upper, neck}, 0, 0.9), 0.32 * sw, 0.3 * sw, "UpperChest", 0.9},
+		{bottom, ts[0].a * hw, ts[0].b * hw, "Hips", 0},
+		{add(bottom, scale(sub(hips, bottom), 0.55)), ts[1].a * hw, ts[1].b * hw, "Hips", 0},
+		{hips, ts[2].a * hw, ts[2].b * hw, "Hips", 0},
+		{along([]V3{hips, spine}, 0, 0.5), ts[3].a * hw, ts[3].b * hw, "Hips", 0.5},
+		{spine, ts[4].a * hw, ts[4].b * hw, "Spine", 0},
+		{along([]V3{spine, chest}, 0, 0.5), ts[5].a * sw, ts[5].b * sw, "Spine", 0.5},
+		{chest, ts[6].a * sw, ts[6].b * sw, "Chest", 0},
+		{along([]V3{chest, upper}, 0, 0.5), ts[7].a * sw, ts[7].b * sw, "Chest", 0.5},
+		{upper, ts[8].a * sw, ts[8].b * sw, "UpperChest", 0},
+		{along([]V3{upper, neck}, 0, 0.55), ts[9].a * sw, ts[9].b * sw, "UpperChest", 0.55},
+		{along([]V3{upper, neck}, 0, 0.9), ts[10].a * sw, ts[10].b * sw, "UpperChest", 0.9},
 	}
 	t := Tube{Name: TubeTorso, Ring: torsoRing}
 	for _, s := range spec {
-		t.Stations = append(t.Stations, Station{C: s.c, A: s.a, B: s.b, N: 2.5, Bone: s.bone, T: s.t})
+		t.Stations = append(t.Stations, Station{C: s.c, A: s.a, B: s.b, N: st.torsoN, Bone: s.bone, T: s.t})
 	}
 	frame(t.Stations, func(int) V3 { return V3{0, 0, 1} })
 	return t
 }
 
-func neckTube(sk *Skeleton) Tube {
+func neckTube(sk *Skeleton, st *bodyStyle) Tube {
 	upper, neck, head := sk.Pos("UpperChest"), sk.Pos("Neck"), sk.Pos("Head")
-	r := 0.024 * sk.Height
+	r := st.neckRadius * sk.Height
 	t := Tube{Name: TubeNeck, Ring: neckRing}
-	pts := []V3{along([]V3{upper, neck}, 0, 0.55), neck, head, add(head, scale(sub(head, neck), 0.45))}
-	type st struct {
+	pts := []V3{along([]V3{upper, neck}, 0, 0.55), neck, head, add(head, scale(sub(head, neck), st.neckHeadExt))}
+	type ns struct {
 		seg  int
 		t, r float64
 		bone string
 	}
-	for _, s := range []st{{0, 0, 1.25, "UpperChest"}, {0, 0.5, 1.08, "UpperChest"}, {1, 0, 1, "Neck"}, {1, 0.3, 0.97, "Neck"}, {1, 0.6, 0.96, "Neck"}, {1, 0.85, 0.97, "Neck"}, {2, 0, 0.98, "Head"}, {2, 0.5, 0.95, "Head"}, {2, 1, 0.8, "Head"}} {
-		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: r * s.r, B: 0.92 * r * s.r, N: 2, Bone: s.bone, T: s.t})
+	for _, s := range []ns{{0, 0, 1.25, "UpperChest"}, {0, 0.5, 1.08, "UpperChest"}, {1, 0, 1, "Neck"}, {1, 0.3, 0.97, "Neck"}, {1, 0.6, 0.96, "Neck"}, {1, 0.85, 0.97, "Neck"}, {2, 0, 0.98, "Head"}, {2, 0.5, 0.95, "Head"}, {2, 1, 0.8, "Head"}} {
+		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: r * s.r, B: st.neckDepth * r * s.r, N: 2, Bone: s.bone, T: s.t})
 	}
 	frame(t.Stations, func(int) V3 { return V3{0, 0, 1} })
 	return t
@@ -170,27 +208,22 @@ type limbStation struct {
 	bone    string
 }
 
-func armTube(sk *Skeleton, k int) Tube {
+func armTube(sk *Skeleton, k int, st *bodyStyle) Tube {
 	side := sides[k]
 	hf := sk.Hand[k]
 	wrist := sk.Pos(side + "Hand")
-	knuckles := handPoint(wrist, hf, palmLength, 0, 0)
+	knuckles := handPoint(wrist, hf, st.palmLength, 0, 0)
 	pts := []V3{sk.Pos(side + "Shoulder"), sk.Pos(side + "UpperArm"), sk.Pos(side + "LowerArm"), wrist, knuckles}
 	H := sk.Height
-	ua, la, hd := side+"UpperArm", side+"LowerArm", side+"Hand"
-	spec := []limbStation{
-		{0, 0.35, 0.02, 0.9, side + "Shoulder"}, {0, 0.75, 0.024, 0.95, side + "Shoulder"},
-		{1, 0, 0.025, 1, ua}, {1, 0.12, 0.024, 1, ua}, {1, 0.3, 0.022, 1, ua}, {1, 0.5, 0.021, 1, ua}, {1, 0.7, 0.019, 1, ua}, {1, 0.88, 0.0165, 1, ua},
-		{2, 0, 0.016, 1, la}, {2, 0.12, 0.0165, 1, la}, {2, 0.3, 0.017, 0.95, la}, {2, 0.5, 0.016, 0.9, la}, {2, 0.7, 0.0145, 0.85, la}, {2, 0.88, 0.0128, 0.8, la},
-	}
+	la, hd := side+"LowerArm", side+"Hand"
 	t := Tube{Name: TubeName("arm", k), Ring: limbRing}
-	for _, s := range spec {
-		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: s.r * H, B: s.d * s.r * H, N: 2, Bone: s.bone, T: s.t})
+	for _, s := range st.arm {
+		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: s.r * H, B: s.d * s.r * H, N: 2, Bone: side + s.bone, T: s.t})
 	}
 	// The palm, from the wrist to the knuckles: flat across the thumb's axis, with a dome past the knuckles.
 	L := hf.Length
-	pw, pd := palmWidth/2*L, palmDepth/2*L
-	wr := 0.0122 * H
+	pw, pd := st.palmWidth/2*L, st.palmDepth/2*L
+	wr := st.wristRadius * H
 	for _, s := range []struct{ t, w, d float64 }{{0, wr, 0.82 * wr}, {0.18, 0.75 * pw, 0.85 * pd}, {0.45, 0.95 * pw, pd}, {0.75, pw, pd}, {0.97, 0.98 * pw, 0.92 * pd}} {
 		t.Stations = append(t.Stations, Station{C: along(pts, 3, s.t), A: s.w, B: s.d, N: 2.6, Bone: hd, T: s.t})
 	}
@@ -227,7 +260,7 @@ func armTube(sk *Skeleton, k int) Tube {
 const fingerFlat = 0.66
 
 // fingerTube lofts a finger along pl, its base and three joints and tip, with radius r at its base tapering toward the tip; bones names its three bones by prefix and suffixes. Its first ring lies inside the palm, and a dome closes its tip.
-func fingerTube(name, prefix string, segs []string, pl [4]V3, hf HandFrame, r float64, hint V3) Tube {
+func fingerTube(name, prefix string, segs []string, pl [4]V3, hf HandFrame, r, flat float64, hint V3) Tube {
 	t := Tube{Name: name, Ring: fingerRing}
 	d0 := norm(sub(pl[1], pl[0]))
 	t.Stations = append(t.Stations, Station{C: sub(pl[0], scale(d0, 0.05*hf.Length)), A: 0.9 * r, B: 0.9 * r, N: 2, Bone: prefix + segs[0], T: -0.1})
@@ -241,7 +274,7 @@ func fingerTube(name, prefix string, segs []string, pl [4]V3, hf HandFrame, r fl
 				rr *= 1.04
 			}
 			// Narrower across the hand than through it, so neighbouring fingers part along their length rather than reading as one mitten.
-			t.Stations = append(t.Stations, Station{C: c, A: rr, B: fingerFlat * rr, N: 2, Bone: prefix + segs[seg], T: f})
+			t.Stations = append(t.Stations, Station{C: c, A: rr, B: flat * rr, N: 2, Bone: prefix + segs[seg], T: f})
 		}
 	}
 	dl := norm(sub(pl[3], pl[2]))
@@ -252,28 +285,21 @@ func fingerTube(name, prefix string, segs []string, pl [4]V3, hf HandFrame, r fl
 	return t
 }
 
-func legTube(sk *Skeleton, k int, H float64) Tube {
+func legTube(sk *Skeleton, k int, H float64, st *bodyStyle) Tube {
 	side := sides[k]
 	hip, knee, ankle := sk.Pos(side+"UpperLeg"), sk.Pos(side+"LowerLeg"), sk.Pos(side+"Foot")
-	top := add(hip, V3{0, 0.045 * H, 0})
+	top := add(hip, V3{0, st.legTop * H, 0})
 	low := add(ankle, V3{0, -0.6 * (ankle[1] - sk.Pos(side + "Toes")[1]), 0})
 	pts := []V3{top, hip, knee, ankle, low}
-	ul, ll, ft := side+"UpperLeg", side+"LowerLeg", side+"Foot"
-	spec := []limbStation{
-		{0, 0, 0.038, 0.9, ul},
-		{1, 0, 0.041, 0.95, ul}, {1, 0.1, 0.040, 0.97, ul}, {1, 0.25, 0.037, 0.97, ul}, {1, 0.4, 0.034, 0.97, ul}, {1, 0.55, 0.031, 0.97, ul}, {1, 0.7, 0.028, 0.97, ul}, {1, 0.82, 0.0255, 0.98, ul}, {1, 0.92, 0.0245, 1, ul},
-		{2, 0, 0.0245, 1, ll}, {2, 0.08, 0.025, 1, ll}, {2, 0.2, 0.0265, 1.02, ll}, {2, 0.35, 0.026, 1.02, ll}, {2, 0.5, 0.0235, 1, ll}, {2, 0.65, 0.0205, 0.98, ll}, {2, 0.8, 0.0175, 0.95, ll}, {2, 0.92, 0.0158, 0.95, ll},
-		{3, 0, 0.0152, 1, ft}, {3, 0.5, 0.0148, 1, ft}, {3, 1, 0.011, 0.9, ft},
-	}
 	t := Tube{Name: TubeName("leg", k), Ring: limbRing}
-	for _, s := range spec {
-		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: s.r * H, B: s.d * s.r * H, N: 2, Bone: s.bone, T: s.t})
+	for _, s := range st.leg {
+		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: s.r * H, B: s.d * s.r * H, N: 2, Bone: side + s.bone, T: s.t})
 	}
 	frame(t.Stations, func(int) V3 { return V3{0, 0, 1} })
 	return t
 }
 
-func footTube(sk *Skeleton, k int, H float64) Tube {
+func footTube(sk *Skeleton, k int, H float64, st *bodyStyle) Tube {
 	side := sides[k]
 	ankle, toes := sk.Pos(side+"Foot"), sk.Pos(side+"Toes")
 	fwd := sub(toes, ankle)
@@ -285,12 +311,12 @@ func footTube(sk *Skeleton, k int, H float64) Tube {
 	fwd = norm(fwd)
 	sole := toes[1]
 	rise := ankle[1] - sole
-	heel := add(V3{ankle[0], sole + 0.45*rise, ankle[2]}, scale(fwd, -0.32*fl))
-	tip := add(toes, scale(fwd, 0.55*fl))
+	heel := add(V3{ankle[0], sole + 0.45*rise, ankle[2]}, scale(fwd, -st.footHeel*fl))
+	tip := add(toes, scale(fwd, st.footTip*fl))
 	tip[1] = sole + 0.3*rise
 	ball := V3{toes[0], sole + 0.42*rise, toes[2]}
 	pts := []V3{heel, ball, tip}
-	w := 0.03 * H
+	w := st.footWidth * H
 	spec := []struct {
 		seg     int
 		t, w, h float64
@@ -301,7 +327,7 @@ func footTube(sk *Skeleton, k int, H float64) Tube {
 	}
 	t := Tube{Name: TubeName("foot", k), Ring: footRing}
 	for _, s := range spec {
-		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: s.w * w, B: s.h * 0.75 * rise, N: 2.4, Bone: s.bone, T: s.t})
+		t.Stations = append(t.Stations, Station{C: along(pts, s.seg, s.t), A: s.w * w, B: s.h * 0.75 * rise, N: st.footN, Bone: s.bone, T: s.t})
 	}
 	frame(t.Stations, func(int) V3 { return V3{0, 1, 0} })
 	return t
