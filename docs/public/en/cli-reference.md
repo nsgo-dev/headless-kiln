@@ -47,7 +47,7 @@ kiln score [flags] <character.glb>
 Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG.
 
 ```sh
-kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -344,7 +344,7 @@ kiln storyboard [flags] <scene.yaml>
 Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
 
 ```sh
-kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -386,7 +386,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4.
 
 ```sh
-kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -433,7 +433,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 Render a multi-panel game asset presentation and technical spec sheet.
 
 ```sh
-kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -1302,10 +1302,10 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC\_springBone setup that kiln vrm writes back.
+Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, Alembic .abc cache, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC\_springBone setup that kiln vrm writes back.
 
 ```sh
-kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.vrm>
+kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -1343,10 +1343,10 @@ kiln osm [flags] <map.osm|map.json>
 
 ## kiln convert
 
-Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins and node animations, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC\_springBone, reporting what each leaves out, or any other model kiln import reads.
+Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins and node animations, an Ogawa Alembic .abc cache with its Xforms and PolyMeshes, moving points becoming one morph target per sample keyed by a clip, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC\_springBone, reporting what each leaves out, or any other model kiln import reads.
 
 ```sh
-kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>
+kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>
 ```
 
 | Flag | Default | Description |
@@ -3489,7 +3489,7 @@ kiln grip [flags] <rig.glb>
 Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose.
 
 ```sh
-kiln vrm [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln vrm [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -3695,7 +3695,7 @@ kiln reference [flags] <image.png | image.jpg | file.reference.yaml>
 Compare a model's silhouettes with reference images, orthographic at the reference's own scale or through its solved perspective camera: IoU, extents and over/under regions attributed to parts.
 
 ```sh
-kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> [file.reference.yaml]
+kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map> [file.reference.yaml]
 ```
 
 | Flag | Default | Description |
@@ -3745,7 +3745,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 Check a cast's silhouette readability, as Team Fortress 2 and Overwatch art reviews do: render each character's silhouette from a gameplay view at the same on-screen height on the CPU, align them by the feet, and fail pairs whose silhouette IoU or radial outline distance makes them too alike, and with -backdrop figures whose value contrast against the background is too low, with a contact sheet of the silhouettes and their similarity matrix and JUnit or SARIF reports for CI.
 
 ```sh
-kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.sculpt.yaml|.cad.yaml|.assembly.yaml|.scene.yaml>...
+kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map|.sculpt.yaml|.cad.yaml|.assembly.yaml|.scene.yaml>...
 ```
 
 | Flag | Default | Description |
@@ -3766,7 +3766,7 @@ kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.p
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render.
 
 ```sh
-kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -3825,7 +3825,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), a model's build findings, clearances, walls and budget, or an animation graph against its model, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error.
 
 ```sh
-kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map | file.animgraph.yaml | directory>...
+kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map | file.animgraph.yaml | directory>...
 ```
 
 | Flag | Default | Description |
@@ -4484,7 +4484,7 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 Make progressive damage stages of a model (dents, scorch and crack decals, missing pieces) with a health swap manifest and engine sidecars.
 
 ```sh
-kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -4787,7 +4787,7 @@ kiln emitter [flags]
 Detect humanoid skeleton naming conventions, rename rigs across engines (Mixamo, Unreal, Unity, Rigify, VRM) and build source-to-target retarget maps.
 
 ```sh
-kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -4806,7 +4806,7 @@ kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.
 Build a calibrated studio light rig and exposure report for a GLB asset or scene YAML.
 
 ```sh
-kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map | scene.yaml]
+kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map | scene.yaml]
 ```
 
 | Flag | Default | Description |
@@ -5091,7 +5091,7 @@ kiln skybox [flags]
 Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine as Kiln JSON or an NSGo Game animgraph, with an optional Mermaid state diagram.
 
 ```sh
-kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> ...]
+kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map> ...]
 ```
 
 | Flag | Default | Description |
@@ -5308,7 +5308,7 @@ kiln ruins [flags]
 Build a calibrated game-genre camera rig, frustum and controller manifest for a GLB asset or scene YAML.
 
 ```sh
-kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map | scene.yaml]
+kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map | scene.yaml]
 ```
 
 | Flag | Default | Description |
@@ -6614,7 +6614,7 @@ Audit game-engine rig/skinning integrity and optionally auto-repair vertex weigh
 Preferred over `kiln meshskincheck`.
 
 ```sh
-kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -10651,7 +10651,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools.
 
 ```sh
-kiln bvh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
+kiln bvh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
