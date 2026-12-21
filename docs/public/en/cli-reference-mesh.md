@@ -144,7 +144,7 @@ kiln meshclean [flags] <input.glb>
 
 Slice a mesh along an exact plane with optional destructible gap separation and planar-UV cross-section caps.
 
-Prefer `kiln bisect`: it cuts through a point, at an offset or at a fraction of the bounds, reads any model or scene and writes every mesh format.
+Prefer `kiln bisect`: it also cuts through a point, reads any model or scene and writes every mesh format.
 
 ```sh
 kiln meshcut [flags] <input.glb>
@@ -343,7 +343,7 @@ kiln meshinflate [flags] <input.glb>
 
 Taper GLB meshes smoothly along an axis with configurable limits and falloff curves.
 
-Prefer `kiln bend`: bend -mode taper runs Blender's Simple Deform taper with axis locks, reads any model or scene and writes every mesh format; use meshtaper only for its falloff curves.
+Prefer `kiln bend`: bend -mode taper runs Blender's Simple Deform taper, reads any model or scene and writes every mesh format; use meshtaper only for its falloff curves.
 
 ```sh
 kiln meshtaper [flags] <input.glb>
@@ -451,7 +451,7 @@ kiln meshspherize [flags] <input.glb>
 
 Deform GLB meshes with radial, linear, or crossed sinusoidal waves (Blender Wave modifier).
 
-Prefer `kiln wave`: it adds Gerstner waves, damping and a falloff radius, reads any model or scene and writes every mesh format; use meshwave only for crossed waves.
+Prefer `kiln wave`: it adds Gerstner waves and damping, reads any model or scene and writes every mesh format; use meshwave only for crossed waves.
 
 ```sh
 kiln meshwave [flags] <input.glb>
@@ -626,7 +626,7 @@ kiln meshsolidify [flags] <input.glb>
 
 Duplicate a GLB mesh in a linear row, radial ring, or 2D grid (Blender Array modifier).
 
-Prefer `kiln array`: it adds spiral arrays, end caps, fitting to a length, seam merging and per-copy rotation, scale and UV steps, reads any model or scene and writes every mesh format.
+Prefer `kiln array`: it adds spiral arrays, end caps, fitting to a length, seam merging, rotation and scale jitter and UV steps, reads any model or scene and writes every mesh format.
 
 ```sh
 kiln mesharray [flags] <input.glb>
@@ -859,7 +859,7 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 
 Detect and cap open boundary edge loops on GLB meshes to make them watertight (Blender Fill Holes).
 
-Prefer `kiln cap`: it recomputes tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding.
+Prefer `kiln cap`: it can recompute tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding.
 
 ```sh
 kiln meshcap [flags] <input.glb>
